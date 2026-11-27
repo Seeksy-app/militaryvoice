@@ -65,6 +65,7 @@ import RoomComposite from "@/pages/RoomComposite";
 import StudioControl from "@/pages/StudioControl";
 import Watch from "@/pages/Watch";
 import Magazine from "@/pages/Magazine";
+import CreatorEdition from "@/pages/CreatorEdition";
 import PressRelease from "@/pages/PressRelease";
 import Rethink from "@/pages/Rethink";
 import { PrivacyPolicy, TermsOfService } from "@/pages/Legal";
@@ -178,6 +179,7 @@ function AppRouter() {
       <Route path="/guest-invite/:token">{(p) => <GuestInvite token={p.token} />}</Route>
       <Route path="/podcast-one-press-release">{() => <PressRelease />}</Route>
       <Route path="/magazine">{() => <Magazine />}</Route>
+      <Route path="/creator-edition">{() => <CreatorEdition />}</Route>
       <Route path="/magazine/:slug">{(p) => <Magazine slug={p.slug} />}</Route>
       <Route path="/event/:slug/watch">{(params) => <Watch slug={params.slug} />}</Route>
       <Route path="/directory">{() => <Directory />}</Route>
