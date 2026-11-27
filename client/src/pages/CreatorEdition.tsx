@@ -742,7 +742,7 @@ export default function CreatorEdition() {
             <div className="ruled c3" style={{ marginTop: "auto" }}>
               <div><h4>Plan the week</h4><p>Schedule clips on the calendar, and they go out on their own.</p></div>
               <div><h4>See what worked</h4><p>Analytics shows how every post did, network by network.</p></div>
-              <div><h4>Free for 30 days</h4><p>Try it on Growth for 30 days. Scale and Pro keep it going.</p></div>
+              <div><h4>On Scale and Pro</h4><p>Posting to all 7 networks comes with Scale and Pro.</p></div>
             </div>
             <Folio n={19} name="Social desk" side="r" />
           </section>
@@ -880,7 +880,6 @@ export default function CreatorEdition() {
                 <li>Invite a guest</li>
                 <li>Zoom recordings, straight in</li>
                 <li>Events with Alex, our SI co-host</li>
-                <li>Social desk, free for 30 days</li>
                 <li>Discovery: 3 searches and 3 full profiles</li>
                 <li>Travel perks</li>
               </ul>
@@ -899,18 +898,18 @@ export default function CreatorEdition() {
                 <div className="plus">Everything in Growth, plus</div>
                 <ul>
                   <li>My Studio, 4 hours a month</li>
+                  <li>Post to all your socials<small>YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads</small></li>
                   <li>30 Pōstify credits a month<small>About 3 episodes animated, or 6 Classic</small></li>
                   <li>4 captioned clips an episode</li>
                   <li>A clean episode, MP3 and MP4</li>
                   <li>Music and title edits</li>
-                  <li>Social desk, kept on</li>
                   <li>Discovery each month<small>10 searches, 5 full profiles, 10 contact emails</small></li>
                   <li>Extra credits 60¢ each</li>
                 </ul>
               </div>
               <div className="plan pro">
                 <div className="nm">Pro</div>
-                <div className="pr">$49<small>a month, billed quarterly at $147</small></div>
+                <div className="pr">$49<small>a month, paid every 3 months: $147</small></div>
                 <div className="plus">Everything in Scale, plus</div>
                 <ul>
                   <li>My Studio, 10 hours a month</li>
@@ -926,8 +925,8 @@ export default function CreatorEdition() {
             <div className="tag" style={{ marginTop: 22 }}>Add-ons</div>
             <div className="addons" style={{ marginTop: 10 }}>
               <div><b>Discovery Pro</b><strong>$50 a month</strong><p>100 searches, 25 full profiles and 50 contact emails a month.</p></div>
-              <div><b>Verified creators</b><strong>$10 a month</strong><p>Everyone MilitaryVoices knows, with their real numbers.</p></div>
-              <div><b>Production</b><strong>$195 a month</strong><p>With Pro, billed quarterly at $585. We produce up to 2 episodes a week. Nothing posts until you've seen it.</p></div>
+              <div><b>Verified creators</b><strong>$10 a month</strong><p>Creators who've been on a MilitaryVoices event lineup, with their real numbers.</p></div>
+              <div><b>Production</b><strong>$195 a month</strong><p>With Pro, paid every 3 months: $585. We produce up to 2 episodes a week. Nothing posts until you've seen it.</p></div>
             </div>
             <div className="orgs">
               <h4>Organizations: let's talk.</h4>
