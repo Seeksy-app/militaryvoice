@@ -120,6 +120,13 @@ export default function MyStudio({ invite }: { invite?: string }) {
   // The host's studio opened for one of their shows (?show=<id>) takes that show's name, icon and recording title.
   const studio = useQuery<Studio>({ queryKey: ["/api/host/my-studio"], enabled: owner, queryFn: async () => (await apiRequest("GET", `/api/host/my-studio${/^\d+$/.test(pick.current) ? `?show=${pick.current}` : ""}`)).json(), retry: false, refetchInterval: conn ? 8000 : false });
   const roomName = (owner ? studio.data?.name : guestInfo.data?.name) || "";
+  // In the room: the studio it's in gets its row on the Studios page now (a draft until it's named). Visiting the
+  // Studios page alone makes none (28 Nov). Once per entry; it never changes the look.
+  const entered = useQueryClient();
+  useEffect(() => {
+    if (!owner || !conn) return;
+    apiRequest("POST", "/api/host/my-studio/setups/enter").then(() => entered.invalidateQueries({ queryKey: ["/api/host/my-studio/setups"] })).catch(() => {});
+  }, [owner, conn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (left) {
     return (

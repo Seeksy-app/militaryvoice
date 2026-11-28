@@ -5,12 +5,12 @@
 // it's already saved, so nothing is lost. Never while the studio is live or recording. Guests never see any of it.
 import type { Express, Request, RequestHandler } from "express";
 import crypto from "node:crypto";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { assetsOf, clean, freshLook, getLook, saveLook, type Look } from "./roomKit.js";
 import { studioShow } from "./hostShows.js";
-import { personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
+import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
 import { freeName, templateById } from "../shared/studioTemplates.js";
 
 // Since 28 Nov (Andrew: "Yes, build it" to exports/studios-mockup) each saved setup is a studio on the Studios page, with
@@ -18,7 +18,15 @@ import { freeName, templateById } from "../shared/studioTemplates.js";
 // ("Untitled studio" until it's named), and the studio's look is copied back into the row it was opened from (the
 // active one), so leaving never loses work. Nothing is ever deleted except by the host's own Delete.
 type Status = "draft" | "recorded" | "live";
-type Setup = { id: string; name: string; showId: number | null; look: Omit<Look, "rev">; savedAt: string; usedAt: string; auto?: boolean; status?: Status };
+// Scheduling (Andrew, 28 Nov: "Yes, build both"): a studio can carry when it's next on, for "Up next" and "Coming up" on
+// the Studios page. It only stores a time: nothing starts on its own and no YouTube broadcast is made.
+type Kind = "live" | "recording";
+type Setup = {
+  id: string; name: string; showId: number | null; look: Omit<Look, "rev">; savedAt: string; usedAt: string; auto?: boolean; status?: Status;
+  scheduledAt?: string; tz?: string; kind?: Kind; eventId?: number;
+  /** When its scenes or Media last changed (usedAt also moves when it's only opened or goes live). */
+  editedAt?: string;
+};
 const MAX = 60;
 const UNTITLED = "Untitled studio";
 const RANK: Record<Status, number> = { draft: 0, recorded: 1, live: 2 };
@@ -51,7 +59,7 @@ async function syncActive(studioId: number, cur?: Look): Promise<Setup[]> {
   const look = strip(cur ?? (await getLook(studioId)));
   if (!look.scenes.length || JSON.stringify(look) === JSON.stringify(x.look)) return list;
   const at = (await lookAt(studioId)) || now();
-  const next = list.map((y) => (y.id === x.id ? { ...y, look, usedAt: at > y.usedAt ? at : y.usedAt } : y));
+  const next = list.map((y) => (y.id === x.id ? { ...y, look, usedAt: at > y.usedAt ? at : y.usedAt, editedAt: at } : y));
   await writeAll(studioId, next);
   return next;
 }
@@ -72,11 +80,15 @@ const mine = (list: Setup[], show: number | null) => list.filter((x) => x.showId
 const sameScenes = (a: Omit<Look, "rev">, b: Omit<Look, "rev">) => JSON.stringify(a.scenes) === JSON.stringify(b.scenes);
 const strip = ({ rev: _rev, ...rest }: Look): Omit<Look, "rev"> => rest;
 
-/** What a card needs: name, dates, counts, and the first scene with its background for a small picture in their look. */
+/** What a card needs: name, dates, counts, and the first scene for a small picture. */
 const card = (x: Setup) => ({
   id: x.id, name: x.name, savedAt: x.savedAt, usedAt: x.usedAt, auto: !!x.auto, status: x.status ?? "draft",
+  // Rows from before editedAt was kept: the later of saved and used, which is when syncActive last moved it.
+  editedAt: x.editedAt ?? ((x.usedAt ?? "") > (x.savedAt ?? "") ? x.usedAt : x.savedAt),
+  scheduledAt: x.scheduledAt ?? null, tz: x.tz ?? null, kind: x.kind ?? null, eventId: x.eventId ?? null,
   scenes: x.look.scenes.length, clips: x.look.videos?.length ?? 0,
   first: x.look.scenes[0] ? { type: x.look.scenes[0].type, layout: x.look.scenes[0].layout, people: x.look.scenes[0].people, boxes: x.look.scenes[0].boxes } : null,
+  // The first scene's background, so the Studios page draws each one in the creator's own look (UI/UX, 28 Nov).
   bg: x.look.scenes[0]?.look?.background ?? x.look.background ?? null,
 });
 
@@ -88,7 +100,7 @@ async function replaceLook(s: PersonalStudioRow, next: (cur: Look) => Record<str
     const list = await readAll(s.id);
     const was = strip(cur);
     if (cur.rev > 0 && was.scenes.length && !mine(list, show).some((x) => sameScenes(x.look, was))) {
-      const kept: Setup = { id: crypto.randomBytes(5).toString("hex"), name: `Before ${day(now())}`, showId: show, look: was, savedAt: now(), usedAt: now(), auto: true };
+      const kept: Setup = { id: crypto.randomBytes(5).toString("hex"), name: `Before ${day(now())}`, showId: show, look: was, savedAt: now(), usedAt: now(), editedAt: now(), auto: true };
       // One kept copy per show: the newest replaces the last.
       await writeAll(s.id, [kept, ...list.filter((x) => !(x.auto && x.showId === show))]);
     }
@@ -108,6 +120,24 @@ async function destinationsOff(s: PersonalStudioRow): Promise<void> {
   await storage.setSetting(`live-page:${s.ownerEmail.trim().toLowerCase()}`, "0");
 }
 
+/** Is this an IANA time zone the browser and server both know? */
+const zoneOk = (tz: string) => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return tz.length <= 64; } catch { return false; } };
+/** The creator's own upcoming member events ("me" kind, not the personal-studio row), for linking a studio to one. */
+async function ownEvents(email: string): Promise<{ id: number; name: string; startAtUtc: string }[]> {
+  const list = await db.select({ id: events.id, name: events.name, startAtUtc: events.startAtUtc }).from(events)
+    .where(and(eq(events.ownerEmail, email), eq(events.kind, "me"), ne(events.occasion, "Personal studio")));
+  const t = Date.now();
+  return list.filter((e) => Date.parse(e.startAtUtc) > t).sort((a, b) => a.startAtUtc.localeCompare(b.startAtUtc));
+}
+/** A linked event's time wins (it may have moved); an event that's gone leaves the time that was stored. */
+async function withEventTimes(email: string, list: Setup[]): Promise<Setup[]> {
+  if (!list.some((x) => x.eventId)) return list;
+  const ids = new Set(list.filter((x) => x.eventId).map((x) => x.eventId));
+  const rows = await db.select({ id: events.id, startAtUtc: events.startAtUtc }).from(events).where(eq(events.ownerEmail, email));
+  const at = new Map(rows.filter((r) => ids.has(r.id) && Number.isFinite(Date.parse(r.startAtUtc))).map((r) => [r.id, new Date(r.startAtUtc).toISOString()]));
+  return list.map((x) => (x.eventId && at.has(x.eventId) ? { ...x, scheduledAt: at.get(x.eventId) } : x));
+}
+
 export function registerStudioSetups(app: Express, requireHostSession: RequestHandler): void {
   const studio = async (req: Request, res: import("express").Response, change = false) => {
     const s = await studioOf(me(req));
@@ -116,7 +146,11 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     return s;
   };
 
-  /** The setups for the show the studio is set to, newest used first, and what the studio has now. */
+  /**
+   * The studios for the show the studio is set to, newest used first, and what the studio has now. Only reads: a visit
+   * to the Studios page makes no row (UI/UX, 28 Nov); entering the room does, through POST /setups/enter. The kept
+   * "Before <date>" copies also come on their own as `backups`, for Restore under ⋯ (POST /setups/:id/use).
+   */
   app.get("/api/host/my-studio/setups", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await studio(req, res);
@@ -125,29 +159,51 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const cur = await getLook(s.id);
     const at = await lookAt(s.id);
     const was = strip(cur);
+    const all = await syncActive(s.id, cur);
+    const active = await getActive(s.id);
+    const list = (await withEventTimes(s.ownerEmail.trim().toLowerCase(), mine(all, show))).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
+    const named = list.find((x) => x.id === active) ?? list.find((x) => !x.auto && sameScenes(x.look, was));
+    const rows = list.filter((x) => !x.auto);
+    const t = Date.now();
+    res.json({
+      current: cur.rev > 0 ? { name: named?.name ?? "Last time", usedAt: at, scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first, bg: card({ look: was } as Setup).bg } : null,
+      // Every row, the "Before <date>" copies too (auto: true), so a page that filters them itself keeps working;
+      // `backups` is the same copies on their own, newest first.
+      setups: list.map((x) => ({ ...card(x), active: x.id === active })),
+      backups: list.filter((x) => x.auto).sort((a, b) => b.savedAt.localeCompare(a.savedAt)).map((x) => ({ ...card(x), showId: x.showId })),
+      // "Up next" is upcoming[0], "Coming up" the rest. A time that has passed drops out here but stays on its card.
+      upcoming: rows.filter((x) => x.scheduledAt && Date.parse(x.scheduledAt) > t).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!)).map((x) => ({ ...card(x), active: x.id === active })),
+    });
+  });
+
+  /**
+   * The host is in the room: the studio it's in always has a row (Andrew: "As soon as somebody goes into a studio, that
+   * goes to just a list of studios that are draft"): the saved one it matches, else a new draft. Not after its row was
+   * deleted, and not for a studio that was never set up. Called once by the Studio when it opens.
+   */
+  app.post("/api/host/my-studio/setups/enter", requireHostSession, async (req, res) => {
+    const s = await studio(req, res);
+    if (!s) return;
+    const show = await showOf(s);
+    const cur = await getLook(s.id);
+    const at = await lookAt(s.id);
+    const was = strip(cur);
     let all = await syncActive(s.id, cur);
     let active = await getActive(s.id);
-    // A studio the room is in always has a row (Andrew: "As soon as somebody goes into a studio, that goes to just a
-    // list of studios that are draft"): the saved one it matches, else a new draft. Not after its row was deleted, and
-    // only from inside the studio: the Studios page asks with ?list=1, so visiting it never makes an "Untitled studio".
-    if (req.query.list !== "1" && cur.rev > 0 && was.scenes.length && active !== "-" && !all.some((x) => x.id === active)) {
+    if (cur.rev > 0 && was.scenes.length && active !== "-" && !all.some((x) => x.id === active)) {
       const match = mine(all, show).find((x) => !x.auto && sameScenes(x.look, was)) ?? mine(all, show).find((x) => sameScenes(x.look, was));
       if (match) active = match.id;
       else if (all.filter((x) => !x.auto).length < MAX - 1) {
         const taken = new Set(all.filter((x) => x.showId === show).map((x) => x.name));
-        const made: Setup = { id: crypto.randomBytes(5).toString("hex"), name: freeName(UNTITLED, taken), showId: show, look: was, savedAt: at || now(), usedAt: at || now(), status: "draft" };
+        const made: Setup = { id: crypto.randomBytes(5).toString("hex"), name: freeName(UNTITLED, taken), showId: show, look: was, savedAt: at || now(), usedAt: at || now(), editedAt: at || now(), status: "draft" };
         all = [made, ...all];
         await writeAll(s.id, all);
         active = made.id;
       }
       if (active) await setActive(s.id, active);
     }
-    const list = mine(all, show).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
-    const named = list.find((x) => x.id === active) ?? list.find((x) => !x.auto && sameScenes(x.look, was));
-    res.json({
-      current: cur.rev > 0 ? { name: named?.name ?? "Last time", usedAt: at, scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first, bg: card({ look: was } as Setup).bg } : null,
-      setups: list.map((x) => ({ ...card(x), active: x.id === active })),
-    });
+    const x = all.find((y) => y.id === active);
+    res.json({ setup: x ? card(x) : null });
   });
 
   /** Save the studio's look now as a setup. The same name for the same show updates that one. */
@@ -166,7 +222,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const untitled = !same && act && /^Untitled studio( \d+)?$/.test(act.name) ? act : undefined;
     if (!same && !untitled && list.filter((x) => !x.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved studios. Delete one first.` });
     const base = same ?? untitled;
-    const saved: Setup = base ? { ...base, name, look, auto: false, savedAt: now(), usedAt: now() } : { id: crypto.randomBytes(5).toString("hex"), name, showId: show, look, savedAt: now(), usedAt: now(), status: "draft" };
+    const saved: Setup = base ? { ...base, name, look, auto: false, savedAt: now(), usedAt: now(), editedAt: now() } : { id: crypto.randomBytes(5).toString("hex"), name, showId: show, look, savedAt: now(), usedAt: now(), editedAt: now(), status: "draft" };
     await writeAll(s.id, [saved, ...list.filter((x) => x.id !== saved.id)]);
     await setActive(s.id, saved.id);
     res.json({ setup: card(saved), updated: !!same });
@@ -234,7 +290,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const show = await showOf(s);
     const list = await readAll(s.id);
     const taken = new Set(list.filter((x) => x.showId === show).map((x) => x.name));
-    const made: Setup = { id: crypto.randomBytes(5).toString("hex"), name: freeName(UNTITLED, taken), showId: show, look: strip(out), savedAt: now(), usedAt: now(), status: "draft" };
+    const made: Setup = { id: crypto.randomBytes(5).toString("hex"), name: freeName(UNTITLED, taken), showId: show, look: strip(out), savedAt: now(), usedAt: now(), editedAt: now(), status: "draft" };
     await writeAll(s.id, [made, ...list]);
     await setActive(s.id, made.id);
     // Blank: where the show goes is still listed but switched off (Andrew, 26 Nov: "They should be on there, but they
@@ -277,6 +333,53 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     res.json(next);
   });
 
+  /**
+   * When this studio is next on: { at: ISO, tz, kind } with the creator's own time zone, or { eventId, kind } to follow
+   * one of their member events. Allowed while live (it changes no look). Only stores the time.
+   */
+  app.put("/api/host/my-studio/setups/:id/schedule", requireHostSession, async (req, res) => {
+    const s = await studio(req, res);
+    if (!s) return;
+    const b = req.body ?? {};
+    const kind: Kind = b.kind === "recording" ? "recording" : "live";
+    const list = await readAll(s.id);
+    if (!list.some((x) => x.id === req.params.id)) return res.status(404).json({ message: "That studio isn't there any more." });
+    let at = "", tz = "", eventId: number | undefined;
+    if (b.eventId != null) {
+      const ev = (await ownEvents(s.ownerEmail.trim().toLowerCase())).find((e) => e.id === Number(b.eventId));
+      if (!ev) return res.status(400).json({ message: "Pick one of your own upcoming events." });
+      at = new Date(ev.startAtUtc).toISOString();
+      eventId = ev.id;
+      tz = typeof b.tz === "string" && zoneOk(b.tz) ? b.tz : "America/New_York";
+    } else {
+      const ms = Date.parse(String(b.at ?? ""));
+      if (!Number.isFinite(ms)) return res.status(400).json({ message: "Pick a date and time." });
+      if (ms <= Date.now()) return res.status(400).json({ message: "That time has already passed. Pick a later one." });
+      if (ms > Date.now() + 366 * 86_400_000) return res.status(400).json({ message: "Pick a time within the next year." });
+      tz = String(b.tz ?? "");
+      if (!zoneOk(tz)) return res.status(400).json({ message: "Pick your time zone." });
+      at = new Date(ms).toISOString();
+    }
+    const next = list.map((x) => (x.id === req.params.id ? { ...x, scheduledAt: at, tz, kind, eventId } : x));
+    await writeAll(s.id, next);
+    res.json({ setup: card(next.find((x) => x.id === req.params.id)!) });
+  });
+  app.delete("/api/host/my-studio/setups/:id/schedule", requireHostSession, async (req, res) => {
+    const s = await studio(req, res);
+    if (!s) return;
+    const list = await readAll(s.id);
+    if (!list.some((x) => x.id === req.params.id)) return res.status(404).json({ message: "That studio isn't there any more." });
+    await writeAll(s.id, list.map((x) => (x.id === req.params.id ? { ...x, scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined } : x)));
+    res.json({ ok: true });
+  });
+  /** Their own upcoming member events, to link a studio's time to one. */
+  app.get("/api/host/my-studio/schedulable-events", requireHostSession, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const s = await studio(req, res);
+    if (!s) return;
+    res.json({ events: (await ownEvents(s.ownerEmail.trim().toLowerCase())).slice(0, 50) });
+  });
+
   app.patch("/api/host/my-studio/setups/:id", requireHostSession, async (req, res) => {
     const s = await studio(req, res);
     if (!s) return;
@@ -296,7 +399,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     if (!x) return res.status(404).json({ message: "That setup isn't there any more." });
     if (list.filter((y) => !y.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved studios. Delete one first.` });
     const taken = new Set(list.filter((y) => y.showId === x.showId).map((y) => y.name));
-    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: now(), usedAt: x.usedAt, status: "draft" };
+    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: now(), usedAt: x.usedAt, editedAt: x.editedAt, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined };
     await writeAll(s.id, [...list, copy]);
     res.json({ setup: card(copy) });
   });
