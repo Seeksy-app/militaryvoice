@@ -3,6 +3,9 @@
  * pages (third-party sources only where noted), verified 2026-11-25 and rechecked 2026-11-26 against the PM's
  * audit (exports/military-fares/fares-audit-26nov.md; United couldn't be rechecked, so it's "medium" now). Not
  * booking advice: prices and rules change. Recheck Southwest after 1 Jan 2027 and Breeze after 4 Dec 2026.
+ * 28 Nov 2026 (PM, verified on official pages: exports/military-fares/additions-28nov.json): Cape Air, Air Canada and
+ * Lufthansa Group (low confidence) added; American's Admirals Club, Delta Vacations, Alaska and the Allegiant/Sun
+ * Country merger corrected. Recheck Delta Vacations after 1 Jan 2027 and Sun Country when the FAA single certificate lands.
  * The flight search attaches the row for each airline it finds; `callDesk` below is where "Have us call" rings.
  */
 export type MilitaryEligibility = "active_duty" | "reserve" | "national_guard" | "dependents" | "veterans" | "retirees";
@@ -34,7 +37,7 @@ export type MilitaryAirline = {
   last_verified: string;
   quick: MilitaryFareQuick;
 };
-export const MILITARY_FARES_VERIFIED = "2026-11-26";
+export const MILITARY_FARES_VERIFIED = "2026-11-28";
 export const MILITARY_AIRLINES: MilitaryAirline[] = [
   {
     "airline": "Delta Air Lines",
@@ -45,10 +48,10 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
       "active_duty"
     ],
     "veterans_note": "Nothing. Every Delta military page is limited to 'active members' of the Army, Marine Corps, Navy, Air Force, Space Force and Coast Guard. There's no veteran fare, bag perk or WeSalute flight discount. [Delta pages + military.com, which also says the page covers active duty only]",
-    "verification": "Not stated on Delta's pages. In practice this is a military ID at check-in, plus orders for the orders allowance. Delta Vacations' military offer verifies with a military email address (older Delta page).",
+    "verification": "Not stated on Delta's pages. In practice this is a military ID at check-in, plus orders for the orders allowance. Delta Vacations' military offer verifies with a military email address (deltavacations.com/military).",
     "bags_leisure": "Active members on personal travel (delta.com military baggage page): Main/Comfort (incl. Basic): 2 free at 50 lb. Premium Select: 3 free at 50 lb. First/Delta One: 3 free at 70 lb. 62 linear in max. Applies to Delta-marketed tickets, including flights operated by Aeromexico, Air France, KLM, Korean Air and Virgin Atlantic.",
     "bags_orders": "5 free bags in every cabin, up to 80 linear in and under 100 lb each (delta.com). Subject to embargoes and regional weight limits.",
-    "other_perks": "Early boarding for active duty. Delta Vacations military discount: the older page says up to $300 off plus 500 bonus miles, requested by submitting a military email. Military pet travel (pets checked on PCS orders, $200). Discounted medical-emergency fares for families of war-injured members. No lounge or change-fee perk is stated.",
+    "other_perks": "Early boarding for active duty. Delta Vacations military discount: $25 (packages under $1,500), $75 ($1,500-3,999), $125 ($4,000-6,999) or $200 ($7,000+) off per booking, taken off the hotel and car, not the airfare. For active-duty members and companions on the same itinerary; the member must be active at booking and travel. Book by 1 Jan 2027 for travel any time. Minimum 2-night hotel; at least one Delta flight; not Globus brands, Asia escorted tours or groups of 10+. Submit a military email on the page to get an eCertificate code. Military pet travel (pets checked on PCS orders, $200). Discounted medical-emergency fares for families of war-injured members. No lounge or change-fee perk is stated.",
     "stacking": "Not stated.",
     "how_to_book": "Active duty only: call Delta Reservations at 800-221-1212 and ask for the active-duty military fare for personal travel. Compare it with the public fare on delta.com. Bring your military ID to the counter for the leisure bag allowance. Veterans: no Delta-specific benefit, so book public fares.",
     "booking_url": "https://www.delta.com/us/en/special-circumstances/military-travel/overview",
@@ -57,10 +60,11 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
       "https://www.delta.com/us/en/baggage/checked-baggage/military-baggage-allowance",
       "https://www.delta.com/content/www/en_US/traveling-with-us/special-travel-needs/military-flights.html",
       "https://www.military.com/discounts/delta-air-lines-military-discount",
-      "https://pro.delta.com/content/agency/us/en/policy-library/special-fare-programs/military-government.html"
+      "https://pro.delta.com/content/agency/us/en/policy-library/special-fare-programs/military-government.html",
+      "https://www.deltavacations.com/military"
     ],
     "confidence": "medium",
-    "last_verified": "2026-11-26",
+    "last_verified": "2026-11-28",
     "quick": {
       "active_duty_fare": "Unpublished % (phone)",
       "veteran_fare": "Nothing",
@@ -117,18 +121,19 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
     "verification": "Military ID at the check-in counter, plus orders for the orders allowance. Dependents on orders show a Military Dependent ID and a copy of the active orders. Boarding perk needs military ID. [aa.com]",
     "bags_leisure": "Active U.S. military on personal or leisure travel: up to 3 free bags, 50 lb and 62 in each. Only on American-marketed and American-operated itineraries, not partner-operated codeshares. 'Active' means Air Force, Army, Coast Guard, Marines, Navy, Space Force and cadets. Explicitly excluded: Reserves, National Guard, civilian military ID holders and USPHS. The rules give dependents no leisure bag perk.",
     "bags_orders": "Up to 5 free bags, 100 lb and 115 in each (126 in before 17 Apr 2024). Dependents on orders get the same with a dependent ID and a copy of the orders. (aa.com's specialty-items page says up to 3 on orders; the benefits page says 5. We show 5.)",
-    "other_perks": "Active-duty military with ID board in Group 1 alongside First. Pet charges waived for working military dogs on duty. Checked pets accepted for active duty on assignment. Miles for Heroes donations. Preferred seats are free for active military traveling on a military fare. Military-fare tickets can't prepay bags online. No stated change-fee or lounge perk. (aa.com search snippets; the pages returned 403.)",
+    "other_perks": "Active-duty military with ID board in Group 1 alongside First. Pet charges waived for working military dogs on duty. Checked pets accepted for active duty on assignment. Miles for Heroes donations. Preferred seats are free for active military traveling on a military fare. Military-fare tickets can't prepay bags online. Free Admirals Club entry for U.S. military personnel traveling in uniform on a same-day American-operated flight: show military ID and the boarding pass. You can bring immediate family (spouse, domestic partner and/or children under 18) or up to 2 guests. Subject to lounge capacity; not at the Airspace Lounge in San Diego or the JAL Sakura Lounge in Honolulu. No stated change-fee perk. (The Admirals Club rule is from aa.com's club page; the other perks are from aa.com search snippets, as those pages returned 403.)",
     "stacking": "Airfare: not stated. The WeSalute+ 10% off AA Vacations land portions combines with AA Vacations promotions.",
-    "how_to_book": "Book public fares on aa.com, or call AA Reservations to ask whether a military fare exists on your route. Active duty: show military ID at the counter for 3 free bags and at the gate for Group 1. Book only flights that American markets and operates, or the bag waiver won't apply. Veterans: there's no airfare perk, but WeSalute+ members save 10% on the land portion of AA Vacations packages.",
+    "how_to_book": "Book public fares on aa.com, or call AA Reservations to ask whether a military fare exists on your route. Active duty: show military ID at the counter for 3 free bags and at the gate for Group 1. Book only flights that American markets and operates, or the bag waiver won't apply. Veterans: there's no airfare perk, but WeSalute+ members save 10% on the land portion of round-trip AA Vacations packages, booked online only through WeSalute's private AA Vacations site (going to aavacations.com any other way, or changes made by phone agents, lose the discount).",
     "booking_url": "https://www.aa.com/web/i18n/customer-service/programs-products/military-benefits.html",
     "sources": [
       "https://www.aa.com/web/i18n/customer-service/programs-products/military-benefits.html",
       "https://www.aa.com/web/i18n/travel-info/baggage/specialty-and-sports.html#militarybags",
       "https://www.wesalute.com/offer/20281-american-airlines?g=military",
-      "https://www.aa.com/web/i18n/customer-service/contact-american/reservations-and-ticket-changes.html"
+      "https://www.aa.com/web/i18n/customer-service/contact-american/reservations-and-ticket-changes.html",
+      "https://www.aa.com/web/i18n/travel-info/clubs/admirals-club-access.html"
     ],
     "confidence": "high",
-    "last_verified": "2026-11-26",
+    "last_verified": "2026-11-28",
     "quick": {
       "active_duty_fare": "Some markets (phone)",
       "veteran_fare": "Nothing on flights",
@@ -152,7 +157,7 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
     "verification": "Military fare: show a valid active-duty Armed Forces ID, or separation papers within 7 days of discharge. Dependents aged 10 and over show a Uniformed Services dependent ID marked 'active' at check-in. Bags and lounge: valid military ID. Veterans: WeSalute+ membership, checked by WeSalute.",
     "bags_leisure": "The pages conflict. The Alaska/Hawaiian baggage-waiver table says active duty with ID on leisure travel (no orders) gets bags 1-3 free at 70 lb and 'free up to 5 at 70 lbs., then determined by region'. Dependents without orders on the same reservation get 2 free at 50 lb (footnote: from bookings made after 14 Oct 2025; before that, dependents matched active duty). The 'Military and veteran benefits' page still says 'first 2 bags free; 5 on orders'. Treat the bag table as current (likely 5 free) and confirm.",
     "bags_orders": "Active duty and dependents on orders: up to 5 free at 70 lb, with overweight and oversize fees waived for up to 5 bags. U.S. military retirees on orders: free bags as well.",
-    "other_perks": "Gate agents offer early boarding. Free change or cancel-and-refund when military orders prevent travel. Discounted Alaska Lounge day pass with military ID on paid or award tickets; free for official travel booked through SATO. 15% off inflight food for service members and families. Pet-cargo discount on PCS.",
+    "other_perks": "Gate agents offer early boarding. Free change or cancel-and-refund when military orders prevent travel. Discounted Alaska Lounge day pass for active-duty members with military ID on paid or award Alaska tickets (price not published); free on official travel booked through SATO departing within 3 hours, space available. 15% off food bought on board for active-duty members and their accompanying spouse and dependent children: show military ID to the flight attendant. Pet-cargo discount on PCS.",
     "stacking": "Military bag waivers don't combine with other free-bag allowances. The WeSalute+ 5% can't be combined with other promotions or award travel.",
     "how_to_book": "Active duty or Reserve on active duty: call Alaska Reservations, ask for the military fare on your route, and compare it with alaskaair.com. Veterans and everyone else: join WeSalute+, link your Atmos Rewards account, and book through WeSalute's 'Atmos for Business' portal for 5% off base fares (not Saver fares or select First Class). Bring military ID for bags, early boarding and the lounge-pass discount.",
     "booking_url": "https://www.alaskaair.com/content/planning/military-fares",
@@ -165,7 +170,7 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
       "https://www.alaskaair.com/content/about-us/help-contact/contact-us"
     ],
     "confidence": "medium",
-    "last_verified": "2026-11-26",
+    "last_verified": "2026-11-28",
     "quick": {
       "active_duty_fare": "Some markets (phone)",
       "veteran_fare": "5% with WeSalute+",
@@ -331,7 +336,7 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
       "https://faq.flyfrontier.com/help/do-you-offer-military-discounts"
     ],
     "confidence": "high",
-    "last_verified": "2026-11-26",
+    "last_verified": "2026-11-28",
     "quick": {
       "active_duty_fare": "None",
       "veteran_fare": "Nothing",
@@ -357,17 +362,18 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
     "verification": "Show military ID at the airport, where an agent checks it and adds the free items. Accepted: CAC, Uniformed Services ID, DD Form 2, DD-214, DD Form 2765, a veteran ID card, or a driver's license with a veteran designation. Spouses: DD Form 1173 or 1173-1, with the sponsor on the same reservation. Children under 10 need no ID. Allegiant describes no online verification.",
     "bags_leisure": "Service members and veterans get up to 2 checked bags (under 99 lb each; the 2024 release says under 100 lb) with oversize fees waived up to 115 linear inches, 1 carry-on, 1 personal item and 1 in-cabin pet, all free. A spouse, partner or children on the same reservation get the same. Domestic flights only.",
     "bags_orders": "Same bags. With orders, active-duty and reserve members also get no change or cancel fees, and a full refund (with documents) if orders cancel the trip; this extends to family on the same reservation.",
-    "other_perks": "Priority boarding for eligible travelers, including U.S. military veterans and their spouse, domestic partner, children and dependents on the same itinerary (Customer Service Plan). One in-cabin pet free. If you prepaid bags online, call Customer Care after your ID is checked to get a credit for the eligible fees.",
+    "other_perks": "Priority boarding for eligible travelers, including U.S. military veterans and their spouse, domestic partner, children and dependents on the same itinerary (Customer Service Plan). One in-cabin pet free. If you prepaid bags online, call Customer Care after your ID is checked to get a credit for the eligible fees. Allegiant bought Sun Country on 13 May 2026, but the airlines still run separately: separate brands, booking systems, websites, apps and loyalty programs. Allegiant's military and veteran perks are published for Allegiant flights only, so they don't carry over to Sun Country flights (Allegiant's pages don't say either way).",
     "stacking": "Not stated.",
     "how_to_book": "Book a normal fare on allegiantair.com and don't buy bags or a carry-on. At the airport, go to the counter with your veteran or military ID (DD-214, VA card or a license with a veteran mark works) and the agent adds the free bags, pet and boarding pass. If you already paid for bags, call Customer Care for a credit.",
     "booking_url": "https://www.allegiantair.com/military-discount",
     "sources": [
       "https://www.allegiantair.com/military-discount",
       "https://ir.allegiantair.com/news/news-details/2024/Allegiant-Salutes-our-Military-Members-and-Veterans-with-Benefits-for-Passengers-and-Team-Members/default.aspx",
-      "https://www.allegiantair.com/customer-service-plan"
+      "https://www.allegiantair.com/customer-service-plan",
+      "https://www.allegiantair.com/together-we-fly"
     ],
     "confidence": "high",
-    "last_verified": "2026-11-26",
+    "last_verified": "2026-11-28",
     "quick": {
       "active_duty_fare": "None (fee waivers on orders)",
       "veteran_fare": "Free bags + priority boarding",
@@ -388,7 +394,7 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
     "verification": "Sun Country's pages don't say how status is checked. Third-party guides (Thrifty Traveler, updated Aug 13, 2026; UpgradedPoints) say you show a valid CAC marked 'Uniformed Services' at the airport.",
     "bags_leisure": "Active U.S. military get 2 checked bags up to 100 lb each, 1 overhead carry-on and oversize fees waived on the first two checked bags. Companions and dependents pay standard fees. The page doesn't limit this to orders, so it covers personal trips.",
     "bags_orders": "Same as personal travel; Sun Country publishes no separate allowance for orders or PCS. A third bag or more costs the standard fee. For four or more bags, call Reservations.",
-    "other_perks": "A Sun Country 'stories' blog post says military members can board early on scheduled flights, but the help center doesn't confirm it. Sun Country also flies military charters (a separate business, not open to the public).",
+    "other_perks": "A Sun Country 'stories' blog post says military members can board early on scheduled flights, but the help center doesn't confirm it. Sun Country also flies military charters (a separate business, not open to the public). Owned by Allegiant since 13 May 2026, but still sold and run separately: book and manage on suncountry.com, separate loyalty, and Sun Country's own bag rules apply (Allegiant's veteran perks don't). Second-hand (AirlineGeeks, July 2026): the Sun Country brand goes once the FAA issues a single certificate, estimated 18-24 months out. Recheck then.",
     "stacking": "Not stated.",
     "how_to_book": "Book any fare on suncountry.com without adding bags. At the airport, check in at the counter with your CAC and ask for the active-military bag waiver.",
     "booking_url": "https://www.suncountry.com/help-center/bags-and-seats",
@@ -398,10 +404,12 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
       "https://www.suncountry.com/help-center/flights",
       "https://thriftytraveler.com/guides/airlines/sun-country-baggage-fees/",
       "https://stories.suncountry.com/post/honoring-veterans-lisa-krieg-s-journey-from-the-u-s-air-force-to-director-of-business-intelligence",
-      "https://ir.suncountry.com/static-files/0e75bae8-3e47-4c35-8e63-9f78cf003b6b"
+      "https://ir.suncountry.com/static-files/0e75bae8-3e47-4c35-8e63-9f78cf003b6b",
+      "https://www.allegiantair.com/together-we-fly",
+      "https://ir.allegiantair.com/news/news-details/2026/Allegiant-Completes-Acquisition-of-Sun-Country-Airlines-Creating-the-Leading-Leisure-Focused-U-S--Airline/default.aspx"
     ],
     "confidence": "high",
-    "last_verified": "2026-11-26",
+    "last_verified": "2026-11-28",
     "quick": {
       "active_duty_fare": "None",
       "veteran_fare": "Nothing",
@@ -489,6 +497,110 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
     }
   },
   {
+    "airline": "Cape Air",
+    "iata": "9K",
+    "military_fares": "no",
+    "military_fare_details": "Cape Air's baggage page offers no military fare or discount. The only military benefit is the bag-fee exemption. [Source: capeair.com]",
+    "eligible": [
+      "active_duty",
+      "reserve",
+      "national_guard",
+      "dependents",
+      "retirees"
+    ],
+    "veterans_note": "Veterans who aren't retirees aren't covered: the current page names only Active Duty, Reserve and National Guard personnel, including dependents and retirees. (An older Cape Air page, and UpgradedPoints, mention a 'Veteran's ID Card' for retired personnel, but the current page doesn't.)",
+    "verification": "Show a Military or Dependent ID. The page doesn't say where, so expect to show it at check-in.",
+    "bags_leisure": "Standard bag fees are waived for eligible military, dependents and retirees with ID; size and weight limits still apply (50 lb / 62 in standard; 51-70 lb accepted for an extra fee, space permitting; nothing over 70 lb or 62 in). Normal fees for comparison: $30/$40 for tickets issued by 11 Aug 2026; from 12 Aug 2026 they vary by route ($30/$40 to $40/$50). The exemption applies only when the first flight on the ticket is a Cape Air (9K) flight; if a partner airline's flight is first, that airline's military rules apply.",
+    "bags_orders": "Same as personal travel; Cape Air publishes no separate allowance for orders.",
+    "other_perks": "None stated.",
+    "stacking": "Not stated.",
+    "how_to_book": "Book on capeair.com (or with a partner airline). If the first flight is Cape Air (9K), skip the bag fees and show your military or dependent ID at check-in for the exemption. If a partner's flight is first, that partner's military bag rules apply instead.",
+    "booking_url": "https://www.capeair.com/baggage/",
+    "sources": [
+      "https://www.capeair.com/baggage/",
+      "https://upgradedpoints.com/travel/airlines/cape-air-baggage-fees-policy/"
+    ],
+    "confidence": "high",
+    "last_verified": "2026-11-28",
+    "quick": {
+      "active_duty_fare": "None",
+      "veteran_fare": "Nothing",
+      "veteran_free_bags": "Retirees only",
+      "active_duty_bags_personal": "Standard bag fees waived",
+      "status": "operating"
+    }
+  },
+  {
+    "airline": "Air Canada",
+    "iata": "AC",
+    "military_fares": "no",
+    "military_fare_details": "Air Canada publishes no military fare or discount; its military benefit is an enhanced bag allowance. (A third-party guide, The Military Wallet, also says no fare discount is advertised.) [Source: aircanada.com checked-baggage page]",
+    "eligible": [
+      "active_duty",
+      "reserve",
+      "retirees"
+    ],
+    "veterans_note": "Retired U.S. military members qualify for the bag allowance; the page says 'active, retired and reserve members of the Canadian and U.S. military'. Veterans who aren't retirees aren't named. Air Canada doesn't list which U.S. IDs it accepts from retirees (its older policy PDF lists only Canadian documents), so ask before relying on it.",
+    "verification": "Valid military identification, shown to an Air Canada agent at the airport. The online and app check-in won't apply it automatically.",
+    "bags_leisure": "Up to 3 checked bags at 32 kg (70 lb) each, free, for personal and duty travel. Only on itineraries fully operated by Air Canada, Air Canada Rouge or Air Canada Express; with any other airline in the itinerary, Star Alliance partners included, standard fees apply. Spouses, family members, companions and RCMP officers are not covered.",
+    "bags_orders": "Same allowance (3 bags at 70 lb); the page covers duty travel too.",
+    "other_perks": "None stated.",
+    "stacking": "Not stated.",
+    "how_to_book": "Book any fare on aircanada.com, all flights operated by Air Canada, Rouge or Express. When checking in online or in the app, say you're travelling without a checked bag, even if you have one. At the airport, show your military ID to an agent, who tags the bags free. If you already declared a bag, see an agent and they'll waive the fee.",
+    "booking_url": "https://www.aircanada.com/us/en/aco/home/plan/baggage/checked.html",
+    "sources": [
+      "https://www.aircanada.com/us/en/aco/home/plan/baggage/checked.html",
+      "https://www.aircanada.ca/content/dam/aircanada/portal/documents/PDF/en/military_baggage_policy.pdf",
+      "https://themilitarywallet.com/discounts-on-flights/"
+    ],
+    "confidence": "high",
+    "last_verified": "2026-11-28",
+    "quick": {
+      "active_duty_fare": "None",
+      "veteran_fare": "Nothing",
+      "veteran_free_bags": "Retirees only (3 at 70 lb)",
+      "active_duty_bags_personal": "3 free (70 lb)",
+      "status": "operating"
+    }
+  },
+  {
+    "airline": "Lufthansa Group (Lufthansa, Austrian, SWISS, Brussels)",
+    "iata": "LH",
+    "military_fares": "yes",
+    "military_fare_details": "Up to 5% off the published base fare for members of WeSalute (founded as Veterans Advantage; Lufthansa's page still uses the old name). Lufthansa's terms: Lufthansa-operated flights, itineraries must start in the U.S., up to 8 travellers, taxes and carrier surcharges not discounted, some promotional web fares excluded, some routes may be excluded, and eligible flights carry a special offer indicator. WeSalute's page adds Austrian (OS), SWISS (LX) and Brussels Airlines (SN), which Lufthansa's own page doesn't mention. The two pages conflict on where to book: Lufthansa says tickets 'purchased on lufthansa.com', WeSalute says the offer 'is not available on the public reservations site' and is booked through WeSalute's own site (Lufthansa's page also mentions 'a special website'). WeSalute's older Lufthansa offer URL now redirects to a generic marketplace page, so the offer may be winding down. [Sources: lufthansa.com, wesalute.com]",
+    "eligible": [
+      "active_duty",
+      "reserve",
+      "national_guard",
+      "veterans",
+      "retirees",
+      "dependents"
+    ],
+    "veterans_note": "Veterans qualify through WeSalute membership. Lufthansa's page says anyone who served in any branch, in any period, wartime or peacetime, can enroll, plus next of kin (spouse, mother, father, son or daughter). WeSalute's page calls the plan both 'VetRewards' and WeSalute+ and doesn't say whether the free tier is enough. WeSalute+ costs $9.99 month-to-month or $59.95/yr per our existing entries, and its site showed a 3-year promo on 28 Nov.",
+    "verification": "WeSalute checks your service when you enroll. Lufthansa itself does no military check.",
+    "bags_leisure": "No military bag allowance found on Lufthansa's pages (a third-party blog says there is none). The normal fare allowance applies.",
+    "bags_orders": "Not stated.",
+    "other_perks": "None stated. Earn Miles & More miles as usual.",
+    "stacking": "Can't be combined with other discounts, award tickets (Miles & More or MileagePlus) or travel certificates, and not valid on promotional web fares or retroactively (WeSalute T&C).",
+    "how_to_book": "Join WeSalute through the link on Lufthansa's Veterans Advantage page (a 30-day trial is offered), then book through the WeSalute Lufthansa link while signed in. Look for the special offer indicator on eligible U.S.-origin Lufthansa flights and compare with the public fare. Confirm with WeSalute whether Austrian, SWISS and Brussels flights get the discount before relying on it.",
+    "booking_url": "https://www.lufthansa.com/us/en/veterans-advantage",
+    "sources": [
+      "https://www.lufthansa.com/us/en/veterans-advantage",
+      "https://www.wesalute.com/get-lufthansa-airlines",
+      "https://www.wesalute.com/offers/lufthansa-airlines-honors-you-5-flights",
+      "https://www.myticketstoindia.com/blog/lufthansa-baggage-allowance-policy/"
+    ],
+    "confidence": "low",
+    "last_verified": "2026-11-28",
+    "quick": {
+      "active_duty_fare": "Up to 5% with WeSalute",
+      "veteran_fare": "Up to 5% with WeSalute",
+      "veteran_free_bags": "No",
+      "active_duty_bags_personal": "No",
+      "status": "operating"
+    }
+  },
+  {
     "airline": "SATO Travel / Defense Travel System",
     "iata": "",
     "military_fares": "no",
@@ -569,6 +681,10 @@ export const MILITARY_CLAIM: Record<string, { veteran: ClaimLine; active: ClaimL
   SY: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Show your CAC at the counter for free bags", membership: "none" } },
   MX: { veteran: { line: "Free WeSalute code (book by Dec 4); ID for pre-boarding", membership: "free" }, active: { line: "Free WeSalute code (book by Dec 4); ID at the counter for bags", membership: "free" } },
   XP: { veteran: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%", membership: "either" }, active: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%", membership: "either" } },
+  "9K": { veteran: { line: "Retirees only: show your ID at check-in; Cape Air must fly first", membership: "none" }, active: { line: "Show military ID at check-in; Cape Air must fly first", membership: "none" } },
+  AC: { veteran: { line: "Retirees only: check in with no bag, then show ID to an agent", membership: "none" }, active: { line: "Check in with no bag, then show military ID to an agent", membership: "none" } },
+  // Low confidence (PM, 28 Nov): the line itself says the two pages disagree. No badge, as neither page says whether free WeSalute is enough.
+  LH: { veteran: { line: "Via WeSalute; Lufthansa and WeSalute disagree on where to book", membership: "none" }, active: { line: "Via WeSalute; Lufthansa and WeSalute disagree on where to book", membership: "none" } },
 };
 
 /**
@@ -590,6 +706,7 @@ export const MILITARY_BAG_FEES: Record<string, BagFees> = {
   SY: { first: null, second: null, note: "Sun Country's fee page didn't load for us; cheapest at booking, plus $10 at the gate.", source: "https://www.suncountry.com/bags-optional-services", verified: "2026-11-26" },
   MX: { first: null, second: null, note: "Breeze prices bags by fare and route; $75 if airport staff add it.", source: "https://www.flybreeze.com/fly-with-us/bag-pricing", verified: "2026-11-26" },
   XP: { first: 59, second: 59, note: "From $59 to $75 per bag each way, by when you add it; cheapest at booking.", source: "https://www.aveloair.com/optional-services", verified: "2026-11-26" },
+  "9K": { first: null, second: null, note: "By route for tickets issued from 12 Aug 2026: $30/$40 to $40/$50 ($30/$40 before).", source: "https://www.capeair.com/baggage/", verified: "2026-11-28" },
 };
 
 export const airlineByIata =(iata: string): MilitaryAirline | undefined =>
