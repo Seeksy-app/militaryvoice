@@ -143,6 +143,10 @@ const CSS = String.raw`
 /* An ad fills its page */
 .adpg { background:#000741; }
 .adpg img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+/* "Coming soon" marks for features in an ad that aren't live yet (Andrew, 28 Nov). Sized to the page, so they hold on a phone. */
+.adpg { container-type:size; }
+.adpg .soon { position:absolute; z-index:2; padding:.55cqw 1.1cqw; border-radius:999px; background:var(--gold); color:#000741; font:700 1.15cqw/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; white-space:nowrap; }
+.adpg .soonnote { position:absolute; z-index:2; left:5.9%; right:5.9%; bottom:1.5%; font:400 1.2cqw/1.4 var(--sans); color:rgba(255,255,255,.62); }
 
 /* ---- Cover ---- */
 .cover { background:#070a1c; color:#fff; }
@@ -491,8 +495,8 @@ function Browser({ url, src, className = "", style }: { url: string; src: string
   );
 }
 
-function Ad({ src, alt, id }: { src: string; alt: string; id?: string }) {
-  return <section className="pg adpg" id={id}><img src={IMG(src)} alt={alt} /></section>;
+function Ad({ src, alt, id, children }: { src: string; alt: string; id?: string; children?: ReactNode }) {
+  return <section className="pg adpg" id={id}><img src={IMG(src)} alt={alt} />{children}</section>;
 }
 
 const svgQr = (url: string) => QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000741", light: "#ffffff" } });
@@ -875,7 +879,11 @@ export default function CreatorEdition() {
 
         {/* 24–25 · Ads */}
         <Frame w={1632} label="Pages 24 and 25: advertisements">
-          <Ad src="ad-smartlink.jpg" alt="SmartLink: one link for everything you make" />
+          <Ad src="ad-smartlink.jpg" alt="SmartLink: one link for everything you make">
+            {/* The brands media kit isn't live yet (BRANDS_LIVE is false). */}
+            <span className="soon" style={{ right: "7.4%", top: "68.9%" }}>Coming soon</span>
+            <p className="soonnote">Coming soon: the brands media kit is on our roadmap and isn't available yet. Everything else here is live today.</p>
+          </Ad>
           <Ad src="ad-yvb-buddy.jpg" alt="YourVABenefits: write a VA buddy letter" />
         </Frame>
 
