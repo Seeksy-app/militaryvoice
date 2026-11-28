@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Bookmark, Check, ListFilter, Mail, Search, Trash2, Upload, Users, X } from "lucide-react";
 import { BUILT_IN_AUDIENCES, PATH_LABEL, filterIsActive, matchesFilter, type AudienceFilter, type SavedAudience } from "@shared/crm";
+import { Face, PlatformList, formatEngagement } from "@/components/PersonBits";
+import { formatFollowers } from "@/components/SocialIcons";
 
 // People: the CRM's front door. Everyone we have a relationship with, one
 // row each — members, podcasters on any event, Discovery users, sponsors,
@@ -15,6 +17,8 @@ import { BUILT_IN_AUDIENCES, PATH_LABEL, filterIsActive, matchesFilter, type Aud
 export type Person = {
   email: string; name: string; roles: string[]; plan: string; path: string; shows: string[]; events: { id: number; name: string }[];
   smartlink: string; hosted: boolean; unsubscribed: boolean; stage: string; tags: string[]; joinedAt: string; lastActivityAt: string;
+  /** Their face, socials and reach (28 Nov 2026): from their profile and social_metrics; blank or null when we don't know. */
+  photoUrl?: string; platforms?: { platform: string; followers: number | null }[]; followers?: number | null; engagement?: number | null;
 };
 export type Audience = { key: string; label: string; count: number; reachable: number };
 type Data = { people: Person[]; audiences: Audience[]; saved: SavedAudience[] };
@@ -135,19 +139,21 @@ export function People({ eventId, onSelect, onEmail }: {
   };
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[230px_minmax(0,1fr)]" data-testid="crm-people">
-      {/* Audiences: who you can look at, and email, in one press. */}
-      <nav className="flex gap-1.5 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible" aria-label="Audiences">
+    <div className="flex flex-col gap-3" data-testid="crm-people">
+      {/* Audiences: who you can look at, and email, in one press. A row of pills over the table (28 Nov 2026: the side
+          rail took the width the names needed). Phones scroll it sideways. */}
+      <nav className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 md:flex-wrap md:overflow-visible" aria-label="Audiences">
         {audiences.map((a, i) => (
           <div key={a.key} className="contents">
-          {a.key.startsWith("saved:") && !audiences[i - 1]?.key.startsWith("saved:") && <p className="hidden px-3 pt-3 text-[11px] font-semibold uppercase tracking-[0.1em] text-muted-foreground lg:block">Saved</p>}
+          {a.key.startsWith("saved:") && !audiences[i - 1]?.key.startsWith("saved:") && <span aria-hidden className="mx-1 hidden w-px self-stretch bg-border md:block" />}
           <button
             type="button"
             onClick={() => { setAud(a.key); setPicked(new Set()); }}
-            className={`flex shrink-0 items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition ${aud === a.key ? "bg-[#053877] font-semibold text-white" : "text-foreground hover:bg-muted"}`}
+            aria-pressed={aud === a.key}
+            className={`tap-44 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] transition ${aud === a.key ? "border-[#053877] bg-[#053877] font-semibold text-white" : "border-border bg-card text-foreground hover:border-[#053877]/40"}`}
             data-testid={`crm-aud-${a.key}`}
           >
-            <span className="truncate">{a.label}</span>
+            {a.label}
             <span className={`tabular-nums text-xs ${aud === a.key ? "text-white/80" : "text-muted-foreground"}`}>{a.count}</span>
           </button>
           </div>
@@ -220,39 +226,50 @@ export function People({ eventId, onSelect, onEmail }: {
           ) : rows.length === 0 ? (
             <div className="p-10 text-center text-sm text-muted-foreground"><Users className="mx-auto mb-2 h-6 w-6 opacity-50" />Nobody here{q ? ` matching "${q}"` : ""}.</div>
           ) : (
-            <div className="max-h-[68vh] overflow-auto">
-              <table className="w-full text-sm">
-                <thead className="sticky top-0 z-10 bg-muted text-left text-[11px] uppercase tracking-[0.1em] text-muted-foreground">
-                  <tr>
-                    <th className="w-10 px-3 py-2"><input type="checkbox" aria-label="Select everyone shown" className="h-4 w-4 accent-[#053877]" checked={allOnScreen} onChange={() => setPicked(allOnScreen ? new Set() : new Set(rows.map((r) => r.email)))} /></th>
-                    <th className="px-3 py-2 font-medium">Person</th>
-                    <th className="hidden px-3 py-2 font-medium md:table-cell">Who they are</th>
-                    <th className="hidden px-3 py-2 font-medium sm:table-cell">Plan</th>
-                    <th className="px-3 py-2 text-right font-medium">Last heard</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {rows.slice(0, 500).map((p) => (
-                    <tr key={p.email} className={`cursor-pointer hover:bg-muted/40 ${picked.has(p.email) ? "bg-[#053877]/5" : ""}`} onClick={() => onSelect(p)} data-testid={`crm-person-${p.email}`}>
-                      <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
-                        <input type="checkbox" aria-label={`Select ${p.name || p.email}`} className="h-4 w-4 accent-[#053877]" checked={picked.has(p.email)} onChange={() => toggle(p.email)} />
-                      </td>
-                      <td className="max-w-0 px-3 py-2.5">
-                        <div className="truncate font-medium">{p.name || p.email.split("@")[0]}{p.unsubscribed && <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">Unsubscribed</span>}</div>
-                        <div className="truncate text-xs text-muted-foreground">{p.email}{p.shows[0] ? ` · ${p.shows[0]}` : ""}</div>
-                      </td>
-                      <td className="hidden px-3 py-2.5 md:table-cell">
-                        <div className="flex flex-wrap gap-1">
-                          {p.roles.map((r) => <span key={r} className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${ROLE_TONE[r] ?? "bg-muted"}`}>{r}</span>)}
-                          {p.events.length > 0 && !eventId && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground" title={p.events.map((e) => e.name).join(", ")}>{p.events.length === 1 ? p.events[0].name : `${p.events.length} events`}</span>}
-                        </div>
-                      </td>
-                      <td className="hidden px-3 py-2.5 text-xs sm:table-cell">{p.plan || <span className="text-muted-foreground">—</span>}</td>
-                      <td className="whitespace-nowrap px-3 py-2.5 text-right text-xs text-muted-foreground">{ago(p.lastActivityAt)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <div className="max-h-[72vh] overflow-auto">
+              {/* The Directories table's look (28 Nov 2026): a face, the full name, then what we know of their reach. Under
+                  1280px the tags sit under the email, so the name and email keep their width. */}
+              <div className="sticky top-0 z-10 hidden items-center gap-3 border-b border-border bg-muted px-4 py-2 text-xs font-semibold text-muted-foreground lg:grid lg:grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1fr)_64px_84px_76px] xl:grid-cols-[20px_minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.2fr)_72px_92px_84px]">
+                <input type="checkbox" aria-label="Select everyone shown" className="h-4 w-4 accent-[#053877]" checked={allOnScreen} onChange={() => setPicked(allOnScreen ? new Set() : new Set(rows.map((r) => r.email)))} />
+                <span>Person</span><span className="hidden xl:block">Who they are</span><span>Platforms</span><span className="text-right">Followers</span><span className="text-right">Engagement</span><span className="text-right">Last heard</span>
+              </div>
+              {rows.slice(0, 500).map((p) => {
+                const tags = (
+                  <>
+                    {p.roles.map((r) => <span key={r} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-medium ${ROLE_TONE[r] ?? "bg-muted"}`}>{r}</span>)}
+                    {p.plan && <span className="whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-foreground/80" title="Plan">{p.plan}</span>}
+                    {p.events.length > 0 && !eventId && <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground" title={p.events.map((e) => e.name).join(", ")}>{p.events.length === 1 ? p.events[0].name : `${p.events.length} events`}</span>}
+                  </>
+                );
+                const eng = formatEngagement(p.engagement);
+                return (
+                  <div key={p.email} role="button" tabIndex={0} onClick={() => onSelect(p)} onKeyDown={(e) => { if (e.key === "Enter") onSelect(p); }}
+                    className={`grid cursor-pointer grid-cols-[20px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 border-b border-border px-4 py-3 last:border-b-0 hover:bg-muted/40 lg:grid-cols-[20px_minmax(0,1.8fr)_minmax(0,1fr)_64px_84px_76px] xl:grid-cols-[20px_minmax(0,2fr)_minmax(0,1.6fr)_minmax(0,1.2fr)_72px_92px_84px] ${picked.has(p.email) ? "bg-[#053877]/5" : ""}`}
+                    data-testid={`crm-person-${p.email}`}>
+                    <span className="tap-44 self-center" onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" aria-label={`Select ${p.name || p.email}`} className="h-4 w-4 accent-[#053877]" checked={picked.has(p.email)} onChange={() => toggle(p.email)} />
+                    </span>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Face url={p.photoUrl ?? ""} name={p.name} email={p.email} size={36} />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold leading-snug">{p.name || p.email.split("@")[0]}{p.unsubscribed && <span className="ml-2 whitespace-nowrap rounded bg-red-100 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">Unsubscribed</span>}</p>
+                        <p className="truncate text-xs text-muted-foreground" title={p.email}>{p.email}{p.shows[0] ? ` · ${p.shows[0]}` : ""}</p>
+                        <div className="mt-1.5 flex flex-wrap gap-1 xl:hidden">{tags}</div>
+                      </div>
+                    </div>
+                    {/* Phone: when we last heard, on the right of the name. */}
+                    <span className="self-start whitespace-nowrap pt-0.5 text-right text-xs text-muted-foreground lg:hidden">{ago(p.lastActivityAt)}</span>
+                    <div className="hidden min-w-0 flex-wrap gap-1 xl:flex">{tags}</div>
+                    <div className={`col-span-3 ${p.platforms?.length || p.followers ? "flex" : "hidden lg:flex"} min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pl-[80px] text-xs text-muted-foreground lg:col-span-1 lg:pl-0`}>
+                      <PlatformList platforms={p.platforms ?? []} />
+                      <span className="lg:hidden">{p.followers ? `${formatFollowers(p.followers)} followers` : ""}{p.followers && eng ? " · " : ""}{eng ? `${eng} engagement` : ""}</span>
+                    </div>
+                    <span className="hidden text-right text-sm font-semibold tabular-nums lg:block">{p.followers ? formatFollowers(p.followers) : <span className="font-normal text-muted-foreground">—</span>}</span>
+                    <span className="hidden text-right text-sm font-semibold tabular-nums lg:block">{eng ?? <span className="font-normal text-muted-foreground">—</span>}</span>
+                    <span className="hidden whitespace-nowrap text-right text-xs text-muted-foreground lg:block">{ago(p.lastActivityAt)}</span>
+                  </div>
+                );
+              })}
               {rows.length > 500 && <p className="p-3 text-center text-xs text-muted-foreground">Showing 500 of {rows.length}. Search to narrow it.</p>}
             </div>
           )}

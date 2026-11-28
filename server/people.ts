@@ -15,7 +15,7 @@ import { PLANS } from "../shared/tokens.js";
 import { BUILT_IN_AUDIENCES, matchesFilter, type AudienceFilter, type SavedAudience } from "../shared/crm.js";
 import {
   bioPages, contacts, discoveryMembers, eventTeam, events, hostedShows, inboundEmails, mailLog,
-  podcasterProfiles, postifySubscriptions, pathOf, platformInterest, reminders, signups, sponsorInquiries, sponsorLeads,
+  podcasterProfiles, postifySubscriptions, pathOf, platformInterest, reminders, signups, socialMetrics, sponsorInquiries, sponsorLeads,
 } from "../shared/schema.js";
 
 export type Role = "Member" | "Podcaster" | "Co-host" | "Discovery" | "Sponsor" | "Team" | "Listener" | "Imported" | "Organization";
@@ -168,6 +168,55 @@ export async function listPeople(eventId: number | null): Promise<Person[]> {
   return Array.from(map.values()).sort((a, b) => (b.lastActivityAt || "").localeCompare(a.lastActivityAt || ""));
 }
 
+/** A person as the People page shows them: their face, socials and reach as well (28 Nov 2026). */
+export type PersonWithReach = Person & { photoUrl: string; platforms: { platform: string; followers: number | null }[]; followers: number | null; engagement: number | null };
+
+/**
+ * Faces and reach for the People page only (campaign sends never need them). The photo is their profile's directory
+ * picture, else its photo. Platforms come from social_metrics (what Discovery measured, with engagement), and any
+ * the profile lists that it hasn't measured. Engagement is weighted by followers, so a big account counts for more.
+ */
+async function withReach(people: Person[]): Promise<PersonWithReach[]> {
+  const want = new Set(people.map((p) => p.email));
+  const photo = new Map<string, string>();
+  const plats = new Map<string, Map<string, number | null>>();
+  const rates = new Map<string, { rate: number; followers: number }[]>();
+  const plat = (e: string) => { let m = plats.get(e); if (!m) { m = new Map(); plats.set(e, m); } return m; };
+  const key = (p: string) => { const k = p.trim().toLowerCase(); return k === "twitter" ? "x" : k; };
+  for (const m of await db.select({ email: socialMetrics.email, platform: socialMetrics.platform, followers: socialMetrics.followers, rate: socialMetrics.engagementRate }).from(socialMetrics)) {
+    const e = norm(m.email); const k = key(m.platform);
+    if (!want.has(e) || !k) continue;
+    const n = Number(m.followers) || 0;
+    const had = plat(e).get(k) ?? 0;
+    plat(e).set(k, Math.max(had, n) || null);
+    const r = parseFloat(String(m.rate).replace("%", ""));
+    if (Number.isFinite(r) && r >= 0) { const list = rates.get(e) ?? []; list.push({ rate: r, followers: n }); rates.set(e, list); }
+  }
+  for (const pr of await db.select({ email: podcasterProfiles.email, dir: podcasterProfiles.directoryImage, photo: podcasterProfiles.photoUrl, socials: podcasterProfiles.socialAccounts }).from(podcasterProfiles)) {
+    const e = norm(pr.email);
+    if (!want.has(e)) continue;
+    const face = (pr.dir || pr.photo || "").trim();
+    if (face && !photo.has(e)) photo.set(e, face);
+    try {
+      const list = JSON.parse(pr.socials || "[]") as { platform?: string; followers?: number }[];
+      for (const a of Array.isArray(list) ? list : []) {
+        const k = key(String(a.platform ?? ""));
+        if (!k || plat(e).has(k)) continue;
+        const n = Number(a.followers);
+        plat(e).set(k, Number.isFinite(n) && n > 0 ? n : null);
+      }
+    } catch { /* a profile with no socials */ }
+  }
+  return people.map((p) => {
+    const list = Array.from(plats.get(p.email) ?? [], ([platform, followers]) => ({ platform, followers })).sort((a, b) => (b.followers ?? 0) - (a.followers ?? 0));
+    const total = list.reduce((n, x) => n + (x.followers ?? 0), 0);
+    const r = rates.get(p.email) ?? [];
+    const weight = r.reduce((n, x) => n + x.followers, 0);
+    const engagement = !r.length ? null : weight > 0 ? r.reduce((n, x) => n + x.rate * x.followers, 0) / weight : r.reduce((n, x) => n + x.rate, 0) / r.length;
+    return { ...p, photoUrl: photo.get(p.email) ?? "", platforms: list, followers: total || null, engagement: engagement == null ? null : Math.round(engagement * 100) / 100 };
+  });
+}
+
 /** Who an audience reaches (unsubscribed people never), for a campaign. */
 export async function audienceRecipients(key: string, eventId: number | null): Promise<{ email: string; firstName: string }[]> {
   const people = await listPeople(eventId);
@@ -202,7 +251,9 @@ export function registerPeople(app: Express, requireAdmin: RequestHandler) {
       const inIt = people.filter((p) => matchesFilter(p, a.filter));
       audiences.push({ key: `saved:${a.id}`, label: a.name, count: inIt.length, reachable: inIt.filter((p) => !p.unsubscribed).length });
     }
-    res.json({ people, audiences, saved });
+    // Faces and reach are extra: if reading them fails, the list still loads without them.
+    const shown = await withReach(people).catch((e) => { console.error("[people] reach:", (e as Error).message); return people; });
+    res.json({ people: shown, audiences, saved });
   });
 
   /** Save the filter on screen as an audience of its own; it shows in the list and as a campaign audience. */

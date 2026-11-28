@@ -5,9 +5,9 @@ import { ArrowLeft, Copy, Plus, Search, Star, Trash2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PlatformIcon, platformLabel, formatFollowers } from "@/components/SocialIcons";
+import { formatFollowers } from "@/components/SocialIcons";
+import { Face, PlatformList, asPlatform as asPlat } from "@/components/PersonBits";
 import { adminGet, adminSend } from "@/lib/adminApi";
-import { resolveUploadUrl } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { SocialPlatform } from "@shared/schema";
 
@@ -25,22 +25,12 @@ type Audience = { key: string; label: string; count: number };
 
 const NAVY = "#053877";
 const PLATS: [SocialPlatform, string][] = [["youtube", "YouTube"], ["instagram", "Instagram"], ["tiktok", "TikTok"], ["x", "X"], ["facebook", "Facebook"], ["linkedin", "LinkedIn"]];
-const asPlat = (p: string): SocialPlatform | null => {
-  const k = p === "twitter" ? "x" : p;
-  return (["instagram", "tiktok", "youtube", "x", "linkedin", "facebook", "threads"] as string[]).includes(k) ? (k as SocialPlatform) : null;
-};
 const navySwitch = "data-[state=checked]:bg-[#053877] dark:data-[state=checked]:bg-[#4f8fe0]";
 const pageUrl = (slug: string) => `${window.location.origin.replace("://militaryvoices", "://www.militaryvoices")}/directory/${slug}`;
 
 export function Directories() {
   const [open, setOpen] = useState<string | null>(null);
   return open ? <OneDirectory slug={open} onBack={() => setOpen(null)} /> : <AllDirectories onOpen={setOpen} />;
-}
-
-function Face({ url, size = 34 }: { url: string; size?: number }) {
-  return url
-    ? <img src={resolveUploadUrl(url)} alt="" className="shrink-0 rounded-full object-cover ring-2 ring-card" style={{ width: size, height: size }} />
-    : <span className="shrink-0 rounded-full bg-gradient-to-br from-slate-200 to-slate-400 ring-2 ring-card dark:from-slate-600 dark:to-slate-800" style={{ width: size, height: size }} />;
 }
 
 function Chip({ tone = "plain", children }: { tone?: "plain" | "public" | "default" | "featured"; children: React.ReactNode }) {
@@ -283,7 +273,7 @@ function OneDirectory({ slug, onBack }: { slug: string; onBack: () => void }) {
               {shown.map((m) => (
                 <div key={m.profileId} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2.5 last:border-b-0 md:grid-cols-[minmax(0,2.2fr)_minmax(0,1.6fr)_minmax(0,1.3fr)_90px_64px_70px_40px]" data-testid={`directory-member-${m.profileId}`}>
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Face url={m.photoUrl} />
+                    <Face url={m.photoUrl} name={m.name} />
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold">{m.name}</p>
                       <p className="truncate text-xs text-muted-foreground">{!all && m.selfHidden ? "Hidden by them · " : ""}{m.show || "No show yet"}<span className="md:hidden">{m.branch ? ` · ${m.branch}` : ""}</span></p>
@@ -295,8 +285,7 @@ function OneDirectory({ slug, onBack }: { slug: string; onBack: () => void }) {
                     <Switch checked={m.public} disabled={!all && !!m.selfHidden} title={!all && m.selfHidden ? "They've hidden themselves from directories on their Profile" : undefined} onCheckedChange={(v) => set.mutate({ profileId: m.profileId, public: v })} className={navySwitch} aria-label={`Public: ${m.name}`} />
                   </div>
                   <div className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 pl-[44px] text-xs text-muted-foreground md:col-span-1 md:pl-0">
-                    {m.platforms.map((p) => { const k = asPlat(p.platform); return k ? <span key={p.platform} className="inline-flex items-center gap-1 whitespace-nowrap" title={platformLabel(k)}><PlatformIcon platform={k} className="h-3.5 w-3.5" />{formatFollowers(p.followers ?? undefined) ?? ""}</span> : null; })}
-                    {!m.platforms.length && <span>—</span>}
+                    <PlatformList platforms={m.platforms} />
                     <span className="md:hidden">{m.followers ? `· ${formatFollowers(m.followers)} followers` : ""}</span>
                   </div>
                   <div className="hidden min-w-0 flex-wrap items-center gap-1 md:flex">
@@ -374,7 +363,7 @@ function AddMembers({ slug, have, onDone }: { slug: string; have: Set<number>; o
         {list.map((p) => (
           <label key={p.profileId} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-muted">
             <input type="checkbox" checked={picked.has(p.profileId)} onChange={(e) => setPicked((s) => { const n = new Set(s); if (e.target.checked) n.add(p.profileId); else n.delete(p.profileId); return n; })} className="h-4 w-4 accent-[#053877]" />
-            <Face url={p.photoUrl} size={28} />
+            <Face url={p.photoUrl} name={p.name} size={28} />
             <span className="min-w-0 flex-1 truncate text-sm"><b className="font-semibold">{p.name}</b>{p.show ? <span className="text-muted-foreground"> · {p.show}</span> : null}</span>
           </label>
         ))}
