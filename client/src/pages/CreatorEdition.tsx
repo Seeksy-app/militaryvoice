@@ -1,11 +1,13 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import QRCode from "qrcode";
+import { FlipView, FLIP_CSS } from "./CreatorEditionFlip";
 
 /**
  * VOICES · The Creator Edition. A 44-page magazine about the platform, at /creator-edition (second pass, 28 Nov 2026).
  *
  * - On a computer the pages are drawn at print size (US Letter, 816 × 1056 CSS px) as spreads and scaled to fit.
  * - On a phone (≤760px) the same pages reflow into one column; the covers and the ads stay whole, scaled to the screen.
+ * - ?view=flip turns the same pages into a flip magazine (CreatorEditionFlip.tsx); "Flip view" / "Scroll view" in the top bar.
  * - ?print=1 waits for fonts and pictures and opens print; @page is 8.5in × 11in with no margin, one page per sheet.
  *   public/creator-edition.pdf is made from that print view with headless Chrome.
  * - Type is the site's own: Cabinet Grotesk for headings, General Sans for text (both loaded in index.css).
@@ -66,6 +68,7 @@ const CSS = String.raw`
 .ce-bar .a { display:flex; gap:8px; flex:none; }
 .ce-btn { display:inline-flex; align-items:center; height:36px; padding:0 16px; border-radius:999px; font:600 13.5px/1 var(--sans); text-decoration:none; border:1px solid var(--ink); color:var(--ink); background:transparent; white-space:nowrap; }
 .ce-btn.gold { background:var(--gold); border-color:var(--gold); color:#000741; }
+button.ce-btn { cursor:pointer; font-family:var(--sans); }
 
 /* The table the magazine lies on */
 .ce-stack { display:flex; flex-direction:column; align-items:center; gap:44px; padding:40px 0 80px; }
@@ -405,6 +408,7 @@ const CSS = String.raw`
 /* ---- Phone: one column ---- */
 @media screen and (max-width:760px) {
   .ce-bar { padding:0 16px; } .ce-bar .t b, .ce-bar .t span { display:none; }
+  .ce-bar .a { gap:6px; } .ce-btn { padding:0 13px; } .ce-btn .lg { display:none; }
   .ce-stack { padding:0; gap:0; }
   .ce-frame { width:100% !important; height:auto !important; }
   .ce-sheet { display:block; width:auto !important; transform:none !important; box-shadow:none; }
@@ -505,6 +509,15 @@ export default function CreatorEdition() {
   const printing = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("print");
   const [qr, setQr] = useState("");
   const [qrAward, setQrAward] = useState("");
+  const [flip, setFlip] = useState(() => typeof window !== "undefined" && !printing && new URLSearchParams(window.location.search).get("view") === "flip");
+  const stackRef = useRef<HTMLElement>(null);
+  const toggleFlip = () => {
+    const url = new URL(window.location.href);
+    if (flip) { url.searchParams.delete("view"); url.hash = ""; } else url.searchParams.set("view", "flip");
+    window.history.replaceState(window.history.state, "", url);
+    setFlip(!flip);
+    window.scrollTo(0, 0);
+  };
 
   useEffect(() => {
     void svgQr(START_URL).then(setQr);
@@ -548,19 +561,20 @@ export default function CreatorEdition() {
   const qrSvg = <div className="code" dangerouslySetInnerHTML={{ __html: qr }} />;
 
   return (
-    <div className="ce" data-testid="creator-edition">
-      <style>{CSS}</style>
+    <div className={`ce ${flip ? "flipping" : ""}`} data-testid="creator-edition">
+      <style>{CSS + FLIP_CSS}</style>
       <header className="ce-bar">
         <a href="/" className="t" style={{ color: "inherit", textDecoration: "none" }}>
           <img src="/logo-wave.png" alt="" /><b>MilitaryVoices.ai</b><span>VOICES · The Creator Edition</span>
         </a>
         <div className="a">
-          <a className="ce-btn" href="/creator-edition.pdf" download data-testid="creator-edition-pdf">Download PDF</a>
+          <button type="button" className="ce-btn" onClick={toggleFlip} data-testid="creator-edition-view">{flip ? "Scroll view" : "Flip view"}</button>
+          <a className="ce-btn" href="/creator-edition.pdf" download data-testid="creator-edition-pdf"><span className="lg">{"Download\u00a0"}</span>PDF</a>
           <a className="ce-btn gold" href="/host/dashboard?start" data-testid="creator-edition-start">Start free</a>
         </div>
       </header>
 
-      <main className="ce-stack">
+      <main className={`ce-stack ${flip ? "flip" : ""}`} ref={stackRef}>
         {/* 1 · Cover */}
         <Frame w={816} keep label="Cover">
           <section className="pg cover">
@@ -1220,6 +1234,7 @@ export default function CreatorEdition() {
           </section>
         </Frame>
       </main>
+      {flip && <FlipView stackRef={stackRef} />}
     </div>
   );
 }
