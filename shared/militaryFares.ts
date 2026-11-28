@@ -665,26 +665,180 @@ export type Membership = "none" | "free" | "paid" | "either";
 export type ClaimLine = { line: string; membership: Membership };
 
 /**
- * How to claim the perk, in one short line per status (UI/UX, 26 Nov: Travel mockup). Written from the research
- * above (how_to_book, veterans_note, quick), not new facts: when those change, change these.
+ * A spouse or dependent child of a member: what they get flying with the member (same reservation) and flying alone,
+ * and what they show. "Not stated" = the airline's pages don't say; never a guess. (Travel Benefits Hub, PM 28 Nov.)
  */
-export const MILITARY_CLAIM: Record<string, { veteran: ClaimLine; active: ClaimLine }> = {
-  DL: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Phone only: ask Delta Reservations for the military fare", membership: "none" } },
-  UA: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Verify in MileagePlus, then book online", membership: "none" } },
-  AA: { veteran: { line: "No veteran perk on flights", membership: "none" }, active: { line: "Phone only: ask Reservations (some routes)", membership: "none" } },
-  AS: { veteran: { line: "Paid WeSalute+ and a linked Atmos account; not Saver fares", membership: "paid" }, active: { line: "Phone only: call Alaska Reservations", membership: "none" } },
-  HA: { veteran: { line: "Paid WeSalute+ and a linked Atmos account; not Saver fares", membership: "paid" }, active: { line: "Phone only: call Hawaiian Reservations", membership: "none" } },
-  B6: { veteran: { line: "Paid WeSalute+, then chat or call JetBlue; ask for the 2 bags", membership: "paid" }, active: { line: "Chat or call JetBlue for the MIL fare", membership: "none" } },
-  WN: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Phone only: call Southwest for the military fare", membership: "none" } },
-  F9: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Verify with ID.me in the Frontier app", membership: "none" } },
-  G4: { veteran: { line: "Show DD-214 or VA ID at the counter", membership: "none" }, active: { line: "Show military ID at the counter", membership: "none" } },
-  SY: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Show your CAC at the counter for free bags", membership: "none" } },
-  MX: { veteran: { line: "Free WeSalute code (book by Dec 4); ID for pre-boarding", membership: "free" }, active: { line: "Free WeSalute code (book by Dec 4); ID at the counter for bags", membership: "free" } },
-  XP: { veteran: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%", membership: "either" }, active: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%", membership: "either" } },
-  "9K": { veteran: { line: "Retirees only: show your ID at check-in; Cape Air must fly first", membership: "none" }, active: { line: "Show military ID at check-in; Cape Air must fly first", membership: "none" } },
-  AC: { veteran: { line: "Retirees only: check in with no bag, then show ID to an agent", membership: "none" }, active: { line: "Check in with no bag, then show military ID to an agent", membership: "none" } },
+export type SpouseLine = { withMember: string; alone: string; show: string };
+
+/**
+ * How to claim the perk, in one short line per status (UI/UX, 26 Nov: Travel mockup). Written from the research
+ * above (how_to_book, veterans_note, bags_leisure, verification, quick), not new facts: when those change, change these.
+ * `retiree` only where the airline's own page names retirees with a perk (JetBlue, Allegiant, Avelo, Air Canada,
+ * Cape Air); everywhere else a retiree gets the veteran line. Alaska/Hawaiian and Breeze name retirees only to
+ * exclude them, which the veteran line already covers.
+ */
+export const MILITARY_CLAIM: Record<string, { veteran: ClaimLine; active: ClaimLine; spouse: SpouseLine; retiree?: ClaimLine }> = {
+  DL: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Phone only: ask Delta Reservations for the military fare", membership: "none" },
+    spouse: { withMember: "Not stated for flights; Delta Vacations' discount covers companions on the member's booking", alone: "Not stated", show: "Not stated" } },
+  UA: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Verify in MileagePlus, then book online", membership: "none" },
+    spouse: { withMember: "The member's 5% fare and 3 free bags, on the same reservation", alone: "Normal bag allowance without orders", show: "Not stated" } },
+  AA: { veteran: { line: "No veteran perk on flights", membership: "none" }, active: { line: "Phone only: ask Reservations (some routes)", membership: "none" },
+    spouse: { withMember: "Admirals Club with a member in uniform; no bag perk", alone: "No perk on personal trips", show: "Military Dependent ID and the orders, on orders only" } },
+  AS: { veteran: { line: "Paid WeSalute+ and a linked Atmos account; not Saver fares", membership: "paid" }, active: { line: "Phone only: call Alaska Reservations", membership: "none" },
+    spouse: { withMember: "2 free bags at 50 lb on the same reservation; 15% off onboard food", alone: "Not stated", show: "Uniformed Services dependent ID marked 'active' (age 10 and over)" } },
+  HA: { veteran: { line: "Paid WeSalute+ and a linked Atmos account; not Saver fares", membership: "paid" }, active: { line: "Phone only: call Hawaiian Reservations", membership: "none" },
+    spouse: { withMember: "2 free bags at 50 lb on the same reservation; 15% off onboard food", alone: "Not stated", show: "Uniformed Services dependent ID marked 'active' (age 10 and over)" } },
+  B6: { veteran: { line: "Paid WeSalute+, then chat or call JetBlue; ask for the 2 bags", membership: "paid" }, active: { line: "Chat or call JetBlue for the MIL fare", membership: "none" },
+    spouse: { withMember: "The member's 5% fare and 2 free bags, on the same reservation", alone: "Not stated for personal trips", show: "Military Dependent ID (stated for duty trips)" },
+    retiree: { line: "Paid WeSalute+, then chat or call JetBlue; ask for the 2 bags", membership: "paid" } },
+  WN: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Phone only: call Southwest for the military fare", membership: "none" },
+    spouse: { withMember: "Military fare by phone (authorized dependents); bags not stated", alone: "Military fare by phone; normal bag fees", show: "ID showing active-duty dependent status (age 12 and over)" } },
+  F9: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Verify with ID.me in the Frontier app", membership: "none" },
+    spouse: { withMember: "The member's 2 free bags and carry-on, on the same itinerary", alone: "Normal fees", show: "Nothing: the member verifies with ID.me" } },
+  G4: { veteran: { line: "Show DD-214 or VA ID at the counter", membership: "none" }, active: { line: "Show military ID at the counter", membership: "none" },
+    spouse: { withMember: "The member's free bags and priority boarding, on the same reservation", alone: "Not covered: the member must be on the reservation", show: "DD Form 1173 or 1173-1; children under 10 need no ID" },
+    retiree: { line: "Covered as a veteran: show your ID at the counter", membership: "none" } },
+  SY: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Show your CAC at the counter for free bags", membership: "none" },
+    spouse: { withMember: "Normal fees", alone: "Normal fees", show: "Nothing" } },
+  MX: { veteran: { line: "Free WeSalute code (book by Dec 4); ID for pre-boarding", membership: "free" }, active: { line: "Free WeSalute code (book by Dec 4); ID at the counter for bags", membership: "free" },
+    spouse: { withMember: "The WeSalute 15% fare (immediate family) and pre-boarding; no free bags", alone: "The WeSalute 15% fare (immediate family); no free bags", show: "Your own WeSalute code at booking" } },
+  XP: { veteran: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%", membership: "either" }, active: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%", membership: "either" },
+    spouse: { withMember: "WeSalute+ covers immediate family (WeSalute's terms; Avelo's page doesn't say); bags not stated", alone: "WeSalute+ covers immediate family (WeSalute's terms)", show: "Nothing: the price is built in from WeSalute's link" },
+    retiree: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%; no free bags", membership: "either" } },
+  "9K": { veteran: { line: "Retirees only: show your ID at check-in; Cape Air must fly first", membership: "none" }, active: { line: "Show military ID at check-in; Cape Air must fly first", membership: "none" },
+    spouse: { withMember: "Free standard bags with a Dependent ID", alone: "Free standard bags with a Dependent ID", show: "Military Dependent ID" },
+    retiree: { line: "Show your military ID at check-in; Cape Air must fly first", membership: "none" } },
+  AC: { veteran: { line: "Retirees only: check in with no bag, then show ID to an agent", membership: "none" }, active: { line: "Check in with no bag, then show military ID to an agent", membership: "none" },
+    spouse: { withMember: "Not covered: spouses and family pay normal fees", alone: "Not covered", show: "Nothing" },
+    retiree: { line: "Check in with no bag, then show ID to an agent; Air Canada doesn't list which U.S. IDs it takes", membership: "none" } },
   // Low confidence (PM, 28 Nov): the line itself says the two pages disagree. No badge, as neither page says whether free WeSalute is enough.
-  LH: { veteran: { line: "Via WeSalute; Lufthansa and WeSalute disagree on where to book", membership: "none" }, active: { line: "Via WeSalute; Lufthansa and WeSalute disagree on where to book", membership: "none" } },
+  LH: { veteran: { line: "Via WeSalute; Lufthansa and WeSalute disagree on where to book", membership: "none" }, active: { line: "Via WeSalute; Lufthansa and WeSalute disagree on where to book", membership: "none" },
+    spouse: { withMember: "Up to 8 travellers on the member's WeSalute booking", alone: "A spouse can enrol in WeSalute as next of kin", show: "Nothing: WeSalute checks at enrolment" } },
+};
+
+/** Boarding and lounge, per status, in place of reading them out of other_perks. "None stated" = the pages name none. */
+export type PerStatus = { active: string; veteran: string; spouse: string; retiree?: string };
+export const MILITARY_BOARDING: Record<string, PerStatus> = {
+  DL: { active: "Early boarding", veteran: "None stated", spouse: "Not stated" },
+  UA: { active: "Pre-boarding", veteran: "None", spouse: "Not stated" },
+  AA: { active: "Group 1 with military ID", veteran: "None stated", spouse: "Not stated" },
+  AS: { active: "Gate agents offer early boarding", veteran: "None stated", spouse: "Not stated" },
+  HA: { active: "Gate agents offer early boarding", veteran: "None stated", spouse: "Not stated" },
+  B6: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+  WN: { active: "Priority Boarding, just before Group 1", veteran: "None", spouse: "Not stated" },
+  F9: { active: "None stated", veteran: "None", spouse: "None stated" },
+  G4: { active: "Priority boarding", veteran: "Priority boarding", spouse: "Priority boarding on the member's itinerary", retiree: "Priority boarding" },
+  SY: { active: "Early boarding per a Sun Country blog post; its help center doesn't confirm it", veteran: "None", spouse: "None" },
+  MX: { active: "Pre-boarding with military ID", veteran: "Pre-boarding with military ID", spouse: "Pre-boarding" },
+  XP: { active: "Priority boarding", veteran: "None (active duty only)", spouse: "Not stated", retiree: "None (active duty only)" },
+  "9K": { active: "None stated", veteran: "None stated", spouse: "None stated", retiree: "None stated" },
+  AC: { active: "None stated", veteran: "None stated", spouse: "None stated", retiree: "None stated" },
+  LH: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+};
+export const MILITARY_LOUNGE: Record<string, PerStatus> = {
+  DL: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+  UA: { active: "United Club if there's space and you meet its access rules (United's wording is vague)", veteran: "None stated", spouse: "Not stated" },
+  AA: { active: "Free Admirals Club in uniform with a same-day American-operated boarding pass; bring immediate family or up to 2 guests", veteran: "None stated", spouse: "With the member in uniform (spouse, domestic partner, children under 18)" },
+  AS: { active: "Discounted Alaska Lounge day pass on paid or award tickets (price not published); free on SATO official travel, space available", veteran: "None stated", spouse: "Not stated" },
+  HA: { active: "Discounted lounge day pass with military ID; free on SATO official travel", veteran: "None stated", spouse: "Not stated" },
+  B6: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+  WN: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+  F9: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+  G4: { active: "None stated", veteran: "None stated", spouse: "None stated", retiree: "None stated" },
+  SY: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+  MX: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+  XP: { active: "None stated", veteran: "None stated", spouse: "None stated", retiree: "None stated" },
+  "9K": { active: "None stated", veteran: "None stated", spouse: "None stated", retiree: "None stated" },
+  AC: { active: "None stated", veteran: "None stated", spouse: "None stated", retiree: "None stated" },
+  LH: { active: "None stated", veteran: "None stated", spouse: "None stated" },
+};
+
+/**
+ * Plain public text for the Travel Benefits Hub: one or two sentences per status, free of research notes and source
+ * tags. The notes and sources stay in MILITARY_AIRLINES (military_fare_details, veterans_note, sources). Same facts,
+ * nothing new: when a row changes, change these. Spirit (stopped flying) and SATO/DTS (official travel) aren't here.
+ */
+export const MILITARY_PUBLIC: Record<string, PerStatus> = {
+  DL: {
+    active: "A military fare by phone through Delta Reservations; Delta publishes no percentage. On personal trips, 2 free bags at 50 lb in Main (3 in Premium Select and up), and early boarding.",
+    veteran: "No veteran fare or bag perk; Delta's military pages cover active members only.",
+    spouse: "Delta's pages don't state a flight perk for family. Delta Vacations' military discount covers companions on the member's booking.",
+  },
+  UA: {
+    active: "5% off select United fares online once you verify in MileagePlus (not Basic Economy). 3 free bags at 70 lb on personal trips, and pre-boarding.",
+    veteran: "No flight discount or bag perk. United Vacations has a package discount for active duty and veterans.",
+    spouse: "On the member's reservation: the same 5% fare and 3 free bags. Flying alone without orders: the normal allowance.",
+  },
+  AA: {
+    active: "A military fare by phone on some routes. 3 free bags at 50 lb on personal trips, Group 1 boarding, and free Admirals Club entry in uniform on a same-day American flight.",
+    veteran: "No flight discount or bag perk. Paid WeSalute+ gives 10% off the hotel and car part of American Airlines Vacations packages.",
+    spouse: "No bag perk on personal trips. Family can join a member in uniform at the Admirals Club.",
+  },
+  AS: {
+    active: "A military fare by phone in some markets. Free bags on personal trips (the bag table says up to 5 at 70 lb), early boarding, a discounted lounge day pass and 15% off onboard food.",
+    veteran: "5% off base fares with paid WeSalute+ and a linked Atmos Rewards account, through WeSalute's portal (not Saver fares). No bag perk.",
+    spouse: "On the member's reservation: 2 free bags at 50 lb, and 15% off onboard food when travelling with the member. Flying alone: not stated.",
+  },
+  HA: {
+    active: "Alaska's military programme: a military fare by phone in some markets, free bags on personal trips, early boarding, a discounted lounge day pass and 15% off onboard food. Search Hawaiian flights as AS.",
+    veteran: "5% off base fares with paid WeSalute+ and a linked Atmos Rewards account, through WeSalute's portal (not Saver fares). No bag perk.",
+    spouse: "On the member's reservation: 2 free bags at 50 lb, and 15% off onboard food when travelling with the member. Flying alone: not stated.",
+  },
+  B6: {
+    active: "5% off the base fare by chat or phone (the MIL fare), and 2 free bags at 50 lb on personal trips.",
+    veteran: "With paid WeSalute+: 5% off the base fare and 2 free bags at 50 lb, booked only by chat or phone with your member ID.",
+    spouse: "On the member's reservation: the same 5% fare and 2 free bags. WeSalute+ also covers families.",
+    retiree: "With paid WeSalute+: 5% off the base fare and 2 free bags at 50 lb, booked only by chat or phone with your member ID.",
+  },
+  WN: {
+    active: "A military fare by phone or at the counter (no percentage published). The 1st and 2nd bags free on mainland flights, and Priority Boarding.",
+    veteran: "No veteran fare, bag perk or early boarding.",
+    spouse: "Authorized dependents can get the military fare by phone. Flying without the member, they pay normal bag fees.",
+  },
+  F9: {
+    active: "No military fare. 2 free checked bags, a carry-on and a personal item, after you verify with ID.me in the Frontier app.",
+    veteran: "No veteran perk.",
+    spouse: "Covered only when travelling with the member on the same itinerary.",
+  },
+  G4: {
+    active: "No percentage-off fare. 2 free checked bags, a carry-on, a personal item, a pet in the cabin and priority boarding, plus no change fees when orders change.",
+    veteran: "2 free checked bags, a carry-on, a personal item, a pet in the cabin and priority boarding on domestic flights. Show a DD-214, veteran ID card or a driver's license with a veteran mark.",
+    spouse: "The same as the member, on the member's reservation. Show DD Form 1173 or 1173-1.",
+    retiree: "Covered as a veteran: the same free bags and priority boarding.",
+  },
+  SY: {
+    active: "No military fare. 2 free checked bags up to 100 lb and a carry-on.",
+    veteran: "No veteran perk; Sun Country says standard bag fees apply to veterans.",
+    spouse: "No perk; companions and dependents pay standard fees.",
+  },
+  MX: {
+    active: "15% off round trips with a free WeSalute code (book by Dec 4, 2026). 2 free checked bags and a carry-on, and pre-boarding.",
+    veteran: "15% off round trips with a free WeSalute code (book by Dec 4, 2026), pre-boarding and 20% off onboard food. No free bags.",
+    spouse: "The WeSalute 15% fare covers immediate family, and family get pre-boarding. No free bags.",
+  },
+  XP: {
+    active: "15% off with free WeSalute or 30% off with paid WeSalute+, booked from WeSalute's link. 2 free checked bags and a carry-on, and priority boarding.",
+    veteran: "15% off with free WeSalute or 30% off with paid WeSalute+, booked from WeSalute's link. No free bags or priority boarding.",
+    spouse: "WeSalute says WeSalute+ covers immediate family; Avelo's page doesn't say.",
+    retiree: "15% off with free WeSalute or 30% off with paid WeSalute+. No free bags or priority boarding.",
+  },
+  "9K": {
+    active: "No military fare. Standard bag fees waived with a military ID, when Cape Air flies the first flight on the ticket.",
+    veteran: "No perk unless you're a retiree.",
+    spouse: "Standard bag fees waived with a Dependent ID, when Cape Air flies the first flight.",
+    retiree: "Standard bag fees waived with a military ID, when Cape Air flies the first flight on the ticket.",
+  },
+  AC: {
+    active: "No military fare. 3 free checked bags at 70 lb on Air Canada-operated itineraries; check in with no bag, then show your ID to an agent.",
+    veteran: "No perk unless you're a retiree.",
+    spouse: "No perk; spouses and family pay normal fees.",
+    retiree: "3 free checked bags at 70 lb on Air Canada-operated itineraries. Air Canada doesn't list which U.S. IDs it accepts, so ask first.",
+  },
+  LH: {
+    active: "Up to 5% off the base fare through WeSalute, on Lufthansa flights from the U.S. Lufthansa and WeSalute disagree on where to book, so check both.",
+    veteran: "Up to 5% off the base fare through WeSalute, on Lufthansa flights from the U.S. Lufthansa and WeSalute disagree on where to book, so check both.",
+    spouse: "Up to 8 travellers on one WeSalute booking; a spouse can also enrol as next of kin.",
+  },
 };
 
 /**
@@ -735,3 +889,20 @@ export function perkFor(a: MilitaryAirline, status: TravelerStatus) {
   };
 }
 export type MilitaryPerk = ReturnType<typeof perkFor>;
+
+/** Hub statuses: a retiree falls back to the veteran line wherever the airline doesn't name retirees. */
+export type HubStatus = "active" | "veteran" | "spouse" | "retiree";
+/** Everything the Travel Benefits Hub shows for one airline and one status, from the tables above. */
+export function hubFor(iata: string, status: HubStatus) {
+  const pick = (t: PerStatus | undefined) => (t ? (status === "retiree" ? t.retiree ?? t.veteran : t[status]) : "Not stated");
+  const claim = MILITARY_CLAIM[iata];
+  return {
+    iata,
+    text: pick(MILITARY_PUBLIC[iata]),
+    boarding: pick(MILITARY_BOARDING[iata]),
+    lounge: pick(MILITARY_LOUNGE[iata]),
+    claim: !claim ? null : status === "spouse" ? null : status === "retiree" ? claim.retiree ?? claim.veteran : claim[status],
+    spouse: status === "spouse" ? claim?.spouse ?? null : null,
+    retireeNamed: !!claim?.retiree,
+  };
+}
