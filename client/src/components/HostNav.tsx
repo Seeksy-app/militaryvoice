@@ -213,15 +213,10 @@ export function HostNav({
         { key: "fans", label: "Email", hint: "Write to everyone who signed up on your SmartLink: blocks, live preview, schedule, opens and clicks", icon: Mail },
         { key: "discovery", label: "Discovery", hint: discoveryLocked ? "Search military and veteran creators to find guests, partners and sponsors. Comes with Scale and Pro." : "Search military and veteran creators to find guests, partners and sponsors", icon: Compass, ...(discoveryLocked ? { upsell: true, tag: "Upgrade" } : {}) },
         { key: "verified", label: "Verified creators", hint: discoveryLocked ? "Creators who've been on a MilitaryVoices event lineup, to invite as guests or collaborators. Comes with Scale and Pro." : verifiedLocked ? "Creators who've been on a MilitaryVoices event lineup. $10 a month, or included with Discovery Pro." : "Creators who've been on a MilitaryVoices event lineup", icon: BadgeCheck, ...(discoveryLocked || verifiedLocked ? { upsell: true, tag: "Upgrade" } : {}) },
+        // Pro is one quiet line under Audience until it opens, with a Coming soon pill (Andrew, 28 Nov: "Pro CRM tools").
+        { key: "pro", label: "Pro CRM tools", hint: "A contacts CRM and email sequences, coming soon", icon: Contact, locked: true, feature: "campaigns", tag: "Coming soon" },
         ...(contactsCount > 0 ? [{ key: "contacts" as const, label: "Contacts", hint: `${contactsCount} ${contactsCount === 1 ? "person wants" : "people want"} to hear from you`, icon: Users }] : []),
       ],
-    },
-    // Pro is one quiet line until it opens. Three greyed doors with locks were
-    // three more things to read on a page that already asked too much.
-    {
-      title: "Coming soon",
-      // One quiet line: what's coming shouldn't take the space of what's here.
-      items: [{ key: "pro", label: "Pro tools", hint: "A contacts CRM and email sequences, coming soon", icon: Lock, locked: true, feature: "campaigns" }],
     },
     {
       title: "Help",

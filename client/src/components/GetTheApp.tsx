@@ -35,7 +35,7 @@ export function GetTheApp({ variant }: { variant: "nav" | "navLight" | "banner" 
       </span>
     </button>
   ) : variant === "navLight" ? (
-    <button type="button" onClick={() => void go()} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-foreground/75 transition-colors hover:bg-muted hover:text-foreground" data-testid="nav-get-app">
+    <button type="button" onClick={() => void go()} className="flex w-full items-center gap-3 rounded-full px-4 py-2 text-left text-foreground/75 transition-colors hover:bg-muted hover:text-foreground" data-testid="nav-get-app">
       <Smartphone className="h-4 w-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 text-[14px] font-medium">Get the app</span>
     </button>
