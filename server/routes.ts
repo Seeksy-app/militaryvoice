@@ -201,6 +201,8 @@ import type { StageThanks } from "../shared/stageMeta.js";
 import { registerBioPage, registerBioAgent, claimLivingSqueeze, subscribersFor, publishedBioUrl } from "./bioPage.js";
 import { registerGuests, guestByToken, markGuestJoined, publicGuestsFor } from "./guests.js";
 import { registerGuestInvites, takeAnsweredInvite } from "./guestInvites.js";
+import { registerConnectorOAuth } from "./connector/oauth.js";
+import { registerConnectorMcp } from "./connector/mcp.js";
 import { registerGuestBrief } from "./guestBrief.js";
 import { registerLive } from "./live/routes.js";
 import { registerMvEvents } from "./mvEvents.js";
@@ -7401,6 +7403,9 @@ export function registerRoutes(app: Express): void {
   registerBioAgent(app, requireAgent);
   registerGuests(app, requireAdmin);
   registerGuestInvites(app, requireHostSession);
+  // MilitaryVoices for Claude and ChatGPT (28 Nov): behind connector:mode, off until the end-to-end Claude test passes.
+  registerConnectorOAuth(app, requireHostSession);
+  registerConnectorMcp(app);
   registerGuestBrief(app, requireHostSession, requireAdmin);
   // Military Voices LIVE, phase 1 (Packet A, 26 Nov): /api/production/* (its own prefix: /api/live/:handle is the creators' watch API), behind live:on (admins and the two test logins until then).
   registerLive(app);

@@ -108,6 +108,18 @@
       "destination": "/api"
     },
     {
+      "source": "/mcp",
+      "destination": "/api"
+    },
+    {
+      "source": "/oauth/(.*)",
+      "destination": "/api"
+    },
+    {
+      "source": "/.well-known/oauth-(.*)",
+      "destination": "/api"
+    },
+    {
       "source": "/((?!api/|assets/|s/|og/|go/|feed/|e/).*)",
       "destination": "/index.html"
     }

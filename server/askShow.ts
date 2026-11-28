@@ -186,7 +186,7 @@ type Passage = { id: number; start_sec: number; text: string; transcript_id: num
  * words, best first. Asked about one episode, only that episode's, topped up
  * with passages from across it so "what's it about?" has the whole of it to go on.
  */
-async function passages(email: string, question: string, episode = ""): Promise<Passage[]> {
+export async function passages(email: string, question: string, episode = ""): Promise<Passage[]> {
   const words = Array.from(new Set(question.toLowerCase().match(/[a-z0-9']{3,}/g) ?? [])).slice(0, 24).map((w) => w.replace(/'/g, ""));
   const { keys } = await scopeOf(email);
   const only = episode ? sql`AND t.title = ${episode} AND ${keys("t.episode_key")}` : sql`AND ${keys("t.episode_key")}`;

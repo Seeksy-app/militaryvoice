@@ -52,6 +52,15 @@ function verify(token: string): any | null {
   }
 }
 
+/**
+ * A two-minute host session for one creator, for the connector's own call to a screen's route (Discovery search),
+ * so that route's caps, counting and logging apply exactly as on the screen. Never sent to a browser.
+ */
+export function shortHostSession(email: string, ms = 120_000): string {
+  const now = Date.now();
+  return `${COOKIE_NAME}=${sign({ email: email.trim().toLowerCase(), exp: now + ms, remember: false, iat: now })}`;
+}
+
 export function parseCookies(header: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   if (!header) return out;
