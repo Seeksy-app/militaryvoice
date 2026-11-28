@@ -92,6 +92,11 @@ export function registerConnectorMcp(app: Express): void {
     res.set("Cache-Control", "no-store").json(Array.isArray(body) ? out : out[0]);
   });
   // No server-to-client stream and no sessions to end.
-  app.get("/mcp", (_req, res) => res.status(405).set("Allow", "POST").json({ error: "method_not_allowed" }));
-  app.delete("/mcp", (_req, res) => res.status(405).set("Allow", "POST").json({ error: "method_not_allowed" }));
+  // While the switch is off these are 404 too, like everything else here.
+  const notPost = async (_req: Request, res: Response) => {
+    if (!(await connectorOpen())) return res.status(404).json({ error: "not_found" });
+    res.status(405).set("Allow", "POST").json({ error: "method_not_allowed" });
+  };
+  app.get("/mcp", notPost);
+  app.delete("/mcp", notPost);
 }
