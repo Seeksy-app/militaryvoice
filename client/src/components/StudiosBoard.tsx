@@ -9,6 +9,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { boxesOf, type MiniBox } from "@/components/room/ScenesPanel";
 import { bgCss, type Background, type Scene } from "@/components/room/look";
 import { TEMPLATES, type TemplateId } from "@shared/studioTemplates";
+import { scheduleLabel, type ScheduleKind } from "@shared/studioSchedule";
 
 const NAVY = "#053877";
 const KEY = "/api/host/my-studio/setups";
@@ -16,13 +17,14 @@ const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "")
 
 type Status = "draft" | "recorded" | "live";
 type Card = {
-  id: string; name: string; savedAt: string; usedAt: string; auto: boolean; status: Status; active?: boolean;
-  scenes: number; first: Partial<Scene> | null; bg?: Background | null;
-  /** Coming from Engineering: a scheduled time and whether it's a live show or a recording. */
-  scheduledAt?: string; kind?: "live" | "recording";
+  id: string; name: string; savedAt: string; usedAt: string; editedAt?: string; auto?: boolean; status: Status; active?: boolean;
+  scenes: number; first?: Partial<Scene> | null; bg?: Background | null;
+  /** When it's next on (Engineering's schedule, server/studioSetups.ts): the creator's own zone and live or recording. */
+  scheduledAt?: string | null; tz?: string | null; kind?: ScheduleKind | null;
 };
 type Current = { name: string; usedAt: string; scenes: number; first: Partial<Scene> | null; bg?: Background | null };
-type Setups = { current: Current | null; setups: Card[] };
+/** `upcoming` is soonest first, past times dropped; `backups` are the "Before <date>" copies for Restore. */
+type Setups = { current: Current | null; setups: Card[]; upcoming?: Card[]; backups?: Card[] };
 
 /* ── Words ── */
 
@@ -39,17 +41,8 @@ function edited(iso: string): string {
   if (d.toDateString() === y.toDateString()) return "Edited yesterday";
   return `Edited ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) })}`;
 }
-/** "Live Fri, Dec 4 · 7:00 pm ET", in the viewer's own time zone. */
-function when(c: Card): string {
-  const d = new Date(c.scheduledAt!);
-  const day = d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
-  const parts = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZoneName: "short" }).formatToParts(d);
-  const time = parts.filter((p) => p.type !== "timeZoneName" && p.type !== "dayPeriod").map((p) => p.value).join("").trim();
-  const ampm = (parts.find((p) => p.type === "dayPeriod")?.value ?? "").toLowerCase();
-  const tz = (parts.find((p) => p.type === "timeZoneName")?.value ?? "").replace(/^E[SD]T$/, "ET").replace(/^C[SD]T$/, "CT").replace(/^M[SD]T$/, "MT").replace(/^P[SD]T$/, "PT");
-  return `${c.kind === "recording" ? "Recording" : "Live"} ${day} · ${time}${ampm ? ` ${ampm}` : ""}${tz ? ` ${tz}` : ""}`;
-}
 const upcoming = (c: Card) => !!c.scheduledAt && Date.parse(c.scheduledAt) > Date.now();
+const editedOf = (c: Card) => c.editedAt || c.usedAt || c.savedAt;
 
 /* ── Small pieces ── */
 
@@ -127,7 +120,7 @@ const Title = ({ t, cls, two }: { t: string; cls: string; two?: boolean }) => (
 
 const When = ({ c, big }: { c: Card; big?: boolean }) => (
   <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-semibold ${c.kind === "recording" ? "text-[#053877] dark:text-[#c7d7f0]" : "text-[#b42318] dark:text-[#fda29b]"} ${big ? "text-sm" : "text-[13px]"}`}>
-    {c.kind === "recording" ? <Circle className={big ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden /> : <Radio className={big ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />}{when(c)}
+    {c.kind === "recording" ? <Circle className={big ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden /> : <Radio className={big ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />}{scheduleLabel(c.scheduledAt, c.tz, c.kind)}
   </span>
 );
 
@@ -220,7 +213,7 @@ const Section = ({ children }: { children: ReactNode }) => <h2 className="mb-2.5
 const box = "overflow-hidden rounded-2xl border border-border bg-card";
 
 export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: { live: boolean; recording: boolean; v3: boolean; adding: boolean; onAdding: (on: boolean) => void; photo?: string }) {
-  const q = useQuery<Setups>({ queryKey: [KEY, "list"], queryFn: async () => (await apiRequest("GET", `${KEY}?list=1`)).json(), retry: false, staleTime: 0 });
+  const q = useQuery<Setups>({ queryKey: [KEY, "list"], queryFn: async () => (await apiRequest("GET", KEY)).json(), retry: false, staleTime: 0 });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [menu, setMenu] = useState("");
@@ -232,7 +225,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
 
   if (q.isLoading) return <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const all = q.data?.setups ?? [];
-  const backups = all.filter((x) => x.auto);
+  const backups = q.data?.backups ?? all.filter((x) => x.auto);
   const list = all.filter((x) => !x.auto);
   const cur = q.data?.current ?? null;
   const bg = cur?.bg ?? list[0]?.bg ?? null;
@@ -269,12 +262,12 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
 
   // On air: the studio in the room goes on top. Else the soonest scheduled one, else the last edited one. A room with
   // a look but no row yet (it gets one when they go in) shows as "Your studio" and opens straight in.
-  const sched = list.filter(upcoming).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!));
+  const sched = (q.data?.upcoming ?? list.filter(upcoming).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!))).filter(upcoming);
   const onAir = locked ? list.find((x) => x.active) : undefined;
   const top: Card = onAir ?? sched[0] ?? list[0] ?? { id: "", name: cur?.name && cur.name !== "Last time" ? cur.name : "Your studio", savedAt: "", usedAt: cur?.usedAt ?? "", auto: false, status: "draft", scenes: cur?.scenes ?? 0, first: cur?.first ?? null, bg: cur?.bg };
   const coming = sched.filter((x) => x.id !== top.id);
   const rest = list.filter((x) => x.id !== top.id && !coming.some((y) => y.id === x.id));
-  const meta = (c: Card, phone: boolean) => [edited(c.usedAt || c.savedAt), !phone && c.scenes ? plural(c.scenes, "scene") : ""].filter(Boolean).join(" · ");
+  const meta = (c: Card, phone: boolean) => [edited(editedOf(c)), !phone && c.scenes ? plural(c.scenes, "scene") : ""].filter(Boolean).join(" · ");
 
   const More = ({ c }: { c: Card }) => {
     if (!c.id && !backups.length) return null;
@@ -307,7 +300,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
 
       {/* 1. Up next, or Continue */}
       <div {...rowProps(top)} className={`${box} flex cursor-pointer flex-col gap-0 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/40 sm:flex-row sm:items-center sm:gap-5 sm:p-3 ${off(top) ? "cursor-not-allowed opacity-60" : "hover:border-[#c8d0dc] dark:hover:border-white/20"}`} data-testid="studio-up-next">
-        <span className="block w-full shrink-0 sm:w-[360px]"><Thumb first={top.first} bg={top.bg} radius={12} own={own} /></span>
+        <span className="block w-full shrink-0 sm:w-[360px]"><Thumb first={top.first ?? null} bg={top.bg} radius={12} own={own} /></span>
         <span className="flex min-w-0 flex-1 items-end gap-3 px-1 pb-1 pt-3 sm:items-center sm:gap-4 sm:p-0 sm:pr-3">
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{onAir ? "In your studio" : scheduled ? "Up next" : "Continue"}{status}</span>
@@ -348,7 +341,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
           <div className={box}>
             {rest.map((c) => (
               <div key={c.id} {...rowProps(c)} className={`flex cursor-pointer items-center gap-3 border-t border-border px-3 py-3 first:border-t-0 sm:gap-4 sm:px-4 ${off(c) ? "cursor-not-allowed opacity-60" : "hover:bg-muted/50"}`} data-testid="saved-studio">
-                <span className="w-[112px] shrink-0 sm:w-[152px]"><Thumb first={c.first} bg={c.bg} radius={8} own={own} /></span>
+                <span className="w-[112px] shrink-0 sm:w-[152px]"><Thumb first={c.first ?? null} bg={c.bg} radius={8} own={own} /></span>
                 <span className="min-w-0 flex-1">
                   <Title t={c.name} cls="text-[15px]" />
                   <span className="mt-0.5 block truncate text-[13px] text-muted-foreground"><span className="sm:hidden">{meta(c, true)}</span><span className="hidden sm:inline">{meta(c, false)}</span></span>
@@ -369,10 +362,10 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
           <div className={box}>
             {backups.map((c) => (
               <div key={c.id} className="flex items-center gap-3 border-t border-border px-3 py-2.5 first:border-t-0">
-                <span className="w-[96px] shrink-0"><Thumb first={c.first} bg={c.bg} radius={6} own={own} /></span>
+                {c.first && <span className="w-[96px] shrink-0"><Thumb first={c.first} bg={c.bg} radius={6} own={own} /></span>}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-bold">{c.name}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{[edited(c.savedAt), plural(c.scenes, "scene")].join(" · ")}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{[edited(c.savedAt), c.scenes ? plural(c.scenes, "scene") : ""].filter(Boolean).join(" · ")}</span>
                 </span>
                 <button type="button" onClick={() => void open(c)} disabled={locked || !!busy} title={locked ? offWhy : undefined} className="flex h-9 shrink-0 items-center gap-1 rounded-full px-3.5 text-[13px] font-bold text-white disabled:opacity-50" style={{ background: NAVY }} data-testid="setup-restore-open">
                   {busy === c.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Open

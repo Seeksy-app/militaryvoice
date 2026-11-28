@@ -30,7 +30,7 @@ const bare = (url: string) => url.replace(/^https?:\/\//, "");
 export function StudioHome() {
   const q = useQuery<Studio>({ queryKey: KEY, queryFn: async () => (await apiRequest("GET", "/api/host/my-studio")).json() });
   const hosting = useQuery<{ shows: { show: { artworkUrl?: string } }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
-  const setups = useQuery<{ setups: unknown[]; current: { scenes: number } | null }>({ queryKey: ["/api/host/my-studio/setups", "list"], queryFn: async () => (await apiRequest("GET", "/api/host/my-studio/setups?list=1")).json(), retry: false, staleTime: 0 });
+  const setups = useQuery<{ setups: unknown[]; current: { scenes: number } | null }>({ queryKey: ["/api/host/my-studio/setups", "list"], queryFn: async () => (await apiRequest("GET", "/api/host/my-studio/setups")).json(), retry: false, staleTime: 0 });
   const [connections, setConnections] = useState(false);
   const [invite, setInvite] = useState(false);
   const [adding, setAdding] = useState(false);
