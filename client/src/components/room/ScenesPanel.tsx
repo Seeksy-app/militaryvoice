@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useParticipants } from "@livekit/components-react";
 import { RoomEvent } from "livekit-client";
 import { Check, ChevronDown, Clapperboard, Copy, GripVertical, Image as ImageIcon, LayoutDashboard, Loader2, Lock, MonitorUp, MoreHorizontal, Pencil, Play, Plus, Square, Trash2, Users, X } from "lucide-react";
@@ -83,7 +83,7 @@ function boxesOf(s: Scene, cast: number): MiniBox[] {
  */
 function MiniScene({ s, cast, light }: { s: Scene; cast: string[]; light: boolean }) {
   return (
-    <span className="relative block h-[72px] w-[128px]" data-testid="scene-thumb">
+    <span className="relative block" style={{ width: "calc(128px * var(--scene-scale, 1))", height: "calc(72px * var(--scene-scale, 1))" }} data-testid="scene-thumb">
       {boxesOf(s, cast.length).map((b, j) => {
         const style = { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` };
         if (b.k === "media") return <MediaTile key={j} a={s.media} className={`!absolute ring-1 ${light ? "ring-[rgba(5,56,119,0.25)]" : "ring-white/40"}`} style={style} />;
@@ -266,6 +266,71 @@ export function BoxThumb({ boxes, light = false, className = "" }: { boxes: { ki
   );
 }
 
+/**
+ * The scenes rail's width (Andrew, 28 Nov: "make the rail wider, kind of pull it back and forth"): a handle on its
+ * right edge drags it between 208px and about a quarter of the window (380 at most); the scene pictures grow with it
+ * (--scene-scale) and the stage keeps 16:9 and shrinks to fit. Kept per browser; double-click the handle for the default. Computers only: phones use the scenes sheet.
+ */
+const SCENES_W = { min: 208, max: 380, step: 16, key: "mv-studio-scenes-w" };
+const scenesMax = () => Math.max(SCENES_W.min, Math.min(SCENES_W.max, Math.round(window.innerWidth * 0.28)));
+const clampScenes = (n: number) => Math.max(SCENES_W.min, Math.min(scenesMax(), Math.round(n)));
+function useScenesWidth() {
+  const [w, setW] = useState<number | null>(() => {
+    try { const n = Number(localStorage.getItem(SCENES_W.key)); return n >= SCENES_W.min ? n : null; } catch { return null; }
+  });
+  const keep = (n: number | null) => {
+    setW(n);
+    try { if (n == null) localStorage.removeItem(SCENES_W.key); else localStorage.setItem(SCENES_W.key, String(n)); } catch { /* private window */ }
+  };
+  return { w, setW, keep };
+}
+
+/**
+ * The drag handle between the scenes rail and the stage. It captures the pointer, so a drag never reaches a scene card:
+ * nothing is picked and nothing goes on air (the rail never switches live). Arrow keys move it 16px (Shift: 48).
+ */
+function ScenesResize({ rail, width }: { rail: RefObject<HTMLElement | null>; width: ReturnType<typeof useScenesWidth> }) {
+  const [active, setActive] = useState(false);
+  const now = () => rail.current?.offsetWidth ?? SCENES_W.min;
+  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = e.currentTarget;
+    const x0 = e.clientX, w0 = now();
+    let last = w0;
+    el.setPointerCapture(e.pointerId);
+    setActive(true);
+    const select = document.body.style.userSelect;
+    document.body.style.userSelect = "none";
+    const move = (ev: PointerEvent) => { last = clampScenes(w0 + ev.clientX - x0); width.setW(last); };
+    const up = () => {
+      el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up);
+      document.body.style.userSelect = select;
+      setActive(false);
+      if (last !== w0) width.keep(last);
+    };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+  };
+  const key = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const by = e.shiftKey ? SCENES_W.step * 3 : SCENES_W.step;
+    const to = e.key === "ArrowLeft" ? now() - by : e.key === "ArrowRight" ? now() + by : e.key === "Home" ? SCENES_W.min : e.key === "End" ? scenesMax() : null;
+    if (to == null) return;
+    e.preventDefault();
+    e.stopPropagation(); // never the 1–9 scene keys
+    width.keep(clampScenes(to));
+  };
+  const cur = width.w ?? (rail.current?.offsetWidth || SCENES_W.min);
+  return (
+    <div role="separator" aria-orientation="vertical" aria-label="Scenes width" aria-valuemin={SCENES_W.min} aria-valuemax={scenesMax()} aria-valuenow={cur} tabIndex={0}
+      title="Drag to resize. Double-click to reset." onPointerDown={down} onDoubleClick={() => width.keep(null)} onKeyDown={key}
+      className="group relative z-10 hidden shrink-0 cursor-col-resize touch-none outline-none lg:block" style={{ width: 10, marginLeft: -5, marginRight: -5 }} data-testid="scenes-resize">
+      <span aria-hidden className={`absolute inset-y-0 left-1/2 -translate-x-1/2 transition-colors ${active ? "bg-[#2e90fa]" : "bg-transparent group-hover:bg-[#b9cdea] group-focus-visible:bg-[#2e90fa]"}`} style={{ width: 2 }} />
+      <span aria-hidden className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#d0d5dd] bg-white shadow-sm transition-colors ${active ? "border-[#2e90fa]" : "group-hover:border-[#98a2b3]"}`} style={{ width: 8, height: 36 }} />
+    </div>
+  );
+}
+
 export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu }: { kit: RoomKit; v3?: boolean; sheet?: boolean; onEditLayout?: (sceneId: string) => void; menu?: ReactNode }) {
   const look = kit.look!;
   const [editing, setEditing] = useState<string | null>(null);
@@ -305,6 +370,7 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
    * new order. Nothing goes on air: the scene on air stays on air, and a drag never counts as a click.
    */
   const root = useRef<HTMLElement>(null);
+  const width = useScenesWidth();
   const [drag, setDrag] = useState<{ id: string; to: number } | null>(null);
   const dragged = useRef(0);
   const slotAt = (y: number) => {
@@ -393,7 +459,8 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
   };
 
   return (
-    <aside ref={root} className={sheet ? "flex flex-col gap-3 px-4 pb-6 pt-2" : "hidden w-[208px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-[#e4e7ec] bg-white px-3.5 pb-4 pt-[18px] lg:flex 2xl:w-[232px]"} data-testid={sheet ? "scenes-sheet" : "scenes-panel"}>
+    <>
+    <aside ref={root} className={sheet ? "flex flex-col gap-3 px-4 pb-6 pt-2" : "hidden w-[208px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-[#e4e7ec] bg-white px-3.5 pb-4 pt-[18px] lg:flex 2xl:w-[232px]"} style={!sheet && width.w ? { width: clampScenes(width.w), ["--scene-scale" as string]: Math.max(1, clampScenes(width.w) / SCENES_W.min) } as CSSProperties : undefined} data-testid={sheet ? "scenes-sheet" : "scenes-panel"}>
       {!sheet && <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-[15px] font-bold">Scenes</p>{last > 1 && <p className="text-xs text-[#667085]">Press 1–{last} to switch. Drag to reorder.</p>}</div>{menu}</div>}
       {sheet && menu && <div className="flex items-center justify-between"><p className="text-xs text-[#667085]">Templates and saved setups</p>{menu}</div>}
       {/* Scenes vs People (Andrew, 24 Nov). */}
@@ -416,6 +483,8 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
         : <button type="button" onClick={() => { setBelow(null); setPicking(true); }} className="h-[42px] shrink-0 rounded-xl border border-dashed border-[#98a2b3] bg-white text-sm font-semibold text-[#344054] hover:bg-[#f9fafb]" data-testid="scene-add">+ New scene</button>)}
       {!v3 && <VideoSlot slot="outro" kit={kit} />}
     </aside>
+    {!sheet && <ScenesResize rail={root} width={width} />}
+    </>
   );
 }
 
@@ -487,8 +556,8 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
       {add.el}
       {/* The clip is on the button, not the card, so the ⋯ menu isn't cut off. */}
       <button type="button" onClick={onPick} onPointerDown={(e) => onDragStart(e, false)} onDragStart={(e) => e.preventDefault()} className="block w-full select-none overflow-hidden rounded-[12px] text-left [-webkit-user-drag:none]" aria-label={`Put ${s.name} on air (key ${s.n})`} aria-pressed={on}>
-        <div className="relative flex h-[88px] items-center justify-center" style={{ background: bgCss(cardBg) }}>
-          {v3 && s.boxes?.length ? <BoxThumb boxes={s.boxes} light={lightBg} className="!w-[104px] !bg-transparent" /> : <MiniScene s={s} cast={cast} light={lightBg} />}
+        <div className="relative flex items-center justify-center" style={{ height: "calc(88px * var(--scene-scale, 1))", background: bgCss(cardBg) }}>
+          {v3 && s.boxes?.length ? <span className="block" style={{ width: "calc(104px * var(--scene-scale, 1))" }}><BoxThumb boxes={s.boxes} light={lightBg} className="!bg-transparent" /></span> : <MiniScene s={s} cast={cast} light={lightBg} />}
           {logo && <img src={logo.asset.url} alt="" className={`absolute h-4 w-auto rounded-sm ${logo.corner.startsWith("b") ? "bottom-2" : "top-2"} ${logo.corner.endsWith("l") ? "left-2.5" : "right-2.5"}`} />}
           {on && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#12b76a] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-white">ON STAGE</span>}
           {!on && next && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#F0A71F] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-[#101828]">TAKE ME NEXT</span>}
@@ -501,10 +570,10 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
       </button>
       {/* Drag to reorder (StreamYard's grip, Andrew 24 Nov: he couldn't find the hidden one). Always there, stronger on
           hover; the only way a finger drags, so it's touch-sized and the browser doesn't scroll from it. */}
-      <span onPointerDown={(e) => onDragStart(e, true)} title="Drag to reorder" aria-label={`Drag to reorder ${s.name}`} className="absolute left-2 top-[44px] flex h-9 w-6 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-md bg-white/90 text-[#475467] opacity-70 shadow transition-opacity group-hover:opacity-100 active:cursor-grabbing [@media(pointer:coarse)]:opacity-100" data-testid={`scene-grip-${s.n}`}><GripVertical className="h-4 w-4" /></span>
+      <span onPointerDown={(e) => onDragStart(e, true)} title="Drag to reorder" aria-label={`Drag to reorder ${s.name}`} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-2 flex h-9 w-6 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-md bg-white/90 text-[#475467] opacity-70 shadow transition-opacity group-hover:opacity-100 active:cursor-grabbing [@media(pointer:coarse)]:opacity-100" data-testid={`scene-grip-${s.n}`}><GripVertical className="h-4 w-4" /></span>
       {/* Nothing picked yet: add it right here (a sibling of the card's button, so pressing it never puts the scene on air). */}
       {media && !s.media && !add.busy && (
-        <button type="button" onClick={add.choose} className="absolute left-1/2 top-[44px] flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 text-[11px] font-bold text-[#053877] shadow-[0_2px_8px_rgba(16,24,40,0.25)] hover:bg-[#eef3fb]" data-testid="scene-card-add-media">
+        <button type="button" onClick={add.choose} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-1/2 flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 text-[11px] font-bold text-[#053877] shadow-[0_2px_8px_rgba(16,24,40,0.25)] hover:bg-[#eef3fb]" data-testid="scene-card-add-media">
           <Plus className="h-3.5 w-3.5" /> Add a video or picture
         </button>
       )}
