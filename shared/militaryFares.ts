@@ -700,8 +700,8 @@ export const MILITARY_CLAIM: Record<string, { veteran: ClaimLine; active: ClaimL
     retiree: { line: "Covered as a veteran: show your ID at the counter", membership: "none" } },
   SY: { veteran: { line: "No veteran perk", membership: "none" }, active: { line: "Show your CAC at the counter for free bags", membership: "none" },
     spouse: { withMember: "Normal fees", alone: "Normal fees", show: "Nothing" } },
-  MX: { veteran: { line: "Free WeSalute code (book by Dec 4); ID for pre-boarding", membership: "free" }, active: { line: "Free WeSalute code (book by Dec 4); ID at the counter for bags", membership: "free" },
-    spouse: { withMember: "The WeSalute 15% fare (immediate family) and pre-boarding; no free bags", alone: "The WeSalute 15% fare (immediate family); no free bags", show: "Your own WeSalute code at booking" } },
+  MX: { veteran: { line: "Free WeSalute code (book by Dec 4)", membership: "free" }, active: { line: "Free WeSalute code (book by Dec 4); ID at the counter for bags", membership: "free" },
+    spouse: { withMember: "The WeSalute 15% fare (immediate family); no free bags", alone: "The WeSalute 15% fare (immediate family); no free bags", show: "Your own WeSalute code at booking" } },
   XP: { veteran: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%", membership: "either" }, active: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%", membership: "either" },
     spouse: { withMember: "WeSalute+ covers immediate family (WeSalute's terms; Avelo's page doesn't say); bags not stated", alone: "WeSalute+ covers immediate family (WeSalute's terms)", show: "Nothing: the price is built in from WeSalute's link" },
     retiree: { line: "Free WeSalute for 15%, paid WeSalute+ for 30%; no free bags", membership: "either" } },
@@ -721,7 +721,7 @@ export type PerStatus = { active: string; veteran: string; spouse: string; retir
 export const MILITARY_BOARDING: Record<string, PerStatus> = {
   DL: { active: "Early boarding", veteran: "None stated", spouse: "Not stated" },
   UA: { active: "Pre-boarding", veteran: "None", spouse: "Not stated" },
-  AA: { active: "Group 1 with military ID", veteran: "None stated", spouse: "Not stated" },
+  AA: { active: "Not confirmed", veteran: "None stated", spouse: "Not stated" },
   AS: { active: "Gate agents offer early boarding", veteran: "None stated", spouse: "Not stated" },
   HA: { active: "Gate agents offer early boarding", veteran: "None stated", spouse: "Not stated" },
   B6: { active: "None stated", veteran: "None stated", spouse: "None stated" },
@@ -729,7 +729,7 @@ export const MILITARY_BOARDING: Record<string, PerStatus> = {
   F9: { active: "None stated", veteran: "None", spouse: "None stated" },
   G4: { active: "Priority boarding", veteran: "Priority boarding", spouse: "Priority boarding on the member's itinerary", retiree: "Priority boarding" },
   SY: { active: "Early boarding per a Sun Country blog post; its help center doesn't confirm it", veteran: "None", spouse: "None" },
-  MX: { active: "Pre-boarding with military ID", veteran: "Pre-boarding with military ID", spouse: "Pre-boarding" },
+  MX: { active: "Pre-boarding with military ID", veteran: "Not confirmed", spouse: "Not confirmed" },
   XP: { active: "Priority boarding", veteran: "None (active duty only)", spouse: "Not stated", retiree: "None (active duty only)" },
   "9K": { active: "None stated", veteran: "None stated", spouse: "None stated", retiree: "None stated" },
   AC: { active: "None stated", veteran: "None stated", spouse: "None stated", retiree: "None stated" },
@@ -770,7 +770,7 @@ export const MILITARY_PUBLIC: Record<string, PerStatus> = {
     spouse: "On the member's reservation: the same 5% fare and 3 free bags. Flying alone without orders: the normal allowance.",
   },
   AA: {
-    active: "A military fare by phone on some routes. 3 free bags at 50 lb on personal trips, Group 1 boarding, and free Admirals Club entry in uniform on a same-day American flight.",
+    active: "A military fare by phone on some routes. 3 free bags at 50 lb on personal trips, and free Admirals Club entry in uniform on a same-day American flight.",
     veteran: "No flight discount or bag perk. Paid WeSalute+ gives 10% off the hotel and car part of American Airlines Vacations packages.",
     spouse: "No bag perk on personal trips. Family can join a member in uniform at the Admirals Club.",
   },
@@ -813,8 +813,8 @@ export const MILITARY_PUBLIC: Record<string, PerStatus> = {
   },
   MX: {
     active: "15% off round trips with a free WeSalute code (book by Dec 4, 2026). 2 free checked bags and a carry-on, and pre-boarding.",
-    veteran: "15% off round trips with a free WeSalute code (book by Dec 4, 2026), pre-boarding and 20% off onboard food. No free bags.",
-    spouse: "The WeSalute 15% fare covers immediate family, and family get pre-boarding. No free bags.",
+    veteran: "15% off round trips with a free WeSalute code (book by Dec 4, 2026). No free bags.",
+    spouse: "The WeSalute 15% fare covers immediate family. No free bags.",
   },
   XP: {
     active: "15% off with free WeSalute or 30% off with paid WeSalute+, booked from WeSalute's link. 2 free checked bags and a carry-on, and priority boarding.",
@@ -890,6 +890,19 @@ export function perkFor(a: MilitaryAirline, status: TravelerStatus) {
 }
 export type MilitaryPerk = ReturnType<typeof perkFor>;
 
+/**
+ * Perks we could only read in a search-engine snippet because the airline's page blocked us (403). The hub is public
+ * and indexable, so these never appear as a flat fact: show them with "Check with the airline", or leave them off.
+ * (PM, 28 Nov.) Re-read the airline's page and move a line into the tables above once it's confirmed.
+ */
+export const MILITARY_CHECK: Record<string, Partial<PerStatus>> = {
+  AA: { active: "American may board active-duty members with ID in Group 1. Check with American." },
+  MX: {
+    veteran: "Breeze may give veterans pre-boarding with a military ID and 20% off onboard food and drinks. Check with Breeze.",
+    spouse: "Breeze may let family pre-board with a veteran. Check with Breeze.",
+  },
+};
+
 /** Hub statuses: a retiree falls back to the veteran line wherever the airline doesn't name retirees. */
 export type HubStatus = "active" | "veteran" | "spouse" | "retiree";
 /** Everything the Travel Benefits Hub shows for one airline and one status, from the tables above. */
@@ -904,5 +917,7 @@ export function hubFor(iata: string, status: HubStatus) {
     claim: !claim ? null : status === "spouse" ? null : status === "retiree" ? claim.retiree ?? claim.veteran : claim[status],
     spouse: status === "spouse" ? claim?.spouse ?? null : null,
     retireeNamed: !!claim?.retiree,
+    /** Unconfirmed perk for this status, to show with its own "Check with the airline" note; null when there's none. */
+    check: (status === "retiree" ? MILITARY_CHECK[iata]?.retiree ?? MILITARY_CHECK[iata]?.veteran : MILITARY_CHECK[iata]?.[status]) ?? null,
   };
 }
