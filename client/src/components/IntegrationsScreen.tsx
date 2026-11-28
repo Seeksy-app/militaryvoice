@@ -8,6 +8,7 @@ import { BrandMark, BrandGroup } from "@/components/BrandMark";
 import type { ProfileRow, SocialAccount } from "@shared/schema";
 import { Check, ChevronDown, Headphones, Link2, Radio, RefreshCw, Share2, Video, Webhook } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
+import { ConnectedApps } from "@/components/ConnectedApps";
 
 /**
  * Integrations as lists you read down: your social accounts, where your
@@ -155,6 +156,9 @@ export function IntegrationsScreen({
       >
         <PodcastStatsRows Row={Row} onOpenStats={onOpenPodcastStats} />
       </Group>}
+
+      {/* Claude and ChatGPT reading the show (28 Nov, connector step 1). Renders nothing while connector:mode is off. */}
+      <ConnectedApps />
 
     </section>
   );
