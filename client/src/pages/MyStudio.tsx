@@ -21,6 +21,7 @@ import { BACKGROUNDS, LIMITS, PRESENT_NAME, bgCss, isClipScene, isPresenting, sc
 import { closeClipSound, useClipSound, useStageClipElement, warmClipSound, type StageClip } from "@/components/room/clipSound";
 import { LayoutPicker, ScenesPanel } from "@/components/room/ScenesPanel";
 import { SaveSetupDialog, SetupMenuButton, TemplatesDialog } from "@/components/room/Setups";
+import { ScheduleControl } from "@/components/room/SchedulePopover";
 import { LookPanel } from "@/components/room/LookPanel";
 import { MediaPanel, SoundsPanel } from "@/components/room/MediaPanel";
 import { BannersPanel } from "@/components/room/BannersPanel";
@@ -637,7 +638,11 @@ function StudioFrame({ owner, roomName, studio, title, meKey }: { owner: boolean
         <div className="min-w-0">
           <p className="truncate text-[15px] font-bold tracking-tight">{roomName}</p>
           {/* Which show a recording goes to, before Record is pressed (Andrew, 27 Nov: "yes"). From the studio, never typed in. */}
-          <p className="hidden truncate text-xs text-[#667085] sm:block" data-testid="my-studio-for">{today()} · {owner ? (studio?.showTitle ? `Recording for ${studio.showTitle}` : "Your studio") : "You're a guest"}</p>
+          {/* Then when it's on (28 Nov, studio-schedule-mockup): "Schedule", or the time once it's set. Phones keep only that. */}
+          <div className="flex min-w-0 items-center gap-1.5 text-xs text-[#667085]">
+            <p className="hidden truncate sm:block" data-testid="my-studio-for">{today()} · {owner ? (studio?.showTitle ? `Recording for ${studio.showTitle}` : "Your studio") : "You're a guest"}</p>
+            {owner && studio && <ScheduleControl lead={<span className="hidden sm:inline" aria-hidden>·</span>} />}
+          </div>
         </div>
         {owner && studio && (
           // Two starts, one way per job (Andrew, 22 Nov: "you want to go live, or you want just to record, record and go

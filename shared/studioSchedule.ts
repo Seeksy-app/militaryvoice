@@ -27,6 +27,33 @@ export function scheduleTime(at: string | null | undefined, tz?: string | null):
   return `${date} · ${time}${z ? ` ${z}` : ""}`;
 }
 
+/** The wall-clock parts of a moment in a zone: { date: "2026-12-04", time: "19:00" }, for a date and a time input. */
+export function partsInZone(at: Date, tz: string): { date: string; time: string } {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+}
+
+/**
+ * "2026-12-04" + "19:00" in America/New_York → the UTC ISO time. Null for a bad date, time or zone.
+ * Known edge, left for now (PM, 28 Nov): a time that doesn't exist on the spring-forward night (2:00–3:00 am in the US)
+ * lands an hour early instead of an hour late. Every other time, DST included, round-trips.
+ */
+export function zonedToUtc(date: string, time: string, tz: string): string | null {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date), t = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!d || !t) return null;
+  const want = Date.UTC(+d[1], +d[2] - 1, +d[3], +t[1], +t[2]);
+  try {
+    // Guess it as UTC, see what the zone's clock says then, and move by the difference (twice, for a DST edge).
+    let guess = want;
+    for (let i = 0; i < 2; i++) {
+      const p = partsInZone(new Date(guess), tz);
+      const [y, m, dd] = p.date.split("-").map(Number), [h, mi] = p.time.split(":").map(Number);
+      guess += want - Date.UTC(y, m - 1, dd, h, mi);
+    }
+    return new Date(guess).toISOString();
+  } catch { return null; }
+}
+
 /** "Live Fri, Dec 4 · 7:00 pm ET" / "Recording Thu, Dec 3 · 2:00 pm ET". */
 export function scheduleLabel(at: string | null | undefined, tz?: string | null, kind?: ScheduleKind | null): string {
   const when = scheduleTime(at, tz);
