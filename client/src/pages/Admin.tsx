@@ -3241,7 +3241,7 @@ function ViewAs() {
       }}
       onKeyDown={(e) => { if (e.key === "Enter" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(find.trim())) void go(find.trim().toLowerCase()); }}
       placeholder="View as any podcaster…"
-      className="ml-1 h-8 w-48 rounded-full border border-border bg-background px-3 text-xs font-medium"
+      className="ml-1 h-8 w-40 rounded-full border border-border bg-background px-3 text-xs font-medium sm:w-48"
       data-testid="input-view-as"
     />
     <datalist id="view-as-found">
@@ -3259,7 +3259,7 @@ function ViewAs() {
           toast({ title: "Couldn't switch", description: (err as Error).message, variant: "destructive" });
         }
       }}
-      className="ml-1 h-8 rounded-full border border-border bg-background px-3 text-xs font-medium"
+      className="ml-1 h-8 max-w-[9rem] rounded-full border border-border bg-background px-3 text-xs font-medium sm:max-w-[14rem]"
       title="Open one of your other seats"
       data-testid="select-view-as"
     >
@@ -5039,7 +5039,7 @@ export default function Admin({ tab, eventId: eventParam }: { tab?: string; even
             <Link href="/" className="shrink-0" title="Back to the public site" data-testid="link-admin-home">
               <LogoLockup className="h-8 w-auto" />
             </Link>
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
               {admin?.photoUrl ? (
                 <img src={admin.photoUrl} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-border" />
               ) : (
