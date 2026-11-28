@@ -53,6 +53,7 @@ import PromoDiscovery from "@/pages/PromoDiscovery";
 import Prepare from "@/pages/Prepare";
 import Platform from "@/pages/Platform";
 import AboutUs from "@/pages/AboutUs";
+import TravelBenefits from "@/pages/TravelBenefits";
 import Headshot from "@/pages/Headshot";
 import Keepsake from "@/pages/Keepsake";
 import TextAlerts from "@/pages/TextAlerts";
@@ -181,6 +182,7 @@ function AppRouter() {
       <Route path="/podcast-one-press-release">{() => <PressRelease />}</Route>
       <Route path="/magazine">{() => <Magazine />}</Route>
       <Route path="/creator-edition">{() => <CreatorEdition />}</Route>
+      <Route path="/military-travel-benefits">{() => <TravelBenefits />}</Route>
       <Route path="/magazine/:slug">{(p) => <Magazine slug={p.slug} />}</Route>
       <Route path="/event/:slug/watch">{(params) => <Watch slug={params.slug} />}</Route>
       <Route path="/directory">{() => <Directory />}</Route>
