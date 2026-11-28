@@ -9,12 +9,12 @@
 //
 // The same list, narrowed to one event, is that event's CRM.
 import type { Express, RequestHandler } from "express";
-import { inArray, sql } from "drizzle-orm";
+import { inArray, like, sql } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { PLANS } from "../shared/tokens.js";
 import { BUILT_IN_AUDIENCES, matchesFilter, type AudienceFilter, type SavedAudience } from "../shared/crm.js";
 import {
-  bioPages, contacts, discoveryMembers, eventTeam, events, hostedShows, inboundEmails, mailLog,
+  bioPages, contacts, discoveryCache, discoveryMembers, eventTeam, events, hostedShows, inboundEmails, mailLog,
   podcasterProfiles, postifySubscriptions, pathOf, platformInterest, reminders, signups, socialMetrics, sponsorInquiries, sponsorLeads,
 } from "../shared/schema.js";
 
@@ -174,7 +174,8 @@ export type PersonWithReach = Person & { photoUrl: string; platforms: { platform
 /**
  * Faces and reach for the People page only (campaign sends never need them). The photo is their profile's directory
  * picture, else its photo. Platforms come from social_metrics (what Discovery measured, with engagement), and any
- * the profile lists that it hasn't measured. Engagement is weighted by followers, so a big account counts for more.
+ * the profile lists that it hasn't measured, then Discovery's look-up of lineup podcasters. Engagement is weighted by
+ * followers, so a big account counts for more.
  */
 async function withReach(people: Person[]): Promise<PersonWithReach[]> {
   const want = new Set(people.map((p) => p.email));
@@ -206,6 +207,18 @@ async function withReach(people: Person[]): Promise<PersonWithReach[]> {
         plat(e).set(k, Number.isFinite(n) && n > 0 ? n : null);
       }
     } catch { /* a profile with no socials */ }
+  }
+  // Discovery's look-up of each lineup podcaster ("verified:<booking id>"), for engagement where the audience refresh
+  // above hasn't measured them. Already paid for; read only.
+  const bookedBy = new Map((await db.select({ id: signups.id, email: signups.email }).from(signups)).map((s) => [s.id, norm(s.email)]));
+  for (const r of await db.select({ key: discoveryCache.key, payload: discoveryCache.payload }).from(discoveryCache).where(like(discoveryCache.key, "verified:%"))) {
+    const e = bookedBy.get(Number(r.key.slice(9)));
+    if (!e || !want.has(e)) continue;
+    let v: { engagement?: number | null } = {};
+    try { v = JSON.parse(r.payload); } catch { continue; }
+    // Engagement only: its reach can be a total across their accounts, so it isn't one platform's count.
+    const eng = Number(v.engagement);
+    if (v.engagement != null && Number.isFinite(eng) && eng >= 0 && !rates.has(e)) rates.set(e, [{ rate: eng, followers: 0 }]);
   }
   return people.map((p) => {
     const list = Array.from(plats.get(p.email) ?? [], ([platform, followers]) => ({ platform, followers })).sort((a, b) => (b.followers ?? 0) - (a.followers ?? 0));
