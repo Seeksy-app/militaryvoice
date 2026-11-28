@@ -17,7 +17,7 @@ const day = (iso: string) => (!iso ? "" : new Date(iso).toDateString() === new D
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 type First = Partial<Scene> | null;
-type Card = { id: string; name: string; savedAt: string; usedAt: string; auto: boolean; scenes: number; clips: number; first: First };
+type Card = { id: string; name: string; savedAt: string; usedAt: string; auto: boolean; status: "draft" | "recorded" | "live"; active?: boolean; scenes: number; clips: number; first: First };
 type Current = { name: string; usedAt: string; scenes: number; clips: number; first: First };
 type Setups = { current: Current | null; setups: Card[] };
 const SETUPS_KEY = "/api/host/my-studio/setups";
@@ -36,14 +36,31 @@ export function useCurrentStudioName(): string {
   return n === "Last time" ? "" : n;
 }
 
-/* ───────────────────────── Saved studios (the dashboard's Studio page) ───────────────────────── */
+/* ───────────────────────── Saved studios (the dashboard's Studios page) ───────────────────────── */
+
+type Status = Card["status"];
+const PILL: Record<Status | "live-now" | "recording-now", { label: string; cls: string }> = {
+  "live-now": { label: "Live now", cls: "bg-[#d92d20] text-white" },
+  "recording-now": { label: "Recording", cls: "bg-[#d92d20] text-white" },
+  live: { label: "Live", cls: "bg-[#fee4e2] text-[#b42318]" },
+  recorded: { label: "Recorded", cls: "bg-[#ecfdf3] text-[#027a48]" },
+  draft: { label: "Draft", cls: "bg-[#f2f4f7] text-[#475467] dark:bg-white/10 dark:text-white/80" },
+};
+function StatusPill({ k }: { k: keyof typeof PILL }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold ${PILL[k].cls}`} data-testid="studio-status">
+      {(k === "live-now" || k === "recording-now") && <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden />}{PILL[k].label}
+    </span>
+  );
+}
+const isUntitled = (name: string) => /^Untitled studio( \d+)?$/.test(name);
 
 /**
- * Saved studios as rows, like Your files: the Studio page's Saved studios tab (Andrew, 27 Nov: the Studio home mockup,
- * version A, "1"). No colour swatches; the one the studio has open now says so under Last used. Enter my studio opens
- * the studio as it was left, and Open loads a saved one first. A studio is saved from inside the studio.
+ * The Studios page's list (Andrew, 28 Nov: "Yes, build it" to exports/studios-mockup): every studio with its status
+ * (Draft until it's recorded or goes live), its date and Open. The one the room is in opens straight back in, even
+ * live or recording; any other loads first, so not while live or recording. A studio is made by a template below.
  */
-export function SavedStudios({ locked }: { locked: boolean }) {
+export function SavedStudios({ live, recording }: { live: boolean; recording: boolean }) {
   const q = useSetups(null);
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -51,9 +68,10 @@ export function SavedStudios({ locked }: { locked: boolean }) {
   const [renaming, setRenaming] = useState<Card | null>(null);
   const [deleting, setDeleting] = useState<Card | null>(null);
   const list = q.data?.setups ?? [];
-  const last = q.data?.current?.name ?? "";
-  if (q.isError) return <p className="text-sm text-muted-foreground">Your saved studios show here once you've been in your studio.</p>;
+  const locked = live || recording;
+  if (q.isError) return <p className="text-sm text-muted-foreground">Your studios show here once you've opened one.</p>;
   const open = async (c: Card) => {
+    if (c.active) { window.location.href = "/my-studio"; return; }
     setBusy(c.id); setError("");
     try { await apiRequest("POST", `${SETUPS_KEY}/${c.id}/use`); window.location.href = "/my-studio"; }
     catch (e) { setError(say(e)); setBusy(""); }
@@ -62,42 +80,43 @@ export function SavedStudios({ locked }: { locked: boolean }) {
     setError("");
     try { await fn(); await q.refetch(); } catch (e) { setError(say(e)); }
   };
-  const cols = "sm:grid-cols-[minmax(0,1fr)_200px_170px_96px]";
+  const cols = "sm:grid-cols-[minmax(0,1fr)_104px_84px_96px]";
   return (
-    <section className="space-y-2.5" data-testid="saved-studios">
+    <section className="space-y-1.5" data-testid="saved-studios">
+      <h2 className="text-[13px] font-semibold text-muted-foreground">Saved studios</h2>
       {error && <p className="rounded-xl bg-[#fef3f2] px-4 py-2.5 text-sm font-medium text-[#b42318]" role="alert">{error}</p>}
       <div className="rounded-[14px] border border-border bg-card">
         {q.isLoading ? (
           <div className="flex h-24 items-center justify-center"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : !list.length ? (
-          <p className="px-4 py-3.5 text-sm text-muted-foreground">Nothing saved yet. In your studio, open Scenes ⋯ and pick <span className="font-semibold text-foreground">Save this setup as…</span></p>
+          <p className="px-4 py-3.5 text-sm text-muted-foreground" data-testid="saved-studios-empty">None yet. Pick a template below, or start blank, and it shows here as a draft.</p>
         ) : <>
-          <div className={`hidden gap-3.5 border-b border-border px-4 py-2 text-xs text-muted-foreground sm:grid ${cols}`}>
-            <span>Name</span><span>Details</span><span>Last used</span><span />
+          <div className={`hidden gap-3 border-b border-border px-4 py-2 text-xs text-muted-foreground sm:grid ${cols}`}>
+            <span>Name</span><span>Status</span><span>Date</span><span />
           </div>
           {list.map((c) => {
-            const details = [plural(c.scenes, "scene"), c.clips ? plural(c.clips, "clip") : ""].filter(Boolean).join(" · ");
+            const k: keyof typeof PILL = c.active && live ? "live-now" : c.active && recording ? "recording-now" : c.status ?? "draft";
             const when = day(c.usedAt || c.savedAt);
-            const isLast = !!last && c.name === last;
-            const now = <span className="shrink-0 rounded-full bg-[#ecfdf3] px-2 py-0.5 text-[11px] font-semibold text-[#027a48]">Open now</span>;
+            const off = locked && !c.active;
             return (
-              <div key={c.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-3 py-2.5 last:border-b-0 sm:gap-3.5 sm:px-4 ${cols}`} data-testid="saved-studio">
+              <div key={c.id} className={`grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b border-border px-3 py-2 last:border-b-0 sm:gap-3 sm:px-4 ${cols}`} data-testid="saved-studio">
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-semibold">{c.name}</span>
-                  <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:hidden"><span className="truncate">{[when, details].filter(Boolean).join(" · ")}</span>{isLast && now}</span>
+                  <span className={`block truncate text-sm font-semibold ${isUntitled(c.name) ? "text-muted-foreground" : ""}`} title={c.name}>{c.name}</span>
+                  <span className="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground sm:hidden"><StatusPill k={k} />{when}</span>
                 </span>
-                <span className="hidden truncate text-sm text-muted-foreground sm:block">{details}</span>
-                <span className="hidden items-center gap-2 text-sm text-muted-foreground sm:flex">{when}{isLast && now}</span>
-                <span className="flex items-center justify-end gap-1">
-                  <button type="button" onClick={() => void open(c)} disabled={locked || !!busy} title={locked ? "You're live or recording. Change scenes inside your studio." : undefined}
-                    className="flex h-8 items-center gap-1 px-1.5 text-sm font-bold text-[#053877] hover:underline disabled:opacity-50 disabled:no-underline dark:text-white" data-testid="saved-studio-open">
+                <span className="hidden sm:block"><StatusPill k={k} /></span>
+                <span className="hidden text-sm text-muted-foreground sm:block">{when}</span>
+                <span className="flex items-center justify-end gap-0.5">
+                  <button type="button" onClick={() => void open(c)} disabled={off || !!busy} title={off ? "You're live or recording. Open another studio after the show." : undefined}
+                    className="flex h-9 items-center gap-1 px-2 text-sm font-bold text-[#053877] hover:underline disabled:opacity-50 disabled:no-underline dark:text-white" data-testid="saved-studio-open">
                     {busy === c.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Open
                   </button>
                   <span className="relative">
-                    <button type="button" onClick={() => setMenu(menu === c.id ? "" : c.id)} aria-label={`More for ${c.name}`} aria-expanded={menu === c.id} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" data-testid="saved-studio-more"><MoreHorizontal className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => setMenu(menu === c.id ? "" : c.id)} aria-label={`More for ${c.name}`} aria-expanded={menu === c.id} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" data-testid="saved-studio-more"><MoreHorizontal className="h-4 w-4" /></button>
                     {menu === c.id && (
-                      <Menu onClose={() => setMenu("")} className="right-0 top-9 w-32">
+                      <Menu onClose={() => setMenu("")} className="right-0 top-10 w-36">
                         <MenuItem onClick={() => { setMenu(""); setRenaming(c); }} testId="setup-rename">Rename</MenuItem>
+                        <MenuItem onClick={() => { setMenu(""); void act(() => apiRequest("POST", `${SETUPS_KEY}/${c.id}/duplicate`)); }} testId="setup-duplicate">Duplicate</MenuItem>
                         <MenuItem onClick={() => { setMenu(""); setDeleting(c); }} danger testId="setup-delete">Delete</MenuItem>
                       </Menu>
                     )}
@@ -108,15 +127,14 @@ export function SavedStudios({ locked }: { locked: boolean }) {
           })}
         </>}
       </div>
-      <p className="text-[12.5px] text-muted-foreground">Open loads that studio's scenes and clips, then takes you in. Save a new one from inside the studio.</p>
 
       {renaming && (
-        <NameDialog title="Rename" start={renaming.name} cta="Rename" onClose={() => setRenaming(null)}
+        <NameDialog title="Rename" start={isUntitled(renaming.name) ? "" : renaming.name} cta="Rename" onClose={() => setRenaming(null)}
           onSave={async (name) => { await apiRequest("PATCH", `${SETUPS_KEY}/${renaming.id}`, { name }); await q.refetch(); setRenaming(null); }} />
       )}
       {deleting && (
         <Dialog title={`Delete ${deleting.name}?`} onClose={() => setDeleting(null)}>
-          <p className="text-sm text-[#475467]">This saved studio goes for good. Your studio as it is now stays the same.</p>
+          <p className="text-sm text-[#475467]">This studio goes from your list for good. Your recordings stay in your Library.</p>
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" onClick={() => setDeleting(null)} className="h-10 rounded-xl border border-[#d0d5dd] bg-white px-4 text-sm font-semibold">Cancel</button>
             <button type="button" onClick={() => { const c = deleting; setDeleting(null); void act(() => apiRequest("DELETE", `${SETUPS_KEY}/${c.id}`)); }} className="h-10 rounded-xl bg-[#d92d20] px-4 text-sm font-bold text-white" data-testid="setup-delete-go">Delete</button>
@@ -208,7 +226,7 @@ export function SaveSetupDialog({ show, showId, onClose }: { show: string; showI
       onSave={async (n) => {
         const r = await (await apiRequest("POST", SETUPS_KEY, { name: n })).json() as { updated?: boolean };
         void qc.invalidateQueries({ queryKey: [SETUPS_KEY] });
-        toast({ title: r.updated ? `Updated ${n}` : `Saved ${n}`, description: "It's under Saved studios on your Studio page." });
+        toast({ title: r.updated ? `Updated ${n}` : `Saved ${n}`, description: "It's under Saved studios on your Studios page." });
         onClose();
       }} />
   );

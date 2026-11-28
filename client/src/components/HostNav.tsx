@@ -188,7 +188,7 @@ export function HostNav({
       items: [
         // Studio is the Room for every creator (20 Nov 2026, Andrew): the one we're making StreamYard-like, on every plan.
         // Studio lands on the Studio page (Andrew, 27 Nov: the Studio home mockup, "1"); Enter my studio is top right there.
-        { key: "studio", label: "Studio", hint: "Your studio: saved studios, your guest link and where you go live. Enter it to record or go live.", icon: MonitorPlay },
+        { key: "studio", label: "Studios", hint: "Your studios: open one to record or go live, or start one from a template. Your guest link and connections are here too.", icon: MonitorPlay },
         // The producer console (Radio and events) only for the people who run it: admins and studio hosts on a real event.
         ...(consoleOn ? [{ key: "pro" as const, feature: "studio", label: "Studio console", hint: "The producer console for Radio and events: scenes, run of show and lower thirds", icon: SlidersHorizontal }] : []),
         ...(path !== "planner" ? [{ key: "myevents" as const, label: "Events", hint: "The events you're in, and your own: create one, build your page and lineup, and run it from our studio", icon: CalendarDays, badge: eventsCount || undefined }] : []),

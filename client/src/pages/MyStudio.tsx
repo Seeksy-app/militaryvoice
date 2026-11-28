@@ -43,6 +43,8 @@ import { Select } from "@/components/room/Select";
 
 /** The room is light in both themes, so always the light logo file. */
 const DASHBOARD = "/host/dashboard";
+/** The Studios page: where the owner lands on leaving a studio. */
+const STUDIOS = "/host/dashboard/studio";
 const Logo = ({ className }: { className: string }) => <img src="/logo-lockup.png?v=4" alt="MilitaryVoices.ai" className={`w-auto ${className}`} />;
 
 /**
@@ -585,8 +587,9 @@ function StudioFrame({ owner, roomName, studio, title, meKey }: { owner: boolean
   // Andrew, 21 Nov: Leave never ends a live show on its own. Guests just leave; the owner, while live or
   // recording, chooses to end it and leave, or leave and keep it going (guests carry on).
   const [leaving, setLeaving] = useState(false);
-  // Andrew, 21 Nov: "we need an EXIT from studio". The header's exit, the logo and Leave all take the owner
-  // back to the Studio start (26 Nov); guests get their goodbye. All ask first while live or recording.
+  // Andrew, 21 Nov: "we need an EXIT from studio". The header's exit, the logo and Leave all take the owner to the
+  // Studios page, where this studio is on the list (28 Nov: "when you exit a studio, you go back to the studio page,
+  // not set up your studio"); guests get their goodbye. All ask first while live or recording.
   const exitTo = useRef<string | null>(null);
   const go = async () => {
     await stopAllExtraCameras();
@@ -595,7 +598,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey }: { owner: boolean
     if (exitTo.current) window.location.assign(exitTo.current);
   };
   const leave = (to?: string) => {
-    exitTo.current = to ?? null;
+    exitTo.current = to ?? (owner ? STUDIOS : null);
     if (owner && (rec || live)) { setLeaving(true); return; }
     void go();
   };
@@ -606,7 +609,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey }: { owner: boolean
     void qc.invalidateQueries({ queryKey: ["/api/host/my-studio"] });
     void go();
   };
-  // The owner's exit goes back to the Studio start too (26 Nov); the dashboard is one click on from there.
+  // The owner's exit goes to the Studios page too.
   const exit = () => leave();
 
   return (
@@ -619,7 +622,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey }: { owner: boolean
       {owner && <StudioHoursBar busy={!!(rec || live)} />}
       {/* Top bar */}
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[#e4e7ec] bg-white px-4 lg:gap-3.5 lg:px-5" data-testid="my-studio-bar">
-        <button type="button" onClick={exit} className="hidden shrink-0 sm:block" aria-label={owner ? "MilitaryVoices.ai, leave to the Studio start" : "MilitaryVoices.ai, exit the studio"}><Logo className="h-[38px]" /></button>
+        <button type="button" onClick={exit} className="hidden shrink-0 sm:block" aria-label={owner ? "MilitaryVoices.ai, leave to your Studios" : "MilitaryVoices.ai, exit the studio"}><Logo className="h-[38px]" /></button>
         <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />
         <button type="button" onClick={exit} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-[13px] font-semibold text-[#344054] hover:bg-[#f9fafb]" data-testid="my-studio-exit">
           <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Exit studio</span>

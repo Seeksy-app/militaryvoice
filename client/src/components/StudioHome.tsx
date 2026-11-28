@@ -1,11 +1,12 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Loader2, Radio } from "lucide-react";
+import { Check, Copy, Loader2, Plus, Radio, X } from "lucide-react";
 import { BrandMark, type Brand } from "@/components/BrandMark";
 import { Switch } from "@/components/ui/switch";
 import { YoutubeKeyForm, useYoutubeKey, youtubeConnectHref } from "@/components/ConnectYoutube";
-import { SavedStudios, useSetups } from "@/components/room/Setups";
+import { SavedStudios } from "@/components/room/Setups";
 import { SITES, brandOf, useDestActions, type KeySite } from "@/components/room/Destinations";
+import { ScenePicture } from "@/components/room/ScenesPanel";
 import { apiRequest } from "@/lib/queryClient";
 import { TEMPLATES, type TemplateId } from "@shared/studioTemplates";
 
@@ -22,117 +23,153 @@ const NAVY = "#053877";
 const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "") || "Try again in a moment.";
 const bare = (url: string) => url.replace(/^https?:\/\//, "");
 
-type Tab = "new" | "saved" | "invite" | "live";
-
 /**
- * The dashboard's Studio page (Andrew, 27 Nov: the Studio home mockup, version A, top tabs: "1"; exports/studio-home-mockup).
- * Studio in the menu lands here. The show's logo and name sit beside "Studio", Enter my studio top right, and four tabs:
- * Open new studio (a layout, today's studio kept first), Saved studios, Invite, and Where you go live (on/off switches,
- * with Add another place inline). It opens on Saved studios.
+ * The dashboard's Studios page (Andrew, 28 Nov: "Yes, build it" to exports/studios-mockup). Studios in the menu lands
+ * here, and so does leaving a studio. The show's logo beside "Studios"; top right, Connections (the places switched
+ * on, as icons; it opens the switches) and Invite (the guest link). Then Saved studios, each with its status, and
+ * Templates: Create blank studio first, then the layouts. Opening any of them makes its row as a draft straight away.
  */
 export function StudioHome() {
   const q = useQuery<Studio>({ queryKey: KEY, queryFn: async () => (await apiRequest("GET", "/api/host/my-studio")).json() });
-  const setups = useSetups(null);
   const hosting = useQuery<{ shows: { show: { artworkUrl?: string } }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
-  const [tab, setTab] = useState<Tab>("saved");
+  const [connections, setConnections] = useState(false);
+  const [invite, setInvite] = useState(false);
   if (q.isLoading || !q.data) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const s = q.data;
   const title = s.showTitle || s.name;
   const art = hosting.data?.shows?.find((x) => x.show.artworkUrl)?.show.artworkUrl;
   const initials = title.split(/\s+/).filter((w) => /^[A-Za-z0-9]/.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "MV";
-  const locked = !!(s.live || s.recording);
-  const onCount = (s.livePage?.url && s.livePage.on ? 1 : 0) + (s.youtube && s.youtubeOn ? 1 : 0) + s.streams.filter((x) => x.on).length;
-  const saved = setups.data?.setups.length;
-  // On a phone the labels get shorter so all four fit across without scrolling.
-  const tabs: { key: Tab; label: string; short: string; count?: string }[] = [
-    { key: "new", label: "Open new studio", short: "New studio" },
-    { key: "saved", label: "Saved studios", short: "Saved", count: saved === undefined ? undefined : String(saved) },
-    { key: "invite", label: "Invite", short: "Invite" },
-    { key: "live", label: "Where you go live", short: "Go live", count: `${onCount} on` },
+  // The places Go live goes to now, as small icons on the Connections button (Andrew: "the icons that are already active").
+  const on: { key: string; brand: Brand | "mv" | null }[] = [
+    ...(s.livePage?.url && s.livePage.on ? [{ key: "page", brand: "mv" as const }] : []),
+    ...(s.youtube && s.youtubeOn ? [{ key: "yt", brand: "youtube" as Brand }] : []),
+    ...s.streams.filter((x) => x.on).map((x) => ({ key: x.id, brand: brandOf(x.name) })),
   ];
+  const pill = "flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border bg-card text-[13.5px] font-semibold hover:bg-muted";
 
   return (
-    <div className="w-full min-w-0 space-y-3.5" data-testid="studio-home">
-      <header className="flex items-center gap-3">
+    <div className="w-full min-w-0 max-w-[760px] space-y-5" data-testid="studio-home">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
         {art
           ? <img src={art} alt="" className="h-11 w-11 shrink-0 rounded-[10px] object-cover" />
           : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border-2 border-[#F0A71F] bg-[#0b1b3a] text-[13px] font-extrabold text-white" aria-hidden>{initials}</span>}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight">
-            Studio
+            Studios
             {s.live ? <span className="rounded-full bg-[#fee4e2] px-2 py-0.5 text-[11.5px] font-bold text-[#b42318]">Live</span> : s.recording ? <span className="rounded-full bg-[#fee4e2] px-2 py-0.5 text-[11.5px] font-bold text-[#b42318]">Recording</span> : null}
           </h1>
           <p className="truncate text-[13px] text-muted-foreground" data-testid="studio-show-name">{title}</p>
         </div>
-        <a href="/my-studio" className="ml-auto inline-flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#F0A71F] px-4 text-sm font-bold text-[#1a1200] hover:bg-[#f5b94a] sm:px-5" data-testid="studio-enter">
-          <Radio className="h-[18px] w-[18px]" aria-hidden />{locked ? "Back to my studio" : "Enter my studio"}
-        </a>
+        <div className="flex w-full items-center gap-1.5 sm:w-auto">
+          <button type="button" onClick={() => { setInvite(false); setConnections(true); }} className={`${pill} flex-1 border-border sm:flex-none ${on.length ? "pl-2 pr-3.5" : "px-3.5"}`} aria-label={`Connections: ${on.length} on`} data-testid="studio-connections">
+            {on.length > 0 && (
+              <span className="flex gap-1" aria-hidden>
+                {on.slice(0, 4).map((x) => <Mark key={x.key} brand={x.brand} small />)}
+              </span>
+            )}
+            {on.length > 4 && <span className="text-xs text-muted-foreground">+{on.length - 4}</span>}
+            Connections
+          </button>
+          <span className="relative">
+            <button type="button" onClick={() => setInvite(!invite)} aria-expanded={invite} className={`${pill} px-3.5 ${invite ? "border-[#053877] dark:border-white" : "border-border"}`} data-testid="studio-invite-open">Invite</button>
+            {invite && <Invite s={s} onClose={() => setInvite(false)} />}
+          </span>
+        </div>
       </header>
 
-      <nav role="tablist" aria-label="Studio" className="flex gap-0.5 overflow-x-auto border-b border-border [scrollbar-width:none] sm:gap-1 [&::-webkit-scrollbar]:hidden" data-testid="studio-tabs">
-        {tabs.map((t) => (
-          <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}
-            className={`-mb-px flex shrink-0 items-center gap-1 whitespace-nowrap border-b-2 px-2 py-2.5 text-[13px] font-semibold sm:gap-1.5 sm:px-3 sm:text-sm ${tab === t.key ? "border-[#053877] text-foreground dark:border-white" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`studio-tab-${t.key}`}>
-            <span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span>{t.count !== undefined && <span className="rounded-full bg-muted px-1.5 text-[11.5px] font-medium text-muted-foreground">{t.count}</span>}
-          </button>
-        ))}
-      </nav>
-
-      {tab === "new" && <OpenNew s={s} locked={locked} />}
-      {tab === "saved" && <SavedStudios locked={locked} />}
-      {tab === "invite" && <Invite s={s} />}
-      {tab === "live" && <WhereLive s={s} />}
+      <SavedStudios live={!!s.live} recording={!!s.recording} />
+      <Templates s={s} locked={!!(s.live || s.recording)} />
+      {connections && <Drawer title="Connections" onClose={() => setConnections(false)}><WhereLive s={s} /></Drawer>}
     </div>
   );
 }
 
 const card = "rounded-[14px] border border-border bg-card";
 const Label = ({ children }: { children: ReactNode }) => <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">{children}</p>;
-const Note = ({ children }: { children: ReactNode }) => <p className="text-[12.5px] text-muted-foreground">{children}</p>;
 const Err = ({ children }: { children: ReactNode }) => <p className="rounded-xl bg-[#fef3f2] px-4 py-2.5 text-sm font-medium text-[#b42318]" role="alert">{children}</p>;
 const LinkBtn = ({ children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
   <button type="button" {...p} className={`flex h-8 shrink-0 items-center gap-1 px-1.5 text-sm font-bold text-[#053877] hover:underline disabled:opacity-50 disabled:no-underline dark:text-white ${p.className ?? ""}`}>{children}</button>
 );
 const navyBtn = "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-bold text-white disabled:opacity-50";
 
-/* ── Open new studio: a layout's scenes; the server keeps today's studio first as "Before <date>" ── */
+/** Escape or a click outside closes it. */
+function useDismiss(ref: React.RefObject<HTMLElement>, onClose: () => void) {
+  useEffect(() => {
+    const away = (e: PointerEvent) => { if (!(ref.current?.parentElement ?? ref.current)?.contains(e.target as Node)) onClose(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    const t = window.setTimeout(() => window.addEventListener("pointerdown", away), 0);
+    window.addEventListener("keydown", esc);
+    return () => { clearTimeout(t); window.removeEventListener("pointerdown", away); window.removeEventListener("keydown", esc); };
+  }, [ref, onClose]);
+}
 
-function OpenNew({ s, locked }: { s: Studio; locked: boolean }) {
-  const [busy, setBusy] = useState<TemplateId | "">("");
+function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[70] flex justify-end bg-[rgba(16,24,40,0.35)]" onClick={onClose}>
+      <aside role="dialog" aria-modal aria-label={title} className="flex h-full w-full max-w-[440px] flex-col gap-3 overflow-y-auto bg-background p-4 shadow-xl sm:p-5" onClick={(e) => e.stopPropagation()} data-testid="studio-connections-panel">
+        <div className="flex items-center gap-2">
+          <h2 className="flex-1 text-lg font-bold">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-5 w-5" /></button>
+        </div>
+        {children}
+      </aside>
+    </div>
+  );
+}
+
+/* ── Templates: Create blank studio, then each layout. Each makes a new draft studio and takes you in. ── */
+
+function Templates({ s, locked }: { s: Studio; locked: boolean }) {
+  const [busy, setBusy] = useState<TemplateId | "blank" | "">("");
   const [error, setError] = useState("");
-  const open = async (id: TemplateId) => {
+  const open = async (id: TemplateId | "blank") => {
     setBusy(id); setError("");
     try { await apiRequest("POST", "/api/host/my-studio/setups/fresh", { template: id, v3: !!s.v3 }); window.location.href = "/my-studio"; }
     catch (e) { setError(say(e)); setBusy(""); }
   };
+  const why = locked ? "You're live or recording. Start a new studio after the show." : undefined;
+  const tile = "flex flex-col overflow-hidden rounded-xl border border-border bg-card text-left hover:border-[#98a2b3] disabled:opacity-50 disabled:hover:border-border";
   return (
-    <section className="space-y-2.5" data-testid="studio-open-new">
+    <section className="space-y-1.5" data-testid="studio-templates">
+      <h2 className="text-[13px] font-semibold text-muted-foreground">Templates</h2>
       {error && <Err>{error}</Err>}
-      <div className={card}>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <button type="button" onClick={() => void open("blank")} disabled={locked || !!busy} title={why} className={`${tile} border-dashed`} data-testid="studio-new-blank">
+          <span className="flex aspect-video w-full items-center justify-center bg-muted/60">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full text-white" style={{ background: NAVY }}>{busy === "blank" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}</span>
+          </span>
+          <span className="px-2.5 py-2">
+            <span className="block text-[13.5px] font-semibold">Create blank studio</span>
+            <span className="block text-xs text-muted-foreground">Nothing preset</span>
+          </span>
+        </button>
         {TEMPLATES.map((t) => {
-          const n = t.scenes(!!s.v3).length;
+          const scenes = t.scenes(!!s.v3);
           return (
-            <div key={t.id} className="flex items-center gap-3 border-b border-border px-4 py-2.5 last:border-b-0">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{t.name} <span className="font-normal text-muted-foreground">· {n} scene{n === 1 ? "" : "s"}</span></p>
-                <p className="text-[12.5px] text-muted-foreground">{t.line}</p>
-              </div>
-              <LinkBtn onClick={() => void open(t.id)} disabled={locked || !!busy} title={locked ? "You're live or recording. Change scenes inside your studio." : undefined} data-testid={`studio-new-${t.id}`}>
-                {busy === t.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Open
-              </LinkBtn>
-            </div>
+            <button key={t.id} type="button" onClick={() => void open(t.id)} disabled={locked || !!busy} title={why ?? t.line} className={tile} data-testid={`studio-new-${t.id}`}>
+              <span className="relative block aspect-video w-full overflow-hidden">
+                <ScenePicture s={scenes[0] as never} scale={0.8} />
+                {busy === t.id && <span className="absolute inset-0 flex items-center justify-center bg-black/30"><Loader2 className="h-5 w-5 animate-spin text-white" /></span>}
+              </span>
+              <span className="px-2.5 py-2">
+                <span className="block text-[13.5px] font-semibold">{t.name}</span>
+                <span className="block text-xs text-muted-foreground">{scenes.length} scene{scenes.length === 1 ? "" : "s"}</span>
+              </span>
+            </button>
           );
         })}
       </div>
-      <Note>Your logo, style and clips come with you. Today's studio is saved first, so nothing is lost.</Note>
     </section>
   );
 }
 
 /* ── Invite ── */
 
-function Invite({ s }: { s: Studio }) {
+function Invite({ s, onClose }: { s: Studio; onClose: () => void }) {
   const qc = useQueryClient();
+  const box = useRef<HTMLDivElement>(null);
+  useDismiss(box, onClose);
   const [copied, setCopied] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -144,33 +181,35 @@ function Invite({ s }: { s: Studio }) {
     finally { setBusy(false); }
   };
   return (
-    <section className={`${card} max-w-[720px] p-4`} data-testid="studio-invite">
-      <p className="text-sm text-muted-foreground">Send this link. Guests type their name and come straight in: no account needed.</p>
-      <div className="mt-3 flex gap-2">
+    <div ref={box} className="absolute right-0 top-12 z-30 w-[min(340px,calc(100vw-32px))] rounded-xl border border-border bg-card p-3.5 shadow-[0_12px_24px_rgba(16,24,40,0.16)]" data-testid="studio-invite">
+      <p className="text-[13px] text-muted-foreground">Guests type their name and come straight in. No account needed.</p>
+      <div className="mt-2.5 flex gap-2">
         <input readOnly value={bare(s.inviteLink)} aria-label="Guest link" onFocus={(e) => e.currentTarget.select()} className="h-10 min-w-0 flex-1 rounded-[10px] border border-border bg-background px-3 font-mono text-xs" />
         <button type="button" onClick={() => void navigator.clipboard.writeText(s.inviteLink).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); })} className={navyBtn} style={{ background: NAVY }} data-testid="studio-copy-invite">
-          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copied ? "Copied" : "Copy link"}
+          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copied ? "Copied" : "Copy"}
         </button>
       </div>
       {error && <p className="mt-2 text-[12.5px] font-medium text-[#b42318]">{error}</p>}
       {asking ? (
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
           <span>Make a new link? The old one stops working.</span>
           <LinkBtn onClick={() => void renew()} disabled={busy} data-testid="studio-new-link-yes">{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Make a new link</LinkBtn>
           <button type="button" onClick={() => setAsking(false)} className="text-sm font-semibold text-muted-foreground hover:text-foreground">Cancel</button>
         </div>
       ) : (
-        <p className="mt-3 text-[12.5px] text-muted-foreground"><button type="button" onClick={() => setAsking(true)} className="font-semibold text-foreground hover:underline" data-testid="studio-new-link">New link</button> · the old one stops working</p>
+        <p className="mt-2 text-[12.5px] text-muted-foreground"><button type="button" onClick={() => setAsking(true)} className="font-semibold text-foreground hover:underline" data-testid="studio-new-link">New link</button> · the old one stops working</p>
       )}
-    </section>
+    </div>
   );
 }
 
 /* ── Where you go live: every place with its switch, and Add another place inline ── */
 
-const Mark = ({ brand }: { brand: Brand | null }) => brand
-  ? <BrandMark brand={brand} tile className="h-4 w-4" tileClassName="h-8 w-8 rounded-lg" title="" />
-  : <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-white"><Radio className="h-4 w-4 text-[#344054]" aria-hidden /></span>;
+const Mark = ({ brand, small }: { brand: Brand | "mv" | null; small?: boolean }) => brand === "mv"
+  ? <span className={`flex shrink-0 items-center justify-center font-extrabold text-white ${small ? "h-6 w-6 rounded-md text-[9px]" : "h-8 w-8 rounded-lg text-[11px]"}`} style={{ background: NAVY }}>MV</span>
+  : brand
+    ? <BrandMark brand={brand} tile className={small ? "h-3.5 w-3.5" : "h-4 w-4"} tileClassName={small ? "h-6 w-6 rounded-md" : "h-8 w-8 rounded-lg"} title="" />
+    : <span className={`flex shrink-0 items-center justify-center border border-border bg-white ${small ? "h-6 w-6 rounded-md" : "h-8 w-8 rounded-lg"}`}><Radio className={small ? "h-3.5 w-3.5 text-[#344054]" : "h-4 w-4 text-[#344054]"} aria-hidden /></span>;
 const toggle = "data-[state=checked]:bg-[#053877] dark:data-[state=checked]:bg-[#4f8fe0]";
 
 function Place({ mark, name, line, on, disabled, onToggle, extra, testId }: { mark: ReactNode; name: string; line: string; on: boolean; disabled: boolean; onToggle: () => void; extra?: ReactNode; testId: string }) {
@@ -208,11 +247,11 @@ function WhereLive({ s }: { s: Studio }) {
   return (
     <section className="space-y-3.5" data-testid="studio-where-live">
       <div>
-        <Label>Go live goes to every place switched on</Label>
+        <p className="mb-2.5 text-[13px] text-muted-foreground">Go live sends your show to every place switched on.</p>
         {s.live && <p className="mb-2 text-[12.5px] text-muted-foreground">You're live. Change these after the show.</p>}
         <div className={card}>
           {s.livePage?.url && (
-            <Place mark={<span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold text-white" style={{ background: NAVY }}>MV</span>}
+            <Place mark={<Mark brand="mv" />}
               name="MilitaryVoices.ai" line={`Your live page: ${bare(s.livePage.url)}`} on={!!s.livePage.on} disabled={lock} onToggle={() => void page(!s.livePage!.on)} testId="studio-dest-page" />
           )}
           {s.youtube && (

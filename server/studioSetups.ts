@@ -13,8 +13,15 @@ import { studioShow } from "./hostShows.js";
 import { personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
 import { freeName, templateById } from "../shared/studioTemplates.js";
 
-type Setup = { id: string; name: string; showId: number | null; look: Omit<Look, "rev">; savedAt: string; usedAt: string; auto?: boolean };
-const MAX = 24;
+// Since 28 Nov (Andrew: "Yes, build it" to exports/studios-mockup) each saved setup is a studio on the Studios page, with
+// a status: a draft until it's recorded or goes live. Opening a template or a blank one makes its row straight away
+// ("Untitled studio" until it's named), and the studio's look is copied back into the row it was opened from (the
+// active one), so leaving never loses work. Nothing is ever deleted except by the host's own Delete.
+type Status = "draft" | "recorded" | "live";
+type Setup = { id: string; name: string; showId: number | null; look: Omit<Look, "rev">; savedAt: string; usedAt: string; auto?: boolean; status?: Status };
+const MAX = 60;
+const UNTITLED = "Untitled studio";
+const RANK: Record<Status, number> = { draft: 0, recorded: 1, live: 2 };
 const key = (studioId: number) => `studio-setups:${studioId}`;
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 const now = () => new Date().toISOString();
@@ -29,6 +36,36 @@ async function readAll(studioId: number): Promise<Setup[]> {
   try { const v = JSON.parse((await storage.getSetting(key(studioId))) ?? "[]"); return Array.isArray(v) ? (v as Setup[]) : []; } catch { return []; }
 }
 const writeAll = (studioId: number, list: Setup[]) => storage.setSetting(key(studioId), JSON.stringify(list.slice(0, MAX)));
+/** The studio the room is in now: a setup id, "" when never set, "-" while switching or after its row was deleted. */
+const activeKey = (studioId: number) => `studio-setup-active:${studioId}`;
+const getActive = async (studioId: number) => ((await storage.getSetting(activeKey(studioId)).catch(() => null)) ?? "").trim();
+const setActive = (studioId: number, id: string) => storage.setSetting(activeKey(studioId), id);
+const lookAt = async (studioId: number) => (await db.select({ at: roomLooks.updatedAt }).from(roomLooks).where(eq(roomLooks.studioId, studioId)).limit(1))[0]?.at ?? "";
+
+/** Copies the studio's look now into its active row (its last change date too), so that row is always the latest. */
+async function syncActive(studioId: number, cur?: Look): Promise<Setup[]> {
+  const list = await readAll(studioId);
+  const id = await getActive(studioId);
+  const x = list.find((y) => y.id === id);
+  if (!x) return list;
+  const look = strip(cur ?? (await getLook(studioId)));
+  if (!look.scenes.length || JSON.stringify(look) === JSON.stringify(x.look)) return list;
+  const at = (await lookAt(studioId)) || now();
+  const next = list.map((y) => (y.id === x.id ? { ...y, look, usedAt: at > y.usedAt ? at : y.usedAt } : y));
+  await writeAll(studioId, next);
+  return next;
+}
+
+/**
+ * Recorded or Live on the studio the room is in (called when a recording or Go live starts). A status only moves up:
+ * a studio that went live stays Live after a later recording.
+ */
+export async function markStudioStatus(studioId: number, status: Exclude<Status, "draft">): Promise<void> {
+  const list = await syncActive(studioId);
+  const id = await getActive(studioId);
+  if (!list.some((x) => x.id === id)) return;
+  await writeAll(studioId, list.map((x) => (x.id === id && RANK[status] > RANK[x.status ?? "draft"] ? { ...x, status, usedAt: now() } : x.id === id ? { ...x, usedAt: now() } : x)));
+}
 /** The show the studio is set to now (null for hosts with one show or none): setups are kept per show. */
 const showOf = async (s: PersonalStudioRow) => (await studioShow(s.ownerEmail, s.id, s.name).catch(() => null))?.id ?? null;
 const mine = (list: Setup[], show: number | null) => list.filter((x) => x.showId === null || show === null || x.showId === show);
@@ -37,7 +74,7 @@ const strip = ({ rev: _rev, ...rest }: Look): Omit<Look, "rev"> => rest;
 
 /** What a card needs: name, dates, counts, and the first scene for a small picture. */
 const card = (x: Setup) => ({
-  id: x.id, name: x.name, savedAt: x.savedAt, usedAt: x.usedAt, auto: !!x.auto,
+  id: x.id, name: x.name, savedAt: x.savedAt, usedAt: x.usedAt, auto: !!x.auto, status: x.status ?? "draft",
   scenes: x.look.scenes.length, clips: x.look.videos?.length ?? 0,
   first: x.look.scenes[0] ? { type: x.look.scenes[0].type, layout: x.look.scenes[0].layout, people: x.look.scenes[0].people, boxes: x.look.scenes[0].boxes } : null,
 });
@@ -85,13 +122,29 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     if (!s) return;
     const show = await showOf(s);
     const cur = await getLook(s.id);
-    const [row] = await db.select({ at: roomLooks.updatedAt }).from(roomLooks).where(eq(roomLooks.studioId, s.id)).limit(1);
-    const list = mine(await readAll(s.id), show).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
+    const at = await lookAt(s.id);
     const was = strip(cur);
-    const named = list.find((x) => !x.auto && sameScenes(x.look, was));
+    let all = await syncActive(s.id, cur);
+    let active = await getActive(s.id);
+    // A studio the room is in always has a row (Andrew: "As soon as somebody goes into a studio, that goes to just a
+    // list of studios that are draft"): the saved one it matches, else a new draft. Not after its row was deleted.
+    if (cur.rev > 0 && was.scenes.length && active !== "-" && !all.some((x) => x.id === active)) {
+      const match = mine(all, show).find((x) => !x.auto && sameScenes(x.look, was)) ?? mine(all, show).find((x) => sameScenes(x.look, was));
+      if (match) active = match.id;
+      else if (all.filter((x) => !x.auto).length < MAX - 1) {
+        const taken = new Set(all.filter((x) => x.showId === show).map((x) => x.name));
+        const made: Setup = { id: crypto.randomBytes(5).toString("hex"), name: freeName(UNTITLED, taken), showId: show, look: was, savedAt: at || now(), usedAt: at || now(), status: "draft" };
+        all = [made, ...all];
+        await writeAll(s.id, all);
+        active = made.id;
+      }
+      if (active) await setActive(s.id, active);
+    }
+    const list = mine(all, show).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
+    const named = list.find((x) => x.id === active) ?? list.find((x) => !x.auto && sameScenes(x.look, was));
     res.json({
-      current: cur.rev > 0 ? { name: named?.name ?? "Last time", usedAt: row?.at ?? "", scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first } : null,
-      setups: list.map(card),
+      current: cur.rev > 0 ? { name: named?.name ?? "Last time", usedAt: at, scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first } : null,
+      setups: list.map((x) => ({ ...card(x), active: x.id === active })),
     });
   });
 
@@ -103,11 +156,17 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     if (!name) return res.status(400).json({ message: "Give your setup a name." });
     const show = await showOf(s);
     const list = await readAll(s.id);
+    const active = await getActive(s.id);
     const look = strip(await getLook(s.id));
     const same = list.find((x) => !x.auto && x.showId === show && x.name.toLowerCase() === name.toLowerCase());
-    if (!same && list.filter((x) => !x.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved setups. Delete one first.` });
-    const saved: Setup = same ? { ...same, name, look, savedAt: now(), usedAt: now() } : { id: crypto.randomBytes(5).toString("hex"), name, showId: show, look, savedAt: now(), usedAt: now() };
+    // The studio they're in is still "Untitled studio": naming it names that row rather than adding a second one.
+    const act = list.find((x) => x.id === active);
+    const untitled = !same && act && /^Untitled studio( \d+)?$/.test(act.name) ? act : undefined;
+    if (!same && !untitled && list.filter((x) => !x.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved studios. Delete one first.` });
+    const base = same ?? untitled;
+    const saved: Setup = base ? { ...base, name, look, auto: false, savedAt: now(), usedAt: now() } : { id: crypto.randomBytes(5).toString("hex"), name, showId: show, look, savedAt: now(), usedAt: now(), status: "draft" };
     await writeAll(s.id, [saved, ...list.filter((x) => x.id !== saved.id)]);
+    await setActive(s.id, saved.id);
     res.json({ setup: card(saved), updated: !!same });
   });
 
@@ -115,13 +174,24 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
   app.post("/api/host/my-studio/setups/:id/use", requireHostSession, async (req, res) => {
     const s = await studio(req, res, true);
     if (!s) return;
+    const before = await getActive(s.id);
+    // The studio they're in: its row already has today's look, so it just opens.
+    if (before === req.params.id) {
+      const list = await syncActive(s.id);
+      if (list.some((y) => y.id === before)) return res.json({ look: await getLook(s.id) });
+    }
+    // The studio they were in keeps its latest look first; then it's switched, with no row active in between.
+    await syncActive(s.id);
     const list = await readAll(s.id);
     const x = list.find((y) => y.id === req.params.id);
-    if (!x) return res.status(404).json({ message: "That setup isn't there any more." });
+    if (!x) return res.status(404).json({ message: "That studio isn't there any more." });
+    await setActive(s.id, "-");
     const out = await replaceLook(s, () => x.look as unknown as Record<string, unknown>);
-    if (typeof out === "string") return res.status(409).json({ message: out });
+    if (typeof out === "string") { await setActive(s.id, before); return res.status(409).json({ message: out }); }
     const after = await readAll(s.id);
-    await writeAll(s.id, after.map((y) => (y.id === x.id ? { ...y, usedAt: now() } : y)));
+    // Opened, a kept "Before <date>" copy is a studio like any other: the next kept copy no longer replaces it.
+    await writeAll(s.id, after.map((y) => (y.id === x.id ? { ...y, usedAt: now(), auto: false } : y)));
+    await setActive(s.id, x.id);
     res.json({ look: out });
   });
 
@@ -137,6 +207,11 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const tpl = req.body?.template === "blank" ? null : templateById(String(req.body?.template ?? ""));
     if (req.body?.template !== "blank" && !tpl) return res.status(400).json({ message: "Pick a template." });
     const v3 = req.body?.v3 === true;
+    if ((await readAll(s.id)).filter((x) => !x.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved studios. Delete one first.` });
+    // The studio they were in keeps its latest look first; no row is active while the look is replaced.
+    await syncActive(s.id);
+    const before = await getActive(s.id);
+    await setActive(s.id, "-");
     const out = await replaceLook(s, (cur) => {
       const blank = tpl ? null : freshLook();
       const background = blank ? blank.background : cur.background;
@@ -152,7 +227,14 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
         videos: [], intro: null, outro: null, sounds: blank.sounds, music: [],
       };
     });
-    if (typeof out === "string") return res.status(409).json({ message: out });
+    if (typeof out === "string") { await setActive(s.id, before); return res.status(409).json({ message: out }); }
+    // Its row on the Studios page, straight away: a draft called "Untitled studio" until they name it.
+    const show = await showOf(s);
+    const list = await readAll(s.id);
+    const taken = new Set(list.filter((x) => x.showId === show).map((x) => x.name));
+    const made: Setup = { id: crypto.randomBytes(5).toString("hex"), name: freeName(UNTITLED, taken), showId: show, look: strip(out), savedAt: now(), usedAt: now(), status: "draft" };
+    await writeAll(s.id, [made, ...list]);
+    await setActive(s.id, made.id);
     // Blank: where the show goes is still listed but switched off (Andrew, 26 Nov: "They should be on there, but they
     // should be switched off"). Nothing is removed: YouTube stays connected, keys stay saved, one click turns each on.
     if (!tpl) await destinationsOff(s);
@@ -210,9 +292,9 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const list = await readAll(s.id);
     const x = list.find((y) => y.id === req.params.id);
     if (!x) return res.status(404).json({ message: "That setup isn't there any more." });
-    if (list.filter((y) => !y.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved setups. Delete one first.` });
+    if (list.filter((y) => !y.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved studios. Delete one first.` });
     const taken = new Set(list.filter((y) => y.showId === x.showId).map((y) => y.name));
-    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: now(), usedAt: x.usedAt };
+    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: now(), usedAt: x.usedAt, status: "draft" };
     await writeAll(s.id, [...list, copy]);
     res.json({ setup: card(copy) });
   });
@@ -222,6 +304,8 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     if (!s) return;
     const list = await readAll(s.id);
     await writeAll(s.id, list.filter((x) => x.id !== req.params.id));
+    // Deleting the studio the room is in: its row stays gone (not remade on the next visit) until another is opened.
+    if ((await getActive(s.id)) === req.params.id) await setActive(s.id, "-");
     res.json({ ok: true });
   });
 }

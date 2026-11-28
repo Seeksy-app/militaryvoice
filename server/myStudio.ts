@@ -18,7 +18,7 @@ import { liveHandleOf, livePageOn, liveUrlOf } from "./livePage.js";
 import { bumpLookRev, noteMusicOnAir, registerRoomStage, roomTemplateUrl, useRoomKit, v3For } from "./roomStage.js";
 import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
 import { fuller, inviteShow, ownerShows, studioShow, studioShowKey, studioTitle } from "./hostShows.js";
-import { registerStudioSetups } from "./studioSetups.js";
+import { markStudioStatus, registerStudioSetups } from "./studioSetups.js";
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
 
 const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
@@ -328,6 +328,8 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         await storage.createRecording({ eventId: 0, studioId: 0, signupId: null, email, title, egressId, filepath });
         [s] = await db.update(personalStudios).set({ recordingEgressId: egressId, recordingSince: now() }).where(eq(personalStudios.id, s.id)).returning();
         void noteMusicOnAir(s.id);
+        // The studio they're in shows Recorded on the Studios page (28 Nov). Never holds up or fails the recording.
+        void markStudioStatus(s.id, "recorded").catch((e) => console.warn("[studios] recorded:", (e as Error).message));
         await syncStudioMeter(s);
       } else if (!on && s.recordingEgressId) {
         await stopEgressById(s.recordingEgressId).catch(() => {});
@@ -371,6 +373,8 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         const egressId = targets.length ? await startBroadcast(room(s), targets as never, await roomTemplateUrl(s.id)) : PAGE_ONLY;
         [s] = await db.update(personalStudios).set({ liveEgressId: egressId, liveSince: now(), liveWatchUrl: watchUrl }).where(eq(personalStudios.id, s.id)).returning();
         await syncStudioMeter(s);
+        // The studio they're in shows Live on the Studios page (28 Nov). Never holds up or fails going live.
+        void markStudioStatus(s.id, "live").catch((e) => console.warn("[studios] live:", (e as Error).message));
       } else if (!on && s.liveEgressId) {
         if (s.liveEgressId !== PAGE_ONLY) await stopEgressById(s.liveEgressId).catch(() => {});
         [s] = await db.update(personalStudios).set({ liveEgressId: "", liveSince: "", liveWatchUrl: "" }).where(eq(personalStudios.id, s.id)).returning();
