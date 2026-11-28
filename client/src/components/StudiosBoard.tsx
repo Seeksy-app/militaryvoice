@@ -1,7 +1,7 @@
 // The Studios page's body (Andrew, 28 Nov: "Yes, build it" to exports/studios-hybrid-mockup, folders later). On top,
 // Up next: the soonest scheduled studio with its time, or Continue with the last edited one. Then Coming up (the other
-// scheduled studios, hidden when there are none) and Your studios, a full-width list. A host with no studios gets the
-// templates. Automatic "Before <date>" copies stay out of the list, under ⋯ → Restore an earlier version.
+// scheduled studios, hidden when there are none), Your studios, a full-width list, and Start a new studio with the
+// templates (New studio in the header scrolls there). A host with no studios gets only the templates. Automatic "Before <date>" copies stay out of the list, under ⋯ → Restore an earlier version.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronRight, Circle, Loader2, MoreHorizontal, Plus, Radio, X } from "lucide-react";
@@ -124,11 +124,11 @@ const When = ({ c, big }: { c: Card; big?: boolean }) => (
   </span>
 );
 
-function Dialog({ title, line, onClose, wide, children, testId }: { title: string; line?: string; onClose: () => void; wide?: boolean; children: ReactNode; testId?: string }) {
+function Dialog({ title, line, onClose, children, testId }: { title: string; line?: string; onClose: () => void; children: ReactNode; testId?: string }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(12,17,29,0.55)] p-4" onClick={onClose}>
-      <div role="dialog" aria-modal aria-label={title} className={`max-h-[calc(100dvh-32px)] w-full overflow-y-auto rounded-2xl bg-card p-5 text-foreground shadow-[0_24px_64px_rgba(0,0,0,0.35)] ${wide ? "max-w-[760px]" : "max-w-[460px]"}`} onClick={(e) => e.stopPropagation()} data-testid={testId}>
+      <div role="dialog" aria-modal aria-label={title} className={`max-h-[calc(100dvh-32px)] w-full overflow-y-auto rounded-2xl bg-card p-5 text-foreground shadow-[0_24px_64px_rgba(0,0,0,0.35)] max-w-[460px]`} onClick={(e) => e.stopPropagation()} data-testid={testId}>
         <div className="mb-4 flex items-start gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-balance text-[19px] font-extrabold">{title}</h2>
@@ -159,6 +159,8 @@ const Item = ({ onClick, danger, children, testId }: { onClick: () => void; dang
 
 /* ── Templates: the New studio picker, and the page itself before the first studio ── */
 
+/** Which scene a template's card shows: the one its name promises ("Solo + slides" shows "Slides + me", not "Me"). */
+const PICTURE: Partial<Record<TemplateId, number>> = { solo: 1 };
 const SHORT: Record<TemplateId, string> = { interview: "You and a guest", solo: "You and slides", panel: "Three or more" };
 
 export function TemplateGrid({ v3, bg, locked, own }: { v3: boolean; bg?: Background | null; locked: boolean; own: Own }) {
@@ -192,7 +194,7 @@ export function TemplateGrid({ v3, bg, locked, own }: { v3: boolean; bg?: Backgr
           return (
             <button key={t.id} type="button" onClick={() => void open(t.id)} disabled={locked || !!busy} title={why ?? t.line} className={tile} data-testid={`studio-new-${t.id}`}>
               <span className="relative block">
-                <Thumb first={scenes[0] as never} bg={bg} radius={10} own={own} />
+                <Thumb first={(scenes[PICTURE[t.id] ?? 0] ?? scenes[0]) as never} bg={bg} radius={10} own={own} />
                 {busy === t.id && spin}
               </span>
               <span className="block px-1.5 pb-1 pt-2">
@@ -222,6 +224,14 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
   const [restoring, setRestoring] = useState(false);
   const locked = live || recording;
   const own: Own = { photo };
+  // New studio in the header takes you to the templates below the list, and the first one gets focus.
+  const startRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!adding) return;
+    startRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    startRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    onAdding(false);
+  }, [adding, onAdding]);
 
   if (q.isLoading) return <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const all = q.data?.setups ?? [];
@@ -243,12 +253,6 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
   const pill = (c: Card): PillKey => (c.active && live ? "live-now" : c.active && recording ? "recording-now" : c.status ?? "draft");
   const off = (c: Card) => locked && !c.active && !!c.id;
   const offWhy = "You're live or recording. Open another studio after the show.";
-
-  const newDialog = adding && (
-    <Dialog title="New studio" line="Starts in your look. Change anything inside." onClose={() => onAdding(false)} wide testId="studio-new">
-      <TemplateGrid v3={v3} bg={bg} locked={locked} own={own} />
-    </Dialog>
-  );
 
   // No studios yet (and nothing in the room): the templates are the page.
   if (!list.length && !cur?.scenes) {
@@ -301,17 +305,17 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
       {/* 1. Up next, or Continue */}
       <div {...rowProps(top)} className={`${box} flex cursor-pointer flex-col gap-0 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/40 sm:flex-row sm:items-center sm:gap-5 sm:p-3 ${off(top) ? "cursor-not-allowed opacity-60" : "hover:border-[#c8d0dc] dark:hover:border-white/20"}`} data-testid="studio-up-next">
         <span className="block w-full shrink-0 sm:w-[360px]"><Thumb first={top.first ?? null} bg={top.bg} radius={12} own={own} /></span>
-        <span className="flex min-w-0 flex-1 items-end gap-3 px-1 pb-1 pt-3 sm:items-center sm:gap-4 sm:p-0 sm:pr-3">
-          <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 flex-1 items-end gap-3 px-1 pb-1 pt-3 sm:flex-col sm:items-start sm:gap-4 sm:p-0 sm:pr-3">
+          <span className="min-w-0 flex-1 sm:flex-none">
             <span className="flex items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{onAir ? "In your studio" : scheduled ? "Up next" : "Continue"}{status}</span>
             <Title t={top.name} cls="mt-0.5 text-[17px] sm:text-[21px]" two />
             <span className="mt-1.5 block truncate text-[13px] text-muted-foreground">{scheduled && !onAir ? <When c={top} big /> : meta(top, false)}</span>
           </span>
-          <span className="flex shrink-0 items-center gap-1">
-            <span className="hidden sm:block"><More c={top} /></span>
+          <span className="flex shrink-0 items-center gap-1.5">
             <span className="flex h-10 items-center gap-1 rounded-full px-4 text-[13.5px] font-bold text-white" style={{ background: NAVY }} data-testid="saved-studio-open">
               {busy === top.id && top.id ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Open<ChevronRight className="h-4 w-4" />
             </span>
+            <span className="hidden sm:block"><More c={top} /></span>
           </span>
         </span>
       </div>
@@ -356,7 +360,11 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
         </section>
       )}
 
-      {newDialog}
+      {/* 4. Start a new one: the templates stay on the page (Andrew, 28 Nov: "blank, interview, solo, panel"). */}
+      <section ref={startRef} className="scroll-mt-6" data-testid="studio-start-new">
+        <Section>Start a new studio</Section>
+        <TemplateGrid v3={v3} bg={bg} locked={locked} own={own} />
+      </section>
       {restoring && (
         <Dialog title="Restore an earlier version" line="We keep a copy of your studio each time a template or another studio replaces it." onClose={() => setRestoring(false)} testId="studio-restore">
           <div className={box}>

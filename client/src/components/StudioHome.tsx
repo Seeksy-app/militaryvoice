@@ -25,7 +25,7 @@ const bare = (url: string) => url.replace(/^https?:\/\//, "");
  * The dashboard's Studios page (Andrew, 28 Nov: "Yes, build it" to exports/studios-hybrid-mockup). Studios in the menu
  * lands here, and so does leaving a studio. One header row with the dashboard's credits and account: the show's art,
  * "Studios" and the show; Connections (the places switched on, as icons; it opens the switches), Invite (the guest
- * link) and New studio, the one gold button, which opens the templates. Below it, StudiosBoard.
+ * link) and New studio, the one gold button, which takes you to the templates. Below it, StudiosBoard.
  */
 export function StudioHome() {
   const q = useQuery<Studio>({ queryKey: KEY, queryFn: async () => (await apiRequest("GET", "/api/host/my-studio")).json() });
