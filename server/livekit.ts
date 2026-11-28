@@ -250,10 +250,11 @@ export async function startSegmentRecording(
   filepath: string,
   templateBaseUrl?: string,
 ): Promise<string> {
+  // 1080p for every recording (Andrew, 28 Nov: "1080p for everyone"); LiveKit's default is 720p.
   const info = await egress().startRoomCompositeEgress(
     room,
     { file: mp4Output(filepath) },
-    compositeOptions(templateBaseUrl),
+    { ...compositeOptions(templateBaseUrl), encodingOptions: EncodingOptionsPreset.H264_1080P_30 },
   );
   return info.egressId;
 }
@@ -263,7 +264,7 @@ export async function startSegmentRecording(
  * MP4, in LiveKit's own speaker layout (the feed fills the frame).
  */
 export async function startRoomRecording(room: string, filepath: string): Promise<string> {
-  const info = await egress().startRoomCompositeEgress(room, { file: mp4Output(filepath) }, { layout: "speaker" });
+  const info = await egress().startRoomCompositeEgress(room, { file: mp4Output(filepath) }, { layout: "speaker", encodingOptions: EncodingOptionsPreset.H264_1080P_30 });
   return info.egressId;
 }
 
