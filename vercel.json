@@ -258,6 +258,15 @@
       ]
     },
     {
+      "source": "/(creator-edition|creator-edition\\.pdf|edition/.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/((?!radio/embed$).*)",
       "headers": [
         {

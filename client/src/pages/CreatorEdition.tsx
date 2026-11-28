@@ -409,7 +409,12 @@ export default function CreatorEdition() {
   useEffect(() => {
     const prev = document.title;
     document.title = "VOICES · The Creator Edition · MilitaryVoices.ai";
-    return () => { document.title = prev; };
+    // Unlisted for now (Andrew, 28 Nov: "private link"): keep it out of search.
+    const robots = document.createElement("meta");
+    robots.name = "robots";
+    robots.content = "noindex, nofollow";
+    document.head.appendChild(robots);
+    return () => { document.title = prev; robots.remove(); };
   }, []);
 
   // Scale the spreads to the window (computer), or the covers to the screen (phone).
