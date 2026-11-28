@@ -72,11 +72,12 @@ const mine = (list: Setup[], show: number | null) => list.filter((x) => x.showId
 const sameScenes = (a: Omit<Look, "rev">, b: Omit<Look, "rev">) => JSON.stringify(a.scenes) === JSON.stringify(b.scenes);
 const strip = ({ rev: _rev, ...rest }: Look): Omit<Look, "rev"> => rest;
 
-/** What a card needs: name, dates, counts, and the first scene for a small picture. */
+/** What a card needs: name, dates, counts, and the first scene with its background for a small picture in their look. */
 const card = (x: Setup) => ({
   id: x.id, name: x.name, savedAt: x.savedAt, usedAt: x.usedAt, auto: !!x.auto, status: x.status ?? "draft",
   scenes: x.look.scenes.length, clips: x.look.videos?.length ?? 0,
   first: x.look.scenes[0] ? { type: x.look.scenes[0].type, layout: x.look.scenes[0].layout, people: x.look.scenes[0].people, boxes: x.look.scenes[0].boxes } : null,
+  bg: x.look.scenes[0]?.look?.background ?? x.look.background ?? null,
 });
 
 /** Replace the studio's look, keeping what was there as "Before <date>" when it isn't saved already. */
@@ -127,8 +128,9 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     let all = await syncActive(s.id, cur);
     let active = await getActive(s.id);
     // A studio the room is in always has a row (Andrew: "As soon as somebody goes into a studio, that goes to just a
-    // list of studios that are draft"): the saved one it matches, else a new draft. Not after its row was deleted.
-    if (cur.rev > 0 && was.scenes.length && active !== "-" && !all.some((x) => x.id === active)) {
+    // list of studios that are draft"): the saved one it matches, else a new draft. Not after its row was deleted, and
+    // only from inside the studio: the Studios page asks with ?list=1, so visiting it never makes an "Untitled studio".
+    if (req.query.list !== "1" && cur.rev > 0 && was.scenes.length && active !== "-" && !all.some((x) => x.id === active)) {
       const match = mine(all, show).find((x) => !x.auto && sameScenes(x.look, was)) ?? mine(all, show).find((x) => sameScenes(x.look, was));
       if (match) active = match.id;
       else if (all.filter((x) => !x.auto).length < MAX - 1) {
@@ -143,7 +145,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const list = mine(all, show).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
     const named = list.find((x) => x.id === active) ?? list.find((x) => !x.auto && sameScenes(x.look, was));
     res.json({
-      current: cur.rev > 0 ? { name: named?.name ?? "Last time", usedAt: at, scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first } : null,
+      current: cur.rev > 0 ? { name: named?.name ?? "Last time", usedAt: at, scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first, bg: card({ look: was } as Setup).bg } : null,
       setups: list.map((x) => ({ ...card(x), active: x.id === active })),
     });
   });

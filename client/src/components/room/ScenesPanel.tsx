@@ -43,9 +43,9 @@ function useCast(kit: RoomKit): (s: Scene) => string[] {
 }
 const initials = (name: string) => name.trim().split(/\s+/).map((w) => w[0] ?? "").slice(0, 2).join("").toUpperCase();
 
-type MiniBox = { x: number; y: number; w: number; h: number; k: "p" | "media" | "screen"; i: number };
+export type MiniBox = { x: number; y: number; w: number; h: number; k: "p" | "media" | "screen"; i: number };
 /** A scene's boxes in a 16:9 frame (0 to 1), as the stage lays it out: who sits where, and where the media goes. */
-function boxesOf(s: Scene, cast: number): MiniBox[] {
+export function boxesOf(s: Scene, cast: number): MiniBox[] {
   const P = (x: number, y: number, w: number, h: number, i: number): MiniBox => ({ x, y, w, h, k: "p", i });
   const column = (x: number, w: number, n: number, from: number) => {
     const m = Math.min(n, 3), h = (0.9 - (m - 1) * 0.04) / m;

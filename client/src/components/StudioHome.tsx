@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Loader2, Plus, Radio, X } from "lucide-react";
+import { Check, Copy, Link2, Loader2, Plus, Radio, X } from "lucide-react";
 import { BrandMark, type Brand } from "@/components/BrandMark";
 import { Switch } from "@/components/ui/switch";
 import { YoutubeKeyForm, useYoutubeKey, youtubeConnectHref } from "@/components/ConnectYoutube";
-import { SavedStudios } from "@/components/room/Setups";
+import { StudiosBoard } from "@/components/StudiosBoard";
 import { SITES, brandOf, useDestActions, type KeySite } from "@/components/room/Destinations";
-import { ScenePicture } from "@/components/room/ScenesPanel";
-import { apiRequest } from "@/lib/queryClient";
-import { TEMPLATES, type TemplateId } from "@shared/studioTemplates";
+import { apiRequest, resolveUploadUrl } from "@/lib/queryClient";
 
 type Studio = {
   id: number; name: string; showTitle?: string; inviteLink: string;
@@ -24,21 +22,28 @@ const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "")
 const bare = (url: string) => url.replace(/^https?:\/\//, "");
 
 /**
- * The dashboard's Studios page (Andrew, 28 Nov: "Yes, build it" to exports/studios-mockup). Studios in the menu lands
- * here, and so does leaving a studio. The show's logo beside "Studios"; top right, Connections (the places switched
- * on, as icons; it opens the switches) and Invite (the guest link). Then Saved studios, each with its status, and
- * Templates: Create blank studio first, then the layouts. Opening any of them makes its row as a draft straight away.
+ * The dashboard's Studios page (Andrew, 28 Nov: "Yes, build it" to exports/studios-hybrid-mockup). Studios in the menu
+ * lands here, and so does leaving a studio. One header row with the dashboard's credits and account: the show's art,
+ * "Studios" and the show; Connections (the places switched on, as icons; it opens the switches), Invite (the guest
+ * link) and New studio, the one gold button, which opens the templates. Below it, StudiosBoard.
  */
 export function StudioHome() {
   const q = useQuery<Studio>({ queryKey: KEY, queryFn: async () => (await apiRequest("GET", "/api/host/my-studio")).json() });
   const hosting = useQuery<{ shows: { show: { artworkUrl?: string } }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
+  const setups = useQuery<{ setups: unknown[]; current: { scenes: number } | null }>({ queryKey: ["/api/host/my-studio/setups", "list"], queryFn: async () => (await apiRequest("GET", "/api/host/my-studio/setups?list=1")).json(), retry: false, staleTime: 0 });
   const [connections, setConnections] = useState(false);
   const [invite, setInvite] = useState(false);
+  const [adding, setAdding] = useState(false);
+  // The host's photo for their box in the studio pictures, from the dashboard's own data (no extra request).
+  const photoUrl = useQueryClient().getQueryData<{ photoUrl?: string } | null>(["/api/host/profile"])?.photoUrl;
   if (q.isLoading || !q.data) return <div className="flex justify-center py-16"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const s = q.data;
   const title = s.showTitle || s.name;
   const art = hosting.data?.shows?.find((x) => x.show.artworkUrl)?.show.artworkUrl;
   const initials = title.split(/\s+/).filter((w) => /^[A-Za-z0-9]/.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("") || "MV";
+  const locked = !!(s.live || s.recording);
+  // Before the first studio the templates are the page, so there's no New studio button.
+  const none = setups.isSuccess && !setups.data.setups.length && !setups.data.current?.scenes;
   // The places Go live goes to now, as small icons on the Connections button (Andrew: "the icons that are already active").
   const on: { key: string; brand: Brand | "mv" | null }[] = [
     ...(s.livePage?.url && s.livePage.on ? [{ key: "page", brand: "mv" as const }] : []),
@@ -48,37 +53,47 @@ export function StudioHome() {
   const pill = "flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border bg-card text-[13.5px] font-semibold hover:bg-muted";
 
   return (
-    <div className="w-full min-w-0 max-w-[760px] space-y-5" data-testid="studio-home">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
-        {art
-          ? <img src={art} alt="" className="h-11 w-11 shrink-0 rounded-[10px] object-cover" />
-          : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border-2 border-[#F0A71F] bg-[#0b1b3a] text-[13px] font-extrabold text-white" aria-hidden>{initials}</span>}
-        <div className="min-w-0 flex-1">
-          <h1 className="flex items-center gap-2 text-[22px] font-bold leading-tight tracking-tight">
-            Studios
-            {s.live ? <span className="rounded-full bg-[#fee4e2] px-2 py-0.5 text-[11.5px] font-bold text-[#b42318]">Live</span> : s.recording ? <span className="rounded-full bg-[#fee4e2] px-2 py-0.5 text-[11.5px] font-bold text-[#b42318]">Recording</span> : null}
-          </h1>
-          <p className="truncate text-[13px] text-muted-foreground" data-testid="studio-show-name">{title}</p>
+    <div className="w-full min-w-0" data-testid="studio-home">
+      {/* Beside the dashboard's floated credits and account, so the title, the actions and the account share one row. */}
+      <header className="flex flex-wrap items-center gap-x-5 gap-y-4">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {art
+            ? <img src={art} alt="" className="h-11 w-11 shrink-0 rounded-[10px] object-cover" />
+            : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] border-2 border-[#F0A71F] bg-[#0b1b3a] text-[13px] font-extrabold text-white" aria-hidden>{initials}</span>}
+          <div className="min-w-0">
+            <h1 className="flex items-center gap-2 text-[24px] font-extrabold leading-tight tracking-tight">
+              Studios
+              {s.live ? <span className="rounded-full bg-[#d92d20] px-2 py-0.5 text-[11.5px] font-bold text-white">Live now</span> : s.recording ? <span className="rounded-full bg-[#d92d20] px-2 py-0.5 text-[11.5px] font-bold text-white">Recording</span> : null}
+            </h1>
+            <p className="truncate text-[13px] text-muted-foreground" data-testid="studio-show-name">{title}</p>
+          </div>
         </div>
-        <div className="flex w-full items-center gap-1.5 sm:w-auto">
-          <button type="button" onClick={() => { setInvite(false); setConnections(true); }} className={`${pill} flex-1 border-border sm:flex-none ${on.length ? "pl-2 pr-3.5" : "px-3.5"}`} aria-label={`Connections: ${on.length} on`} data-testid="studio-connections">
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <button type="button" onClick={() => { setInvite(false); setConnections(true); }} className={`${pill} border-border ${on.length ? "pl-1.5 pr-3.5" : "px-3.5"}`} aria-label={`Connections: ${on.length} on`} data-testid="studio-connections">
             {on.length > 0 && (
               <span className="flex gap-1" aria-hidden>
                 {on.slice(0, 4).map((x) => <Mark key={x.key} brand={x.brand} small />)}
               </span>
             )}
             {on.length > 4 && <span className="text-xs text-muted-foreground">+{on.length - 4}</span>}
-            Connections
+            <span className={on.length ? "hidden sm:inline" : ""}>Connections</span>
           </button>
           <span className="relative">
-            <button type="button" onClick={() => setInvite(!invite)} aria-expanded={invite} className={`${pill} px-3.5 ${invite ? "border-[#053877] dark:border-white" : "border-border"}`} data-testid="studio-invite-open">Invite</button>
+            <button type="button" onClick={() => setInvite(!invite)} aria-expanded={invite} className={`${pill} gap-1.5 px-3.5 ${invite ? "border-[#053877] dark:border-white" : "border-border"}`} data-testid="studio-invite-open"><Link2 className="h-4 w-4" aria-hidden />Invite</button>
             {invite && <Invite s={s} onClose={() => setInvite(false)} />}
           </span>
+          {!none && (
+            <button type="button" onClick={() => setAdding(true)} disabled={locked} title={locked ? "You're live or recording. Start a new studio after the show." : undefined}
+              className="ml-auto flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F0A71F] px-4 text-[13.5px] font-bold text-[#1a1300] shadow-[0_4px_12px_rgba(240,167,31,0.3)] hover:bg-[#e69a0e] disabled:opacity-50 disabled:shadow-none sm:ml-0" data-testid="studio-new-open">
+              <Plus className="h-4 w-4" strokeWidth={2.6} aria-hidden />New studio
+            </button>
+          )}
         </div>
       </header>
 
-      <SavedStudios live={!!s.live} recording={!!s.recording} />
-      <Templates s={s} locked={!!(s.live || s.recording)} />
+      <div className="mt-[22px] sm:mt-[30px]">
+        <StudiosBoard live={!!s.live} recording={!!s.recording} v3={!!s.v3} adding={adding} onAdding={setAdding} photo={photoUrl ? resolveUploadUrl(photoUrl) : undefined} />
+      </div>
       {connections && <Drawer title="Connections" onClose={() => setConnections(false)}><WhereLive s={s} /></Drawer>}
     </div>
   );
@@ -86,7 +101,6 @@ export function StudioHome() {
 
 const card = "rounded-[14px] border border-border bg-card";
 const Label = ({ children }: { children: ReactNode }) => <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">{children}</p>;
-const Err = ({ children }: { children: ReactNode }) => <p className="rounded-xl bg-[#fef3f2] px-4 py-2.5 text-sm font-medium text-[#b42318]" role="alert">{children}</p>;
 const LinkBtn = ({ children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
   <button type="button" {...p} className={`flex h-8 shrink-0 items-center gap-1 px-1.5 text-sm font-bold text-[#053877] hover:underline disabled:opacity-50 disabled:no-underline dark:text-white ${p.className ?? ""}`}>{children}</button>
 );
@@ -115,52 +129,6 @@ function Drawer({ title, onClose, children }: { title: string; onClose: () => vo
         {children}
       </aside>
     </div>
-  );
-}
-
-/* ── Templates: Create blank studio, then each layout. Each makes a new draft studio and takes you in. ── */
-
-function Templates({ s, locked }: { s: Studio; locked: boolean }) {
-  const [busy, setBusy] = useState<TemplateId | "blank" | "">("");
-  const [error, setError] = useState("");
-  const open = async (id: TemplateId | "blank") => {
-    setBusy(id); setError("");
-    try { await apiRequest("POST", "/api/host/my-studio/setups/fresh", { template: id, v3: !!s.v3 }); window.location.href = "/my-studio"; }
-    catch (e) { setError(say(e)); setBusy(""); }
-  };
-  const why = locked ? "You're live or recording. Start a new studio after the show." : undefined;
-  const tile = "flex flex-col overflow-hidden rounded-xl border border-border bg-card text-left hover:border-[#98a2b3] disabled:opacity-50 disabled:hover:border-border";
-  return (
-    <section className="space-y-1.5" data-testid="studio-templates">
-      <h2 className="text-[13px] font-semibold text-muted-foreground">Templates</h2>
-      {error && <Err>{error}</Err>}
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        <button type="button" onClick={() => void open("blank")} disabled={locked || !!busy} title={why} className={`${tile} border-dashed`} data-testid="studio-new-blank">
-          <span className="flex aspect-video w-full items-center justify-center bg-muted/60">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full text-white" style={{ background: NAVY }}>{busy === "blank" ? <Loader2 className="h-5 w-5 animate-spin" /> : <Plus className="h-5 w-5" />}</span>
-          </span>
-          <span className="px-2.5 py-2">
-            <span className="block text-[13.5px] font-semibold">Create blank studio</span>
-            <span className="block text-xs text-muted-foreground">Nothing preset</span>
-          </span>
-        </button>
-        {TEMPLATES.map((t) => {
-          const scenes = t.scenes(!!s.v3);
-          return (
-            <button key={t.id} type="button" onClick={() => void open(t.id)} disabled={locked || !!busy} title={why ?? t.line} className={tile} data-testid={`studio-new-${t.id}`}>
-              <span className="relative block aspect-video w-full overflow-hidden">
-                <ScenePicture s={scenes[0] as never} scale={0.8} />
-                {busy === t.id && <span className="absolute inset-0 flex items-center justify-center bg-black/30"><Loader2 className="h-5 w-5 animate-spin text-white" /></span>}
-              </span>
-              <span className="px-2.5 py-2">
-                <span className="block text-[13.5px] font-semibold">{t.name}</span>
-                <span className="block text-xs text-muted-foreground">{scenes.length} scene{scenes.length === 1 ? "" : "s"}</span>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </section>
   );
 }
 
