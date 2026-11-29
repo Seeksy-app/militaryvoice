@@ -10,13 +10,13 @@ import { C, clockIn, FONT_COND, FONT_MONO } from "./ui";
  * "Add image or video" dialog MV and the host team share.
  */
 
-export type Pal = { bg: string; card: string; head: string; line: string; ink: string; muted: string; link: string; warn: string; warnBg: string; ok: string; bad: string; on: string; onInk: string; hatch: string; field: string };
+export type Pal = { scheme: "dark" | "light"; bg: string; card: string; head: string; line: string; ink: string; muted: string; link: string; warn: string; warnBg: string; ok: string; bad: string; on: string; onInk: string; hatch: string; field: string };
 export const DARK: Pal = {
-  bg: C.bg, card: C.card, head: C.head, line: C.line, ink: C.ink, muted: C.muted, link: "#8db6f0", warn: "#f0c050", warnBg: "rgba(240,192,80,.08)", ok: "#7fe0a6", bad: "#ff8a80",
+  scheme: "dark", bg: C.bg, card: C.card, head: C.head, line: C.line, ink: C.ink, muted: C.muted, link: "#8db6f0", warn: "#f0c050", warnBg: "rgba(240,192,80,.08)", ok: "#7fe0a6", bad: "#ff8a80",
   on: "#8db6f0", onInk: "#071a33", hatch: "repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 8px, transparent 8px 16px)", field: "#071a33",
 };
 export const LIGHT: Pal = {
-  bg: "#f3f5f9", card: "#ffffff", head: "#f7f9fc", line: "#dde3ec", ink: "#0d1b2e", muted: "#4f5d72", link: "#1f4f8f", warn: "#8a5a00", warnBg: "#fdf6e7", ok: "#067647", bad: "#b42318",
+  scheme: "light", bg: "#f3f5f9", card: "#ffffff", head: "#f7f9fc", line: "#dde3ec", ink: "#0d1b2e", muted: "#4f5d72", link: "#1f4f8f", warn: "#8a5a00", warnBg: "#fdf6e7", ok: "#067647", bad: "#b42318",
   on: "#053877", onInk: "#ffffff", hatch: "repeating-linear-gradient(135deg, #eef1f6 0 8px, transparent 8px 16px)", field: "#ffffff",
 };
 
@@ -44,7 +44,7 @@ export function RadioRow({ on, pick, children, right, pal, disabled, testId }: {
   return (
     <button type="button" role="radio" aria-checked={on} disabled={disabled} onClick={pick} data-testid={testId}
       className="flex w-full items-center gap-2.5 border-b px-3 py-2 text-left text-[13.5px] last:border-b-0 disabled:cursor-not-allowed disabled:opacity-50"
-      style={{ borderColor: pal.line, background: on ? (pal === DARK ? "rgba(141,182,240,.10)" : "#eef3fb") : undefined }}>
+      style={{ borderColor: pal.line, boxShadow: on ? `inset 3px 0 0 ${pal.on}` : undefined, fontWeight: on ? 600 : undefined }}>
       <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-[1.5px]" style={{ borderColor: on ? pal.on : pal.muted }}>{on && <span className="h-2 w-2 rounded-full" style={{ background: pal.on }} />}</span>
       <span className="min-w-0 flex-1">{children}</span>
       {right && <span className="shrink-0 text-[12px]" style={{ color: pal.muted, fontFamily: FONT_MONO }}>{right}</span>}

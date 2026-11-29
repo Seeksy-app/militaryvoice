@@ -2,8 +2,8 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Download, Pencil, Play, Plus, Search, Wand2 } from "lucide-react";
 import { PART_KIND_LABEL, SESSION_FORMAT_LABEL, seatsFor, type LiveSponsor, type RunOfShow, type Session, type SessionFormat, type SessionPart, type StageDay, type Submission } from "@shared/live";
 import { useAddSession, useDecide, useLayoutDay, usePatchPart, usePatchSession, usePutDay, useScriptRead, type Speaker } from "./api";
-import { Btn, clockIn, FONT_MONO, hmIn, zonedIso } from "./ui";
-import { CheckBox, condLabel, DARK, fileStatus, MediaDialog, secs, StatusLine, Toggle, type Pal } from "./rosKit";
+import { C, clockIn, FONT_MONO, hmIn, zonedIso } from "./ui";
+import { CheckBox, condLabel, fileStatus, LIGHT, MediaDialog, secs, StatusLine, Toggle, type Pal } from "./rosKit";
 
 /**
  * Run of show v2 for one stage's day (Packet C1, the mockup Andrew approved 29 Nov): segments with their five parts,
@@ -11,7 +11,18 @@ import { CheckBox, condLabel, DARK, fileStatus, MediaDialog, secs, StatusLine, T
  * host team added, waiting for MV; and the day line with its tally. v1 sessions on the same day show as plain rows.
  */
 
-const pal: Pal = DARK;
+/** Light, as the mockup is drawn (Andrew, 29 Nov: "hard to look at when it's dark"). One line back to DARK for Night. */
+const pal: Pal = LIGHT;
+/** Buttons in the palette: solid navy for the one primary, white with a thin border for the rest. */
+function Btn({ children, primary, small, className = "", ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; small?: boolean }) {
+  return (
+    <button type="button" {...rest}
+      className={`inline-flex items-center gap-1.5 rounded-md border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${small ? "h-8 px-2.5 text-[13px]" : "h-9 px-3 text-[13.5px]"} ${className}`}
+      style={primary ? { background: pal.on, borderColor: pal.on, color: pal.onInk } : { background: pal.card, borderColor: pal.line, color: pal.ink }}>
+      {children}
+    </button>
+  );
+}
 const isBetween = (x: Session) => x.kind === "transition" || x.kind === "break";
 /** When the producer first took it on air (Podcasting's add-only actualStartsAt, set by the console's Take). Read-only;
  *  null for clients and until it's taken. Optional so this builds before the contract lands. */
@@ -32,7 +43,7 @@ export function RosV2Day({ ros, pid, tz, day, dayRow, canEdit, canDecide, speake
   const sponsorName = (id: number | null) => sponsors.find((s) => s.id === id)?.name ?? "";
 
   return (
-    <div className="flex flex-col gap-2" data-testid="ros-v2">
+    <div className="flex flex-col gap-2 rounded-xl p-2.5 sm:p-3" style={{ background: pal.bg, color: pal.ink }} data-testid="ros-v2">
       <DayLine pid={pid} stageId={ros.stageId} tz={tz} day={day} row={dayRow} canEdit={canEdit} sessions={all} />
       <Toolbar pid={pid} ros={ros} tz={tz} day={day} dayRow={dayRow} all={all} q={q} setQ={setQ} canEdit={canEdit} sponsorName={sponsorName} />
       {rows.length === 0 && <p className="rounded-lg border px-3 py-4 text-[13.5px]" style={{ borderColor: pal.line, color: pal.muted, background: pal.card }}>{needle ? `Nothing matches "${q.trim()}".` : canEdit ? "Nothing on this day yet. Set the day's hours, then Lay out the day." : "Nothing on this day yet."}</p>}
@@ -46,7 +57,8 @@ export function RosV2Day({ ros, pid, tz, day, dayRow, canEdit, canDecide, speake
           : x.format
             ? <Segment x={x} pid={pid} tz={tz} canEdit={canEdit} speakers={speakers} sponsorName={sponsorName} changed={isChanged} editing={editing === x.id} onEdit={() => setEditing(editing === x.id ? null : x.id)} onMedia={(partId) => setMedia({ session: x, between, partId })} waiting={sub} canDecide={canDecide} />
             : <V1Row x={x} tz={tz} canEdit={canEdit} changed={isChanged} editing={editing === x.id} onEdit={() => setEditing(editing === x.id ? null : x.id)} />;
-        return <div key={x.id}>{body}{editing === x.id && <div className="mt-1 overflow-hidden rounded-lg border" style={{ borderColor: pal.line }}>{form(x)}</div>}</div>;
+        return <div key={x.id}>{body}{/* The session form is the LIVE app's own (Night until the Day/Night switch lands). */}
+        {editing === x.id && <div className="mt-1 overflow-hidden rounded-lg border" style={{ borderColor: pal.line, background: C.card, color: C.ink }}>{form(x)}</div>}</div>;
       })}
       {media && <MediaDialog pid={pid} tz={tz} session={media.session} between={media.between} partId={media.partId} host={false} pal={pal} onClose={() => setMedia(null)} />}
     </div>
@@ -99,7 +111,7 @@ function DayLine({ pid, stageId, tz, day, row, canEdit, sessions }: { pid: numbe
   );
 }
 const fieldCls = "h-9 rounded-md border px-2.5 text-[13.5px] outline-none";
-const fieldStyle = { background: pal.field, borderColor: pal.line, color: pal.ink, colorScheme: "dark" } as const;
+const fieldStyle = { background: pal.field, borderColor: pal.line, color: pal.ink, colorScheme: pal.scheme } as const;
 const Lbl = ({ t, children }: { t: string; children: ReactNode }) => <label className="flex flex-col gap-1"><span className="text-[12px] font-semibold uppercase" style={{ ...condLabel, color: pal.muted }}>{t}</span>{children}</label>;
 
 /* ------------------------------------------------------------------ the toolbar */
@@ -161,7 +173,7 @@ function Segment({ x, pid, tz, canEdit, speakers, sponsorName, changed, editing,
   const fmt = x.format!;
   const seats = x.seats ?? 1;
   return (
-    <section className={block} style={{ borderColor: changed ? "rgba(240,192,80,.45)" : pal.line, background: pal.card, opacity: x.status === "cancelled" ? 0.6 : 1 }} data-testid={`ros-seg-${x.id}`}>
+    <section className={block} style={{ borderColor: changed ? pal.warn : pal.line, background: pal.card, opacity: x.status === "cancelled" ? 0.6 : 1 }} data-testid={`ros-seg-${x.id}`}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2" style={{ borderColor: pal.line, background: pal.head }}>
         <span className="w-[88px] shrink-0 leading-tight" style={{ fontFamily: FONT_MONO }}>
           <span className="block text-[14px]">{ampm(x.startsAt, tz)}</span>
@@ -171,10 +183,10 @@ function Segment({ x, pid, tz, canEdit, speakers, sponsorName, changed, editing,
         <span className={`min-w-0 text-[15px] font-semibold ${x.status === "cancelled" ? "line-through" : ""}`}>{x.title}</span>
         {canEdit ? (
           <span className="flex items-center gap-1.5 text-[13px]">
-            <select aria-label="Format" value={fmt} onChange={(e) => { const f = e.target.value as SessionFormat; patch.mutate({ sessionId: x.id, format: f, seats: seatsFor(f)[0] }); }} className="h-7 rounded-md border bg-transparent px-1.5 font-semibold outline-none" style={{ borderColor: pal.line, color: pal.link, colorScheme: "dark" }} data-testid={`ros-format-${x.id}`}>
+            <select aria-label="Format" value={fmt} onChange={(e) => { const f = e.target.value as SessionFormat; patch.mutate({ sessionId: x.id, format: f, seats: seatsFor(f)[0] }); }} className="h-7 rounded-md border bg-transparent px-1.5 font-semibold outline-none" style={{ borderColor: pal.line, color: pal.link, colorScheme: pal.scheme }} data-testid={`ros-format-${x.id}`}>
               {(["solo", "fireside"] as const).map((f) => <option key={f} value={f} style={{ background: pal.bg }}>{SESSION_FORMAT_LABEL[f]}</option>)}
             </select>
-            <select aria-label="On stage" value={seats} disabled={fmt === "solo"} onChange={(e) => patch.mutate({ sessionId: x.id, seats: Number(e.target.value) })} className="h-7 rounded-md border bg-transparent px-1.5 outline-none disabled:opacity-100" style={{ borderColor: fmt === "solo" ? "transparent" : pal.line, color: pal.muted, colorScheme: "dark", appearance: fmt === "solo" ? "none" : undefined }} data-testid={`ros-seats-${x.id}`}>
+            <select aria-label="On stage" value={seats} disabled={fmt === "solo"} onChange={(e) => patch.mutate({ sessionId: x.id, seats: Number(e.target.value) })} className="h-7 rounded-md border bg-transparent px-1.5 outline-none disabled:opacity-100" style={{ borderColor: fmt === "solo" ? "transparent" : pal.line, color: pal.muted, colorScheme: pal.scheme, appearance: fmt === "solo" ? "none" : undefined }} data-testid={`ros-seats-${x.id}`}>
               {seatsFor(fmt).map((n) => <option key={n} value={n} style={{ background: pal.bg }}>{n} on stage</option>)}
             </select>
           </span>
@@ -227,7 +239,7 @@ function PartCell({ p, x, pid, canEdit, speakers, sponsorName, onMedia }: { p: S
               const s = speakers.get(y.speakerId);
               return (
                 <span key={y.speakerId} className="inline-flex items-center gap-1.5 text-[13.5px]">
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full text-[10.5px] font-bold" style={{ background: "rgba(141,182,240,.18)", color: pal.link }} aria-hidden>{y.role === "moderator" ? "M" : `S`}</span>
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full text-[10.5px] font-bold" style={{ background: pal.on, color: pal.onInk }} aria-hidden>{y.role === "moderator" ? "M" : `S`}</span>
                   <span className="font-medium">{y.name}</span>
                   {s && !s.bio && !s.photoUrl && <span className="sr-only">(no bio or photo)</span>}
                   <CheckBox on={!!y.scriptRead} set={(v) => read.mutate({ sessionId: x.id, speakerId: y.speakerId, read: v })} pal={pal} disabled={!canEdit || read.isPending} testId={`ros-read-${x.id}-${y.speakerId}`}>
@@ -265,7 +277,7 @@ function Suggestion({ w, canDecide }: { w: Submission; canDecide: boolean }) {
   const decide = useDecide();
   const what = w.kind === "speaker" ? `${(w.payload as { name?: string }).name ?? "A speaker"}${(w.payload as { bio?: string }).bio ? ", with a bio" : ""}` : w.kind === "media" ? `a file, ${(w.payload as { mediaLabel?: string }).mediaLabel || "for a part"}` : "a sponsor";
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 text-[13.5px]" style={{ borderColor: pal.line, background: pal.warnBg }} data-testid={`ros-waiting-${w.id}`}>
+    <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 text-[13.5px]" style={{ borderColor: pal.line, background: pal.head, boxShadow: `inset 3px 0 0 ${pal.warn}` }} data-testid={`ros-waiting-${w.id}`}>
       <span className="min-w-0 flex-1"><b>The host team added {what}.</b> <span style={{ color: pal.muted }}>It waits for you before it goes on the run of show.</span></span>
       {canDecide && w.approvalId && (
         <>
@@ -285,7 +297,7 @@ function Between({ x, pid, tz, canEdit, onMedia, changed }: { x: Session; pid: n
   const p = x.parts![0];
   const file = fileStatus(p);
   return (
-    <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed px-3 py-2" style={{ borderColor: changed ? "rgba(240,192,80,.45)" : pal.line, background: p.on ? "transparent" : pal.hatch }} data-testid={`ros-between-${x.id}`}>
+    <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-dashed px-3 py-2" style={{ borderColor: changed ? pal.warn : pal.line, background: p.on ? "transparent" : pal.hatch }} data-testid={`ros-between-${x.id}`}>
       <span className="w-[88px] shrink-0 leading-tight" style={{ fontFamily: FONT_MONO }}>
         <span className="block text-[14px]">{ampm(x.startsAt, tz)}</span>
         <span className="block text-[12px]" style={{ color: pal.muted }}>{x.durationMinutes} min</span>
@@ -312,7 +324,7 @@ function Between({ x, pid, tz, canEdit, onMedia, changed }: { x: Session; pid: n
 
 function V1Row({ x, tz, canEdit, changed, editing, onEdit }: { x: Session; tz: string; canEdit: boolean; changed: boolean; editing: boolean; onEdit: () => void }) {
   return (
-    <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2" style={{ borderColor: changed ? "rgba(240,192,80,.45)" : pal.line, background: pal.card, opacity: x.status === "cancelled" ? 0.6 : 1 }} data-testid={`ros-v1-${x.id}`}>
+    <section className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2" style={{ borderColor: changed ? pal.warn : pal.line, background: pal.card, opacity: x.status === "cancelled" ? 0.6 : 1 }} data-testid={`ros-v1-${x.id}`}>
       <span className="w-[88px] shrink-0 leading-tight" style={{ fontFamily: FONT_MONO }}>
         <span className="block text-[14px]">{ampm(x.startsAt, tz)}</span>
         <span className="block text-[12px]" style={{ color: pal.muted }}>{x.durationMinutes} min</span>
