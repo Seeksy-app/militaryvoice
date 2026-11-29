@@ -283,7 +283,8 @@ function Splash() {
 
 function SignIn() {
   return (
-    <div className="min-h-screen pb-10 text-white" style={{ fontFamily: FONT_BODY, background: C.bg }}>
+    // The wordmark follows the look: ink on Day's light page (it was white, and vanished, PM 29 Nov), white at Night.
+    <div className="min-h-screen pb-10" style={{ fontFamily: FONT_BODY, background: C.bg, color: C.ink, colorScheme: C.scheme }}>
       <div className="mx-auto flex max-w-md items-center gap-2 px-4 pt-10">
         <span className="text-[17px] font-bold tracking-[.06em]" style={{ fontFamily: FONT_COND }}>MILITARY VOICES</span>
         <span className="rounded px-1.5 py-px text-[13px] font-bold italic tracking-[.08em]" style={{ fontFamily: FONT_COND, background: C.mark, color: C.onMark }}>LIVE</span>
