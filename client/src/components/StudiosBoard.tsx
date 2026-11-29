@@ -49,18 +49,20 @@ const editedOf = (c: Card) => c.editedAt || c.usedAt || c.savedAt;
 /* ── Small pieces ── */
 
 type PillKey = Status | "live-now" | "recording-now";
-const PILL: Record<PillKey, { label: string; cls: string }> = {
-  "live-now": { label: "Live now", cls: "bg-[#d92d20] text-white" },
-  "recording-now": { label: "Recording", cls: "bg-[#d92d20] text-white" },
-  // Quiet once it's over (PM, 28 Nov): red is only for on air now and live times.
-  live: { label: "Aired live", cls: "bg-[#eef3fb] text-[#053877] dark:bg-white/10 dark:text-[#c7d7f0]" },
-  recorded: { label: "Recorded", cls: "bg-[#ecfdf3] text-[#027a48] dark:bg-[rgba(18,183,106,0.16)] dark:text-[#6ce9a6]" },
-  draft: { label: "Draft", cls: "bg-[#f2f4f7] text-[#475467] dark:bg-white/[0.08] dark:text-white/70" },
+// A solid dot and solid text in the status's colour, no tinted pill (Andrew, 29 Nov: "never use pastel colors and
+// generic pills"; "Yes" to status mark A). Red, pulsing, only while on air now.
+const MARK: Record<PillKey, { label: string; dot: string; ink: string }> = {
+  "live-now": { label: "Live now", dot: "bg-[#d92d20] animate-pulse", ink: "text-[#b42318] dark:text-[#fda29b]" },
+  "recording-now": { label: "Recording", dot: "bg-[#d92d20] animate-pulse", ink: "text-[#b42318] dark:text-[#fda29b]" },
+  live: { label: "Aired live", dot: "bg-[#053877] dark:bg-[#8ab4f8]", ink: "text-[#053877] dark:text-[#c7d7f0]" },
+  recorded: { label: "Recorded", dot: "bg-[#12805c] dark:bg-[#47cd89]", ink: "text-[#067647] dark:text-[#75e0a7]" },
+  draft: { label: "Draft", dot: "bg-[#98a2b3] dark:bg-white/50", ink: "text-[#475467] dark:text-white/70" },
 };
 function Pill({ k }: { k: PillKey }) {
+  const m = MARK[k];
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold normal-case tracking-normal ${PILL[k].cls}`} data-testid="studio-status">
-      {(k === "live-now" || k === "recording-now") && <span className="h-1.5 w-1.5 rounded-full bg-white" aria-hidden />}{PILL[k].label}
+    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] font-semibold normal-case tracking-normal ${m.ink}`} data-testid="studio-status">
+      <span className={`h-2 w-2 shrink-0 rounded-full ${m.dot}`} aria-hidden />{m.label}
     </span>
   );
 }
