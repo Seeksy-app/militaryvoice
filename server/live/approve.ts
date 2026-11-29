@@ -134,7 +134,7 @@ async function freezeRunOfShow(productionId: number, stageId: number, version: n
 type LiveRow = { sourceKey: string; kind: string; title: string; notes: string; startAtUtc: string; durationMinutes: number; mediaUrl: string; mediaKind: string; mediaLabel: string;
   /* Run of show v2: set on part rows only; null on every other row. */ segmentKey: string | null; part: string | null; partOn: boolean | null };
 /** The console row kind for a v2 part (RUN_ITEM_KINDS). */
-const PART_ROW_KIND: Record<PartKind, string> = { sponsor_open: "Sponsor", intro: "Intro", speakers: "Segment", outro: "Custom", sponsor_close: "Sponsor", transition: "Handoff", break: "Break" };
+const PART_ROW_KIND: Record<PartKind, string> = { sponsor_open: "Sponsor", intro: "Intro", speakers: "Segment", outro: "Custom", sponsor_close: "Sponsor", transition: "Custom", break: "Break" }; // not "Handoff": that runs the Marathon hand-off and Alex's name card (Engineering, 29 Nov)
 /** A console row written from a frozen LIVE run of show (v1 session/script rows, and v2 part rows). */
 export const isLiveConsoleRow = (r: { sourceKey: string }) => isLiveRow(r) || /^live-part-\d+$/.test(r.sourceKey);
 const SCRIPT_LABEL: Record<ScriptKind, string> = { intro: "Intro", transition: "Transition", sponsor_read: "Sponsor read", outro: "Outro" };
