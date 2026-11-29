@@ -50,6 +50,19 @@ const FACES = [
 const GUIDE_FACES: [string, string][] = [["lori", "Lori"], ["marcus", "Marcus"], ["rosa", "Rosa"], ["dan", "Dan"], ["mei", "Mei"], ["jay", "Jay"]];
 
 // The nine sections on every Discovery profile (CreatorProfileSections.tsx).
+// The same nine, as a creator reads them about their own profile (pages 28–29); names as Discovery's menu shows them.
+const OWN_SECTIONS: [string, string][] = [
+  ["Decision signals", "The numbers a brand decides on"],
+  ["Audience quality", "How much of your following is real"],
+  ["Growth & trajectory", "Where your account is heading"],
+  ["Recent posts", "What you've put out lately"],
+  ["Content patterns", "When and how you post"],
+  ["Demographics", "Your audience's gender and age"],
+  ["Geography & language", "Where your audience lives"],
+  ["Brand collaborations", "The brands you've worked with"],
+  ["Lookalikes", "Creators with an audience like yours"],
+];
+
 const SECTIONS: [string, string][] = [
   ["Decision signals", "The numbers a brand decides on"],
   ["Audience quality", "Who is really watching"],
@@ -267,10 +280,15 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 /* 28–29 · Your own numbers */
 .bw-l .bw-shot { margin:40px -64px 0 0; border-radius:12px 0 0 12px; }
 .bw-l .bw-cap { margin-top:14px; max-width:560px; }
-.bw-r .bw-shot2 { margin:-64px -64px 0 -20px; border-radius:0 0 0 12px; height:520px; }
-.bw-r .bw-shot2 img { height:auto; }
-.bw-h { margin-top:30px; font:800 40px/1.05 var(--head); letter-spacing:-.02em; color:var(--navy); text-wrap:balance; }
-.bw-r .ruled { margin-top:auto; } .bw-deck { margin-top:14px; }
+.bw-r { display:flex; flex-direction:column; background:#fff; }
+.bw-full { flex:none; width:100%; height:auto; border-bottom:1px solid var(--rule); }
+.bw-band { flex:1; display:flex; flex-direction:column; padding:22px 56px 74px; }
+.bw-h { margin-top:12px; font:800 34px/1.05 var(--head); letter-spacing:-.02em; color:var(--navy); text-wrap:balance; }
+.nine.lt { margin-top:16px; gap:9px; }
+.nine.lt div { padding:11px 14px; min-height:0; background:var(--paper); border:1px solid var(--rule); }
+.nine.lt i { margin-bottom:6px; color:var(--gold-ink); }
+.nine.lt b { color:var(--navy); font-size:15px; }
+.nine.lt span { color:var(--muted); font-size:12px; }
 
 /* Back cover: "Be heard." (Andrew, 29 Nov: concept M2) */
 .cover.bk2 { background:radial-gradient(120% 70% at 50% 62%, #0d1f63 0%, #000741 58%, #00031f 100%); }
@@ -556,7 +574,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .alex-l { padding:34px 20px 0; min-height:640px; } .alex-l .por { width:100%; max-width:420px; } .alex-l .side { position:static; width:auto; margin-top:24px; padding-bottom:320px; }
   .guides { gap:12px; }
   .shapes { gap:8px; } .shapes .v { width:118px; height:210px; } .shapes .q { width:110px; height:110px; } .shapes .w { width:104px; height:58px; } .shapes .cc { font-size:12.5px; bottom:8px; } .shapes .w .cc { display:none; }
-  .bleed-r { margin-right:0; } .bw-l .bw-shot { margin:24px 0 0; border-radius:12px; } .bw-r .bw-shot2 { margin:0; height:auto; max-height:420px; border-radius:12px; } .bw-h { font-size:30px; margin-top:22px; }
+  .bleed-r { margin-right:0; } .bw-l .bw-shot { margin:24px 0 0; border-radius:12px; } .bw-band { padding:24px 20px 34px; } .bw-h { font-size:28px; } .nine.lt { grid-template-columns:1fr 1fr; }
   .stat .n { font-size:88px; }
   .faces { grid-template-columns:repeat(5, 1fr); gap:6px; }
   .nmpd { width:84px; top:28px; right:20px; }
@@ -1068,21 +1086,20 @@ export default function CreatorEdition() {
           <section className="pg pad dark2 bw-l" id="p28">
             <div className="kicker">Your own numbers</div>
             <h2 className="hd l">Your numbers, in your <em>hands.</em></h2>
-            <p className="deck">Brands ask creators for proof. Here you can open your own full profile, the same one a brand sees, and bring your podcast numbers with you.</p>
+            <p className="deck">Brands ask creators for proof. Here you can open your own full profile, the same one a brand sees: your real reach, and who is really listening.</p>
             <Browser url="militaryvoices.ai/discover" src={IMG("ui-bw-signals.jpg")} className="bw-shot" />
             <p className="cap bw-cap">Brittinie Wick, an Air Force veteran and host of Women Serve Too, as Discovery shows her. Real figures, November 2026.</p>
             <Folio n={28} name="Your own numbers" side="l" />
           </section>
-          <section className="pg pad bw-r">
-            <Browser url="militaryvoices.ai/discover" src={IMG("ui-bw-audience.jpg")} className="bw-shot2" />
-            <p className="cap" style={{ marginTop: 12 }}>The same profile: who her audience is, and what they're into.</p>
-            <h3 className="bw-h">Get your numbers, or <span className="nw">bring them.</span></h3>
-            <p className="deck bw-deck">Most creators keep their proof in a different app for every platform. Here it sits in one place, and only you see your podcast numbers.</p>
-            <div className="ruled c2">
-              <div><h4>See what a brand sees</h4><p>Real reach, audience credibility, who follows you and what they care about.</p></div>
-              <div><h4>Bring your Spotify plays</h4><p>Upload the files from Spotify for Creators, and your plays sit beside your downloads.</p></div>
-              <div><h4>Connect Buzzsprout</h4><p>Paste your key once, and its numbers keep up to date, with the history from before you moved.</p></div>
-              <div><h4>Try it free</h4><p>3 searches and 3 full profiles on every free account, at militaryvoices.ai/discover.</p></div>
+          {/* Andrew, 29 Nov: the whole Discovery screen here, and the nine sections every profile holds; no stats-import copy. */}
+          <section className="pg bw-r">
+            <img className="bw-full" src={IMG("ui-bw-audience.jpg")} alt="Brittinie Wick's Audience quality section in Discovery" />
+            <div className="bw-band">
+              <div className="kicker">Nine sections on every profile</div>
+              <h3 className="bw-h">Every number a brand asks for, <span className="nw">in one place.</span></h3>
+              <div className="nine lt">
+                {OWN_SECTIONS.map(([t, d], k) => <div key={t}><i>{String(k + 1).padStart(2, "0")}</i><b>{t}</b><span>{d}</span></div>)}
+              </div>
             </div>
             <Folio n={29} name="Your own numbers" side="r" />
           </section>
