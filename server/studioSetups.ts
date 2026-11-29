@@ -166,7 +166,9 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const rows = list.filter((x) => !x.auto);
     const t = Date.now();
     res.json({
-      current: cur.rev > 0 ? { name: named?.name ?? "Last time", usedAt: at, scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first, bg: card({ look: was } as Setup).bg } : null,
+      // current.id: the saved studio the card names (rename it with PATCH /setups/:id); null for "Last time" (save it
+      // with POST /setups).
+      current: cur.rev > 0 ? { id: named?.id ?? null, name: named?.name ?? "Last time", usedAt: at, scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first, bg: card({ look: was } as Setup).bg } : null,
       // Every row, the "Before <date>" copies too (auto: true), so a page that filters them itself keeps working;
       // `backups` is the same copies on their own, newest first.
       setups: list.map((x) => ({ ...card(x), active: x.id === active })),

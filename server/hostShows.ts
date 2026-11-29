@@ -54,8 +54,20 @@ export async function studioShow(email: string, studioId: number, studioName: st
   const profile = await storage.getProfileByEmail(em).catch(() => undefined);
   return showFor(em, saved ?? "", studioName, profile?.podcastName);
 }
-/** The studio's title: its show's name, else the name it was made with. */
+/**
+ * A show name typed for this studio only (Andrew, 29 Nov: "Yes, build it"). It names the studio everywhere studioTitle
+ * does (the recording, the YouTube title, the invite greeting) and makes no hosted show or feed. Picking a real show
+ * clears it. The corner logo and saved studios still follow the hosted show.
+ */
+export const studioTypedTitleKey = (studioId: number) => `studio-show-title:${studioId}`;
+export const TYPED_TITLE_MAX = 100;
+export async function studioTypedTitle(studioId: number): Promise<string> {
+  return ((await storage.getSetting(studioTypedTitleKey(studioId)).catch(() => null)) ?? "").trim();
+}
+/** The studio's title: the show name typed for it, else its show's name, else the name it was made with. */
 export async function studioTitle(email: string, studioId: number, studioName: string, picked?: unknown): Promise<string> {
+  const typed = await studioTypedTitle(studioId);
+  if (typed) return typed;
   const show = (await studioShow(email, studioId, studioName, picked).catch(() => null))?.title || "";
   return fuller(show, studioName);
 }

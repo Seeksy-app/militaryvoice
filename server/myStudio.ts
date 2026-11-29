@@ -17,7 +17,7 @@ import { onLookSaved, roomLookKey } from "./roomKit.js";
 import { liveHandleOf, livePageOn, liveUrlOf } from "./livePage.js";
 import { bumpLookRev, noteMusicOnAir, registerRoomStage, roomTemplateUrl, useRoomKit, v3For } from "./roomStage.js";
 import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
-import { fuller, inviteShow, ownerShows, studioShow, studioShowKey, studioTitle } from "./hostShows.js";
+import { inviteShow, ownerShows, studioShow, studioShowKey, studioTitle, studioTypedTitle, studioTypedTitleKey, TYPED_TITLE_MAX } from "./hostShows.js";
 import { markStudioStatus, registerStudioSetups } from "./studioSetups.js";
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
 
@@ -179,26 +179,60 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     res.json(await studioHours(me(req)));
   });
 
+  /**
+   * The studio as the Studio page reads it: view() plus the Show panel's fields. showTitle is the name typed for this
+   * studio, else its show's, else their profile's podcast. `shows` comes for every host with a show (1 too, so the
+   * Show panel's picker isn't empty) with the one the studio is set to.
+   */
+  const panel = async (email: string, s: PersonalStudioRow, picked?: number) => {
+    const profile = await storage.getProfileByEmail(email).catch(() => undefined);
+    const list = await ownerShows(email);
+    const show = await studioShow(email, s.id, s.name, picked).catch(() => null);
+    const typed = await studioTypedTitle(s.id);
+    const shows = list.length ? { shows: list.map(({ id, title }) => ({ id, title })), showId: show?.id ?? null } : {};
+    // Their own name, for the camera check's name box. studioName + showTitle: the Show panel (26 Nov).
+    return { ...view(await titled(s, picked), await yt(email)), you: profile?.hostName?.trim() || "", studioName: s.name, showTitle: typed || show?.title || profile?.podcastName?.trim() || "", showTyped: !!typed, ...shows };
+  };
+  /** Pick a show for the studio: it names the studio, the corner logo and the recording. Clears a typed name. */
+  const setStudioShow = async (s: PersonalStudioRow, showId: number) => {
+    if ((await storage.getSetting(studioShowKey(s.id)).catch(() => null)) !== String(showId)) await storage.setSetting(studioShowKey(s.id), String(showId));
+    if (await studioTypedTitle(s.id)) await storage.setSetting(studioTypedTitleKey(s.id), "");
+  };
+
   app.get("/api/host/my-studio", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const email = me(req);
     const s = await settle(await mine(email));
-    const profile = await storage.getProfileByEmail(email).catch(() => undefined);
     // Opened for one of their shows (?show=<id>, hosts with 2 or more): that show from now on, until they pick another.
+    // A different show than before is a pick, so it clears a typed name like the Show panel's pick does.
     const picked = req.query.show ? await inviteShow(email, req.query.show).catch(() => null) : null;
-    if (picked && (await storage.getSetting(studioShowKey(s.id)).catch(() => null)) !== String(picked.id)) await storage.setSetting(studioShowKey(s.id), String(picked.id)).catch(() => {});
-    // Hosts with 2 or more shows pick one on the entry screen; it names the studio, the icon and the recording.
-    const list = await ownerShows(email);
-    const show = await studioShow(email, s.id, s.name, picked?.id).catch(() => null);
-    const shows = list.length > 1 ? { shows: list.map(({ id, title }) => ({ id, title })), showId: show?.id ?? null } : {};
-    // Their own name, for the camera check's name box. studioName + showTitle: the Show panel (26 Nov).
-    res.json({ ...view(await titled(s, picked?.id), await yt(email)), you: profile?.hostName?.trim() || "", studioName: s.name, showTitle: show?.title || profile?.podcastName?.trim() || "", ...shows });
+    if (picked && (await storage.getSetting(studioShowKey(s.id)).catch(() => null)) !== String(picked.id)) await setStudioShow(s, picked.id).catch(() => {});
+    res.json(await panel(email, s, picked?.id));
   });
 
   app.patch("/api/host/my-studio", requireHostSession, async (req, res) => {
     const email = me(req);
-    const s = await mine(email);
     const b = req.body ?? {};
+    // The Show panel (Andrew, 29 Nov): pick one of their shows ({showId}) or type a name for this studio only
+    // ({showTitle}, "" clears it). Not while live or recording: the corner logo follows the show on air, and the
+    // recording and YouTube titles were set when the take started.
+    if (b.showId !== undefined || b.showTitle !== undefined) {
+      const s = await settle(await mine(email));
+      if (s.liveEgressId || s.recordingEgressId) return res.status(409).json({ message: "You're live or recording. Change the show after the show." });
+      let pick: number | undefined;
+      if (b.showId !== undefined) {
+        const show = (await ownerShows(email)).find((x) => x.id === Number(b.showId));
+        if (!show) return res.status(400).json({ message: "That show isn't one of yours." });
+        pick = show.id;
+      }
+      if (b.showTitle !== undefined && typeof b.showTitle !== "string") return res.status(400).json({ message: "Type a name for the show." });
+      const typed = typeof b.showTitle === "string" ? b.showTitle.replace(/\s+/g, " ").trim() : "";
+      if (typed.length > TYPED_TITLE_MAX) return res.status(400).json({ message: `Keep the show name under ${TYPED_TITLE_MAX} characters.` });
+      if (pick !== undefined) await setStudioShow(s, pick);
+      if (typeof b.showTitle === "string") await storage.setSetting(studioTypedTitleKey(s.id), typed);
+      return res.json(await panel(email, s));
+    }
+    const s = await mine(email);
     const patch: Partial<PersonalStudioRow> = {};
     if (typeof b.name === "string" && b.name.trim()) patch.name = b.name.trim().slice(0, 80);
     if (typeof b.youtubeOn === "boolean") patch.youtubeOn = b.youtubeOn;
@@ -322,8 +356,8 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         const filepath = `personal/${s.id}/${stamp}.mp4`;
         // Film our own page (the room's look, scene and clips); the stock grid if it can't be reached.
         const egressId = await startSegmentRecording(room(s), filepath, await roomTemplateUrl(s.id));
-        const recShow = await studioShow(email, s.id, s.name).catch(() => null);
-        const title = `${fuller(recShow?.title || "", s.name)} · ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}`;
+        // The studio's title: a show name typed for it, else its show's (fuller), else its own name.
+        const title = `${await studioTitle(email, s.id, s.name).catch(() => s.name)} · ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}`;
         // A Library recording like an upload's: no event, no studio row, theirs by email.
         await storage.createRecording({ eventId: 0, studioId: 0, signupId: null, email, title, egressId, filepath });
         [s] = await db.update(personalStudios).set({ recordingEgressId: egressId, recordingSince: now() }).where(eq(personalStudios.id, s.id)).returning();
