@@ -736,6 +736,9 @@ function trend(series?: Record<string, number>) {
   return { last, change: last - first, pct: first > 0 ? ((last - first) / first) * 100 : null };
 }
 
+/** One tab of Analytics' range and chart switches: plain text, a solid underline on the chosen one. */
+const tabCls = (on: boolean) => `-mb-px border-b-2 pb-2 text-[13px] font-semibold transition-colors ${on ? "border-[#053877] text-foreground dark:border-[#8ab4f8]" : "border-transparent text-muted-foreground hover:text-foreground"}`;
+
 /**
  * Analytics: how the accounts are growing and which posts carried it, the way
  * Later and Buffer lead: headline numbers with their change, one chart, where
@@ -805,9 +808,10 @@ function Analytics({ clips, onOpen }: { clips: ClipRow[]; onOpen: (id: number) =
 
   return (
     <div className="flex flex-col gap-4" data-testid="social-analytics">
-      <div className="flex items-center gap-1.5">
+      {/* Plain text tabs with a solid navy underline, no pills or tints (Andrew, 29 Nov, picked A). */}
+      <div className="flex items-center gap-5 border-b border-border" role="tablist" aria-label="Range">
         {([7, 30, 90] as const).map((d) => (
-          <button key={d} type="button" onClick={() => setDays(d)} className={`rounded-full border px-3 py-1 text-xs font-semibold ${days === d ? "border-[#053877] bg-[#053877] text-white" : "border-border hover:border-[#053877]/40"}`} data-testid={`analytics-days-${d}`}>Last {d} days</button>
+          <button key={d} type="button" role="tab" aria-selected={days === d} onClick={() => setDays(d)} className={tabCls(days === d)} data-testid={`analytics-days-${d}`}>{d} days</button>
         ))}
         {q.isFetching && <Loader2 className="ml-1 h-3.5 w-3.5 animate-spin text-muted-foreground" />}
       </div>
@@ -825,21 +829,20 @@ function Analytics({ clips, onOpen }: { clips: ClipRow[]; onOpen: (id: number) =
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]">
         <div className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <div className="mb-3 flex items-center gap-1.5">
+          <div className="mb-3 flex items-center gap-5 border-b border-border" role="tablist" aria-label="Chart">
             {([["reach", "Reach & views"], ["followers", "Followers"], ["likes", "Likes"]] as const).map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setMetric(k)} className={`rounded-full px-2.5 py-1 text-xs font-semibold ${metric === k ? "bg-[#F0A71F] text-[#1a1200]" : "text-muted-foreground hover:bg-muted"}`}>{l}</button>
+              <button key={k} type="button" role="tab" aria-selected={metric === k} onClick={() => setMetric(k)} className={tabCls(metric === k)} data-testid={`analytics-metric-${k}`}>{l}</button>
             ))}
           </div>
           {chart.length > 1 ? (
-            <div className="h-56">
+            <div className="h-56 text-[#053877] dark:text-[#8ab4f8]">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chart} margin={{ left: 0, right: 8, top: 4, bottom: 0 }}>
-                  <defs><linearGradient id="socialFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F0A71F" stopOpacity={0.35} /><stop offset="100%" stopColor="#F0A71F" stopOpacity={0} /></linearGradient></defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" className="text-border" />
                   <XAxis dataKey="d" tickFormatter={(d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" })} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} minTickGap={24} />
                   <YAxis tickFormatter={(v: number) => compact(v)} tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={40} domain={["auto", "auto"]} />
                   <ChartTip formatter={(v: number) => v.toLocaleString()} labelFormatter={(d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} />
-                  <Area type="monotone" dataKey="v" stroke="#F0A71F" strokeWidth={2} fill="url(#socialFill)" />
+                  <Area type="monotone" dataKey="v" stroke="currentColor" strokeWidth={2} fill="none" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
