@@ -199,6 +199,7 @@ import { registerReview } from "./review.js";
 import { registerSponsorFinder } from "./sponsorFinder.js";
 import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
+import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt } from "./hosting.js";
 import { decideAdvance } from "../shared/showClock.js";
 import type { StageThanks } from "../shared/stageMeta.js";
@@ -7405,6 +7406,7 @@ export function registerRoutes(app: Express): void {
   registerPodcastStats(app);
   registerHosting(app, requireAgent);
   registerRadioLibrary(app, requireAgent);
+  registerMediaCheck(app, requireAgent);
   registerBioAgent(app, requireAgent);
   registerGuests(app, requireAdmin);
   registerGuestInvites(app, requireHostSession);
@@ -7620,6 +7622,11 @@ export function registerRoutes(app: Express): void {
           });
         }
       }
+    }
+    // A file for a run of show to check before it can go on air (Packet B3, 29 Nov): someone's waiting on the Run of show screen.
+    if (Array.isArray(req.body?.can) && req.body.can.includes("media-check") && req.body?.quickOnly !== true) {
+      const mc = await claimMediaCheck().catch((err) => { console.error("Media check claim failed:", err); return null; });
+      if (mc) return res.json({ job: { recordingId: mc.id, title: mc.tag || `media check ${mc.id}`, durationSec: 0, downloadUrl: mc.url, show: "", host: "", transcript: [], mediaCheck: { id: mc.id } } });
     }
     // The worker's quick lane (8 Oct): text edits and music only, so they never wait behind a long job.
     if (req.body?.quickOnly === true) return res.json({ job: null });

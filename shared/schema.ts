@@ -3511,6 +3511,24 @@ export const bookings = pgTable("bookings", {
 }, (t) => [uniqueIndex("bookings_token").on(t.token), index("bookings_page_start").on(t.pageId, t.start)]);
 export type BookingRow = typeof bookings.$inferSelect;
 
+/** A file checked by the clip worker before it can go in a run of show (shared/mediaCheck.ts). result is the worker's MediaCheckReport as JSON. */
+export const mediaChecks = pgTable("media_checks", {
+  id: serial("id").primaryKey(),
+  /** Free text for logs and the caller's own lookup, e.g. "live-part:123". */
+  tag: text("tag").notNull().default(""),
+  /** A link the worker can fetch (signed, 6 h or more). */
+  url: text("url").notNull(),
+  /** queued | running | ok | refused | failed */
+  status: text("status").notNull().default("queued"),
+  attempts: integer("attempts").notNull().default(0),
+  claimedAt: text("claimed_at").notNull().default(""),
+  result: text("result").notNull().default(""),
+  reason: text("reason").notNull().default(""),
+  checkedAt: text("checked_at").notNull().default(""),
+  createdAt: text("created_at").notNull(),
+}, (t) => [index("media_checks_status").on(t.status, t.id)]);
+export type MediaCheckRow = typeof mediaChecks.$inferSelect;
+
 /**
  * Text messages, both ways: show-day texts we send (a cue, the green room
  * link) and replies that come back. One row per message; `providerId` is

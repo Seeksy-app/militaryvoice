@@ -124,6 +124,8 @@ interface Job {
   /** "Edit episode": the source is downloadUrl; cut to trimStart–trimEnd (0 = the end), with an intro and outro. */
   /** A hosted podcast episode: the Library video (downloadUrl) as its MP3. recordingId is the episode's id. */
   episodeAudio?: { episodeId: number; copy?: boolean; mime?: string };
+  /** Run of show v2 (29 Nov): check a file before it can go on air (downloadUrl); see handleMediaCheck. recordingId is the check's id. */
+  mediaCheck?: { id: number };
   /** A Radio show to cut out of the day's recording (read straight from storage): where it starts and how long it runs, in seconds. */
   radioCut?: { signupId: number; ss: number; dur: number; copies?: number };
   episodeBookends?: { episodeId: number; introUrl: string; outroUrl: string; sig: string };
@@ -2568,6 +2570,126 @@ async function handleEpisodeStitch(job: Job): Promise<void> {
   }
 }
 
+// The lines a creator sees, kept in step with MEDIA_REFUSED in shared/mediaCheck.ts (this image has no shared/).
+const MEDIA_REFUSED = {
+  unreadable: "This file won't play: it has no video or sound we can read.",
+  partway: "It stops playing partway through.",
+  tooShort: "It's too short to play: under half a second.",
+  tooLong: "It's over 3 hours long. Trim it and add it again.",
+} as const;
+const MEDIA_MAX_SEC = 3 * 3600;
+
+/**
+ * Run of show v2, Packet B3 (29 Nov 2026): a file a creator added to a show (an intro video, a sponsor spot, a clip),
+ * checked before it can go on air. It must open, play at the start and play at the end (a cut-short upload has a header
+ * that promises more than the file holds). Loudness is measured (EBU R128) so the console can level it. Anything over
+ * 1080p, HDR or 10-bit, or not H.264 (4:2:0) with AAC/MP3 in an MP4, gets a playable copy, uploaded to the recordings
+ * bucket. Refusals are the file's fault and final; anything else is reported as failed and tried again later. Never throws.
+ */
+async function handleMediaCheck(job: Job): Promise<void> {
+  const id = job.mediaCheck!.id;
+  const tag = `[media check ${id}]`;
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `mediacheck-${id}-`));
+  try {
+    console.log(`${tag} ${job.title}`);
+    const src = path.join(dir, "source");
+    await run("curl", ["-s", "-f", "-L", "--retry", "3", "--retry-delay", "3", "--max-time", "3600", "--max-filesize", String(8 * 1024 ** 3), "-o", src, job.downloadUrl]);
+    type Stream = { codec_type?: string; codec_name?: string; width?: number; height?: number; pix_fmt?: string; color_transfer?: string; avg_frame_rate?: string; disposition?: { attached_pic?: number } };
+    let info: { streams?: Stream[]; format?: { duration?: string; format_name?: string } } = {};
+    try {
+      info = JSON.parse(await runNow("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,width,height,pix_fmt,color_transfer,avg_frame_rate:stream_disposition=attached_pic:format=duration,format_name", "-of", "json", src]));
+    } catch {
+      info = {};
+    }
+    const streams = info.streams ?? [];
+    // An MP3's cover art is a "video" stream too; it isn't one.
+    const v = streams.find((x) => x.codec_type === "video" && !x.disposition?.attached_pic);
+    const a = streams.find((x) => x.codec_type === "audio");
+    const durationSec = Number(info.format?.duration) || 0;
+    const [fn, fd] = String(v?.avg_frame_rate ?? "0/1").split("/").map(Number);
+    const measured = {
+      durationSec: durationSec ? Math.round(durationSec * 100) / 100 : null,
+      width: v?.width ?? null,
+      height: v?.height ?? null,
+      videoCodec: v?.codec_name ?? null,
+      audioCodec: a?.codec_name ?? null,
+      fps: fn > 0 && fd > 0 ? Math.round((fn / fd) * 100) / 100 : null,
+      hasVideo: !!v,
+      hasAudio: !!a,
+    };
+    const refuse = async (reason: string) => {
+      console.log(`${tag} refused: ${reason}`);
+      await api("POST", `/api/agent/media-checks/${id}/done`, { ok: false, reason, ...measured });
+    };
+    if (!v && !a) return refuse(MEDIA_REFUSED.unreadable);
+    if (durationSec > 0 && durationSec < 0.5) return refuse(MEDIA_REFUSED.tooShort);
+    if (durationSec > MEDIA_MAX_SEC) return refuse(MEDIA_REFUSED.tooLong);
+
+    // Decode the first and last few seconds; how far each got says whether it plays.
+    const decoded = async (from: number, secs: number): Promise<number> => {
+      const out = await run("ffmpeg", ["-hide_banner", "-v", "error", "-nostats", "-progress", "pipe:1", ...(from > 0 ? ["-ss", String(from)] : []), "-i", src, "-t", String(secs), "-f", "null", "-"]).catch(() => "");
+      const us = [...out.matchAll(/out_time_us=(\d+)/g)].map((m) => Number(m[1]));
+      return us.length ? Math.max(...us) / 1e6 : 0;
+    };
+    const window = Math.min(5, durationSec || 5);
+    const head = await decoded(0, window);
+    if (head < Math.min(0.3, window * 0.5)) return refuse(MEDIA_REFUSED.unreadable);
+    if (durationSec > 10) {
+      const tail = await decoded(Math.max(0, durationSec - 5), 5);
+      if (tail < 1) return refuse(MEDIA_REFUSED.partway);
+    }
+
+    // Loudness. The summary is at info level, so this runs without the error-only flag.
+    let lufs: number | null = null, truePeakDb: number | null = null;
+    if (a) {
+      const log = await run("ffmpeg", ["-hide_banner", "-nostats", "-i", src, "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"]).catch(() => "");
+      const summary = log.slice(log.lastIndexOf("Summary:"));
+      const i = /I:\s+(-?[\d.]+|-inf)\s+LUFS/.exec(summary)?.[1];
+      const p = /Peak:\s+(-?[\d.]+|-inf)\s+dBFS/.exec(summary)?.[1];
+      lufs = i && i !== "-inf" ? Number(i) : null;
+      truePeakDb = p && p !== "-inf" ? Number(p) : null;
+    }
+
+    // A playable copy when browsers and the console can't be counted on to play it as it is.
+    const hdr = /arib-std-b67|smpte2084/.test(v?.color_transfer ?? "");
+    const deep = /10|12/.test(v?.pix_fmt ?? "");
+    const big = !!v && Math.min(v.width ?? 0, v.height ?? 0) > 1080;
+    const videoOk = !v || (v.codec_name === "h264" && /^yuvj?420p$/.test(v.pix_fmt ?? "") && !hdr && !big);
+    const audioOk = !a || ["aac", "mp3"].includes(a.codec_name ?? "");
+    const fmt = info.format?.format_name ?? "";
+    const boxOk = v ? /mp4|mov/.test(fmt) : /mp3|mp4|mov/.test(fmt);
+    let fixed: { key: string; width: number | null; height: number | null; sizeBytes: number } | null = null;
+    if (!videoOk || !audioOk || !boxOk) {
+      const out = path.join(dir, v ? "playable.mp4" : "playable.m4a");
+      const fit = big ? ((v!.height ?? 0) > (v!.width ?? 0) ? ",scale=1080:-2" : ",scale=-2:1080") : "";
+      const tags = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"];
+      const audio = !a ? [] : a.codec_name === "aac" ? ["-c:a", "copy"] : ["-c:a", "aac", "-b:a", "192k"];
+      const encode = (vf: string | null) => run("ffmpeg", ["-hide_banner", "-y", "-loglevel", "error", "-i", src,
+        ...(v ? ["-map", "0:v:0"] : []), ...(a ? ["-map", "0:a:0"] : []),
+        ...(!v ? ["-vn"] : vf === null ? ["-c:v", "copy"] : ["-vf", `${vf},setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", ...tags]),
+        ...audio, "-movflags", "+faststart", out]);
+      const started = Date.now();
+      if (!v || videoOk) await encode(null);
+      else if (hdr) {
+        await encode(`zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p${fit}`)
+          .catch((err: Error) => { console.warn(`${tag} tone-mapping unavailable (${err.message.slice(0, 120)}) — 8-bit without it`); return encode(`format=yuv420p${fit}`); });
+      } else await encode(`format=yuv420p${fit}`);
+      const dims = (await runNow("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", out]).catch(() => "")).trim().split(",").map(Number);
+      const sizeBytes = (await fs.stat(out)).size;
+      const key = await uploadBig(out, v ? "video/mp4" : "audio/mp4");
+      fixed = { key, width: dims[0] > 0 ? dims[0] : null, height: dims[1] > 0 ? dims[1] : null, sizeBytes };
+      console.log(`${tag} playable copy made in ${Math.round((Date.now() - started) / 1000)}s (${[!videoOk && "video", !audioOk && "audio", !boxOk && "container"].filter(Boolean).join(", ")})`);
+    }
+    await api("POST", `/api/agent/media-checks/${id}/done`, { ok: true, ...measured, lufs, truePeakDb, fixed });
+    console.log(`${tag} ok (${measured.width ?? "-"}×${measured.height ?? "-"} ${measured.videoCodec ?? "no video"}/${measured.audioCodec ?? "no audio"}, ${lufs ?? "-"} LUFS${fixed ? ", fixed" : ""})`);
+  } catch (err) {
+    console.warn(`${tag} failed: ${(err as Error).message}`);
+    await api("POST", `/api/agent/media-checks/${id}/failed`, { error: (err as Error).message.slice(0, 300) }).catch(() => {});
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 /**
  * A MilitaryVoices Radio show cut out of the day's recording: 720p mp4, the station's red LIVE badge covered, read from
  * storage by ranged requests so the big file is never downloaded. It becomes a recording in the host's Library. Never throws.
@@ -2853,6 +2975,7 @@ async function handle(job: Job): Promise<void> {
   if (job.segmentCut) return handleSegmentCut(job);
   if (job.transcriptJob) return handleTranscript(job);
   if (job.episodeAudio) return handleEpisodeAudio(job);
+  if (job.mediaCheck) return handleMediaCheck(job);
   if (job.radioCut) return handleRadioCut(job);
   if (job.episodeBookends) return handleEpisodeBookends(job);
   if (job.episodeStitch) return handleEpisodeStitch(job);
@@ -3205,7 +3328,7 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 async function tick(quick = false): Promise<boolean> {
   const { job } = await api<{ job: Job | null }>("POST", "/api/agent/clip-jobs/claim", quick
     ? { can: ["edit", "music"], quickOnly: true }
-    : { can: ["edit", "episode-edit", "segment-cut", "episode-audio", "episode-bookends", "episode-stitch", "episode-segments", "radio-cut", "episode-copy", "episode-still", "episode-video", "living-squeeze", "transcript", "import", "music", "suggest", "layout"] });
+    : { can: ["edit", "episode-edit", "segment-cut", "episode-audio", "episode-bookends", "episode-stitch", "episode-segments", "radio-cut", "media-check", "episode-copy", "episode-still", "episode-video", "living-squeeze", "transcript", "import", "music", "suggest", "layout"] });
   if (!job) return false;
   markBusy(1);
   try {
@@ -3218,7 +3341,7 @@ async function tick(quick = false): Promise<boolean> {
 async function work(job: Job): Promise<boolean> {
   // An edit is one clip, not the recording: a shutdown mid-edit leaves it to
   // the 15-minute reclaim rather than requeuing the whole episode.
-  const clipJob = !(job.clipEdit || job.episodeEdit || job.segmentCut || job.episodeAudio || job.radioCut || job.episodeBookends || job.episodeStitch || job.episodeStill || job.episodeVideo || job.transcriptJob || job.importFrom || job.musicMix || job.suggestEdits || job.layoutProbe);
+  const clipJob = !(job.clipEdit || job.episodeEdit || job.segmentCut || job.episodeAudio || job.radioCut || job.episodeBookends || job.episodeStitch || job.episodeStill || job.episodeVideo || job.transcriptJob || job.importFrom || job.musicMix || job.suggestEdits || job.layoutProbe || job.mediaCheck);
   if (clipJob) holding.add(job.recordingId);
   if (job.episodeEdit) editing.add(job.recordingId);
   // "Still on it", every minute: a long quiet stretch (waiting on Creatomate)
@@ -3256,7 +3379,7 @@ async function main(): Promise<void> {
   // Leftovers from a worker that was killed mid-job fill the disk, and a full
   // disk stalls every render after it.
   for (const f of await fs.readdir(os.tmpdir()).catch(() => [] as string[])) {
-    if (/^(clip|clean|edit|suggest|epedit|import|music|epaudio|living|epstill|tr|segment)-/.test(f)) await fs.rm(path.join(os.tmpdir(), f), { recursive: true, force: true }).catch(() => {});
+    if (/^(clip|clean|edit|suggest|epedit|import|music|epaudio|living|epstill|tr|segment|mediacheck)-/.test(f)) await fs.rm(path.join(os.tmpdir(), f), { recursive: true, force: true }).catch(() => {});
   }
   console.log(`Clipper watching ${API_BASE}, every ${Math.round(POLL_MS / 1000)}s`);
   if (!process.env.ANTHROPIC_API_KEY) {
