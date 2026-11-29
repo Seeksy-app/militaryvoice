@@ -10,6 +10,7 @@
 import type { Express, RequestHandler } from "express";
 import { eq, sql } from "drizzle-orm";
 import { db, schemaIsReady } from "./storage.js";
+import { signedRecordingUrl } from "./recordingStorage.js";
 import { mediaChecks, type MediaCheckRow } from "../shared/schema.js";
 import { MEDIA_REFUSED, type MediaCheck, type MediaCheckReport, type MediaCheckStatus } from "../shared/mediaCheck.js";
 
@@ -38,6 +39,15 @@ export async function mediaCheckOf(id: number): Promise<MediaCheck | null> {
   await schemaIsReady();
   const [row] = await db.select().from(mediaChecks).where(eq(mediaChecks.id, id)).limit(1);
   return row ? toCheck(row) : null;
+}
+
+/**
+ * A link to play the copy we made. The recordings bucket is private, so this is a signed link that expires (default 6 h):
+ * keep fixed.key on your row and call this when you hand the file to a screen or the console, never store the link.
+ */
+export async function mediaCheckFileUrl(fixedKey: string, expiresInSeconds = 6 * 3600): Promise<string> {
+  if (!/^clean\/[\w.-]{1,200}$/.test(fixedKey)) throw new Error("Not a media check copy");
+  return signedRecordingUrl(fixedKey, expiresInSeconds);
 }
 
 function toCheck(row: MediaCheckRow): MediaCheck {
