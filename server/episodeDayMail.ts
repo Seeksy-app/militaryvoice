@@ -119,7 +119,7 @@ export async function episodeDayMail(episodeId: number, nowIso = new Date().toIS
     "Your clips and creatives",
     ...lines.map((l) => `- ${l.title} (${l.len}): ${l.url}`),
     "",
-    "Each link downloads the file, ready to post. The same clips are on your Social page in your account, where you can schedule them to your channels: https://www.militaryvoices.ai/host/dashboard/social",
+    "Each link downloads the file, ready to post. The same clips are waiting for you in Pōstify, in your account, to review and publish to your channels whenever you like: https://www.militaryvoices.ai/host/dashboard/postify. If you'd rather we post them for you, just reply and we'll take care of it.",
     "",
     "Reply to this email if you'd like anything changed.",
     "",
@@ -131,7 +131,7 @@ export async function episodeDayMail(episodeId: number, nowIso = new Date().toIS
     + `<p>Hi ${esc(first)},</p><p>${esc(`${num}"${e.title}", is live this morning. Here is everything you need to share it.`)}</p>`
     + `<p>Listen and share<br>- Your show page: ${link(mv)}<br>- Apple Podcasts: ${link(apple.url)}<br>- Spotify: ${link(spotify.url)}${youtube ? `<br>- YouTube: ${link(youtube)}` : ""}</p>`
     + `<p>Your clips and creatives<br>${lines.map((l) => `- ${esc(l.title)} (${l.len}): ${link(l.url)}`).join("<br>")}</p>`
-    + `<p>Each link downloads the file, ready to post. The same clips are on your Social page in your account, where you can schedule them to your channels: ${link("https://www.militaryvoices.ai/host/dashboard/social")}</p>`
+    + `<p>Each link downloads the file, ready to post. The same clips are waiting for you in Pōstify, in your account, to review and publish to your channels whenever you like: ${link("https://www.militaryvoices.ai/host/dashboard/postify")}. If you'd rather we post them for you, just reply and we'll take care of it.</p>`
     + `<p>Reply to this email if you'd like anything changed.</p><p>The MilitaryVoices.ai team</p></div>`;
   return { ok: true, subject, text, html };
 }
