@@ -2599,13 +2599,13 @@ function BrandsTab({ d, change, url, kit, episodes }: { d: Page; change: (p: Par
       <AudienceData kit={kit} />
     </>),
     rates: (g) => card("rates", g, Tag, "violet", "Sponsorship rates", <>
-      <p className="-mt-1 text-xs text-muted-foreground">Worked out from your social following and, if you have a show, its downloads, like Know Your Worth.</p>
+      <p className="-mt-1 text-xs text-muted-foreground">Worked out from your typical views and, if you have a show, its downloads, the same way as Know Your Worth.</p>
         {rates.length ? rates.map((g) => (
           <div key={g.key}>
             <p className="mb-1 text-xs font-bold">{g.title}</p>
             <div className="divide-y divide-border rounded-2xl border border-border">
               {g.items.map((x) => (
-                <div key={x.key} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span>{x.label}</span><span className="font-semibold tabular-nums">{Math.round(x.low) === Math.round(x.high) ? `$${Math.round(x.mid).toLocaleString()}` : `$${Math.round(x.low).toLocaleString()}–$${Math.round(x.high).toLocaleString()}`}</span></div>
+                <div key={x.key} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><span>{x.label}</span><span className="font-semibold tabular-nums">{x.low == null || x.high == null || x.low === x.high ? `$${Math.round(x.mid).toLocaleString()}` : `$${x.low.toLocaleString()}–$${x.high.toLocaleString()}`}</span></div>
               ))}
             </div>
             <p className="mt-1 text-[11px] text-muted-foreground">{g.note}</p>

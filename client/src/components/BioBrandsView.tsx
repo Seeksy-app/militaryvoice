@@ -20,8 +20,8 @@ const dateOf = (iso: string) => (iso ? new Date(iso).toLocaleDateString(undefine
 
 /**
  * The rate card: the podcast's (from downloads per episode) and their biggest
- * social accounts' (from followers, and how the audience behaves where we can
- * see it), each worked out the way Know Your Worth does.
+ * social accounts' (typical views × a published rate per 1,000 views), each
+ * worked out the way Know Your Worth does (lib/worth.ts).
  */
 export function ratesFor(data: BioBrandsPublic): { key: string; title: string; note: string; items: Deliverable[] }[] {
   const n = data.numbers;
@@ -30,11 +30,11 @@ export function ratesFor(data: BioBrandsPublic): { key: string; title: string; n
   const out: { key: string; title: string; note: string; items: Deliverable[] }[] = [];
   const pod = n.perEpisode ? podcastWorthFor(n.perEpisode) : null;
   if (pod) out.push({ key: "podcast", title: data.podcast?.title ? `Podcast: ${data.podcast.title}` : "Podcast", note: `From about ${compact(n.perEpisode!)} ${unit} per episode.`, items: pod.deliverables });
-  const us = a?.countries.find((c) => /^(us|usa|united states)/i.test(c.name))?.pct ?? null;
   for (const f of n.followers.slice(0, 2)) {
     const same = a && a.platform === f.platform;
-    const w = worthFor({ platform: f.platform, followers: f.followers, engagementRate: same ? a!.engagementRate : null, medianViews: same ? a!.medianViews : null, realPct: same ? a!.realPct : null, usPct: same ? us : null });
-    if (w) out.push({ key: f.platform, title: platformLabel(f.platform as SocialPlatform), note: `From ${compact(f.followers)} followers${same && a!.engagementRate != null ? ` and ${a!.engagementRate.toFixed(1)}% engagement` : ""}.`, items: w.deliverables });
+    const w = worthFor({ platform: f.platform, followers: f.followers, medianViews: same ? a!.medianViews : null });
+    const v = w?.views[0];
+    if (w && v) out.push({ key: f.platform, title: platformLabel(f.platform as SocialPlatform), note: v.estimated ? `From ${compact(f.followers)} followers, with views estimated at ${v.note}.` : `From about ${compact(v.value)} typical ${v.label}.`, items: w.deliverables });
   }
   return out;
 }
@@ -189,13 +189,13 @@ export function BioBrandsView({ data, preview = false, onSponsor, listenUrl }: {
             {g.items.map((d, i) => (
               <div key={d.key} className="flex items-start gap-3 py-2.5" style={i ? { borderTop: `1px solid ${line}` } : {}}>
                 <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{d.label}</span><span className="block text-xs leading-snug" style={{ color: sub }}>{d.hint.replace(/, read by you/, ", read by the host").replace(/read by you/, "read by the host")}</span></span>
-                <span className="shrink-0 text-right text-base font-bold tabular-nums">{Math.round(d.low) === Math.round(d.high) ? money(d.mid) : `${money(d.low)}–${money(d.high)}`}</span>
+                <span className="shrink-0 text-right text-base font-bold tabular-nums">{d.low == null || d.high == null || d.low === d.high ? money(d.mid) : `${money(d.low)}–${money(d.high)}`}</span>
               </div>
             ))}
             <p className="text-[11px] leading-snug" style={{ color: sub }}>{g.note}</p>
           </div>
         ))}
-        <p className="text-[11px] leading-snug" style={{ color: sub }}>At 2025–26 market rates. The final price is agreed with {name}.</p>
+        <p className="text-[11px] leading-snug" style={{ color: sub }}>Typical views times what brands paid per 1,000 views in published studies of real deals. The final price is agreed with {name}.</p>
       </div>
     )),
     partners: (kit.partners.length > 0 || (a?.pastSponsors.length ?? 0) > 0) && section("Brands I've worked with", (

@@ -50,13 +50,18 @@ export function MyAnalytics({ onConnect, socialSection }: { onConnect: () => voi
     );
   }
   // Without an account the index can read, the page keeps its shape: Social Media, then Discovery (with what to connect).
+  // Straight on the page, like the full view (Andrew, 29 Nov: no page on a page).
   const frame = (discovery: React.ReactNode) => (
-    <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm" data-testid="my-analytics">
-      {socialSection && <div className="border-b-8 border-muted/60 bg-card px-6 py-6 sm:px-8" data-testid="my-analytics-social">{socialSection}</div>}
-      <section className="bg-card px-5 py-7 sm:px-8" data-testid="profile-group-title">
-        <h2 className="text-2xl font-bold tracking-tight">Discovery</h2>
-        <p className="mb-5 mt-0.5 text-sm text-muted-foreground">Your reach and audience, the way a sponsor sees them.</p>
-        {discovery}
+    <div data-testid="my-analytics">
+      {socialSection && (
+        <section className="pb-8" data-testid="my-analytics-social">
+          <h2 className="mb-5 flex flex-wrap items-baseline gap-x-3"><span className="text-xl font-semibold tracking-tight">Social Media</span><span className="text-sm text-muted-foreground">how your posts are doing</span></h2>
+          {socialSection}
+        </section>
+      )}
+      <section className="border-t border-border py-8" data-testid="profile-group-title">
+        <h2 className="flex flex-wrap items-baseline gap-x-3"><span className="text-xl font-semibold tracking-tight">Discovery</span><span className="text-sm text-muted-foreground">your reach and audience, the way a sponsor sees them</span></h2>
+        <div className="mt-5">{discovery}</div>
       </section>
     </div>
   );
@@ -110,47 +115,46 @@ export function MyAnalytics({ onConnect, socialSection }: { onConnect: () => voi
     }
   };
 
-  const toolbar = (
-    <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background/95 px-6 py-2.5 backdrop-blur">
-      <Button size="sm" variant="ghost" onClick={() => void share()} className="ml-auto h-8 gap-1.5 rounded-lg bg-muted/70 font-medium" data-testid="my-analytics-share">
-        <Share2 className="h-4 w-4" /> Share
-      </Button>
-    </div>
+  const shareBtn = (
+    <button type="button" onClick={() => void share()} aria-label="Share with a brand" className="inline-flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-card text-sm font-semibold hover:border-[#98a2b3] sm:w-auto sm:px-3.5" data-testid="my-analytics-share">
+      <Share2 className="h-4 w-4" /><span className="hidden sm:inline">Share with a brand</span>
+    </button>
   );
   // The index's picture links expire after a day or so; when it won't load, their own MilitaryVoices photo stands in.
   const pictures = [id.picture, d.card?.picture, mine.data?.photoUrl].filter((u): u is string => !!u).map((u) => (u.startsWith("/api/") ? u : resolveUploadUrl(u)));
   const picture = pictures.find((u) => !picFailed.includes(u)) ?? "";
+  const platformName = d.platform === "youtube" ? "YouTube" : d.platform === "tiktok" ? "TikTok" : d.platform === "x" ? "X" : "Instagram";
+  // Who they are: the top of the page, Share on the right. Starts under the floated top bar on phones.
   const header = (
-    <div className="border-b-8 border-muted/60 bg-card px-6 py-6 sm:px-8">
-      <div className="flex items-start gap-5">
-        {picture ? (
-          <img key={picture} src={picture} alt="" onError={() => setPicFailed((f) => [...f, picture])} className="h-20 w-20 shrink-0 rounded-full object-cover ring-2 ring-[#F0A71F] ring-offset-2 ring-offset-background" />
-        ) : (
-          <span className="flex h-20 w-20 shrink-0 items-center justify-center rounded-full bg-[#053877] text-2xl font-bold text-white ring-2 ring-[#F0A71F] ring-offset-2 ring-offset-background">{(id.name || d.handle || "?").slice(0, 1).toUpperCase()}</span>
-        )}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-2xl font-semibold tracking-tight text-balance">{id.name || d.card?.name || d.handle}</span>
-            <BadgeCheck className="h-5 w-5 text-[#F0A71F]" />
-            <span className="text-sm text-[#2563eb]">@{d.handle}</span>
-          </div>
-          {id.bio && <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{id.bio}</p>}
-          <p className="mt-2 text-sm"><b className="font-semibold">{compact(id.followers)}</b> <span className="text-muted-foreground">followers</span></p>
-          {d.card?.verified?.show && (
-            <span className="mt-3 inline-flex items-center gap-1 rounded-md border border-[#F0A71F]/50 bg-[#F0A71F]/10 px-2 py-0.5 text-xs font-medium text-[#8a5a00]">
-              <BadgeCheck className="h-3.5 w-3.5" /> Verified on MilitaryVoices · {d.card.verified.show}
-            </span>
-          )}
-          {d.partial && <p className="mt-2 text-xs text-muted-foreground">Your audience numbers are still being read — check back later.</p>}
+    <div className="flex items-start gap-4 pb-6 pt-1 max-lg:clear-both max-lg:pt-4 sm:gap-5" data-testid="my-analytics-header">
+      {picture ? (
+        <img key={picture} src={picture} alt="" onError={() => setPicFailed((f) => [...f, picture])} className="h-16 w-16 shrink-0 rounded-full object-cover ring-2 ring-[#F0A71F] ring-offset-2 ring-offset-background sm:h-20 sm:w-20" />
+      ) : (
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-[#053877] text-2xl font-bold text-white ring-2 ring-[#F0A71F] ring-offset-2 ring-offset-background sm:h-20 sm:w-20">{(id.name || d.handle || "?").slice(0, 1).toUpperCase()}</span>
+      )}
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <h1 className="text-balance text-2xl font-bold tracking-tight text-[#000741] dark:text-white sm:text-[28px]">{id.name || d.card?.name || d.handle}</h1>
+          <BadgeCheck className="h-5 w-5 text-[#F0A71F]" />
         </div>
+        <p className="mt-0.5 text-sm">
+          <span className="text-[#2563eb] dark:text-[#8ab4f8]">@{d.handle}</span> <span className="whitespace-nowrap text-muted-foreground">· {platformName}</span> <span className="whitespace-nowrap"><span className="text-muted-foreground">· </span><b className="font-semibold">{compact(id.followers)}</b> <span className="text-muted-foreground">{d.platform === "youtube" ? "subscribers" : "followers"}</span></span>
+        </p>
+        {id.bio && <p className="mt-1.5 line-clamp-2 max-w-2xl text-sm text-muted-foreground">{id.bio}</p>}
+        {d.card?.verified?.show && (
+          <p className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#8a5a00] dark:text-[#F0A71F]"><BadgeCheck className="h-3.5 w-3.5" /> Verified on MilitaryVoices · {d.card.verified.show}</p>
+        )}
+        {d.partial && <p className="mt-2 text-xs text-muted-foreground">Your audience numbers are still being read. Check back later.</p>}
       </div>
+      {shareBtn}
     </div>
   );
 
   // Every connected account, with the full audience data on the one the index read.
-  const s = p.signals as { engagementRate?: number | null; realPct?: number | null; topCountry?: { name: string; pct: number } | null };
-  const usPct = s.topCountry?.name === "United States" ? s.topCountry.pct : (p.audiences?.followers?.countries ?? []).find((c: { name: string }) => c.name === "United States")?.pct ?? null;
-  const main = { platform: d.platform ?? "", handle: d.handle, followers: id.followers ?? 0, engagementRate: s.engagementRate ?? null, medianViews: p.content?.reelsMedianViews ?? null, realPct: s.realPct ?? null, usPct, likesPerPost: p.content?.likesMedian ?? null };
+  // Typical views are the index's medians (Andrew, 29 Nov: medians, not averages): Reels on Instagram and TikTok,
+  // long-form on YouTube. Shorts have no median from the index yet, so their price says "estimated".
+  const yt = d.platform === "youtube";
+  const main = { platform: d.platform ?? "", handle: d.handle, followers: id.followers ?? 0, medianViews: (yt ? p.content?.medianViewsLong : p.content?.reelsMedianViews) ?? null, shortsViews: null };
   const others = (social.data?.accounts ?? []).filter((x) => x.platform !== main.platform && (x.followers ?? 0) > 0).map((x) => ({ platform: x.platform, handle: x.username, followers: x.followers ?? 0 }));
   // The podcast's own rate: downloads for a typical recent episode (the median of the last ten that have any).
   const pod = podSources.map((src) => {
@@ -159,22 +163,23 @@ export function MyAnalytics({ onConnect, socialSection }: { onConnect: () => voi
   }).filter(Boolean).sort((x, y) => y!.perEpisode - x!.perEpisode)[0] ?? null;
   const worth = <KnowYourWorth accounts={[main, ...others]} podcast={pod} />;
 
+  // Everything straight on the page and one page scroll (Andrew, 29 Nov: "everything should be on the page… scroll
+  // down the page, not the insert"): who they are, Know your worth, Social Media, then the Discovery sections.
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm" data-testid="my-analytics">
-      <div ref={scroller} className="max-h-[calc(100vh-9rem)] overflow-y-auto">
-        <CreatorProfileSections
-          profile={p}
-          toolbar={toolbar}
-          header={<>{header}{worth}</>}
-          cardEngagement={null}
-          scrollRoot={scroller}
-          onOpenCreator={() => {}}
-          similar={null}
-          own
-          groupTitle="Social Media and Discovery"
-          lead={socialSection ? { key: "social", title: "Social Media", sub: "how your posts are doing", body: <div data-testid="my-analytics-social">{socialSection}</div> } : undefined}
-        />
-      </div>
+    <div data-testid="my-analytics">
+      {header}
+      <CreatorProfileSections
+        profile={p}
+        toolbar={null}
+        header={worth}
+        cardEngagement={null}
+        scrollRoot={scroller}
+        onOpenCreator={() => {}}
+        similar={null}
+        own
+        flat={{ headerKey: "know-your-worth", headerTitle: "Know your worth" }}
+        lead={socialSection ? { key: "social", title: "Social Media", sub: "how your posts are doing", body: <div data-testid="my-analytics-social">{socialSection}</div> } : undefined}
+      />
     </div>
   );
 }

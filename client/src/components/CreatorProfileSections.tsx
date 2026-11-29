@@ -147,12 +147,12 @@ function Block({ title, children, className = "", tip }: { title: string; childr
 
 function Chips({ items, href }: { items: string[]; href?: (s: string) => string }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground/80">
       {items.map((t) =>
         href ? (
-          <a key={t} href={href(t)} target="_blank" rel="noreferrer" className="rounded-full border border-border px-2.5 py-1 text-xs hover:border-[#053877]/40 hover:text-[#053877]">{t}</a>
+          <a key={t} href={href(t)} target="_blank" rel="noreferrer" className="hover:text-[#053877] hover:underline">{t}</a>
         ) : (
-          <span key={t} className="rounded-full border border-border px-2.5 py-1 text-xs">{t}</span>
+          <span key={t}>{t}</span>
         ),
       )}
     </div>
@@ -181,6 +181,12 @@ export function CreatorProfileSections(props: {
   lead?: LeadSection;
   /** A name for the numbered sections as a group (their own analytics call it Discovery); a heading over them and the contents' label. */
   groupTitle?: string;
+  /**
+   * Straight on the page (their own Analytics, Andrew 29 Nov: "everything should be on the page… not the insert"):
+   * no rail, no numbers, the page's own scroll, a plain "On this page" list on wide screens, and Followers / Likers
+   * on the heading of each section it changes. `header` comes first, under "On this page" as `headerTitle`.
+   */
+  flat?: { headerKey: string; headerTitle: string };
 }) {
   const { profile, toolbar, header, placeholder } = props;
   if (!profile) {
@@ -204,7 +210,7 @@ export function CreatorProfileSections(props: {
   return <ProfileBody {...props} profile={profile} />;
 }
 
-function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onOpenCreator, similar, own, media, groupTitle, lead }: {
+function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onOpenCreator, similar, own, media, groupTitle, lead, flat }: {
   profile: Profile;
   toolbar: ReactNode;
   header: ReactNode;
@@ -218,6 +224,7 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
   media?: MediaGroup;
   groupTitle?: string;
   lead?: LeadSection;
+  flat?: { headerKey: string; headerTitle: string };
 }) {
   // The profile's sections (social), then the page's own (media), numbered as one list.
   const extra = media?.sections ?? [];
@@ -232,10 +239,10 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
 
   // Scroll-spy: the section whose heading last crossed the top third is "here".
   useEffect(() => {
-    const root = scrollRoot.current;
-    if (!root) return;
+    const root = flat ? null : scrollRoot.current;
+    if (!flat && !root) return;
     const onScroll = () => {
-      const top = root.getBoundingClientRect().top + root.clientHeight * 0.3;
+      const top = root ? root.getBoundingClientRect().top + root.clientHeight * 0.3 : window.innerHeight * 0.3;
       let here: SectionKey = ALL[0][0];
       for (const [k] of ALL) {
         const el = refs.current[k];
@@ -244,9 +251,10 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
       setActive(here);
     };
     onScroll();
-    root.addEventListener("scroll", onScroll, { passive: true });
-    return () => root.removeEventListener("scroll", onScroll);
-  }, [scrollRoot, profile.handle]);
+    const on: HTMLElement | Window = root ?? window;
+    on.addEventListener("scroll", onScroll, { passive: true });
+    return () => on.removeEventListener("scroll", onScroll);
+  }, [scrollRoot, profile.handle, !!flat]); // eslint-disable-line react-hooks/exhaustive-deps
   const jump = (k: SectionKey) => refs.current[k]?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   const s = profile.signals;
@@ -259,9 +267,21 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
   const credLabel = cls === "high" ? "High" : cls === "normal" ? "Normal" : cls === "bad" || cls === "low" ? "Low" : "";
   const credTone = aud?.credibility == null ? undefined : aud.credibility >= 80 ? "good" : aud.credibility >= 60 ? "warn" : "bad";
 
-  const section = (k: SectionKey, idx: number, body: ReactNode) => {
+  const section = (k: SectionKey, idx: number, body: ReactNode, side?: ReactNode) => {
     const i = idx + L;
     const [, title, sub] = ALL[i];
+    if (flat) return (
+      <section key={k} ref={(el) => { refs.current[k] = el; }} className="scroll-mt-6 border-t border-border py-8" data-testid={`profile-section-${k}`}>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <h2 className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <span className="text-xl font-semibold tracking-tight">{title}</span>
+            <span className="text-sm text-muted-foreground">{sub}</span>
+          </h2>
+          {side}
+        </div>
+        {body}
+      </section>
+    );
     return (
       <section key={k} ref={(el) => { refs.current[k] = el; }} className="scroll-mt-16 border-b-8 border-muted/60 bg-card px-5 py-7 last:border-b-0 sm:px-8" data-testid={`profile-section-${k}`}>
         <h3 className="mb-5 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -274,13 +294,19 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
     );
   };
 
-  const sourceSwitch = sources.length > 1 && (
-    <div className="flex gap-1 rounded-full bg-muted p-1 text-xs">
-      {sources.map((k) => (
-        <button key={k} type="button" onClick={() => setSource(k)} className={`flex-1 rounded-full px-2.5 py-1 font-medium capitalize ${source === k ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`} data-testid={`audience-source-${k}`}>{k}</button>
-      ))}
+  // Followers / Likers: a real two-way control with a solid selected state (no pill, no tint).
+  const switchCtl = (label: boolean) => sources.length > 1 && (
+    <div className="flex items-center gap-2.5 text-sm">
+      {label && <span className="text-muted-foreground">Measured on</span>}
+      <div className="inline-flex overflow-hidden rounded-lg border border-border" role="radiogroup" aria-label="Audience measured on">
+        {sources.map((k) => (
+          <button key={k} type="button" role="radio" aria-checked={source === k} onClick={() => setSource(k)} className={`px-3 py-1.5 text-[13px] font-semibold capitalize [&+&]:border-l [&+&]:border-border ${source === k ? "bg-[#053877] text-white dark:bg-white dark:text-[#000741]" : "bg-card text-foreground/75 hover:text-foreground"}`} data-testid={`audience-source-${k}`}>{k}</button>
+        ))}
+      </div>
     </div>
   );
+  const sourceSwitch = flat ? false : switchCtl(false);
+  const side = flat ? switchCtl(true) || undefined : undefined;
 
   const typeBar = aud && [
     ["Real people", aud.types.real, "#15803d"],
@@ -292,9 +318,9 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
   const maxPerMonth = Math.max(1, ...profile.postsPerMonth.map((m) => m.count));
 
   return (
-    <div className="min-h-full lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
+    <div className={flat ? "xl:grid xl:grid-cols-[minmax(0,1fr)_10.5rem] xl:gap-12" : "min-h-full lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]"}>
       {/* contents */}
-      <nav aria-label="Profile sections" className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur lg:h-[100dvh] lg:border-b-0 lg:border-r lg:bg-muted/30 lg:backdrop-blur-0">
+      {!flat && <nav aria-label="Profile sections" className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur lg:h-[100dvh] lg:border-b-0 lg:border-r lg:bg-muted/30 lg:backdrop-blur-0">
         <div className="flex gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-4 lg:py-6 [&::-webkit-scrollbar]:hidden">
           <div className="hidden px-2 pb-2 text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground lg:block">{groupTitle ?? "Sections"}</div>
           {ALL.slice(0, SECTIONS.length + L).map(([k, title], i) => (
@@ -324,9 +350,9 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
             </>
           )}
         </div>
-      </nav>
+      </nav>}
 
-      <div className="min-w-0 bg-muted/40">
+      <div className={flat ? "min-w-0" : "min-w-0 bg-muted/40"}>
         {toolbar}
         {header}
         {lead && section(lead.key, -1, lead.body)}
@@ -356,10 +382,10 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
           return (
             <div className="flex flex-col gap-5" data-testid="signals">
               {head.length > 0 && (
-                <div className="flex flex-wrap overflow-hidden rounded-2xl border border-border bg-[#f6f6fe] dark:bg-[#11163a]">
+                <div className="flex flex-wrap overflow-hidden rounded-2xl border border-border bg-card">
                   {head.map(([label, value, sub, t]) => (
-                    <div key={label} className="min-w-0 basis-1/2 border-border px-4 py-4 sm:flex-1 sm:basis-0 sm:border-l sm:first:border-l-0 sm:px-5 [&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-t-0">
-                      <div className="text-xs font-medium text-[#4f46e5] dark:text-[#a5b4fc]">{label}</div>
+                    <div key={label} className="min-w-0 basis-1/2 border-border px-4 py-4 sm:flex-1 sm:basis-0 sm:border-l sm:first:border-l-0 sm:px-5 [&:nth-child(n+3)]:border-t sm:[&:nth-child(n+3)]:border-t-0 [&:nth-child(2n)]:border-l">
+                      <div className="text-xs font-medium text-muted-foreground">{label}</div>
                       <div className={`mt-1 text-[1.75rem] font-semibold leading-tight tabular-nums tracking-tight ${tone(t)}`}>{value}</div>
                       {sub && <div className="mt-0.5 text-xs text-muted-foreground">{sub}</div>}
                     </div>
@@ -391,8 +417,8 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
                     <p className="text-sm text-muted-foreground">based on the {source ?? "followers"} the index could measure</p>
                   </div>
                   {aud.credibility != null && (
-                    <div className={`flex items-center gap-2 rounded-xl border px-3 py-1.5 ${credTone === "good" ? "border-emerald-500/30 bg-emerald-500/10" : credTone === "warn" ? "border-[#F0A71F]/40 bg-[#F0A71F]/10" : "border-destructive/30 bg-destructive/10"}`}>
-                      <ShieldCheck className="h-4 w-4" />
+                    <div className="flex items-center gap-2 rounded-xl border border-border px-3 py-1.5">
+                      <ShieldCheck className={`h-4 w-4 ${credTone === "good" ? "text-emerald-600" : credTone === "warn" ? "text-[#b54708]" : "text-destructive"}`} />
                       <span className="text-xl font-semibold tabular-nums">{aud.credibility}</span>
                       <span className="text-sm text-muted-foreground">/100</span>
                       {credLabel && <span className="border-l border-border pl-2 text-sm font-semibold">{credLabel}</span>}
@@ -465,7 +491,7 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
               </Block>
             )}
           </div>
-        ) : <p className="text-sm text-muted-foreground">The index couldn't measure this audience.</p>)}
+        ) : <p className="text-sm text-muted-foreground">The index couldn't measure this audience.</p>, side)}
 
         {section("growth", 2, (
           <div className="flex flex-col gap-8">
@@ -562,9 +588,9 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
             </TileGrid>
             {c.hashtags.length > 0 && (
               <Block title="Hashtags they use">
-                <div className="flex flex-wrap gap-1.5">
-                  {c.hashtags.map((h) => <span key={h.name} className="rounded-full border border-border px-2.5 py-1 text-xs">#{h.name.replace(/^#/, "")}{h.count > 1 && <span className="ml-1 text-muted-foreground">×{h.count}</span>}</span>)}
-                </div>
+                <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-foreground/80">
+                  {c.hashtags.map((h) => <span key={h.name}>#{h.name.replace(/^#/, "")}{h.count > 1 && <span className="ml-1 text-muted-foreground">×{h.count}</span>}</span>)}
+                </p>
               </Block>
             )}
             {c.categories.length + c.niches.length > 0 && <Block title="Topics and niches"><Chips items={[...c.categories, ...c.niches]} /></Block>}
@@ -607,7 +633,7 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
             )}
             {aud.ethnicities.length > 0 && <Block title="Ethnicity"><Bars items={aud.ethnicities} /></Block>}
           </div>
-        ) : <p className="text-sm text-muted-foreground">Not measured.</p>)}
+        ) : <p className="text-sm text-muted-foreground">Not measured.</p>, side)}
 
         {section("geo", 6, aud ? (
           <div className="grid gap-8 md:grid-cols-2">
@@ -616,12 +642,12 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
             {aud.cities.length > 0 && <Block title="Cities"><Bars items={aud.cities} /></Block>}
             <Block title="Languages"><Bars items={aud.languages} /></Block>
           </div>
-        ) : <p className="text-sm text-muted-foreground">Not measured.</p>)}
+        ) : <p className="text-sm text-muted-foreground">Not measured.</p>, side)}
 
         {section("brands", 7, (
           <div className="flex flex-col gap-8">
             {profile.brands.pastSponsors.length === 0 && profile.brands.mentioned.length === 0 ? (
-              <p className="rounded-xl bg-emerald-500/10 p-4 text-sm">No paid partnerships found in recent posts. A fresh face for your brand.</p>
+              <p className="text-sm">No paid partnerships found in recent posts. A fresh face for your brand.</p>
             ) : null}
             {profile.brands.pastSponsors.length > 0 && (
               <Block title={`Paid partnerships · ${profile.brands.pastSponsors.length} brand${profile.brands.pastSponsors.length === 1 ? "" : "s"}`}>
@@ -688,8 +714,21 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
         ))}
         {extra.map((l, j) => section(l.key, SECTIONS.length + j, l.body))}
 
-        <p className="px-5 pb-8 text-[11px] text-muted-foreground sm:px-8">Updated {shortDate(profile.fetchedAt)}. Estimates from public data.</p>
+        <p className={flat ? "border-t border-border pb-8 pt-4 text-xs text-muted-foreground" : "px-5 pb-8 text-[11px] text-muted-foreground sm:px-8"}>Updated {shortDate(profile.fetchedAt)}. Estimates from public data.</p>
       </div>
+      {/* On this page: wide screens only, plain text that follows you down. No box, no scroll of its own. */}
+      {flat && (
+        <nav aria-label="On this page" className="hidden xl:block">
+          <div className="sticky top-6 border-l border-border pl-4">
+            <div className="pb-2 text-xs font-semibold text-muted-foreground">On this page</div>
+            {[[flat.headerKey, flat.headerTitle] as const, ...ALL.map(([k, t]) => [k, t] as const)].map(([k, title]) => (
+              <button key={k} type="button" onClick={() => (k === flat.headerKey ? document.querySelector(`[data-testid="${flat.headerKey}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }) : jump(k))} className={`-ml-[17px] block w-[calc(100%+17px)] border-l-2 py-1 pl-[15px] text-left text-[13px] leading-snug ${active === k ? "border-[#053877] font-semibold text-foreground dark:border-white" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`toc-${k}`}>
+                {title}
+              </button>
+            ))}
+          </div>
+        </nav>
+      )}
     </div>
   );
 }
