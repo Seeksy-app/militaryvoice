@@ -65,9 +65,12 @@ export function Select({ label, value, onChange, options, testid }: { label: str
 }
 
 /** A tag in Andrew's grey-pill style; a confirmed benefit gets a green tick, a phone-only rate a phone. */
-export function Tag({ tone, children }: { tone: "green" | "grey" | "amber"; children: React.ReactNode }) {
+// "info" (29 Nov) says what someone else gets, e.g. "Active duty: 3 free bags" in the veteran view: white, navy, not a
+// promise and not a "no".
+export function Tag({ tone, children }: { tone: "green" | "grey" | "amber" | "info"; children: React.ReactNode }) {
   const c = tone === "green" ? "bg-[#ecf7f0] text-[#14532d] ring-[#bfe3cc] dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30"
     : tone === "amber" ? "bg-[#FFF3D6] text-[#7a4f00] ring-[#F0A71F]/50 dark:bg-[#F0A71F]/10 dark:text-[#F0A71F]"
+    : tone === "info" ? "bg-white text-[#0b2f63] ring-[#c9d3e3] dark:bg-transparent dark:text-white/85 dark:ring-white/20"
     : "bg-[#eef1f6] text-[#2a3547] ring-[#e1e6ee] dark:bg-white/5 dark:text-white/80 dark:ring-white/10";
   const Icon = tone === "green" ? Check : tone === "amber" ? Phone : Info;
   return <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium ring-1 ${c}`}><Icon className="h-4 w-4 shrink-0" />{children}</span>;

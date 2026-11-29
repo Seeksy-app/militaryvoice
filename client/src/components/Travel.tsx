@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftRight, BedDouble, Briefcase, ChevronsUp, Clock, ExternalLink, Info, Loader2, Luggage, MapPin, Phone, PhoneCall, Plane, PlaneLanding, PlaneTakeoff, Search, ShieldCheck, Tag as TagIcon, Users, X } from "lucide-react";
-import type { TravelerStatus } from "@shared/militaryFares";
+import { ArrowLeftRight, BedDouble, Briefcase, ChevronDown, ChevronsUp, SlidersHorizontal, Clock, ExternalLink, Info, Loader2, Luggage, MapPin, Phone, PhoneCall, Plane, PlaneLanding, PlaneTakeoff, Search, ShieldCheck, Tag as TagIcon, Users, X } from "lucide-react";
+import { airlineByIata, perkFor, type TravelerStatus } from "@shared/militaryFares";
 import { AIRPORTS, airlineColor, airlineName, airlineSite, airportName, checkedOn, deskOf, membershipLabel, perkTags, truePrice, type Perk } from "@/lib/travelPerks";
 import { TravelSky } from "@/components/TravelSky";
 import { Banner, BrandLogo, DateField, Field, GOLD, HEAD, Select, Tag, call, list, money, todayEt } from "@/components/TravelParts";
@@ -45,6 +45,17 @@ function codeOf(v: string): string {
 }
 const label = (code: string) => (code ? `${airportName(code)} (${code})` : "");
 
+/** What active duty gets on this airline, for a veteran's info tag ("Active duty: 3 free bags"); "" for nothing. */
+function activeOnly(iata: string): string {
+  const a = airlineByIata(iata);
+  const t = a ? perkTags(perkFor(a, "active") as Perk, "active") : null;
+  if (!t) return "";
+  if (t.freeBags) return `Active duty: ${t.freeBags} free ${t.freeBags === 1 ? "bag" : "bags"}`;
+  if (t.bags) return `Active duty: ${t.bags.charAt(0).toLowerCase()}${t.bags.slice(1)}`;
+  if (t.fare) return `Active duty: ${t.fare}`;
+  return t.phone ? "Active duty: military fare by phone" : "";
+}
+
 /** The phone fare that beats the web price on a finished call, else null. */
 function phoneWin(c: CallView | undefined): number | null {
   if (!c || c.status !== "done" || c.report?.available !== "yes") return null;
@@ -62,6 +73,12 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
   const [toPick, setToPick] = useState<{ text: string; code: string } | null>(null);
   const [leave, setLeave] = useState("");
   const [back, setBack] = useState("");
+  // Round trip | One way (Andrew, 29 Nov): one way hides Return; it replaces the optional Return with its X.
+  const [way, setWay] = useState<"round" | "one">("round");
+  // Filters on the flights already loaded (Andrew, 29 Nov: "search by airline, search by round trip or stops").
+  const [stops, setStops] = useState<"any" | "0" | "1">("any");
+  const [airlines, setAirlines] = useState<string[]>([]);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [all, setAll] = useState(false);
   const [sort, setSort] = useState<"deal" | "price">("deal");
   const [bags, setBags] = useState(1);
@@ -73,6 +90,8 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
     try { const u = new URL(window.location.href); if (t === "hotels") u.searchParams.set("tab", "hotels"); else u.searchParams.delete("tab"); window.history.replaceState(window.history.state, "", u); } catch { /* the tab still switches */ }
   };
   const hotels = useHotels(status, tab === "hotels");
+  // Every airline's perk for this status, for the page before a search.
+  const allPerks = useQuery<{ perks: Perk[] }>({ queryKey: [`/api/travel/perks?status=${status}`], queryFn: () => call("GET", `/api/travel/perks?status=${status}`), staleTime: 60 * 60_000, enabled: tab === "flights" });
   // Andrew's target lays the search and each flight out on one line. That needs about 1000px, which the page has with
   // the nav tucked or on a big screen; narrower, the same pieces sit on two lines. Measured, since the nav changes it.
   const [box, setBox] = useState<HTMLElement | null>(null);
@@ -88,7 +107,7 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
 
   const search = useMutation({
     mutationFn: (q: Query) => call<SearchResponse>("POST", "/api/travel/search", q),
-    onSuccess: () => { setAll(false); setOpenRow(null); },
+    onSuccess: () => { setAll(false); setOpenRow(null); setStops("any"); setAirlines([]); },
   });
   const calls = useQuery<{ calls: CallView[]; callsLive: boolean }>({
     queryKey: ["/api/travel/calls"],
@@ -109,14 +128,24 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
   const from = fromPick?.text === fromText ? fromPick.code : codeOf(fromText);
   const to = toPick?.text === toText ? toPick.code : codeOf(toText);
   const formError = !from && fromText.trim().length >= 3 ? "Pick From from the list, or type its 3-letter code." : !to && toText.trim().length >= 3 ? "Pick To from the list, or type its 3-letter code." : from && from === to ? "From and To are the same airport." : "";
-  const ready = !!from && !!to && !!leave && from !== to;
-  const go = () => { if (ready) search.mutate({ from, to, depart: leave, return: back, status }); };
+  const ready = !!from && !!to && !!leave && from !== to && (way === "one" || !!back);
+  const go = () => { if (ready) search.mutate({ from, to, depart: leave, return: way === "one" ? "" : back, status }); };
   // The server ties perks and calls to the status searched, so a switch searches again (from its 30-minute store).
   const pickStatus = (s: TravelerStatus) => { setStatus(s); const q = search.data?.query; if (q && q.status !== s && !search.isPending) search.mutate({ ...q, status: s }); };
 
   const data = search.data;
   const trip = data?.query;
-  const results = useMemo(() => [...(data?.results ?? [])].sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9)), [data]);
+  const loaded = useMemo(() => [...(data?.results ?? [])].sort((a, b) => (a.price ?? 1e9) - (b.price ?? 1e9)), [data]);
+  // The airlines in these results, with how many flights each, for the Airlines filter.
+  const carriers = useMemo(() => {
+    const by = new Map<string, { iata: string; name: string; n: number }>();
+    for (const r of loaded) { const x = by.get(r.iata) ?? { iata: r.iata, name: airlineName(r.iata, r.airline), n: 0 }; x.n++; by.set(r.iata, x); }
+    return Array.from(by.values()).sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+  }, [loaded]);
+  const maxStops = (r: Result) => Math.max(r.outbound.stops ?? 0, r.inbound?.stops ?? 0);
+  const filtered = stops !== "any" || airlines.length > 0;
+  const results = useMemo(() => loaded.filter((r) => (stops === "any" || maxStops(r) <= Number(stops)) && (!airlines.length || airlines.includes(r.iata))), [loaded, stops, airlines]);
+  const clearFilters = () => { setStops("any"); setAirlines([]); };
   const allCalls = calls.data?.calls ?? [];
   const callsLive = data?.callsLive ?? calls.data?.callsLive ?? false;
   // This trip's calls: the newest per airline (the server lists newest first).
@@ -129,8 +158,8 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
   }, [allCalls, trip]);
   const toCall = useMemo(() => {
     const seen = new Set<string>();
-    return results.filter((r) => r.canCall && !seen.has(r.iata) && seen.add(r.iata)).slice(0, CALLS_AT_ONCE);
-  }, [results]);
+    return loaded.filter((r) => r.canCall && !seen.has(r.iata) && seen.add(r.iata)).slice(0, CALLS_AT_ONCE);
+  }, [loaded]);
   const pending = tripCalls.filter((c) => c.status === "waiting" || c.status === "calling");
   const finished = tripCalls.filter((c) => c.status === "done" || c.status === "failed");
   // A phone fare that beats the web price moves its flight to its new place in the list.
@@ -154,7 +183,7 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
   }, [allCalls, trip]);
 
   const showTrip = (f: CallView["flight"], s: TravelerStatus) => {
-    setFromText(label(f.from)); setToText(label(f.to)); setLeave(f.depart); setBack(f.return); setStatus(s);
+    setFromText(label(f.from)); setToText(label(f.to)); setLeave(f.depart); setBack(f.return); setWay(f.return ? "round" : "one"); setStatus(s);
     search.mutate({ from: f.from, to: f.to, depart: f.depart, return: f.return, status: s });
   };
 
@@ -171,7 +200,7 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
   const searched = trip && !search.isPending;
 
   return (
-    <section ref={setBox} data-wide={wide} className="group/travel mx-auto max-w-[1120px] pb-16 pt-1" data-testid="travel">
+    <section ref={setBox} data-wide={wide} className="group/travel mx-auto max-w-[1440px] pb-16 pt-1" data-testid="travel">
 
       {/* Andrew's target v2: the title on a photographic sky, then the trip on a white card that floats over its foot. */}
       <div className="relative">
@@ -218,17 +247,22 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
           </div>
           {tab === "hotels" ? <HotelFields h={hotels} status={status} /> : (
           <form onSubmit={(e) => { e.preventDefault(); go(); }} data-testid="travel-trip">
+          <div className="mt-3.5 inline-flex rounded-lg border border-[#d5dce8] p-0.5 dark:border-white/15" role="radiogroup" aria-label="Trip">
+            {([["round", "Round trip"], ["one", "One way"]] as const).map(([k, t]) => (
+              <button key={k} type="button" role="radio" aria-checked={way === k} onClick={() => setWay(k)} className={`rounded-md px-3.5 py-1.5 text-[13.5px] font-bold transition-colors ${way === k ? "bg-[#0b2f63] text-white" : "text-[#33425a] hover:bg-muted dark:text-white/70"}`} data-testid={`travel-way-${k}`}>{t}</button>
+            ))}
+          </div>
           {/* One row on a wide screen; From–To over the dates on a narrower one; stacked on a phone. */}
-          <div className="mt-3.5 flex flex-col gap-2.5 group-data-[wide=true]/travel:flex-row group-data-[wide=true]/travel:items-stretch">
+          <div className="mt-2.5 flex flex-col gap-2.5 group-data-[wide=true]/travel:flex-row group-data-[wide=true]/travel:items-stretch">
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-stretch group-data-[wide=true]/travel:min-w-0 group-data-[wide=true]/travel:flex-1">
               <Field label="From" icon={MapPin} className="sm:min-w-0 sm:flex-[1.08]"><PlaceInput mode="flight" aria="From" value={fromText} onText={setFromText} onPick={(p) => { const t = placeText(p); setFromText(t); setFromPick({ text: t, code: placeCodes(p).join(",") }); }} onLeave={() => fromPick?.text !== fromText && from && airportName(from) !== from && setFromText(label(from))} placeholder="City or airport" className="w-full min-w-0 bg-transparent text-[17px] font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground sm:text-[18px]" testid="travel-from" /></Field>
               <button type="button" aria-label="Swap From and To" onClick={() => { setFromText(toText); setToText(fromText); setFromPick(toPick); setToPick(fromPick); }} className="hidden h-[34px] w-[34px] shrink-0 items-center justify-center self-center rounded-full border border-[#d5dce8] bg-white text-[#0b1b33] shadow-[0_1px_2px_rgba(11,27,51,0.08)] hover:bg-muted sm:flex dark:border-white/15 dark:bg-card dark:text-white"><ArrowLeftRight className="h-4 w-4" strokeWidth={2.4} /></button>
               <Field label="To" icon={MapPin} className="sm:min-w-0 sm:flex-1"><PlaceInput mode="flight" aria="To" value={toText} onText={setToText} onPick={(p) => { const t = placeText(p); setToText(t); setToPick({ text: t, code: placeCodes(p).join(",") }); }} onLeave={() => toPick?.text !== toText && to && airportName(to) !== to && setToText(label(to))} placeholder="City or airport" className="w-full min-w-0 bg-transparent text-[17px] font-bold outline-none placeholder:font-normal placeholder:text-muted-foreground sm:text-[18px]" testid="travel-to" /></Field>
             </div>
-            <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-stretch">
+            <div className={`grid gap-2.5 sm:flex sm:items-stretch ${way === "one" ? "grid-cols-1" : "grid-cols-2"}`}>
               <DateField label="Depart" aria="Leave" value={leave} min={todayEt()} onChange={(v) => { setLeave(v); if (back && v > back) setBack(""); }} testid="travel-leave" />
-              <DateField label="Return" aria="Back" hint="Optional" value={back} min={leave || todayEt()} onChange={setBack} onClear={() => setBack("")} testid="travel-back" />
-              <button type="submit" disabled={!ready || search.isPending} className="col-span-2 flex items-center justify-center gap-2.5 whitespace-nowrap rounded-xl px-6 py-3.5 text-[18px] font-bold text-[#0b1b33] shadow-[0_8px_18px_-8px_rgba(240,167,31,0.95)] transition-colors hover:brightness-95 disabled:opacity-60 sm:flex-1 sm:py-0 sm:text-[19px] group-data-[wide=true]/travel:w-[178px] group-data-[wide=true]/travel:flex-none" style={{ background: GOLD }} data-testid="travel-find">
+              {way === "round" && <DateField label="Return" aria="Back" value={back} min={leave || todayEt()} onChange={setBack} testid="travel-back" />}
+              <button type="submit" disabled={!ready || search.isPending} className={`${way === "round" ? "col-span-2" : ""} flex items-center justify-center gap-2.5 whitespace-nowrap rounded-xl px-6 py-3.5 text-[18px] font-bold text-[#0b1b33] shadow-[0_8px_18px_-8px_rgba(240,167,31,0.95)] transition-colors hover:brightness-95 disabled:opacity-60 sm:flex-1 sm:py-0 sm:text-[19px] group-data-[wide=true]/travel:w-[178px] group-data-[wide=true]/travel:flex-none`} style={{ background: GOLD }} data-testid="travel-find">
                 {search.isPending ? <><Loader2 className="h-5 w-5 animate-spin" /> Finding flights</> : <><Search className="h-[22px] w-[22px]" strokeWidth={2.6} /> Find Flights</>}
               </button>
             </div>
@@ -248,15 +282,15 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
         </div>
       )}
 
-      {searched && results.length > 0 && <Benefits results={results} perks={data?.perks ?? []} status={trip.status} />}
+      {searched && loaded.length > 0 && <Benefits results={loaded} perks={data?.perks ?? []} status={trip.status} />}
 
       {/* What came back from the calls, or the offer to make them. */}
-      {searched && results.length > 0 && (pending.length > 0 || finished.length > 0 || (trip.status === "active" && toCall.length > 0)) && (
+      {searched && loaded.length > 0 && (pending.length > 0 || finished.length > 0 || (trip.status === "active" && toCall.length > 0)) && (
         <div className="mt-4">
           {pending.length > 0 ? (
             <Waiting calls={pending} live={callsLive} />
           ) : finished.length > 0 ? (
-            <CallReport calls={finished} trip={trip} results={results} />
+            <CallReport calls={finished} trip={trip} results={loaded} />
           ) : (
             <CallOffer airlines={toCall.map((r) => airlineName(r.iata, r.airline))} live={callsLive} pending={askCalls.isPending} error={askCalls.error ? (askCalls.error as Error).message : ""} onCall={() => askCalls.mutate(toCall.map((r) => ({ searchId: data!.searchId, i: r.i })))} />
           )}
@@ -265,20 +299,30 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
 
       {searched && (
         <div className="mt-5 rounded-[20px] border border-[#dfe4ec] bg-card shadow-[0_1px_3px_rgba(16,24,40,0.05)] dark:border-white/10" data-testid="travel-results">
-          <div className="flex flex-col gap-2 px-4 pb-3.5 pt-4 sm:px-6 sm:pt-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-col gap-3 px-4 pb-3.5 pt-4 sm:px-6 sm:pt-5">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-0.5">
               <h2 className="text-[20px] font-bold text-[#0b1b33] sm:text-[21px] dark:text-white" style={HEAD}>Flight Results</h2>
-              <p className="text-[13.5px] text-[#4a5568] dark:text-white/60">{results.length ? [`${results.length} ${results.length === 1 ? "flight" : "flights"}`, sort === "deal" ? "best deal first" : "cheapest first", trip.return ? "round trip" : "one way", "1 traveler"].join(" • ") : "No flights found."}</p>
+              <p className="text-[13.5px] text-[#4a5568] dark:text-white/60">{loaded.length ? [filtered ? `${results.length} of ${loaded.length} flights` : `${loaded.length} ${loaded.length === 1 ? "flight" : "flights"}`, sort === "deal" ? "best deal first" : "cheapest first", trip.return ? "round trip" : "one way", "1 traveler"].join(" • ") : "No flights found."}</p>
             </div>
-            {results.length > 0 && (
-              <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-                <span className="text-[14px] text-[#4a5568] dark:text-white/60">Sort by:</span>
-                <Select label="Sort" value={sort} onChange={(v) => setSort(v as "deal" | "price")} testid="travel-sort" options={[["deal", "Best deal for you"], ["price", "Lowest price"]]} />
-                <Select label="Checked bags" value={String(bags)} onChange={(v) => setBags(Number(v))} testid="travel-bags" options={[["0", "No checked bags"], ["1", "1 checked bag"], ["2", "2 checked bags"]]} />
+            {loaded.length > 0 && (
+              // Stops and Airlines filter the flights already loaded; on a phone they sit behind one Filters button.
+              <div className="flex flex-wrap items-center gap-2.5 sm:justify-between" data-testid="travel-filter-bar">
+                <button type="button" onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen} className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-[14.5px] font-semibold sm:hidden ${filtered ? "border-[#0b2f63] bg-[#0b2f63] text-white" : "border-[#d5dce8] bg-card text-[#0b1b33] dark:border-white/15 dark:text-white"}`} data-testid="travel-filters"><SlidersHorizontal className="h-4 w-4" /> Filters{filtered ? ` (${(stops !== "any" ? 1 : 0) + (airlines.length ? 1 : 0)})` : ""}</button>
+                <div className={`${filtersOpen ? "flex" : "hidden"} w-full flex-col gap-2.5 sm:flex sm:w-auto sm:flex-row sm:items-center`}>
+                  <StopsPicker value={stops} onChange={setStops} />
+                  <AirlinePicker carriers={carriers} value={airlines} onChange={setAirlines} />
+                </div>
+                <div className="grid w-full grid-cols-2 items-center gap-2 sm:flex sm:w-auto sm:gap-2.5">
+                  <span className="hidden text-[14px] text-[#4a5568] sm:inline dark:text-white/60">Sort by:</span>
+                  <Select label="Sort" value={sort} onChange={(v) => setSort(v as "deal" | "price")} testid="travel-sort" options={[["deal", "Best deal for you"], ["price", "Lowest price"]]} />
+                  <Select label="Checked bags" value={String(bags)} onChange={(v) => setBags(Number(v))} testid="travel-bags" options={[["0", "No checked bags"], ["1", "1 checked bag"], ["2", "2 checked bags"]]} />
+                </div>
               </div>
             )}
           </div>
-          {results.length === 0 ? (
+          {results.length === 0 && filtered ? (
+            <p className="border-t border-border px-4 py-8 text-center text-sm text-muted-foreground" data-testid="travel-no-match">No flights match. <button type="button" onClick={clearFilters} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-white">Show all</button></p>
+          ) : results.length === 0 ? (
             <p className="border-t border-border px-4 py-8 text-center text-sm text-muted-foreground text-balance">No flights came back for those days. Try a day either side, or a nearby&nbsp;airport.</p>
           ) : (
             <div className="pb-2">
@@ -298,6 +342,8 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
           )}
         </div>
       )}
+
+      {!trip && !search.isPending && (allPerks.data?.perks.length ?? 0) > 0 && <Benefits results={[]} perks={allPerks.data!.perks} status={status} overview />}
 
       {!trip && !search.isPending && (
         <div className="mt-4 grid gap-3 sm:grid-cols-3" data-testid="travel-how">
@@ -343,6 +389,62 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
   );
 }
 
+/** Stops: Any | Nonstop | 1 stop or fewer (the most stops on either leg). Solid when picked. */
+function StopsPicker({ value, onChange }: { value: "any" | "0" | "1"; onChange: (v: "any" | "0" | "1") => void }) {
+  return (
+    <div className="flex rounded-lg border border-[#d5dce8] p-0.5 dark:border-white/15" role="radiogroup" aria-label="Stops" data-testid="travel-stops">
+      {([["any", "Any"], ["0", "Nonstop"], ["1", "1 stop or fewer"]] as const).map(([k, t]) => (
+        <button key={k} type="button" role="radio" aria-checked={value === k} onClick={() => onChange(k)} className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-[13.5px] font-semibold transition-colors ${value === k ? "bg-[#0b2f63] text-white" : "text-[#33425a] hover:bg-muted dark:text-white/70"}`} data-testid={`travel-stops-${k}`}>{t}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Airlines: real checkboxes, each airline's mark and its count, only the airlines in these results. None ticked = all. */
+function AirlinePicker({ carriers, value, onChange }: { carriers: { iata: string; name: string; n: number }[]; value: string[]; onChange: (v: string[]) => void }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", off);
+    document.addEventListener("keydown", esc);
+    return () => { document.removeEventListener("mousedown", off); document.removeEventListener("keydown", esc); };
+  }, [open]);
+  const total = carriers.reduce((n, c) => n + c.n, 0);
+  const shown = !value.length ? "All airlines" : value.length === 1 ? carriers.find((c) => c.iata === value[0])?.name ?? "1 airline" : `${value.length} airlines`;
+  const row = "flex cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 text-[14px] hover:bg-muted";
+  const tick = "h-[18px] w-[18px] shrink-0 cursor-pointer accent-[#0b2f63]";
+  return (
+    <div ref={box} className="relative">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className={`flex w-full items-center gap-2 rounded-lg border py-2 pl-3.5 pr-3 text-[14.5px] font-medium sm:w-auto ${value.length ? "border-[#0b2f63] bg-[#0b2f63] text-white" : "border-[#d5dce8] bg-card dark:border-white/15"}`} data-testid="travel-airlines">
+        <Plane className="h-4 w-4 shrink-0" /> <span className="flex-1 truncate text-left sm:max-w-[180px]">{shown}</span> <ChevronDown className="h-4 w-4 shrink-0" />
+      </button>
+      {open && (
+        <div className="absolute left-0 z-30 mt-1.5 w-full min-w-[270px] rounded-xl border border-border bg-card p-1.5 shadow-[0_16px_40px_-12px_rgba(11,27,51,0.35)]" role="group" aria-label="Airlines" data-testid="travel-airlines-menu">
+          <label className={row}><input type="checkbox" checked={!value.length} onChange={() => onChange([])} className={tick} /><span className="flex-1 font-semibold">All airlines</span><span className="tabular-nums text-muted-foreground">{total}</span></label>
+          <div className="mx-2.5 my-1 border-t border-border" />
+          {carriers.map((c) => {
+            // As on the rows: the airline's symbol beside its name, else its wordmark (it says the name), else initials.
+            const mark = airlineMark(c.iata);
+            const word = airlineLogo(c.iata);
+            return (
+              <label key={c.iata} className={row} data-testid={`travel-airline-${c.iata}`}>
+                <input type="checkbox" checked={value.includes(c.iata)} onChange={(e) => onChange(e.target.checked ? [...value, c.iata] : value.filter((x) => x !== c.iata))} className={tick} />
+                {mark ? <><span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#e3e8f0]"><BrandLogo src={mark} name={c.iata} color={airlineColor(c.iata)} className="h-full w-full" /></span><span className="min-w-0 flex-1 truncate">{c.name}</span></>
+                  : word ? <span className="flex h-7 min-w-0 flex-1 items-center"><BrandLogo src={word} name={c.name} color={airlineColor(c.iata)} className="h-[18px] w-auto max-w-[120px]" textClass="text-[14px] font-bold" /></span>
+                  : <><span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white" style={{ background: airlineColor(c.iata) }}>{c.iata}</span><span className="min-w-0 flex-1 truncate">{c.name}</span></>}
+                <span className="tabular-nums text-muted-foreground">{c.n}</span>
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** A round badge in the airline's colour with its two-letter code (no logo). */
 export function Tile({ code }: { code: string }) {
   return <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[13px] font-bold text-white shadow-sm" style={{ background: airlineColor(code) }}>{code}</span>;
@@ -353,16 +455,20 @@ export function Tile({ code }: { code: string }) {
  * (plus up to two standouts the server sends, Breeze and Avelo, for veterans). Each card: the name in the airline's
  * colour, a gold rule, the benefit, how to claim it and where we checked.
  */
-function Benefits({ results, perks, status }: { results: Result[]; perks: Perk[]; status: TravelerStatus }) {
+function Benefits({ results, perks, status, overview = false }: { results: Result[]; perks: Perk[]; status: TravelerStatus; /** Before any search: every airline with a benefit for this status (Andrew, 29 Nov: "look a little bit more live"). */ overview?: boolean }) {
   // On a phone, three cards then "Show all", so the flights aren't six cards down.
   const [more, setMore] = useState(false);
   const seen = new Map<string, Perk>();
   for (const r of results) if (r.perk && !seen.has(r.iata)) seen.set(r.iata, r.perk);
+  if (overview) for (const p of perks) if (p.flying && !seen.has(p.iata)) seen.set(p.iata, p);
   const has = (p: Perk) => { const t = perkTags(p, status); return !!t && (t.phone || !!t.fare || !!t.bags); };
   const here = Array.from(seen.values()).filter(has);
-  const away = status === "veteran" ? perks.filter((p) => !seen.has(p.iata) && has(p)).slice(0, 2) : [];
-  const nothing = Array.from(seen.values()).filter((p) => p.flying && !has(p)).map((p) => airlineName(p.iata, p.airline));
-  if (!here.length && !away.length && !nothing.length) return null;
+  const away = status === "veteran" && !overview ? perks.filter((p) => !seen.has(p.iata) && has(p)).slice(0, 2) : [];
+  // Only what someone gets (Andrew, 29 Nov): in the veteran view, the airlines here whose perk is active duty only.
+  const adOnly = status === "veteran" ? Array.from(seen.values()).filter((p) => p.flying && !has(p)).map((p) => ({ name: airlineName(p.iata, p.airline), t: activeOnly(p.iata) })).filter((x) => x.t) : [];
+  const adBags = adOnly.filter((x) => /free bag/i.test(x.t)).map((x) => x.name);
+  const adOther = adOnly.filter((x) => !/free bag/i.test(x.t)).map((x) => x.name);
+  if (!here.length && !away.length && !adOnly.length) return null;
   const cards = [...here.map((p) => ({ p, off: false })), ...away.map((p) => ({ p, off: true }))];
   const newest = cards.map((c) => c.p.lastVerified ?? "").sort().pop();
   return (
@@ -378,7 +484,7 @@ function Benefits({ results, perks, status }: { results: Result[]; perks: Perk[]
             const site = airlineSite(p.iata);
             const name = airlineName(p.iata, p.airline);
             return (
-              <div key={p.iata} className={`${k >= 3 && !more ? "hidden md:flex" : "flex"} min-h-[76px] items-center gap-4 rounded-2xl border border-[#dfe4ec] bg-card px-4 py-3 shadow-[0_1px_3px_rgba(16,24,40,0.05)] dark:border-white/10`} data-testid={`benefit-${p.iata}`}>
+              <div key={p.iata} className={`${k >= (overview ? 6 : 3) && !more ? "hidden" : k >= 3 && !more ? "hidden md:flex" : "flex"} min-h-[76px] items-center gap-4 rounded-2xl border border-[#dfe4ec] bg-card px-4 py-3 shadow-[0_1px_3px_rgba(16,24,40,0.05)] dark:border-white/10`} data-testid={`benefit-${p.iata}`}>
                 <span className="flex w-[118px] shrink-0 items-center justify-center"><BrandLogo src={airlineLogo(p.iata)} name={name} color={airlineColor(p.iata)} className="h-[34px] max-w-[118px]" /></span>
                 <span className="h-12 w-[2px] shrink-0 self-center rounded-full" style={{ background: GOLD }} />
                 <div className="min-w-0 flex-1">
@@ -392,8 +498,8 @@ function Benefits({ results, perks, status }: { results: Result[]; perks: Perk[]
           })}
         </div>
       )}
-      {cards.length > 3 && !more && <button type="button" onClick={() => setMore(true)} className="mt-2 w-full rounded-xl border border-border bg-card py-2 text-[13px] font-semibold text-[#053877] md:hidden dark:text-white">Show all {cards.length} airlines</button>}
-      {nothing.length > 0 && <p className="mt-2 text-[12px] text-muted-foreground">No {status === "veteran" ? "veteran" : "military"} benefit on {list(nothing)}.</p>}
+      {cards.length > 3 && !more && <button type="button" onClick={() => setMore(true)} className={`mt-2 w-full rounded-xl border border-border bg-card py-2 text-[13px] font-semibold text-[#053877] dark:text-white ${overview && cards.length > 6 ? "" : "md:hidden"}`} data-testid="travel-benefits-more">Show all {cards.length} airlines</button>}
+      {adOnly.length > 0 && <p className="mt-2 text-[12px] text-muted-foreground" data-testid="travel-active-only">Active duty only: {[adBags.length ? `free bags on ${list(adBags)}` : "", adOther.length ? `military perks on ${list(adOther)}` : ""].filter(Boolean).join("; ")}.</p>}
     </div>
   );
 }
@@ -436,12 +542,15 @@ function FlightRow({ r, best, badge, searchedFrom, searchedTo, status, phoneFare
   const quoted = c?.status === "done" && c.report?.available === "yes" ? c.report.militaryFare : null;
   const fareTag = c?.status === "done"
     ? quoted != null ? <Tag tone={phoneFare != null ? "green" : "grey"}>Military fare {money(quoted)} by phone</Tag>
-      : <Tag tone="grey">{c.report?.available === "no" ? "No military fare here" : "Airline couldn't say"}</Tag>
+      : <Tag tone="grey">{c.report?.available === "no" ? "We asked: the web fare is best" : "Airline couldn't say"}</Tag>
     : c?.status === "failed" ? <Tag tone="grey">We couldn't get an answer</Tag>
     : c ? <Tag tone="amber">We're asking for the military fare</Tag>
     : t?.phone ? <Tag tone="amber">Call for military price</Tag>
     : t?.fare ? <Tag tone="green">{t.fare}</Tag>
-    : <Tag tone="grey">No {status === "veteran" ? "veteran" : "military"} fare discount</Tag>;
+    : null;
+  // Only what they get, never a "No …" (Andrew, 29 Nov: "Just put either 'active duty available' and 'free bags'"). A
+  // veteran on an airline whose perk is active duty only sees what active duty gets, as information.
+  const ad = status === "veteran" && !t?.fare && !t?.phone && !t?.bags && !c ? activeOnly(r.iata) : "";
   const freeBags = !!tp?.lines.some((l) => l.free);
   const sub = phoneFare != null ? "military fare, by phone" : !tp ? "" : tp.total == null ? "+ bags (fee not listed)" : tp.total !== fare && bags > 0 ? `with ${bags} ${bags === 1 ? "bag" : "bags"}` : freeBags && t?.member ? "bags free with WeSalute+" : freeBags ? "bags included" : "";
   const button = "inline-flex w-full min-w-0 flex-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-[13.5px] font-bold sm:w-[226px] sm:shrink-0";
@@ -465,7 +574,7 @@ function FlightRow({ r, best, badge, searchedFrom, searchedTo, status, phoneFare
         </div>
         {/* Two tags, never one mixed line: the fare, then the bags. Then the full story behind one link. */}
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 md:col-span-2 md:col-start-2 md:row-start-2 group-data-[wide=true]/travel:col-span-1 group-data-[wide=true]/travel:col-start-3 group-data-[wide=true]/travel:row-start-1">
-          {t ? <>{fareTag}<Tag tone={t.bags ? "green" : "grey"}>{t.bags ?? "No free bags"}</Tag></> : <Tag tone="grey">{r.perk && !r.perk.flying ? "Not flying" : `${name}'s military rules aren't in our list yet`}</Tag>}
+          {r.perk && !r.perk.flying ? <Tag tone="grey">Not flying</Tag> : <>{fareTag}{t?.bags && <Tag tone="green">{t.bags}</Tag>}{ad && <Tag tone="info">{ad}</Tag>}</>}
           <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(); }} aria-expanded={open} className="inline-flex items-center gap-2 whitespace-nowrap text-[14px] font-medium text-[#0b1b33] hover:text-[#053877] dark:text-white/85" data-testid={`baggage-${r.iata}`}>
             <Luggage className="h-5 w-5" strokeWidth={1.8} /> Baggage &amp; eligibility <Info className="h-[18px] w-[18px]" strokeWidth={1.8} />
           </button>

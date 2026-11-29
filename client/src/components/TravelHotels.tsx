@@ -50,6 +50,8 @@ const RATING_RANK: Record<string, number> = { excellent: 0, great: 1, good: 2, f
 const shortDay = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "");
 const stayKey = (s: { location: string; checkIn: string; checkOut: string }) => `${s.location.toLowerCase()}|${s.checkIn}|${s.checkOut}`;
 
+/** A row's rate tag: only a rate they can get (Andrew, 29 Nov: no "No …" tags in a row), else null. */
+const rowTag = (p: MilitaryHotelPerk | null, status: TravelerStatus) => (!p || p.tag === "none" ? null : rateTag(p, status));
 /** The rate tag in the row's words, from the brand's perk for this status. */
 function rateTag(p: MilitaryHotelPerk | null, status: TravelerStatus): { tone: "amber" | "green" | "grey"; text: string } {
   if (!p) return { tone: "grey", text: "No military rate on file" };
@@ -385,15 +387,15 @@ function HotelRow({ x, best, nights, status, searchId, open, onMore, onAsk, aski
   const { r, call: c } = x;
   const p = r.perk;
   const [mark, color] = p ? markOf(p) : ["", ""];
-  const t = rateTag(p, status);
+  const t = rowTag(p, status);
   const quoted = c?.status === "done" && c.report?.available === "yes" ? c.report.militaryPerNight : null;
   const won = quoted != null && r.pricePerNight != null && quoted < r.pricePerNight;
   // What we heard on a call comes first; else the brand's rate for this status. Never a guessed price.
   const tag = c?.status === "done"
-    ? quoted != null ? <Tag tone={won ? "green" : "grey"}>Military rate {money(quoted)}/night by phone</Tag> : <Tag tone="grey">{c.report?.available === "no" ? "No military rate for these dates" : "The hotel couldn't say"}</Tag>
+    ? quoted != null ? <Tag tone={won ? "green" : "grey"}>Military rate {money(quoted)}/night by phone</Tag> : <Tag tone="grey">{c.report?.available === "no" ? "We asked: the web rate is best" : "The hotel couldn't say"}</Tag>
     : c?.status === "failed" ? <Tag tone="grey">We couldn't get an answer</Tag>
     : c ? <Tag tone="amber">We're asking for the military rate</Tag>
-    : <Tag tone={t.tone}>{t.text}</Tag>;
+    : t ? <Tag tone={t.tone}>{t.text}</Tag> : null;
   const site = hostOf(r.url);
   const bookLabel = mark && r.urlKind === "property_website" && !OTA.test(site) ? mark : site || "the hotel's site";
   const others = r.offers.length > 1 ? r.offers.length - 1 : 0;
