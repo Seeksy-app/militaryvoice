@@ -220,7 +220,7 @@ export async function createSession(who: string, productionId: number, role: Liv
   const f = { ...sessionFields(b, true), ...formatFields(b) };
   const [s] = await db.insert(liveSessions).values({ kind: "other", ...f, productionId, stageId: st.id, title: f.title!, startsAt: f.startsAt!, endsAt: f.endsAt!, createdBy: who, createdAt: now(), updatedAt: now() }).returning();
   if (b.people !== undefined) await setPeople(productionId, s.id, b.people);
-  await ensureParts(s, sessionMinutes(s.startsAt, s.endsAt)); // v2: a segment's five parts, or a transition's/break's one
+  await ensureParts(s, sessionMinutes(s.startsAt, s.endsAt), b.withPart === true); // v2: a segment's five parts, a transition's one, a break's when asked
   await bumpStages([st.id]);
   await audit(productionId, who, "session.created", "session", s.id, null, { ...s, people: b.people ?? [] });
   return oneSession(productionId, s.id, role);

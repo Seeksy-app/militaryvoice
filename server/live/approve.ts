@@ -121,7 +121,7 @@ export async function snapshot(stageId: number): Promise<FrozenRunOfShow> {
   };
 }
 
-async function freezeRunOfShow(productionId: number, stageId: number, version: number, by: string): Promise<void> {
+export async function freezeRunOfShow(productionId: number, stageId: number, version: number, by: string): Promise<void> {
   const [had] = await db.select({ id: versions.id }).from(versions).where(and(eq(versions.subjectType, "run_of_show"), eq(versions.subjectId, stageId), eq(versions.version, version))).limit(1);
   if (had) return;
   const data = await snapshot(stageId);

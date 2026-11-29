@@ -4,8 +4,8 @@
 // production" can be proved both ways. Idempotent: run it again and nothing doubles.
 // No email goes out; the two logins become active the first time they sign in and open LIVE.
 import { and, eq } from "drizzle-orm";
-import { db, schemaIsReady } from "../storage.js";
-import { approvals, liveSessions, liveSpeakers, liveTemplates, organizations, productionMembers, productions, stages } from "../../shared/schema.js";
+import { db, schemaIsReady, storage } from "../storage.js";
+import { approvals, events, liveSessions, liveSpeakers, liveTemplates, organizations, productionMembers, productions, stages } from "../../shared/schema.js";
 import { LIVE_TEST_CLIENT, LIVE_TEST_CREW, LIVE_TEST_REVIEWER, TEMPLATE_KINDS, type SessionKind } from "../../shared/live.js";
 import { createSession, createSpeaker } from "./programme.js";
 import { audit, now } from "./access.js";
@@ -134,4 +134,58 @@ export async function seedLiveFixtures(by: string): Promise<{
   if (!has) await requestApproval(p, { subjectType: "run_of_show", subjectId: 0, summary: "Run of show v1 (test)", requestedBy: by, approverRole: "client_admin" });
   const programme = await seedProgramme(p, by);
   return { production: p, other, clientOrg, vendorOrg, before, after: await membersOf([p, other]), programme };
+}
+
+/* ── Run of show v2 (Packet A step 10, 29 Nov): sample parts on test production A only. Role labels and placeholders. ── */
+const V2_DAY = SAMPLE_DAY; // the same test day, after the v1 sessions (they end 16:00 UTC)
+const V2_EVENT_SLUG = "live-test-production-a";
+
+/** Test production A's v2 sample: a day from 17:00 to 19:00 UTC laid out in 30-minute segments with 5-minute transitions,
+ *  Segment 2 a fireside for 3, a break after the day's segments, and a studio on a hidden test event so the console has
+ *  something to show. Idempotent. When approve is set, the run of show is frozen and the console written the way an
+ *  approval does, recorded as our script's test approval (never as a person's). Production A only. */
+export async function seedV2(by: string, approve: boolean) {
+  await schemaIsReady();
+  const [pa] = (await db.select().from(productions).where(eq(productions.name, FIXTURE_PRODUCTION))).filter(isFixture);
+  if (!pa) throw new Error("Run the phase 1 fixtures first: there's no test production A.");
+  const [st] = await db.select().from(stages).where(and(eq(stages.productionId, pa.id), eq(stages.name, SAMPLE_STAGE))).limit(1);
+  if (!st) throw new Error("Test production A has no Main stage yet: run the fixtures first.");
+  const ros2 = await import("./ros2.js");
+  const programme = await import("./programme.js");
+  await ros2.putDay(by, pa.id, st.id, V2_DAY, { startsAt: `${V2_DAY}T17:00:00.000Z`, endsAt: `${V2_DAY}T19:00:00.000Z`, segmentMinutes: 30, transitionMinutes: 5 });
+  const laid = await ros2.layoutDay(by, pa.id, "mv_admin", st.id, V2_DAY);
+  const FIRESIDE = "Segment 2: Fireside chat";
+  const seg2 = laid.runOfShow.sessions.some((s) => s.title === FIRESIDE) ? undefined : laid.runOfShow.sessions.find((s) => s.title === "Segment 2" && s.filledIn === false);
+  if (seg2) {
+    const sp = await db.select({ id: liveSpeakers.id, name: liveSpeakers.name }).from(liveSpeakers).where(eq(liveSpeakers.productionId, pa.id));
+    const pick = ["Speaker 2", "Speaker 3"].map((n) => sp.find((x) => x.name === n)?.id).filter((x): x is number => !!x);
+    await programme.updateSession(by, pa.id, "mv_admin", seg2.id, { title: FIRESIDE, format: "fireside", seats: 3, people: pick.map((speakerId) => ({ speakerId })) });
+  }
+  const BREAK = "Break (v2 sample)";
+  const [hadBreak] = await db.select({ id: liveSessions.id }).from(liveSessions).where(and(eq(liveSessions.productionId, pa.id), eq(liveSessions.stageId, st.id), eq(liveSessions.title, BREAK))).limit(1);
+  if (!hadBreak) await programme.createSession(by, pa.id, "mv_admin", { stageId: st.id, title: BREAK, kind: "break", withPart: true, startsAt: `${V2_DAY}T19:00:00.000Z`, endsAt: `${V2_DAY}T19:10:00.000Z`, status: "confirmed" });
+  // A studio for the stage, on a hidden test event (visible false: no listing, no link).
+  let studioId = st.studioId;
+  if (!studioId) {
+    let [ev] = await db.select().from(events).where(eq(events.slug, V2_EVENT_SLUG)).limit(1);
+    if (!ev) {
+      [ev] = await db.insert(events).values({ slug: V2_EVENT_SLUG, name: "LIVE test production A", visible: false, isFeatured: false, closed: true, startAtUtc: `${V2_DAY}T14:00:00.000Z`, durationHours: 8, createdAt: now() } as typeof events.$inferInsert).returning();
+      await audit(pa.id, by, "fixture.event_created", "event", ev.id, null, { eventId: ev.id, visible: false });
+    }
+    const s = await storage.createStudio(ev.id, `${SAMPLE_STAGE} (test)`);
+    studioId = s.id;
+    const [after] = await db.update(stages).set({ studioId }).where(eq(stages.id, st.id)).returning();
+    await audit(pa.id, by, "stage.updated", "stage", st.id, st, after);
+  }
+  let console_: { rows: number; studioId: number | null } | null = null;
+  if (approve) {
+    const { freezeRunOfShow, refreshConsole } = await import("./approve.js");
+    const [cur] = await db.select({ v: stages.rosVersion }).from(stages).where(eq(stages.id, st.id)).limit(1);
+    await freezeRunOfShow(pa.id, st.id, cur.v, by);
+    await audit(pa.id, by, "fixture.test_approval", "run_of_show", st.id, null, { version: cur.v, note: "Test approval by our script on test production A (not a person's)." });
+    console_ = await refreshConsole(pa.id, st.id, by);
+  }
+  const ros = await programme.runOfShow(pa.id, st.id, "mv_admin");
+  return { production: pa.id, stage: st.id, studioId, day: laid.day, version: ros.version, approvedVersion: ros.approvedVersion, state: ros.state, console: console_,
+    sessions: ros.sessions.map((s) => ({ id: s.id, title: s.title, kind: s.kind, format: s.format ?? null, seats: s.seats ?? 0, parts: (s.parts ?? []).map((x) => `${x.kind}${x.on ? "" : " (off)"}`) })) };
 }

@@ -332,6 +332,13 @@ export function registerLive(app: Express): void {
     if (!L(req).live.admin) throw new Bad(403, "MV admins only.");
     return (await import("./fixtures.js")).seedLiveFixtures(L(req).live.email);
   })()));
+  /** Run of show v2 sample on test production A (step 10). { approve: true } also freezes it and writes the console, as
+   *  our script's test approval. Production A only; no email. */
+  app.post("/api/production/admin/fixtures/v2", scriptOrLive, (req, res) => send(res, (async () => {
+    if (!L(req).live.admin) throw new Bad(403, "MV admins only.");
+    try { return await (await import("./fixtures.js")).seedV2(L(req).live.email, body(req).approve === true); }
+    catch (e) { if (e instanceof Bad || e instanceof ProgrammeError) throw e; throw new Bad(409, (e as Error).message); }
+  })()));
 
   app.get("/api/production/productions", requireLive, (req, res) => send(res, visibleProductions(L(req).live)));
   app.post("/api/production/productions", requireLive, (req, res) => send(res, createProduction(L(req).live, body(req)), 201));

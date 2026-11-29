@@ -9,7 +9,7 @@ import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../storage.js";
 import { liveSessionParts, liveSessionPeople, liveSessions, liveSponsors, liveStageDays, liveScripts, type LiveSessionPartRow, type LiveSessionRow, type LiveStageDayRow } from "../../shared/schema.js";
 import {
-  BETWEEN_PART_KINDS, PART_LAYOUTS, SEGMENT_PART_KINDS, SESSION_FORMATS, seatsFor,
+  PART_LAYOUTS, SEGMENT_PART_KINDS, SESSION_FORMATS, seatsFor,
   type DayTally, type FileCheck, type LayoutResult, type LiveRole, type OnStage, type PartKind, type PartLayout, type SessionFormat, type SessionPart, type StageDay,
 } from "../../shared/live.js";
 import { audit, now, requireProductionRole, type LiveReq } from "./access.js";
@@ -24,7 +24,6 @@ const MIN = 60_000;
 
 /** Default seconds for a new segment's parts: 30 s sponsor ads, 60 s intro, 30 s outro; speakers get the rest. */
 const PART_DEFAULT: Record<PartKind, number> = { sponsor_open: 30, intro: 60, speakers: 0, outro: 30, sponsor_close: 30, transition: 0, break: 0 };
-const isBetween = (k: string) => (BETWEEN_PART_KINDS as readonly string[]).includes(k);
 
 /** L5: who's on stage during a part. */
 function onStage(kind: string, layout: string, hasFile: boolean): OnStage {
@@ -61,8 +60,9 @@ export function v2Fields(s: LiveSessionRow, parts: LiveSessionPartRow[], namedPe
   return { format, seats, openSeats: Math.max(0, seats - namedPeople), parts: parts.map(partView), filledIn: !s.laidOut };
 }
 
-/** Make a session's parts if it has none: a segment's five (all on), or a transition's/break's one. */
-export async function ensureParts(s: LiveSessionRow, minutes: number): Promise<number> {
+/** Make a session's parts if it has none: a segment's five (all on), a transition's one, or a break's one when asked
+ *  (withBreakPart: "Add break" in v2; a v1 break stays a plain row). */
+export async function ensureParts(s: LiveSessionRow, minutes: number, withBreakPart = false): Promise<number> {
   const [had] = await db.select({ id: liveSessionParts.id }).from(liveSessionParts).where(eq(liveSessionParts.sessionId, s.id)).limit(1);
   if (had) return 0;
   const t = now();
@@ -75,7 +75,7 @@ export async function ensureParts(s: LiveSessionRow, minutes: number): Promise<n
     await db.insert(liveSessionParts).values(rows);
     return rows.length;
   }
-  if (isBetween(s.kind)) {
+  if (s.kind === "transition" || (s.kind === "break" && withBreakPart)) {
     await db.insert(liveSessionParts).values({ productionId: s.productionId, sessionId: s.id, kind: s.kind, sort: 0, on: true, layout: "full", seconds: minutes * 60, source: "mv", createdAt: t, updatedAt: t });
     return 1;
   }
@@ -243,7 +243,10 @@ export async function layoutDay(who: string, productionId: number, role: LiveRol
   let n = 0;
   for (let t = Date.parse(d.startsAt); t + seg <= end;) {
     const hit = clashEnd(t, t + seg);
-    if (hit) { t = hit; } // step past what's already there, then carry on from its end
+    if (hit) { // step past what's already there, then carry on from its end; a filled-in segment keeps its number
+      n += filled.filter((s) => s.format && Date.parse(s.startsAt) < t + seg && Date.parse(s.endsAt) > t).length;
+      t = hit;
+    }
     else { slots.push({ kind: "segment", a: t, z: t + seg, n: ++n }); t += seg; }
     // A transition after each segment (or filled-in session), when another segment still fits after it.
     if (tr) {

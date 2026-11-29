@@ -340,6 +340,8 @@ export type SessionInput = {
    *  (default 2). null turns it back into a v1 session (its parts are kept, switched off, and not sent to the console). */
   format?: SessionFormat | null;
   seats?: number;
+  /** v2, create only: true gives a break its one part (the video on stage). Transitions always get theirs. */
+  withPart?: boolean;
 };
 
 /** "draft" (never sent), "in_review" (with the client), "approved", "changes_requested" (the client asked), or
