@@ -423,10 +423,12 @@ export function registerProgramme(app: Express): void {
   app.patch(`${P}/scripts/:scriptId`, ...requireProductionRole(...WORDS), (req, res) => send(res, updateScript(who(req), pid(req), n(req.params.scriptId), body(req))));
 
   // v2 (A6): a Sponsor Contact sees only its own sponsor.
-  app.get(`${P}/sponsors`, ...requireProductionRole(...MV, "sponsor_contact"), (req, res) => send(res, (async () => {
+  // client_admin reads every sponsor of the production: it picks the sponsor a Sponsor Contact it invites speaks for (A6).
+  app.get(`${P}/sponsors`, ...requireProductionRole(...MV, "client_admin", "sponsor_contact"), (req, res) => send(res, (async () => {
     const own = role(req) === "sponsor_contact" ? (await db.select({ s: productionMembers.sponsorId }).from(productionMembers).where(and(eq(productionMembers.productionId, pid(req)), eq(productionMembers.email, who(req)))).limit(1))[0]?.s || -1 : 0;
     const rows = await db.select().from(liveSponsors).where(and(eq(liveSponsors.productionId, pid(req)), eq(liveSponsors.removed, false))).orderBy(liveSponsors.name);
-    return rows.filter((s) => !own || s.id === own).map(sponsorView);
+    // A Client Admin only picks from these: name and logo, not what we owe the sponsor.
+    return rows.filter((s) => !own || s.id === own).map(sponsorView).map((v) => (role(req) === "client_admin" ? { ...v, obligations: [] } : v));
   })()));
   app.post(`${P}/sponsors`, ...requireProductionRole(...EDIT), (req, res) => send(res, (async () => {
     const f = sponsorFields(body(req), true);

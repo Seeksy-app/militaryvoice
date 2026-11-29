@@ -688,6 +688,7 @@ export type SubmissionInput = { kind: SubmissionKind; payload: Submission["paylo
  *  - Submissions: the host team adds; only MV decides; nobody decides their own.
  *  - client_contributor: reads the run of show like a Client Viewer, adds submissions, never approves anything.
  *  - sponsor_contact: sees only its own sponsor (GET .../sponsors returns that one; its parts' files via submissions).
+ *  - client_admin: GET .../sponsors returns every sponsor of the production with obligations [] (to pick a Sponsor Contact's sponsor).
  *    Every other production route answers 403 for this role unless the route lists it.
  *  - Invites for both roles are stored only (no email) until Andrew switches invites on.
  *  - live:send and live:voice stay off.
