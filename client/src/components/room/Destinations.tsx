@@ -5,6 +5,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { BrandMark, type Brand } from "@/components/BrandMark";
 import { YoutubeKeyForm, useYoutubeKey, youtubeConnectHref } from "@/components/ConnectYoutube";
+import { FacebookKeySteps } from "@/components/FacebookKeySteps";
 
 /**
  * Where the show goes, up front (Andrew, 25 Nov: "Go, build both", mockup MaJfCHRpsF8LhQxZmHUBpm): the
@@ -263,7 +264,8 @@ function KeyStep({ site, onBack, onDone }: { site: KeySite; onBack: () => void; 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(); }} data-testid={`dest-key-${site}`}>
       <Head brand={s.brand} title={site === "other" ? "Add another site" : `Add ${s.name}`} onBack={onBack} />
-      <Steps steps={s.steps} link={s.link} />
+      {/* Facebook: the same five steps and pictures as Integrations and /help/facebook; the rest keep their plain list. */}
+      {site === "facebook" ? <FacebookKeySteps onDone={() => document.querySelector<HTMLInputElement>('[data-testid="dest-key"]')?.focus()} doneLabel="Paste my key" /> : <Steps steps={s.steps} link={s.link} />}
       <div className="mt-5 space-y-3.5">
         {site === "other" && (
           <label className="block text-[13px] font-semibold text-[#344054]">Name it
