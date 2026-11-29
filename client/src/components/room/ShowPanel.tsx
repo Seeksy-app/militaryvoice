@@ -20,7 +20,7 @@ const MY_STUDIO = ["/api/host/my-studio"];
 const SETUPS = "/api/host/my-studio/setups";
 
 /** What the Show card reads from the Studio's own query (MyStudio fills it; this never fetches it itself). */
-type StudioView = { showTitle?: string; showTyped?: boolean; studioName?: string; shows?: { id: number; title: string }[]; showId?: number | null; recording: unknown; live: unknown };
+type StudioView = { name?: string; showTitle?: string; showTyped?: boolean; studioName?: string; shows?: { id: number; title: string }[]; showId?: number | null; recording: unknown; live: unknown };
 
 /**
  * Edit on the Show card (Andrew via PM, 29 Nov: "please add an Edit to Studio Name and Show"): the same card, inline.
@@ -35,12 +35,14 @@ function EditCard({ studioName, showTitle, view, onDone, onShow }: { studioName:
   const hosted = shows.find((x) => x.id === view?.showId);
   // No show of theirs matches (no list, an empty one, or a showId outside it): the name they see is a typed one.
   const typedNow = !hosted || (view?.showTyped ?? hosted.title.trim() !== showTitle.trim());
-  const [name, setName] = useState(studioName);
+  // No saved studio name yet (studio 13, 29 Nov): start from the name the Studio's header shows.
+  const shownName = studioName || view?.name?.trim() || "";
+  const [name, setName] = useState(shownName);
   const [pick, setPick] = useState<string>(!hosted || typedNow ? TYPED : String(hosted.id));
   const [typed, setTyped] = useState(typedNow ? showTitle : "");
   const onAir = !!(view?.live || view?.recording);
   const showChanged = pick === TYPED ? typed.trim() !== showTitle.trim() : Number(pick) !== view?.showId || typedNow;
-  const nameChanged = name.trim() !== studioName.trim();
+  const nameChanged = name.trim() !== shownName.trim();
   const save = useMutation({
     mutationFn: async () => {
       if (showChanged && !onAir) {
@@ -66,11 +68,16 @@ function EditCard({ studioName, showTitle, view, onDone, onShow }: { studioName:
       <label className={label} htmlFor="sp-studio">Studio name</label>
       <input id="sp-studio" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Name this studio" className={`${field} mt-1`} autoFocus data-testid="show-panel-edit-name" />
       <label className={`${label} mt-3 block`} htmlFor="sp-show">Show</label>
-      <select id="sp-show" value={pick} onChange={(e) => setPick(e.target.value)} disabled={onAir} className={`${field} mt-1`} data-testid="show-panel-edit-show">
-        {shows.map((x) => <option key={x.id} value={String(x.id)}>{x.title}</option>)}
-        <option value={TYPED}>Type a name</option>
-      </select>
-      {pick === TYPED && <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={80} placeholder="Show name" disabled={onAir} className={`${field} mt-1.5`} aria-label="Show name" data-testid="show-panel-edit-typed" />}
+      {/* No shows of their own (PM, 29 Nov): no picker, just the name box. */}
+      {shows.length > 0 ? (
+        <>
+          <select id="sp-show" value={pick} onChange={(e) => setPick(e.target.value)} disabled={onAir} className={`${field} mt-1`} data-testid="show-panel-edit-show">
+            {shows.map((x) => <option key={x.id} value={String(x.id)}>{x.title}</option>)}
+            <option value={TYPED}>Type a name</option>
+          </select>
+          {pick === TYPED && <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={80} placeholder="Show name" disabled={onAir} className={`${field} mt-1.5`} aria-label="Show name" data-testid="show-panel-edit-typed" />}
+        </>
+      ) : <input id="sp-show" value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={80} placeholder="Show name" disabled={onAir} className={`${field} mt-1`} data-testid="show-panel-edit-typed" />}
       <p className="mt-1.5 text-[12px] leading-snug text-[#475467] [text-wrap:pretty]" data-testid="show-panel-edit-hint">{onAir ? "You're live or recording. Change the show after the show." : "The show names your recordings and live streams."}</p>
       {save.error && <p className="mt-1.5 text-[12px] font-medium text-[#b42318]" role="alert">{say(save.error)}</p>}
       <div className="mt-3 flex justify-end gap-2">
