@@ -189,9 +189,18 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     const list = await ownerShows(email);
     const show = await studioShow(email, s.id, s.name, picked).catch(() => null);
     const typed = await studioTypedTitle(s.id);
-    const shows = list.length ? { shows: list.map(({ id, title }) => ({ id, title })), showId: show?.id ?? null } : {};
-    // Their own name, for the camera check's name box. studioName + showTitle: the Show panel (26 Nov).
-    return { ...view(await titled(s, picked), await yt(email)), you: profile?.hostName?.trim() || "", studioName: s.name, showTitle: typed || show?.title || profile?.podcastName?.trim() || "", showTyped: !!typed, ...shows };
+    const podcast = profile?.podcastName?.trim() || "";
+    // Where showTitle comes from (PM, 29 Nov: studio 13 has no hosted show, so its title was the profile's podcast name
+    // and the keys below were missing): "typed" (showTyped), "show" (showId is that show, and it's in `shows`),
+    // "profile" (their profile's podcast name, no hosted show picked or matched: showId null) or "none" (showTitle "").
+    const showFrom = typed ? "typed" : show ? "show" : podcast ? "profile" : "none";
+    // Their own name, for the camera check's name box. studioName + showTitle: the Show panel (26 Nov). `shows` and
+    // `showId` always come: [] and null for a login with no hosted show.
+    return {
+      ...view(await titled(s, picked), await yt(email)), you: profile?.hostName?.trim() || "", studioName: s.name,
+      showTitle: typed || show?.title || podcast, showTyped: !!typed, showFrom,
+      shows: list.map(({ id, title }) => ({ id, title })), showId: show?.id ?? null,
+    };
   };
   /** Pick a show for the studio: it names the studio, the corner logo and the recording. Clears a typed name. */
   const setStudioShow = async (s: PersonalStudioRow, showId: number) => {
