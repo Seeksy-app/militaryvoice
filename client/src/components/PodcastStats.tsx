@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, ChevronDown, ChevronRight, Headphones, Infinity as InfinityIcon, Link2, ListMusic, Loader2, RefreshCw, Sparkles, Trophy, Upload, Users, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, ChevronDown, Headphones, Infinity as InfinityIcon, Link2, ListMusic, Loader2, RefreshCw, Sparkles, Trophy, Upload, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -695,18 +695,18 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
   });
   const pick = models.some((m) => m.key === tab) ? tab : models[0].key;
   const cur = models.find((m) => m.key === pick)!;
-  // The Overview's list of where the numbers come from: one row each, a tap opens its tab.
-  // Downloads and plays only, for the same dates (YouTube's subscribers are a different number, so they sit apart).
-  // Apple is counted from our feed, so it sits under MilitaryVoices as "of which": nobody adds it on top.
-  const rowsFor = models.filter((m) => m.key !== "all" && m.key !== "yt").map((m) => {
+  // The Overview's list of where the numbers come from: one row each, downloads and plays only, for the same dates.
+  // Apple is counted from our feed, so it sits right under MilitaryVoices (whose row says "all apps").
+  // Andrew, 29 Nov: podcast numbers only, every row the same size, no lines between them and no arrows to other pages
+  // (the tabs above are where each one opens). A source with no numbers yet (Spotify before an upload) isn't listed.
+  const rowsFor = models.filter((m) => m.key !== "all" && m.key !== "yt" && !!m.data).map((m) => {
     const n = m.data ? inRange(m.data, span).sum : null;
-    return { m, n, unit: m.data?.unit ?? "", child: m.key.startsWith("app:") && !!m.data };
+    return { m, n, unit: m.data?.unit ?? "", child: m.key.startsWith("app:") };
   });
-  // Each "of which" row right under MilitaryVoices.
+  // Apple's row right under MilitaryVoices.
   const kids = rowsFor.filter((r) => r.child);
   rowsFor.splice(0, rowsFor.length, ...rowsFor.filter((r) => !r.child).flatMap((r) => (r.m.key === "militaryvoices" ? [r, ...kids] : [r])));
   const maxRow = Math.max(1, ...rowsFor.map((r) => r.n ?? 0));
-  const ytModel = models.find((m) => m.key === "yt");
   return (
     <section className={`${bare ? "" : "mb-6 "}space-y-4`} data-testid="podcast-listens">
       {movedFromBuzzsprout && !sources.some((x) => x.source === "buzzsprout") && (
@@ -752,27 +752,16 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
             {rowsFor.length > 0 && (
               <div className="mt-4 rounded-2xl border border-border p-4 sm:p-5" data-testid="podcast-sources">
                 <p className="mb-2 text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">Where your numbers come from{span.all ? "" : `, ${span.label}`}</p>
-                <ul className="divide-y divide-border">
-                  {rowsFor.map(({ m, n, unit, child }) => (
-                    <li key={m.key} className={child ? "!border-t-0" : ""}>
-                      <button type="button" onClick={() => setTab(m.key)} className={`group flex w-full items-center gap-3 text-left ${child ? "pb-2.5 pl-3 pt-0.5" : "py-2.5"}`} data-testid={`podcast-source-${m.key}`}>
-                        <span className={`flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted ${child ? "h-6 w-6" : "h-7 w-7"}`}>{m.logo ? <img src={m.logo} alt="" className={child ? "h-4 w-4 object-contain" : "h-5 w-5 object-contain"} /> : m.mark}</span>
-                        <span className={`min-w-0 flex-1 truncate text-sm text-foreground sm:flex-none ${child ? "sm:w-[12.5rem]" : "font-medium sm:w-52"}`}>{child && <span className="hidden text-xs text-muted-foreground sm:inline">of which </span>}{m.label}{m.key === "militaryvoices" && <span className="hidden font-normal text-muted-foreground sm:inline"> · all apps</span>}</span>
-                        <span className="hidden h-2 flex-1 overflow-hidden rounded-full bg-muted sm:block">{n !== null && <span className={`block h-full rounded-full ${child ? "bg-[#053877]/40 dark:bg-[#8ab4f8]/50" : "bg-gradient-to-r from-[#053877] to-[#3b82f6] dark:from-[#8ab4f8] dark:to-[#c3d7fb]"}`} style={{ width: `${(n / maxRow) * 100}%` }} />}</span>
-                        <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground sm:min-w-[9rem] sm:text-right">{n === null ? <span className="font-semibold text-[#b36b00] dark:text-[#F0A71F]">Add your numbers</span> : <><span className={child ? "font-semibold" : "font-bold"}>{compact(n)}</span> <span className="text-muted-foreground">{per(n, unit)}</span></>}</span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                      </button>
+                <ul>
+                  {rowsFor.map(({ m, n, unit }) => (
+                    <li key={m.key} className="flex items-center gap-3 py-2.5" data-testid={`podcast-source-${m.key}`}>
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">{m.logo ? <img src={m.logo} alt="" className="h-5 w-5 object-contain" /> : m.mark}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground sm:w-52 sm:flex-none">{m.label}{m.key === "militaryvoices" && <span className="hidden font-normal text-muted-foreground sm:inline"> · all apps</span>}</span>
+                      <span className="hidden h-2 flex-1 overflow-hidden rounded-full bg-muted sm:block"><span className="block h-full rounded-full bg-gradient-to-r from-[#053877] to-[#3b82f6] dark:from-[#8ab4f8] dark:to-[#c3d7fb]" style={{ width: `${((n ?? 0) / maxRow) * 100}%` }} /></span>
+                      <span className="shrink-0 whitespace-nowrap text-sm tabular-nums text-foreground sm:min-w-[9rem] sm:text-right"><span className="font-bold">{compact(n ?? 0)}</span> <span className="text-muted-foreground">{per(n ?? 0, unit)}</span></span>
                     </li>
                   ))}
                 </ul>
-                {ytModel && yt && (
-                  <button type="button" onClick={() => setTab("yt")} className="group mt-2 flex w-full items-center gap-3 rounded-xl bg-muted/40 px-3 py-2 text-left" data-testid="podcast-source-yt">
-                    <img src="/brands/youtube.svg" alt="" className="h-5 w-5 shrink-0 object-contain" />
-                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">YouTube<span className="hidden text-muted-foreground sm:inline"> · a different number: subscribers today</span></span>
-                    <span className="shrink-0 whitespace-nowrap text-sm tabular-nums"><span className="font-bold text-foreground">{compact(yt.followers ?? 0)}</span> <span className="text-muted-foreground">{per(yt.followers ?? 0, "subscribers")}</span></span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </button>
-                )}
               </div>
             )}
           </>
