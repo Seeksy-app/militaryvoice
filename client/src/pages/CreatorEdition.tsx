@@ -264,6 +264,14 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .ft-type .hd { margin-top:auto; font-size:100px; }
 .ft-type .deck { max-width:600px; }
 
+/* 28–29 · Your own numbers */
+.bw-l .bw-shot { margin:40px -64px 0 0; border-radius:12px 0 0 12px; }
+.bw-l .bw-cap { margin-top:14px; max-width:560px; }
+.bw-r .bw-shot2 { margin:-64px -64px 0 -20px; border-radius:0 0 0 12px; height:520px; }
+.bw-r .bw-shot2 img { height:auto; }
+.bw-h { margin-top:30px; font:800 40px/1.05 var(--head); letter-spacing:-.02em; color:var(--navy); text-wrap:balance; }
+.bw-r .ruled { margin-top:auto; } .bw-deck { margin-top:14px; }
+
 /* Back cover: "Be heard." (Andrew, 29 Nov: concept M2) */
 .cover.bk2 { background:radial-gradient(120% 70% at 50% 62%, #0d1f63 0%, #000741 58%, #00031f 100%); }
 .bk2 h2 { position:absolute; left:46px; right:46px; top:112px; z-index:3; font:800 218px/.84 var(--head); letter-spacing:-.05em; }
@@ -548,7 +556,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .alex-l { padding:34px 20px 0; min-height:640px; } .alex-l .por { width:100%; max-width:420px; } .alex-l .side { position:static; width:auto; margin-top:24px; padding-bottom:320px; }
   .guides { gap:12px; }
   .shapes { gap:8px; } .shapes .v { width:118px; height:210px; } .shapes .q { width:110px; height:110px; } .shapes .w { width:104px; height:58px; } .shapes .cc { font-size:12.5px; bottom:8px; } .shapes .w .cc { display:none; }
-  .bleed-r { margin-right:0; }
+  .bleed-r { margin-right:0; } .bw-l .bw-shot { margin:24px 0 0; border-radius:12px; } .bw-r .bw-shot2 { margin:0; height:auto; max-height:420px; border-radius:12px; } .bw-h { font-size:30px; margin-top:22px; }
   .stat .n { font-size:88px; }
   .faces { grid-template-columns:repeat(5, 1fr); gap:6px; }
   .nmpd { width:84px; top:28px; right:20px; }
@@ -703,7 +711,7 @@ export default function CreatorEdition() {
             </div>
             <div className="lines">
               <div><small>SmartLink · p.6</small><span>Everything you make, behind one shareable link</span></div>
-              <div><small>For brands · p.28</small><span>Real data on every creator</span></div>
+              <div><small>Your numbers · p.28</small><span>Get your own data, or bring it with you</span></div>
               <div><small>The Marathon · p.30</small><span>Faces of National Military Podcast Day</span></div>
               <div><small>Award · p.32</small><span>Excellence in Storytelling</span></div>
             </div>
@@ -732,7 +740,7 @@ export default function CreatorEdition() {
                 [20, "Social desk", "Post it once"],
                 [22, "Hosting", "Your feed, your rules"],
                 [26, "Discovery", "Find your next guest"],
-                [28, "For brands", "Real data on every creator"],
+                [28, "Your own numbers", "Get your data, or bring it"],
                 [30, "The Podcast Marathon", "Faces of the day"],
                 [32, "Excellence in Storytelling", "Our 2026 award"],
                 [34, "The keepsake", "VOICES of the Military"],
@@ -1053,50 +1061,30 @@ export default function CreatorEdition() {
           </section>
         </Frame>
 
-        {/* 28–29 · For brands */}
-        <Frame w={1632} label="Pages 28 and 29: for brands">
-          <section className="pg pad dark2" id="p28">
-            <div className="kicker">For brands</div>
-            <h2 className="hd l">Real data on every <em>creator.</em></h2>
-            <p className="deck">Brands spend on creators every day without knowing who is really listening. Discovery draws on more than 800 million creator profiles across Instagram, YouTube, TikTok, X and Twitch, and shows the numbers behind each one before you spend a dollar.</p>
-            <div className="bstats">
-              <div><strong>800M+</strong><span>creator profiles</span></div>
-              <div><strong>5</strong><span>platforms</span></div>
-              <div><strong>9</strong><span>sections on every profile</span></div>
-            </div>
-            <div className="nine">
-              {SECTIONS.map(([t, s], i) => <div key={t}><i>{String(i + 1).padStart(2, "0")}</i><b>{t}</b><span>{s}</span></div>)}
-            </div>
-            <Folio n={28} name="For brands" side="l" />
+        {/* 28–29 · Your own numbers (Andrew, 29 Nov: these pages are about the creator getting their own data, or bringing it with them,
+            shown on a real profile: Brittinie Wick's, as Discovery showed it on 29 Nov 2026). Bring-in claims are HelpStats.tsx's: the
+            Spotify for Creators upload and the Buzzsprout key. */}
+        <Frame w={1632} label="Pages 28 and 29: your own numbers">
+          <section className="pg pad dark2 bw-l" id="p28">
+            <div className="kicker">Your own numbers</div>
+            <h2 className="hd l">Your numbers, in your <em>hands.</em></h2>
+            <p className="deck">Brands ask creators for proof. Here you can open your own full profile, the same one a brand sees, and bring your podcast numbers with you.</p>
+            <Browser url="militaryvoices.ai/discover" src={IMG("ui-bw-signals.jpg")} className="bw-shot" />
+            <p className="cap bw-cap">Brittinie Wick, an Air Force veteran and host of Women Serve Too, as Discovery shows her. Real figures, November 2026.</p>
+            <Folio n={28} name="Your own numbers" side="l" />
           </section>
-          <section className="pg pad">
-            <div className="kicker">Enrich a list</div>
-            <h2 className="hd m">Bring your own <em>list.</em></h2>
-            <p className="deck">Paste handles, profile links or emails. Enrich fills in the full profile for each one, with a contact email when we have one.</p>
-            <div className="enrich">
-              <div className="hdr"><span>You paste</span><span>You get</span></div>
-              {([
-                ["@creator.handle", "Instagram handle"],
-                ["youtube.com/@channel", "Profile link"],
-                ["@another.creator", "TikTok handle"],
-                ["x.com/handle", "Profile link"],
-                ["name@domain.com", "Email"],
-              ] as [string, string][]).map(([a, b]) => (
-                <div className="row" key={a}>
-                  <div className="in">{a}<small>{b}</small></div>
-                  <div className="ar">→</div>
-                  <div className="out"><span className="chip">Full profile</span><span className="chip">Audience quality</span><span className="chip g">Contact email</span></div>
-                </div>
-              ))}
+          <section className="pg pad bw-r">
+            <Browser url="militaryvoices.ai/discover" src={IMG("ui-bw-audience.jpg")} className="bw-shot2" />
+            <p className="cap" style={{ marginTop: 12 }}>The same profile: who her audience is, and what they're into.</p>
+            <h3 className="bw-h">Get your numbers, or <span className="nw">bring them.</span></h3>
+            <p className="deck bw-deck">Most creators keep their proof in a different app for every platform. Here it sits in one place, and only you see your podcast numbers.</p>
+            <div className="ruled c2">
+              <div><h4>See what a brand sees</h4><p>Real reach, audience credibility, who follows you and what they care about.</p></div>
+              <div><h4>Bring your Spotify plays</h4><p>Upload the files from Spotify for Creators, and your plays sit beside your downloads.</p></div>
+              <div><h4>Connect Buzzsprout</h4><p>Paste your key once, and its numbers keep up to date, with the history from before you moved.</p></div>
+              <div><h4>Try it free</h4><p>3 searches and 3 full profiles on every free account, at militaryvoices.ai/discover.</p></div>
             </div>
-            <p className="cap" style={{ marginTop: 12 }}>An illustration with sample entries.</p>
-            <div className="ruled c2" style={{ marginTop: "auto" }}>
-              <div><h4>Audience quality</h4><p>See how much of a following is real before you pay for it.</p></div>
-              <div><h4>Brand collaborations</h4><p>See who has paid a creator, and who they mention.</p></div>
-              <div><h4>Lookalikes</h4><p>Find more creators with an audience like this one.</p></div>
-              <div><h4>Try it free</h4><p>3 searches and 3 full profiles, at militaryvoices.ai/discover.</p></div>
-            </div>
-            <Folio n={29} name="For brands" side="r" />
+            <Folio n={29} name="Your own numbers" side="r" />
           </section>
         </Frame>
 
