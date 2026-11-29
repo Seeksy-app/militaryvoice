@@ -124,13 +124,15 @@ export function useSaveGuide() {
 
 /** The step after sign-up (only while GET /api/guide/me says offer). Pre-picked, so Continue always works. */
 export function GuideStep() {
+  // A new account gets one more step after this one (AiToolsStep), so this isn't the last.
+  const more = !!useQueryClient().getQueryData<{ aiAsk?: boolean } | null>(["/api/host/profile"])?.aiAsk;
   const [pick, setPick] = useState<GuideId>(DEFAULT_GUIDE);
   const [age, setAge] = useState<GuideAge>(DEFAULT_AGE);
   const { save, busy, err } = useSaveGuide();
   const g = guideById(pick)!;
   return (
     <section className="mx-auto max-w-[1100px] pb-8 pt-2" data-testid="guide-step">
-      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#b36b00] dark:text-[#F0A71F]">Last step</p>
+      <p className="text-xs font-bold uppercase tracking-[0.12em] text-[#b36b00] dark:text-[#F0A71F]">{more ? "Almost done" : "Last step"}</p>
       <h1 className="mt-1.5 text-[28px] font-bold leading-tight text-[#000741] dark:text-white sm:text-4xl">Pick your guide</h1>
       <p className="mt-1.5 max-w-2xl text-sm text-muted-foreground sm:text-[15px]">Your guide is an AI that shows you around. Ask it how to do something and it points to the right place. You make every click.</p>
       <div className="mt-4 sm:mt-6"><GuidePicker value={pick} onChange={setPick} age={age} onAge={setAge} /></div>

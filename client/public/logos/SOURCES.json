@@ -222,5 +222,50 @@
     "commonsFile": "File:Walt Disney World Logo 2018.svg",
     "licence": "Public domain (PD-textlogo; trademarked)",
     "downloaded": "2026-11-26"
+  },
+  {
+    "brand": "Claude (Anthropic)",
+    "file": "ai/claude.svg",
+    "source": "https://simpleicons.org/?q=claude",
+    "set": "Simple Icons SiClaude via the react-icons 5.7.0 package already in the repo (no download)",
+    "licence": "CC0 1.0 (icon data); Claude is a trademark of Anthropic",
+    "colour": "#D97757 (Simple Icons brand hex)",
+    "downloaded": "2026-11-29"
+  },
+  {
+    "brand": "ChatGPT (OpenAI)",
+    "file": "ai/chatgpt.svg",
+    "source": "https://icons.getbootstrap.com/icons/openai/",
+    "set": "Bootstrap Icons BsOpenai via the react-icons 5.7.0 package already in the repo (no download)",
+    "licence": "MIT (icon); OpenAI and ChatGPT are trademarks of OpenAI",
+    "colour": "#0D0D0D; ai/chatgpt-dark.svg is the same mark in white for dark mode",
+    "downloaded": "2026-11-29"
+  },
+  {
+    "brand": "Perplexity",
+    "file": "ai/perplexity.svg",
+    "source": "https://simpleicons.org/?q=perplexity",
+    "set": "Simple Icons SiPerplexity via the react-icons 5.7.0 package already in the repo (no download)",
+    "licence": "CC0 1.0 (icon data); Perplexity is a trademark of Perplexity AI",
+    "colour": "#20808D (Perplexity teal); ai/perplexity-dark.svg is the same mark in #1FB8CD for dark mode",
+    "downloaded": "2026-11-29"
+  },
+  {
+    "brand": "Google Gemini",
+    "file": "ai/gemini.svg",
+    "source": "https://simpleicons.org/?q=gemini",
+    "set": "Simple Icons SiGooglegemini via the react-icons 5.7.0 package already in the repo (no download)",
+    "licence": "CC0 1.0 (icon data); Gemini is a trademark of Google",
+    "colour": "Gemini gradient #4796E3 → #9177C7 → #CA6673",
+    "downloaded": "2026-11-29"
+  },
+  {
+    "brand": "Microsoft Copilot",
+    "file": "ai/copilot.svg",
+    "source": "https://remixicon.com/icon/microsoft-copilot-fill",
+    "set": "Remix Icon RiMicrosoftCopilotFill via the react-icons 5.7.0 package already in the repo (no download)",
+    "licence": "Remix Icon License v1.0 (icon); Copilot is a trademark of Microsoft",
+    "colour": "Copilot-style gradient #0F6CBD → #3EA2E8 → #8661C5 → #E8478B",
+    "downloaded": "2026-11-29"
   }
 ]

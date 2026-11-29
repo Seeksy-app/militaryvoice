@@ -83,6 +83,7 @@ import { buildSteps, goToStep } from "@/components/NextSteps";
 import { GuideLayer, HomeTour, homeTour, showGuide } from "@/components/Guide";
 import { useGuide, useGuideName } from "@/components/LoriGuide";
 import { GuideStep, guideOffered } from "@/components/GuidePicker";
+import { AiToolsStep } from "@/components/AiToolsStep";
 import { PromotionScreen } from "@/components/PromotionScreen";
 import { SocialScreen } from "@/components/SocialScreen";
 import { Travel } from "@/components/Travel";
@@ -1164,6 +1165,10 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   /** No profile yet: the profile form is the first-time setup form, whether they're in setup or came back to it. */
   const firstTime = !hasProfile;
   const guideStep = guideOffered(guide) && hasProfile && !inSetup && !crewMode && screen === "dashboard";
+  // Then, for a new account only (aiAsk: made since 29 Nov and not answered), "Do you already use an AI?". Skip hides
+  // it for this visit; it can come back on a later one.
+  const [aiSkipped, setAiSkipped] = useState(() => { try { return sessionStorage.getItem("mv_ai_skip") === "1"; } catch { return false; } });
+  const aiStep = !guideStep && !aiSkipped && !!(profile as { aiAsk?: boolean } | null | undefined)?.aiAsk && hasProfile && !inSetup && !crewMode && screen === "dashboard";
   // Who's signed in, for the account menu (the nav's foot on a computer, the header on a phone).
   // The show this account has now: its hosted show (one that isn't moving away), so a move or a rename shows in the
   // account card and the greeting without anyone editing the profile's own show name (Andrew, 23 Nov: "the profile
@@ -1349,6 +1354,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
         ) : !data ? null : guideStep ? (
           // Once, after sign-up: pick an AI guide (or skip). Only while the server offers it.
           <section className="mt-6"><GuideStep /></section>
+        ) : aiStep ? (
+          <section className="mt-6"><AiToolsStep onDone={() => { try { sessionStorage.setItem("mv_ai_skip", "1"); } catch { /* private window */ } setAiSkipped(true); }} /></section>
         ) : (cohostOnly || screen === "cohost") && cohost?.isCohost ? (
           <section className="mt-6">
             <CohostDashboard info={cohost} onBack={cohostOnly ? undefined : () => goTo("dashboard")} />
