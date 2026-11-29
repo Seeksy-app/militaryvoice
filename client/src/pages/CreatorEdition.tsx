@@ -331,7 +331,9 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .lv-ph figcaption { position:absolute; left:56px; bottom:16px; font:500 11px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.8); text-shadow:0 1px 3px rgba(0,0,0,.5); }
 .lv-pad { flex:1; display:flex; flex-direction:column; padding:44px 64px 96px; }
 .lv-how { margin-top:auto; display:flex; gap:24px; align-items:flex-start; padding-top:22px; border-top:1px solid rgba(255,255,255,.16); }
-.lv-how img { width:228px; height:128px; flex:none; object-fit:cover; border-radius:12px; }
+.lv-thumb { position:relative; flex:none; margin:0; width:228px; height:128px; border-radius:12px; overflow:hidden; }
+.lv-thumb img { width:100%; height:100%; object-fit:cover; object-position:50% 50%; }
+.lv-thumb figcaption { position:absolute; left:10px; bottom:8px; font:500 9.5px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.85); text-shadow:0 1px 3px rgba(0,0,0,.6); }
 .lv-how h4 { font:700 19px/1.2 var(--head); }
 .lv-how p { margin-top:6px; font:400 14.5px/1.5 var(--sans); color:rgba(255,255,255,.75); }
 .lv-q { margin-top:20px; padding-left:22px; border-left:4px solid var(--gold); }
@@ -493,7 +495,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .qr { margin-top:28px; } .qr .code { width:104px; height:104px; } .qr h4 { font-size:24px; }
   .lv-ph { height:300px; } .lv-ph figcaption { left:20px; }
   .lv-pad { padding:34px 20px 40px; }
-  .lv-how { margin-top:28px; flex-direction:column; gap:14px; } .lv-how img { width:100%; height:auto; aspect-ratio:16/9; }
+  .lv-how { margin-top:28px; flex-direction:column; gap:14px; } .lv-thumb { width:100%; height:auto; aspect-ratio:16/9; }
   .lv-q q { font-size:21px; }
   .lv-st { grid-template-columns:1fr; gap:22px; }
   .live-r .qr { margin-top:28px; } .live-r .lv-cta { flex-direction:column; align-items:flex-start; gap:14px; }
@@ -1273,14 +1275,14 @@ export default function CreatorEdition() {
           <section className="pg dark live-l" id="p44">
             <figure className="lv-ph"><img src={IMG("live-stage.jpg")} alt="" /><figcaption>Illustrative photograph</figcaption></figure>
             <div className="lv-pad">
-              <div className="kicker"><span>For organizations · <span className="nw">Military Voices LIVE</span></span></div>
-              <h2 className="hd s">Your event, live everywhere your members <em>are.</em></h2>
-              <p className="deck">For veteran and military service organizations, associations and nonprofits: conventions, galas, award ceremonies and member events, produced for you. We bring the crew, produce the show remotely and handle the posts afterward. You approve every word.</p>
+              <div className="kicker"><span>For organizations · <span className="nw">Exhibitor and creator stages</span></span></div>
+              <h2 className="hd s">Military Voices LIVE, on your exhibitor <em>stage.</em></h2>
+              <p className="deck">We show up on your exhibitor or creator stage and handle everything behind the scenes: running the show, tracking the agenda, intros and outros, and a contracted crew with cameras and audio. Little for you to do, and real value for everyone in the room and watching online.</p>
               <div className="lv-how">
-                <img src={IMG("live-control.jpg")} alt="" />
+                <figure className="lv-thumb"><img src={IMG("live-remote.jpg")} alt="" /><figcaption>Illustrative</figcaption></figure>
                 <div>
-                  <h4>How we'll produce yours</h4>
-                  <p>Three cameras in the hall (wide, left and close-up) feed our producer, who cuts the show remotely. The crew's switcher on site keeps a backup feed, the audience screen and a local recording. We check the hall's internet before the event. If it can't carry three feeds, we stream the on-site program instead.</p>
+                  <h4>Produced from our remote studio</h4>
+                  <p>Three cameras in the hall (wide, left and close-up) feed our producer, who runs the show from our remote studio. The crew's switcher on site keeps a backup feed, the audience screen and a local recording. We check the hall's internet before the event. If it can't carry three feeds, we stream the <span className="nw">on-site</span> program instead.</p>
                 </div>
               </div>
             </div>
@@ -1288,12 +1290,12 @@ export default function CreatorEdition() {
           </section>
           <section className="pg pad live-r">
             <div className="kicker">How it works</div>
-            <h2 className="hd s">From the first call to the last <em>clip.</em></h2>
+            <h2 className="hd s">We handle it, start to <em>finish.</em></h2>
             <div className="steps lv-steps" style={{ marginTop: 22 }}>
-              <div><h4>A first call</h4><p>Tell us about your event, its stages and its goals.</p></div>
-              <div><h4>We plan it with you</h4><p>Run of show, bios, sponsor reads and channels. You approve it all.</p></div>
-              <div><h4>Event day</h4><p>Our crew on site, our producer remote, streaming to your own channels.</p></div>
-              <div><h4>Afterward</h4><p>Recordings, clips and posts, and creators who share them.</p></div>
+              <div><h4>A first call</h4><p>Tell us about your event, your stage and your goals.</p></div>
+              <div><h4>We plan it all</h4><p>Agenda, bios, intros and outros, sponsor reads and channels. You approve it.</p></div>
+              <div><h4>We run the show</h4><p>Our crew with cameras and audio on site. Our producer runs it remotely.</p></div>
+              <div><h4>We handle what's next</h4><p>Recordings, clips and posts, and creators who share them.</p></div>
             </div>
             <div className="lv-q"><q>The clock never cuts a speaker off.<br />At time, the producer asks if they're done.</q></div>
             <div className="lv-st">
@@ -1316,7 +1318,8 @@ export default function CreatorEdition() {
                 </ul>
               </div>
             </div>
-            <div className="ruled" style={{ marginTop: 22 }}>
+            <div className="ruled c2" style={{ marginTop: 22 }}>
+              <div><h4>Who it's for</h4><p>Veteran and military service organizations, associations and their conventions, nonprofits, galas, award ceremonies and member events.</p></div>
               <div><h4>Where we've been</h4><p>Our platform has already carried live events: the National Military Podcast Day Marathon and a week of MilitaryVoices Radio. Our team has produced national convention livestreams on site.</p></div>
             </div>
             <div className="qr lv-cta">
