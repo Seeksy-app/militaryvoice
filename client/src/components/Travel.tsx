@@ -24,7 +24,9 @@ type Result = { i: number; price: number | null; url: string; iata: string; airl
 type Query = { from: string; to: string; depart: string; return: string; status: TravelerStatus };
 type SearchResponse = { searchId: number; cached: boolean; searchesLeft: number | null; query: Query; results: Result[]; perks?: Perk[]; callsLive: boolean };
 type Report = { available: "yes" | "no" | "unknown"; militaryFare: number | null; difference: number | null; conditions: string; summary: string };
-export type CallView = { id: number; iata: string; airline: string; traveler: TravelerStatus; flight: { from: string; to: string; depart: string; return: string; flights: string[] }; webPrice: number | null; status: "waiting" | "calling" | "done" | "failed"; report: Report | null; error: string; createdAt: string; updatedAt: string };
+export type CallView = { id: number; iata: string; airline: string; traveler: TravelerStatus; flight: { from: string; to: string; depart: string; return: string; flights: string[] }; webPrice: number | null; status: "waiting" | "calling" | "done" | "failed"; report: Report | null; error: string; createdAt: string; updatedAt: string;
+  /** The flights this call asks about, ranked across all their picks (Engineering 6ff4b39d); older calls hold one. */
+  flights?: { rank: number; flight: CallView["flight"]; webPrice: number | null; report: (Report & { rank: number }) | null }[] };
 
 export const ymdNice = (d: string) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) : "");
 const clock = (t: string) => { const m = /(\d{2}):(\d{2})$/.exec(t); if (!m) return t; const h = Number(m[1]); return `${h % 12 || 12}:${m[2]} ${h < 12 ? "am" : "pm"}`; };
@@ -44,6 +46,29 @@ function codeOf(v: string): string {
   return hit ? hit[0] : "";
 }
 const label = (code: string) => (code ? `${airportName(code)} (${code})` : "");
+/** "BWI,DCA,IAD" → Washington; one code → its city. For the example's header. */
+const METROS: [string[], string][] = [[["DCA", "IAD", "BWI"], "Washington"], [["JFK", "LGA", "EWR"], "New York"], [["ORD", "MDW"], "Chicago"], [["SFO", "OAK", "SJC"], "San Francisco"], [["LAX", "BUR", "LGB", "SNA", "ONT"], "Los Angeles"]];
+function placeName(codes: string): string {
+  const cs = codes.split(",").map((c) => c.trim()).filter(Boolean);
+  if (cs.length > 1) return METROS.find(([m]) => cs.every((c) => m.includes(c)))?.[1] ?? airportName(cs[0]);
+  return airportName(cs[0] ?? "");
+}
+/** "Dec 13–19", or "Dec 30 – Jan 5" across a month. */
+function dayRange(a: string, b: string): string {
+  const f = (d: string, o: Intl.DateTimeFormatOptions) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { ...o, timeZone: "UTC" });
+  if (!b) return f(a, { month: "short", day: "numeric" });
+  return a.slice(0, 7) === b.slice(0, 7) ? `${f(a, { month: "short", day: "numeric" })}–${f(b, { day: "numeric" })}` : `${f(a, { month: "short", day: "numeric" })} – ${f(b, { month: "short", day: "numeric" })}`;
+}
+/** "checked today 6:02 am", "checked yesterday 6:02 am" or "checked Nov 27", from checkedAt in Eastern time. */
+function checkedLabel(iso: string): string {
+  const t = new Date(iso);
+  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  const time = t.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).replace(" AM", " am").replace(" PM", " pm");
+  const today = day(new Date());
+  const yesterday = day(new Date(Date.now() - 864e5));
+  return day(t) === today ? `checked today ${time}` : day(t) === yesterday ? `checked yesterday ${time}` : `checked ${t.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" })}`;
+}
+type Example = { from: string; to: string; depart: string; return: string; checkedAt: string | null; results: Result[] };
 
 /** What active duty gets on this airline, for a veteran's info tag ("Active duty: 3 free bags"); "" for nothing. */
 function activeOnly(iata: string): string {
@@ -105,9 +130,15 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
     return () => ro.disconnect();
   }, [box]);
 
+  // A real search, run once a day by the server (GET /api/travel/example), for the page before their own search (Andrew,
+  // 29 Nov: "Yes, real example"). Their own results replace it.
+  const example = useQuery<Example>({ queryKey: [`/api/travel/example?status=${status}`], queryFn: () => call("GET", `/api/travel/example?status=${status}`), staleTime: 30 * 60_000, enabled: tab === "flights" });
+  const [exOpen, setExOpen] = useState<number | null>(null);
+  const exRows = useMemo(() => [...(example.data?.results ?? [])].filter((r) => r.price != null).sort((a, b) => a.price! - b.price!).slice(0, 5), [example.data]);
+
   const search = useMutation({
     mutationFn: (q: Query) => call<SearchResponse>("POST", "/api/travel/search", q),
-    onSuccess: () => { setAll(false); setOpenRow(null); setStops("any"); setAirlines([]); },
+    onSuccess: () => { setAll(false); setOpenRow(null); setStops("any"); setAirlines([]); setPicking(false); setPicks([]); setConfirming(false); },
   });
   const calls = useQuery<{ calls: CallView[]; callsLive: boolean }>({
     queryKey: ["/api/travel/calls"],
@@ -117,11 +148,15 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
       return cs.some((c) => c.status === "calling") ? 15_000 : cs.some((c) => c.status === "waiting") && q.state.data?.callsLive ? 60_000 : false;
     },
   });
-  // One request per airline worth a call: the cheapest flight each one showed.
+  // "Have us call" (Andrew, 29 Nov): they pick up to 3 flights, same airline or several, and we call each airline once
+  // about its picks. Picking, then a confirm, then one request with the picks in their order.
+  const [picking, setPicking] = useState(false);
+  const [picks, setPicks] = useState<number[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const stopPicking = () => { setPicking(false); setPicks([]); setConfirming(false); };
   const askCalls = useMutation({
-    mutationFn: async (picks: { searchId: number; i: number }[]) => {
-      for (const p of picks) await call("POST", "/api/travel/calls", p);
-    },
+    mutationFn: (flights: { searchId: number; i: number }[]) => call("POST", "/api/travel/calls", { flights }),
+    onSuccess: () => stopPicking(),
     onSettled: () => qc.invalidateQueries({ queryKey: ["/api/travel/calls"] }),
   });
 
@@ -161,14 +196,16 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
     return loaded.filter((r) => r.canCall && !seen.has(r.iata) && seen.add(r.iata)).slice(0, CALLS_AT_ONCE);
   }, [loaded]);
   const pending = tripCalls.filter((c) => c.status === "waiting" || c.status === "calling");
-  const finished = tripCalls.filter((c) => c.status === "done" || c.status === "failed");
+  const finished = byFlight(tripCalls.filter((c) => c.status === "done" || c.status === "failed"));
   // A phone fare that beats the web price moves its flight to its new place in the list.
   const rows = useMemo(() => {
     const byIata = new Map(tripCalls.map((c) => [c.iata, c]));
     return results
       .map((r) => {
         const c = byIata.get(r.iata);
-        const mine = c && sameFlights(c.flight.flights, r.flights) ? c : undefined;
+        // A call about several flights answers each one; the row reads its own flight's answer.
+        const f = c?.flights?.find((x) => sameFlights(x.flight.flights, r.flights));
+        const mine = c && f ? { ...c, webPrice: f.webPrice ?? c.webPrice, report: f.report } : c && sameFlights(c.flight.flights, r.flights) ? c : undefined;
         return { r, call: mine, phone: phoneWin(mine) };
       })
       .sort((a, b) => (a.phone ?? a.r.price ?? 1e9) - (b.phone ?? b.r.price ?? 1e9));
@@ -181,6 +218,15 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
     for (const c of allCalls) { const key = tripKey(c.flight); if (key === k) continue; groups.set(key, [...(groups.get(key) ?? []), c]); }
     return Array.from(groups.values()).slice(0, 3);
   }, [allCalls, trip]);
+
+  // "Search this route": the example's trip in the form, ready for Find Flights.
+  const fillFromExample = (x: Example) => {
+    const fromName = placeName(x.from);
+    setFromText(x.from.includes(",") ? fromName : label(x.from)); setFromPick({ text: x.from.includes(",") ? fromName : label(x.from), code: x.from });
+    setToText(x.to.includes(",") ? placeName(x.to) : label(x.to)); setToPick({ text: x.to.includes(",") ? placeName(x.to) : label(x.to), code: x.to });
+    setLeave(x.depart); setBack(x.return); setWay(x.return ? "round" : "one");
+    try { box?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* the form is filled either way */ }
+  };
 
   const showTrip = (f: CallView["flight"], s: TravelerStatus) => {
     setFromText(label(f.from)); setToText(label(f.to)); setLeave(f.depart); setBack(f.return); setWay(f.return ? "round" : "one"); setStatus(s);
@@ -196,7 +242,14 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
   const unknown = sort === "deal" ? priced.filter((x) => x.tp?.total == null) : [];
   const shownKnown = all ? known : known.slice(0, SHOWN);
   const shownUnknown = all ? unknown : unknown.slice(0, Math.max(0, SHOWN - known.length));
-  const row = (x: (typeof priced)[number], best = false) => <FlightRow key={x.r.i} r={x.r} best={best} badge={sort === "deal"} searchedFrom={trip!.from} searchedTo={trip!.to} status={trip!.status} phoneFare={x.phone} call={x.call} tp={x.tp} bags={bags} open={openRow === x.r.i} onOpen={() => setOpenRow(openRow === x.r.i ? null : x.r.i)} />;
+  const canPick = (r: Result) => r.canCall && trip?.status === "active" && !pending.length;
+  const togglePick = (i: number) => setPicks((p) => (p.includes(i) ? p.filter((x) => x !== i) : p.length >= CALLS_AT_ONCE ? p : [...p, i]));
+  const startPicking = (i?: number) => { setPicking(true); setConfirming(false); if (i != null) setPicks((p) => (p.includes(i) || p.length >= CALLS_AT_ONCE ? p : [...p, i])); };
+  // The airlines we'd call, in the order of their first pick.
+  const pickAirlines = Array.from(new Set(picks.map((i) => loaded.find((r) => r.i === i)).filter(Boolean).map((r) => airlineName(r!.iata, r!.airline))));
+  const row = (x: (typeof priced)[number], best = false) => <FlightRow key={x.r.i} r={x.r} best={best} badge={sort === "deal"} searchedFrom={trip!.from} searchedTo={trip!.to} status={trip!.status} phoneFare={x.phone} call={x.call} tp={x.tp} bags={bags} open={openRow === x.r.i} onOpen={() => setOpenRow(openRow === x.r.i ? null : x.r.i)}
+    onAsk={canPick(x.r) && !picking ? () => startPicking(x.r.i) : undefined}
+    pick={picking && canPick(x.r) ? { on: picks.includes(x.r.i), full: picks.length >= CALLS_AT_ONCE && !picks.includes(x.r.i), toggle: () => togglePick(x.r.i) } : undefined} />;
   const searched = trip && !search.isPending;
 
   return (
@@ -292,7 +345,7 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
           ) : finished.length > 0 ? (
             <CallReport calls={finished} trip={trip} results={loaded} />
           ) : (
-            <CallOffer airlines={toCall.map((r) => airlineName(r.iata, r.airline))} live={callsLive} pending={askCalls.isPending} error={askCalls.error ? (askCalls.error as Error).message : ""} onCall={() => askCalls.mutate(toCall.map((r) => ({ searchId: data!.searchId, i: r.i })))} />
+            <CallOffer airlines={toCall.map((r) => airlineName(r.iata, r.airline))} live={callsLive} picking={picking} onStart={() => startPicking()} />
           )}
         </div>
       )}
@@ -345,6 +398,18 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
 
       {!trip && !search.isPending && (allPerks.data?.perks.length ?? 0) > 0 && <Benefits results={[]} perks={allPerks.data!.perks} status={status} overview />}
 
+      {!trip && !search.isPending && example.data?.checkedAt && exRows.length > 0 && (
+        <div className="mt-5 rounded-[20px] border border-[#dfe4ec] bg-card shadow-[0_1px_3px_rgba(16,24,40,0.05)] dark:border-white/10" data-testid="travel-example">
+          <div className="flex flex-col gap-2.5 px-4 pb-3.5 pt-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:pt-5">
+            <p className="text-[15px] font-semibold text-[#0b1b33] text-balance dark:text-white" data-testid="travel-example-head">Example: {placeName(example.data.from)} → {placeName(example.data.to)} · {dayRange(example.data.depart, example.data.return)} · {checkedLabel(example.data.checkedAt)}</p>
+            <button type="button" onClick={() => fillFromExample(example.data!)} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full border-[1.5px] border-[#0b2f63] bg-white px-5 py-2 text-[14px] font-bold text-[#0b2f63] hover:bg-[#eef4ff] dark:bg-transparent dark:text-white" data-testid="travel-example-use"><Search className="h-4 w-4" strokeWidth={2.6} /> Search this route</button>
+          </div>
+          <div className="divide-y divide-border border-t border-border">
+            {exRows.map((r) => <FlightRow key={r.i} r={r} best={false} searchedFrom={example.data!.from} searchedTo={example.data!.to} status={status} phoneFare={null} tp={truePrice(r.price!, r.perk, bags, status)} bags={bags} open={exOpen === r.i} onOpen={() => setExOpen(exOpen === r.i ? null : r.i)} />)}
+          </div>
+        </div>
+      )}
+
       {!trip && !search.isPending && (
         <div className="mt-4 grid gap-3 sm:grid-cols-3" data-testid="travel-how">
           {[
@@ -382,6 +447,13 @@ export function Travel({ serviceStatus }: { serviceStatus?: string | null }) {
           </div>
         </div>
       )}
+
+      {picking && searched && (
+        <PickBar n={picks.length} airlines={pickAirlines} live={callsLive} confirming={confirming} pending={askCalls.isPending} error={askCalls.error ? (askCalls.error as Error).message : ""}
+          onNext={() => { askCalls.reset(); setConfirming(true); }} onBack={() => setConfirming(false)} onCancel={stopPicking}
+          onSend={() => askCalls.mutate(picks.map((i) => ({ searchId: data!.searchId, i })))} />
+      )}
+      {picking && searched && <div className="h-28" aria-hidden />}
 
       <p className="mt-4 text-center text-[12px] text-muted-foreground text-balance">{trip ? <>You book with the airline. We never book or pay for you, and fares can change until you&nbsp;do.</> : <>Fares can change until you&nbsp;book.</>}</p>
       </>}
@@ -485,7 +557,10 @@ function Benefits({ results, perks, status, overview = false }: { results: Resul
             const name = airlineName(p.iata, p.airline);
             return (
               <div key={p.iata} className={`${k >= (overview ? 6 : 3) && !more ? "hidden" : k >= 3 && !more ? "hidden md:flex" : "flex"} min-h-[76px] items-center gap-4 rounded-2xl border border-[#dfe4ec] bg-card px-4 py-3 shadow-[0_1px_3px_rgba(16,24,40,0.05)] dark:border-white/10`} data-testid={`benefit-${p.iata}`}>
-                <span className="flex w-[118px] shrink-0 items-center justify-center"><BrandLogo src={airlineLogo(p.iata)} name={name} color={airlineColor(p.iata)} className="h-[34px] max-w-[118px]" /></span>
+                {/* As the rows do: the airline's symbol where we have one (American's wordmark reads as plain text, PM 29 Nov), else its wordmark. */}
+                <span className="flex w-[118px] shrink-0 items-center justify-center">{airlineMark(p.iata)
+                  ? <span className="flex h-[52px] w-[52px] items-center justify-center overflow-hidden rounded-full bg-white ring-1 ring-[#e3e8f0]"><BrandLogo src={airlineMark(p.iata)} name={name} color={airlineColor(p.iata)} className="h-full w-full" /></span>
+                  : <BrandLogo src={airlineLogo(p.iata)} name={name} color={airlineColor(p.iata)} className="h-[34px] max-w-[118px]" />}</span>
                 <span className="h-12 w-[2px] shrink-0 self-center rounded-full" style={{ background: GOLD }} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5"><p className="text-[15px] font-bold leading-tight text-[#0b1b33] dark:text-white">{name}</p>{off && <span className="whitespace-nowrap rounded-full bg-muted px-2 py-px text-[11px] font-medium text-muted-foreground">Not on this route</span>}</div>
@@ -518,7 +593,9 @@ function LegLine({ icon: Icon, leg, prefix, back }: { icon: typeof PlaneTakeoff;
   );
 }
 
-function FlightRow({ r, best, badge, searchedFrom, searchedTo, status, phoneFare, call: c, tp, bags, open, onOpen }: { r: Result; best: boolean; badge?: boolean; searchedFrom: string; searchedTo: string; status: TravelerStatus; phoneFare: number | null; call?: CallView; tp: ReturnType<typeof truePrice> | null; bags: number; open: boolean; onOpen: () => void }) {
+function FlightRow({ r, best, badge, searchedFrom, searchedTo, status, phoneFare, call: c, tp, bags, open, onOpen, onAsk, pick }: { r: Result; best: boolean; badge?: boolean; searchedFrom: string; searchedTo: string; status: TravelerStatus; phoneFare: number | null; call?: CallView; tp: ReturnType<typeof truePrice> | null; bags: number; open: boolean; onOpen: () => void;
+  /** "Call for military price" starts picking with this flight ticked. */ onAsk?: () => void;
+  /** While picking: this flight's checkbox ("full" once 3 others are ticked). */ pick?: { on: boolean; full: boolean; toggle: () => void } }) {
   const name = airlineName(r.iata, r.airline);
   const site = airlineSite(r.iata);
   const desk = deskOf(r.iata);
@@ -545,7 +622,7 @@ function FlightRow({ r, best, badge, searchedFrom, searchedTo, status, phoneFare
       : <Tag tone="grey">{c.report?.available === "no" ? "We asked: the web fare is best" : "Airline couldn't say"}</Tag>
     : c?.status === "failed" ? <Tag tone="grey">We couldn't get an answer</Tag>
     : c ? <Tag tone="amber">We're asking for the military fare</Tag>
-    : t?.phone ? <Tag tone="amber">Call for military price</Tag>
+    : t?.phone ? (onAsk ? <button type="button" onClick={onAsk} className="rounded-full" data-testid={`ask-${r.iata}`}><Tag tone="amber">Call for military price</Tag></button> : <Tag tone="amber">Call for military price</Tag>)
     : t?.fare ? <Tag tone="green">{t.fare}</Tag>
     : null;
   // Only what they get, never a "No …" (Andrew, 29 Nov: "Just put either 'active duty available' and 'free bags'"). A
@@ -559,6 +636,13 @@ function FlightRow({ r, best, badge, searchedFrom, searchedTo, status, phoneFare
   return (
     <div className={`relative px-4 py-4 sm:px-6 ${best ? "rounded-[18px] border-2 bg-white dark:bg-[#F0A71F]/5" : ""}`} style={best ? { borderColor: GOLD } : undefined} data-testid={`flight-${r.iata}`}>
       {best && badge && <span className="absolute -top-2.5 left-5 rounded-full px-2 py-px text-[11px] font-bold text-[#1a1200]" style={{ background: GOLD }}>Best deal for you</span>}
+      {pick && (
+        <label className={`mb-3 flex w-fit cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg border px-3 py-2 text-[14px] font-semibold ${pick.on ? "border-[#0b2f63] bg-[#0b2f63] text-white" : "border-[#c9d3e3] text-[#0b2f63] dark:text-white"} ${pick.full ? "cursor-not-allowed opacity-60" : ""}`} data-testid={`pick-${r.i}`}>
+          <input type="checkbox" checked={pick.on} disabled={pick.full} onChange={pick.toggle} className="h-[18px] w-[18px] cursor-pointer accent-white disabled:cursor-not-allowed" />
+          Ask about this flight
+          {pick.full && <span className="text-[12.5px] font-normal text-muted-foreground">Up to 3. Untick one to swap.</span>}
+        </label>
+      )}
       {/* Target v2, left to right: the airline, its legs | the tags and Baggage & eligibility | the price, the button. */}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[168px_minmax(0,1fr)_auto] md:gap-x-5 md:gap-y-2.5 group-data-[wide=true]/travel:grid-cols-[150px_184px_minmax(0,1fr)_auto] group-data-[wide=true]/travel:items-center">
         <div className="flex items-center gap-3.5 md:row-span-2 md:self-center group-data-[wide=true]/travel:row-span-1">
@@ -623,24 +707,61 @@ function FlightRow({ r, best, badge, searchedFrom, searchedTo, status, phoneFare
   );
 }
 
-function CallOffer({ airlines, live, onCall, pending, error }: { airlines: string[]; live: boolean; onCall: () => void; pending: boolean; error: string }) {
+function CallOffer({ airlines, live, picking, onStart }: { airlines: string[]; live: boolean; picking: boolean; onStart: () => void }) {
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-[#F0A71F]/60 bg-[#FFF8E8] p-4 sm:flex-row sm:items-center dark:bg-[#F0A71F]/10" data-testid="travel-call-offer">
       <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F0A71F] text-[#1a1200] sm:flex"><PhoneCall className="h-5 w-5" /></span>
       <div className="min-w-0 flex-1">
-        <p className="text-[16px] font-semibold text-balance" style={HEAD}>We'll call {list(airlines)} for your military fare and tell you what they&nbsp;quote.</p>
-        <p className="text-[13px] text-muted-foreground text-balance">Their military fares aren't online. Our automated caller asks for your flight and reports back here. It never books, pays or gives your&nbsp;details.{live ? "" : " We'll save your trip and call once it's switched on."}</p>
-        {error && <p className="mt-1 text-[13px] font-medium text-[#b42318]">{error}</p>}
+        <p className="text-[16px] font-semibold text-balance" style={HEAD}>{picking ? <>Pick up to 3 flights and we'll call for their military&nbsp;fare.</> : <>We can call {list(airlines)} for your military fare and tell you what they&nbsp;quote.</>}</p>
+        <p className="text-[13px] text-muted-foreground text-balance">{picking ? "Tick “Ask about this flight” on the ones you'd book. Same airline or different ones: we call each airline once." : <>Their military fares aren't online. Our automated caller asks for your flights and reports back here. It never books, pays or gives your&nbsp;details.</>}{live ? "" : " We'll save your trip and call once it's switched on."}</p>
       </div>
-      <button type="button" onClick={onCall} disabled={pending} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#053877] px-6 py-3 text-[15px] font-semibold text-white disabled:opacity-60" data-testid="travel-call">
-        {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <PhoneCall className="h-4 w-4" />} Have us call
-      </button>
+      {!picking && (
+        <button type="button" onClick={onStart} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#053877] px-6 py-3 text-[15px] font-semibold text-white" data-testid="travel-call">
+          <PhoneCall className="h-4 w-4" /> Have us call
+        </button>
+      )}
     </div>
   );
 }
 
+/** While picking: how many, which airlines we'd call, then a confirm. Stays at the foot of the screen. */
+function PickBar({ n, airlines, live, confirming, pending, error, onNext, onBack, onCancel, onSend }: { n: number; airlines: string[]; live: boolean; confirming: boolean; pending: boolean; error: string; onNext: () => void; onBack: () => void; onCancel: () => void; onSend: () => void }) {
+  const btn = "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 py-2.5 text-[14.5px] font-bold disabled:opacity-50";
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#d5dce8] bg-white/95 px-4 py-3 shadow-[0_-10px_30px_-12px_rgba(11,27,51,0.35)] backdrop-blur dark:border-white/10 dark:bg-[#0b1b33]/95" data-testid="travel-pick-bar">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          {confirming ? <>
+            <p className="text-[15.5px] font-bold text-[#0b1b33] text-balance dark:text-white">Call {list(airlines)} about {n === 1 ? "this flight" : `these ${n} flights`}?</p>
+            <p className="text-[13px] text-muted-foreground text-balance">{live ? "What they quote shows up here, flight by flight, usually within a few minutes." : "We'll save your trip and call once it's switched on."}</p>
+          </> : <>
+            <p className="text-[15.5px] font-bold tabular-nums text-[#0b1b33] dark:text-white" data-testid="travel-pick-count">{n} of 3 picked</p>
+            <p className="text-[13px] text-muted-foreground text-balance">{n ? `We'll call ${list(airlines)}.` : "Tick up to 3 flights, on one airline or several."}</p>
+          </>}
+          {error && <p className="mt-0.5 text-[13px] font-medium text-[#b42318]" role="alert">{error}</p>}
+        </div>
+        <div className="grid shrink-0 grid-cols-[auto_1fr] gap-2 sm:flex">
+          {confirming ? <>
+            <button type="button" onClick={onBack} disabled={pending} className={`${btn} border-[1.5px] border-[#b9cbe8] bg-white text-[#0b3a78] dark:bg-transparent dark:text-white`}>Back</button>
+            <button type="button" onClick={onSend} disabled={pending} className={`${btn} bg-[#053877] text-white`} data-testid="travel-pick-send">{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <PhoneCall className="h-4 w-4" />} Yes, call</button>
+          </> : <>
+            <button type="button" onClick={onCancel} className={`${btn} border-[1.5px] border-[#b9cbe8] bg-white text-[#0b3a78] dark:bg-transparent dark:text-white`} data-testid="travel-pick-cancel">Cancel</button>
+            <button type="button" onClick={onNext} disabled={!n} className={`${btn} bg-[#053877] text-white`} data-testid="travel-pick-next"><PhoneCall className="h-4 w-4" /> Call about these</button>
+          </>}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** One entry per picked flight (29 Nov: up to 3 flights, and one airline call can cover two of them), in pick order. */
+function byFlight(calls: CallView[]): CallView[] {
+  return calls.flatMap((c) => (c.flights?.length ? [...c.flights].sort((a, b) => a.rank - b.rank).map((f) => ({ ...c, flight: f.flight, webPrice: f.webPrice ?? c.webPrice, report: f.report })) : [c]))
+    .sort((a, b) => (a.flights?.[0]?.rank ?? 0) - (b.flights?.[0]?.rank ?? 0));
+}
+
 function Waiting({ calls, live }: { calls: CallView[]; live: boolean }) {
-  const names = list([...calls].sort((a, b) => (a.webPrice ?? 1e9) - (b.webPrice ?? 1e9)).map((c) => airlineName(c.iata, c.airline)));
+  const names = list(Array.from(new Set([...calls].sort((a, b) => (a.webPrice ?? 1e9) - (b.webPrice ?? 1e9)).map((c) => airlineName(c.iata, c.airline)))));
   const calling = calls.some((c) => c.status === "calling");
   const on = calling || live;
   return (
@@ -673,12 +794,12 @@ function CallReport({ calls, trip, results }: { calls: CallView[]; trip: Query; 
   const best = bestOf(calls);
   const quoted = calls.filter((c) => c.status === "done" && c.report?.available === "yes" && c.report.militaryFare != null && c.webPrice != null);
   // The one to show side by side: the saving if there is one, else the closest quote.
-  const shown = best ? calls.find((c) => c.iata === best.iata) : [...quoted].sort((a, b) => (a.report!.militaryFare! - a.webPrice!) - (b.report!.militaryFare! - b.webPrice!))[0];
+  const shown = best ? calls.find((c) => c.iata === best.iata && phoneWin(c) === best.fare) : [...quoted].sort((a, b) => (a.report!.militaryFare! - a.webPrice!) - (b.report!.militaryFare! - b.webPrice!))[0];
   const desk = best ? deskOf(best.iata) : null;
-  const others = calls.filter((c) => c.id !== shown?.id);
+  const others = calls.filter((c) => c !== shown);
   const last = calls.map((c) => c.updatedAt || c.createdAt).sort().pop() ?? "";
   const when = last ? new Date(last).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "";
-  const n = calls.length;
+  const n = new Set(calls.map((c) => c.id)).size;
   const name = shown ? airlineName(shown.iata, shown.airline) : "";
   const flight = shown ? results.find((r) => r.iata === shown.iata && sameFlights(r.flights, shown.flight.flights)) ?? results.find((r) => r.iata === shown.iata) : undefined;
   const freeBags = !!perkTags(flight?.perk, trip.status)?.bags;
@@ -722,7 +843,7 @@ function CallReport({ calls, trip, results }: { calls: CallView[]; trip: Query; 
       )}
       {others.length > 0 && (
         <div className="grid divide-y divide-border border-t border-border text-[13px] sm:grid-cols-2 sm:divide-y-0 [&>*:nth-child(odd)]:sm:border-r [&>*]:border-border">
-          {others.map((c) => <p key={c.id} className="px-4 py-2.5">{callLine(c)}</p>)}
+          {others.map((c, i) => <p key={`${c.id}-${i}`} className="px-4 py-2.5">{callLine(c)}</p>)}
         </div>
       )}
     </div>
@@ -737,7 +858,7 @@ export function callLine(c: CallView): React.ReactNode {
   const win = phoneWin(c);
   return (
     <>
-      <b>{name}:</b>{" "}
+      <b>{name}{(c.flights?.length ?? 0) > 1 && c.flight.flights.length ? ` ${c.flight.flights.join(", ")}` : ""}:</b>{" "}
       {c.status === "failed" ? <>we couldn't get an answer.{web}</>
         : c.report?.available === "no" ? <>no military fare on this flight.{web}</>
         : win != null && c.webPrice != null ? <>military fare {money(win)} vs {money(c.webPrice)} online. <span className="font-semibold">You save {money(c.webPrice - win)}.</span></>
