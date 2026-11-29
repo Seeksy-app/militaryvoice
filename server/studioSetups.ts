@@ -394,7 +394,9 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
   app.post("/api/host/my-studio/setups/:id/duplicate", requireHostSession, async (req, res) => {
     const s = await studio(req, res);
     if (!s) return;
-    const list = await readAll(s.id);
+    // The studio the room is in gets its latest look first, so the copy is exactly what they last left (Andrew, 29 Nov:
+    // a copy came out with the scenes from before their last edits, because that row only caught up on a page load).
+    const list = await syncActive(s.id);
     const x = list.find((y) => y.id === req.params.id);
     if (!x) return res.status(404).json({ message: "That setup isn't there any more." });
     if (list.filter((y) => !y.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved studios. Delete one first.` });
