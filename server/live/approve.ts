@@ -12,10 +12,10 @@
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../storage.js";
 import {
-  approvals, liveScripts, liveSessionPeople, liveSessions, liveSpeakers, runOfShow, stages, studios, versions,
+  approvals, liveScripts, liveSessionParts, liveSessionPeople, liveSessions, liveSpeakers, runOfShow, stages, studios, versions,
   type ApprovalRow, type LiveSessionRow,
 } from "../../shared/schema.js";
-import { type LiveRole, type ScriptKind, sessionMinutes } from "../../shared/live.js";
+import { PART_KIND_LABEL, type LiveRole, type PartKind, type ScriptKind, sessionMinutes } from "../../shared/live.js";
 import { audit, now } from "./access.js";
 import { ProgrammeError, type FrozenRunOfShow } from "./programme.js";
 import { isLiveRow, syncStageScenes } from "../stageConsole.js";
@@ -107,11 +107,16 @@ export async function snapshot(stageId: number): Promise<FrozenRunOfShow> {
   const sp = links.length ? await db.select().from(liveSpeakers).where(inArray(liveSpeakers.id, Array.from(new Set(links.map((l) => l.speakerId))))) : [];
   const byId = new Map(sp.filter((s) => !s.removed).map((s) => [s.id, s]));
   const scripts = await db.select().from(liveScripts).where(and(inArray(liveScripts.sessionId, ids), ne(liveScripts.state, "removed"))).orderBy(liveScripts.id);
+  const parts = await db.select().from(liveSessionParts).where(inArray(liveSessionParts.sessionId, ids)).orderBy(liveSessionParts.sort, liveSessionParts.id);
   return {
     sessions: rows.map((s: LiveSessionRow) => ({
       id: s.id, version: s.version, title: s.title, kind: s.kind, status: s.status, startsAt: s.startsAt, endsAt: s.endsAt, sort: s.sort, mvOnly: s.mvOnly,
       people: links.filter((l) => l.sessionId === s.id && byId.has(l.speakerId)).map((l) => ({ speakerId: l.speakerId, version: byId.get(l.speakerId)!.version, name: byId.get(l.speakerId)!.name, role: l.role })),
       scripts: scripts.filter((x) => x.sessionId === s.id).map((x) => ({ id: x.id, version: x.version, kind: x.kind as ScriptKind })),
+      // Run of show v2: the format and the parts as approved (a v1 session: format "" and no parts).
+      format: s.format, seats: s.seats,
+      parts: parts.filter((x) => x.sessionId === s.id).map((x) => ({ id: x.id, kind: x.kind, on: x.on, seconds: x.seconds, mediaUrl: x.mediaUrl, mediaKind: x.mediaKind,
+        mediaLabel: x.mediaLabel, mediaState: x.mediaState, layout: x.layout, scriptId: x.scriptId, version: x.version })),
     })),
   };
 }
@@ -126,7 +131,12 @@ async function freezeRunOfShow(productionId: number, stageId: number, version: n
 
 /* ── The stage studio's run of show (what the console follows) ── */
 
-type LiveRow = { sourceKey: string; kind: string; title: string; notes: string; startAtUtc: string; durationMinutes: number; mediaUrl: string; mediaKind: string; mediaLabel: string };
+type LiveRow = { sourceKey: string; kind: string; title: string; notes: string; startAtUtc: string; durationMinutes: number; mediaUrl: string; mediaKind: string; mediaLabel: string;
+  /* Run of show v2: set on part rows only; null on every other row. */ segmentKey: string | null; part: string | null; partOn: boolean | null };
+/** The console row kind for a v2 part (RUN_ITEM_KINDS). */
+const PART_ROW_KIND: Record<PartKind, string> = { sponsor_open: "Sponsor", intro: "Intro", speakers: "Segment", outro: "Custom", sponsor_close: "Sponsor", transition: "Handoff", break: "Break" };
+/** A console row written from a frozen LIVE run of show (v1 session/script rows, and v2 part rows). */
+export const isLiveConsoleRow = (r: { sourceKey: string }) => isLiveRow(r) || /^live-part-\d+$/.test(r.sourceKey);
 const SCRIPT_LABEL: Record<ScriptKind, string> = { intro: "Intro", transition: "Transition", sponsor_read: "Sponsor read", outro: "Outro" };
 const SCRIPT_ROW_KIND: Record<ScriptKind, string> = { intro: "Intro", transition: "Handoff", sponsor_read: "Sponsor", outro: "Custom" };
 const shift = (iso: string, s: number) => new Date(Date.parse(iso) + s * 1000).toISOString();
@@ -136,14 +146,38 @@ const shift = (iso: string, s: number) => new Date(Date.parse(iso) + s * 1000).t
  *  when it's still the frozen version. */
 export function liveRows(frozen: FrozenRunOfShow, audio: Map<number, { version: number; url: string }>): LiveRow[] {
   const out: LiveRow[] = [];
+  const none = { segmentKey: null, part: null, partOn: null };
   for (const s of frozen.sessions) {
     const starts = s.startsAt ?? "", ends = s.endsAt ?? "";
     if (s.status === "cancelled" || !starts || !ends) continue;
     const names = (s.people ?? []).map((p) => p.name).filter(Boolean);
+    // Run of show v2: a segment (or a transition/break with its part) writes one row per part that's on, in order,
+    // instead of its one session row. Off parts aren't written. A file goes on only once it's checked ("ready").
+    // Approved intro/outro audio from Alex (only while live:voice is on) rides on the part when it has no file.
+    const parts = (s.parts ?? []).filter((x) => x.on);
+    if ((s.format || s.kind === "transition" || s.kind === "break") && (s.parts ?? []).length) {
+      let at = Date.parse(starts);
+      for (const x of parts) {
+        const kind = x.kind as PartKind;
+        const script = s.scripts.find((y) => (kind === "intro" || kind === "outro") && y.kind === kind);
+        const a = script ? audio.get(script.id) : undefined;
+        const voice = a && script && a.version === script.version ? a.url : "";
+        const file = x.mediaState === "ready" ? x.mediaUrl : "";
+        out.push({
+          sourceKey: `live-part-${x.id}`, kind: PART_ROW_KIND[kind] ?? "Custom", title: kind === "transition" || kind === "break" ? s.title : `${PART_KIND_LABEL[kind] ?? "Part"}: ${s.title}`,
+          notes: kind === "speakers" && names.length ? `With ${names.join(", ")}` : "", startAtUtc: new Date(at).toISOString(),
+          durationMinutes: Math.ceil(x.seconds / 60), mediaUrl: file || voice, mediaKind: file ? (x.mediaKind === "image" ? "image" : "video") : "video",
+          mediaLabel: file ? x.mediaLabel : voice ? `Alex reads the ${kind}` : "",
+          segmentKey: `live-session-${s.id}`, part: kind, partOn: true,
+        });
+        at += x.seconds * 1000;
+      }
+      continue;
+    }
     out.push({
       sourceKey: `live-session-${s.id}`, kind: s.kind === "break" ? "Break" : "Segment", title: s.title,
       notes: names.length ? `With ${names.join(", ")}` : "", startAtUtc: starts, durationMinutes: sessionMinutes(starts, ends),
-      mediaUrl: "", mediaKind: "video", mediaLabel: "",
+      mediaUrl: "", mediaKind: "video", mediaLabel: "", ...none,
     });
     s.scripts.forEach((x, i) => {
       const kind = (x.kind ?? "intro") as ScriptKind;
@@ -152,7 +186,7 @@ export function liveRows(frozen: FrozenRunOfShow, audio: Map<number, { version: 
       out.push({
         sourceKey: `live-script-${x.id}`, kind: SCRIPT_ROW_KIND[kind] ?? "Custom", title: `${SCRIPT_LABEL[kind] ?? "Script"}: ${s.title}`, notes: "",
         startAtUtc: kind === "outro" ? shift(ends, -2 + i * 0.001) : shift(starts, -1 + i * 0.001), durationMinutes: 0,
-        mediaUrl: url, mediaKind: "video", mediaLabel: url ? `Alex reads the ${(SCRIPT_LABEL[kind] ?? "script").toLowerCase()}` : "",
+        mediaUrl: url, mediaKind: "video", mediaLabel: url ? `Alex reads the ${(SCRIPT_LABEL[kind] ?? "script").toLowerCase()}` : "", ...none,
       });
     });
   }
@@ -173,7 +207,7 @@ export async function refreshConsole(productionId: number, stageId: number, by: 
   const audio = new Map(sc.filter((x) => x.state === "approved" && x.audioUrl).map((x) => [x.id, { version: x.version, url: x.audioUrl }]));
   const want = liveRows(frozen, audio);
   const existing = await db.select().from(runOfShow).where(eq(runOfShow.eventId, studio.eventId));
-  const have = new Map(existing.filter(isLiveRow).map((r) => [r.sourceKey, r]));
+  const have = new Map(existing.filter(isLiveConsoleRow).map((r) => [r.sourceKey, r]));
   const t = now();
   for (const w of want) {
     const prev = have.get(w.sourceKey);

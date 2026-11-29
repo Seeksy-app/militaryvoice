@@ -70,6 +70,9 @@ export type FrozenRunOfShow = {
     scripts: { id: number; version: number; kind?: ScriptKind }[];
     // What the console rows are written from (step 2, approve.ts).
     kind?: string; status?: string; startsAt?: string; endsAt?: string; sort?: number; mvOnly?: boolean;
+    // Run of show v2 (29 Nov): absent on copies frozen before it, which play as v1.
+    format?: string; seats?: number;
+    parts?: { id: number; kind: string; on: boolean; seconds: number; mediaUrl: string; mediaKind: string; mediaLabel: string; mediaState: string; layout: string; scriptId: number; version: number }[];
   }[];
 };
 async function approvedOf(stageId: number): Promise<{ version: number; at: string; data: FrozenRunOfShow } | null> {
