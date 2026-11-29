@@ -3807,6 +3807,12 @@ export const travelCalls = pgTable("travel_calls", {
   flight: text("flight").notNull(),
   /** The price the search showed for this itinerary, in whole cents (0 = none listed). */
   webPriceCents: integer("web_price_cents").notNull().default(0),
+  /**
+   * Flights: every flight the traveler picked on this airline, in their order, as JSON text [{rank, flight, webPriceCents}]
+   * (Andrew 29 Nov: "pick your top two flights or top three flights… we'll only call up to three"). `flight` and
+   * `webPriceCents` stay the first of them. "" on calls made before then (one flight).
+   */
+  picks: text("picks").notNull().default(""),
   status: text("status").notNull().default("waiting"),
   /** The number actually rung (the airline's desk, or a test number while testing). */
   calledNumber: text("called_number").notNull().default(""),

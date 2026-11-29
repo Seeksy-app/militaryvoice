@@ -303,7 +303,22 @@ export type TravelCallReport = {
   difference: number | null;
   conditions: string;
   summary: string;
+  /** One per flight they picked on this airline, in their order (Andrew 29 Nov: top two or three). */
+  flights?: TravelFlightReport[];
 };
+/** What the airline said about one picked flight: the military fare it quoted, or that it couldn't quote one. */
+export type TravelFlightReport = {
+  /** Their ranking across everything they picked (1 = first choice). */
+  rank: number;
+  available: "yes" | "no" | "unknown";
+  militaryFare: number | null;
+  difference: number | null;
+  conditions: string;
+  summary: string;
+};
+/** One flight they picked, as stored on its airline's call. */
+type CallPick = { rank: number; flight: CallFlight; webPriceCents: number };
+export const PICKS_MAX = 3;
 export type TravelCallView = {
   id: number;
   iata: string;
@@ -314,14 +329,33 @@ export type TravelCallView = {
   /** waiting: saved, the call hasn't gone out yet; calling; done; failed. */
   status: "waiting" | "calling" | "done" | "failed";
   report: TravelCallReport | null;
+  /** Every flight asked about on this call, in their order, each with its own answer once the call is done. */
+  flights: { rank: number; flight: CallFlight; webPrice: number | null; report: TravelFlightReport | null }[];
   error: string;
   createdAt: string;
   updatedAt: string;
 };
 
+/** The flights on a call: its picks, or (calls from before 29 Nov) the one flight. */
+function picksOf(c: TravelCallRow): CallPick[] {
+  try {
+    const p = c.picks ? (JSON.parse(c.picks) as CallPick[]) : [];
+    if (Array.isArray(p) && p.length) return p;
+  } catch { /* fall through */ }
+  return [{ rank: 1, flight: JSON.parse(c.flight) as CallFlight, webPriceCents: c.webPriceCents }];
+}
+
 function viewOf(c: TravelCallRow): TravelCallView {
   let report: TravelCallReport | null = null;
   try { report = c.report ? (JSON.parse(c.report) as TravelCallReport) : null; } catch { report = null; }
+  const picks = picksOf(c);
+  const forPick = (p: CallPick, n: number): TravelFlightReport | null => {
+    if (!report) return null;
+    const hit = report.flights?.find((f) => f.rank === p.rank);
+    if (hit) return hit;
+    // A one-flight report (before 29 Nov) is that flight's answer.
+    return n === 0 && picks.length === 1 ? { rank: p.rank, available: report.available, militaryFare: report.militaryFare, difference: report.difference, conditions: report.conditions, summary: report.summary } : null;
+  };
   return {
     id: c.id,
     iata: c.iata,
@@ -331,6 +365,7 @@ function viewOf(c: TravelCallRow): TravelCallView {
     webPrice: c.webPriceCents ? c.webPriceCents / 100 : null,
     status: (["waiting", "calling", "done", "failed"].includes(c.status) ? c.status : "waiting") as TravelCallView["status"],
     report,
+    flights: picks.map((p, n) => ({ rank: p.rank, flight: p.flight, webPrice: p.webPriceCents ? p.webPriceCents / 100 : null, report: forPick(p, n) })),
     error: c.error,
     createdAt: c.createdAt,
     updatedAt: c.updatedAt,
@@ -341,8 +376,29 @@ const spoken = (leg: FlightLeg) => leg.segments.map((s) => `${s.flight_number} f
 const spokenDate = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
 
 /** What the assistant says and does. Everything personal stays off the call. */
+const tripOf = (f: CallFlight) => `${spokenDate(f.depart)}: ${spoken(f.outbound)}${f.inbound && f.return ? `; returning ${spokenDate(f.return)}: ${spoken(f.inbound)}` : ""}`;
+/** Two or three flights on one airline: one call asks about each, in the traveler's order. */
+function picksPrompt(airline: string, picks: CallPick[]) {
+  const options = picks.map((p, n) => `Option ${n + 1}, one adult, ${p.flight.cabin || "economy"}: ${tripOf(p.flight)}.${p.webPriceCents ? ` The public web price is $${(p.webPriceCents / 100).toFixed(2)} total.` : ""}`).join("\n");
+  const one = callPrompt(airline, picks[0].flight, null);
+  const swaps: [RegExp | string, string][] = [
+    [/Your one job is to learn whether [\s\S]+? costs\./, `Your one job is to learn whether ${airline} has a military fare on each of ${picks.length} exact itineraries the traveler picked, and what each costs.`],
+    [/The itinerary, one adult, [\s\S]+?\n\nHow to run the call:/, `The itineraries, in the traveler's order of preference:\n${options}\n\nHow to run the call:`],
+    ["- Ask: is there a military fare for personal travel on exactly these flights, and what is the total price? Read the flight numbers, dates and airports slowly.", "- Take the options one at a time, in order. For each, ask: is there a military fare for personal travel on exactly these flights, and what is the total price? Read the flight numbers, dates and airports slowly, and say which option you're on."],
+    ["- If there is one, ask what", "- For each option that has one, ask what"],
+    ["- If there isn't one, ask once whether any other military discount applies, then thank them.", "- If an option has none, say so and move to the next. After the last option, ask once whether any other military discount applies."],
+    ["- Discuss anything other than this fare.", "- Discuss anything other than these fares."],
+  ];
+  let prompt = one.prompt;
+  for (const [from, to] of swaps) {
+    const next = prompt.replace(from, to);
+    if (next === prompt) throw new Error(`picksPrompt: a line didn't change (${String(from).slice(0, 40)})`);
+    prompt = next;
+  }
+  return { greeting: one.greeting, prompt };
+}
 function callPrompt(airline: string, f: CallFlight, webPrice: number | null) {
-  const trip = `${spokenDate(f.depart)}: ${spoken(f.outbound)}${f.inbound && f.return ? `; returning ${spokenDate(f.return)}: ${spoken(f.inbound)}` : ""}`;
+  const trip = tripOf(f);
   const greeting = `Hi, I'm an automated assistant calling on behalf of a traveler who's an active-duty U.S. service member. I'm not booking today, just asking about a fare. Is this the right place to ask about military fares?`;
   const prompt = `You are an automated phone assistant for MilitaryVoices.ai. You are calling ${airline} reservations on behalf of one traveler, an active-duty U.S. service member traveling for personal reasons (a conference or speaking trip, not on orders). Your one job is to learn whether ${airline} has a military fare on one exact itinerary, and what it costs.
 
@@ -402,9 +458,11 @@ export async function placeCall(id: number): Promise<TravelCallRow> {
     if ("error" in p) return fail(p.error);
     plan = p;
   } else {
-    const f = JSON.parse(c.flight) as CallFlight;
+    const picks = picksOf(c);
     const airline = airlineByIata(c.iata)?.airline || c.iata;
-    plan = { to: MILITARY_CALL_DESKS[c.iata]?.phone || "", ...callPrompt(airline, f, c.webPriceCents ? c.webPriceCents / 100 : null), vars: { airline, flights: f.flights.join(", ") } };
+    let words: { greeting: string; prompt: string };
+    try { words = picks.length > 1 ? picksPrompt(airline, picks) : callPrompt(airline, picks[0].flight, c.webPriceCents ? c.webPriceCents / 100 : null); } catch (err) { return fail((err as Error).message); }
+    plan = { to: MILITARY_CALL_DESKS[c.iata]?.phone || "", ...words, vars: { airline, flights: picks.flatMap((p) => p.flight.flights).join(", ") } };
   }
   // While a test number is set, every call rings it instead.
   const to = (await testNumber()) || plan.to;
@@ -479,7 +537,39 @@ export async function refresh(c: TravelCallRow): Promise<TravelCallRow> {
   return row;
 }
 
+/** Two or three flights on one call: an answer per flight, each only from what the airline said. */
+async function writePicksReport(c: TravelCallRow, picks: CallPick[], transcript: string): Promise<TravelCallReport> {
+  const list = picks.map((p, n) => `Option ${n + 1}: ${p.flight.flights.join(", ")} on ${p.flight.depart}${p.flight.return ? `, returning ${p.flight.return}` : ""}${p.webPriceCents ? ` (public web price $${(p.webPriceCents / 100).toFixed(2)})` : ""}`).join("\n");
+  const client = new Anthropic();
+  const out = await client.messages.create({
+    model: "claude-sonnet-5",
+    max_tokens: 1200,
+    system: `You read the transcript of a phone call in which an automated assistant asked an airline whether a military fare exists on each of several itineraries and what each costs. The itineraries, in order:\n${list}\nAnswer ONLY from what the airline's agent said in the transcript; never guess, and never carry a price from one option to another. Reply with one JSON object and nothing else: {"flights": [{"option": number, "available": "yes" | "no" | "unknown", "militaryFare": number or null (the total the agent quoted for that option's military fare, in US dollars), "conditions": string (as the agent said them; empty if none), "summary": string (one plain sentence for the traveler about that option, e.g. "They quoted a military fare of $412 on option 1, $38 less than the web price." or "They couldn't quote a military fare on option 2.")}], "summary": string (one or two plain sentences across all the options)}. Give one entry per option, in order; an option the call never reached is "unknown".`,
+    messages: [{ role: "user", content: `Transcript:\n\n${transcript.slice(0, 30_000)}` }],
+  });
+  const text = out.content.filter((b) => b.type === "text").map((b) => (b as { text: string }).text).join("").trim();
+  const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as { flights?: { option?: number; available?: string; militaryFare?: unknown; conditions?: unknown; summary?: unknown }[]; summary?: unknown };
+  const flights: TravelFlightReport[] = picks.map((p, n) => {
+    const f = (j.flights ?? []).find((x) => Number(x.option) === n + 1);
+    const available = f?.available === "yes" || f?.available === "no" ? f.available : "unknown";
+    const militaryFare = typeof f?.militaryFare === "number" && f.militaryFare > 0 ? Math.round(f.militaryFare * 100) / 100 : null;
+    const web = p.webPriceCents ? p.webPriceCents / 100 : null;
+    return {
+      rank: p.rank,
+      available,
+      militaryFare,
+      difference: militaryFare !== null && web !== null ? Math.round((militaryFare - web) * 100) / 100 : null,
+      conditions: String(f?.conditions ?? "").slice(0, 600),
+      summary: String(f?.summary ?? "").slice(0, 300) || "They couldn't quote a military fare on this one.",
+    };
+  });
+  const first = flights[0];
+  return { available: first.available, militaryFare: first.militaryFare, difference: first.difference, conditions: first.conditions, summary: String(j.summary ?? "").slice(0, 400) || first.summary, flights };
+}
+
 async function writeReport(c: TravelCallRow, transcript: string): Promise<TravelCallReport> {
+  const picks = picksOf(c);
+  if (picks.length > 1) return writePicksReport(c, picks, transcript);
   const web = c.webPriceCents ? c.webPriceCents / 100 : null;
   const client = new Anthropic();
   const out = await client.messages.create({
@@ -501,30 +591,72 @@ async function writeReport(c: TravelCallRow, transcript: string): Promise<Travel
   };
 }
 
-async function requestCall(email: string, searchId: number, i: number): Promise<TravelCallView> {
-  const [s] = await db.select().from(travelSearches).where(and(eq(travelSearches.id, searchId), eq(travelSearches.ownerEmail, email), eq(travelSearches.kind, "flight"))).limit(1);
-  if (!s?.results) throw new HttpError(404, "Search again, then pick the flight.");
-  const q = JSON.parse(s.query) as TravelQuery;
-  const raw = (JSON.parse(s.results) as ParallelResult[])[i];
-  const res = raw ? shape([raw], q)[0] : undefined;
+/** One result of one of their own searches, checked for "Have us call". */
+async function pickOf(email: string, searchId: number, i: number, searches: Map<number, { q: TravelQuery; raw: ParallelResult[] } | null>) {
+  if (!searches.has(searchId)) {
+    const [s] = await db.select().from(travelSearches).where(and(eq(travelSearches.id, searchId), eq(travelSearches.ownerEmail, email), eq(travelSearches.kind, "flight"))).limit(1);
+    let raw: ParallelResult[] = [];
+    try { raw = s?.results ? (JSON.parse(s.results) as ParallelResult[]) : []; } catch { raw = []; }
+    searches.set(searchId, s?.results ? { q: JSON.parse(s.query) as TravelQuery, raw } : null);
+  }
+  const got = searches.get(searchId);
+  if (!got) throw new HttpError(404, "Search again, then pick the flight.");
+  const raw = got.raw[i];
+  const res = raw ? shape([raw], got.q)[0] : undefined;
   if (!res) throw new HttpError(404, "Search again, then pick the flight.");
-  if (!res.canCall) throw new HttpError(400, q.status === "active" ? `${res.airline} doesn't quote military fares by phone. Book it online.` : "Phone-only military fares are for active duty.");
-  const calls = await db.select({ id: travelCalls.id }).from(travelCalls).where(and(eq(travelCalls.ownerEmail, email), gte(travelCalls.createdAt, dayStart())));
-  if (calls.length >= CALLS_A_DAY) throw new HttpError(429, `You've asked for today's ${CALLS_A_DAY} calls. Ask again tomorrow.`);
+  if (!res.canCall) throw new HttpError(400, got.q.status === "active" ? `${res.airline} doesn't quote military fares by phone. Book it online.` : "Phone-only military fares are for active duty.");
+  const q = got.q;
   // The airports this flight really uses (a metro search has several on each side).
   const flight: CallFlight = { from: res.outbound.departure_airport || airportsOf(q.from)[0], to: res.outbound.arrival_airport || airportsOf(q.to)[0], depart: q.depart, return: q.return, flights: res.flights, outbound: res.outbound, inbound: res.inbound, cabin: String(res.outbound.segments[0]?.cabin ?? "Economy") };
-  let [row] = await db.insert(travelCalls).values({
-    ownerEmail: email,
-    searchId,
-    iata: res.iata,
-    traveler: q.status,
-    flight: JSON.stringify(flight),
-    webPriceCents: res.price ? Math.round(res.price * 100) : 0,
-    createdAt: now(),
-    updatedAt: now(),
-  }).returning();
-  if (await callsLive()) row = await placeCall(row.id).catch(() => row);
-  return viewOf(row);
+  return { res, q, flight };
+}
+
+/**
+ * "Have us call" on their top picks (Andrew 29 Nov: "Please pick your top two flights or top three flights, and then
+ * we'll call. It can be the same airline or different airlines, but we'll only call up to three"). 1 to PICKS_MAX
+ * results of their own searches, in their order. One call per airline asks about every pick on it, in that order, so
+ * three flights on two airlines is two calls. The shared CALLS_A_DAY counts calls, not flights.
+ */
+async function requestCalls(email: string, refs: { searchId: number; i: number }[]): Promise<TravelCallView[]> {
+  if (!refs.length) throw new HttpError(400, "Pick a flight first.");
+  if (refs.length > PICKS_MAX) throw new HttpError(400, `Pick up to ${PICKS_MAX} flights.`);
+  if (new Set(refs.map((r) => `${r.searchId}:${r.i}`)).size !== refs.length) throw new HttpError(400, "Pick each flight once.");
+  const searches = new Map<number, { q: TravelQuery; raw: ParallelResult[] } | null>();
+  const picked = [];
+  for (const r of refs) picked.push(await pickOf(email, r.searchId, r.i, searches));
+  // Group by airline, keeping their order: the airline of their first pick is the first call.
+  const groups = new Map<string, { searchId: number; traveler: TravelerStatus; picks: CallPick[] }>();
+  picked.forEach((p, n) => {
+    const g = groups.get(p.res.iata) ?? groups.set(p.res.iata, { searchId: refs[n].searchId, traveler: p.q.status, picks: [] }).get(p.res.iata)!;
+    g.picks.push({ rank: n + 1, flight: p.flight, webPriceCents: p.res.price ? Math.round(p.res.price * 100) : 0 });
+  });
+  const calls = await db.select({ id: travelCalls.id }).from(travelCalls).where(and(eq(travelCalls.ownerEmail, email), gte(travelCalls.createdAt, dayStart())));
+  const left = Math.max(0, CALLS_A_DAY - calls.length);
+  if (!left) throw new HttpError(429, `You've asked for today's ${CALLS_A_DAY} calls. Ask again tomorrow.`);
+  if (groups.size > left) throw new HttpError(429, `Those flights need ${groups.size} calls (one per airline), and you have ${left} left today. Pick flights on fewer airlines, or ask again tomorrow.`);
+  const live = await callsLive();
+  const out: TravelCallView[] = [];
+  for (const [iata, g] of Array.from(groups)) {
+    let [row] = await db.insert(travelCalls).values({
+      ownerEmail: email,
+      searchId: g.searchId,
+      iata,
+      traveler: g.traveler,
+      flight: JSON.stringify(g.picks[0].flight),
+      webPriceCents: g.picks[0].webPriceCents,
+      // Always kept, so a lone pick keeps its rank (their 2nd choice on its own airline is still "2").
+      picks: JSON.stringify(g.picks),
+      createdAt: now(),
+      updatedAt: now(),
+    }).returning();
+    if (live) row = await placeCall(row.id).catch(() => row);
+    out.push(viewOf(row));
+  }
+  return out;
+}
+
+async function requestCall(email: string, searchId: number, i: number): Promise<TravelCallView> {
+  return (await requestCalls(email, [{ searchId, i }]))[0];
 }
 
 // ---- Routes -------------------------------------------------------------------------------------------------------
@@ -565,6 +697,13 @@ export function registerCreatorTravel(app: Express, requireHostSession: RequestH
   app.post("/api/travel/calls", requireHostSession, async (req, res) => {
     try {
       await schemaIsReady();
+      // Their top picks: { flights: [{ searchId, i }, ...] } in their order, 1 to 3. One call per airline.
+      if (Array.isArray(req.body?.flights)) {
+        const refs = (req.body.flights as unknown[]).map((f) => ({ searchId: Number((f as { searchId?: unknown })?.searchId), i: Number((f as { i?: unknown })?.i) }));
+        if (refs.some((r) => !Number.isInteger(r.searchId) || !Number.isInteger(r.i) || r.i < 0)) throw new HttpError(400, "Pick a flight first.");
+        const calls = await requestCalls(emailOf(req), refs);
+        return void res.status(201).json({ calls, callsLive: await callsLive() });
+      }
       const searchId = Number(req.body?.searchId);
       const i = Number(req.body?.i);
       if (!Number.isInteger(searchId) || !Number.isInteger(i) || i < 0) throw new HttpError(400, "Pick a flight first.");
