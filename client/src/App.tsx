@@ -27,6 +27,7 @@ import Landing from "@/pages/Landing";
 import EventRoute from "@/pages/EventPage";
 import Faq from "@/pages/Faq";
 import HelpYoutube from "@/pages/HelpYoutube";
+import HelpFacebook from "@/pages/HelpFacebook";
 import ReviewLogin from "@/pages/ReviewLogin";
 import HelpZoom from "@/pages/HelpZoom";
 import HelpZoomStory from "@/pages/HelpZoomStory";
@@ -142,6 +143,7 @@ function AppRouter() {
       {/* The address read on air: short to say, and counted as on-air when it lands. */}
       <Route path="/find">{() => { if (typeof window !== "undefined") window.location.replace("/discover?src=on-air"); return null; }}</Route>
       <Route path="/help/youtube">{() => <HelpYoutube />}</Route>
+      <Route path="/help/facebook">{() => <HelpFacebook />}</Route>
       <Route path="/help/zoom">{() => <HelpZoom />}</Route>
       <Route path="/help/zoom-story">{() => <HelpZoomStory />}</Route>
       <Route path="/help/podcast">{() => <HelpPodcast />}</Route>

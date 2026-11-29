@@ -8,6 +8,8 @@ import { apiRequest } from "@/lib/queryClient";
 import { BrandMark, BrandGroup } from "@/components/BrandMark";
 import { ConnectYoutube } from "@/components/ConnectYoutube";
 import { InfoTip } from "@/components/InfoTip";
+import { FacebookKeySteps } from "@/components/FacebookKeySteps";
+import { showGuide, type GuideStep } from "@/components/Guide";
 
 /**
  * Integrations → Live streaming (Andrew, 22 Nov 2026: the one-place Live mockup; regrouped 24 Nov into going out and
@@ -87,19 +89,28 @@ function LivePageRow() {
   );
 }
 
+/** After the Facebook steps: the pointer on Add a key, each box, then Save (Andrew, 29 Nov: "A, build it"). */
+const FB_POINT: GuideStep[] = [
+  { title: "Add a key", at: [{ sel: '[data-testid="live-add-facebook"]', text: "Click Add a key to open the two boxes." }] },
+  { title: "Server address", at: [{ sel: '[data-testid="live-key-form"] [aria-label="Server address"]', text: "Facebook's server is already in. Leave it, unless Facebook showed you a different Server URL." }] },
+  { title: "Stream key", at: [{ sel: '[data-testid="live-key-input"]', text: "Paste the Stream key you copied from Facebook." }] },
+  { title: "Save key", at: [{ sel: '[data-testid="live-key-save"]', text: "Save it. Your Facebook lives use this key from now on." }] },
+];
+
 /** Facebook and any other site's key: the same keys the studio's Go live lists, kept per studio. */
 function KeysRows() {
   const qc = useQueryClient();
   const { toast } = useToast();
   const { data } = useQuery<StudioKeys>({ queryKey: MY_STUDIO, queryFn: async () => (await apiRequest("GET", "/api/host/my-studio")).json() });
   const [adding, setAdding] = useState<"" | "facebook" | "other">("");
+  const [how, setHow] = useState(false); // the Facebook steps, open under the row
   const [form, setForm] = useState({ name: "", url: "", key: "" });
   const patch = useMutation({
     mutationFn: async (b: Record<string, unknown>) => (await apiRequest("PATCH", "/api/host/my-studio", b)).json(),
     onSuccess: (d) => { qc.setQueryData(MY_STUDIO, (old: object | undefined) => ({ ...(old ?? {}), ...d })); },
     onError: (e: Error) => toast({ title: "Couldn't save that", description: e.message, variant: "destructive" }),
   });
-  const open = (kind: "facebook" | "other") => { setAdding(kind); setForm(kind === "facebook" ? { name: "Facebook", url: FACEBOOK_RTMP, key: "" } : { name: "", url: "", key: "" }); };
+  const open = (kind: "facebook" | "other") => { setAdding(kind); if (kind === "facebook") setHow(false); setForm(kind === "facebook" ? { name: "Facebook", url: FACEBOOK_RTMP, key: "" } : { name: "", url: "", key: "" }); };
   const save = () => patch.mutate({ addStream: form }, { onSuccess: () => { setAdding(""); toast({ title: `${form.name || "Key"} saved` }); } });
   const streams = data?.streams ?? [];
   const input = "h-10 w-full min-w-0 rounded-lg border border-[#d0d5dd] bg-white px-3 text-sm outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15 dark:bg-transparent";
@@ -114,13 +125,16 @@ function KeysRows() {
         </button>
         <button type="button" onClick={() => setAdding("")} className="h-9 px-2 text-sm font-semibold text-[#667085] hover:text-[#344054]">Cancel</button>
       </div>
-      {adding === "facebook" && <p className="text-[13px] text-muted-foreground">In Facebook's Live Producer, choose <b>Streaming software</b> and turn on <b>persistent stream key</b>, then copy the key here.</p>}
+      {adding === "facebook" && !how && <p className="text-[13px] text-muted-foreground">Where's my key? <button type="button" onClick={() => setHow(true)} className="font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]" data-testid="live-facebook-how-form">Show me how</button></p>}
     </form>
   );
   return (
     <>
-      <LiveRow testId="row-live-facebook" icon={<BrandMark brand="facebook" tile />} name="Facebook Live" line="Use the persistent stream key from Facebook's Live Producer."
+      <LiveRow testId="row-live-facebook" icon={<BrandMark brand="facebook" tile />} name="Facebook Live"
+        line={<>Use the persistent stream key from Facebook's Live Producer.{!how && adding !== "facebook" && <> <button type="button" onClick={() => setHow(true)} className="font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]" data-testid="live-facebook-how">Show me how</button></>}</>}
         right={adding !== "facebook" ? <button type="button" onClick={() => open("facebook")} className={ghost} data-testid="live-add-facebook">Add a key</button> : undefined}>
+        {/* "Add my key" hands over to the pointer: from Add a key, or from the first box when the form is already open. */}
+        {how && <FacebookKeySteps onClose={() => setHow(false)} onDone={() => { setHow(false); window.setTimeout(() => showGuide(adding === "facebook" ? FB_POINT.slice(1) : FB_POINT), 150); }} />}
         {adding === "facebook" && formBox}
       </LiveRow>
       {/* Each on its own row (Andrew, 24 Nov: "LinkedIn and Instagram: why are they together?"). Neither keeps a key, so
