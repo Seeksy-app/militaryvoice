@@ -4040,7 +4040,8 @@ export function registerRoutes(app: Express): void {
       const job = await jobFor(email, row);
       // Two posts at the same minute and we can't tell which: better to say so than cancel the wrong one.
       if (!job) return res.status(409).json({ message: "Couldn't tell which post that is in your schedule. Cancel it from Upload-Post, or ask us." });
-      if (job !== "gone") await cancelScheduledPost(job);
+      // Upload-Post no longer has the job (29 Nov: Frank's post 65, scheduled for Oct 19, never went): nothing can go out, so the row just goes.
+      if (job !== "gone") await cancelScheduledPost(job).catch((err: Error) => { if (!/job not found/i.test(err.message)) throw err; });
       await storage.deleteHostPost(row.id);
       res.json({ ok: true });
     } catch (err) {
