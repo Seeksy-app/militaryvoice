@@ -17,6 +17,7 @@ import { roomInviteLink } from "./myStudio.js";
 import { inviteShow, showFor, type Show } from "./hostShows.js";
 import { buildShareCard } from "./shareCard.js";
 import { attachBrief, deleteBriefOf, ensureBriefs } from "./guestBrief.js";
+import { bookingLinkIfOn } from "./booking.js";
 
 const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
 
@@ -80,6 +81,8 @@ function ensure(): Promise<void> {
     await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS show_id INTEGER NOT NULL DEFAULT 0`);
     // The guest's LinkedIn, if the host has it (Andrew, 24 Nov): for show prep (who they are, questions to ask). Never their photo.
     await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS linkedin_url TEXT NOT NULL DEFAULT ''`);
+    // 1 = the host ticked "Include my booking page so they can pick a time" (29 Nov). Only used while their page is on.
+    await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS include_booking INTEGER NOT NULL DEFAULT 0`);
     // Where it's recorded when it's the host's own tool (streamyard | restream | obs; '' = Zoom or ours), so the email names the link right.
     await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS link_kind TEXT NOT NULL DEFAULT ''`);
     // The guest brief (26 Nov): guest_briefs, and brief_id here.
@@ -103,7 +106,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
   const view = (r: Record<string, unknown>) => {
     let answers: Record<string, string> = {}; try { answers = JSON.parse(String(r.answers || "{}")); } catch { answers = {}; }
     let questions: string[] = []; try { questions = JSON.parse(String(r.questions || "[]")); } catch { questions = []; }
-    return { id: r.id, questions, guestName: r.guest_name, guestEmail: r.guest_email, whenText: r.when_text, whenIso: r.when_iso, linkedinUrl: r.linkedin_url ?? "", zoomLink: r.zoom_link, linkLater: Number(r.link_later ?? 0) === 1, note: r.note, showId: Number(r.show_id ?? 0) || null, status: r.status, answers, hasPhoto: !!r.photo_key, invitedAt: r.invited_at, answeredAt: r.answered_at, usedRec: r.used_rec, briefId: Number(r.brief_id ?? 0) || null, link: `${ORIGIN}/guest-invite/${r.token}` };
+    return { id: r.id, questions, guestName: r.guest_name, guestEmail: r.guest_email, whenText: r.when_text, whenIso: r.when_iso, linkedinUrl: r.linkedin_url ?? "", zoomLink: r.zoom_link, linkLater: Number(r.link_later ?? 0) === 1, includeBooking: Number(r.include_booking ?? 0) === 1, note: r.note, showId: Number(r.show_id ?? 0) || null, status: r.status, answers, hasPhoto: !!r.photo_key, invitedAt: r.invited_at, answeredAt: r.answered_at, usedRec: r.used_rec, briefId: Number(r.brief_id ?? 0) || null, link: `${ORIGIN}/guest-invite/${r.token}` };
   };
 
   app.get("/api/host/guest-invites", requireHostSession, async (req, res) => {
@@ -138,10 +141,13 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     const profile = await storage.getProfileByEmail(email);
     const title = show?.title || (profile?.podcastName ?? "");
     const tok = rows(await db.execute(sql`select invite_token from personal_studios where owner_email=${email} limit 1`))[0]?.invite_token;
+    const bookingUrl = await bookingLinkIfOn(email);
     // fromShow: the address follows the picked show, so "Change the name" doesn't apply.
     res.json({
       slug, address: `${slug}@militaryvoices.ai`, replyTo: email, fromShow: !!show && slug === show.slug,
       who: profile?.hostName || title || "Your host", show: title, studioLink: tok ? `${ORIGIN}/my-studio/join/${tok}${show ? `?show=${show.id}` : ""}` : "",
+      // "Include my booking page so they can pick a time": shown only while the page is on (on is false without a link).
+      booking: { on: !!bookingUrl, url: bookingUrl },
     });
   });
   app.put("/api/host/guest-invites/sender", requireHostSession, async (req, res) => {
@@ -187,7 +193,12 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     if (zoomLink && !/^https?:\/\/\S+$/i.test(zoomLink)) return res.status(400).json({ message: `The ${linkKind ? "link" : "Zoom link"} should start with https://` });
     // On Zoom, the guest needs the link from somewhere: pasted here, or the host's word that they'll send it themselves.
     const linkLater = !zoomLink && req.body?.linkLater === true;
-    if (!zoomLink && !linkLater) return res.status(400).json({ message: linkKind ? "Paste the link your guest opens, or tick \"I'll send the link in a separate email\"." : "Paste your Zoom link, or tick \"I'll send the Zoom link in a separate email\"." });
+    // "Include my booking page": the guest picks the time there, so the day and time are optional. Ignored while the page
+    // is off (the invite goes as it always has).
+    const bookingUrl = req.body?.includeBooking === true ? await bookingLinkIfOn(owner) : "";
+    // With the booking page included the link is optional (Andrew, 29 Nov: "Yes, both"): the booking confirmation
+    // carries the host's /<handle>/meet link. Without it, the guest needs a link as before.
+    if (!zoomLink && !linkLater && !bookingUrl) return res.status(400).json({ message: linkKind ? "Paste the link your guest opens, or tick \"I'll send the link in a separate email\"." : "Paste your Zoom link, or tick \"I'll send the Zoom link in a separate email\"." });
     const count = Number(rows(await db.execute(sql`select count(*)::int n from guest_invites where owner_email=${owner} and created_at > ${new Date(Date.now() - 24 * 3600_000).toISOString()}`))[0]?.n ?? 0);
     if (count >= 20) return res.status(429).json({ message: "That's a lot of invitations today. Try again tomorrow." });
     const profile = await storage.getProfileByEmail(owner);
@@ -197,10 +208,11 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     if (show) { await db.execute(sql`update guest_invites set show_id=${show.id} where id=${Number(r.id)}`); r.show_id = show.id; }
     if (linkedinUrl) { await db.execute(sql`update guest_invites set linkedin_url=${linkedinUrl} where id=${Number(r.id)}`); r.linkedin_url = linkedinUrl; }
     if (linkKind) { await db.execute(sql`update guest_invites set link_kind=${linkKind} where id=${Number(r.id)}`); r.link_kind = linkKind; }
+    if (bookingUrl) { await db.execute(sql`update guest_invites set include_booking=1 where id=${Number(r.id)}`); r.include_booking = 1; }
     // A brief looked up on the form goes with the invite (it's the host's alone; nothing of it is in the email).
     const briefId = Number(req.body?.briefId) || 0;
     if (briefId) { await attachBrief(owner, Number(r.id), briefId); r.brief_id = briefId; }
-    const ok = await sendInterviewInvite({ fromLocal: await senderFor(owner, show), to: guestEmail, guestName, hostName: profile?.hostName ?? "", hostEmail: owner, show: boothShow || show?.title || (profile?.podcastName ?? ""), whenText, zoomLink, linkLater, where: linkKind, note, link: `${ORIGIN}/guest-invite/${token}` });
+    const ok = await sendInterviewInvite({ fromLocal: await senderFor(owner, show), to: guestEmail, guestName, hostName: profile?.hostName ?? "", hostEmail: owner, show: boothShow || show?.title || (profile?.podcastName ?? ""), whenText, zoomLink, linkLater, where: linkKind, note, link: `${ORIGIN}/guest-invite/${token}`, bookingUrl: bookingUrl && `${bookingUrl}?invite=${token}` });
     if (!ok) return res.status(502).json({ message: "The email didn't go. Try again in a moment.", invite: view(r) });
     res.status(201).json(view(r));
   });
@@ -220,7 +232,9 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     const [u] = rows(await db.execute(sql`update guest_invites set guest_email=${to}, invited_at=${now} where id=${Number(r.id)} returning *`));
     const profile = await storage.getProfileByEmail(owner);
     const show = await inviteShow(owner, u.show_id);
-    const ok = await sendInterviewInvite({ fromLocal: await senderFor(owner, show), to, guestName: String(u.guest_name), hostName: profile?.hostName ?? "", hostEmail: owner, show: show?.title || (profile?.podcastName ?? ""), whenText: String(u.when_text), zoomLink: String(u.zoom_link), linkLater: Number(u.link_later ?? 0) === 1, where: String(u.link_kind ?? ""), note: String(u.note), link: `${ORIGIN}/guest-invite/${u.token}` });
+    // Sent with the booking page: the one-call-to-action version again, while the page is still on.
+    const book = Number(u.include_booking ?? 0) === 1 ? await bookingLinkIfOn(owner) : "";
+    const ok = await sendInterviewInvite({ fromLocal: await senderFor(owner, show), to, guestName: String(u.guest_name), hostName: profile?.hostName ?? "", hostEmail: owner, show: show?.title || (profile?.podcastName ?? ""), whenText: String(u.when_text), zoomLink: String(u.zoom_link), linkLater: Number(u.link_later ?? 0) === 1, where: String(u.link_kind ?? ""), note: String(u.note), link: `${ORIGIN}/guest-invite/${u.token}`, bookingUrl: book && `${book}?invite=${u.token}` });
     if (!ok) return res.status(502).json({ message: "The email didn't go. Try again in a moment." });
     res.json(view(u));
   });

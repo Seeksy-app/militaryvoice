@@ -69,6 +69,11 @@ export interface OpenSlots {
   firstOpen: string | null;
   /** On, but no open time anywhere in the days-ahead window ("No open times right now"). */
   bookedOut: boolean;
+  /**
+   * The guest invite in ?invite=<token>, when it's this host's: the guest's name for the form, and whether that invite
+   * already has a time booked. null for no token, someone else's, or an unknown one (the page then works as normal).
+   */
+  invite: { guestName: string; booked: boolean } | null;
 }
 
 /** A guest's booking (confirm and manage screens, the emails). */
@@ -84,6 +89,11 @@ export interface GuestBooking {
   meetUrl: string;
   manageUrl: string;
   calendar: { google: string; outlook: string; ics: string };
+  /**
+   * Booked from a guest invite: its questions-and-photo form, next after booking (the same form as /guest-invite/<token>;
+   * read and save it with GET/POST /api/public/guest-invite/<token>). done once they've answered. null otherwise.
+   */
+  questions: { token: string; url: string; done: boolean } | null;
 }
 
 const HHMM = /^([01]\d|2[0-3]):([0-5]\d)$/;

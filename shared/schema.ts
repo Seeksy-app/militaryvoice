@@ -3516,6 +3516,8 @@ export const bookings = pgTable("bookings", {
   cancelledBy: text("cancelled_by").notNull().default(""),
   /** Bumped on every move, so a calendar app updates the one event (the .ics SEQUENCE). */
   sequence: integer("sequence").notNull().default(0),
+  /** The guest invite it was booked from (guest_invites.id; the host's "Include my booking page", 29 Nov), else 0. */
+  inviteId: integer("invite_id").notNull().default(0),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull().default(""),
 }, (t) => [uniqueIndex("bookings_token").on(t.token), index("bookings_page_start").on(t.pageId, t.start)]);

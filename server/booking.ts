@@ -233,6 +233,46 @@ async function upcomingOf(pageId: number): Promise<HostBooking[]> {
 // ---------------------------------------------------------------------------------------------------------------
 // The invite, the emails and the reminders.
 
+// ---- A booking made from a guest invite (29 Nov) -------------------------------------------------------------
+// The host's "Include my booking page" sends /<handle>/book?invite=<guest-invite token>. The booking keeps the invite's
+// id, so the questions-and-photo form comes next and the calendar invite carries its link until it's answered. The
+// token only ever opens that one guest's own form (the same key as the /guest-invite/<token> link it already had).
+type InviteRef = { id: number; token: string; guestName: string; done: boolean };
+const inviteRows = (r: unknown) => ((r as { rows?: Record<string, unknown>[] }).rows ?? (r as Record<string, unknown>[])) as Record<string, unknown>[];
+const toRef = (r: Record<string, unknown> | undefined): InviteRef | null =>
+  r ? { id: Number(r.id), token: String(r.token), guestName: String(r.guest_name ?? ""), done: String(r.status) === "answered" } : null;
+/** The invite behind ?invite=<token>, only when it's this host's. */
+async function inviteByToken(token: unknown, ownerEmail: string): Promise<InviteRef | null> {
+  if (typeof token !== "string" || !/^[A-Za-z0-9_-]{20,40}$/.test(token)) return null;
+  const r = await db.execute(sql`select id, token, guest_name, status from guest_invites where token=${token} and owner_email=${norm(ownerEmail)} limit 1`).catch(() => null);
+  return r ? toRef(inviteRows(r)[0]) : null;
+}
+async function inviteById(id: number): Promise<InviteRef | null> {
+  if (!id) return null;
+  const r = await db.execute(sql`select id, token, guest_name, status from guest_invites where id=${id} limit 1`).catch(() => null);
+  return r ? toRef(inviteRows(r)[0]) : null;
+}
+const questionsUrlOf = (token: string) => `${ORIGIN}/guest-invite/${token}`;
+/** The questions link while they're still to do, else "" (once answered it leaves every later email and update). */
+async function pendingQuestionsUrl(b: BookingRow): Promise<string> {
+  const inv = await inviteById(b.inviteId);
+  return inv && !inv.done ? questionsUrlOf(inv.token) : "";
+}
+/** The invite shows the booked time (the host's dashboard and the recording reminder read it); cleared on cancel. */
+async function inviteTime(b: BookingRow, hostTz: string): Promise<void> {
+  if (!b.inviteId) return;
+  const booked = b.status === "booked";
+  const text = booked ? whenLine(b.start, b.end, hostTz) : "", iso = booked ? b.start : "";
+  await db.execute(sql`update guest_invites set when_text=${text}, when_iso=${iso} where id=${b.inviteId}`).catch((err: Error) => console.error(`Booking ${b.id}: invite time not set: ${err.message}`));
+}
+
+/** The invite's booking that's still to come, if any. */
+async function activeBookingOf(inviteId: number): Promise<BookingRow | null> {
+  if (!inviteId) return null;
+  const [b] = await db.select().from(bookings).where(and(eq(bookings.inviteId, inviteId), eq(bookings.status, "booked"), gt(bookings.end, now()))).limit(1);
+  return b ?? null;
+}
+
 const meetUrlOf = (handle: string) => `${ORIGIN}/${handle}/meet`;
 const manageUrlOf = (handle: string, token: string) => `${ORIGIN}/${handle}/book/b/${token}`;
 const icsUrlOf = (token: string) => `${ORIGIN}/api/booking/${token}/invite.ics`;
@@ -240,7 +280,7 @@ const icsUrlOf = (token: string) => `${ORIGIN}/api/booking/${token}/invite.ics`;
 const icsEsc = (v: string) => v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 const icsStamp = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 /** One VEVENT, folded to 75 octets a line as RFC 5545 asks. */
-export function inviteIcs(b: BookingRow, who: { name: string; show: string }, handle: string, method: "PUBLISH" | "CANCEL" = "PUBLISH"): string {
+export function inviteIcs(b: BookingRow, who: { name: string; show: string }, handle: string, method: "PUBLISH" | "CANCEL" = "PUBLISH", questionsUrl = ""): string {
   const fold = (line: string) => {
     const out: string[] = [];
     let rest = line;
@@ -254,7 +294,8 @@ export function inviteIcs(b: BookingRow, who: { name: string; show: string }, ha
     return out.join("\r\n");
   };
   const title = `${b.guestName} and ${who.name}`;
-  const desc = `Meet in ${who.name}'s Studio: ${meetUrlOf(handle)}\nIt opens in your browser. Nothing to install.\n\nNeed to change it? ${manageUrlOf(handle, b.token)}`;
+  const ask = questionsUrl && method !== "CANCEL" ? `\n\nAnswer a few quick questions (about five minutes): ${questionsUrl}` : "";
+  const desc = `Meet in ${who.name}'s Studio: ${meetUrlOf(handle)}\nIt opens in your browser. Nothing to install.${ask}\n\nNeed to change it? ${manageUrlOf(handle, b.token)}`;
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MilitaryVoices.ai//Booking//EN", "CALSCALE:GREGORIAN", `METHOD:${method}`,
     "BEGIN:VEVENT",
@@ -272,9 +313,9 @@ export function inviteIcs(b: BookingRow, who: { name: string; show: string }, ha
   ].map(fold).join("\r\n") + "\r\n";
 }
 
-function guestView(b: BookingRow, handle: string, who: { name: string; show: string }): GuestBooking {
+function guestView(b: BookingRow, handle: string, who: { name: string; show: string }, inv: InviteRef | null = null): GuestBooking {
   const cal = buildCalendarLinks({ title: `${b.guestName} and ${who.name}`, details: `Meet in the Studio: ${meetUrlOf(handle)}`, start: new Date(b.start), end: new Date(b.end), icsUrl: icsUrlOf(b.token), location: meetUrlOf(handle) });
-  return { token: b.token, handle, start: b.start, end: b.end, tz: b.guestTz || "America/New_York", hostName: who.name, show: who.show, status: b.status as GuestBooking["status"], meetUrl: meetUrlOf(handle), manageUrl: manageUrlOf(handle, b.token), calendar: cal };
+  return { token: b.token, handle, start: b.start, end: b.end, tz: b.guestTz || "America/New_York", hostName: who.name, show: who.show, status: b.status as GuestBooking["status"], meetUrl: meetUrlOf(handle), manageUrl: manageUrlOf(handle, b.token), calendar: cal, questions: inv ? { token: inv.token, url: questionsUrlOf(inv.token), done: inv.done } : null };
 }
 
 /** "Wednesday, December 2, 10:30–11:00 AM ET" in a zone. */
@@ -291,7 +332,7 @@ const escHtml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").re
 
 export type BookingMailKind = "booked" | "moved" | "cancelled" | "day" | "hour";
 /** One email, to the guest or the host. The text is held for Andrew's go (booking:mail). */
-export function bookingMail(kind: BookingMailKind, to: "guest" | "host", b: BookingRow, who: { name: string; show: string }, handle: string, hostTz: string): { subject: string; html: string; text: string } {
+export function bookingMail(kind: BookingMailKind, to: "guest" | "host", b: BookingRow, who: { name: string; show: string }, handle: string, hostTz: string, questionsUrl = ""): { subject: string; html: string; text: string } {
   const tz = to === "guest" ? (b.guestTz && validZone(b.guestTz) ? b.guestTz : hostTz) : hostTz;
   const when = whenLine(b.start, b.end, tz);
   const other = to === "guest" ? who.name : b.guestName;
@@ -310,17 +351,22 @@ export function bookingMail(kind: BookingMailKind, to: "guest" | "host", b: Book
     day: `Tomorrow: ${other}, ${when}`,
     hour: `In an hour: ${other}, ${when}`,
   }[kind];
+  // Booked from a guest invite and not answered yet: the questions are the job now (PM, 29 Nov), so they're the button
+  // and the Studio is a plain link on the Where line. Only the confirmation and a move, never a reminder (written ahead,
+  // it could be out of date by then). Once answered, the email is today's again.
+  const pending = to === "guest" && !!questionsUrl && (kind === "booked" || kind === "moved");
   const lines: string[] = [];
   lines.push(`When: ${when}`);
-  if (kind !== "cancelled") lines.push(`Where: online, in ${to === "guest" ? `${who.name}'s` : "your"} Studio. It opens in your browser. Nothing to install.`);
+  if (kind !== "cancelled") lines.push(`Where: online, in ${to === "guest" ? `${who.name}'s` : "your"} Studio${pending ? ` (${meet})` : ""}. It opens in your browser. Nothing to install.`);
   if (to === "host" && b.note && (kind === "booked" || kind === "day")) lines.push(`What they'd like to talk about: ${b.note}`);
   if (to === "host" && kind === "booked") lines.push(`Their email: ${b.guestEmail}`);
   if (kind === "cancelled") lines.push(to === "guest" ? `You can book another time: ${ORIGIN}/${handle}/book` : "That time is open on your booking page again.");
+  if (pending) lines.push(`Answer a few quick questions (about five minutes): ${questionsUrl}`);
   if (to === "guest" && kind !== "cancelled") lines.push(`Need to change it? Pick another time or cancel: ${manage}`);
-  const bodyHtml = lines.map((l) => `<p style="margin:0 0 10px;">${escHtml(l).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1" style="color:#053877;">$1</a>')}</p>`).join("");
-  const cta = kind === "cancelled" ? (to === "guest" ? { href: `${ORIGIN}/${handle}/book`, label: "Book another time" } : undefined) : { href: meet, label: "Open the Studio" };
+  const bodyHtml = lines.map((l) => `<p style="margin:0 0 10px;">${escHtml(l).replace(/(https:\/\/[^\s<()]+)/g, '<a href="$1" style="color:#053877;">$1</a>')}</p>`).join("");
+  const cta = kind === "cancelled" ? (to === "guest" ? { href: `${ORIGIN}/${handle}/book`, label: "Book another time" } : undefined) : pending ? { href: questionsUrl, label: "Answer a few questions" } : { href: meet, label: "Open the Studio" };
   const html = emailShell({ banner: EMAIL_BANNERS.studio, eyebrow: kind === "day" || kind === "hour" ? "Reminder" : "Booking", heading, body: bodyHtml, cta, preheader: when, footerNote: to === "guest" ? "Questions? Reply to this email and our team will read it." : undefined });
-  const text = [heading, "", ...lines, ...(cta ? ["", `${cta.label}: ${cta.href}`] : []), "", "The MilitaryVoices.ai team"].join("\n");
+  const text = [heading, "", ...lines, ...(cta && !pending ? ["", `${cta.label}: ${cta.href}`] : []), "", "The MilitaryVoices.ai team"].join("\n");
   return { subject, html, text };
 }
 
@@ -336,10 +382,12 @@ async function tellBoth(kind: "booked" | "moved" | "cancelled", b: BookingRow, p
     return;
   }
   const who = await whoIs(page.email);
-  const ics = inviteIcs(b, who, handle, kind === "cancelled" ? "CANCEL" : "PUBLISH");
-  const attachments = [{ filename: "invite.ics", content: Buffer.from(ics).toString("base64") }];
+  // The questions link is the guest's alone: in their email and their calendar file, never the host's.
+  const ask = kind === "cancelled" ? "" : await pendingQuestionsUrl(b);
   for (const to of ["guest", "host"] as const) {
-    const m = bookingMail(kind, to, b, who, handle, page.tz);
+    const ics = inviteIcs(b, who, handle, kind === "cancelled" ? "CANCEL" : "PUBLISH", to === "guest" ? ask : "");
+    const attachments = [{ filename: "invite.ics", content: Buffer.from(ics).toString("base64") }];
+    const m = bookingMail(kind, to, b, who, handle, page.tz, to === "guest" ? ask : "");
     await sendOneOffEmail({ to: to === "guest" ? b.guestEmail : page.email, ...m, kind: `booking-${kind}`, attachments, recipientName: to === "guest" ? b.guestName : who.name })
       .catch((err: Error) => console.error(`Booking ${b.id}: ${kind} email to the ${to} failed: ${err.message}`));
   }
@@ -381,6 +429,20 @@ async function claim(page: BookingPageRow, startIso: string, write: (tx: typeof 
     const row = await write(q, new Date(start + len).toISOString());
     return { ok: true, row } as Pick;
   });
+}
+
+/**
+ * The creator's booking page link while the page is on, else "" (29 Nov: "Include my booking page" on a guest invite).
+ * Read only: it never makes a page or a handle, unlike GET /api/host/booking. No handle yet means no link.
+ */
+export async function bookingLinkIfOn(email: string): Promise<string> {
+  const e = norm(email);
+  if (!e) return "";
+  await schemaIsReady();
+  const [p] = await db.select({ on: bookingPages.on }).from(bookingPages).where(eq(bookingPages.email, e)).limit(1);
+  if (!p?.on) return "";
+  const handle = await liveHandleOf(e, false);
+  return handle ? `${ORIGIN}/${handle}/book` : "";
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -478,6 +540,7 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     const [b] = await db.update(bookings).set({ status: "cancelled", cancelledBy: "host", sequence: sql`${bookings.sequence} + 1`, updatedAt: now() })
       .where(and(eq(bookings.id, Number(req.params.id)), eq(bookings.pageId, p.id), eq(bookings.status, "booked"))).returning();
     if (!b) return res.status(404).json({ message: "That booking isn't there any more." });
+    await inviteTime(b, p.tz);
     await tellBoth("cancelled", b, p, await liveHandleOf(p.email));
     res.json(setupOf(p, await liveHandleOf(p.email), await upcomingOf(p.id)));
   });
@@ -501,7 +564,10 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     const slots = openSlots(rulesOf(p), busy, t, win[0], win[1]);
     const ahead = openSlots(rulesOf(p), busy, t, t, t + p.daysAhead * DAY);
     const who = await whoIs(p.email);
-    const out: OpenSlots = { handle: owner.handle, name: who.name, show: who.show, photo: who.photo || null, length: p.length, hostTz: p.tz, tz, month, days: byGuestDay(slots, tz), firstOpen: ahead.length ? partsInZone(new Date(ahead[0]), tz).date : null, bookedOut: ahead.length === 0 };
+    // ?invite=<token> from the host's guest invite: their name for the form, and whether it's booked already.
+    const inv = await inviteByToken(req.query.invite, p.email);
+    const invite = inv ? { guestName: inv.guestName, booked: !!(await activeBookingOf(inv.id)) } : null;
+    const out: OpenSlots = { handle: owner.handle, name: who.name, show: who.show, photo: who.photo || null, length: p.length, hostTz: p.tz, tz, month, days: byGuestDay(slots, tz), firstOpen: ahead.length ? partsInZone(new Date(ahead[0]), tz).date : null, bookedOut: ahead.length === 0, invite };
     res.json(out);
   });
 
@@ -517,13 +583,18 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     if (!EMAIL.test(email)) return res.status(400).json({ message: "That email doesn't look right.", field: "email" });
     if (email === p.email) return res.status(400).json({ message: "That's the host's own email. Use yours.", field: "email" });
     const guestTz = validZone(b.tz) ? b.tz : p.tz;
+    // From a guest invite (this host's only; anything else books as a plain booking). One time per invite: a second
+    // go is pointed at the confirmation, where they can move it.
+    const inv = await inviteByToken(b.invite, p.email);
+    if (inv && (await activeBookingOf(inv.id))) return res.status(409).json({ message: "You already have a time booked. To change it, use the link in your confirmation email." });
     const got = await claim(p, String(b.start ?? ""), async (q, end) => {
-      const [row] = await q.insert(bookings).values({ pageId: p.id, hostEmail: p.email, token: crypto.randomBytes(18).toString("base64url"), start: new Date(Date.parse(String(b.start))).toISOString(), end, guestName: name, guestEmail: email, note, guestTz, createdAt: now() }).returning();
+      const [row] = await q.insert(bookings).values({ pageId: p.id, hostEmail: p.email, token: crypto.randomBytes(18).toString("base64url"), start: new Date(Date.parse(String(b.start))).toISOString(), end, guestName: name, guestEmail: email, note, guestTz, inviteId: inv?.id ?? 0, createdAt: now() }).returning();
       return row;
     });
     if (!got.ok) return res.status(got.status).json({ message: got.message });
+    await inviteTime(got.row, p.tz);
     await tellBoth("booked", got.row, p, owner.handle).catch((err: Error) => console.error(`Booking ${got.row.id}: emails failed: ${err.message}`));
-    res.status(201).json({ booking: guestView(got.row, owner.handle, await whoIs(p.email)) });
+    res.status(201).json({ booking: guestView(got.row, owner.handle, await whoIs(p.email), inv) });
   });
 
   // ---- A guest's own booking, by its token ----------------------------------------------------------------------
@@ -541,7 +612,7 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     await schemaIsReady();
     const got = await byToken(String(req.params.token));
     if (!got) return res.status(404).json({ message: "We couldn't find that booking." });
-    res.json(guestView(got.b, got.handle, await whoIs(got.p.email)));
+    res.json(guestView(got.b, got.handle, await whoIs(got.p.email), await inviteById(got.b.inviteId)));
   });
 
   app.get("/api/booking/:token/invite.ics", async (req, res) => {
@@ -551,7 +622,7 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     res.setHeader("Content-Type", "text/calendar; charset=utf-8");
     res.setHeader("Content-Disposition", 'attachment; filename="invite.ics"');
     res.setHeader("Cache-Control", "no-store");
-    res.send(inviteIcs(got.b, await whoIs(got.p.email), got.handle, got.b.status === "cancelled" ? "CANCEL" : "PUBLISH"));
+    res.send(inviteIcs(got.b, await whoIs(got.p.email), got.handle, got.b.status === "cancelled" ? "CANCEL" : "PUBLISH", await pendingQuestionsUrl(got.b)));
   });
 
   app.post("/api/booking/:token/reschedule", async (req, res) => {
@@ -569,8 +640,9 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
       return row;
     }, got.b.id);
     if (!moved.ok) return res.status(moved.status).json({ message: moved.message });
+    await inviteTime(moved.row, got.p.tz);
     await tellBoth("moved", moved.row, got.p, got.handle).catch((err: Error) => console.error(`Booking ${moved.row.id}: emails failed: ${err.message}`));
-    res.json(guestView(moved.row, got.handle, await whoIs(got.p.email)));
+    res.json(guestView(moved.row, got.handle, await whoIs(got.p.email), await inviteById(moved.row.inviteId)));
   });
 
   app.post("/api/booking/:token/cancel", async (req, res) => {
@@ -578,11 +650,12 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     await schemaIsReady();
     const got = await byToken(String(req.params.token));
     if (!got) return res.status(404).json({ message: "We couldn't find that booking." });
-    if (got.b.status === "cancelled") return res.json(guestView(got.b, got.handle, await whoIs(got.p.email)));
+    if (got.b.status === "cancelled") return res.json(guestView(got.b, got.handle, await whoIs(got.p.email), await inviteById(got.b.inviteId)));
     const [b] = await db.update(bookings).set({ status: "cancelled", cancelledBy: "guest", sequence: sql`${bookings.sequence} + 1`, updatedAt: now() })
       .where(and(eq(bookings.id, got.b.id), eq(bookings.status, "booked"))).returning();
+    if (b) await inviteTime(b, got.p.tz);
     if (b) await tellBoth("cancelled", b, got.p, got.handle).catch((err: Error) => console.error(`Booking ${b.id}: emails failed: ${err.message}`));
-    res.json(guestView(b ?? got.b, got.handle, await whoIs(got.p.email)));
+    res.json(guestView(b ?? got.b, got.handle, await whoIs(got.p.email), await inviteById((b ?? got.b).inviteId)));
   });
 
   // ---- /<handle>/meet: always the host's current Studio guest link -------------------------------------------

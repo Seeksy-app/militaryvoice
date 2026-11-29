@@ -1500,7 +1500,7 @@ export async function sendOpportunityEmail(input: { to: string; name: string; br
  * A podcaster invites a guest to their interview (17 Nov 2026): from us on the host's behalf, "Frank Zaccari via MilitaryVoices.ai",
  * with the host's own address as the reply-to, so the guest writes back to the host. The link is the guest's private questionnaire.
  */
-export async function sendInterviewInvite(input: { fromLocal?: string; to: string; guestName: string; hostName: string; hostEmail: string; show: string; whenText: string; zoomLink: string; linkLater?: boolean; note: string; link: string; where?: string }): Promise<boolean> {
+export async function sendInterviewInvite(input: { fromLocal?: string; to: string; guestName: string; hostName: string; hostEmail: string; show: string; whenText: string; zoomLink: string; linkLater?: boolean; note: string; link: string; where?: string; bookingUrl?: string }): Promise<boolean> {
   const first = input.guestName.trim().split(/\s+/)[0] || "there";
   const who = input.hostName || input.show || "Your host";
   // StreamYard, Restream or OBS (the host's pick, else the link's address): their own label, never "Zoom" (Andrew's words, 25 Nov).
@@ -1513,27 +1513,39 @@ export async function sendInterviewInvite(input: { fromLocal?: string; to: strin
     ? `<p style="margin:0 0 6px;"><b>${escapeHtml(other.label)}:</b> <a href="${escapeHtml(input.zoomLink)}">${escapeHtml(input.zoomLink)}</a></p>${other.help ? `<p style="margin:0 0 6px;color:#374151;">${escapeHtml(other.help)}</p>` : ""}`
     : input.linkLater ? `<p style="margin:0 0 6px;"><b>${escapeHtml(other.label)}:</b> ${escapeHtml(other.later)}</p>` : "";
   const otherText = !other ? "" : input.zoomLink ? `\n${other.label}: ${input.zoomLink}${other.help ? `\n${other.help}` : ""}` : input.linkLater ? `\n${other.label}: ${other.later}` : "";
+  // With the booking page and no day or time yet, the guest picks the time (PM, 29 Nov).
+  const atTime = (input.bookingUrl ?? "").trim() && !input.whenText.trim() ? "at the time you pick" : "at the time";
   const details = [
     input.whenText ? `<p style="margin:0 0 6px;"><b>When:</b> ${escapeHtml(input.whenText)}</p>` : "",
     other ? otherHtml : input.zoomLink ? (studioLink
-      ? `<p style="margin:0 0 6px;"><b>Your link to join:</b> <a href="${escapeHtml(input.zoomLink)}">${escapeHtml(input.zoomLink)}</a></p><p style="margin:0 0 6px;color:#374151;">Open it at the time, allow your camera and microphone, and you're in the studio with ${escapeHtml(who)}. No account needed.</p>`
+      ? `<p style="margin:0 0 6px;"><b>Your link to join:</b> <a href="${escapeHtml(input.zoomLink)}">${escapeHtml(input.zoomLink)}</a></p><p style="margin:0 0 6px;color:#374151;">Open it ${atTime}, allow your camera and microphone, and you're in the studio with ${escapeHtml(who)}. No account needed.</p>`
       : /\/booth\//.test(input.zoomLink)
       ? `<p style="margin:0 0 6px;"><b>Your link to join:</b> <a href="${escapeHtml(input.zoomLink)}">${escapeHtml(input.zoomLink)}</a></p><p style="margin:0 0 6px;color:#374151;">Open it on the day, allow your camera and microphone, and you're on the Radio with ${escapeHtml(who)}. No account needed. It's live on MilitaryVoices Radio.</p>`
       : `<p style="margin:0 0 6px;"><b>Zoom:</b> <a href="${escapeHtml(input.zoomLink)}">${escapeHtml(input.zoomLink)}</a></p>`)
       : later ? `<p style="margin:0 0 6px;"><b>Zoom:</b> ${escapeHtml(later)}</p>` : "",
     input.note ? `<p style="margin:10px 0 0;white-space:pre-line;">${escapeHtml(input.note)}</p>` : "",
   ].join("");
+  // "Include my booking page" (29 Nov): the guest picks the time on the host's booking page. The server passes the link
+  // (it carries the invite) only while that page is on. One call to action (Andrew: two and they forget the questions):
+  // "Pick a time" with the plain link under it, first (the join link is no use until they've picked one), then a grey
+  // line that the questions come after booking (PM, 29 Nov). The questions are in the confirmation and the calendar invite.
+  const book = (input.bookingUrl ?? "").trim();
+  const after = "After you book, there are a few quick questions and a photo for your name card. It takes about five minutes.";
+  const bookHtml = book
+    ? `<p style="margin:12px 0 8px;">Pick a time that suits you on ${escapeHtml(who)}'s calendar.</p><p style="margin:0 0 6px;"><a href="${escapeHtml(book)}" style="display:inline-block;background:#F0A71F;color:#1a1200;text-decoration:none;font-size:13px;font-weight:600;padding:9px 20px;border-radius:9999px;">Pick a time</a></p><p style="margin:0 0 6px;font-size:13px;"><a href="${escapeHtml(book)}" style="color:#374151;">${escapeHtml(book)}</a></p><p style="margin:0 0 6px;font-size:13px;color:#6b7280;">${after}</p>`
+    : "";
+  const bookText = book ? `\n\nPick a time that suits you on ${who}'s calendar:\n${book}\n${after}` : "";
   return sendRawEmail({
     kind: "interview-invite", to: input.to, from: `${who} via MilitaryVoices.ai <${input.fromLocal && /^[a-z0-9-]{3,30}$/.test(input.fromLocal) ? input.fromLocal : "hello"}@militaryvoices.ai>`, replyTo: input.hostEmail,
     subject: `${who} invites you to be a guest on ${input.show || "their podcast"}`,
     html: emailShell({
       banner: EMAIL_BANNERS.conversation, bannerAlt: "MilitaryVoices.ai",
       eyebrow: "You're invited", heading: `Hi ${escapeHtml(first)}, you're invited to ${escapeHtml(input.show || "the podcast")}`,
-      body: `<p style="margin:0 0 10px;">${escapeHtml(who)} would like you as a guest.</p>${details}<p style="margin:12px 0 0;">To get ready, please answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>`,
-      cta: { href: input.link, label: "Answer a few questions" },
+      body: `<p style="margin:0 0 10px;">${escapeHtml(who)} would like you as a guest.</p>${book ? `${bookHtml}${details ? `<div style="margin-top:14px;">${details}</div>` : ""}` : `${details}<p style="margin:12px 0 0;">To get ready, please answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>`}`,
+      cta: book ? undefined : { href: input.link, label: "Answer a few questions" },
       footerNote: `Sent for ${escapeHtml(who)} through MilitaryVoices.ai. Reply to this email to reach them.`,
     }),
-    text: `Hi ${first},\n\n${who} would like you as a guest on ${input.show || "their podcast"}.${input.whenText ? `\nWhen: ${input.whenText}` : ""}${other ? otherText : input.zoomLink ? `\n${ours ? "Your link to join" : "Zoom"}: ${input.zoomLink}` : later ? `\nZoom: ${later}` : ""}${input.note ? `\n\n${input.note}` : ""}\n\nTo get ready, please answer a few quick questions and add the photo you'd like shown with your name (about five minutes):\n${input.link}\n\nReply to this email to reach ${who}.\n\nSent for ${who} through MilitaryVoices.ai`,
+    text: `Hi ${first},\n\n${who} would like you as a guest on ${input.show || "their podcast"}.${bookText}${book ? "\n" : ""}${input.whenText ? `\nWhen: ${input.whenText}` : ""}${other ? otherText : input.zoomLink ? `\n${ours ? "Your link to join" : "Zoom"}: ${input.zoomLink}` : later ? `\nZoom: ${later}` : ""}${input.note ? `\n\n${input.note}` : ""}${book ? "" : `\n\nTo get ready, please answer a few quick questions and add the photo you'd like shown with your name (about five minutes):\n${input.link}`}\n\nReply to this email to reach ${who}.\n\nSent for ${who} through MilitaryVoices.ai`,
   }).then((id) => Boolean(id));
 }
 
