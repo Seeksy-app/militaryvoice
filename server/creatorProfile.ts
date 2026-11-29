@@ -242,6 +242,8 @@ export function buildProfile(platform: string, handle: string, analytics: any, r
       avgViewsLong: num(a.avg_views_long),
       avgViewsShorts: num(a.avg_views_shorts),
       medianViewsLong: num(a.median_views_long),
+      // Shorts median when the data carries one (null otherwise; avgViewsShorts above is the average).
+      medianViewsShorts: num(a.median_views_shorts),
       engagementLong: num(a.engagement_percent_long),
       engagementShorts: num(a.engagement_percent_shorts),
       lastLongVideo: str(a.last_long_video_upload_date),

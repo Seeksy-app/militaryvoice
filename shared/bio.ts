@@ -309,6 +309,13 @@ export interface BioAudience {
   engagementRate: number | null;
   realPct: number | null;
   medianViews: number | null;
+  /** Know Your Worth (29 Nov): the medians rates are worked from, null when we don't hold them. Instagram/TikTok reels. */
+  reelsMedianViews?: number | null;
+  /** YouTube long-form median views. */
+  medianViewsLong?: number | null;
+  /** YouTube Shorts median views, when the data has one; else only the average below (label it "average"). */
+  medianViewsShorts?: number | null;
+  avgViewsShorts?: number | null;
   femalePct: number | null;
   malePct: number | null;
   ages: { name: string; pct: number }[];
