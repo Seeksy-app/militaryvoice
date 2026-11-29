@@ -238,6 +238,11 @@ export async function updateSession(who: string, productionId: number, role: Liv
   await ensureParts(after, sessionMinutes(after.startsAt, after.endsAt));
   await bumpStages([before.stageId, after.stageId]);
   await audit(productionId, who, "session.updated", "session", id, { ...before, ...(peopleBefore ? { people: peopleBefore } : {}) }, { ...after, ...(b.people !== undefined ? { people: b.people } : {}) });
+  // A7: a real seat or person change asks Alex for a new intro/outro draft (test production A only; never throws).
+  const key = (rows: { speakerId: number; role: string; sort: number }[]) => [...rows].sort((x, y) => x.sort - y.sort).map((x) => `${x.speakerId}:${x.role}`).join(",");
+  const seatsMoved = after.seats !== before.seats || after.format !== before.format;
+  const peopleMoved = peopleBefore !== null && key(peopleBefore) !== key(await db.select().from(liveSessionPeople).where(eq(liveSessionPeople.sessionId, id)));
+  if (seatsMoved || peopleMoved) await (await import("./alex.js")).seatsOrPeopleChanged(productionId, id, seatsMoved ? `seats: ${before.seats} → ${after.seats}` : "people changed");
   return oneSession(productionId, id, role);
 }
 

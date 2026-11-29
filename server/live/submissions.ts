@@ -156,6 +156,7 @@ export async function afterSubmissionDecision(a: ApprovalRow, by: string): Promi
       await db.insert(liveSessionPeople).values({ productionId: row.productionId, sessionId: s.id, speakerId: sp.id, role: "speaker", sort: (m?.n ?? -1) + 1 });
       await ros2.touchSession(s);
       await audit(row.productionId, by, "session.person_added", "session", s.id, null, { speakerId: sp.id, from: "submission", submissionId: row.id });
+      await (await import("./alex.js")).seatsOrPeopleChanged(row.productionId, s.id, "a speaker was added from a submission");
     }
   } else if (row.kind === "sponsor") {
     const fields = programme.sponsorFields(p, !p.sponsorId);

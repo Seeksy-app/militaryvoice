@@ -13,6 +13,7 @@ import { ProgrammeError, registerProgramme } from "./programme.js";
 import { registerRos2 } from "./ros2.js";
 import { registerLiveMedia } from "./media.js";
 import { registerSubmissions } from "./submissions.js";
+import { registerAlexActions } from "./alex.js";
 import { afterDecision, afterRequest, reviewTarget, staleReason } from "./approve.js";
 import { TEST_LOGINS, audit, canFor, isClient, liveOpen, memberRow, norm, now, requireLive, requireProductionRole, roleOn, seesApprovals, whoIs, type LiveReq, type LiveWho } from "./access.js";
 
@@ -452,5 +453,6 @@ export function registerLive(app: Express): void {
   registerRos2(app); // run of show v2 (29 Nov): parts, days, lay out the day, script read
   registerLiveMedia(app); // run of show v2 A8: part files, upload + media check
   registerSubmissions(app); // run of show v2 A5: the host team's submissions, decided by MV
+  registerAlexActions(app); // run of show v2 A7: Alex's proposals (intro/outro redrafts), decided by MV
 }
 
