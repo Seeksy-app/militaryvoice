@@ -73,6 +73,7 @@ export async function afterRequest(a: ApprovalRow): Promise<void> {
 
 /** Before a decision: null when it can be decided, else why not (it changed after it was sent). */
 export async function staleReason(a: ApprovalRow): Promise<string | null> {
+  if (a.subjectType === "submission") return (await import("./submissions.js")).submissionStale(a); // v2 A5
   if (!(REVIEW_SUBJECTS as readonly string[]).includes(a.subjectType)) return null;
   const cur = await current(a.productionId, a.subjectType as ReviewSubject, a.subjectId).catch(() => null);
   if (!cur) return "That's been removed since it was sent.";
@@ -81,6 +82,7 @@ export async function staleReason(a: ApprovalRow): Promise<string | null> {
 
 /** After a decision (the approvals row is already updated). Never throws for the console: that's logged. */
 export async function afterDecision(a: ApprovalRow, by: string): Promise<void> {
+  if (a.subjectType === "submission") return (await import("./submissions.js")).afterSubmissionDecision(a, by); // v2 A5
   if (a.subjectType === "script") {
     await db.update(liveScripts).set({ state: a.state === "approved" ? "approved" : "changes_requested", updatedAt: now() }).where(and(eq(liveScripts.id, a.subjectId), eq(liveScripts.version, a.version)));
     if (a.state === "approved") {

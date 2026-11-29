@@ -94,6 +94,7 @@ export function partFileFields(url: string, key: string, checkId: number, c: Med
 async function checkDone(c: MediaCheck, tag: string): Promise<void> {
   if (!tag.startsWith("live:")) return;
   const productionId = Number(tag.slice(5)) || 0;
+  await (await import("./submissions.js")).submissionCheckDone(c, productionId);
   const parts = await db.select().from(liveSessionParts).where(and(eq(liveSessionParts.productionId, productionId), eq(liveSessionParts.checkId, c.id)));
   if (!parts.length) return;
   const { touchSession } = await import("./ros2.js");

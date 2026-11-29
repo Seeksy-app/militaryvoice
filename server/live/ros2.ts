@@ -173,14 +173,14 @@ async function sessionsInDay(productionId: number, stageId: number, d: LiveStage
 
 async function tallyOf(productionId: number, stageId: number, d: LiveStageDayRow): Promise<DayTally> {
   const segs = (await sessionsInDay(productionId, stageId, d)).filter((s) => s.format && s.status !== "cancelled");
-  if (!segs.length) return { seats: 0, named: 0, toName: 0, waitingOk: 0 };
+  const waitingOk = await (await import("./submissions.js")).waitingSpeakers(productionId, stageId);
+  if (!segs.length) return { seats: 0, named: 0, toName: 0, waitingOk };
   const parts = await partsBySession(segs.map((s) => s.id));
   const on = segs.filter((s) => (parts.get(s.id) ?? []).some((p) => p.kind === "speakers" && p.on));
   const people = on.length ? await db.select().from(liveSessionPeople).where(inArray(liveSessionPeople.sessionId, on.map((s) => s.id))) : [];
   let seats = 0, named = 0;
   for (const s of on) { seats += s.seats; named += Math.min(s.seats, people.filter((p) => p.sessionId === s.id && (p.role === "speaker" || p.role === "moderator")).length); }
-  // waitingOk: host-team speaker submissions waiting for MV (step A5).
-  return { seats, named, toName: seats - named, waitingOk: 0 };
+  return { seats, named, toName: seats - named, waitingOk };
 }
 
 export async function dayView(d: LiveStageDayRow): Promise<StageDay> {

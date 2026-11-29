@@ -12,6 +12,7 @@ import { scriptKeyOk } from "../adminKey.js";
 import { ProgrammeError, registerProgramme } from "./programme.js";
 import { registerRos2 } from "./ros2.js";
 import { registerLiveMedia } from "./media.js";
+import { registerSubmissions } from "./submissions.js";
 import { afterDecision, afterRequest, reviewTarget, staleReason } from "./approve.js";
 import { TEST_LOGINS, audit, canFor, isClient, liveOpen, memberRow, norm, now, requireLive, requireProductionRole, roleOn, seesApprovals, whoIs, type LiveReq, type LiveWho } from "./access.js";
 
@@ -98,7 +99,7 @@ function approvalView(a: ApprovalRow, who: LiveWho, role: LiveRole): Approval {
 const clientContent = (a: ApprovalRow) => (CLIENT_CONTENT_SUBJECTS as readonly string[]).includes(a.subjectType);
 const mayDecide = (role: LiveRole, a: ApprovalRow) => clientContent(a)
   ? (role === a.approverRole && isClient(role)) || (role === "client_admin" && a.approverRole === "client_reviewer")
-  : role === a.approverRole || role === "mv_admin";
+  : role === a.approverRole || role === "mv_admin" || (a.subjectType === "submission" && role === "mv_coordinator"); // v2: MV Producer or Coordinator decide submissions
 
 /* ── The functions (each route is a thin wrapper, so the access rules can be proved without HTTP) ── */
 
@@ -437,5 +438,6 @@ export function registerLive(app: Express): void {
   registerProgramme(app);
   registerRos2(app); // run of show v2 (29 Nov): parts, days, lay out the day, script read
   registerLiveMedia(app); // run of show v2 A8: part files, upload + media check
+  registerSubmissions(app); // run of show v2 A5: the host team's submissions, decided by MV
 }
 

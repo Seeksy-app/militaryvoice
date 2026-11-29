@@ -148,7 +148,7 @@ async function sessionViews(role: LiveRole, rows: LiveSessionRow[], frozen: Froz
 }
 const bySchedule = (a: LiveSessionRow, b: LiveSessionRow) => a.startsAt.localeCompare(b.startsAt) || a.sort - b.sort || a.id - b.id;
 
-export async function runOfShow(productionId: number, stageId: number, role: LiveRole): Promise<RunOfShow> {
+export async function runOfShow(productionId: number, stageId: number, role: LiveRole, who = ""): Promise<RunOfShow> {
   const st = await stageOf(productionId, stageId);
   const [p] = await db.select({ tz: productions.timezone }).from(productions).where(eq(productions.id, productionId)).limit(1);
   const rows = (await db.select().from(liveSessions).where(and(eq(liveSessions.productionId, productionId), eq(liveSessions.stageId, stageId)))).sort(bySchedule);
@@ -173,7 +173,7 @@ export async function runOfShow(productionId: number, stageId: number, role: Liv
       }
       : { added: [], changed: [], removed: [] },
     days: await listDays(productionId, stageId),
-    waiting: [], // host-team submissions (step A5)
+    waiting: await (await import("./submissions.js")).waitingFor(productionId, stageId, role, who), // host-team submissions (A5)
   };
 }
 
@@ -251,7 +251,7 @@ export async function removeSession(who: string, productionId: number, id: numbe
 
 /* ── Speakers ── */
 
-function speakerFields(b: Record<string, unknown>, creating: boolean): Partial<LiveSpeakerRow> {
+export function speakerFields(b: Record<string, unknown>, creating: boolean): Partial<LiveSpeakerRow> {
   const out: Partial<LiveSpeakerRow> = {};
   if (creating || b.name !== undefined) { const n = str(b.name, 120); if (n.length < 2) throw new Bad(400, "Give the speaker's name."); out.name = n; }
   if (b.title !== undefined) out.title = str(b.title, 160);
@@ -328,8 +328,8 @@ export async function updateScript(who: string, productionId: number, id: number
 
 /* ── Sponsors ── */
 
-const sponsorView = (s: LiveSponsorRow): LiveSponsor => ({ id: s.id, productionId: s.productionId, name: s.name, logoUrl: s.logoUrl, obligations: json<LiveSponsor["obligations"]>(s.obligations, []), createdAt: s.createdAt, updatedAt: s.updatedAt });
-function sponsorFields(b: Record<string, unknown>, creating: boolean): Partial<LiveSponsorRow> {
+export const sponsorView = (s: LiveSponsorRow): LiveSponsor => ({ id: s.id, productionId: s.productionId, name: s.name, logoUrl: s.logoUrl, obligations: json<LiveSponsor["obligations"]>(s.obligations, []), createdAt: s.createdAt, updatedAt: s.updatedAt });
+export function sponsorFields(b: Record<string, unknown>, creating: boolean): Partial<LiveSponsorRow> {
   const out: Partial<LiveSponsorRow> = {};
   if (creating || b.name !== undefined) { const n = str(b.name, 120); if (n.length < 2) throw new Bad(400, "Give the sponsor a name."); out.name = n; }
   if (b.logoUrl !== undefined) out.logoUrl = https(b.logoUrl, "The logo");
@@ -402,7 +402,7 @@ export function registerProgramme(app: Express): void {
   const P = "/api/production/productions/:id";
   const who = (req: Request) => L(req).live.email, pid = (req: Request) => L(req).productionId!, role = (req: Request) => L(req).liveRole!;
 
-  app.get(`${P}/stages/:stageId/run-of-show`, ...requireProductionRole(), (req, res) => send(res, runOfShow(pid(req), n(req.params.stageId), role(req))));
+  app.get(`${P}/stages/:stageId/run-of-show`, ...requireProductionRole(), (req, res) => send(res, runOfShow(pid(req), n(req.params.stageId), role(req), who(req))));
 
   app.post(`${P}/sessions`, ...requireProductionRole(...EDIT), (req, res) => send(res, createSession(who(req), pid(req), role(req), body(req)), 201));
   app.patch(`${P}/sessions/:sessionId`, ...requireProductionRole(...EDIT), (req, res) => send(res, updateSession(who(req), pid(req), role(req), n(req.params.sessionId), body(req))));
