@@ -51,6 +51,17 @@ const GUIDE_FACES: [string, string][] = [["lori", "Lori"], ["marcus", "Marcus"],
 
 // The nine sections on every Discovery profile (CreatorProfileSections.tsx).
 // The same nine, as a creator reads them about their own profile (pages 28–29); names as Discovery's menu shows them.
+// p47 · Military Voices LIVE as six cards (Andrew, 29 Nov: "No more weekly meetings… We increase the ability to get sponsorships. That's the big thing.").
+// Cards 1–2 are marked Coming: the client portal is in build and Alex doesn't send yet. Cards 3–6 are ready today.
+const LIVE_CARDS: [string, string, boolean][] = [
+  ["Your event dashboard", "Agenda, speakers and sponsors in one place, and your team approves each version. No weekly planning calls.", true],
+  ["SI agents run the details", "Alex keeps the agenda, emails and follows up with every speaker, and sends the 15‑minute alert before each session. A person on our team approves what goes out.", true],
+  ["We run the show remotely", "Our producer runs the show and the recording from our remote studio. The clock never cuts a speaker off.", false],
+  ["One of us on the ground", "One person from our team on site, working with one or two of your people on stage moves.", false],
+  ["We bring the AV crew", "We contract the camera and audio crew and work with them on every sponsor placement.", false],
+  ["More to sell your sponsors", "Sponsor reads, logos on screen and segments presented by a sponsor, then clips and posts after the show.", false],
+];
+
 const OWN_SECTIONS: [string, string][] = [
   ["Decision signals", "The numbers a brand decides on"],
   ["Audience quality", "How much of your following is real"],
@@ -441,6 +452,16 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .lv-st .soon h4 { color:var(--gold-ink); } .lv-st .soon h4::before { background:var(--gold); }
 .lv-st ul { margin-top:10px; list-style:none; padding:0; }
 .lv-st li { padding:6px 0; border-top:1px solid var(--rule); font:400 14.5px/1.4 var(--sans); color:#33374a; }
+.lv-deck { margin-top:10px; font:400 18px/1.45 var(--sans); color:#33374a; text-wrap:balance; }
+.lv-cards { margin-top:22px; display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.lv-cards > div { padding:16px 20px 18px; background:#fff; border:1px solid var(--rule); border-radius:14px; }
+.lv-cards > div.big { border-top:4px solid var(--gold); padding-top:13px; }
+.lv-ch { display:flex; align-items:center; justify-content:space-between; }
+.lv-ch i { font:800 22px/1 var(--head); font-style:normal; color:var(--gold-ink); }
+.lv-soon { display:inline-flex; align-items:center; gap:7px; font:600 10.5px/1 var(--sans); letter-spacing:.16em; text-transform:uppercase; color:var(--gold-ink); }
+.lv-soon::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--gold); }
+.lv-cards h4 { margin-top:10px; font:700 21px/1.2 var(--head); color:var(--navy); text-wrap:balance; }
+.lv-cards p { margin-top:6px; font:400 14.5px/1.45 var(--sans); color:#33374a; }
 .live-r .qr { margin-top:auto; }
 .lv-steps > div { padding:16px 0 18px 50px; } .lv-steps > div::before { top:12px; }
 .live-r .lv-cta { padding:16px 20px; gap:20px; } .live-r .lv-cta .code { width:96px; height:96px; } .live-r .lv-cta h4 { font-size:26px; } .live-r .lv-cta p { margin-top:6px; }
@@ -599,6 +620,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .lv-how { margin-top:28px; flex-direction:column; gap:14px; } .lv-thumb { width:100%; height:auto; aspect-ratio:16/9; }
   .lv-q q { font-size:21px; }
   .lv-st { grid-template-columns:1fr; gap:22px; }
+  .lv-cards { grid-template-columns:1fr; gap:12px; margin-top:22px; } .lv-cards h4 { font-size:20px; } .lv-deck { font-size:17px; }
   .live-r .qr { margin-top:28px; } .live-r .lv-cta { flex-direction:column; align-items:flex-start; gap:14px; }
   .big-steps > div { padding-left:60px; } .big-steps > div::before { font-size:50px; }
   /* The covers and the ads stay whole, scaled to the screen */
@@ -1384,37 +1406,16 @@ export default function CreatorEdition() {
           </section>
           <section className="pg pad live-r">
             <div className="kicker">How it works</div>
-            <h2 className="hd s">We handle it, start to <em>finish.</em></h2>
-            <div className="steps lv-steps" style={{ marginTop: 22 }}>
-              <div><h4>A first call</h4><p>Tell us about your event, your stage and your goals.</p></div>
-              <div><h4>We plan it all</h4><p>Agenda, bios, intros and outros, sponsor reads and channels. You approve it.</p></div>
-              <div><h4>We run the show</h4><p>Our crew with cameras and audio on site. Our producer runs it remotely.</p></div>
-              <div><h4>We handle what's next</h4><p>Recordings, clips and posts, and creators who share them.</p></div>
-            </div>
-            <div className="lv-q"><q>The clock never cuts a speaker off.<br />At time, the producer asks if they're done.</q></div>
-            <div className="lv-st">
-              <div>
-                <h4>Ready today</h4>
-                <ul>
-                  <li>Streaming to your own channels</li>
-                  <li>A cloud recording of the show</li>
-                  <li>Clips and social posts afterward</li>
-                  <li>Military and veteran creators to extend your reach</li>
-                </ul>
-              </div>
-              <div className="soon">
-                <h4>Coming</h4>
-                <ul>
-                  <li>Three-camera remote production</li>
-                  <li>Your own page, in your colors with your logo</li>
-                  <li>Alex's drafts, approved by a person</li>
-                  <li>A report after the event</li>
-                </ul>
-              </div>
-            </div>
-            <div className="ruled c2" style={{ marginTop: 22 }}>
-              <div><h4>Who it's for</h4><p>Veteran and military service organizations, associations and their conventions, nonprofits, galas, award ceremonies and member events.</p></div>
-              <div><h4>Where we've been</h4><p>Our platform has already carried live events: the National Military Podcast Day Marathon and a week of MilitaryVoices Radio. Our team has produced national convention livestreams on site.</p></div>
+            <h2 className="hd s">Fewer meetings. More <em>sponsors.</em></h2>
+            <p className="lv-deck">Your team stays on the stage. We run everything behind it.</p>
+            <div className="lv-cards">
+              {LIVE_CARDS.map(([t, d, soon], k) => (
+                <div key={t} className={k === 5 ? "big" : undefined}>
+                  <div className="lv-ch"><i>{String(k + 1).padStart(2, "0")}</i>{soon && <span className="lv-soon">Coming</span>}</div>
+                  <h4>{t}</h4>
+                  <p>{d}</p>
+                </div>
+              ))}
             </div>
             <div className="qr lv-cta">
               <div className="code" dangerouslySetInnerHTML={{ __html: qrPricing }} />
