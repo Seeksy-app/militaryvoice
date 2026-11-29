@@ -14,7 +14,8 @@ import { db, storage, schemaIsReady } from "./storage.js";
 import { productionMembers, productions, stages, type RunItemRow, type SceneRow, type StudioRow } from "../shared/schema.js";
 import { ALEX_NAME } from "../shared/live.js";
 
-const LIVE_KEY = /^live-(session|script)-\d+$/;
+// v1 session and script rows, and v2 part rows (run of show v2, 29 Nov).
+const LIVE_KEY = /^live-(session|script|part)-\d+$/;
 export const isLiveRow = (r: Pick<RunItemRow, "sourceKey">): boolean => LIVE_KEY.test(r.sourceKey);
 
 export type StageOf = { stageId: number; productionId: number };
