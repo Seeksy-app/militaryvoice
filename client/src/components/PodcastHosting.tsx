@@ -189,6 +189,20 @@ export function PodcastHosting() {
     if (next === "upload") setAdding(true);
   };
 
+  // Invite a guest needs no podcast here yet (Andrew, 29 Nov: the studio's "Invite a guest" with no show set up landed on
+  // "How would you like to begin?"). With no show, a link asking for the invite tab opens the form itself.
+  if (!shows.length && !inSetup && tab === "invite") {
+    return (
+      <section className={`mt-2 ${TAP44}`} data-testid="podcast-hosting-invite-only">
+        <GuestInvites prefill={prefill} />
+        <p className="mt-6 text-sm text-muted-foreground">
+          No podcast here yet?{" "}
+          <button type="button" onClick={() => go("episodes")} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]" data-testid="invite-only-setup">Set up your podcast</button>
+        </p>
+      </section>
+    );
+  }
+
   if (!shows.length || inSetup) {
     return (
       <section className={`mt-2 ${TAP44}`} data-testid="podcast-hosting">
