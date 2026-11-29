@@ -274,6 +274,15 @@
       ]
     },
     {
+      "source": "/live/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
       "source": "/(creator-edition|creator-edition\\.pdf|edition/.*)",
       "headers": [
         {

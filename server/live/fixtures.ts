@@ -13,8 +13,14 @@ import { ensureAlex, requestApproval } from "./routes.js";
 
 export const FIXTURE_PRODUCTION = "Test production (LIVE phase 1)";
 export const FIXTURE_OTHER = "Test production B (vendor)";
-/** Its name before 27 Nov, when it had no org: found once by this, renamed by id, then found by FIXTURE_OTHER. */
-const FIXTURE_OTHER_WAS = "Test production B (nobody's)";
+/**
+ * Productions the fixtures must never find, change or delete, whatever they're called (29 Nov): production 2 was test
+ * production B until Andrew made it his real event ("128th VFW National Convention") and it moved to its own client
+ * org. A fixture production is also only ever one whose scope still says it's test data.
+ */
+export const NEVER_FIXTURE_IDS: readonly number[] = [2];
+const TEST_SCOPE = "Test data for the phase 1 access check. Safe to delete.";
+const isFixture = (p: { id: number; scope: string }) => !NEVER_FIXTURE_IDS.includes(p.id) && p.scope.startsWith("Test data");
 const CLIENT_ORG = "Test Client (LIVE)";
 const VENDOR_ORG = "Test Crew Co (LIVE)";
 
@@ -25,9 +31,9 @@ async function org(name: string, kind: "client" | "vendor", by: string): Promise
   return o.id;
 }
 async function production(name: string, orgId: number, by: string): Promise<number> {
-  const [had] = await db.select().from(productions).where(eq(productions.name, name)).limit(1);
+  const had = (await db.select().from(productions).where(eq(productions.name, name))).find(isFixture);
   if (had) return had.id;
-  const [p] = await db.insert(productions).values({ name, orgId, status: "planning", scope: "Test data for the phase 1 access check. Safe to delete.", createdBy: by, createdAt: now(), updatedAt: now() }).returning();
+  const [p] = await db.insert(productions).values({ name, orgId, status: "planning", scope: TEST_SCOPE, createdBy: by, createdAt: now(), updatedAt: now() }).returning();
   await audit(p.id, by, "production.created", "production", p.id, null, p);
   return p.id;
 }
@@ -38,20 +44,13 @@ async function unmember(productionId: number, email: string, by: string): Promis
   const [after] = await db.update(productionMembers).set({ status: "removed" }).where(eq(productionMembers.id, m.id)).returning();
   await audit(productionId, by, "member.updated", "member", m.id, m, after);
 }
-/** Production B, renamed by id from its old name if that's still what it's called. */
-async function productionB(orgId: number, by: string): Promise<number> {
-  const [had] = await db.select().from(productions).where(eq(productions.name, FIXTURE_OTHER)).limit(1);
-  if (had) return had.id;
-  const [old] = await db.select().from(productions).where(eq(productions.name, FIXTURE_OTHER_WAS)).limit(1);
-  if (!old) return production(FIXTURE_OTHER, orgId, by);
-  const [after] = await db.update(productions).set({ name: FIXTURE_OTHER, updatedAt: now() }).where(eq(productions.id, old.id)).returning();
-  await audit(old.id, by, "production.updated", "production", old.id, old, after);
-  return old.id;
-}
+/** Production B: the test vendor's. (Its first one became Andrew's real event on 29 Nov and is never found again:
+ *  NEVER_FIXTURE_IDS and the test-scope check. The next run makes a fresh one.) */
+const productionB = (orgId: number, by: string) => production(FIXTURE_OTHER, orgId, by);
 /** Production B was made with no org (26 Nov); since 27 Nov it's the test vendor's. */
 async function ownedBy(productionId: number, orgId: number, by: string): Promise<void> {
   const [p] = await db.select().from(productions).where(eq(productions.id, productionId)).limit(1);
-  if (!p || p.orgId === orgId) return;
+  if (!p || !isFixture(p) || p.orgId === orgId) return;
   const [after] = await db.update(productions).set({ orgId, updatedAt: now() }).where(eq(productions.id, productionId)).returning();
   await audit(productionId, by, "production.updated", "production", productionId, p, after);
 }

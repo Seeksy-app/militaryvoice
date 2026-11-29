@@ -2176,6 +2176,8 @@ export function registerRoutes(app: Express): void {
         "Disallow: /studio",
         "Disallow: /watch",
         "Disallow: /api",
+        // Military Voices LIVE: productions and client portals are link-only (29 Nov).
+        "Disallow: /live/",
         "",
         `Sitemap: ${origin}/sitemap.xml`,
         // Every podcaster's SmartLink, website and episode pages (12 Oct).
