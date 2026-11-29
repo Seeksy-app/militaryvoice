@@ -281,14 +281,22 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .bw-l .bw-shot { margin:40px -64px 0 0; border-radius:12px 0 0 12px; }
 .bw-l .bw-cap { margin-top:14px; max-width:560px; }
 .bw-r { display:flex; flex-direction:column; background:#fff; }
-.bw-full { flex:none; width:100%; height:auto; border-bottom:1px solid var(--rule); }
-.bw-band { flex:1; display:flex; flex-direction:column; padding:22px 56px 74px; }
-.bw-h { margin-top:12px; font:800 34px/1.05 var(--head); letter-spacing:-.02em; color:var(--navy); text-wrap:balance; }
-.nine.lt { margin-top:16px; gap:9px; }
-.nine.lt div { padding:11px 14px; min-height:0; background:var(--paper); border:1px solid var(--rule); }
-.nine.lt i { margin-bottom:6px; color:var(--gold-ink); }
-.nine.lt b { color:var(--navy); font-size:15px; }
-.nine.lt span { color:var(--muted); font-size:12px; }
+.bw-top { position:relative; flex:none; height:560px; overflow:hidden; }
+.bw-top img { width:100%; height:auto; }
+.bw-top::after { content:""; position:absolute; inset:0; background:linear-gradient(180deg, rgba(255,255,255,0) 58%, rgba(255,255,255,.85) 86%, #fff 100%); }
+.bw-band { flex:1; display:flex; flex-direction:column; margin-top:-34px; position:relative; z-index:2; padding:0 56px 76px; }
+.bw-h { margin-top:12px; font:800 38px/1.05 var(--head); letter-spacing:-.02em; color:var(--navy); text-wrap:balance; }
+.bw-sub { margin-top:8px; font:400 16.5px/1.45 var(--sans); color:#33374a; }
+.kyw { margin-top:18px; display:grid; grid-template-columns:repeat(3, 1fr); border:1px solid var(--rule); border-radius:14px; overflow:hidden; }
+.kyw div { padding:14px 18px; border-left:1px solid var(--rule); } .kyw div:first-child { border-left:0; }
+.kyw small { display:block; font:600 10.5px/1 var(--sans); letter-spacing:.16em; text-transform:uppercase; color:var(--muted); }
+.kyw b { display:block; margin-top:8px; font:800 38px/1 var(--head); letter-spacing:-.02em; color:var(--navy); font-variant-numeric:tabular-nums; }
+.kyw span { display:block; margin-top:5px; font:400 12.5px/1 var(--sans); color:var(--muted); }
+.kyw-math { margin-top:12px; padding-left:12px; border-left:2px solid var(--navy); font:400 13.5px/1.45 var(--sans); color:#33374a; } .kyw-math b { font-weight:600; color:var(--ink); }
+.nine2 { margin-top:auto; padding-top:14px; border-top:2px solid var(--gold); }
+.nine2 h4 { font:600 11px/1 var(--sans); letter-spacing:.18em; text-transform:uppercase; color:var(--gold-ink); }
+.nine2 ol { margin-top:10px; list-style:none; display:grid; grid-template-columns:repeat(3, 1fr); gap:7px 18px; }
+.nine2 li { font:600 14.5px/1.25 var(--head); color:var(--navy); } .nine2 li i { margin-right:8px; font-style:normal; font-weight:800; color:var(--gold-ink); }
 
 /* Back cover: "Be heard." (Andrew, 29 Nov: concept M2) */
 .cover.bk2 { background:radial-gradient(120% 70% at 50% 62%, #0d1f63 0%, #000741 58%, #00031f 100%); }
@@ -574,7 +582,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .alex-l { padding:34px 20px 0; min-height:640px; } .alex-l .por { width:100%; max-width:420px; } .alex-l .side { position:static; width:auto; margin-top:24px; padding-bottom:320px; }
   .guides { gap:12px; }
   .shapes { gap:8px; } .shapes .v { width:118px; height:210px; } .shapes .q { width:110px; height:110px; } .shapes .w { width:104px; height:58px; } .shapes .cc { font-size:12.5px; bottom:8px; } .shapes .w .cc { display:none; }
-  .bleed-r { margin-right:0; } .bw-l .bw-shot { margin:24px 0 0; border-radius:12px; } .bw-band { padding:24px 20px 34px; } .bw-h { font-size:28px; } .nine.lt { grid-template-columns:1fr 1fr; }
+  .bleed-r { margin-right:0; } .bw-l .bw-shot { margin:24px 0 0; border-radius:12px; } .bw-top { height:300px; } .bw-band { padding:0 20px 34px; } .bw-h { font-size:28px; } .kyw b { font-size:26px; } .kyw div { padding:12px; } .nine2 { margin-top:24px; } .nine2 ol { grid-template-columns:1fr; }
   .stat .n { font-size:88px; }
   .faces { grid-template-columns:repeat(5, 1fr); gap:6px; }
   .nmpd { width:84px; top:28px; right:20px; }
@@ -1093,12 +1101,22 @@ export default function CreatorEdition() {
           </section>
           {/* Andrew, 29 Nov: the whole Discovery screen here, and the nine sections every profile holds; no stats-import copy. */}
           <section className="pg bw-r">
-            <img className="bw-full" src={IMG("ui-bw-audience.jpg")} alt="Brittinie Wick's Audience quality section in Discovery" />
+            <div className="bw-top"><img src={IMG("ui-bw-audience.jpg")} alt="Brittinie Wick's Audience quality section in Discovery" /></div>
             <div className="bw-band">
-              <div className="kicker">Nine sections on every profile</div>
-              <h3 className="bw-h">Every number a brand asks for, <span className="nw">in one place.</span></h3>
-              <div className="nine lt">
-                {OWN_SECTIONS.map(([t, d], k) => <div key={t}><i>{String(k + 1).padStart(2, "0")}</i><b>{t}</b><span>{d}</span></div>)}
+              <div className="kicker">Know your worth</div>
+              <h3 className="bw-h">And know what to charge <span className="nw">a brand.</span></h3>
+              <p className="bw-sub">Your profile works out what to ask for one sponsored post, and shows how it got there.</p>
+              {/* Worked out with lib/worth.ts (Know your worth, live 29 Nov): 3,200 typical Reel views × $130 per 1,000, OpenSponsorship's paid deals; feed post ÷ 1.25 and Story × 0.5 (Later). */}
+              <div className="kyw">
+                <div><small>Reel</small><b>$416</b><span>$381–$448</span></div>
+                <div><small>Feed post</small><b>$333</b><span>$305–$358</span></div>
+                <div><small>Story</small><b>$166</b><span>$152–$179</span></div>
+              </div>
+              <p className="kyw-math"><b>How we got $416:</b> 3,200 typical Reel views × $130 per 1,000 views, what brands paid in 1,527 <span className="nw">real deals (OpenSponsorship).</span></p>
+              <p className="cap" style={{ marginTop: 8 }}>An example: a creator with 25,000 Instagram followers. A starting point for the conversation, not a quote.</p>
+              <div className="nine2">
+                <h4>Nine sections on every profile</h4>
+                <ol>{OWN_SECTIONS.map(([t], k) => <li key={t}><i>{String(k + 1).padStart(2, "0")}</i>{t}</li>)}</ol>
               </div>
             </div>
             <Folio n={29} name="Your own numbers" side="r" />
