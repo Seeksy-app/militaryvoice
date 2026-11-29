@@ -18,6 +18,7 @@ import {
   sessionMinutes, type ScriptKind, type Session, type SessionKind, type SessionPerson, type SessionPersonRole, type Speaker, type TemplateKind,
 } from "../../shared/live.js";
 import { audit, now, requireProductionRole, type LiveReq } from "./access.js";
+import { ensureParts, formatFields, listDays, partsBySession, v2Fields } from "./ros2.js";
 
 export class ProgrammeError extends Error { constructor(public code: number, msg: string) { super(msg); } }
 const Bad = ProgrammeError;
@@ -30,12 +31,12 @@ const isClientRole = (r: LiveRole) => CLIENT_ROLES.includes(r);
 
 /* ── Reads ── */
 
-async function stageOf(productionId: number, stageId: number): Promise<StageRow> {
+export async function stageOf(productionId: number, stageId: number): Promise<StageRow> {
   const [s] = await db.select().from(stages).where(and(eq(stages.id, stageId), eq(stages.productionId, productionId))).limit(1);
   if (!s) throw new Bad(404, "We couldn't find that stage.");
   return s;
 }
-async function sessionOf(productionId: number, sessionId: number): Promise<LiveSessionRow> {
+export async function sessionOf(productionId: number, sessionId: number): Promise<LiveSessionRow> {
   const [s] = await db.select().from(liveSessions).where(and(eq(liveSessions.id, sessionId), eq(liveSessions.productionId, productionId), ne(liveSessions.status, "removed"))).limit(1);
   if (!s) throw new Bad(404, "We couldn't find that session.");
   return s;
@@ -47,7 +48,7 @@ async function speakerOf(productionId: number, speakerId: number): Promise<LiveS
 }
 
 /** Raise a stage's working run-of-show version (any change to what it would freeze). */
-async function bumpStages(stageIds: number[]): Promise<void> {
+export async function bumpStages(stageIds: number[]): Promise<void> {
   for (const id of Array.from(new Set(stageIds.filter((x) => x > 0)))) {
     const [s] = await db.select({ v: stages.rosVersion }).from(stages).where(eq(stages.id, id)).limit(1);
     if (s) await db.update(stages).set({ rosVersion: s.v + 1 }).where(eq(stages.id, id));
@@ -124,9 +125,11 @@ async function sessionViews(role: LiveRole, rows: LiveSessionRow[], frozen: Froz
   const byId = new Map(sp.map((s) => [s.id, s]));
   const scripts = await db.select().from(liveScripts).where(inArray(liveScripts.sessionId, ids)).orderBy(liveScripts.id);
   const was = new Map((frozen?.sessions ?? []).map((f) => [f.id, f]));
+  const parts = await partsBySession(ids);
   return shown.map((s) => {
     const people: SessionPerson[] = links.filter((l) => l.sessionId === s.id && byId.get(l.speakerId) && !byId.get(l.speakerId)!.removed)
-      .map((l) => { const p = byId.get(l.speakerId)!; return { speakerId: p.id, name: p.name, role: l.role as SessionPersonRole, photoUrl: p.photoUrl, cutoutUrl: p.cutoutUrl }; });
+      .map((l) => { const p = byId.get(l.speakerId)!; return { speakerId: p.id, name: p.name, role: l.role as SessionPersonRole, photoUrl: p.photoUrl, cutoutUrl: p.cutoutUrl,
+        scriptRead: !!l.scriptReadAt, scriptReadBy: l.scriptReadBy, scriptReadAt: l.scriptReadAt }; });
     const mine = scripts.filter((x) => x.sessionId === s.id && x.state !== "removed");
     const f = was.get(s.id);
     const changed = !!frozen && (!f || f.version !== s.version
@@ -136,6 +139,7 @@ async function sessionViews(role: LiveRole, rows: LiveSessionRow[], frozen: Froz
       id: s.id, productionId: s.productionId, stageId: s.stageId, startsAt: s.startsAt, endsAt: s.endsAt, durationMinutes: sessionMinutes(s.startsAt, s.endsAt),
       title: s.title, kind: s.kind as SessionKind, status: s.status as Session["status"], sort: s.sort, mvOnly: s.mvOnly, notes: client ? "" : s.notes,
       people, scripts: scriptsFor(role, mine).map(scriptView), version: s.version, changedSinceApproval: changed, createdAt: s.createdAt, updatedAt: s.updatedAt,
+      ...v2Fields(s, parts.get(s.id) ?? [], people.filter((x) => x.role === "speaker" || x.role === "moderator").length),
     };
   });
 }
@@ -165,6 +169,8 @@ export async function runOfShow(productionId: number, stageId: number, role: Liv
         removed: frozen.filter((f) => !now.has(f.id) && (visible.has(f.id) || !rows.some((r) => r.id === f.id && r.mvOnly && isClientRole(role)))).map((f) => ({ id: f.id, title: f.title })),
       }
       : { added: [], changed: [], removed: [] },
+    days: await listDays(productionId, stageId),
+    waiting: [], // host-team submissions (step A5)
   };
 }
 
@@ -199,7 +205,7 @@ async function setPeople(productionId: number, sessionId: number, list: unknown)
   await db.delete(liveSessionPeople).where(eq(liveSessionPeople.sessionId, sessionId));
   if (want.length) await db.insert(liveSessionPeople).values(want.map((w) => ({ productionId, sessionId, ...w })));
 }
-async function oneSession(productionId: number, id: number, role: LiveRole): Promise<Session> {
+export async function oneSession(productionId: number, id: number, role: LiveRole): Promise<Session> {
   const s = await sessionOf(productionId, id);
   const [v] = await sessionViews(role, [s], (await approvedOf(s.stageId))?.data ?? null);
   if (!v) throw new Bad(404, "We couldn't find that session.");
@@ -208,9 +214,10 @@ async function oneSession(productionId: number, id: number, role: LiveRole): Pro
 
 export async function createSession(who: string, productionId: number, role: LiveRole, b: Record<string, unknown>): Promise<Session> {
   const st = await stageOf(productionId, Number(b.stageId) || 0);
-  const f = sessionFields(b, true);
+  const f = { ...sessionFields(b, true), ...formatFields(b) };
   const [s] = await db.insert(liveSessions).values({ kind: "other", ...f, productionId, stageId: st.id, title: f.title!, startsAt: f.startsAt!, endsAt: f.endsAt!, createdBy: who, createdAt: now(), updatedAt: now() }).returning();
   if (b.people !== undefined) await setPeople(productionId, s.id, b.people);
+  await ensureParts(s, sessionMinutes(s.startsAt, s.endsAt)); // v2: a segment's five parts, or a transition's/break's one
   await bumpStages([st.id]);
   await audit(productionId, who, "session.created", "session", s.id, null, { ...s, people: b.people ?? [] });
   return oneSession(productionId, s.id, role);
@@ -218,12 +225,14 @@ export async function createSession(who: string, productionId: number, role: Liv
 
 export async function updateSession(who: string, productionId: number, role: LiveRole, id: number, b: Record<string, unknown>): Promise<Session> {
   const before = await sessionOf(productionId, id);
-  const f = sessionFields(b, false, before);
+  const f: Partial<LiveSessionRow> = { ...sessionFields(b, false, before), ...formatFields(b, before) };
   if (b.stageId !== undefined) f.stageId = (await stageOf(productionId, Number(b.stageId) || 0)).id;
   const peopleBefore = b.people !== undefined ? await db.select().from(liveSessionPeople).where(eq(liveSessionPeople.sessionId, id)) : null;
   if (b.people !== undefined) await setPeople(productionId, id, b.people);
   if (!Object.keys(f).length && b.people === undefined) return oneSession(productionId, id, role);
-  const [after] = await db.update(liveSessions).set({ ...f, version: before.version + 1, updatedAt: now() }).where(eq(liveSessions.id, id)).returning();
+  // v2: anyone's change makes a laid-out slot "filled in", so "Lay out the day" leaves it be.
+  const [after] = await db.update(liveSessions).set({ ...f, laidOut: false, version: before.version + 1, updatedAt: now() }).where(eq(liveSessions.id, id)).returning();
+  await ensureParts(after, sessionMinutes(after.startsAt, after.endsAt));
   await bumpStages([before.stageId, after.stageId]);
   await audit(productionId, who, "session.updated", "session", id, { ...before, ...(peopleBefore ? { people: peopleBefore } : {}) }, { ...after, ...(b.people !== undefined ? { people: b.people } : {}) });
   return oneSession(productionId, id, role);
