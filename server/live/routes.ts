@@ -339,6 +339,13 @@ export function registerLive(app: Express): void {
     try { return await (await import("./fixtures.js")).seedV2(L(req).live.email, body(req).approve === true); }
     catch (e) { if (e instanceof Bad || e instanceof ProgrammeError) throw e; throw new Bad(409, (e as Error).message); }
   })()));
+  /** One-off (29 Nov): production 2 to its own client org, a plain scope, the test Crew Lead off, and a hidden event +
+   *  studio for Exhibiter's Stage (server/live/production2.ts). { dry: true } only reports. No email. */
+  app.post("/api/production/admin/production-2/move", scriptOrLive, (req, res) => send(res, (async () => {
+    if (!L(req).live.admin) throw new Bad(403, "MV admins only.");
+    try { return await (await import("./production2.js")).moveProduction2(L(req).live.email, body(req).dry !== false); }
+    catch (e) { if (e instanceof Bad) throw e; throw new Bad(409, (e as Error).message); }
+  })()));
 
   app.get("/api/production/productions", requireLive, (req, res) => send(res, visibleProductions(L(req).live)));
   app.post("/api/production/productions", requireLive, (req, res) => send(res, createProduction(L(req).live, body(req)), 201));
