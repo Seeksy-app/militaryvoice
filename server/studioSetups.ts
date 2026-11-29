@@ -399,7 +399,9 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     if (!x) return res.status(404).json({ message: "That setup isn't there any more." });
     if (list.filter((y) => !y.auto).length >= MAX - 1) return res.status(400).json({ message: `You have ${MAX - 1} saved studios. Delete one first.` });
     const taken = new Set(list.filter((y) => y.showId === x.showId).map((y) => y.name));
-    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: now(), usedAt: x.usedAt, editedAt: x.editedAt, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined };
+    // A copy is new: it reads "Edited today, <now>" on the Studios page, not the original's last edit (UI/UX, 29 Nov).
+    const t = now();
+    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: t, usedAt: t, editedAt: t, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined };
     await writeAll(s.id, [...list, copy]);
     res.json({ setup: card(copy) });
   });
