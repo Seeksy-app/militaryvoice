@@ -47,7 +47,8 @@ function codeOf(v: string): string {
 }
 const label = (code: string) => (code ? `${airportName(code)} (${code})` : "");
 /** "BWI,DCA,IAD" → Washington; one code → its city. For the example's header. */
-const METROS: [string[], string][] = [[["DCA", "IAD", "BWI"], "Washington"], [["JFK", "LGA", "EWR"], "New York"], [["ORD", "MDW"], "Chicago"], [["SFO", "OAK", "SJC"], "San Francisco"], [["LAX", "BUR", "LGB", "SNA", "ONT"], "Los Angeles"]];
+// A search over a city's airports reads as the area (PM, 29 Nov: the example is BWI,DCA,IAD → "Washington, DC area").
+const METROS: [string[], string][] = [[["DCA", "IAD", "BWI"], "Washington, DC area"], [["JFK", "LGA", "EWR"], "New York area"], [["ORD", "MDW"], "Chicago area"], [["SFO", "OAK", "SJC"], "San Francisco Bay Area"], [["LAX", "BUR", "LGB", "SNA", "ONT"], "Los Angeles area"]];
 function placeName(codes: string): string {
   const cs = codes.split(",").map((c) => c.trim()).filter(Boolean);
   if (cs.length > 1) return METROS.find(([m]) => cs.every((c) => m.includes(c)))?.[1] ?? airportName(cs[0]);
