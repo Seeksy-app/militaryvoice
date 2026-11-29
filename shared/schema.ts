@@ -1177,6 +1177,12 @@ export const runOfShow = pgTable("run_of_show", {
   actualMinutes: integer("actual_minutes").notNull().default(0),
   actualNote: text("actual_note").notNull().default(""),
   createdAt: text("created_at").notNull(),
+  // Run of show v2 (LIVE, 29 Nov 2026): a part row from a frozen LIVE run of show. All null on every v1 row (the
+  // Marathon, Radio, hand-added rows), which play exactly as before. segmentKey "live-session-<id>" groups a
+  // segment's parts; part is a PartKind (shared/live.ts); partOn is always true on rows that exist (off parts aren't written).
+  segmentKey: text("segment_key"),
+  part: text("part"),
+  partOn: boolean("part_on"),
 });
 export type RunItemRow = typeof runOfShow.$inferSelect;
 
@@ -3847,6 +3853,8 @@ export const productionMembers = pgTable("production_members", {
   joinedAt: text("joined_at").notNull().default(""),
   /** Alex's row (role "alex"): her jobs, JSON string[] (ALEX_JOBS). "" for people. */
   jobs: text("jobs").notNull().default(""),
+  /** v2: a sponsor_contact's own sponsor (live_sponsors id); 0 for every other role. */
+  sponsorId: integer("sponsor_id").notNull().default(0),
 }, (t) => [uniqueIndex("production_members_prod_email_idx").on(t.productionId, t.email), index("production_members_email_idx").on(t.email)]);
 export type ProductionMemberRow = typeof productionMembers.$inferSelect;
 
@@ -3978,6 +3986,11 @@ export const liveSessions = pgTable("live_sessions", {
   createdBy: text("created_by").notNull().default(""),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
+  /** v2: "solo" | "fireside", "" for v1 sessions, transitions and breaks. seats 0 when format is "". */
+  format: text("format").notNull().default(""),
+  seats: integer("seats").notNull().default(0),
+  /** v2: set by "Lay out the day" on the empty segments it makes; cleared the moment anyone fills it in. */
+  laidOut: boolean("laid_out").notNull().default(false),
 }, (t) => [index("live_sessions_stage_idx").on(t.productionId, t.stageId, t.startsAt)]);
 export type LiveSessionRow = typeof liveSessions.$inferSelect;
 
@@ -4013,6 +4026,9 @@ export const liveSessionPeople = pgTable("live_session_people", {
   speakerId: integer("speaker_id").notNull(),
   role: text("role").notNull().default("speaker"),
   sort: integer("sort").notNull().default(0),
+  /** v2, L1 "no script, no air": who marked that this person has read their script, and when ("" = not yet). */
+  scriptReadBy: text("script_read_by").notNull().default(""),
+  scriptReadAt: text("script_read_at").notNull().default(""),
 }, (t) => [index("live_session_people_session_idx").on(t.sessionId), index("live_session_people_speaker_idx").on(t.speakerId)]);
 export type LiveSessionPersonRow = typeof liveSessionPeople.$inferSelect;
 
@@ -4068,6 +4084,80 @@ export const liveTemplates = pgTable("live_templates", {
   updatedAt: text("updated_at").notNull(),
 }, (t) => [index("live_templates_org_idx").on(t.orgId, t.productionId)]);
 export type LiveTemplateRow = typeof liveTemplates.$inferSelect;
+
+/* ── Run of show v2 (Packet A, 29 Nov 2026). Contract: shared/live.ts, "Run of show v2" block. ── */
+
+/** One part of a segment (or a transition's / break's one part). kind: PartKind. media_key: the R2 key of the file (or
+ *  the playable copy); media_url is signed from it when sent, never stored as a link that expires. media_state: none |
+ *  checking | ready | refused; check_id: Engineering's media check; file_check: our FileCheck JSON. source: mv |
+ *  host_team | sponsor | alex. */
+export const liveSessionParts = pgTable("live_session_parts", {
+  id: serial("id").primaryKey(),
+  productionId: integer("production_id").notNull(),
+  sessionId: integer("session_id").notNull(),
+  kind: text("kind").notNull(),
+  sort: integer("sort").notNull().default(0),
+  on: boolean("is_on").notNull().default(true), // "on" is a reserved word in SQL
+  seconds: integer("seconds").notNull().default(0),
+  mediaKey: text("media_key").notNull().default(""),
+  mediaUrl: text("media_url").notNull().default(""),
+  mediaKind: text("media_kind").notNull().default(""),
+  mediaLabel: text("media_label").notNull().default(""),
+  layout: text("layout").notNull().default("full"),
+  mediaState: text("media_state").notNull().default("none"),
+  checkId: integer("check_id").notNull().default(0),
+  fileCheck: text("file_check").notNull().default(""),
+  source: text("source").notNull().default("mv"),
+  addedBy: text("added_by").notNull().default(""),
+  scriptId: integer("script_id").notNull().default(0),
+  sponsorId: integer("sponsor_id").notNull().default(0),
+  version: integer("version").notNull().default(1),
+  /** True once someone changed it by hand (on/off, length, file); "Lay out the day" then counts its session as filled in. */
+  edited: boolean("edited").notNull().default(false),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [index("live_session_parts_session_idx").on(t.productionId, t.sessionId)]);
+export type LiveSessionPartRow = typeof liveSessionParts.$inferSelect;
+
+/** A stage's day settings. day: YYYY-MM-DD in the production's time zone; starts_at / ends_at ISO UTC. */
+export const liveStageDays = pgTable("live_stage_days", {
+  id: serial("id").primaryKey(),
+  productionId: integer("production_id").notNull(),
+  stageId: integer("stage_id").notNull(),
+  day: text("day").notNull(),
+  startsAt: text("starts_at").notNull(),
+  endsAt: text("ends_at").notNull(),
+  segmentMinutes: integer("segment_minutes").notNull().default(30),
+  transitionMinutes: integer("transition_minutes").notNull().default(0),
+  updatedBy: text("updated_by").notNull().default(""),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [uniqueIndex("live_stage_days_stage_day_idx").on(t.stageId, t.day)]);
+export type LiveStageDayRow = typeof liveStageDays.$inferSelect;
+
+/** Something the host team added, waiting for MV. kind: speaker | sponsor | media; state: waiting_mv | approved |
+ *  declined. payload: JSON (shared/live.ts Submission.payload). result_id: the speaker, sponsor or part it became. */
+export const liveSubmissions = pgTable("live_submissions", {
+  id: serial("id").primaryKey(),
+  productionId: integer("production_id").notNull(),
+  stageId: integer("stage_id").notNull().default(0),
+  kind: text("kind").notNull(),
+  state: text("state").notNull().default("waiting_mv"),
+  fromEmail: text("from_email").notNull(),
+  fromRole: text("from_role").notNull(),
+  fromName: text("from_name").notNull().default(""),
+  payload: text("payload").notNull().default("{}"),
+  checkId: integer("check_id").notNull().default(0),
+  fileCheck: text("file_check").notNull().default(""),
+  approvalId: integer("approval_id").notNull().default(0),
+  decidedBy: text("decided_by").notNull().default(""),
+  decidedAt: text("decided_at").notNull().default(""),
+  note: text("note").notNull().default(""),
+  resultId: integer("result_id").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [index("live_submissions_production_idx").on(t.productionId, t.state)]);
+export type LiveSubmissionRow = typeof liveSubmissions.$inferSelect;
 
 /** Track R (26 Nov 2026): how often each area still fell back to the featured event, per UTC day (server/mvEvents.ts). */
 export const eventFallbacks = pgTable("event_fallbacks", {
