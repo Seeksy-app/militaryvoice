@@ -3536,7 +3536,11 @@ export const mediaChecks = pgTable("media_checks", {
   reason: text("reason").notNull().default(""),
   checkedAt: text("checked_at").notNull().default(""),
   createdAt: text("created_at").notNull(),
-}, (t) => [index("media_checks_status").on(t.status, t.id)]);
+  /** The original's key in the recordings bucket, when the caller has one (so the play link can sign it). */
+  key: text("key").notNull().default(""),
+  /** Unguessable, for the permanent play link /api/media-checks/play/<token>. */
+  token: text("token").notNull().default(""),
+}, (t) => [index("media_checks_status").on(t.status, t.id), index("media_checks_token").on(t.token)]);
 export type MediaCheckRow = typeof mediaChecks.$inferSelect;
 
 /**

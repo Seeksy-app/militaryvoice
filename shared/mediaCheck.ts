@@ -26,6 +26,9 @@ export interface MediaCheck {
   /** A plain-word line when refused or failed. */
   reason: string | null;
   checkedAt: string | null;
+  /** Once ok: a permanent link that plays the right file (the fixed copy, else the original). It never expires, so
+   *  it's the one to store on a part or a console row; each visit redirects to a fresh signed link. null until ok. */
+  playUrl: string | null;
 }
 
 /** What the worker reports when it's done (POST /api/agent/media-checks/:id/done). */

@@ -8,6 +8,7 @@
 // A check the worker took and never reported (it restarted) is handed out again after STALE_MS, up to MAX_ATTEMPTS
 // times; after that it's failed with the plain "couldn't check" line.
 import type { Express, RequestHandler } from "express";
+import crypto from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, schemaIsReady } from "./storage.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
@@ -25,12 +26,22 @@ export function onMediaCheckDone(fn: DoneFn): void {
   if (!listeners.includes(fn)) listeners.push(fn);
 }
 
-/** Queue a check of the file at `url` (a link the worker can fetch for 6 h or more). Returns the check's id. */
-export async function startMediaCheck(opts: { url: string; tag?: string }): Promise<number> {
+const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const KEY_OK = /^[\w./-]{1,300}$/;
+
+/**
+ * Queue a check of the file at `url` (a link the worker can fetch for 6 h or more). Returns the check's id.
+ * key: the original's key in the recordings bucket, when you have one, so the play link can sign it on show day.
+ */
+export async function startMediaCheck(opts: { url: string; tag?: string; key?: string }): Promise<number> {
   const url = String(opts.url ?? "").trim();
   if (!/^https?:\/\//i.test(url)) throw new Error("startMediaCheck needs an http(s) link the worker can fetch");
+  const key = String(opts.key ?? "").trim();
+  if (key && (!KEY_OK.test(key) || key.includes(".."))) throw new Error("startMediaCheck: that key isn't a storage key");
   await schemaIsReady();
-  const [row] = await db.insert(mediaChecks).values({ url, tag: String(opts.tag ?? "").slice(0, 200), createdAt: new Date().toISOString() }).returning({ id: mediaChecks.id });
+  const [row] = await db.insert(mediaChecks).values({
+    url, key, tag: String(opts.tag ?? "").slice(0, 200), token: crypto.randomBytes(18).toString("base64url"), createdAt: new Date().toISOString(),
+  }).returning({ id: mediaChecks.id });
   return row.id;
 }
 
@@ -72,6 +83,7 @@ function toCheck(row: MediaCheckRow): MediaCheck {
     fixed: f && typeof f.key === "string" && f.key ? { key: f.key, width: num(f.width), height: num(f.height), sizeBytes: num(f.sizeBytes) ?? 0 } : null,
     reason: row.reason || null,
     checkedAt: row.checkedAt || null,
+    playUrl: row.status === "ok" && row.token ? `${PUBLIC_ORIGIN}/api/media-checks/play/${row.token}` : null,
   };
 }
 
@@ -110,6 +122,23 @@ const clampNum = (v: unknown, lo: number, hi: number) => (typeof v === "number" 
 const cleanStr = (v: unknown, max = 40) => (typeof v === "string" && v ? v.slice(0, max) : null);
 
 export function registerMediaCheck(app: Express, requireAgent: RequestHandler): void {
+  /**
+   * The permanent play link (MediaCheck.playUrl): anyone with it, like the room's other files (the stage player and
+   * the recorder have no login). The fixed copy when we made one, else the original's key signed, else its own link.
+   */
+  app.get("/api/media-checks/play/:token", async (req, res) => {
+    const token = String(req.params.token ?? "");
+    if (!/^[\w-]{20,40}$/.test(token)) return res.status(404).type("text/plain").send("Not found.");
+    await schemaIsReady();
+    const [row] = await db.select().from(mediaChecks).where(eq(mediaChecks.token, token)).limit(1);
+    if (!row || row.status !== "ok") return res.status(404).type("text/plain").send("Not found.");
+    const fixedKey = toCheck(row).fixed?.key ?? "";
+    const key = fixedKey || row.key;
+    res.setHeader("Cache-Control", "private, max-age=300");
+    if (key) return res.redirect(302, await signedRecordingUrl(key, 6 * 3600));
+    res.redirect(302, row.url);
+  });
+
   app.post("/api/agent/media-checks/:id/done", requireAgent, async (req, res) => {
     const id = Number(req.params.id);
     const b = (req.body ?? {}) as MediaCheckReport;
