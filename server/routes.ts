@@ -7449,7 +7449,7 @@ export function registerRoutes(app: Express): void {
   registerShareLogin(app, requireAdmin);
   registerRecordingIn(app, requireHostSession, requireAdmin);
   // The booking page (/<handle>/book): settings, open times, bookings, /<handle>/meet and the calendar cron.
-  registerBooking(app, requireHostSession);
+  registerBooking(app, requireHostSession, requireAdmin);
   registerHealth(app, requireAdmin);
   // Track R (26 Nov): the MV events list for the admin picker, with the featured-event fallback counts.
   registerMvEvents(app, requireAdmin);

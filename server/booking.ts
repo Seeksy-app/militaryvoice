@@ -385,8 +385,20 @@ async function claim(page: BookingPageRow, startIso: string, write: (tx: typeof 
 
 // ---------------------------------------------------------------------------------------------------------------
 
-export function registerBooking(app: Express, requireHostSession: RequestHandler) {
+export function registerBooking(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler) {
   const me = (req: Request) => norm(getSessionEmail(req));
+
+  // ---- The emails' switch: on once Andrew approved the text (29 Nov: "Yes, switch them on") ----------------
+  app.get("/api/admin/booking/mail", requireAdmin, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ on: await mailOn() });
+  });
+  app.put("/api/admin/booking/mail", requireAdmin, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (typeof req.body?.on !== "boolean") return res.status(400).json({ message: "On or off?" });
+    await storage.setSetting("booking:mail", req.body.on ? "on" : "off");
+    res.json({ on: await mailOn() });
+  });
 
   // ---- The creator's settings -------------------------------------------------------------------------------
   app.get("/api/host/booking", requireHostSession, async (req, res) => {
