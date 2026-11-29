@@ -5624,6 +5624,21 @@ export function registerRoutes(app: Express): void {
     res.json(await syncStageScenes(studio.id));
   });
 
+  /**
+   * Pre-flight for a LIVE stage studio (run of show v2, L8): the transition and break videos on its rail, for the
+   * console to play once each before the show. { stage: false } for a studio with no stage (Radio, the Marathon).
+   */
+  app.get("/api/admin/studio/preflight", requireAdmin, async (req, res) => {
+    noStore(res);
+    const { studio } = await adminStudio(req);
+    if (!(await stageOfStudio(studio.id))) return res.json({ stage: false, items: [] });
+    const rows = new Map((await storage.listRunOfShow(studio.eventId)).map((r) => [r.id, r]));
+    const items = (await storage.listScenes(studio.id))
+      .filter((sc) => sc.mediaUrl && sc.mediaKind !== "image" && sc.runItemId && ["transition", "break"].includes(rows.get(sc.runItemId)?.part ?? ""))
+      .map((sc) => ({ sceneId: sc.id, name: sc.name, part: rows.get(sc.runItemId!)!.part, url: sc.mediaUrl.startsWith("/") && !sc.mediaUrl.startsWith("//") ? `${PUBLIC_ORIGIN}${sc.mediaUrl}` : sc.mediaUrl }));
+    res.json({ stage: true, items });
+  });
+
   /** Create a scene from a specific run-of-show item. */
   app.post("/api/admin/scenes/from-agenda", requireAdmin, async (req, res) => {
     if (await scenesLocked(req)) return lockedNo(res);

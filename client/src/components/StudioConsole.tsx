@@ -33,6 +33,7 @@ import { StudioHostBar, MichaelChat, useTeamUnread } from "@/components/StudioHo
 import { StageGrid, youtubeId, clockText, type StageTile } from "@/components/StageView";
 import { MediaLibrary, type MediaItem } from "@/components/MediaLibrary";
 import { SceneRail, SHOW_ZONE, type SceneSpec } from "@/components/SceneRail";
+import { StagePreflight } from "@/components/StagePreflight";
 import { StudioRail, Hint } from "@/components/StudioRail";
 import { stageMetaFromStudio } from "@shared/stageMeta";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -2149,6 +2150,8 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
                   their keep. The agenda entries in the menu fold away when
                   there's no agenda behind them. */}
               <div className="flex min-h-0 flex-1 flex-col">
+                  {/* A LIVE stage studio only: play each transition and break video once before the show (L8). */}
+                  {studioId ? <StagePreflight studioId={studioId} /> : null}
                   <SceneRail
                     livePreview={onStage.length ? (
                       <div className={`grid h-full w-full gap-0.5 ${onStage.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
