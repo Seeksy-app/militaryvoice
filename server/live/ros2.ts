@@ -125,9 +125,13 @@ export async function updatePart(who: string, productionId: number, role: LiveRo
   if (b.mediaUrl !== undefined) {
     const u = str(b.mediaUrl, 1000);
     if (u && !/^https:\/\//.test(u)) throw new ProgrammeError(400, "The file needs an https:// link.");
-    // A new file isn't ready until it's checked (step A8 starts the check). Clearing it empties the part.
-    Object.assign(set, u ? { mediaUrl: u, mediaKey: "", mediaKind: /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u) ? "image" : "video", mediaState: "checking", checkId: 0, fileCheck: "" }
-      : { mediaUrl: "", mediaKey: "", mediaKind: "", mediaLabel: "", mediaState: "none", checkId: 0, fileCheck: "" });
+    // A new file isn't ready until its check says ok (A8: the check is reused for an upload already checked, else
+    // queued; the part turns ready by itself when it finishes). Clearing it empties the part.
+    if (u) {
+      const m = await import("./media.js");
+      const r = await m.checkFile(productionId, u).catch((e: unknown) => { throw e instanceof m.MediaError ? new ProgrammeError(e.code, e.message) : e; });
+      Object.assign(set, m.partFileFields(u, r.key, r.checkId, r.check, set.mediaLabel ?? before.mediaLabel));
+    } else Object.assign(set, { mediaUrl: "", mediaKey: "", mediaKind: "", mediaLabel: "", mediaState: "none", checkId: 0, fileCheck: "" });
     set.source = "mv"; set.addedBy = who;
   }
   if (b.sponsorId !== undefined) {
