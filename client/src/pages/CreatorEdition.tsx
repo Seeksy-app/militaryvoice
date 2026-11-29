@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { FlipView, FLIP_CSS } from "./CreatorEditionFlip";
 
 /**
- * VOICES · The Creator Edition. A 44-page magazine about the platform, at /creator-edition (second pass, 28 Nov 2026).
+ * VOICES · The Creator Edition. A 46-page magazine about the platform, at /creator-edition (second pass, 28 Nov 2026).
  *
  * - On a computer the pages are drawn at print size (US Letter, 816 × 1056 CSS px) as spreads and scaled to fit.
  * - On a phone (≤760px) the same pages reflow into one column; the covers and the ads stay whole, scaled to the screen.
@@ -22,6 +22,7 @@ import { FlipView, FLIP_CSS } from "./CreatorEditionFlip";
 
 const START_URL = "https://www.militaryvoices.ai/host/dashboard?start";
 const AWARD_URL = "https://www.militaryvoices.ai/s/36";
+const PRICING_URL = "https://www.militaryvoices.ai/pricing";
 const IMG = (n: string) => `/edition/${n}`;
 
 // The Marathon hosts, each person once, in lineup order (from /api/magazine, 28 Nov). Files are edition/faces/NN.jpg.
@@ -323,6 +324,29 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .qr.win h4 { color:#fff; } .qr.win p { color:rgba(255,255,255,.72); } .qr.win p b { color:#fff; }
 .qr.win .code { padding:8px; border-radius:10px; background:#fff; }
 
+/* ---- Military Voices LIVE ---- */
+.live-l { display:flex; flex-direction:column; }
+.lv-ph { position:relative; height:440px; flex:none; margin:0; overflow:hidden; }
+.lv-ph img { width:100%; height:100%; object-fit:cover; object-position:50% 42%; }
+.lv-ph figcaption { position:absolute; left:56px; bottom:16px; font:500 11px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.8); text-shadow:0 1px 3px rgba(0,0,0,.5); }
+.lv-pad { flex:1; display:flex; flex-direction:column; padding:44px 64px 96px; }
+.lv-how { margin-top:auto; display:flex; gap:24px; align-items:flex-start; padding-top:22px; border-top:1px solid rgba(255,255,255,.16); }
+.lv-how img { width:228px; height:128px; flex:none; object-fit:cover; border-radius:12px; }
+.lv-how h4 { font:700 19px/1.2 var(--head); }
+.lv-how p { margin-top:6px; font:400 14.5px/1.5 var(--sans); color:rgba(255,255,255,.75); }
+.lv-q { margin-top:20px; padding-left:22px; border-left:4px solid var(--gold); }
+.lv-q q { display:block; font:700 24px/1.3 var(--head); quotes:none; text-wrap:balance; color:var(--navy); }
+.lv-q q::before { content:"\201C"; } .lv-q q::after { content:"\201D"; }
+.lv-st { margin-top:20px; display:grid; grid-template-columns:1fr 1fr; gap:0 32px; }
+.lv-st h4 { display:flex; align-items:center; gap:8px; font:600 11px/1 var(--sans); letter-spacing:.16em; text-transform:uppercase; color:var(--navy); }
+.lv-st h4::before { content:""; width:8px; height:8px; border-radius:50%; background:#1F9D55; }
+.lv-st .soon h4 { color:var(--gold-ink); } .lv-st .soon h4::before { background:var(--gold); }
+.lv-st ul { margin-top:10px; list-style:none; padding:0; }
+.lv-st li { padding:6px 0; border-top:1px solid var(--rule); font:400 14.5px/1.4 var(--sans); color:#33374a; }
+.live-r .qr { margin-top:auto; }
+.lv-steps > div { padding:16px 0 18px 50px; } .lv-steps > div::before { top:12px; }
+.live-r .lv-cta { padding:16px 20px; gap:20px; } .live-r .lv-cta .code { width:96px; height:96px; } .live-r .lv-cta h4 { font-size:26px; } .live-r .lv-cta p { margin-top:6px; }
+
 /* ---- Keepsake ---- */
 .kp-cover { display:block; width:380px; height:auto; margin:40px auto 0; border-radius:6px; transform:rotate(-3deg); box-shadow:0 40px 60px -24px rgba(10,12,30,.55), 0 0 0 1px rgba(0,0,0,.08); }
 
@@ -467,6 +491,12 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .plan.growth ul { columns:1; }
   .orgs { flex-direction:column; align-items:flex-start; gap:8px; } .orgs h4 { width:auto; }
   .qr { margin-top:28px; } .qr .code { width:104px; height:104px; } .qr h4 { font-size:24px; }
+  .lv-ph { height:300px; } .lv-ph figcaption { left:20px; }
+  .lv-pad { padding:34px 20px 40px; }
+  .lv-how { margin-top:28px; flex-direction:column; gap:14px; } .lv-how img { width:100%; height:auto; aspect-ratio:16/9; }
+  .lv-q q { font-size:21px; }
+  .lv-st { grid-template-columns:1fr; gap:22px; }
+  .live-r .qr { margin-top:28px; } .live-r .lv-cta { flex-direction:column; align-items:flex-start; gap:14px; }
   .big-steps > div { padding-left:60px; } .big-steps > div::before { font-size:50px; }
   /* The covers and the ads stay whole, scaled to the screen */
   .ce-frame.keep, .adpg { height:calc(1056px * var(--ps, .45)) !important; overflow:hidden; }
@@ -521,6 +551,7 @@ export default function CreatorEdition() {
   const printing = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("print");
   const [qr, setQr] = useState("");
   const [qrAward, setQrAward] = useState("");
+  const [qrPricing, setQrPricing] = useState("");
   const [flip, setFlip] = useState(() => typeof window !== "undefined" && !printing && new URLSearchParams(window.location.search).get("view") === "flip");
   const stackRef = useRef<HTMLElement>(null);
   const toggleFlip = () => {
@@ -534,6 +565,7 @@ export default function CreatorEdition() {
   useEffect(() => {
     void svgQr(START_URL).then(setQr);
     void svgQr(AWARD_URL).then(setQrAward);
+    void svgQr(PRICING_URL).then(setQrPricing);
   }, []);
 
   useEffect(() => {
@@ -565,10 +597,10 @@ export default function CreatorEdition() {
   }, []);
 
   useEffect(() => {
-    if (!printing || !qr || !qrAward) return;
+    if (!printing || !qr || !qrAward || !qrPricing) return;
     const imgs = Array.from(document.images);
     void Promise.all([document.fonts?.ready, ...imgs.map((i) => (i.complete ? Promise.resolve() : new Promise((r) => { i.onload = i.onerror = () => r(null); })))]).then(() => setTimeout(() => window.print(), 600));
-  }, [printing, qr, qrAward]);
+  }, [printing, qr, qrAward, qrPricing]);
 
   const qrSvg = <div className="code" dangerouslySetInnerHTML={{ __html: qr }} />;
 
@@ -640,6 +672,7 @@ export default function CreatorEdition() {
                 [38, "Travel", "Perks for the road"],
                 [41, "Start today", "Three steps to your first show"],
                 [42, "Plans", "Start on Growth, free"],
+                [44, "Military Voices LIVE", "For organizations"],
               ] as [number, string, string][]).map(([n, t, s]) => (
                 <a key={n} href={`#p${n}`}><b>{String(n).padStart(2, "0")}</b><span>{t}<small>{s}</small></span></a>
               ))}
@@ -1233,7 +1266,68 @@ export default function CreatorEdition() {
           </section>
         </Frame>
 
-        {/* 44 · Back cover */}
+        {/* 44–45 · Military Voices LIVE (Andrew, 29 Nov: a sales article for organizations). Every line is from the LIVE plan session's fact pack:
+            the service is described as how we produce an event, what isn't built yet is marked Coming, no organization is named as a client,
+            there are no audience numbers and no price. */}
+        <Frame w={1632} label="Pages 44 and 45: Military Voices LIVE, for organizations">
+          <section className="pg dark live-l" id="p44">
+            <figure className="lv-ph"><img src={IMG("live-stage.jpg")} alt="" /><figcaption>Illustrative photograph</figcaption></figure>
+            <div className="lv-pad">
+              <div className="kicker"><span>For organizations · <span className="nw">Military Voices LIVE</span></span></div>
+              <h2 className="hd s">Your event, live everywhere your members <em>are.</em></h2>
+              <p className="deck">For veteran and military service organizations, associations and nonprofits: conventions, galas, award ceremonies and member events, produced for you. We bring the crew, produce the show remotely and handle the posts afterward. You approve every word.</p>
+              <div className="lv-how">
+                <img src={IMG("live-control.jpg")} alt="" />
+                <div>
+                  <h4>How we'll produce yours</h4>
+                  <p>Three cameras in the hall (wide, left and close-up) feed our producer, who cuts the show remotely. The crew's switcher on site keeps a backup feed, the audience screen and a local recording. We check the hall's internet before the event. If it can't carry three feeds, we stream the on-site program instead.</p>
+                </div>
+              </div>
+            </div>
+            <Folio n={44} name="Military Voices LIVE" side="l" />
+          </section>
+          <section className="pg pad live-r">
+            <div className="kicker">How it works</div>
+            <h2 className="hd s">From the first call to the last <em>clip.</em></h2>
+            <div className="steps lv-steps" style={{ marginTop: 22 }}>
+              <div><h4>A first call</h4><p>Tell us about your event, its stages and its goals.</p></div>
+              <div><h4>We plan it with you</h4><p>Run of show, bios, sponsor reads and channels. You approve it all.</p></div>
+              <div><h4>Event day</h4><p>Our crew on site, our producer remote, streaming to your own channels.</p></div>
+              <div><h4>Afterward</h4><p>Recordings, clips and posts, and creators who share them.</p></div>
+            </div>
+            <div className="lv-q"><q>The clock never cuts a speaker off.<br />At time, the producer asks if they're done.</q></div>
+            <div className="lv-st">
+              <div>
+                <h4>Ready today</h4>
+                <ul>
+                  <li>Streaming to your own channels</li>
+                  <li>A cloud recording of the show</li>
+                  <li>Clips and social posts afterward</li>
+                  <li>Military and veteran creators to extend your reach</li>
+                </ul>
+              </div>
+              <div className="soon">
+                <h4>Coming</h4>
+                <ul>
+                  <li>Three-camera remote production</li>
+                  <li>Your own page, in your colors with your logo</li>
+                  <li>Alex's drafts, approved by a person</li>
+                  <li>A report after the event</li>
+                </ul>
+              </div>
+            </div>
+            <div className="ruled" style={{ marginTop: 22 }}>
+              <div><h4>Where we've been</h4><p>Our platform has already carried live events: the National Military Podcast Day Marathon and a week of MilitaryVoices Radio. Our team has produced national convention livestreams on site.</p></div>
+            </div>
+            <div className="qr lv-cta">
+              <div className="code" dangerouslySetInnerHTML={{ __html: qrPricing }} />
+              <div><h4>Let's talk.</h4><p>Go to <b>militaryvoices.ai/pricing</b> and press Contact us, or write to <b>hello@militaryvoices.ai</b>.</p></div>
+            </div>
+            <Folio n={45} name="Military Voices LIVE" side="r" />
+          </section>
+        </Frame>
+
+        {/* 46 · Back cover */}
         <Frame w={816} keep label="Back cover">
           <section className="pg back cover">
             <img className="photo" src={IMG("back.jpg")} alt="" style={{ objectPosition: "45% 40%" }} />
