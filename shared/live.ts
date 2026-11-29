@@ -592,9 +592,11 @@ export type SessionPartInput = {
 };
 /** POST /api/production/productions/:id/media/upload-url { name, type, size } → { uploadUrl, url }: a signed R2 PUT, as
  *  the site's other browser uploads. POST .../media { url, label? } → { checkId, check: FileCheck } (202): starts the
- *  check and answers at once (status queued). GET .../media/:checkId → FileCheck, to follow it. MV roles,
- *  client_contributor and sponsor_contact. Video or image, up to 2 GB. Put the url on a part (PATCH) or in a media
- *  submission; the part becomes "ready" by itself when the check finishes ok. */
+ *  check and answers at once (status queued). GET .../media/:checkId → FileCheck, to follow it. Who can upload (show the
+ *  button to exactly these): MV roles, client_admin, client_reviewer, client_contributor and sponsor_contact; never
+ *  client_viewer. Video or image, up to 2 GB. Put the url on a part (PATCH) or in a media submission; the part becomes
+ *  "ready" by itself when the check finishes ok. Only links from the upload route (or a ready part's play link) are
+ *  accepted: an outside link is refused with "Upload the file here". */
 
 /** A stage's day. Times are ISO UTC like sessions; screens show them in the production's time zone. */
 export type StageDay = {

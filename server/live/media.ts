@@ -62,7 +62,8 @@ export function toFileCheck(c: MediaCheck, fallbackUrl: string, name: string): F
 const stateOf = (status: string) => (status === "ok" ? "ready" : status === "queued" || status === "running" ? "checking" : "refused");
 
 /** Check a file for this production: reuse the check already made for that upload, or queue one. url is one of our
- *  file links (from the upload route), a play link from an earlier check, or any https link MV pastes. */
+ *  file links (from the upload route) or a play link from an earlier check on this production. Any other link is refused:
+ *  the clip worker fetches what it's given, so it only ever gets our own signed R2 links (no outside or internal addresses). */
 export async function checkFile(productionId: number, url: string): Promise<{ checkId: number; key: string; check: MediaCheck }> {
   await schemaIsReady();
   const key = keyIn(productionId, url);
@@ -70,12 +71,12 @@ export async function checkFile(productionId: number, url: string): Promise<{ ch
   const [had] = key
     ? await db.select({ id: mediaChecks.id }).from(mediaChecks).where(and(eq(mediaChecks.tag, tagOf(productionId)), eq(mediaChecks.key, key))).orderBy(desc(mediaChecks.id)).limit(1)
     : token ? await db.select({ id: mediaChecks.id }).from(mediaChecks).where(and(eq(mediaChecks.tag, tagOf(productionId)), eq(mediaChecks.token, token))).limit(1)
-    : await db.select({ id: mediaChecks.id }).from(mediaChecks).where(and(eq(mediaChecks.tag, tagOf(productionId)), eq(mediaChecks.url, url))).orderBy(desc(mediaChecks.id)).limit(1);
+    : [];
+  if (!key && !token) throw new MediaError(400, "Upload the file here: we only play files added through the upload.");
   // A check that failed on our side is worth another go; a refusal stands (the same file is refused again).
   if (had) { const c = await mediaCheckOf(had.id); if (c && c.status !== "failed") return { checkId: had.id, key, check: c }; }
-  if (!key && token) throw new MediaError(400, "That file isn't on this production.");
-  const fetchUrl = key ? await signedRecordingUrl(key, 24 * 3600) : url;
-  const id = await startMediaCheck({ url: fetchUrl, tag: tagOf(productionId), key: key || undefined });
+  if (!key) throw new MediaError(400, had ? "We couldn't check that file. Upload it again." : "That file isn't on this production.");
+  const id = await startMediaCheck({ url: await signedRecordingUrl(key, 24 * 3600), tag: tagOf(productionId), key });
   return { checkId: id, key, check: (await mediaCheckOf(id))! };
 }
 
