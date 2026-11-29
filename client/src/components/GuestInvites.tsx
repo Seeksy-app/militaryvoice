@@ -41,7 +41,7 @@ const OUTSIDE: Record<"streamyard" | "restream" | "obs", { name: string; link: s
   restream: { name: "Restream", link: "Restream guest link", steps: "In Restream, open Channels → Add Channel → Custom RTMP. Paste these two and save." },
   obs: { name: "OBS", link: "Link your guest joins with", steps: "In OBS, open Settings → Stream and set Service to Custom. Paste these two." },
 };
-const isOutside = (w: Where): w is keyof typeof OUTSIDE => w in OUTSIDE;
+const isOutside = (w: Where | ""): w is keyof typeof OUTSIDE => w in OUTSIDE;
 const selCls = "h-9 w-full rounded-md border border-input bg-background pl-3 text-sm";
 
 const STATUS: Record<State, { label: string; dot: string }> = {
@@ -78,7 +78,9 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   const [linkLater, setLinkLater] = useState(false);
   const [needLink, setNeedLink] = useState(false);
   // Where it happens: on Zoom (paste a link), or in the host's own MilitaryVoices Radio booth (we make the guest's link).
-  const [where, setWhere] = useState<Where>("studio");
+  // Nothing picked to start (Andrew via PM, 29 Nov: "make Pick your Studio as the placeholder"); Send asks for it.
+  const [where, setWhere] = useState<Where | "">("");
+  const [needWhere, setNeedWhere] = useState(false);
   // Zoom and the host's own tools: the guest joins by a link the host pastes (or sends themselves).
   const byLink = where === "zoom" || isOutside(where);
   // Streaming in from StreamYard, Restream or OBS: the host's one stream key, from the same place as /stream-in.
@@ -140,7 +142,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
     onSuccess: (sent: { id?: number }) => {
       if (!briefHere && briefOn && sent?.id && canLookUp(f.guestName, f.guestEmail, f.linkedin) && allowance.data?.left !== 0) afterSend.mutate({ guestName: f.guestName.trim(), guestEmail: f.guestEmail.trim(), linkedin: f.linkedin.trim(), showId: pickedShow, inviteId: sent.id });
       setBrief(null); setBriefErr("");
-      setF({ guestName: "", guestEmail: "", linkedin: "", when: "", zoomLink: "", note: "" }); setQuestions([]); setNoteOpen(false); setQsOpen(false); setWhere("studio"); setLinkLater(false); setNeedLink(false); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); toast({ title: "Invitation sent", description: "They'll get an email from you through MilitaryVoices.ai, and you'll hear when they answer." });
+      setF({ guestName: "", guestEmail: "", linkedin: "", when: "", zoomLink: "", note: "" }); setQuestions([]); setNoteOpen(false); setQsOpen(false); setWhere(""); setNeedWhere(false); setLinkLater(false); setNeedLink(false); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); toast({ title: "Invitation sent", description: "They'll get an email from you through MilitaryVoices.ai, and you'll hear when they answer." });
     },
     onError: (e) => toast({ title: "Couldn't send that", description: say(e), variant: "destructive" }),
   });
@@ -254,7 +256,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
         </div>
 
       <div className="mt-3.5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-        <form data-testid="guest-invite-form" className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); const fix = typoFix(f.guestEmail); if (fix && window.confirm(`Is ${f.guestEmail} right? It looks like it should end in .com (${fix}).\n\nOK sends it to ${f.guestEmail}. Cancel lets you fix it.`) === false) return; if (byLink && !withBooking && !f.zoomLink.trim() && !linkLater) { setNeedLink(true); document.getElementById("gi-f-zoom")?.focus(); return; } send.mutate(); }}>
+        <form data-testid="guest-invite-form" className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); const fix = typoFix(f.guestEmail); if (!where) { setNeedWhere(true); document.getElementById("gi-f-where")?.focus(); return; } if (fix && window.confirm(`Is ${f.guestEmail} right? It looks like it should end in .com (${fix}).\n\nOK sends it to ${f.guestEmail}. Cancel lets you fix it.`) === false) return; if (byLink && !withBooking && !f.zoomLink.trim() && !linkLater) { setNeedLink(true); document.getElementById("gi-f-zoom")?.focus(); return; } send.mutate(); }}>
           {many && (
             <div className="flex flex-col gap-1.5 sm:col-span-2" data-testid="invite-show">
               <Label htmlFor="gi-f-show">For which show?</Label>
@@ -267,15 +269,17 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
           <div className="space-y-1.5"><Label htmlFor="gi-f-email">Guest's email</Label><Input id="gi-f-email" type="email" value={f.guestEmail} onChange={set("guestEmail")} required />{typoFix(f.guestEmail) && <p className="text-xs text-amber-800">Did you mean <button type="button" onClick={() => setF((x) => ({ ...x, guestEmail: typoFix(x.guestEmail) }))} className="font-semibold underline">{typoFix(f.guestEmail)}</button>?</p>}</div>
           {/* Where and When describe the session, so they sit together (UI/UX, 26 Nov). */}
           <div className="flex flex-col gap-1.5" data-testid="invite-where">
-            <Label htmlFor="gi-f-where">Where will you record or go live?{where === "studio" && <span className="ml-1.5 rounded-full bg-[#FFF3D6] px-1.5 py-px align-[1px] text-[10.5px] font-bold text-[#8a5a00]">Built in</span>}</Label>
-            <Select id="gi-f-where" wrap="w-full" value={where} onChange={(e) => { setWhere(e.target.value as Where); setNeedLink(false); }} className={selCls} data-testid="invite-where-select">
-              <option value="studio">My Studio</option>
-              <option value="zoom">Zoom</option>
-              <option value="streamyard">StreamYard</option>
-              <option value="restream">Restream</option>
-              <option value="obs">OBS or another encoder</option>
-              {coming.length > 0 && <option value="booth">My Radio show</option>}
+            <Label htmlFor="gi-f-where">Where will you record or go live?</Label>
+            <Select id="gi-f-where" wrap="w-full" value={where} onChange={(e) => { setWhere(e.target.value as Where); setNeedLink(false); setNeedWhere(false); }} className={`${selCls} ${where ? "" : "text-muted-foreground"}`} aria-invalid={needWhere} data-testid="invite-where-select">
+              <option value="" disabled>Pick your studio</option>
+              <option className="text-foreground" value="studio">MilitaryVoices Studio</option>
+              <option className="text-foreground" value="zoom">Zoom</option>
+              <option className="text-foreground" value="streamyard">StreamYard</option>
+              <option className="text-foreground" value="restream">Restream</option>
+              <option className="text-foreground" value="obs">OBS or another encoder</option>
+              {coming.length > 0 && <option className="text-foreground" value="booth">My Radio show</option>}
             </Select>
+            {needWhere && <p className="text-xs font-medium text-red-700" role="alert" data-testid="invite-need-where">Pick where you'll record.</p>}
           </div>
           {where === "booth" && coming.length > 0 ? (
             <div className="flex flex-col gap-1.5" data-testid="invite-booth">
@@ -294,7 +298,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
                 <span className={`block text-sm font-semibold ${bookingOn ? "" : "text-muted-foreground"}`}>Include my booking page so they can pick a time</span>
                 {bookingOn ? <>
                   <span className="mt-0.5 block break-all text-sm font-medium">{(sender.data?.booking?.url ?? "").replace(/^https?:\/\/(www\.)?/, "")}</span>
-                  <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">{where === "studio" ? "They pick a time you're free, and you meet in your Studio. No day or time to set here." : "They pick a time you're free. No day or time to set here."}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">{where === "studio" ? "They pick a time you're free, and you meet in your MilitaryVoices Studio. No day or time to set here." : "They pick a time you're free. No day or time to set here."}</span>
                 </> : (
                   <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">Turn on your <a href="/host/dashboard/booking" className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Booking page</a> first. Until then, set the day and time here.</span>
                 )}
@@ -394,7 +398,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
  * The email the guest gets, drawn from what's in the form (Andrew, 26 Nov: "Show them what it will look like").
  * The words are sendInterviewInvite's in server/email.ts: change them there and here together.
  */
-function InvitePreview({ who, show, studioLink, guestName, when, where, link, linkLater, note, bookingUrl = "" }: { who: string; show: string; studioLink: string; guestName: string; when: string; where: Where; link: string; linkLater: boolean; note: string; bookingUrl?: string }) {
+function InvitePreview({ who, show, studioLink, guestName, when, where, link, linkLater, note, bookingUrl = "" }: { who: string; show: string; studioLink: string; guestName: string; when: string; where: Where | ""; link: string; linkLater: boolean; note: string; bookingUrl?: string }) {
   const first = guestName.trim().split(/\s+/)[0] || "there";
   const whenText = whenLabel(when);
   const other = isOutside(where) ? otherLinkCopy(where, who) : null;
