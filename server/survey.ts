@@ -535,7 +535,9 @@ export function registerSurvey(app: Express, requireAdmin: RequestHandler): void
       .returning({ id: postifySubscriptions.id });
     // Founding Members: 7 days before the free month ends (held until Andrew approves the text).
     const reminded = await sendFoundingReminders().catch((e: Error) => { console.warn("founding reminders:", e.message); return 0; });
-    res.json({ sent, texted, given, ended: ended.length, reminded });
+    // The Travel page's example flight search: one a day, only when today's isn't in yet (creatorTravel.ts).
+    const example = await import("./creatorTravel.js").then((m) => m.travelExampleTick()).catch((e: Error) => { console.warn("travel example:", e.message); return "error"; });
+    res.json({ sent, texted, given, ended: ended.length, reminded, example });
   };
   /**
    * Text everyone from the event who gave us a mobile number and hasn't answered

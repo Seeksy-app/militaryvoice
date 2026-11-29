@@ -234,6 +234,64 @@ async function search(email: string, q: TravelQuery, admin: boolean): Promise<Tr
   };
 }
 
+// ---- The example search on the empty page (Andrew via PM, 29 Nov: "Yes, real example") -----------------------------
+// One real Parallel search a day, Washington (all airports) to San Francisco, round trip, 14 and 20 days out, run from
+// the 5-minute outbox sweep and kept as the page's example until the next one lands. It's ours, not a creator's: the
+// rows have their own kind, so nobody's 25 a day counts it and nobody's 30-minute cache reuses it. At most
+// EXAMPLE_TRIES attempts a day; if today's all fail, yesterday's stays. Never a made-up fare: nothing stored, no results.
+const EXAMPLE_KIND = "flight-example";
+const EXAMPLE_OWNER = "system:travel-example";
+const EXAMPLE_TRIES = 3;
+const EXAMPLE_ROUTE = { from: "BWI,DCA,IAD", to: "SFO" };
+/** Today's date in Eastern time, plus n days (YYYY-MM-DD). */
+function etDay(n = 0): string {
+  const d = new Date(Date.now() + n * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+}
+
+/** The outbox sweep calls this every 5 minutes; it searches only when today's example isn't in yet. */
+export async function travelExampleTick(): Promise<string> {
+  if (!parallelKey()) return "no key";
+  if ((await storage.getSetting("travel:example").catch(() => null)) === "off") return "off";
+  await schemaIsReady();
+  const today = etDay();
+  const rows = await db.select({ error: travelSearches.error, createdAt: travelSearches.createdAt, query: travelSearches.query }).from(travelSearches)
+    .where(and(eq(travelSearches.kind, EXAMPLE_KIND), gte(travelSearches.createdAt, new Date(Date.now() - 36 * 3_600_000).toISOString())));
+  const todays = rows.filter((r) => { try { return (JSON.parse(r.query) as { day?: string }).day === today; } catch { return false; } });
+  if (todays.some((r) => !r.error)) return "done";
+  if (todays.length >= EXAMPLE_TRIES) return "gave up today";
+  const q: TravelQuery = { ...EXAMPLE_ROUTE, depart: etDay(14), return: etDay(20), status: "veteran" };
+  const key = `example:${keyOf(q)}`;
+  const query = JSON.stringify({ ...q, day: today });
+  try {
+    const raw = await searchParallel(q);
+    // An empty answer isn't an example: count it as a try and keep yesterday's.
+    if (!shape(raw, q).length) throw new Error("no flights came back");
+    await db.insert(travelSearches).values({ ownerEmail: EXAMPLE_OWNER, kind: EXAMPLE_KIND, key, query, results: JSON.stringify(raw), createdAt: now() });
+    console.log(`Travel example search: ${shape(raw, q).length} flights for ${q.from} to ${q.to}, ${q.depart} to ${q.return}.`);
+    return "searched";
+  } catch (err) {
+    await db.insert(travelSearches).values({ ownerEmail: EXAMPLE_OWNER, kind: EXAMPLE_KIND, key, query, error: (err as Error).message.slice(0, 300), createdAt: now() });
+    console.warn("Travel example search:", (err as Error).message);
+    return "failed";
+  }
+}
+
+export type TravelExample = { from: string; to: string; depart: string; return: string; checkedAt: string | null; results: TravelResult[] };
+/** The newest example that worked, shaped for this viewer's status; results [] when there's none. */
+async function travelExample(status: TravelerStatus): Promise<TravelExample> {
+  const [row] = await db.select().from(travelSearches)
+    .where(and(eq(travelSearches.kind, EXAMPLE_KIND), eq(travelSearches.error, "")))
+    .orderBy(desc(travelSearches.createdAt)).limit(1);
+  if (!row?.results) return { ...EXAMPLE_ROUTE, depart: "", return: "", checkedAt: null, results: [] };
+  const q = { ...(JSON.parse(row.query) as TravelQuery), status };
+  let raw: ParallelResult[] = [];
+  try { raw = JSON.parse(row.results) as ParallelResult[]; } catch { raw = []; }
+  // "Have us call" needs a search of their own, so it's off on the example.
+  const results = shape(raw, q).map((r) => ({ ...r, canCall: false }));
+  return { from: q.from, to: q.to, depart: q.depart, return: q.return, checkedAt: results.length ? row.createdAt : null, results };
+}
+
 // ---- "Have us call" -----------------------------------------------------------------------------------------------
 
 type CallFlight = { from: string; to: string; depart: string; return: string; flights: string[]; outbound: FlightLeg; inbound: FlightLeg | null; cabin: string };
@@ -492,6 +550,15 @@ export function registerCreatorTravel(app: Express, requireHostSession: RequestH
     const status: TravelerStatus = req.query.status === "active" ? "active" : "veteran";
     const perks = MILITARY_AIRLINES.filter((a) => a.iata && a.quick.status === "operating").map((a) => perkFor(a, status));
     res.json({ status, perks, notes: perksAndNotes([], status).notes, verified: MILITARY_FARES_VERIFIED });
+  });
+
+  /** The example search for the empty page (?status=active|veteran): checked daily, results [] when there's none. */
+  app.get("/api/travel/example", requireHostSession, async (req, res) => {
+    try {
+      await schemaIsReady();
+      res.set("Cache-Control", "no-store");
+      res.json(await travelExample(req.query.status === "active" ? "active" : "veteran"));
+    } catch (err) { send(res, err); }
   });
 
   /** "Have us call" on one result of one of their searches. */
