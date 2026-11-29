@@ -107,7 +107,12 @@ export default function ClientPortal({ slug, tab = "", preview = false }: { slug
           </div>
         )}
         {t.key === "approvals" && <ApprovalsTab productionId={p.id} />}
-        {t.key === "schedule" && <PortalSchedule p={p} />}
+        {t.key === "schedule" && (
+          <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <PortalSchedule p={p} />
+            <Team p={p} roles />
+          </div>
+        )}
         {t.key === "speakers" && <PortalSpeakers p={p} />}
         {t.soon && <Box title={t.label}><Soon>{t.soon}</Soon></Box>}
       </main>
@@ -159,32 +164,54 @@ function ApprovalsTab({ productionId }: { productionId: number }) {
   );
 }
 
-/** The client's own people. A Client Admin can add reviewers and viewers; the server puts them in the admin's own org. */
-function Team({ p }: { p: Production }) {
+/** What each host-team role may do, in plain words (the role picker and the roles list). */
+const ROLE_DOES: Partial<Record<MemberRole, [string, string]>> = {
+  client_admin: ["Can approve and invite", "Approves the run of show, bios and scripts, and adds people"],
+  client_reviewer: ["Can approve", "Approves the run of show, bios and scripts for the event"],
+  client_contributor: ["Can add", "Adds speakers, sponsors, images and videos. MV approves before air."],
+  client_viewer: ["View only", "Sees the run of show"],
+};
+const roleWord = (r: MemberRole) => ROLE_DOES[r]?.[0] ?? ROLE_LABEL[r];
+
+/** The client's own people. A Client Admin can add people with a role; the server puts them in the admin's own org.
+ *  Invites are stored only: nothing is emailed until invites are switched on. */
+function Team({ p, roles: showRoles = false }: { p: Production; roles?: boolean }) {
   const q = useMembers(p.id);
   const rows = (q.data ?? []).filter((m) => sideOf(m.role) === "client" && m.status !== "removed");
   const roles = assignable(p).filter((r) => CLIENT_ROLES.includes(r));
-  const [open, setOpen] = useState(false);
-  const [f, setF] = useState<{ email: string; role: MemberRole }>({ email: "", role: "client_reviewer" });
+  const [open, setOpen] = useState(showRoles);
+  const [f, setF] = useState<{ email: string; role: MemberRole }>({ email: "", role: roles.includes("client_contributor") ? "client_contributor" : "client_reviewer" });
   const [done, setDone] = useState("");
   const add = useInvite(p.id);
   const ok = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim());
+  const max = showRoles ? 8 : 4;
   return (
     <Box title="Your team">
-      {rows.slice(0, 4).map((m) => <Line key={m.id} k={m.name || m.email} v={m.status === "invited" ? "Invite saved" : ROLE_LABEL[m.role]} />)}
-      {rows.length > 4 && <p className="pt-1 text-[12.5px]" style={{ color: MUTED }}>and {rows.length - 4} more</p>}
+      {rows.slice(0, max).map((m) => (
+        <div key={m.id} className="flex items-center gap-2 border-b py-1.5 text-[13.5px] last:border-b-0" style={{ borderColor: LINE }}>
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0b2447] text-[10.5px] font-bold text-white" aria-hidden>{initials(m.name || m.email)}</span>
+          <span className="min-w-0 flex-1 truncate">{m.name || m.email}</span>
+          <span className="shrink-0 text-[12.5px]" style={{ color: MUTED }}>{m.status === "invited" ? "Invite saved" : roleWord(m.role)}</span>
+        </div>
+      ))}
+      {rows.length > max && <p className="pt-1 text-[12.5px]" style={{ color: MUTED }}>and {rows.length - max} more</p>}
       {roles.length > 0 && !open && <button type="button" className="mt-2 text-[13px] font-semibold text-[#1f4f8f] hover:underline" onClick={() => setOpen(true)} data-testid="portal-add-person">Add a person</button>}
-      {open && (
-        <form className="mt-2 flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) add.mutate({ email: f.email.trim(), role: f.role }, { onSuccess: (m) => { setDone(`Invite saved for ${m.email}. We'll send it when invites are switched on.`); setF({ ...f, email: "" }); } }); }}>
+      {roles.length > 0 && open && (
+        <form className="mt-2 flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) add.mutate({ email: f.email.trim(), role: f.role }, { onSuccess: (m) => { setDone(`Invite saved for ${m.email}. It's sent once invites are switched on.`); setF({ ...f, email: "" }); } }); }}>
           <div className="flex gap-2">
-            <input type="email" value={f.email} onChange={(e) => { setF({ ...f, email: e.target.value }); setDone(""); }} placeholder="name@yourorg.org" className="h-9 min-w-0 flex-1 rounded-md border px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-[#1f4f8f]/30" style={{ borderColor: LINE }} />
-            <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as MemberRole })} className="h-9 rounded-md border px-2 text-[13.5px]" style={{ borderColor: LINE }} aria-label="Role">
-              {roles.map((r) => <option key={r} value={r}>{r === "client_reviewer" ? "Reviewer" : "Viewer"}</option>)}
+            <input type="email" value={f.email} onChange={(e) => { setF({ ...f, email: e.target.value }); setDone(""); }} placeholder="Team member's email" aria-label="Team member's email" className="h-9 min-w-0 flex-1 rounded-md border px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-[#1f4f8f]/30" style={{ borderColor: LINE }} data-testid="portal-invite-email" />
+            <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as MemberRole })} className="h-9 rounded-md border px-2 text-[13.5px]" style={{ borderColor: LINE }} aria-label="Role" data-testid="portal-invite-role">
+              {roles.map((r) => <option key={r} value={r}>{roleWord(r)}</option>)}
             </select>
           </div>
-          <button type="submit" disabled={!ok || add.isPending} className="h-9 rounded-md bg-[#0b2447] text-[13.5px] font-semibold text-white hover:bg-[#132e57] disabled:opacity-50">{add.isPending ? "Saving…" : "Save invite"}</button>
-          <p className="text-[12.5px]" style={{ color: add.error ? "#b42318" : done ? "#1d7a46" : MUTED }}>{add.error?.message ?? (done || "Reviewers can approve; viewers can only look.")}</p>
+          <button type="submit" disabled={!ok || add.isPending} className="h-9 rounded-md bg-[#0b2447] text-[13.5px] font-semibold text-white hover:bg-[#132e57] disabled:opacity-50" data-testid="portal-invite-save">{add.isPending ? "Saving…" : "Save invite"}</button>
+          <p className="text-[12.5px]" style={{ color: add.error ? "#b42318" : done ? "#1d7a46" : MUTED }}>{add.error?.message ?? (done || "They sign in with a code sent to their email. Invites are saved now and sent once invites are switched on.")}</p>
         </form>
+      )}
+      {showRoles && roles.length > 0 && (
+        <dl className="mt-3 flex flex-col gap-1.5 border-t pt-2.5 text-[12.5px]" style={{ borderColor: LINE }}>
+          {roles.map((r) => ROLE_DOES[r] && <div key={r}><dt className="font-semibold">{ROLE_DOES[r]![0]}</dt><dd style={{ color: MUTED }}>{ROLE_DOES[r]![1]}</dd></div>)}
+        </dl>
       )}
     </Box>
   );

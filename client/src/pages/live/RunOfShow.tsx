@@ -1,13 +1,14 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { GripVertical, Plus, X } from "lucide-react";
+import { GripVertical, Link2, Plus, X } from "lucide-react";
 import { useLive } from "./LiveApp";
 import {
-  notYet, SESSION_KIND_LABEL, SESSION_KINDS, useAddSession, useApprovals, useDeleteSession, usePatchSession, useRequestApproval, useRunOfShow, useSpeakers, useStages,
+  notYet, SESSION_KIND_LABEL, SESSION_KINDS, useAddSession, useApprovals, useDeleteSession, usePatchSession, useRequestApproval, useRunOfShow, useSpeakers, useSponsors, useStages,
   type RunOfShow as Ros, type Session, type SessionInput, type SessionKind, type Speaker,
 } from "./api";
 import { Btn, C, Card, clockIn, dayIn, dayTab, daysBetween, Face, Field, FONT_COND, FONT_MONO, hmIn, Input, Pill, readTime, Select, Tabs, TextArea, zonedIso, type Tone } from "./ui";
 import { Messages, Speakers } from "./Speakers";
+import { isV2, RosV2Day } from "./RosV2";
 
 /**
  * Run of Show (phase 2, the approved mockup of 27 Nov): a stage's day of sessions, the version the client approved,
@@ -30,14 +31,15 @@ export default function RunOfShow({ view = "" }: { view?: string }) {
       {!current ? <Card><p className="text-[13.5px]" style={{ color: C.muted }}>Pick a production first.</p></Card>
         : view === "speakers" ? <Speakers p={current} />
         : view === "messages" ? <Messages p={current} />
-        : <Sessions pid={current.id} tz={current.timezone} startsOn={current.startsOn} endsOn={current.endsOn} canEdit={canEdit} />}
+        : <Sessions pid={current.id} tz={current.timezone} startsOn={current.startsOn} endsOn={current.endsOn} canEdit={canEdit}
+            canDecide={current.myRole === "mv_admin" || current.myRole === "mv_producer" || current.myRole === "mv_coordinator"} portal={current.org?.slug ?? ""} />}
     </div>
   );
 }
 
 const STATE_CHIP: Record<Ros["state"], string> = { draft: "not sent", in_review: "with the client", approved: "approved", changes_requested: "changes asked", changes_pending: "not sent" };
 
-function Sessions({ pid, tz, startsOn, endsOn, canEdit }: { pid: number; tz: string; startsOn: string; endsOn: string; canEdit: boolean }) {
+function Sessions({ pid, tz, startsOn, endsOn, canEdit, canDecide = false, portal = "" }: { pid: number; tz: string; startsOn: string; endsOn: string; canEdit: boolean; canDecide?: boolean; portal?: string }) {
   const stagesQ = useStages(pid);
   const stages = stagesQ.data ?? [];
   const [stagePick, setStage] = useState<number | null>(null);
@@ -48,7 +50,9 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit }: { pid: number; tz: str
   const ros = q.data;
   const speakers = useMemo(() => new Map((spk.data ?? []).map((s) => [s.id, s])), [spk.data]);
 
-  const days = useMemo(() => Array.from(new Set(daysBetween(startsOn, endsOn).concat((ros?.sessions ?? []).map((x) => dayIn(x.startsAt, tz))))).sort(), [startsOn, endsOn, ros, tz]);
+  const days = useMemo(() => Array.from(new Set(daysBetween(startsOn, endsOn).concat((ros?.sessions ?? []).map((x) => dayIn(x.startsAt, tz)), (ros?.days ?? []).map((x) => x.day)))).sort(), [startsOn, endsOn, ros, tz]);
+  const sponsors = useSponsors(ros?.days ? pid : null);
+  const [copied, setCopied] = useState(false);
   const [dayPick, setDay] = useState("");
   // Today when it's a show day, else the first day with something the client will see.
   const today = dayIn(new Date().toISOString(), tz);
@@ -70,15 +74,25 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit }: { pid: number; tz: str
   const sendable = !!ros && canEdit && ["draft", "changes_pending", "changes_requested"].includes(ros.state) && ros.sessions.some((x) => !x.mvOnly);
   const asked = ros?.state === "changes_requested" ? approvals.data?.find((a) => a.id === ros.approvalId) : undefined;
   const lastEnd = all.filter((x) => !x.mvOnly).at(-1)?.endsAt;
+  // v2 (29 Nov): a day with its own hours, or with segments, transitions or breaks, shows as segment blocks.
+  const dayRow = ros?.days?.find((x) => x.day === day);
+  const v2 = !!ros && (!!dayRow || all.some(isV2));
+  const shareLink = portal ? `${window.location.origin}/live/${portal}` : "";
 
   return (
     <>
       <div className="flex flex-wrap items-center gap-2">
         {stages.length > 1 && <Tabs items={stages.map((s) => ({ key: s.id, label: s.name }))} value={stageId!} onChange={(k) => { setStage(k); setEditing(null); }} testId="ros-stages" />}
         {days.length > 0 && <Tabs items={days.map((d) => ({ key: d, label: dayTab(d) }))} value={day} onChange={(k) => { setDay(k); setEditing(null); }} testId="ros-days" />}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
           {ros && <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-[12.5px] font-semibold" style={{ background: "rgba(240,192,80,.14)", color: "#f0c050" }} data-testid="ros-version">v{ros.version} · {STATE_CHIP[ros.state]}</span>}
-          {canEdit && ros && <Btn onClick={() => setEditing("new")} data-testid="ros-add"><Plus className="h-4 w-4" aria-hidden />Add session</Btn>}
+          {canEdit && ros && !v2 && <Btn onClick={() => setEditing("new")} data-testid="ros-add"><Plus className="h-4 w-4" aria-hidden />Add session</Btn>}
+          {canEdit && ros && v2 && shareLink && (
+            <Btn title={`Their portal: ${shareLink}. They sign in with a code sent to their email.`} data-testid="ros-share"
+              onClick={() => { void navigator.clipboard?.writeText(shareLink).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500); }); }}>
+              <Link2 className="h-4 w-4" aria-hidden />{copied ? "Link copied" : "Share with host team"}
+            </Btn>
+          )}
           {canEdit && ros && (
             <Btn primary disabled={!sendable || send.isPending} data-testid="ros-send"
               title={ros.state === "in_review" ? "It's with the client now." : ros.state === "approved" ? "Nothing has changed since the client approved it." : undefined}
@@ -108,6 +122,10 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit }: { pid: number; tz: str
         <Card><p className="text-[13.5px]" style={{ color: C.muted }}>The run of show opens here once it's switched on for this production.</p></Card>
       ) : q.error ? (
         <Card><p className="text-[13.5px]" style={{ color: "#ff8a80" }}>{q.error.message}</p></Card>
+      ) : ros && v2 ? (
+        <RosV2Day ros={ros} pid={pid} tz={tz} day={day} dayRow={dayRow} canEdit={canEdit} canDecide={canDecide} speakers={speakers} sponsors={sponsors.data ?? []}
+          editing={editing} setEditing={setEditing}
+          form={(x) => <SessionForm pid={pid} tz={tz} stageId={ros.stageId} day={day} days={days} speakers={spk.data ?? []} session={x} onDone={() => setEditing(null)} />} />
       ) : ros && (
         <section className="overflow-hidden rounded-lg border" style={{ background: C.card, borderColor: C.line }} data-testid="ros-table">
           <div className="hidden h-9 items-center gap-3 border-b px-3 text-[12px] font-semibold uppercase md:grid" style={{ ...GRID, borderColor: C.line, color: C.muted, fontFamily: FONT_COND, letterSpacing: ".08em" }}>
@@ -132,7 +150,7 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit }: { pid: number; tz: str
             {ros.approvedVersion
               ? <>The stage studio's console runs <b style={{ color: C.ink }}>v{ros.approvedVersion}</b>, the last version the client approved{ros.version > ros.approvedVersion ? `, until they approve v${ros.version}` : ""}.</>
               : "Nothing is approved yet, so the stage studio's console has no run of show from here."}
-            {canEdit && " Drag ⠿ to move a session."}
+            {canEdit && !v2 && " Drag ⠿ to move a session."}
           </span>
         </p>
       )}

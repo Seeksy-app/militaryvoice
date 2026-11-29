@@ -8,7 +8,8 @@ import type { AiProposal, AlexState, Db } from "./api";
  */
 
 type Ros = Omit<RunOfShow, "sessions" | "stageName" | "timezone" | "productionId" | "stageId">;
-export type Db2 = { sessions: Session[]; speakers: Speaker[]; scripts: Script[]; templates: LiveTemplate[]; ai: AiProposal[]; ros: Record<number, Ros>; alex: AlexState };
+export type Db2 = { sessions: Session[]; speakers: Speaker[]; scripts: Script[]; templates: LiveTemplate[]; ai: AiProposal[]; ros: Record<number, Ros>; alex: AlexState;
+  /** Run of show v2's mock rows (mock3.ts). */ v2?: import("./mock3").V2Store };
 
 const T = (day: string, hm: string) => new Date(`${day}T${hm}:00-05:00`).toISOString(); // July in Chicago: UTC-5
 const NOW = () => new Date().toISOString();
@@ -115,7 +116,7 @@ export function seedPhase2(): Db2 & { approvals: Approval[]; audit: AuditEntry[]
   };
 }
 
-type Ctx = {
+export type Ctx = {
   d: Db; me: string; pid: number; v: Production; parts: string[]; qs: string; method: string; body: any;
   nf: () => never; deny: () => never; bad: (m: string) => never; log: (pid: number | null, what: string, subjectType: string, subjectId: number) => void; next: () => number;
 };
@@ -126,6 +127,8 @@ const isMv = (r: LiveRole) => MV_ROLES.includes(r);
 /** Whether I can decide this approval now, as the contract says (client content only by the client; never my own). */
 export function mineFor(a: Approval, role: LiveRole, me: string) {
   if (a.state !== "pending" || a.requestedBy === me) return false;
+  // v2: a host-team submission is MV's to decide (Admin, Producer or Coordinator), never the sender's.
+  if (a.subjectType === "submission") return role === "mv_admin" || role === "mv_producer" || role === "mv_coordinator";
   if ((CLIENT_CONTENT_SUBJECTS as readonly string[]).includes(a.subjectType)) return isClient(role) && role !== "client_viewer";
   return role === a.approverRole;
 }

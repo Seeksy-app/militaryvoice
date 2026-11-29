@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { notYet, SESSION_KIND_LABEL, useApprovals, useRunOfShow, useSpeakers, useStages, type Approval, type Production, type RunOfShow, type Speaker, type Stage } from "./api";
 import { Decide } from "./Approvals";
 import { clockIn, dayIn, dayTab, Face, fmtDay, FONT_COND, readTime, SayIt } from "./ui";
+import { hasV2, PortalDayV2 } from "./PortalRosV2";
 
 /**
  * The client portal's "Run of show to approve" and "Speaker bios to approve" (phase 2, light). The server leaves out
@@ -22,7 +23,7 @@ function Box({ title, right, children, testId }: { title: ReactNode; right?: Rea
   );
 }
 const Changed = ({ children = "Changed since you approved" }: { children?: ReactNode }) =>
-  <span className="whitespace-nowrap rounded-full bg-[#fdf1d6] px-2 py-0.5 text-[11.5px] font-semibold text-[#8a5a00]">{children}</span>;
+  <span className="whitespace-nowrap text-[12.5px] font-semibold text-[#8a5a00]">{children}</span>;
 const Note = ({ children }: { children: ReactNode }) => <p className="text-[13.5px]" style={{ color: MUTED }}>{children}</p>;
 
 export function PortalSchedule({ p }: { p: Production }) {
@@ -49,17 +50,20 @@ function StageDay({ p, stage, approvals }: { p: Production; stage: Stage; approv
       {r.changes.removed.length > 0 && r.approvedVersion && (
         <p className="mb-2 text-[13px]" style={{ color: MUTED }}>Taken out since you approved: {r.changes.removed.map((x) => x.title).join(", ")}.</p>
       )}
-      {days.length ? days.map((d) => (
+      {days.length ? days.map((d) => hasV2(r, d) && sessions.some((x) => dayIn(x.startsAt, r.timezone) === d && (x.format || x.parts?.length)) ? (
+        <div key={d} className="mb-3 last:mb-0"><PortalDayV2 p={p} r={r} day={d} sessions={sessions.filter((x) => dayIn(x.startsAt, r.timezone) === d)} changed={changed} /></div>
+      ) : (
         <div key={d} className="mb-2 last:mb-0">
           <p className="border-b pb-1 text-[13.5px] font-semibold" style={{ borderColor: LINE }}>{dayTab(d)}</p>
           {sessions.filter((x) => dayIn(x.startsAt, r.timezone) === d).map((x) => {
             const scripts = x.scripts.filter((s) => s.state === "in_review" || s.state === "approved");
             return (
-              <div key={x.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 border-b py-2 text-[13.5px] last:border-b-0" style={{ borderColor: LINE, background: r.approvedVersion && changed.has(x.id) ? "#fffaf0" : undefined }}>
+              <div key={x.id} className="flex flex-wrap items-start gap-x-3 gap-y-1 border-b py-2 text-[13.5px] last:border-b-0" style={{ borderColor: LINE, boxShadow: r.approvedVersion && changed.has(x.id) ? "inset 3px 0 0 #b7791f" : undefined, paddingLeft: r.approvedVersion && changed.has(x.id) ? 8 : undefined }}>
                 <span className="w-[92px] shrink-0 tabular-nums" style={{ color: MUTED }}>{clockIn(x.startsAt, r.timezone)}–{clockIn(x.endsAt, r.timezone)}</span>
                 <div className="min-w-0 flex-1">
                   <p className={`font-semibold ${x.status === "cancelled" ? "line-through" : ""}`}>{x.title} <span className="font-normal" style={{ color: MUTED }}>· {SESSION_KIND_LABEL[x.kind]}</span></p>
                   {x.people.length > 0 && <p className="text-[12.5px]" style={{ color: MUTED }}>{x.people.map((pp) => pp.name).join(", ")}</p>}
+                  {r.approvedVersion && changed.has(x.id) && <p><Changed>{r.changes.added.includes(x.id) ? "New since you approved" : undefined}</Changed></p>}
                   {scripts.map((s) => (
                     <details key={s.id} className="mt-0.5 text-[12.5px]" style={{ color: MUTED }}>
                       <summary className="cursor-pointer font-semibold text-[#1f4f8f]">{s.kind === "sponsor_read" ? "Sponsor read" : s.kind[0].toUpperCase() + s.kind.slice(1)} · {readTime(s.text)}</summary>
@@ -67,7 +71,6 @@ function StageDay({ p, stage, approvals }: { p: Production; stage: Stage; approv
                     </details>
                   ))}
                 </div>
-                {r.approvedVersion && changed.has(x.id) && <Changed>{r.changes.added.includes(x.id) ? "New since you approved" : undefined}</Changed>}
               </div>
             );
           })}

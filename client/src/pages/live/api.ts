@@ -5,8 +5,10 @@ import {
   type MemberPatch, type Production, type ProductionInput, type ProductionStatus, type Stage, type StageInput, type Venue, type VenueInput,
   SESSION_KIND_LABEL, SESSION_KINDS, TEMPLATE_KIND_LABEL, type LiveSponsor, type LiveTemplate, type RunOfShow, type Script, type Session, type SessionInput,
   type SessionKind, type Speaker, type SpeakerInput, type ActivityEntry, type AiDecision, type AiProposal, type AiProposalKind, type ApprovalRequest,
+  type FileCheck, type LayoutResult, type SessionPart, type SessionPartInput, type StageDay, type StageDayInput, type Submission, type SubmissionInput,
 } from "@shared/live";
 import { afterDecide, mineFor, mockPhase2, seedPhase2, type Db2 } from "./mock2";
+import { afterDecideV2, mockV2, seedV2 } from "./mock3";
 
 /**
  * Military Voices LIVE, phase 1 screens (Packet C) on Packet A's contract, shared/live.ts (frozen, add-only), under
@@ -39,9 +41,10 @@ export const auditWho = (a: AuditEntry) => (a.actor === "alex" ? ALEX_NAME : a.a
 export function assignable(p: Production | null | undefined): MemberRole[] {
   if (!p?.can.invite) return [];
   // INVITABLE_ROLES: never Alex, who comes with the production.
-  if (p.myRole === "mv_admin" || p.myRole === "mv_coordinator") return [...INVITABLE_ROLES];
+  if (p.myRole === "mv_admin" || p.myRole === "mv_coordinator") return INVITABLE_ROLES.filter((r) => r !== "sponsor_contact");
   if (p.myRole === "crew_lead") return ["crew_operator"];
-  if (p.myRole === "client_admin") return ["client_reviewer", "client_viewer"];
+  // Run of show v2: the host team's "can add" role. sponsor_contact waits for A6 (linking a login to a sponsor).
+  if (p.myRole === "client_admin") return ["client_reviewer", "client_contributor", "client_viewer"];
   return [];
 }
 
@@ -122,7 +125,7 @@ export const useOrgs = (kind: "client" | "vendor", on: boolean) =>
   useQuery<LiveOrg[], LiveError>({ queryKey: [K, "orgs", kind], queryFn: () => live("GET", `/orgs?kind=${kind}`), enabled: on });
 
 /** One write; refreshes everything under /api/production afterwards. */
-function useWrite<B, T>(method: "POST" | "PATCH", path: (b: B) => string, send: (b: B) => unknown = (b) => b) {
+function useWrite<B, T>(method: "POST" | "PATCH" | "PUT", path: (b: B) => string, send: (b: B) => unknown = (b) => b) {
   const qc = useQueryClient();
   return useMutation<T, LiveError, B>({
     mutationFn: (b) => live<T>(method, path(b), send(b)),
@@ -192,6 +195,31 @@ export const useRequestApproval = (id: number) =>
 export const useDecideAlex = (id: number) =>
   useWrite<AiDecision & { actionId: number }, AiProposal>("POST", (b) => `/productions/${id}/ai-actions/${b.actionId}`, ({ actionId: _, ...b }) => b);
 
+/* ------------------------------------------------------------------ run of show v2 (Packet A's contract, 29 Nov) */
+
+export type { FileCheck, LayoutResult, SessionPart, SessionPartInput, StageDay, StageDayInput, Submission, SubmissionInput };
+export const useSponsors = (id: number | null) =>
+  useQuery<LiveSponsor[], LiveError>({ queryKey: [K, "productions", id, "sponsors"], queryFn: () => live("GET", `/productions/${id}/sponsors`), enabled: !!id, retry: false });
+export const usePatchPart = (id: number) =>
+  useWrite<SessionPartInput & { sessionId: number; partId: number }, Session>("PATCH", (b) => `/productions/${id}/sessions/${b.sessionId}/parts/${b.partId}`, ({ sessionId: _, partId: __, ...b }) => b);
+/** L1 "no script, no air": the stage manager marks a person's script as read. */
+export const useScriptRead = (id: number) =>
+  useWrite<{ sessionId: number; speakerId: number; read: boolean }, Session>("POST", (b) => `/productions/${id}/sessions/${b.sessionId}/people/${b.speakerId}/script-read`, ({ read }) => ({ read }));
+export const usePutDay = (id: number, stageId: number) =>
+  useWrite<StageDayInput & { day: string }, StageDay>("PUT", (b) => `/productions/${id}/stages/${stageId}/days/${b.day}`, ({ day: _, ...b }) => b);
+/** "Lay out the day": fills the gaps; never moves or removes a filled-in session. */
+export const useLayoutDay = (id: number, stageId: number) =>
+  useWrite<{ day: string }, LayoutResult>("POST", (b) => `/productions/${id}/stages/${stageId}/days/${b.day}/layout`, () => ({}));
+export const useSubmissions = (id: number | null) =>
+  useQuery<Submission[], LiveError>({ queryKey: [K, "productions", id, "submissions"], queryFn: () => live("GET", `/productions/${id}/submissions`), enabled: !!id, retry: false });
+export const useAddSubmission = (id: number) => useWrite<SubmissionInput, Submission>("POST", () => `/productions/${id}/submissions`);
+/** A file for a part: a signed R2 PUT, then the check (L6). */
+export const mediaUploadUrl = (id: number, f: { name: string; type: string; size: number }) => live<{ uploadUrl: string; url: string }>("POST", `/productions/${id}/media/upload-url`, f);
+export const startMediaCheck = (id: number, url: string, label?: string) => live<{ checkId: number; check: FileCheck }>("POST", `/productions/${id}/media`, { url, label });
+export const getMediaCheck = (id: number, checkId: number) => live<FileCheck>("GET", `/productions/${id}/media/${checkId}`);
+/** True in the dev mock, where a file is never really uploaded. */
+export const isMock = () => !!mockAs();
+
 /* ------------------------------------------------------------------ dev mock (never in a production build) */
 
 export type Db = { productions: Omit<Production, "myRole" | "can" | "stageCount" | "memberCount">[]; orgs: LiveOrg[]; venues: Venue[]; stages: Stage[]; members: Member[]; approvals: Approval[]; audit: AuditEntry[]; seq: number } & Db2;
@@ -202,7 +230,9 @@ const ME: Record<As, string> = { admin: "admin@militaryvoices.ai", client: LIVE_
 function seed(): Db {
   const p2 = seedPhase2();
   const b = seed1();
-  return { ...b, ...p2, audit: [...p2.audit, ...b.audit] };
+  const d: Db = { ...b, ...p2, audit: [...p2.audit, ...b.audit] };
+  seedV2(d);
+  return d;
 }
 function seed1(): Omit<Db, keyof Db2> {
   const client: LiveOrg = { id: 501, name: "Test Client Org", kind: "client", logoUrl: "", brandColor: "#7a1f2b", slug: "test-client" };
@@ -285,7 +315,7 @@ function mock(as: As, method: string, path: string, body: any): unknown {
     const p = d.productions.find((x) => x.id === a.productionId);
     if (!p || !mineFor(a, roleOn(p.id) ?? "client_viewer", me)) deny();
     Object.assign(a, { state: body?.decision, note: body?.note ?? "", decidedBy: me, decidedAt: now(), mine: false });
-    afterDecide(d, a);
+    afterDecide(d, a); afterDecideV2(d, a);
     return a;
   }
   if (parts[0] !== "productions") nf();
@@ -351,7 +381,8 @@ function mock(as: As, method: string, path: string, body: any): unknown {
     log(pid, body?.status === "removed" ? `Removed ${x!.email}` : `Changed ${x!.email} to ${ROLE_LABEL[x!.role]}`, "member", x!.id); return x;
   }
   if (sub === "audit") { if (!v.can.audit) deny(); return d.audit.filter((a) => a.productionId === pid || a.productionId === null).slice(0, 200); }
-  return mockPhase2({ d, me, pid, v, parts, qs, method, body, nf, deny, log, next: () => ++d.seq, bad: (m) => { throw new LiveError(400, m); } });
+  const ctx = { d, me, pid, v, parts, qs, method, body, nf, deny, log, next: () => ++d.seq, bad: (m: string): never => { throw new LiveError(400, m); } };
+  return mockV2(ctx, () => mockPhase2(ctx));
 }
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
