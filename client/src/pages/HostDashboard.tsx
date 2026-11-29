@@ -1133,6 +1133,9 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   // Your Discovery: their own profile as brands see it, the first card on the home screen (a cache-only peek on load).
   const [myDiscOpen, setMyDiscOpen] = useState(false);
   const yourDiscovery = useYourDiscoveryCard({ enabled: !!data && hasProfile && screen === "dashboard", onOpen: () => setMyDiscOpen(true), onConnect: () => goTo("integrations") });
+  // "Do you already use an AI?" was skipped this visit. Every hook stays above the signed-out return below: a hook
+  // after it made a signed-out visit render fewer hooks and go blank (React #300, 29 Nov).
+  const [aiSkipped, setAiSkipped] = useState(() => { try { return sessionStorage.getItem("mv_ai_skip") === "1"; } catch { return false; } });
   if (isError) {
     return (
       <div className="min-h-screen">
@@ -1168,8 +1171,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   const firstTime = !hasProfile;
   const guideStep = guideOffered(guide) && hasProfile && !inSetup && !crewMode && screen === "dashboard";
   // Then, for a new account only (aiAsk: made since 29 Nov and not answered), "Do you already use an AI?". Skip hides
-  // it for this visit; it can come back on a later one.
-  const [aiSkipped, setAiSkipped] = useState(() => { try { return sessionStorage.getItem("mv_ai_skip") === "1"; } catch { return false; } });
+  // it for this visit; it can come back on a later one (aiSkipped is above the signed-out return).
   const aiStep = !guideStep && !aiSkipped && !!(profile as { aiAsk?: boolean } | null | undefined)?.aiAsk && hasProfile && !inSetup && !crewMode && screen === "dashboard";
   // Who's signed in, for the account menu (the nav's foot on a computer, the header on a phone).
   // The show this account has now: its hosted show (one that isn't moving away), so a move or a rename shows in the
