@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ALEX_EMAIL, ALEX_JOB_LABEL, ALEX_JOBS, ALEX_NAME, CLIENT_ROLES, CREW_ROLES, INVITABLE_ROLES, LIVE_TEST_CLIENT, LIVE_TEST_CREW, MV_ROLES,
+  ALEX_EMAIL, ALEX_JOB_LABEL, ALEX_JOBS, ALEX_NAME, CLIENT_ROLES, CREW_ROLES, HOST_TEAM_ROLES, INVITABLE_ROLES, LIVE_TEST_CLIENT, LIVE_TEST_CREW, MV_ROLES,
   PRODUCTION_STATUSES, ROLE_LABEL, type AlexJob, type Approval, type ApprovalDecision, type AuditEntry, type LiveMe, type LiveOrg, type LiveRole, type Member, type MemberInput,
   type MemberPatch, type Production, type ProductionInput, type ProductionStatus, type Stage, type StageInput, type Venue, type VenueInput,
   SESSION_KIND_LABEL, SESSION_KINDS, TEMPLATE_KIND_LABEL, type LiveSponsor, type LiveTemplate, type RunOfShow, type Script, type Session, type SessionInput,
@@ -21,7 +21,7 @@ import { afterDecideV2, mockV2, seedV2 } from "./mock3";
 export type Role = LiveRole;
 export type MemberRole = Exclude<LiveRole, "mv_admin">;
 export type { Approval, AuditEntry, LiveMe, LiveOrg, Member, Production, Stage, Venue };
-export { ALEX_JOB_LABEL, ALEX_JOBS, CLIENT_ROLES, CREW_ROLES, MV_ROLES, ROLE_LABEL };
+export { ALEX_JOB_LABEL, ALEX_JOBS, CLIENT_ROLES, CREW_ROLES, HOST_TEAM_ROLES, MV_ROLES, ROLE_LABEL };
 export type { AlexJob };
 export type Status = ProductionStatus;
 export const STATUSES = PRODUCTION_STATUSES;
@@ -41,10 +41,10 @@ export const auditWho = (a: AuditEntry) => (a.actor === "alex" ? ALEX_NAME : a.a
 export function assignable(p: Production | null | undefined): MemberRole[] {
   if (!p?.can.invite) return [];
   // INVITABLE_ROLES: never Alex, who comes with the production.
-  if (p.myRole === "mv_admin" || p.myRole === "mv_coordinator") return INVITABLE_ROLES.filter((r) => r !== "sponsor_contact");
+  if (p.myRole === "mv_admin" || p.myRole === "mv_coordinator") return [...INVITABLE_ROLES];
   if (p.myRole === "crew_lead") return ["crew_operator"];
-  // Run of show v2: the host team's "can add" role. sponsor_contact waits for A6 (linking a login to a sponsor).
-  if (p.myRole === "client_admin") return ["client_reviewer", "client_contributor", "client_viewer"];
+  // Run of show v2: the host team's "can add" role, and (A6) a Sponsor Contact, who speaks for one sponsor.
+  if (p.myRole === "client_admin") return ["client_reviewer", "client_contributor", "client_viewer", "sponsor_contact"];
   return [];
 }
 
@@ -357,6 +357,7 @@ function mock(as: As, method: string, path: string, body: any): unknown {
     const allowed = assignable(v);
     if (method === "POST") {
       if (!allowed.includes(body?.role)) deny();
+      sponsorRule(body?.role, body?.sponsorId, (d.v2?.sponsors ?? []).filter((x) => x.productionId === pid));
       const email = String(body?.email ?? "").trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new LiveError(400, "That email doesn't look right.");
       if (email === ALEX_EMAIL) throw new LiveError(400, "Alex is added with the production.");
@@ -364,7 +365,7 @@ function mock(as: As, method: string, path: string, body: any): unknown {
       let org: LiveOrg | null = side === "mv" ? d.orgs.find((o) => o.id === body?.orgId) ?? null : self?.org ?? null;
       if (side === "mv" && body?.newOrg?.name) { org = { id: ++d.seq, name: body.newOrg.name, kind: body.newOrg.kind, logoUrl: "", brandColor: "", slug: slugify(body.newOrg.name) }; d.orgs.push(org); }
       if (sideOf(body.role) === "mv") org = null;
-      const nm: Member = { id: ++d.seq, productionId: pid, email, name: String(body?.name ?? "").trim(), org, role: body.role, status: "invited", invitedBy: me, createdAt: now(), inviteSent: false };
+      const nm: Member = { id: ++d.seq, productionId: pid, email, name: String(body?.name ?? "").trim(), org, role: body.role, status: "invited", invitedBy: me, createdAt: now(), inviteSent: false, sponsorId: body.role === "sponsor_contact" ? Number(body.sponsorId) : null };
       d.members.push(nm); log(pid, `Saved an invite for ${email} as ${ROLE_LABEL[nm.role]}`, "member", nm.id); return nm;
     }
     const x = d.members.find((y) => y.id === Number(parts[3]));
@@ -377,12 +378,21 @@ function mock(as: As, method: string, path: string, body: any): unknown {
       log(pid, body?.status === "removed" ? "Took Alex off" : body?.status === "active" ? "Put Alex back" : "Changed Alex's jobs", "member", x!.id); return x;
     }
     if (x!.email === me || !allowed.includes(x!.role) || (body?.role && !allowed.includes(body.role))) deny();
-    Object.assign(x!, body?.role ? { role: body.role } : {}, body?.status ? { status: body.status } : {});
+    const role = body?.role ?? x!.role;
+    if (body?.role !== undefined || body?.sponsorId !== undefined) sponsorRule(role, body?.sponsorId ?? (role === "sponsor_contact" ? x!.sponsorId : null), (d.v2?.sponsors ?? []).filter((y) => y.productionId === pid));
+    Object.assign(x!, body?.role ? { role: body.role } : {}, body?.status ? { status: body.status } : {}, body?.role !== undefined || body?.sponsorId !== undefined ? { sponsorId: role === "sponsor_contact" ? Number(body?.sponsorId ?? x!.sponsorId) : null } : {});
     log(pid, body?.status === "removed" ? `Removed ${x!.email}` : `Changed ${x!.email} to ${ROLE_LABEL[x!.role]}`, "member", x!.id); return x;
   }
   if (sub === "audit") { if (!v.can.audit) deny(); return d.audit.filter((a) => a.productionId === pid || a.productionId === null).slice(0, 200); }
   const ctx = { d, me, pid, v, parts, qs, method, body, nf, deny, log, next: () => ++d.seq, bad: (m: string): never => { throw new LiveError(400, m); } };
   return mockV2(ctx, () => mockPhase2(ctx));
+}
+
+/** A6, as the server: a Sponsor Contact speaks for one sponsor of this production; nobody else has one. */
+function sponsorRule(role: string, sponsorId: unknown, sponsors: LiveSponsor[]) {
+  if (role === "sponsor_contact") {
+    if (!sponsorId || !sponsors.some((s) => s.id === Number(sponsorId))) throw new LiveError(400, "Pick the sponsor they speak for.");
+  } else if (sponsorId) throw new LiveError(400, "Only a Sponsor Contact has a sponsor.");
 }
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");

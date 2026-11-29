@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useLive } from "./LiveApp";
-import { ALEX_JOB_LABEL, ALEX_JOBS, assignable as rolesFor, canManageAlex, ROLE_LABEL, sideOf, useInvite, useMembers, useOrgs, usePatchMember, type AlexJob, type Member, type MemberRole, type Side } from "./api";
+import { ALEX_JOB_LABEL, ALEX_JOBS, assignable as rolesFor, canManageAlex, ROLE_LABEL, sideOf, useInvite, useMembers, useOrgs, usePatchMember, useSponsors, type AlexJob, type Member, type MemberRole, type Side } from "./api";
 import { Btn, C, Card, Coming, Field, FONT_COND, Input, Pill, Select } from "./ui";
 
 const NEW = "new";
@@ -80,28 +80,32 @@ function Invite({ productionId, roles, asMv }: { productionId: number; roles: Me
   const [org, setOrg] = useState(""); // an org id, NEW, or ""
   const [orgName, setOrgName] = useState("");
   const [done, setDone] = useState("");
+  const [sponsor, setSponsor] = useState("");
   const save = useInvite(productionId);
+  // A6: a Sponsor Contact speaks for one sponsor of this production, and sees only that sponsor.
+  const isSponsor = f.role === "sponsor_contact";
+  const sponsors = useSponsors(isSponsor ? productionId : null);
   const s = sideOf(f.role);
   const kind = s === "crew" ? "vendor" : "client";
   // MV pick the vendor (crew) or client org; Crew Leads and Client Admins always add to their own, so they pick nothing.
   const needsOrg = asMv && s !== "mv";
   const orgs = useOrgs(kind, needsOrg);
-  const ok = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim()) && (!needsOrg || (org && (org !== NEW || orgName.trim())));
+  const ok = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.trim()) && (!needsOrg || (org && (org !== NEW || orgName.trim()))) && (!isSponsor || !!sponsor);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ok) return;
     const who = !needsOrg ? {} : org === NEW ? { newOrg: { name: orgName.trim(), kind } as const } : { orgId: Number(org) };
-    save.mutate({ email: f.email.trim(), name: f.name.trim() || undefined, role: f.role, ...who }, {
+    save.mutate({ email: f.email.trim(), name: f.name.trim() || undefined, role: f.role, ...who, ...(isSponsor ? { sponsorId: Number(sponsor) } : {}) }, {
       onSuccess: (m) => { setDone(`Invite saved for ${m.email}. We'll send it when invites are switched on.`); setF({ ...f, email: "", name: "" }); if (org === NEW) { setOrg(""); setOrgName(""); } },
     });
   };
   return (
     <Card title="Add someone" testId="live-invite">
-      <form onSubmit={submit} className="grid grid-cols-1 items-end gap-2.5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,.9fr)_minmax(0,1.1fr)_auto]">
+      <form onSubmit={submit} className={`grid grid-cols-1 items-end gap-2.5 ${isSponsor ? "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,.9fr)_minmax(0,.9fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" : "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,.9fr)_minmax(0,1.1fr)_auto]"}`}>
         <Field label="Email"><Input type="email" value={f.email} onChange={(e) => { setF({ ...f, email: e.target.value }); setDone(""); }} placeholder="name@company.com" data-testid="live-invite-email" /></Field>
         <Field label="Name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Optional" maxLength={80} /></Field>
         <Field label="Role">
-          <Select value={f.role} onChange={(e) => { setF({ ...f, role: e.target.value as MemberRole }); setOrg(""); }} data-testid="live-invite-role">
+          <Select value={f.role} onChange={(e) => { setF({ ...f, role: e.target.value as MemberRole }); setOrg(""); setSponsor(""); }} data-testid="live-invite-role">
             {roles.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
           </Select>
         </Field>
@@ -120,10 +124,15 @@ function Invite({ productionId, roles, asMv }: { productionId: number; roles: Me
             </Field>
           )
         ) : <span className="hidden lg:block" />}
+        {isSponsor && (
+          <Field label="Sponsor they speak for">
+            <SponsorPick value={sponsor} onChange={setSponsor} list={sponsors.data} loading={sponsors.isLoading} testId="live-invite-sponsor" />
+          </Field>
+        )}
         <Btn primary type="submit" disabled={!ok || save.isPending} data-testid="live-invite-save">{save.isPending ? "Saving…" : "Save invite"}</Btn>
       </form>
       <p className="mt-2 text-[13px]" style={{ color: save.error ? "#ff8a80" : done ? "#7fe0a6" : C.muted }} role="status">
-        {save.error?.message ?? (done || "Invites are saved, not emailed. We'll send them when invites are switched on.")}
+        {save.error?.message ?? (done || (isSponsor ? "A Sponsor Contact sees only their sponsor, and sends the file for their spot. Invites are saved, not emailed." : "Invites are saved, not emailed. We'll send them when invites are switched on."))}
       </p>
     </Card>
   );
@@ -201,17 +210,31 @@ function MemberRow({ m, roles, productionId, self }: { m: Member; roles: MemberR
   const patch = usePatchMember(productionId, m.id);
   // Nobody changes their own row.
   const canChange = !self && roles.includes(m.role);
+  // Becoming a Sponsor Contact needs a sponsor first, so the role waits here until one is picked.
+  const [asSponsor, setAsSponsor] = useState(false);
+  const isSponsor = m.role === "sponsor_contact" || asSponsor;
+  const sponsors = useSponsors(isSponsor ? productionId : null);
+  const sponsorName = sponsors.data?.find((x) => x.id === m.sponsorId)?.name;
+  const pickRole = (r: MemberRole) => {
+    if (r === "sponsor_contact") { setAsSponsor(true); return; }
+    setAsSponsor(false);
+    patch.mutate({ role: r });
+  };
+  const pickSponsor = (id: string) => {
+    if (!id) return;
+    patch.mutate(m.role === "sponsor_contact" ? { sponsorId: Number(id) } : { role: "sponsor_contact", sponsorId: Number(id) }, { onSuccess: () => setAsSponsor(false) });
+  };
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-1.5 text-[13.5px] last:border-b-0" style={{ borderColor: C.line }} data-testid={`live-member-${m.id}`}>
       <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
         <p className="truncate font-semibold">{m.name || m.email}</p>
-        <p className="truncate text-[12.5px]" style={{ color: C.muted }}>{m.name ? m.email : ""}{m.name && m.org ? " · " : ""}{m.org?.name ?? ""}{self ? " · You" : ""}</p>
+        <p className="truncate text-[12.5px]" style={{ color: C.muted }}>{m.name ? m.email : ""}{m.name && m.org ? " · " : ""}{m.org?.name ?? ""}{m.role === "sponsor_contact" && sponsorName ? ` · Speaks for ${sponsorName}` : ""}{self ? " · You" : ""}</p>
       </div>
       {m.status === "invited" ? <Pill tone="warn">Invite saved</Pill> : <Pill tone="ok">Active</Pill>}
       {canChange ? (
         <select
-          value={m.role}
-          onChange={(e) => patch.mutate({ role: e.target.value as MemberRole })}
+          value={asSponsor ? "sponsor_contact" : m.role}
+          onChange={(e) => pickRole(e.target.value as MemberRole)}
           className="h-8 w-[150px] rounded-md border bg-transparent px-2 text-[13px] outline-none"
           style={{ borderColor: C.line, color: C.ink, colorScheme: "dark" }}
           aria-label={`Role for ${m.email}`}
@@ -220,6 +243,11 @@ function MemberRow({ m, roles, productionId, self }: { m: Member; roles: MemberR
         </select>
       ) : (
         <span className="w-[150px] text-[13px]" style={{ color: C.muted }}>{ROLE_LABEL[m.role]}</span>
+      )}
+      {canChange && isSponsor && (
+        <span className="w-[170px]">
+          <SponsorPick value={asSponsor ? "" : String(m.sponsorId ?? "")} onChange={pickSponsor} list={sponsors.data} loading={sponsors.isLoading} small label={`Sponsor ${m.email} speaks for`} testId={`live-member-sponsor-${m.id}`} />
+        </span>
       )}
       {canChange ? (
         <button
@@ -233,7 +261,19 @@ function MemberRow({ m, roles, productionId, self }: { m: Member; roles: MemberR
           <X className="h-4 w-4" aria-hidden />
         </button>
       ) : <span className="w-8" />}
+      {asSponsor && !patch.error && <span className="basis-full text-[12.5px] sm:text-right" style={{ color: C.muted }}>Pick the sponsor they speak for to make them a Sponsor Contact.</span>}
       {patch.error && <span className="text-[12px] text-[#ff8a80]">{patch.error.message}</span>}
     </div>
+  );
+}
+
+/** The production's sponsors, for a Sponsor Contact. Says so when there are none yet, rather than an empty list. */
+export function SponsorPick({ value, onChange, list, loading, small, label, testId }: { value: string; onChange: (v: string) => void; list?: { id: number; name: string }[]; loading: boolean; small?: boolean; label?: string; testId?: string }) {
+  const none = !loading && !(list ?? []).length;
+  return (
+    <Select value={value} onChange={(e) => onChange(e.target.value)} disabled={loading || none} aria-label={label} className={small ? "!h-8 !text-[13px]" : ""} data-testid={testId}>
+      <option value="">{loading ? "Loading…" : none ? "No sponsors yet" : "Pick the sponsor"}</option>
+      {(list ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+    </Select>
   );
 }
