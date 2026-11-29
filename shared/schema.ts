@@ -4122,6 +4122,9 @@ export const liveSessionParts = pgTable("live_session_parts", {
   version: integer("version").notNull().default(1),
   /** True once someone changed it by hand (on/off, length, file); "Lay out the day" then counts its session as filled in. */
   edited: boolean("edited").notNull().default(false),
+  /** When the producer first took this part on air in the stage studio's console (ISO UTC); null until then. Set only
+   *  by the console's Take (ros2.partTaken); retakes, approvals and re-freezes never change it. */
+  actualStartsAt: text("actual_starts_at"),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 }, (t) => [index("live_session_parts_session_idx").on(t.productionId, t.sessionId)]);

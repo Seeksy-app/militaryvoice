@@ -142,7 +142,7 @@ async function sessionViews(role: LiveRole, rows: LiveSessionRow[], frozen: Froz
       id: s.id, productionId: s.productionId, stageId: s.stageId, startsAt: s.startsAt, endsAt: s.endsAt, durationMinutes: sessionMinutes(s.startsAt, s.endsAt),
       title: s.title, kind: s.kind as SessionKind, status: s.status as Session["status"], sort: s.sort, mvOnly: s.mvOnly, notes: client ? "" : s.notes,
       people, scripts: scriptsFor(role, mine).map(scriptView), version: s.version, changedSinceApproval: changed, createdAt: s.createdAt, updatedAt: s.updatedAt,
-      ...v2Fields(s, parts.get(s.id) ?? [], people.filter((x) => x.role === "speaker" || x.role === "moderator").length),
+      ...v2Fields(s, parts.get(s.id) ?? [], people.filter((x) => x.role === "speaker" || x.role === "moderator").length, client),
     };
   });
 }

@@ -5,7 +5,7 @@
 //
 // v1 is untouched: sessions with format "" and no parts render, freeze and play exactly as before.
 import type { Express, Request, Response } from "express";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { db } from "../storage.js";
 import { liveSessionParts, liveSessionPeople, liveSessions, liveSponsors, liveStageDays, liveScripts, type LiveSessionPartRow, type LiveSessionRow, type LiveStageDayRow } from "../../shared/schema.js";
 import {
@@ -40,7 +40,7 @@ export function partView(p: LiveSessionPartRow): SessionPart {
     mediaUrl: p.mediaUrl, mediaKind: (p.mediaKind || "") as SessionPart["mediaKind"], mediaLabel: p.mediaLabel, layout: (p.layout || "full") as PartLayout,
     mediaState: (p.mediaState || "none") as SessionPart["mediaState"], fileCheck: p.fileCheck ? json<FileCheck | null>(p.fileCheck, null) : null,
     source: (p.source || "mv") as SessionPart["source"], addedBy: p.addedBy, scriptId: p.scriptId || null, sponsorId: p.sponsorId || null,
-    onStage: onStage(p.kind, p.layout, hasFile), version: p.version, createdAt: p.createdAt, updatedAt: p.updatedAt,
+    onStage: onStage(p.kind, p.layout, hasFile), actualStartsAt: p.actualStartsAt ?? null, version: p.version, createdAt: p.createdAt, updatedAt: p.updatedAt,
   };
 }
 
@@ -54,10 +54,24 @@ export async function partsBySession(sessionIds: number[]): Promise<Map<number, 
 }
 
 /** The v2 fields a Session carries. v1 sessions: format null, seats 0, parts [], filledIn true. */
-export function v2Fields(s: LiveSessionRow, parts: LiveSessionPartRow[], namedPeople: number) {
+export function v2Fields(s: LiveSessionRow, parts: LiveSessionPartRow[], namedPeople: number, client = false) {
   const format = (SESSION_FORMATS as readonly string[]).includes(s.format) ? (s.format as SessionFormat) : null;
   const seats = format ? s.seats : 0;
-  return { format, seats, openSeats: Math.max(0, seats - namedPeople), parts: parts.map(partView), filledIn: !s.laidOut };
+  const views = parts.map(partView).map((p) => (client ? { ...p, actualStartsAt: null } : p));
+  const taken = views.map((p) => p.actualStartsAt).filter((t): t is string => !!t).sort();
+  return { format, seats, openSeats: Math.max(0, seats - namedPeople), parts: views, filledIn: !s.laidOut, actualStartsAt: taken[0] ?? null };
+}
+
+/** The console's Take (Engineering's stage console) calls this with the row's sourceKey: a v2 part row
+ *  ("live-part-<id>") gets its actualStartsAt the first time only. Anything else is ignored. Not a content change, so
+ *  no version rises. Returns true when it set the time. Load it lazily from the console (import("./live/ros2.js")). */
+export async function partTaken(sourceKey: string, at = new Date().toISOString()): Promise<boolean> {
+  const id = Number(/^live-part-(\d+)$/.exec(String(sourceKey ?? ""))?.[1] ?? 0);
+  if (!id) return false;
+  const [p] = await db.update(liveSessionParts).set({ actualStartsAt: at }).where(and(eq(liveSessionParts.id, id), isNull(liveSessionParts.actualStartsAt))).returning();
+  if (!p) return false;
+  await audit(p.productionId, "script", "part.taken", "part", p.id, null, { actualStartsAt: at });
+  return true;
 }
 
 /** Make a session's parts if it has none: a segment's five (all on), a transition's one, or a break's one when asked

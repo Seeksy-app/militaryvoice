@@ -322,6 +322,8 @@ export type Session = {
   /** True once anyone has filled it in (a title of their own, a person, a file, a part changed, or confirmed).
    *  "Lay out the day" never moves or removes a filled-in session. */
   filledIn?: boolean;
+  /** The earliest of its parts' actualStartsAt (null until one is taken, and for v1 sessions). Null for client roles. */
+  actualStartsAt?: string | null;
 };
 /** POST /api/production/productions/:id/sessions → Session (201); PATCH .../sessions/:sessionId → Session (any subset).
  *  DELETE .../sessions/:sessionId → { ok: true } (removed; its console row goes at the next approval). */
@@ -573,6 +575,10 @@ export type SessionPart = {
   /** The sponsor of a sponsor part, or null. */
   sponsorId: number | null;
   onStage: OnStage;
+  /** When the producer first took this part on air in the stage studio's console (its first Take), ISO UTC; null until
+   *  then. Retakes don't change it, nothing on a screen writes it, and approving or re-freezing never clears it. Never
+   *  set from the clock. MV and crew only: always null for client roles. */
+  actualStartsAt?: string | null;
   /** Raised by every change to the part (it also raises the session's version). */
   version: number;
   createdAt: string;
