@@ -1,3 +1,4 @@
+import { useHelpDocked } from "@/lib/helpPlacement";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -81,6 +82,7 @@ export function LoriGuide({ g, compact = false }: { g: Extract<GuideMe, { enable
   const [location, navigate] = useLocation();
   const qc = useQueryClient();
   const inApp = location.startsWith("/host/dashboard");
+  const docked = useHelpDocked();
   const [open, setOpen] = useState(false);
   const [showing, setShowing] = useState(false);
   const opener: Msg = { role: "assistant", content: `Hi, I'm ${g.name}, your AI guide. Ask me how to do anything here and I'll show you where to click.` };
@@ -237,7 +239,7 @@ export function LoriGuide({ g, compact = false }: { g: Extract<GuideMe, { enable
         <button type="button" onClick={stop} className={`fixed right-4 z-[61] inline-flex items-center gap-2 rounded-full bg-[#053877] py-1.5 pl-1.5 pr-4 text-sm font-semibold text-white shadow-lg lg:right-5 ${place}`} data-testid="lori-stop-pill">
           <Face g={g} /><span className="whitespace-nowrap">{g.name} is showing you · Stop</span>
         </button>
-      ) : (
+      ) : docked ? null : (
         <button type="button" onClick={() => setOpen(true)} className={`fixed right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[#053877] text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.03] lg:right-5 ${compact ? "lg:p-1.5" : "lg:px-4 lg:py-3"} ${inApp ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))] p-1.5 lg:bottom-5" : compact ? "bottom-5 p-1.5" : "bottom-5 px-4 py-3"}`} aria-label={`Ask ${g.name}`} data-testid="lori-button">
           <Face g={g} size={`h-8 w-8 ${inApp ? (compact ? "" : "lg:-ml-1.5") : compact ? "" : "-ml-1.5"}`} />
           {/* Always labelled AI guide, never a person (mockup 21 Nov). */}

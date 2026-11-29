@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { ChevronLeft, LogOut } from "lucide-react";
-import { useLive } from "./LiveApp";
+import { AskHelp, useLive } from "./LiveApp";
 import { assignable, HOST_TEAM_ROLES, ROLE_LABEL, sideOf, STATUS_LABEL, useApprovals, useInvite, useMembers, useSponsors, useStages, type MemberRole, type Production } from "./api";
 import { ApprovalRow } from "./Approvals";
 import { brand, FONT_BODY, FONT_COND, fmtRange, initials } from "./ui";
@@ -63,15 +63,19 @@ export default function ClientPortal({ slug, tab = "", preview = false }: { slug
             <p className="line-clamp-2 text-balance text-[19px] font-semibold leading-tight" style={{ fontFamily: FONT_COND }}>{p.name}</p>
             <p className="text-[12.5px]" style={{ color: MUTED }}>{client?.name ? `${client.name} · ` : ""}Produced by MilitaryVoices.ai</p>
           </div>
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {/* Ask Alex in the bar, not floating over Approve (PM, 29 Nov). */}
+            <AskHelp line={LINE} ink={INK} />
           {!preview && (
-            <div className="ml-auto flex items-center gap-2">
+            <>
               <span className="hidden max-w-[220px] truncate text-[12.5px] sm:inline" style={{ color: MUTED }}>{email}</span>
               <button type="button" aria-label="Sign out" title="Sign out" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-[#f3f5f9]" style={{ color: MUTED }}
                 onClick={() => void fetch("/api/host/logout", { method: "POST", credentials: "include" }).finally(() => window.location.reload())}>
                 <LogOut className="h-4 w-4" aria-hidden />
               </button>
-            </div>
+            </>
           )}
+          </div>
         </div>
         <nav className="mx-auto flex max-w-[1120px] gap-1 overflow-x-auto px-3" aria-label="Portal">
           {TABS.map((x) => {

@@ -120,6 +120,12 @@ export function Pill({ children, tone = "muted" }: { children: ReactNode; tone?:
   return <span className="inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11.5px] font-semibold" style={s}>{children}</span>;
 }
 
+/** A status as a solid dot and its words, in both looks (Andrew, 29 Nov: no text pills). "live" is the live red. */
+export function Dot({ children, tone = "muted" }: { children: ReactNode; tone?: Tone | "live" }) {
+  const c = tone === "live" ? C.ink : tone === "gold" ? (C.scheme === "light" ? C.ink : C.gold) : { muted: C.muted, bad: C.bad, alex: C.alex, info: C.info, ok: C.ok, warn: C.warn }[tone];
+  return <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12.5px] font-semibold" style={{ color: c }}><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: tone === "live" ? LIVE_RED : c }} aria-hidden />{children}</span>;
+}
+
 /** A plain "not built yet" row, never fake data. */
 export function Coming({ what, phase }: { what: string; phase: number }) {
   return (

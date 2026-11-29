@@ -3,8 +3,10 @@ import { Link, Redirect, Route, Switch, useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BarChart3, CalendarDays, CheckSquare, Film, LayoutDashboard, ListOrdered, LogOut, Moon, Radio, Sparkles, Sun, Users } from "lucide-react";
 import { LoginCard } from "@/pages/HostDashboard";
+import { useGuideFace } from "@/components/LoriGuide";
+import { useDockHelp } from "@/lib/helpPlacement";
 import { sideOf, STATUS_LABEL, useAlexQueue, useApprovals, useMe, useProductions, useStages, type Production, type Role, type Side } from "./api";
-import { applyTheme, C, FONT_BODY, FONT_COND, FONT_MONO, Pill, readTheme, useEtClock, useLiveFonts, type Theme } from "./ui";
+import { applyTheme, C, Dot, FONT_BODY, FONT_COND, FONT_MONO, readTheme, useEtClock, useLiveFonts, type Theme } from "./ui";
 import Overview from "./Overview";
 import Events, { EventEdit } from "./Events";
 import Crew from "./Crew";
@@ -135,7 +137,7 @@ function Shell({ children }: { children: ReactNode }) {
         </Link>
         <span className="hidden h-7 w-px shrink-0 sm:block" style={{ background: C.line }} aria-hidden />
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="text-[15px] font-semibold" style={{ fontFamily: FONT_COND, letterSpacing: ".04em" }}>Production Command</p>
+          <p className="truncate text-[15px] font-semibold" style={{ fontFamily: FONT_COND, letterSpacing: ".04em" }}>Production Command</p>
           {productions.length > 1 ? (
             <select
               value={current?.id ?? ""}
@@ -152,9 +154,10 @@ function Shell({ children }: { children: ReactNode }) {
           )}
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-3">
-          {current && <span className="hidden sm:inline"><Pill tone="gold">{STATUS_LABEL[current.status].toUpperCase()}</Pill></span>}
+          {current && <span className="hidden sm:inline"><Dot tone={current.status === "live" ? "live" : "gold"}>{STATUS_LABEL[current.status].toUpperCase()}</Dot></span>}
           <span className="hidden text-[13px] tabular-nums md:inline" style={{ fontFamily: FONT_MONO, color: C.muted }}>{clock}</span>
           <span className="hidden max-w-[200px] truncate text-[12.5px] xl:inline" style={{ color: C.muted }} title={email}>{email}</span>
+          <AskHelp />
           <DayNight theme={theme} set={setTheme} />
           <SignOut />
         </div>
@@ -179,7 +182,7 @@ function Shell({ children }: { children: ReactNode }) {
             );
           })}
         </nav>
-        <main className="min-w-0 flex-1 p-3 sm:p-4">
+        <main className="min-w-0 flex-1 p-3 pb-10 sm:p-4 sm:pb-10">
           {/* Phone: the same sections as a strip under the bar. */}
           <div className="-mx-3 mb-3 flex gap-1 overflow-x-auto border-b px-3 pb-2 md:hidden" style={{ borderColor: C.line }}>
             {nav.filter((n) => n.phase <= 2).map((n) => {
@@ -196,6 +199,29 @@ function Shell({ children }: { children: ReactNode }) {
 
 /** The palette's colours for Tailwind classes that can't read C (hover, accent, error text). */
 const vars = () => ({ "--lv-hover": C.hover, "--lv-accent": C.accent, "--lv-bad": C.bad, "--lv-warn": C.warn, "--lv-info": C.info });
+
+/** Ask Alex lives in the bar here, not floating over the page: floating, she sat on Decline/Approve and on the last
+ *  row's buttons (PM, 29 Nov). Same chat, opened by the site's "mv:ask-alex" event; an account with its own guide gets her.
+ *  The client portal (always light) passes its own colours. */
+export function AskHelp({ line = C.line, ink = C.ink }: { line?: string; ink?: string }) {
+  useDockHelp();
+  const g = useGuideFace();
+  const name = g?.name ?? "Alex";
+  return (
+    <button
+      type="button"
+      onClick={() => window.dispatchEvent(new CustomEvent("mv:ask-alex", { detail: {} }))}
+      className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border pl-0.5 pr-0.5 text-[13px] font-semibold hover:bg-[var(--lv-hover)] lg:pr-3"
+      style={{ borderColor: line, color: ink }}
+      aria-label={`Ask ${name}`}
+      title={`Ask ${name}`}
+      data-testid="live-ask-alex"
+    >
+      <img src={g?.avatarUrl || "/alex.jpg"} alt="" className="h-[26px] w-[26px] rounded-full object-cover" />
+      <span className="hidden lg:inline">Ask {name}</span>
+    </button>
+  );
+}
 
 /** Day / Night, two real buttons; the words show from tablet up, the sun and moon always. */
 function DayNight({ theme, set }: { theme: Theme; set: (t: Theme) => void }) {
@@ -229,9 +255,12 @@ function SignOut() {
       onClick={out}
       className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[13px] font-semibold hover:bg-[var(--lv-hover)]"
       style={{ color: C.muted }}
+      aria-label="Sign out"
+      title="Sign out"
       data-testid="live-sign-out"
     >
-      <LogOut className="h-4 w-4" aria-hidden /> Sign out
+      {/* On a phone just the icon, so Production Command stays on one line beside Ask Alex and Day/Night. */}
+      <LogOut className="h-4 w-4" aria-hidden /><span className="hidden sm:inline">Sign out</span>
     </button>
   );
 }

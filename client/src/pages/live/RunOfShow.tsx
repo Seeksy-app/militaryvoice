@@ -6,7 +6,7 @@ import {
   notYet, SESSION_KIND_LABEL, SESSION_KINDS, useAddSession, useApprovals, useDeleteSession, usePatchSession, useRequestApproval, useRunOfShow, useSpeakers, useSponsors, useStages,
   type RunOfShow as Ros, type Session, type SessionInput, type SessionKind, type Speaker,
 } from "./api";
-import { Btn, C, Card, clockIn, dayIn, dayTab, daysBetween, Face, Field, FONT_COND, FONT_MONO, hmIn, Input, Pill, readTime, Select, Tabs, TextArea, zonedIso, type Tone } from "./ui";
+import { Dot, Btn, C, Card, clockIn, dayIn, dayTab, daysBetween, Face, Field, FONT_COND, FONT_MONO, hmIn, Input, Pill, readTime, Select, Tabs, TextArea, zonedIso, type Tone } from "./ui";
 import { Messages, Speakers } from "./Speakers";
 import { isV2, RosV2Day } from "./RosV2";
 
@@ -85,7 +85,7 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit, canDecide = false, porta
         {stages.length > 1 && <Tabs items={stages.map((s) => ({ key: s.id, label: s.name }))} value={stageId!} onChange={(k) => { setStage(k); setEditing(null); }} testId="ros-stages" />}
         {days.length > 0 && <Tabs items={days.map((d) => ({ key: d, label: dayTab(d) }))} value={day} onChange={(k) => { setDay(k); setEditing(null); }} testId="ros-days" />}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {ros && <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-[12.5px] font-semibold" style={C.scheme === "light" ? { color: C.warn, border: `1px solid ${C.line}`, background: C.card, borderRadius: 6 } : { background: "rgba(240,192,80,.14)", color: C.warn }} data-testid="ros-version">v{ros.version} · {STATE_CHIP[ros.state]}</span>}
+          {ros && <span data-testid="ros-version"><Dot tone={ros.state === "approved" ? "ok" : ros.state === "in_review" ? "info" : ros.state === "changes_requested" ? "bad" : "warn"}>v{ros.version} · {STATE_CHIP[ros.state]}</Dot></span>}
           {canEdit && ros && !v2 && <Btn onClick={() => setEditing("new")} data-testid="ros-add"><Plus className="h-4 w-4" aria-hidden />Add session</Btn>}
           {canEdit && ros && v2 && shareLink && (
             <Btn title={`Their portal: ${shareLink}. They sign in with a code sent to their email.`} data-testid="ros-share"

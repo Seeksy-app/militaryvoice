@@ -1,4 +1,4 @@
-import { useHelpCompact, useHelpHiddenOnPhone } from "@/lib/helpPlacement";
+import { useHelpCompact, useHelpDocked, useHelpHiddenOnPhone } from "@/lib/helpPlacement";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { AnswerActions, AnswerBody, type HelpAction } from "@/components/AlexAnswer";
@@ -61,6 +61,7 @@ function AlexChat() {
   // full "Ask Alex" pill sat on the timeline and the phone preview (8 Oct).
   const askedCompact = useHelpCompact();
   const compact = askedCompact || /^\/host\/dashboard\/(postify|page)\b/.test(location) || location.startsWith("/black-friday");
+  const docked = useHelpDocked();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([OPENER]);
   const [draft, setDraft] = useState("");
@@ -191,7 +192,7 @@ function AlexChat() {
 
   return (
     <>
-      {!open && (
+      {!open && !docked && (
         <button
           type="button"
           onClick={() => setOpen(true)}
