@@ -148,7 +148,7 @@ import { registerSms } from "./sms.js";
 import { logSceneTake, registerSceneLog } from "./sceneLog.js";
 import { studioForStage, stageStudios, eventForStudio, mvEventStudios, type StageStudio } from "./stageStudio.js";
 import { consoleText, stageHeldKey, stageOfStudio, stageTimeUp, syncStageScenes } from "./stageConsole.js";
-import { eventFor, eventPickStatus, explicitOn, listMvEvents } from "./mvEvents.js";
+import { eventFor, eventPickStatus, explicitOn, listMvEvents, EventPickError } from "./mvEvents.js";
 import { audienceRecipients, registerPeople } from "./people.js";
 import { registerDirectories } from "./directories.js";
 import { registerOrganizer } from "./organizer.js";
@@ -4324,9 +4324,27 @@ export function registerRoutes(app: Express): void {
   });
 
   // ---- Run of show ------------------------------------------------------------
+  /**
+   * Run of show v2 A9 (Track R, area "run-of-show"): which event a run-of-show route is about, through eventFor. While
+   * events:explicit:run-of-show is off (today), every answer is the one the old code gave: eventFor's own pick (the event
+   * named, else the featured event, counted as a fallback), and where eventFor would refuse a pick the old code allowed
+   * (a studio host's event outside their list, an id with no event), `legacy` gives the old answer. With the switch on, a
+   * request that names no event answers 400 "Pick an event."
+   */
+  async function rosEventId(req: Request, legacy: () => Promise<number>): Promise<number> {
+    try {
+      return (await eventFor(req, "run-of-show")).id;
+    } catch (err) {
+      if (err instanceof EventPickError && err.status !== 400) return legacy();
+      throw err;
+    }
+  }
+
   app.get("/api/admin/run-of-show", requireAdmin, async (req, res) => {
     // A console that names its studio (a LIVE stage studio) reads that studio's own event (Packet B, 27 Nov).
-    const eventId = Number(req.query.eventId) || (Number(req.query.studioId) ? (await adminStudio(req)).studio.eventId : (await storage.getFeaturedEvent()).id);
+    const eventId = !Number(req.query.eventId) && Number(req.query.studioId)
+      ? (await adminStudio(req)).studio.eventId
+      : await rosEventId(req, async () => Number(req.query.eventId) || (await storage.getFeaturedEvent()).id);
     // A row that rolls a file says how long the file runs, so a 77-minute
     // episode in a 25-minute slot is seen here and not at 9:31 on the day.
     const rows = await storage.listRunOfShow(eventId);
@@ -4336,7 +4354,7 @@ export function registerRoutes(app: Express): void {
   /** Build the plan from the schedule: pre-show, then each slot with a sponsor
    *  break and an intro ahead of it. Merged in, so hand edits survive. */
   app.post("/api/admin/run-of-show/generate", requireAdmin, async (req, res) => {
-    const eventId = Number(req.body?.eventId) || (await storage.getFeaturedEvent()).id;
+    const eventId = await rosEventId(req, async () => Number(req.body?.eventId) || (await storage.getFeaturedEvent()).id);
     const event = await storage.getEventById(eventId);
     if (!event) {
       res.status(404).json({ message: "Event not found" });
@@ -4416,7 +4434,7 @@ export function registerRoutes(app: Express): void {
   });
 
   app.post("/api/admin/run-of-show", requireAdmin, async (req, res) => {
-    const eventId = Number(req.body?.eventId) || (await storage.getFeaturedEvent()).id;
+    const eventId = await rosEventId(req, async () => Number(req.body?.eventId) || (await storage.getFeaturedEvent()).id);
     const parsed = runItemInputSchema.safeParse(req.body?.item);
     if (!parsed.success) {
       res.status(400).json({ message: fromError(parsed.error).toString() });
@@ -6000,8 +6018,8 @@ export function registerRoutes(app: Express): void {
   app.get("/api/admin/run-of-show/desks", requireAdmin, async (req, res) => {
     noStore(res);
     const allowed: number[] | undefined = (req as any).studioHost || (req as any).eventAdmin ? (req as any).studioHostEvents : undefined;
-    let eventId = Number(req.query.eventId) || (await storage.getFeaturedEvent()).id;
-    if (allowed && !allowed.includes(eventId)) eventId = allowed[0];
+    const legacy = async () => { const id = Number(req.query.eventId) || (await storage.getFeaturedEvent()).id; return allowed && !allowed.includes(id) ? allowed[0] : id; };
+    const eventId = await rosEventId(req, legacy);
     const ev = await storage.getEventById(eventId);
     if (!ev) return res.json({});
     const rows = await storage.listRunOfShow(eventId);
