@@ -1398,7 +1398,22 @@ function RangeRow({ label, hint, value, min, max, onChange, unit = "", track, te
  * Browse templates: a carousel of phones, each your own page in that template,
  * with the colours and font to try on it before applying.
  */
-function TemplatePicker({ view, theme, onClose, onApply }: { view: BioPublic; theme: BioTheme; onClose: () => void; onApply: (p: Partial<BioTheme>) => void }) {
+/** A plain grey figure (head and shoulders), on a light grey card or on nothing (for the cut-out tops). */
+const figureSvg = (card: boolean) => card
+  ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750"><rect width="600" height="750" fill="#e4e7ec"/><circle cx="300" cy="290" r="125" fill="#98a2b3"/><path d="M60 750c0-150 108-262 240-262s240 112 240 262z" fill="#98a2b3"/></svg>`
+  // Cut-out tops: a soft silhouette in the lower part of the frame, under the big name, so the name always reads in full.
+  : `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750"><g fill="#98a2b3" fill-opacity=".7"><circle cx="300" cy="540" r="92"/><path d="M110 750c0-96 85-158 190-158s190 62 190 158z"/></g></svg>`;
+const svgUrl = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+/** What the template picker shows until they add a photo: their initials on navy, else the grey figure. */
+function standInPhotos(name: string): { photo: string; cutout: string } {
+  const ini = name.split(/\s+/).filter((w) => /^[A-Za-z0-9\u00C0-\u024F]/.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+  const photo = ini
+    ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 750"><rect width="600" height="750" fill="#053877"/><text x="300" y="375" dy=".35em" text-anchor="middle" font-family="General Sans, Inter, Arial, sans-serif" font-size="230" font-weight="700" fill="#ffffff">${ini.replace(/[<&>"]/g, "")}</text></svg>`
+    : figureSvg(true);
+  return { photo: svgUrl(photo), cutout: svgUrl(figureSvg(false)) };
+}
+
+export function TemplatePicker({ view, theme, onClose, onApply }: { view: BioPublic; theme: BioTheme; onClose: () => void; onApply: (p: Partial<BioTheme>) => void }) {
   const keys = TEMPLATE_ORDER;
   const [i, setI] = useState(() => Math.max(0, keys.indexOf(theme.template)));
   const [accent, setAccent] = useState<string | null>(null);
@@ -1420,11 +1435,14 @@ function TemplatePicker({ view, theme, onClose, onApply }: { view: BioPublic; th
     bgTint: 0, bgBrightness: 0,
   });
   const cur = keys[i];
-  // The top of the page only, on a photo that looks real: theirs, or a sample until they add one. Their content blocks aren't part of a template.
+  // The top of the page only, on their photo. Until they add one: their initials (or a plain grey figure) and a grey
+  // figure for the cut-out tops, never a sample face (Andrew, 29 Nov: "yes", so it can't turn out to be a real person).
+  // Their content blocks aren't part of a template.
   const hasPhoto = !!(view.avatarUrl || view.heroUrl);
+  const stand = useMemo(() => standInPhotos(view.displayName), [view.displayName]);
   const previewOf = (k: BioTemplate, centre: boolean): BioPublic => ({
     ...view, sections: [], podcast: null,
-    ...(hasPhoto ? {} : { avatarUrl: "/samples/host-1.jpg", heroUrl: "", cutoutUrl: "/samples/host-1-cutout.png" }),
+    ...(hasPhoto ? {} : { avatarUrl: stand.photo, heroUrl: "", cutoutUrl: stand.cutout }),
     // A name, a line and the icons, so the whole top shows even if theirs isn't filled in yet.
     displayName: view.displayName || "Your name",
     bio: view.bio || "A line about your show goes here.",
@@ -1437,7 +1455,7 @@ function TemplatePicker({ view, theme, onClose, onApply }: { view: BioPublic; th
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
       <div className="relative mx-4 flex h-[88vh] w-full max-w-6xl flex-col rounded-2xl bg-background shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
-          <h2 className="text-lg font-semibold">Choose a template</h2>
+          <div className="min-w-0"><h2 className="text-lg font-semibold">Choose a template</h2>{!hasPhoto && <p className="text-[13px] text-muted-foreground" data-testid="template-photo-note">Your photo goes here once you add it.</p>}</div>
           <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg hover:bg-muted" aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
         <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden px-4">
@@ -1467,7 +1485,7 @@ function TemplatePicker({ view, theme, onClose, onApply }: { view: BioPublic; th
           </div>
           <div className="mt-3 flex items-center gap-3">
             <button type="button" onClick={() => shift(-1)} className="text-muted-foreground hover:text-foreground" aria-label="Previous"><ChevronLeft className="h-4 w-4" /></button>
-            <span className="min-w-[140px] text-center"><span className="block text-sm font-bold">{TEMPLATES[cur].label}</span><span className="block text-[11px] text-muted-foreground">{TEMPLATES[cur].note}</span>{needsCutout && hasPhoto && !view.cutoutUrl && <span className="mt-0.5 block text-[11px] text-[#8a5a00] dark:text-[#F0A71F]">Needs a photo of just you. We cut you out of it.</span>}{!hasPhoto && <span className="mt-0.5 block text-[11px] text-muted-foreground">Sample photo until you add yours</span>}</span>
+            <span className="min-w-[140px] text-center"><span className="block text-sm font-bold">{TEMPLATES[cur].label}</span><span className="block text-[11px] text-muted-foreground">{TEMPLATES[cur].note}</span>{needsCutout && hasPhoto && !view.cutoutUrl && <span className="mt-0.5 block text-[11px] text-[#8a5a00] dark:text-[#F0A71F]">Needs a photo of just you. We cut you out of it.</span>}</span>
             <button type="button" onClick={() => shift(1)} className="text-muted-foreground hover:text-foreground" aria-label="Next"><ChevronRight className="h-4 w-4" /></button>
           </div>
         </div>
