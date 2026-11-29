@@ -1,0 +1,270 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Copy, ExternalLink, Globe, Lock, Video } from "lucide-react";
+import { DAYS, DAYS_AHEAD, GAPS, LENGTHS, NOTICE_HOURS, type BookingSetup as Setup, type CalendarKind, type Day, type WeekHours } from "@shared/booking";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { showGuide } from "@/components/Guide";
+import { Box, CAL_NAME, CalIcon, HALF_HOURS, Note, SelectBox, Radio, Seg, dayIn, field, hhmmLabel, link, navyBtn, timeIn, zoneName, zoneOptions } from "./bookingUi";
+
+/**
+ * The creator's booking page settings, Dashboard → Booking page (Andrew approved the mockup, 29 Nov: "they all look
+ * good, A everywhere"). Three parts: their calendar (a read-only address, stored sealed), when they're free, and the
+ * meeting. Upcoming bookings sit under it. The page itself is militaryvoices.ai/<handle>/book.
+ */
+
+const DAY_NAME: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
+type Cal = "google" | "outlook" | "apple";
+const CALS: Record<Cal, { label: string; placeholder: string; steps: ReactNode[] }> = {
+  google: {
+    label: "Secret address in iCal format", placeholder: "https://calendar.google.com/…/basic.ics",
+    steps: [<>On a computer, open <b>Google Calendar</b>, click the gear, then <b>Settings</b>.</>, <>On the left, under <b>Settings for my calendars</b>, click your calendar.</>, <>Click <b>Integrate calendar</b>.</>, <>Copy <b>Secret address in iCal format</b> and paste it here.</>],
+  },
+  outlook: {
+    label: "ICS link", placeholder: "https://outlook.office365.com/…/calendar.ics",
+    steps: [<>In <b>Outlook on the web</b>, open <b>Settings › Calendar › Shared calendars</b>.</>, <>Under <b>Publish a calendar</b>, pick your calendar and <b>Can view when I'm busy</b>.</>, <>Click <b>Publish</b>.</>, <>Copy the <b>ICS</b> link and paste it here.</>],
+  },
+  apple: {
+    label: "Public calendar link", placeholder: "webcal://…",
+    steps: [<>On <b>iCloud.com</b>, open <b>Calendar</b>.</>, <>Click the share icon beside your calendar and turn on <b>Public Calendar</b>.</>, <>Copy the link it shows (it starts webcal://) and paste it here.</>],
+  },
+};
+
+const ago = (iso: string | null) => {
+  if (!iso) return "not yet";
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000));
+  return m < 1 ? "just now" : m < 60 ? `${m} ${m === 1 ? "minute" : "minutes"} ago` : m < 1440 ? `${Math.round(m / 60)} ${Math.round(m / 60) === 1 ? "hour" : "hours"} ago` : `${Math.round(m / 1440)} days ago`;
+};
+const gapLabel = (n: number) => (n === 0 ? "No gap" : `${n} minutes`);
+const noticeLabel = (n: number) => (n === 0 ? "Any time" : n < 24 ? `${n} ${n === 1 ? "hour" : "hours"} ahead` : `${n / 24} ${n === 24 ? "day" : "days"} ahead`);
+
+/** A section of the page: a number, a heading, the body; hairlines between. */
+function Part({ n, title, sub, children }: { n: number; title: string; sub?: string; children: ReactNode }) {
+  return (
+    <section className="grid gap-x-6 gap-y-3 border-t border-border py-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+      <div>
+        <h2 className="flex items-baseline gap-2 text-base font-semibold"><span className="tabular-nums text-muted-foreground">{n}.</span>{title}</h2>
+        {sub && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{sub}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
+  );
+}
+
+type Draft = Pick<Setup, "tz" | "hours" | "length" | "gap" | "noticeHours" | "daysAhead">;
+const draftOf = (s: Setup): Draft => ({ tz: s.tz, hours: s.hours, length: s.length, gap: s.gap, noticeHours: s.noticeHours, daysAhead: s.daysAhead });
+
+export function BookingSetup() {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const { data: s, isLoading, error } = useQuery<Setup>({ queryKey: ["/api/host/booking"], retry: false });
+  const put = (v: Setup) => qc.setQueryData(["/api/host/booking"], v);
+
+  const [draft, setDraft] = useState<Draft | null>(null);
+  useEffect(() => { if (s && !draft) setDraft(draftOf(s)); }, [s, draft]);
+  const dirty = !!(s && draft && JSON.stringify(draftOf(s)) !== JSON.stringify(draft));
+
+  const save = useMutation({
+    mutationFn: async (body: Partial<Draft> & { on?: boolean }) => (await apiRequest("PUT", "/api/host/booking", body)).json() as Promise<Setup>,
+    onSuccess: (v, body) => { put(v); if (body.on === undefined) { setDraft(draftOf(v)); toast({ title: "Saved", description: "Guests see the new times now." }); } },
+    onError: (e: Error) => toast({ title: "Not saved", description: e.message, variant: "destructive" }),
+  });
+
+  if (isLoading || !draft) return <div className="mx-auto max-w-[920px] py-10 text-sm text-muted-foreground">{error ? (error as Error).message : "Loading your booking page…"}</div>;
+  if (!s) return null;
+  const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
+  const setDay = (d: Day, p: Partial<WeekHours[Day]>) => set({ hours: { ...draft.hours, [d]: { ...draft.hours[d], ...p } } });
+  const pretty = s.url.replace(/^https?:\/\//, "");
+  const copy = () => { navigator.clipboard?.writeText(s.url).then(() => toast({ title: "Link copied" }), () => undefined); };
+
+  return (
+    <div className="mx-auto w-full max-w-[920px] pb-10 pt-6" data-testid="booking-setup">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 pb-5">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-bold tracking-tight text-[#000741] dark:text-white">Booking page</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground [text-wrap:pretty]">Guests and sponsors pick a time you're free. You both get the invite, with your Studio link in it.</p>
+        </div>
+        <div className="flex items-center gap-1.5 text-sm">
+          <span className="min-w-0 break-all font-medium text-[#053877] dark:text-white" data-testid="booking-url">{pretty}</span>
+          <button type="button" onClick={copy} className="rounded-md p-1.5 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10" aria-label="Copy link"><Copy className="h-4 w-4" /></button>
+          <a href={s.url} target="_blank" rel="noreferrer" className="rounded-md p-1.5 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10" aria-label="Open your booking page"><ExternalLink className="h-4 w-4" /></a>
+        </div>
+      </div>
+
+      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border px-4 py-3" data-testid="booking-on">
+        <input type="checkbox" className="sr-only" checked={s.on} disabled={save.isPending} onChange={(e) => save.mutate({ on: e.target.checked }, { onSuccess: (v) => toast({ title: v.on ? "Your booking page is on" : "Your booking page is off", description: v.on ? pretty : "No one can book a time until you turn it back on." }) })} />
+        <Box on={s.on} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{s.on ? "Your booking page is on" : "Turn on your booking page"}</span>
+          <span className="block text-[13px] text-muted-foreground">{s.on ? "Anyone with the link can book a free time." : "Set your hours below, then turn it on to share the link."}</span>
+        </span>
+      </label>
+
+      <div className="mt-6">
+        <Calendar s={s} onSet={put} />
+
+        <Part n={2} title="When you're free" sub="Your usual hours. Busy times in your calendar come off.">
+          <ul className="space-y-1.5" data-testid="booking-hours">
+            {DAYS.map((d) => {
+              const h = draft.hours[d];
+              return (
+                <li key={d} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <label className="flex w-32 cursor-pointer items-center gap-2.5 text-sm font-medium">
+                    <input type="checkbox" className="sr-only" checked={h.on} onChange={(e) => setDay(d, { on: e.target.checked })} />
+                    <Box on={h.on} />{DAY_NAME[d]}
+                  </label>
+                  {h.on ? (
+                    <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <SelectBox label={`${DAY_NAME[d]} from`} value={h.from} set={(v) => setDay(d, { from: v })} options={HALF_HOURS.slice(0, 48).map((v) => ({ v, label: hhmmLabel(v) }))} w="w-[7.5rem]" />
+                      to
+                      <SelectBox label={`${DAY_NAME[d]} to`} value={h.to} set={(v) => setDay(d, { to: v })} options={HALF_HOURS.slice(1).map((v) => ({ v, label: hhmmLabel(v) }))} w="w-[7.5rem]" />
+                    </span>
+                  ) : <span className="text-sm text-muted-foreground">Not available</span>}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+            <Globe className="h-3.5 w-3.5" />
+            <SelectBox label="Your time zone" value={draft.tz} set={(tz) => set({ tz })} options={zoneOptions(draft.tz)} w="w-64 max-w-full" testid="booking-tz" />
+            <span>Guests see times in their own zone.</span>
+          </div>
+        </Part>
+
+        <Part n={3} title="The meeting">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div><p className="mb-1.5 text-sm font-semibold">How long</p><Seg label="How long" items={LENGTHS} on={draft.length as (typeof LENGTHS)[number]} set={(length) => set({ length })} show={(v) => `${v} min`} /></div>
+            <div><p className="mb-1.5 text-sm font-semibold">Gap between meetings</p><SelectBox label="Gap between meetings" value={draft.gap} set={(gap) => set({ gap })} options={GAPS.map((v) => ({ v, label: gapLabel(v) }))} w="w-44" /></div>
+            <div><p className="mb-1.5 text-sm font-semibold">Book at least</p><SelectBox label="Book at least" value={draft.noticeHours} set={(noticeHours) => set({ noticeHours })} options={NOTICE_HOURS.map((v) => ({ v, label: noticeLabel(v) }))} w="w-44" /></div>
+            <div><p className="mb-1.5 text-sm font-semibold">Book up to</p><SelectBox label="Book up to" value={draft.daysAhead} set={(daysAhead) => set({ daysAhead })} options={DAYS_AHEAD.map((v) => ({ v, label: `${v} days ahead` }))} w="w-44" /></div>
+          </div>
+          <p className="mt-4 flex items-start gap-2 text-sm"><Video className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />Meets in your Studio. The link goes in the invite, with reminders a day and an hour before.</p>
+        </Part>
+
+        <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
+          <button type="button" onClick={() => save.mutate(draft)} disabled={!dirty || save.isPending} className={navyBtn} data-testid="booking-save">{save.isPending ? "Saving…" : "Save"}</button>
+          {dirty ? <Note>You have changes to save.</Note> : <Note>Put it on your SmartLink: add Book a meeting, then pick "My MilitaryVoices booking page".</Note>}
+        </div>
+
+        <Upcoming s={s} onSet={put} />
+      </div>
+    </div>
+  );
+}
+
+/** 1. Their calendar: connected (name, last check, Disconnect), or pick one and paste its address. */
+function Calendar({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
+  const { toast } = useToast();
+  const [cal, setCal] = useState<Cal>("google");
+  const [find, setFind] = useState(false);
+  const [address, setAddress] = useState("");
+  const [err, setErr] = useState("");
+  const c = CALS[cal];
+  const connect = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/host/booking/calendar", { address })).json() as Promise<Setup>,
+    onSuccess: (v) => { onSet(v); setAddress(""); setErr(""); setFind(false); toast({ title: `${CAL_NAME[v.calendar?.kind ?? "ics"]} connected`, description: "We'll only look at when you're busy." }); },
+    onError: (e: Error) => setErr(e.message),
+  });
+  const drop = useMutation({
+    mutationFn: async () => (await apiRequest("DELETE", "/api/host/booking/calendar")).json() as Promise<Setup>,
+    onSuccess: (v) => { onSet(v); toast({ title: "Calendar disconnected", description: "Guests now see all your usual hours." }); },
+    onError: (e: Error) => toast({ title: "Not disconnected", description: e.message, variant: "destructive" }),
+  });
+  const where = () => {
+    setFind(true);
+    // On a phone the steps sit right above the box: a callout would cover them, so no pointer there.
+    if (window.innerWidth >= 640) window.setTimeout(() => showGuide([{ title: "Paste it here", at: [{ sel: '[data-testid="cal-paste-row"]', text: `Follow the steps above in ${cal === "google" ? "Google Calendar" : cal === "outlook" ? "Outlook" : "Apple Calendar"}, then paste the address in this box.` }] }]), 200);
+  };
+  const k: CalendarKind | undefined = s.calendar?.kind;
+
+  return (
+    <Part n={1} title="Your calendar" sub="So no one books a time you're already busy.">
+      {s.calendar && k ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="cal-connected">
+          <CalIcon kind={k} />
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold">{CAL_NAME[k]} connected</p>
+            {s.calendar.error
+              ? <Note tone="error">{s.calendar.error} We'll keep trying. If it keeps failing, disconnect and paste a new address.</Note>
+              : <Note>Busy times checked {ago(s.calendar.checkedAt)}. We only look at when you're busy.</Note>}
+          </div>
+          <button type="button" onClick={() => drop.mutate()} disabled={drop.isPending} className="text-sm font-semibold text-[#667085] hover:text-[#b42318]" data-testid="cal-disconnect">Disconnect</button>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Which calendar">
+            {(Object.keys(CALS) as Cal[]).map((x) => (
+              <button key={x} type="button" role="radio" aria-checked={cal === x} onClick={() => { setCal(x); setErr(""); }}
+                className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left text-sm font-semibold ${cal === x ? "border-[#053877] ring-1 ring-[#053877] dark:border-[#8ab4f8] dark:ring-[#8ab4f8]" : "border-[#d0d5dd] hover:border-[#98a2b3] dark:border-white/20"}`} data-testid={`cal-pick-${x}`}>
+                <Radio on={cal === x} /><CalIcon kind={x} />{CAL_NAME[x]}
+              </button>
+            ))}
+          </div>
+          <div className="mt-4 space-y-4">
+            {find && (
+              <ol className="space-y-2 text-sm" data-testid="cal-steps">
+                {c.steps.map((st, i) => (
+                  <li key={i} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1.5"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#053877] text-[11px] font-bold text-white">{i + 1}</span><span className="leading-snug">{st}</span></li>
+                ))}
+              </ol>
+            )}
+            <form className="max-w-md" onSubmit={(e) => { e.preventDefault(); if (address.trim()) connect.mutate(); }}>
+              <label className="block text-sm font-semibold" htmlFor="cal-url">{c.label}</label>
+              <div className="mt-1.5 flex gap-2" data-testid="cal-paste-row">
+                <input id="cal-url" className={field} placeholder={c.placeholder} spellCheck={false} autoComplete="off" value={address} onChange={(e) => { setAddress(e.target.value); setErr(""); }} aria-invalid={!!err} data-testid="cal-paste" />
+                <button type="submit" disabled={!address.trim() || connect.isPending} className={navyBtn} data-testid="cal-connect">{connect.isPending ? "Checking…" : "Connect"}</button>
+              </div>
+              {err && <p className="mt-2 text-[13px] text-[#b42318] dark:text-[#fda29b]" role="alert" data-testid="cal-error">{err}</p>}
+              <p className="mt-2 flex items-start gap-1.5 text-[13px] text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />Stored sealed: the address shows your events, so only our system reads it, and only for busy times.</p>
+              {!find && <button type="button" onClick={where} className={`mt-2 text-[13px] ${link}`} data-testid="cal-where">Where do I find it?</button>}
+            </form>
+          </div>
+        </>
+      )}
+    </Part>
+  );
+}
+
+/** Who's booked, soonest first, each with Cancel (the guest gets the email). */
+function Upcoming({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
+  const { toast } = useToast();
+  const [asking, setAsking] = useState<number | null>(null);
+  const cancel = useMutation({
+    mutationFn: async (id: number) => (await apiRequest("POST", `/api/host/booking/${id}/cancel`, {})).json() as Promise<Setup>,
+    onSuccess: (v) => { onSet(v); setAsking(null); toast({ title: "Cancelled", description: "We let your guest know." }); },
+    onError: (e: Error) => toast({ title: "Not cancelled", description: e.message, variant: "destructive" }),
+  });
+  const list = s.upcoming.filter((b) => b.status === "booked");
+  return (
+    <section className="mt-10" data-testid="booking-upcoming">
+      <h2 className="text-base font-semibold">Coming up</h2>
+      {list.length === 0 ? (
+        <p className="mt-2 text-sm text-muted-foreground">{s.on ? "No one has booked yet. Share your link and the bookings show here." : "Bookings show here once your page is on."}</p>
+      ) : (
+        <ul className="mt-2 divide-y divide-border border-y border-border">
+          {list.map((b) => (
+            <li key={b.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 py-3" data-testid={`booking-row-${b.id}`}>
+              <div className="w-full text-sm sm:w-56 sm:shrink-0">
+                <p className="font-semibold">{dayIn(b.start, s.tz)}</p>
+                <p className="tabular-nums text-muted-foreground">{timeIn(b.start, s.tz)}–{timeIn(b.end, s.tz)} {zoneName(s.tz).match(/\(([^)]+)\)$/)?.[1] ?? ""}</p>
+              </div>
+              <div className="min-w-0 flex-1 basis-48 text-sm">
+                <p className="font-semibold">{b.guestName}</p>
+                <a href={`mailto:${b.guestEmail}`} className="break-all text-muted-foreground hover:underline">{b.guestEmail}</a>
+                {b.note && <p className="mt-1 whitespace-pre-line text-foreground/85">{b.note}</p>}
+              </div>
+              {asking === b.id ? (
+                <span className="flex items-center gap-2 text-sm">
+                  <button type="button" onClick={() => cancel.mutate(b.id)} disabled={cancel.isPending} className="inline-flex h-9 items-center rounded-lg bg-[#b42318] px-3 font-bold text-white" data-testid={`booking-cancel-yes-${b.id}`}>Cancel it</button>
+                  <button type="button" onClick={() => setAsking(null)} className="h-9 px-2 font-semibold text-muted-foreground">Keep it</button>
+                </span>
+              ) : (
+                <button type="button" onClick={() => setAsking(b.id)} className="text-sm font-semibold text-[#667085] hover:text-[#b42318]" data-testid={`booking-cancel-${b.id}`}>Cancel</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

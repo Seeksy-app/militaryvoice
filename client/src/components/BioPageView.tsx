@@ -5,6 +5,8 @@ import { CUTOUT_LAYOUTS, DEFAULT_PODCAST, FONTS, bioPalette, musicEmbed, onColor
 import { useBioFont } from "@/lib/bioFont";
 import { topPhotoOf, useTopColor } from "@/lib/topColor";
 import type { SocialPlatform } from "@shared/schema";
+import type { OpenSlots } from "@shared/booking";
+import { isOwnBooking } from "@/components/booking/bookingUi";
 
 /**
  * A podcaster's bio page, drawn from its data alone: the builder's preview
@@ -718,6 +720,7 @@ function Section({ s, btn, ink, sub, card, line, accent, preview, ev, handle = "
       </section>
     );
   }
+  if (s.type === "meeting" && isOwnBooking(s.url, handle)) return <OwnBooking s={s} handle={handle} btn={btn} sub={sub} card={card} line={line} accent={accent} preview={preview} ev={ev} />;
   if (s.type === "meeting") return (
     <section className="rounded-2xl p-4 text-center" style={{ background: card, border: `1px solid ${line}` }}>
       <p className="flex items-center justify-center gap-1.5 text-sm font-semibold"><Calendar className="h-4 w-4" style={{ color: accent }} /> {s.title || "Book a time with me"}</p>
@@ -736,6 +739,57 @@ function Section({ s, btn, ink, sub, card, line, accent, preview, ev, handle = "
  * Their talking intro: a round bubble in the bottom left with them moving in it
  * (silent). Tap it and it opens and they say hello, with sound.
  */
+/**
+ * Book a meeting, on their own MilitaryVoices booking page (Andrew approved the mockup, 29 Nov: "A everywhere"): the
+ * next three days with a free time, each opening the booking page on that day, and See open times. Hidden while their
+ * booking page is off, so a visitor never lands on "isn't on".
+ */
+function OwnBooking({ s, handle, btn, sub, card, line, accent, preview, ev }: { s: Extract<BioSection, { type: "meeting" }>; handle: string; btn: (primary?: boolean) => React.CSSProperties; sub: string; card: string; line: string; accent: string; preview: boolean; ev: Ev }) {
+  const [d, setD] = useState<OpenSlots | null | "off">(null);
+  const [days, setDays] = useState<string[]>([]);
+  useEffect(() => {
+    let live = true;
+    const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })();
+    const get = (month?: string) => fetch(`/api/book/${encodeURIComponent(handle)}?${new URLSearchParams({ ...(tz ? { tz } : {}), ...(month ? { month } : {}) })}`).then((r) => (r.ok ? (r.json() as Promise<OpenSlots>) : null));
+    (async () => {
+      const a = await get().catch(() => null);
+      if (!live) return;
+      if (!a) return setD("off");
+      let list = a.days.map((x) => x.date);
+      if (list.length < 3 && !a.bookedOut) {
+        const [y, m] = a.month.split("-").map(Number);
+        const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
+        const b = await get(next).catch(() => null);
+        if (b) list = list.concat(b.days.map((x) => x.date));
+      }
+      if (!live) return;
+      setD(a); setDays(list.slice(0, 3));
+    })();
+    return () => { live = false; };
+  }, [handle]);
+  if (d === "off" || (d === null && !preview)) return null;
+  const href = (day?: string) => (preview ? undefined : `/${handle}/book${day ? `?day=${day}` : ""}`);
+  const wd = (x: string) => new Date(`${x}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" });
+  return (
+    <section className="rounded-2xl p-4" style={{ background: card, border: `1px solid ${line}` }} data-testid="bio-own-booking">
+      <p className="flex items-center gap-1.5 text-sm font-semibold"><Calendar className="h-4 w-4" style={{ color: accent }} /> {s.title || "Book a time with me"}</p>
+      <p className="mt-0.5 text-[13px]" style={{ color: sub }}>{s.note || (d ? `${d.length} minutes, online in my Studio` : "Online, in my Studio")}</p>
+      {d && !d.bookedOut && days.length > 0 && (
+        <div className="mt-3 grid grid-cols-3 gap-1.5">
+          {days.map((x) => (
+            <a key={x} href={href(x)} onClick={() => ev("click", "Booking")} className="rounded-lg py-2 text-center leading-tight hover:opacity-90" style={{ border: `1px solid ${line}` }} aria-label={new Date(`${x}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })}>
+              <span className="block text-[11px] font-semibold uppercase tracking-wide opacity-70">{wd(x)}</span>
+              <span className="block text-base font-bold tabular-nums">{Number(x.slice(8))}</span>
+            </a>
+          ))}
+        </div>
+      )}
+      {d && d.bookedOut && <p className="mt-2 text-[13px]" style={{ color: sub }}>No open times right now. Check back soon.</p>}
+      {(!d || !d.bookedOut) && <a href={href()} onClick={() => ev("click", "Booking")} className="mt-3 block px-4 py-2.5 text-center text-sm font-semibold" style={btn(true)}>See open times</a>}
+    </section>
+  );
+}
+
 function IntroBubble({ src, name, handle, says, back, accent, preview, onPlay, at = "bottom-left" }: { src: string; name: string; handle: string; says?: string[]; back?: string; accent: string; preview: boolean; onPlay: () => void; at?: "top-left" | "top-right" | "bottom-left" | "bottom-right" | "bio" }) {
   const [open, setOpen] = useState(false);
   const [seen, setSeen] = useState(false);

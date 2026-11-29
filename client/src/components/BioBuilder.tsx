@@ -20,6 +20,8 @@ import { PlatformIcon, platformLabel, platformBackground } from "@/components/So
 import { ratesFor } from "@/components/BioBrandsView";
 import { BRANDS_SECTIONS, FAMILY_SECTIONS, arrange, type BioLayout, type BrandsSectionId, type FamilySectionId, CUTOUT_LAYOUTS, SWATCHES, TEMPLATES, TEMPLATE_ORDER, FONTS, bioPalette, musicEmbed, videoEmbed, onColor, promoCodes, type BioAlign, type BioPromoCode, type BioBackground, type BioFont, type BioTemplate, DEFAULT_PODCAST, type BioPodcastOptions, INTRO_VOICES, INTRO_SAYS, DEFAULT_POPUPS, type BioPopup, DEFAULT_BRANDS, DEFAULT_FAMILY, type BioBrands, type BioBrandsPublic, type BioFamily, type BioFamilyPublic, type BioPublic, type BioSection, type BioSectionType, type BioSocial, type BioTheme } from "@shared/bio";
 import type { ListenerQuestionRow, SocialPlatform } from "@shared/schema";
+import type { BookingSetup as BookingSetupData } from "@shared/booking";
+import { Radio as BookRadio, isOwnBooking } from "@/components/booking/bookingUi";
 import { LayoutTemplate, Contrast, Shapes, Paintbrush, Droplets, QrCode, ChevronLeft, ChevronRight, AtSign, X, Users, Heart, Lock, RefreshCw, Handshake, Droplet, Moon, Sun, Headphones, Sparkles, ArrowDown, ArrowUp, Calendar, Check, CheckCircle2, ChevronDown, Circle, Copy, ExternalLink, Eye, EyeOff, ImagePlus, Link2, Loader2, Mail, MessageCircle, Send, MessageSquare, Monitor, Palette, Play, Plus, Share2, Smartphone, Tablet, Tag, Trash2, Type, User, Video, Layers, Mic, Square, Smile, GripVertical, SeparatorHorizontal, AlignLeft, AlignCenter, AlignRight, Bold, Italic, Underline, Music, Crown } from "lucide-react";
 
 /**
@@ -1848,6 +1850,40 @@ function PodcastOptions({ d, change, view, knowledge }: { d: Page; change: (p: P
   );
 }
 
+/**
+ * Book a meeting: their own MilitaryVoices booking page, or another link (Calendly or any scheduler). Andrew approved
+ * the mockup, 29 Nov: "they all look good, A everywhere". Their own page is stored as its address, so nothing new to save.
+ */
+export function MeetingFields({ s, upd }: { s: Extract<BioSection, { type: "meeting" }>; upd: (p: Partial<BioSection>) => void }) {
+  const { data: bk } = useQuery<BookingSetupData>({ queryKey: ["/api/host/booking"], retry: false, staleTime: 60_000 });
+  const mine = !!bk && isOwnBooking(s.url, bk.handle);
+  const [other, setOther] = useState(() => (bk && isOwnBooking(s.url, bk.handle) ? "" : s.url));
+  const opt = (on: boolean, click: () => void, label: string, line: React.ReactNode, children?: React.ReactNode, testid?: string) => (
+    <div className={`rounded-xl border p-3 ${on ? "border-[#053877] ring-1 ring-[#053877] dark:border-[#8ab4f8] dark:ring-[#8ab4f8]" : "border-[#d0d5dd] dark:border-white/20"}`}>
+      <button type="button" role="radio" aria-checked={on} onClick={click} className="flex w-full items-start gap-3 text-left" data-testid={testid}>
+        <span className="mt-0.5"><BookRadio on={on} /></span>
+        <span className="min-w-0"><span className="block text-sm font-semibold">{label}</span><span className="block text-[12.5px] leading-snug text-muted-foreground [text-wrap:pretty]">{line}</span></span>
+      </button>
+      {on && children && <div className="mt-2.5 pl-[30px]">{children}</div>}
+    </div>
+  );
+  const pretty = bk?.url.replace(/^https?:\/\//, "") ?? "";
+  return (
+    <>
+      <label className="block text-xs font-semibold text-muted-foreground">Button words<Input className="mt-1" value={s.title} onChange={(e) => upd({ title: e.target.value })} placeholder="Book a time with me" maxLength={80} /></label>
+      <p className="text-xs font-semibold text-muted-foreground">Where it books</p>
+      <div className="space-y-2" role="radiogroup" aria-label="Where it books">
+        {opt(mine, () => bk && upd({ url: bk.url }), "My MilitaryVoices booking page",
+          bk ? <><span className="break-all">{pretty}</span> · <span className="whitespace-nowrap">{bk.length} min</span>{bk.calendar ? ", free times from your calendar" : ""}</> : "Guests pick a time you're free and meet you in your Studio.",
+          bk && <span className="block space-y-1 text-[12.5px]">{!bk.on && <span className="block text-[#8a5a00] dark:text-[#F0A71F]">Your booking page is off, so this block stays hidden until you turn it on.</span>}<Link href="/host/dashboard/booking" className="font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]">{bk.on ? "Change hours and length" : "Set it up and turn it on"}</Link></span>, "meeting-mine")}
+        {opt(!mine, () => upd({ url: bk && isOwnBooking(other, bk.handle) ? "" : other }), "Another booking link", "Calendly or any other scheduler you already use.",
+          <Input value={mine ? other : s.url} onChange={(e) => { setOther(e.target.value); upd({ url: e.target.value }); }} placeholder="https://calendly.com/…" />, "meeting-other")}
+      </div>
+      <label className="block text-xs font-semibold text-muted-foreground">A line under it <span className="font-normal">Optional</span><Input className="mt-1" value={s.note} onChange={(e) => upd({ note: e.target.value })} placeholder="e.g. Guests and sponsors welcome" maxLength={200} /></label>
+    </>
+  );
+}
+
 function SectionEditor({ s, upd }: { s: BioSection; upd: (p: Partial<BioSection>) => void }) {
   const title = <Input value={s.title} onChange={(e) => upd({ title: e.target.value })} placeholder="Heading (optional)" maxLength={80} />;
   if (s.type === "divider") return (
@@ -1929,7 +1965,7 @@ function SectionEditor({ s, upd }: { s: BioSection; upd: (p: Partial<BioSection>
       <p className="text-[11px] text-muted-foreground">A song, an album, a playlist or an artist. Each one plays right on your page.</p>
     </>
   );
-  if (s.type === "meeting") return <>{title}<Input value={s.url} onChange={(e) => upd({ url: e.target.value })} placeholder="https://calendly.com/…" /><Input value={s.note} onChange={(e) => upd({ note: e.target.value })} placeholder="e.g. Guests, sponsors and fellow veterans welcome" /></>;
+  if (s.type === "meeting") return <MeetingFields s={s} upd={upd} />;
   if (s.type === "text") return <>{title}<TextEditor body={s.body} align={s.align ?? "left"} onBody={(body) => upd({ body })} onAlign={(align) => upd({ align })} /></>;
   return null;
 }
