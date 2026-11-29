@@ -16,7 +16,7 @@ import { FlipView, FLIP_CSS } from "./CreatorEditionFlip";
  * server/discovery.ts, CreatorProfileSections.tsx, shared/guides.ts, server/myStudio.ts, shared/militaryFares.ts,
  * shared/militaryHotels.ts) and the public /api/magazine (the Podcast Marathon lineup and award). Change a price or a
  * limit there and this page has to change with it. The people in the photographs are invented (made on fal for this
- * issue), except the Marathon hosts and the award winner, who are real and appear at Andrew's request (28 Nov). The
+ * issue), except Riccoh (his letter on page 3, Andrew's request 29 Nov), the Marathon hosts and the award winner, who are real and appear at Andrew's request (28 Nov). The
  * product screens show sample shows, people and figures. The five full-page ads are Andrew's own artwork.
  */
 
@@ -186,8 +186,17 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .mh .copy { grid-column:1 / -1; padding-top:10px; border-top:1px solid var(--rule); font-size:11px; color:var(--muted); }
 .toc-photo { margin:-64px -64px 34px; height:400px; position:relative; overflow:hidden; flex:none; }
 .toc-photo img { width:100%; height:100%; object-fit:cover; object-position:50% 55%; }
-.letter .body { margin-top:24px; }
-.letter .body p { font:400 18px/1.6 var(--sans); color:#2c3040; }
+.letter .body { margin-top:28px; }
+.rl-top { display:flex; align-items:flex-end; gap:36px; }
+.rl-hd { flex:1; min-width:0; padding-bottom:6px; }
+.rl-por { flex:none; width:236px; height:295px; border-radius:16px; overflow:hidden; background:var(--navy); }
+.rl-por img { width:100%; height:100%; object-fit:cover; object-position:50% 28%; }
+.letter .sign small { margin-top:8px; }
+.rl-sign, .rl-sign small { text-wrap:balance; } .nw { white-space:nowrap; }
+.inset { position:relative; margin-top:36px; height:330px; flex:none; border-radius:16px; overflow:hidden; }
+.inset img { width:100%; height:100%; object-fit:cover; object-position:50% 55%; }
+.inset figcaption { position:absolute; left:16px; bottom:12px; font:500 11px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.78); }
+.letter .body p { font:400 19px/1.6 var(--sans); color:#2c3040; }
 .letter .body p + p { margin-top:14px; }
 .sign { margin-top:auto; font:800 24px/1.2 var(--head); color:var(--navy); }
 .sign small { display:block; margin-top:6px; font:500 12px/1 var(--sans); letter-spacing:.18em; text-transform:uppercase; color:var(--muted); }
@@ -431,6 +440,9 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .toc-photo { margin:-34px -20px 26px; height:240px; }
   .letter .body p { font-size:17px; }
   .sign { margin-top:26px; }
+  .rl-top { flex-direction:column; align-items:flex-start; gap:22px; }
+  .rl-por { width:200px; height:250px; }
+  .inset { height:220px; margin-top:24px; }
   .dash-l .dshot, .dfade { display:none; }
   .dash-r .dshot { position:static; width:100%; margin-top:22px; }
   .dash-r .cap { position:static; margin-top:10px; }
@@ -603,7 +615,7 @@ export default function CreatorEdition() {
         </Frame>
 
         {/* 2–3 · Contents and letter */}
-        <Frame w={1632} label="Pages 2 and 3: contents and a letter from the team">
+        <Frame w={1632} label="Pages 2 and 3: contents and a letter from Riccoh">
           <section className="pg pad">
             <div className="kicker">Inside this issue</div>
             <h2 className="toc-h">Contents</h2>
@@ -633,7 +645,7 @@ export default function CreatorEdition() {
               ))}
             </nav>
             <div className="mh">
-              <div><h4>The photographs</h4><p>Most are illustrative, and the people in them were created for this issue. The Marathon hosts and our award winner are real.</p></div>
+              <div><h4>The photographs</h4><p>Most are illustrative, and the people in them were created for this issue. Riccoh, the Marathon hosts and our award winner are real.</p></div>
               <div><h4>The screens</h4><p>Real MilitaryVoices.ai pages, pictured with sample shows, people and figures.</p></div>
               <div><h4>Prices and plans</h4><p>As of 28 November 2026, and they can change. Today's are at militaryvoices.ai/pricing.</p></div>
               <div><h4>Say hello</h4><p>hello@militaryvoices.ai · militaryvoices.ai</p></div>
@@ -642,16 +654,21 @@ export default function CreatorEdition() {
             <Folio n={2} name="Contents" side="l" />
           </section>
           <section className="pg pad letter">
-            <div className="toc-photo"><img src={IMG("desk.jpg")} alt="" /></div>
-            <div className="kicker">From the team</div>
-            <h2 className="hd m">Why we built <em>this.</em></h2>
-            <div className="body">
-              <p>Most podcasters we meet are doing five jobs at once: booking the guest, running the recording, cutting the clips, posting everywhere and working out whether anyone listened. Each job lives in a different app, with a different bill.</p>
-              <p>We built MilitaryVoices.ai so it all lives in one place, made for the military community, with a producer named Alex who runs on superintelligence, or SI.</p>
-              <p>Most of it is free. Thank you for telling these stories. We can't wait to hear yours.</p>
+            {/* Andrew, 29 Nov: the letter on this page is now from Riccoh, with his newest photo (also on About us); text from PM's draft. */}
+            <div className="rl-top">
+              <div className="rl-hd">
+                <div className="kicker">From our founding partner</div>
+                <h2 className="hd m">A letter from <em>Riccoh.</em></h2>
+              </div>
+              <div className="rl-por"><img src="/riccoh-player-suit.jpg" alt="Colonel Riccoh Player, USMC (Ret.)" /></div>
             </div>
-            <div className="sign">The MilitaryVoices.ai team<small>Illustrative photograph</small></div>
-            <Folio n={3} name="From the team" side="r" />
+            <div className="body">
+              <p>For thirty-three years I wore the uniform of the United States Marine Corps, and when I took it off I kept the mission: telling the stories of the people I served with. That road led me to documentary film, a 2019 Emmy, and, over the past three years, deep into podcasting, TV management, and content distribution.</p>
+              <p>In that time I've watched AI change what one creator can do. A veteran with a laptop and a story can now record, edit, transcribe, clip and publish work that used to need a full production crew, and reach listeners far beyond their own circle.</p>
+              <p>But too many military and veteran creators still lose hours to the friction in between: one tool to record, another to edit, another to host, another to post, and a bill for each. MilitaryVoices.ai brings it all into one place built for our community: a studio to record and go live, hosting and distribution, clips and posts for every channel, and an audience that wants to hear our stories. You bring the story. We'll help you get it heard.</p>
+            </div>
+            <div className="sign rl-sign">Colonel Riccoh Player, <span className="nw">USMC (Ret.)</span><small>Founding &amp; Operating Partner, <span className="nw">MilitaryVoices.ai</span></small></div>
+            <Folio n={3} name="A letter from Riccoh" side="r" />
           </section>
         </Frame>
 
@@ -803,6 +820,8 @@ export default function CreatorEdition() {
             <div className="kicker">However you record</div>
             <h2 className="hd m">However you record, it lands in <em>one place.</em></h2>
             <p className="deck">Record in My Studio, on Zoom or in the tool you already use. Every recording comes into your Library, ready for clips and a clean episode.</p>
+            {/* The desk photo, moved here from the old page 3 letter (Andrew, 29 Nov: "use it on another page"). */}
+            <figure className="inset"><img src={IMG("desk.jpg")} alt="" /><figcaption>Illustrative photograph</figcaption></figure>
             <div className="ruled c2" style={{ marginTop: "auto" }}>
               <div><h4>Zoom, straight in</h4><p>Connect Zoom once. Every cloud recording comes in on its own.</p></div>
               <div><h4>StreamYard or OBS</h4><p>Add MilitaryVoices as a Custom RTMP destination, and the show records into your Library too. 10 hours a month.</p></div>
