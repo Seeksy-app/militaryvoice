@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { FlipView, FLIP_CSS } from "./CreatorEditionFlip";
 
 /**
- * VOICES · The Creator Edition. A 46-page magazine about the platform, at /creator-edition (second pass, 28 Nov 2026).
+ * VOICES · The Creator Edition. A 44-page magazine about the platform, at /creator-edition (second pass, 28 Nov 2026).
  *
  * - On a computer the pages are drawn at print size (US Letter, 816 × 1056 CSS px) as spreads and scaled to fit.
  * - On a phone (≤760px) the same pages reflow into one column; the covers and the ads stay whole, scaled to the screen.
@@ -222,11 +222,22 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .site-right .browser { margin-right:-90px; }
 .site-right .big { margin-top:auto; padding-right:64px; font:700 32px/1.2 var(--head); color:#fff; }
 .site-right .big em { font-style:normal; color:var(--gold); }
+.white { background:#fff; }
+.white.site-right .big { color:var(--navy); } .white.site-right .big em { color:var(--gold-ink); }
+.bigline { margin-top:34px; font:700 40px/1.15 var(--head); color:var(--navy); text-wrap:balance; } .bigline em { font-style:normal; color:var(--gold-ink); }
+.mlist { margin-top:26px; list-style:none; padding:0; }
+.mlist li { position:relative; padding:11px 0 11px 22px; border-top:1px solid rgba(255,255,255,.16); font:400 16.5px/1.45 var(--sans); color:rgba(255,255,255,.85); }
+.mlist li::before { content:""; position:absolute; left:2px; top:20px; width:7px; height:7px; border-radius:50%; background:var(--gold); }
+.why { margin-top:22px; padding-left:18px; border-left:3px solid var(--gold); }
+.why h4 { font:600 11px/1 var(--sans); letter-spacing:.18em; text-transform:uppercase; color:var(--gold); }
+.why p { margin-top:8px; font:400 17px/1.5 var(--sans); color:#fff; }
+.award-r .citation { color:#33374a; } .citation + .citation { margin-top:16px; }
+.ev-page .half-ph { position:relative; } .ev-cap { position:absolute; left:64px; bottom:14px; font:500 11px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.8); text-shadow:0 1px 3px rgba(0,0,0,.5); }
 
 /* ---- Studio ---- */
 .st-right .ph { height:400px; overflow:hidden; }
 .st-right .ph img { width:100%; height:100%; object-fit:cover; object-position:50% 42%; }
-.st-right .browser { margin:-150px -60px 0 40px; }
+.st-right .browser { margin:64px -60px 0 40px; }
 .st-right .phcap { padding:14px 56px 0; }
 .inside { padding:26px 56px 0; }
 .inside h3 { font:600 11.5px/1 var(--sans); letter-spacing:.22em; text-transform:uppercase; color:var(--gold); }
@@ -350,7 +361,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .live-r .lv-cta { padding:16px 20px; gap:20px; } .live-r .lv-cta .code { width:96px; height:96px; } .live-r .lv-cta h4 { font-size:26px; } .live-r .lv-cta p { margin-top:6px; }
 
 /* ---- Keepsake ---- */
-.kp-cover { display:block; width:380px; height:auto; margin:40px auto 0; border-radius:6px; transform:rotate(-3deg); box-shadow:0 40px 60px -24px rgba(10,12,30,.55), 0 0 0 1px rgba(0,0,0,.08); }
+.kp-cover { display:block; width:440px; height:auto; margin:40px auto 0; border-radius:6px; transform:rotate(-3deg); box-shadow:0 40px 60px -24px rgba(10,12,30,.55), 0 0 0 1px rgba(0,0,0,.08); }
 
 /* ---- Radio ---- */
 .slots { margin-top:30px; display:grid; grid-template-columns:1fr 1fr; gap:14px; }
@@ -444,7 +455,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 @media screen and (max-width:760px) {
   .ce-bar { padding:0 16px; } .ce-bar .t b, .ce-bar .t span { display:none; }
   .ce-bar .a { gap:6px; } .ce-btn { padding:0 13px; } .ce-btn .lg { display:none; }
-  .ce-stack { padding:0; gap:0; }
+  .ce-stack { padding:0; gap:0; } .bigline { font-size:28px; margin-top:20px; }
   .ce-frame { width:100% !important; height:auto !important; }
   .ce-sheet { display:block; width:auto !important; transform:none !important; box-shadow:none; }
   .pg { width:100%; height:auto; overflow:visible; }
@@ -476,11 +487,11 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .phones { width:330px; height:470px; margin:0 auto; }
   .dev { width:190px; } .dev.d2 { left:130px; top:50px; }
   .site-right { padding:34px 20px 40px; } .site-right .browser { margin-right:0; } .site-right .big { margin-top:28px; padding-right:20px; font-size:24px; }
-  .st-right { padding-bottom:36px; } .st-right .ph { height:360px; } .st-right .browser { margin:-80px 14px 0; } .st-right .phcap { padding:10px 20px 0; } .inside { padding:22px 20px 0; }
+  .st-right { padding-bottom:36px; } .st-right .ph { height:360px; } .st-right .browser { margin:24px 14px 0; } .st-right .phcap { padding:10px 20px 0; } .inside { padding:22px 20px 0; }
   .before { margin-top:26px; flex-direction:column; gap:10px; }
   .alex-l { padding:34px 20px 0; min-height:640px; } .alex-l .por { width:100%; max-width:420px; } .alex-l .side { position:static; width:auto; margin-top:24px; padding-bottom:320px; }
   .guides { gap:12px; }
-  .shapes { gap:8px; } .shapes .v { width:118px; height:210px; } .shapes .q { width:110px; height:110px; } .shapes .w { width:104px; height:58px; } .shapes .cc { font-size:10px; bottom:8px; } .shapes .w .cc { display:none; }
+  .shapes { gap:8px; } .shapes .v { width:118px; height:210px; } .shapes .q { width:110px; height:110px; } .shapes .w { width:104px; height:58px; } .shapes .cc { font-size:12.5px; bottom:8px; } .shapes .w .cc { display:none; }
   .bleed-r { margin-right:0; }
   .stat .n { font-size:88px; }
   .faces { grid-template-columns:repeat(5, 1fr); gap:6px; }
@@ -660,7 +671,7 @@ export default function CreatorEdition() {
                 [8, "Your show's website", "A page for every episode"],
                 [10, "My Studio", "Your guest is one link away"],
                 [12, "Alex and your guide", "Meet your SI producer"],
-                [16, "However you record", "Zoom, StreamYard, OBS and more"],
+                [16, "However you work", "Keep the tools you use"],
                 [18, "Pōstify", "One episode, every shape"],
                 [20, "Social desk", "Post it once"],
                 [22, "Hosting", "Your feed, your rules"],
@@ -671,10 +682,9 @@ export default function CreatorEdition() {
                 [34, "The keepsake", "VOICES of the Military"],
                 [35, "Events", "Host your own"],
                 [36, "MilitaryVoices Radio", "Get on the air"],
-                [38, "Travel", "Perks for the road"],
-                [41, "Start today", "Three steps to your first show"],
-                [42, "Plans", "Start on Growth, free"],
-                [44, "Military Voices LIVE", "For organizations"],
+                [39, "Start today", "Three steps to your first show"],
+                [40, "Military Voices LIVE", "For organizations"],
+                [42, "Travel", "Perks for the road"],
               ] as [number, string, string][]).map(([n, t, s]) => (
                 <a key={n} href={`#p${n}`}><b>{String(n).padStart(2, "0")}</b><span>{t}<small>{s}</small></span></a>
               ))}
@@ -769,7 +779,8 @@ export default function CreatorEdition() {
             </div>
             <Folio n={8} name="Your show's website" side="l" />
           </section>
-          <section className="pg site-navy site-right">
+          {/* Andrew, 29 Nov: a white page here, so the dark site screenshot stands apart from page 8. */}
+          <section className="pg white site-right">
             <Browser url="militaryvoices.ai/thelongwatch/show" src={IMG("ui-site.jpg")} />
             <p className="cap" style={{ marginTop: 14 }}>A show website, pictured with a sample show.</p>
             <p className="big">Built from what you already have: <em>your SmartLink, your feed, your clips and your transcripts.</em></p>
@@ -782,7 +793,7 @@ export default function CreatorEdition() {
           <section className="pg pad" id="p10">
             <div className="kicker">My Studio</div>
             <h2 className="hd xl">Your guest is <em>one link</em> away.</h2>
-            <p className="deck">No app to install. No account to make. Send one link and your guest checks their camera and mic, types their name and joins you, right in their browser.</p>
+            <p className="deck">My Studio is your own online studio, built into MilitaryVoices.ai, to record or go live. There's no app to install and no account to make: send one link and your guest joins you, right in their browser.</p>
             <div className="steps" style={{ marginTop: 36 }}>
               <div><h4>Press Invite guests</h4><p>Your studio copies its link. Send it by text or email.</p></div>
               <div><h4>They open it</h4><p>They check their camera and mic, type their name and press Join.</p></div>
@@ -792,17 +803,21 @@ export default function CreatorEdition() {
             <div className="before"><span className="tag">Before the show</span><p><b>Invite a guest</b> from your Podcast page. They answer a few questions and send the photo they want shown.</p></div>
             <Folio n={10} name="My Studio" side="l" />
           </section>
+          {/* Andrew, 29 Nov: the guest photo behind the screenshot is gone; the studio itself leads the page. */}
           <section className="pg dark st-right">
-            <div className="ph"><img src={IMG("guest.jpg")} alt="" /></div>
             <Browser url="militaryvoices.ai/my-studio" src={IMG("ui-studio.jpg")} />
-            <p className="cap phcap">My Studio pictured with sample guests. Illustrative photograph.</p>
+            <p className="cap phcap">My Studio pictured with sample guests.</p>
             <div className="inside">
               <h3>Also inside My Studio</h3>
               <ul>
                 <li><b>Up to 9 people on screen</b>A full panel, side by side, from anywhere.</li>
                 <li><b>Go live and record at once</b>YouTube, plus up to six streaming keys.</li>
                 <li><b>Scenes and your look</b>Up to 9 scenes, your logo, banners and background.</li>
-                <li><b>On every plan</b>Growth, our free plan, includes 2 Studio hours a month.</li>
+                <li><b>Backstage for guests</b>They wait off camera until you bring them on.</li>
+                <li><b>Slides and screen share</b>Share your screen with sound, or slides up to 60 pages.</li>
+                <li><b>A teleprompter</b>Up to 50 scripts, on screen while you talk.</li>
+                <li><b>Saved as you go</b>Every show is in your Library the moment you stop.</li>
+                <li><b>Free to start</b>Every account includes Studio hours each month.</li>
               </ul>
             </div>
             <Folio n={11} name="My Studio" side="r" />
@@ -849,21 +864,22 @@ export default function CreatorEdition() {
             <img className="photo" src={IMG("zoom.jpg")} alt="" style={{ objectPosition: "64% 50%" }} />
             <div className="grad" />
             <p className="pcap">Already recording on Zoom? Connect it once. <span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>16</b> &nbsp; However you record</span><span>VOICES · The Creator Edition</span></div>
+            <div className="folio light"><span><b>16</b> &nbsp; However you work</span><span>VOICES · The Creator Edition</span></div>
           </section>
           <section className="pg pad">
-            <div className="kicker">However you record</div>
-            <h2 className="hd m">However you record, it lands in <em>one place.</em></h2>
-            <p className="deck">Record in My Studio, on Zoom or in the tool you already use. Every recording comes into your Library, ready for clips and a clean episode.</p>
+            {/* Andrew, 29 Nov: simpler. Keep your host and your streaming tools; we pull the recordings in, then the clips. */}
+            <div className="kicker">However you work</div>
+            <h2 className="hd m">Keep the tools you use. We'll do the <em>rest.</em></h2>
+            <p className="deck">You don't have to switch anything to start. Keep your podcast host and your streaming setup, and send your recordings our way for clips, a clean episode and posts.</p>
             {/* The desk photo, moved here from the old page 3 letter (Andrew, 29 Nov: "use it on another page"). */}
             <figure className="inset"><img src={IMG("desk.jpg")} alt="" /><figcaption>Illustrative photograph</figcaption></figure>
             <div className="ruled c2" style={{ marginTop: "auto" }}>
-              <div><h4>Zoom, straight in</h4><p>Connect Zoom once. Every cloud recording comes in on its own.</p></div>
-              <div><h4>StreamYard or OBS</h4><p>Add MilitaryVoices as a Custom RTMP destination, and the show records into your Library too. 10 hours a month.</p></div>
-              <div><h4>Send us a recording</h4><p>Recorded somewhere else? Paste the share link on your Podcast page, and our team brings it in.</p></div>
-              <div><h4>Your Library</h4><p>Every show from My Studio is saved as an MP4 the moment you stop.</p></div>
+              <div><h4>Your host, or ours</h4><p>Stay with Buzzsprout, Podbean or Spotify for Creators, and we read your feed. Or let us host your show, free.</p></div>
+              <div><h4>StreamYard, OBS or Restream</h4><p>Keep streaming the way you do. Add us as a custom RTMP destination, and every show records to us too.</p></div>
+              <div><h4>Zoom, straight in</h4><p>Connect Zoom once, and every cloud recording comes in on its own.</p></div>
+              <div><h4>Then the clips</h4><p>Whatever lands with us can become captioned clips and a clean episode. Turn the page.</p></div>
             </div>
-            <Folio n={17} name="However you record" side="r" />
+            <Folio n={17} name="However you work" side="r" />
           </section>
         </Frame>
 
@@ -881,18 +897,16 @@ export default function CreatorEdition() {
             <p className="cap" style={{ marginTop: 14 }}>One sample episode, cut three ways. Illustrative photograph.</p>
             <Folio n={18} name="Pōstify" side="l" />
           </section>
-          <section className="pg pad dark">
+          {/* Andrew, 29 Nov: no pricing here, and a light page so it reads. */}
+          <section className="pg pad white">
             <Browser url="militaryvoices.ai/postify" src={IMG("ui-postify.jpg")} className="bleed-r" />
             <p className="cap" style={{ marginTop: 14 }}>Pōstify pictured with a sample episode.</p>
-            <div className="ruled c2" style={{ marginTop: 34 }}>
-              <div><h4>Captioned clips</h4><p>4 an episode on Scale, 6 on Pro. Animated word-by-word captions, or Classic for fewer credits.</p></div>
+            <p className="bigline">Record once. Pōstify does the cutting, the captions and <span className="nw">the <em>clean-up.</em></span></p>
+            <div className="ruled c2" style={{ marginTop: "auto" }}>
+              <div><h4>Captioned clips</h4><p>The strongest moments, with word-by-word captions, in vertical, square and wide.</p></div>
               <div><h4>A clean episode</h4><p>The ums, false starts and dead air taken out, as MP3 and MP4. Your original is never changed.</p></div>
-              <div><h4>Music and titles included</h4><p>Add a track from our library to every clip, and change a title, at no extra cost.</p></div>
-              <div><h4>It keeps going</h4><p>Run out of credits and Pōstify carries on, at 60¢ a credit on Scale and 50¢ on Pro, never past the limit you set.</p></div>
-            </div>
-            <div className="credits">
-              <div><b>Scale</b><strong>30 credits</strong><p>a month. About 3 episodes with animated captions, or 6 with Classic.</p></div>
-              <div><b>Pro</b><strong>90 credits</strong><p>a month. About 7 episodes with animated captions, or 12 with Classic.</p></div>
+              <div><h4>Music and titles</h4><p>Add a track from our library to every clip, and change any title.</p></div>
+              <div><h4>Straight to your socials</h4><p>Send the clips to the Social desk to post now or schedule for later.</p></div>
             </div>
             <Folio n={19} name="Pōstify" side="r" />
           </section>
@@ -915,7 +929,7 @@ export default function CreatorEdition() {
             <div className="ruled c3" style={{ marginTop: "auto" }}>
               <div><h4>Plan the week</h4><p>Schedule clips on the calendar, and they go out on their own.</p></div>
               <div><h4>See what worked</h4><p>Analytics shows how every post did, network by network.</p></div>
-              <div><h4>On Scale and Pro</h4><p>Posting to all 7 networks comes with Scale and Pro.</p></div>
+              <div><h4>Connect once</h4><p>Link each account one time, and every clip can go out from here.</p></div>
             </div>
             <Folio n={21} name="Social desk" side="r" />
           </section>
@@ -966,13 +980,15 @@ export default function CreatorEdition() {
             <Folio n={26} name="Discovery" side="l" />
           </section>
           <section className="pg pad">
-            <div className="stat"><span className="n">800M+</span><span className="l">creator profiles to search across Instagram, YouTube, TikTok, X and Twitch</span></div>
-            <Browser url="militaryvoices.ai/discover" src={IMG("ui-discovery.jpg")} className="bleed-r" style={{ marginTop: 34 }} />
+            <div className="kicker">For creators</div>
+            <h2 className="hd s">Ask like you'd ask a <em>friend.</em></h2>
+            <p className="deck">"Army veterans in outdoors and hunting" comes back as a ranked list, with the real numbers behind each name.</p>
+            <Browser url="militaryvoices.ai/discover" src={IMG("ui-discovery.jpg")} className="bleed-r" style={{ marginTop: 30 }} />
             <p className="cap" style={{ marginTop: 12 }}>Sample profiles and figures, for illustration.</p>
             <div className="ruled c2" style={{ marginTop: "auto" }}>
-              <div><h4>Ask like you'd ask a friend</h4><p>"Army veterans in outdoors and hunting" comes back as a ranked list.</p></div>
-              <div><h4>Try it free</h4><p>A free account includes 3 searches and 3 full profiles. Scale and Pro add more each month.</p></div>
-              <div><h4>Book a guest, Be a guest</h4><p>On Pro, find people who've been guests on other podcasts, or shows that take guests in your field.</p></div>
+              <div><h4>Book a guest</h4><p>Find people who've been guests on other podcasts in your field.</p></div>
+              <div><h4>Be a guest</h4><p>Find the shows that take guests like you.</p></div>
+              <div><h4>Try it free</h4><p>Every free account includes 3 searches and 3 full profiles.</p></div>
               <div><h4>Verified creators</h4><p>Creators who've been on a MilitaryVoices event lineup, with their real numbers.</p></div>
             </div>
             <Folio n={27} name="Discovery" side="r" />
@@ -984,7 +1000,7 @@ export default function CreatorEdition() {
           <section className="pg pad dark2" id="p28">
             <div className="kicker">For brands</div>
             <h2 className="hd l">Real data on every <em>creator.</em></h2>
-            <p className="deck">For brands, agencies and anyone who wants to work with creators: see who is really listening before you spend a dollar.</p>
+            <p className="deck">Brands spend on creators every day without knowing who is really listening. Discovery draws on more than 800 million creator profiles across Instagram, YouTube, TikTok, X and Twitch, and shows the numbers behind each one before you spend a dollar.</p>
             <div className="bstats">
               <div><strong>800M+</strong><span>creator profiles</span></div>
               <div><strong>5</strong><span>platforms</span></div>
@@ -1017,7 +1033,7 @@ export default function CreatorEdition() {
             </div>
             <p className="cap" style={{ marginTop: 12 }}>An illustration with sample entries.</p>
             <div className="ruled c2" style={{ marginTop: "auto" }}>
-              <div><h4>Contact emails</h4><p>10 a month on Scale, 50 on Pro.</p></div>
+              <div><h4>Audience quality</h4><p>See how much of a following is real before you pay for it.</p></div>
               <div><h4>Brand collaborations</h4><p>See who has paid a creator, and who they mention.</p></div>
               <div><h4>Lookalikes</h4><p>Find more creators with an audience like this one.</p></div>
               <div><h4>Try it free</h4><p>3 searches and 3 full profiles, at militaryvoices.ai/discover.</p></div>
@@ -1034,9 +1050,18 @@ export default function CreatorEdition() {
             <h2 className="hd xl" style={{ maxWidth: 560 }}>The Podcast <em>Marathon.</em></h2>
             <p className="deck">On Monday, October 5, 2026, military and veteran podcasts went out live, back to back, from 7 am to 11 pm Eastern. 26.2 miles of stories.</p>
             <div className="mstats">
-              <div><strong>32</strong><span>slots, every one claimed</span></div>
-              <div><strong>16</strong><span>hours on air</span></div>
+              <div><strong>32</strong><span>live segments, 30 minutes each</span></div>
+              <div><strong>16</strong><span>hours nonstop</span></div>
               <div><strong>1</strong><span>SI co-host, Alex</span></div>
+            </div>
+            {/* Andrew, 29 Nov: say plainly what we did, and why it matters. */}
+            <ul className="mlist">
+              <li>Each show handed straight to the next, live on air, from 7 am to 11 pm Eastern.</li>
+              <li>Alex, our SI co-host, introduced every show and kept the hand-offs moving.</li>
+            </ul>
+            <div className="why">
+              <h4>Why it matters</h4>
+              <p>It shows that live distribution like this can run on very little overhead, so more stories get told without a high cost to the host or the podcaster.</p>
             </div>
             <div className="signoff">
               <q>Thank you to every podcaster who took the stage today… But most of all, thank you, the viewer, for taking the time to listen to a military voice.</q>
@@ -1044,7 +1069,7 @@ export default function CreatorEdition() {
             </div>
             <Folio n={30} name="The Podcast Marathon" side="l" />
           </section>
-          <section className="pg pad dark">
+          <section className="pg pad">
             <div className="kicker">The voices of the day</div>
             <h2 className="hd m">Faces of the <em>Marathon.</em></h2>
             <div className="faces">
@@ -1071,12 +1096,13 @@ export default function CreatorEdition() {
             </div>
             <Folio n={32} name="Award" side="l" />
           </section>
-          <section className="pg pad dark2">
+          <section className="pg pad award-r">
             <img className="plaque" src="/email/award-plaque-cutout.png" alt="The 2026 Excellence in Storytelling plaque" />
-            <p className="citation">Rachel Oswalt, Navy veteran and host of Your Story Doesn't End Here, returned after a long hiatus to speak with unscripted honesty about intention, dopamine-chasing, identity, and why healing could not happen in the environment that hurt her. Rather than announcing a comeback, she shared the lessons behind her silence. Her willingness to reflect openly, and to connect her personal reckoning to a broader conversation about belonging in the veteran community, made this segment stand out.</p>
-            <div className="qr win">
+            <p className="citation">Rachel Oswalt, Navy veteran and host of Your Story Doesn't End Here, returned after a long hiatus to speak with unscripted honesty about intention, dopamine-chasing, identity, and why healing could not happen in the environment that hurt her.</p>
+            <p className="citation">Rather than announcing a comeback, she shared the lessons behind her silence. Her willingness to reflect openly, and to connect her personal reckoning to a broader conversation about belonging in the veteran community, made this segment stand out.</p>
+            <div className="qr">
               <div className="code" dangerouslySetInnerHTML={{ __html: qrAward }} />
-              <div><h4>Hear her segment</h4><p>Scan, or go to <b>militaryvoices.ai/s/36</b></p></div>
+              <div><h4>Hear <span className="nw">her segment</span></h4><p>Scan, or go to <b>militaryvoices.ai/s/36</b></p></div>
             </div>
             <Folio n={33} name="Award" side="r" />
           </section>
@@ -1092,19 +1118,19 @@ export default function CreatorEdition() {
             <img className="kp-cover" src="/home/voices-cover.jpg" alt="The cover of VOICES of the Military" />
             <Folio n={34} name="The keepsake" side="l" />
           </section>
-          <section className="pg" id="p35" style={{ display: "flex", flexDirection: "column" }}>
-            <div className="half-ph"><img src={IMG("event.jpg")} alt="" style={{ objectPosition: "50% 50%" }} /></div>
+          {/* Andrew, 29 Nov: Events has to jump out. A dark page against the keepsake, one big promise, four plain facts. */}
+          <section className="pg dark ev-page" id="p35" style={{ display: "flex", flexDirection: "column" }}>
+            <div className="half-ph"><img src={IMG("event.jpg")} alt="" style={{ objectPosition: "50% 50%" }} /><span className="ev-cap">Illustrative photograph</span></div>
             <div className="half-pad" style={{ display: "flex", flexDirection: "column", flex: 1 }}>
-              <div className="kicker">Events</div>
-              <h2 className="hd s">Host your own <em>event.</em></h2>
-              <p className="deck">Make an event from your dashboard, free. It's live the moment you create it.</p>
-              <div className="ruled c2" style={{ marginTop: 28 }}>
+              <div className="kicker">Events · Free on every account</div>
+              <h2 className="hd m">Your event, live the day you make <em>it.</em></h2>
+              <p className="deck">Make an event from your dashboard and share it the same day. Host it yourself or bring a lineup, online or in a room full of people.</p>
+              <div className="ruled c2" style={{ marginTop: "auto" }}>
                 <div><h4>Just you, or a lineup</h4><p>Host it yourself, or bring a lineup of guests.</p></div>
                 <div><h4>Online or in person</h4><p>A live show from anywhere, or a room full of people.</p></div>
-                <div><h4>Live when you create it</h4><p>No waiting for a review. Share it the same day.</p></div>
+                <div><h4>No waiting for review</h4><p>It's live the moment you create it.</p></div>
                 <div><h4>Links you can track</h4><p>Every link you share counts its clicks.</p></div>
               </div>
-              <p className="cap" style={{ marginTop: "auto" }}>Illustrative photograph.</p>
             </div>
             <Folio n={35} name="Events" side="r" />
           </section>
@@ -1121,7 +1147,7 @@ export default function CreatorEdition() {
           <section className="pg pad dark">
             <div className="kicker">MilitaryVoices Radio</div>
             <h2 className="hd xl">Get on the <em>air.</em></h2>
-            <p className="deck">MilitaryVoices Radio is our live station. When it's on air, it runs weekdays from 7 am to 10 pm Eastern, and every slot is a show of your own, produced by Alex.</p>
+            <p className="deck">MilitaryVoices Radio is our live station for military and veteran voices. It runs weekdays from 7 am to 10 pm Eastern, and every slot is a show of your own, produced by Alex.</p>
             <div className="slots">
               <div><strong>30<small>minutes</small></strong><p>24 of them live, with an intro and a thank-you.</p></div>
               <div><strong>60<small>minutes</small></strong><p>54 of them live, for a longer conversation.</p></div>
@@ -1132,147 +1158,41 @@ export default function CreatorEdition() {
               <div><h4>Alex checks everyone in</h4><p>Camera and mic, before anyone goes on.</p></div>
               <div><h4>You're on the air</h4><p>Listeners tune in at militaryvoices.ai/radio.</p></div>
             </div>
-            <div className="onair" style={{ marginTop: "auto" }}><i />Free during the beta</div>
+            {/* Andrew, 29 Nov: say much more about the station itself. */}
+            <div className="ruled c3" style={{ marginTop: 30 }}>
+              <div><h4>On air since November 16</h4><p>The station opened on November 16, 2026, with a launch week of live shows.</p></div>
+              <div><h4>Live or recorded</h4><p>Go on live, or send a recorded episode to play in your slot, with Alex's intro and outro.</p></div>
+              <div><h4>Never dead air</h4><p>When no one is booked, replays from the Podcast Marathon fill the time.</p></div>
+            </div>
+            <div className="onair" style={{ marginTop: "auto" }}><i />Free during the beta · Share it: militaryvoices.ai/radio</div>
             <Folio n={37} name="Radio" side="r" />
           </section>
         </Frame>
 
-        {/* 38–39 · Travel */}
-        <Frame w={1632} label="Pages 38 and 39: Travel">
-          <section className="pg full trav" id="p38">
-            <img className="photo" src={IMG("travel.jpg")} alt="" style={{ objectPosition: "50% 45%" }} />
-            <div className="grad" />
-            <div className="big">
-              <div className="kicker">Travel</div>
-              <h2>Perks for the <em>road.</em></h2>
-            </div>
-            <p className="pcap"><span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>38</b> &nbsp; Travel</span><span>VOICES · The Creator Edition</span></div>
-          </section>
-          <section className="pg pad">
-            <div className="kicker">Travel</div>
-            <h2 className="hd m">Find the best fares and hotels, with <em>SI.</em></h2>
-            <p className="deck">Tell Travel where you're going. SI search finds flights and hotels for your trip, and shows the military and veteran perks that come with them. On every account, free.</p>
-            <div className="nums">
-              <div><strong>14</strong><span>airlines</span></div>
-              <div><strong>21</strong><span>hotel brands</span></div>
-              <div><strong>10</strong><span>lodging programs</span></div>
-            </div>
-            <div className="tsearch">
-              <div className="tabs"><span className="on">Flights</span><span>Hotels</span></div>
-              <div className="fields"><span><small>From</small>Your airport</span><span><small>To</small>Where you're going</span><span><small>When</small>Your dates</span></div>
-              <div className="go">Find flights</div>
-            </div>
-            <p className="cap" style={{ marginTop: 10 }}>An illustration of the search on your Travel page.</p>
-            <div className="feat" style={{ marginTop: 14 }}>
-              <div><h4>Flights</h4><p>Military fares where an airline has them, and bag allowances for personal trips and for travel on orders.</p></div>
-              <div><h4>Hotels</h4><p>Search hotels and see the military rate or discount each brand offers.</p></div>
-              <div><h4>Who qualifies, and how to book</h4><p>Each perk says who it's for, how you prove it and where to book.</p></div>
-            </div>
-            <p className="cap" style={{ marginTop: 12 }}>Check each perk's terms with the airline or hotel.</p>
-            <Folio n={39} name="Travel" side="r" />
-          </section>
-        </Frame>
-
-        {/* 40–41 · Ad and Start */}
-        <Frame w={1632} label="Pages 40 and 41: an advertisement, and start in three steps">
+        {/* 38–39 · Ad and Start */}
+        <Frame w={1632} label="Pages 38 and 39: an advertisement, and start in three steps">
           <Ad src="ad-yvb-itf.jpg" alt="YourVABenefits: protect your start date with an Intent to File" />
-          <section className="pg pad" id="p41">
+          <section className="pg pad" id="p39">
             <div className="kicker">Start today</div>
             <h2 className="hd m">Three steps to your first <em>show.</em></h2>
             <div className="big-steps">
               <div><h4>Make your free account</h4><p>Go to militaryvoices.ai and press Start free. We email you a code to sign in, so there's no password to remember.</p></div>
               <div><h4>Set up your SmartLink</h4><p>Add your photo, your show and your links. Your link is live at militaryvoices.ai/yourname.</p></div>
-              <div><h4>Open My Studio and invite your guest</h4><p>Press Invite guests, send the link, and press record.</p></div>
+              <div><h4>Open My Studio and invite your guest</h4><p>My Studio is your online studio, built in. Press Invite guests, send the link, and press record.</p></div>
             </div>
             <div className="qr">
               {qrSvg}
               <div><h4>Scan to start free</h4><p>Or go to <b>militaryvoices.ai</b> and press Start free.</p></div>
             </div>
-            <Folio n={41} name="Start today" side="r" />
+            <Folio n={39} name="Start today" side="r" />
           </section>
         </Frame>
 
-        {/* 42–43 · Plans */}
-        <Frame w={1632} label="Pages 42 and 43: plans">
-          <section className="pg pad" id="p42">
-            <div className="kicker">Plans</div>
-            <h2 className="hd l">Pick your <em>plan.</em></h2>
-            <p className="deck">Start on Growth, free. Add more when your show needs it.</p>
-            <div className="plan growth" style={{ marginTop: 30 }}>
-              <div className="nm">Growth</div>
-              <div className="pr">Free<small>for as long as you like</small></div>
-              <ul style={{ marginTop: 14 }}>
-                <li>My Studio, 2 hours a month</li>
-                <li>SmartLink and your show's website</li>
-                <li>Podcast hosting and the directory</li>
-                <li>Publish to the podcast apps</li>
-                <li>Ask my show, for your listeners</li>
-                <li>Invite a guest</li>
-                <li>Zoom recordings, straight in</li>
-                <li>Events with Alex, our SI co-host</li>
-                <li>Discovery: 3 searches and 3 full profiles</li>
-                <li>Travel perks</li>
-              </ul>
-            </div>
-            <div className="studio-list">
-              <h4>The whole Studio, on every plan</h4>
-              <p>Go live on YouTube, Facebook and more. Up to 9 scenes, 6 logos and 10 banners. Intro and outro videos. Slides up to 60 pages. Guests from a link, and backstage. Screen share with sound. 2 extra cameras. A teleprompter with up to 50 scripts. Setups you can reuse. Mark a clip. Every show saved to your Library.</p>
-            </div>
-            <Folio n={42} name="Plans" side="l" />
-          </section>
-          <section className="pg pad" style={{ paddingTop: 56 }}>
-            <div className="plan-grid">
-              <div className="plan">
-                <div className="nm">Scale</div>
-                <div className="pr">$19.95<small>a month, or $199 a year</small></div>
-                <div className="plus">Everything in Growth, plus</div>
-                <ul>
-                  <li>My Studio, 4 hours a month</li>
-                  <li>Post to all your socials<small>YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads</small></li>
-                  <li>30 Pōstify credits a month<small>About 3 episodes animated, or 6 Classic</small></li>
-                  <li>4 captioned clips an episode</li>
-                  <li>A clean episode, MP3 and MP4</li>
-                  <li>Music and title edits</li>
-                  <li>Discovery each month<small>10 searches, 5 full profiles, 10 contact emails</small></li>
-                  <li>Extra credits 60¢ each</li>
-                </ul>
-              </div>
-              <div className="plan pro">
-                <div className="nm">Pro</div>
-                <div className="pr">$49<small>a month, paid every 3 months: $147</small></div>
-                <div className="plus">Everything in Scale, plus</div>
-                <ul>
-                  <li>My Studio, 10 hours a month</li>
-                  <li>90 Pōstify credits a month<small>About 7 episodes animated, or 12 Classic</small></li>
-                  <li>6 clips an episode</li>
-                  <li>Book a guest and Be a guest</li>
-                  <li>Discovery Pro included<small>100 searches, 25 full profiles, 50 contact emails a month</small></li>
-                  <li>Verified creators included</li>
-                  <li>Extra credits 50¢ each</li>
-                </ul>
-              </div>
-            </div>
-            <div className="tag" style={{ marginTop: 22 }}>Add-ons</div>
-            <div className="addons" style={{ marginTop: 10 }}>
-              <div><b>Discovery Pro</b><strong>$50 a month</strong><p>100 searches, 25 full profiles and 50 contact emails a month.</p></div>
-              <div><b>Verified creators</b><strong>$10 a month</strong><p>Creators who've been on a MilitaryVoices event lineup, with their real numbers.</p></div>
-              <div><b>Production</b><strong>$195 a month</strong><p>With Pro, paid every 3 months: $585. We produce up to 2 episodes a week. Nothing posts until you've seen it.</p></div>
-            </div>
-            <div className="orgs">
-              <h4>Organizations: let's talk.</h4>
-              <p>We can produce and stream your event with an on-site crew, license the platform to your organization and bring creators to your audience. <b>Contact us at militaryvoices.ai/pricing.</b></p>
-            </div>
-            <p className="fine">Prices in US dollars, as of 28 November 2026. Today's prices are at militaryvoices.ai/pricing.</p>
-            <Folio n={43} name="Plans" side="r" />
-          </section>
-        </Frame>
-
-        {/* 44–45 · Military Voices LIVE (Andrew, 29 Nov: a sales article for organizations). Every line is from the LIVE plan session's fact pack:
+        {/* 40–41 · Military Voices LIVE (Andrew, 29 Nov: a sales article for organizations). Every line is from the LIVE plan session's fact pack:
             the service is described as how we produce an event, what isn't built yet is marked Coming, no organization is named as a client,
             there are no audience numbers and no price. */}
-        <Frame w={1632} label="Pages 44 and 45: Military Voices LIVE, for organizations">
-          <section className="pg dark live-l" id="p44">
+        <Frame w={1632} label="Pages 40 and 41: Military Voices LIVE, for organizations">
+          <section className="pg dark live-l" id="p40">
             <figure className="lv-ph"><img src={IMG("live-stage.jpg")} alt="" /><figcaption>Illustrative photograph</figcaption></figure>
             <div className="lv-pad">
               <div className="kicker"><span>For organizations · <span className="nw">Exhibitor and creator stages</span></span></div>
@@ -1286,7 +1206,7 @@ export default function CreatorEdition() {
                 </div>
               </div>
             </div>
-            <Folio n={44} name="Military Voices LIVE" side="l" />
+            <Folio n={40} name="Military Voices LIVE" side="l" />
           </section>
           <section className="pg pad live-r">
             <div className="kicker">How it works</div>
@@ -1326,11 +1246,48 @@ export default function CreatorEdition() {
               <div className="code" dangerouslySetInnerHTML={{ __html: qrPricing }} />
               <div><h4>Let's talk.</h4><p>Go to <b>militaryvoices.ai/pricing</b> and press Contact us, or write to <b>hello@militaryvoices.ai</b>.</p></div>
             </div>
-            <Folio n={45} name="Military Voices LIVE" side="r" />
+            <Folio n={41} name="Military Voices LIVE" side="r" />
           </section>
         </Frame>
 
-        {/* 46 · Back cover */}
+        {/* 42–43 · Travel (Andrew, 29 Nov: Travel goes at the end) */}
+        <Frame w={1632} label="Pages 42 and 43: Travel">
+          <section className="pg full trav" id="p42">
+            <img className="photo" src={IMG("travel.jpg")} alt="" style={{ objectPosition: "50% 45%" }} />
+            <div className="grad" />
+            <div className="big">
+              <div className="kicker">Travel</div>
+              <h2>Perks for the <em>road.</em></h2>
+            </div>
+            <p className="pcap"><span>Illustrative photograph.</span></p>
+            <div className="folio light"><span><b>42</b> &nbsp; Travel</span><span>VOICES · The Creator Edition</span></div>
+          </section>
+          <section className="pg pad">
+            <div className="kicker">Travel</div>
+            <h2 className="hd m">Find the best fares and hotels, with <em>SI.</em></h2>
+            <p className="deck">Tell Travel where you're going. SI search finds flights and hotels for your trip, and shows the military and veteran perks that come with them. On every account, free.</p>
+            <div className="nums">
+              <div><strong>14</strong><span>airlines</span></div>
+              <div><strong>21</strong><span>hotel brands</span></div>
+              <div><strong>10</strong><span>lodging programs</span></div>
+            </div>
+            <div className="tsearch">
+              <div className="tabs"><span className="on">Flights</span><span>Hotels</span></div>
+              <div className="fields"><span><small>From</small>Your airport</span><span><small>To</small>Where you're going</span><span><small>When</small>Your dates</span></div>
+              <div className="go">Find flights</div>
+            </div>
+            <p className="cap" style={{ marginTop: 10 }}>An illustration of the search on your Travel page.</p>
+            <div className="feat" style={{ marginTop: 14 }}>
+              <div><h4>Flights</h4><p>Military fares where an airline has them, and bag allowances for personal trips and for travel on orders.</p></div>
+              <div><h4>Hotels</h4><p>Search hotels and see the military rate or discount each brand offers.</p></div>
+              <div><h4>Who qualifies, and how to book</h4><p>Each perk says who it's for, how you prove it and where to book.</p></div>
+            </div>
+            <p className="cap" style={{ marginTop: 12 }}>Check each perk's terms with the airline or hotel.</p>
+            <Folio n={43} name="Travel" side="r" />
+          </section>
+        </Frame>
+
+        {/* 44 · Back cover */}
         <Frame w={816} keep label="Back cover">
           <section className="pg back cover">
             <img className="photo" src={IMG("back.jpg")} alt="" style={{ objectPosition: "45% 40%" }} />
