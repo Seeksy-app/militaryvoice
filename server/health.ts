@@ -127,7 +127,11 @@ const DEFS: Def[] = [
       if (!t) return { state: "down", detail: "Hasn't checked in yet" };
       // It asks for work every few seconds; three quiet minutes means it's stopped,
       // unless every slot is full: then it doesn't ask, and the jobs' own progress is the sign of life.
-      if (Date.now() - t < 3 * 60_000) return { state: "ok", detail: `Asking for work (${ago(Date.now() - t)})` };
+      // When the VPS worker last started (its "started" note), so a redeploy can be seen rolling without the box.
+      const notes = JSON.parse((await storage.getSetting("worker_notes").catch(() => "")) || "[]") as string[];
+      const startedAt = Date.parse(notes.find((n) => / vps: started /.test(n))?.split(" ")[0] ?? "");
+      const started = startedAt ? ` · started ${ago(Date.now() - startedAt)}` : "";
+      if (Date.now() - t < 3 * 60_000) return { state: "ok", detail: `Asking for work (${ago(Date.now() - t)})${started}` };
       const running = ((await db.execute(sql`select clip_progress from recordings where clip_status = 'running'`)) as unknown as { rows?: { clip_progress: string }[] } & { clip_progress: string }[]);
       const list = (running.rows ?? running) as { clip_progress: string }[];
       const last = Math.max(0, ...list.map((r) => { try { return Date.parse(JSON.parse(r.clip_progress || "{}").at) || 0; } catch { return 0; } }));

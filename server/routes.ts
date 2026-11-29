@@ -6336,6 +6336,15 @@ export function registerRoutes(app: Express): void {
   }
 
   async function takeRunRow(studio: StudioRow, row: RunItemRow, opts: { keepPeople?: boolean; hostsAddThemselves?: boolean } = {}) {
+    // Run of show v2: the first take of a part stamps when it went on air ("on air 9:37"). Only live-part rows, so the
+    // Marathon and Radio never load ros2; loaded lazily because ros2 sits in the programme import cycle. Never blocks a take.
+    if (/^live-part-\d+$/.test(row.sourceKey)) {
+      try {
+        await (await import("./live/ros2.js")).partTaken(row.sourceKey);
+      } catch (err) {
+        console.error("partTaken failed:", err);
+      }
+    }
     const signup = row.signupId ? await storage.getSignupById(row.signupId) : undefined;
     const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
     const nameMatch = (a: string, b: string) => {
