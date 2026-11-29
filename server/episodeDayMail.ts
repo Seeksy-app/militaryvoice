@@ -6,9 +6,10 @@ import { hostedEpisodes, hostedFeedHits, hostedShows, hostPosts, type PostResult
  * The episode-day email (27 Nov 2026, first for Frank's Bounce Back): the morning an episode goes out, its links and its
  * clips, from MilitaryVoices.ai <hello@> as the team (outbox sender "riccoh" = default from, Riccoh blind-copied).
  * Queued in the outbox with kind "episode-day:<episodeId>" and filled in at send time, so every link is a real one.
- * If any link isn't live yet (the episode, Apple or Spotify not showing it, no YouTube video, no clips), it is held,
+ * If any link isn't live yet (the episode, Apple or Spotify not showing it, no clips), it is held,
  * never sent with a gap: the outbox tries again every 5 minutes until 11:45 am ET, then marks it "held" with the
- * reason and Slacks the team (#mv-inbox).
+ * reason and Slacks the team (#mv-inbox). YouTube is the one optional link (Andrew, 29 Nov): with no video for the
+ * episode, the YouTube line is left out and the email still goes.
  */
 export const EPISODE_DAY_KIND = "episode-day:";
 const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
@@ -71,7 +72,6 @@ export async function episodeDayMail(episodeId: number, nowIso = new Date().toIS
   if (apple.why) missing.push(apple.why);
   if (spotify.why) missing.push(spotify.why);
   const youtube = await youtubeLink(e);
-  if (!youtube) missing.push("no YouTube video for the episode yet");
   const clips = e.recordingId ? (await storage.listClips(e.recordingId)).filter((c) => /^https:\/\//.test(c.verticalUrl || c.url)) : [];
   if (!clips.length) missing.push("no clips ready for the episode yet");
   if (missing.length) return { ok: false, why: missing.join("; ") };
@@ -91,7 +91,7 @@ export async function episodeDayMail(episodeId: number, nowIso = new Date().toIS
     `- Your show page: ${mv}`,
     `- Apple Podcasts: ${apple.url}`,
     `- Spotify: ${spotify.url}`,
-    `- YouTube: ${youtube}`,
+    ...(youtube ? [`- YouTube: ${youtube}`] : []),
     "",
     "Your clips and creatives",
     ...lines.map((l) => `- ${l.title} (${l.len}): ${l.url}`),
@@ -106,7 +106,7 @@ export async function episodeDayMail(episodeId: number, nowIso = new Date().toIS
   const link = (u: string) => `<a href="${esc(u)}">${esc(u)}</a>`;
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#111">`
     + `<p>Hi ${esc(first)},</p><p>${esc(`${num}"${e.title}", is live this morning. Here is everything you need to share it.`)}</p>`
-    + `<p>Listen and share<br>- Your show page: ${link(mv)}<br>- Apple Podcasts: ${link(apple.url)}<br>- Spotify: ${link(spotify.url)}<br>- YouTube: ${link(youtube)}</p>`
+    + `<p>Listen and share<br>- Your show page: ${link(mv)}<br>- Apple Podcasts: ${link(apple.url)}<br>- Spotify: ${link(spotify.url)}${youtube ? `<br>- YouTube: ${link(youtube)}` : ""}</p>`
     + `<p>Your clips and creatives<br>${lines.map((l) => `- ${esc(l.title)} (${l.len}): ${link(l.url)}`).join("<br>")}</p>`
     + `<p>Each link downloads the file, ready to post. The same clips are on your Social page in your account, where you can schedule them to your channels: ${link("https://www.militaryvoices.ai/host/dashboard/social")}</p>`
     + `<p>Reply to this email if you'd like anything changed.</p><p>The MilitaryVoices.ai team</p></div>`;
