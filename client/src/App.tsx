@@ -78,6 +78,7 @@ import Sponsor from "@/pages/Sponsor";
 import ForBrands from "@/pages/ForBrands";
 import Tour from "@/pages/Tour";
 import Pricing from "@/pages/Pricing";
+import Features from "@/pages/Features";
 import Connect from "@/pages/Connect";
 import BlackFriday from "@/pages/BlackFriday";
 import LiveApp from "@/pages/live/LiveApp";
@@ -216,6 +217,7 @@ function AppRouter() {
       <Route path="/for-brands">{() => <ForBrands />}</Route>
       <Route path="/tour">{() => <Tour />}</Route>
       <Route path="/pricing">{() => <Pricing />}</Route>
+      <Route path="/features">{() => <Features />}</Route>
       {/* Claude and ChatGPT's consent page (connector, 28 Nov); the sign-in service sends people here. */}
       <Route path="/connect">{() => <Connect />}</Route>
       <Route path="/black-friday">{() => <BlackFriday />}</Route>

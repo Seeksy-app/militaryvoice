@@ -37,6 +37,7 @@ export function SiteFooter({ slug, note }: { slug?: string; /** A small line abo
     {
       title: "Platform",
       links: [
+        { href: "/features", label: "Features" },
         { href: "/discover", label: "Discovery" },
         { href: "/directory", label: "Directory" },
         { href: "/events", label: "Events" },

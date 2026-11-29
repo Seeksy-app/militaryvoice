@@ -524,7 +524,7 @@ export const RESERVED_HANDLES = new Set([
   "digital-experience", "digital-bureau", "live-from-anywhere", "radio", "live", "productions", "venues", "orgs", "booth", "dx", "black-friday", "founding", "connect", "mcp", "oauth",
   "about", "admin", "agenda", "api", "assets", "directory", "discover", "e", "event", "events", "faq", "feed", "find", "go", "green-room", "greenroom",
   "headshot", "help", "host", "icons", "login", "logout", "national-military-podcast-day", "og", "platform", "podcast", "podcast-one-pitch", "podcast-one-press-release", "podcasts",
-  "policy", "prepare", "pricing", "for-brands", "brands", "tour", "privacy", "promo", "review", "s", "schedule", "settings", "signup", "sponsor", "sponsors", "studio", "studio-platform",
+  "policy", "prepare", "pricing", "features", "for-brands", "brands", "tour", "privacy", "promo", "review", "s", "schedule", "settings", "signup", "sponsor", "sponsors", "studio", "studio-platform",
   "terms", "text-alerts", "sms", "keepsake", "creator-edition", "2027", "rethink", "magazine", "marathon", "survey", "vfw", "watch", "watchfloor", "militaryvoices", "support", "contact", "blog", "app", "www", "static", "robots.txt", "sitemap.xml", "manifest.json",
 ]);
 
