@@ -92,7 +92,7 @@ export function StudioHome() {
       </header>
 
       <div className="mt-[22px] sm:mt-[30px]">
-        <StudiosBoard live={!!s.live} recording={!!s.recording} v3={!!s.v3} adding={adding} onAdding={setAdding} photo={photoUrl ? resolveUploadUrl(photoUrl) : undefined} />
+        <StudiosBoard live={!!s.live} recording={!!s.recording} v3={!!s.v3} adding={adding} onAdding={setAdding} photo={photoUrl ? resolveUploadUrl(photoUrl) : undefined} invite={s.inviteLink} />
       </div>
       {connections && <Drawer title="Connections" onClose={() => setConnections(false)}><WhereLive s={s} /></Drawer>}
     </div>

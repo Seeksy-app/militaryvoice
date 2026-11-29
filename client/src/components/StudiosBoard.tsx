@@ -1,11 +1,12 @@
 // The Studios page's body (Andrew, 28 Nov: "Yes, build it" to exports/studios-hybrid-mockup, folders later). On top,
 // Up next: the soonest scheduled studio with its time, or Continue with the last edited one. Then Coming up (the other
 // scheduled studios, hidden when there are none), Your studios, a full-width list, and Start a new studio with the
-// templates (New studio in the header scrolls there). A host with no studios gets only the templates. Automatic "Before <date>" copies stay out of the list, under ⋯ → Restore an earlier version.
+// templates (New studio in the header scrolls there). A host with no studios gets only the templates. Automatic "Before <date>" copies stay out of the list, under Restore an earlier version beside Start a new studio. Each studio's actions are icons named on hover.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Circle, Loader2, MoreHorizontal, Plus, Radio, X } from "lucide-react";
+import { Check, ChevronRight, Circle, Copy, History, Link2, Loader2, Pencil, Plus, Radio, Trash2, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { boxesOf, type MiniBox } from "@/components/room/ScenesPanel";
 import { bgCss, type Background, type Scene } from "@/components/room/look";
 import { TEMPLATES, type TemplateId } from "@shared/studioTemplates";
@@ -29,17 +30,17 @@ type Setups = { current: Current | null; setups: Card[]; upcoming?: Card[]; back
 /* ── Words ── */
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/**
+ * A real date and time in the viewer's zone (Andrew, 29 Nov: "Add date/time stamp"; "2 h ago" / "yesterday" read
+ * wrong just after midnight): "Edited today, 12:41 am", "Edited Nov 28, 10:14 pm".
+ */
 function edited(iso: string): string {
-  if (!iso) return "";
   const d = new Date(iso);
-  const mins = Math.floor((Date.now() - d.getTime()) / 60_000);
-  if (mins < 1) return "Edited just now";
-  if (mins < 60) return `Edited ${mins} min ago`;
-  const today = new Date();
-  if (d.toDateString() === today.toDateString()) return `Edited ${Math.floor(mins / 60)} h ago`;
-  const y = new Date(today); y.setDate(today.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return "Edited yesterday";
-  return `Edited ${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}) })}`;
+  if (!iso || Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M$/, (_, x: string) => ` ${x.toLowerCase()}m`);
+  const day = d.toDateString() === now.toDateString() ? "today" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
+  return `Edited ${day}, ${time}`;
 }
 const upcoming = (c: Card) => !!c.scheduledAt && Date.parse(c.scheduledAt) > Date.now();
 const editedOf = (c: Card) => c.editedAt || c.usedAt || c.savedAt;
@@ -115,8 +116,23 @@ function Thumb({ first, bg, radius, own }: { first: Partial<Scene> | null; bg?: 
 
 /** Two lines on phones (and on the big card), one at desk width. Balanced so no word hangs alone. */
 const Title = ({ t, cls, two }: { t: string; cls: string; two?: boolean }) => (
-  <span className={`block font-bold text-foreground [text-wrap:balance] ${two ? "line-clamp-2 leading-snug" : "line-clamp-2 leading-snug sm:line-clamp-1 sm:truncate"} ${cls}`} title={t}>{t}</span>
+  <span className={`block min-w-0 font-bold text-foreground [text-wrap:balance] ${two ? "line-clamp-2 leading-snug" : "line-clamp-2 leading-snug sm:line-clamp-1 sm:truncate"} ${cls}`}>{t}</span>
 );
+
+/** An icon button with its name on hover (Andrew, 29 Nov: "icons for all, with hover-over explainers"). */
+function Act({ label, onClick, danger, disabled, small, testId, children }: { label: string; onClick: () => void; danger?: boolean; disabled?: boolean; small?: boolean; testId?: string; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" onClick={(e) => { e.stopPropagation(); if (!disabled) onClick(); }} onKeyDown={(e) => e.stopPropagation()} aria-label={label} aria-disabled={disabled || undefined}
+          className={`flex ${small ? "h-7 w-7" : "h-9 w-9"} shrink-0 items-center justify-center rounded-lg text-muted-foreground ${disabled ? "cursor-not-allowed opacity-40" : danger ? "hover:bg-[#fef3f2] hover:text-[#b42318] dark:hover:bg-[rgba(217,45,32,0.15)] dark:hover:text-[#fda29b]" : "hover:bg-muted hover:text-foreground"}`} data-testid={testId}>
+          {children}
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="px-2.5 py-1 text-xs font-semibold">{label}</TooltipContent>
+    </Tooltip>
+  );
+}
 
 const When = ({ c, big }: { c: Card; big?: boolean }) => (
   <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-semibold ${c.kind === "recording" ? "text-[#053877] dark:text-[#c7d7f0]" : "text-[#b42318] dark:text-[#fda29b]"} ${big ? "text-sm" : "text-[13px]"}`}>
@@ -141,21 +157,6 @@ function Dialog({ title, line, onClose, children, testId }: { title: string; lin
     </div>
   );
 }
-
-function Menu({ onClose, children }: { onClose: () => void; children: ReactNode }) {
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const away = (e: PointerEvent) => { if (!(box.current?.parentElement ?? box.current)?.contains(e.target as Node)) onClose(); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    const t = window.setTimeout(() => window.addEventListener("pointerdown", away), 0);
-    window.addEventListener("keydown", esc);
-    return () => { clearTimeout(t); window.removeEventListener("pointerdown", away); window.removeEventListener("keydown", esc); };
-  }, [onClose]);
-  return <div ref={box} role="menu" className="absolute right-0 top-10 z-30 w-[220px] rounded-xl border border-border bg-card p-1.5 shadow-[0_12px_24px_rgba(16,24,40,0.16)]">{children}</div>;
-}
-const Item = ({ onClick, danger, children, testId }: { onClick: () => void; danger?: boolean; children: ReactNode; testId?: string }) => (
-  <button type="button" role="menuitem" onClick={onClick} className={`block w-full rounded-lg px-2.5 py-2 text-left text-sm hover:bg-muted ${danger ? "text-[#b42318] dark:text-[#fda29b]" : "text-foreground"}`} data-testid={testId}>{children}</button>
-);
 
 /* ── Templates: the New studio picker, and the page itself before the first studio ── */
 
@@ -214,11 +215,11 @@ export function TemplateGrid({ v3, bg, locked, own }: { v3: boolean; bg?: Backgr
 const Section = ({ children }: { children: ReactNode }) => <h2 className="mb-2.5 text-[13px] font-bold text-muted-foreground">{children}</h2>;
 const box = "overflow-hidden rounded-2xl border border-border bg-card";
 
-export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: { live: boolean; recording: boolean; v3: boolean; adding: boolean; onAdding: (on: boolean) => void; photo?: string }) {
+export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, invite }: { live: boolean; recording: boolean; v3: boolean; adding: boolean; onAdding: (on: boolean) => void; photo?: string; invite?: string }) {
   const q = useQuery<Setups>({ queryKey: [KEY, "list"], queryFn: async () => (await apiRequest("GET", KEY)).json(), retry: false, staleTime: 0 });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [menu, setMenu] = useState("");
+  const [copied, setCopied] = useState("");
   const [renaming, setRenaming] = useState<Card | null>(null);
   const [deleting, setDeleting] = useState<Card | null>(null);
   const [restoring, setRestoring] = useState(false);
@@ -273,23 +274,29 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
   const rest = list.filter((x) => x.id !== top.id && !coming.some((y) => y.id === x.id));
   const meta = (c: Card, phone: boolean) => [edited(editedOf(c)), !phone && c.scenes ? plural(c.scenes, "scene") : ""].filter(Boolean).join(" · ");
 
-  const More = ({ c }: { c: Card }) => {
-    if (!c.id && !backups.length) return null;
+  // Each studio's actions as icons, named on hover (Andrew, 29 Nov: the ⋯ menu was cut off and hid them).
+  const copyInvite = (k: string) => {
+    if (!invite) return;
+    void navigator.clipboard.writeText(invite).then(() => { setCopied(k); window.setTimeout(() => setCopied((x) => (x === k ? "" : x)), 2000); });
+  };
+  const Actions = ({ c }: { c: Card }) => {
     const k = c.id || "top";
     return (
-      <span className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
-        <button type="button" onClick={() => setMenu(menu === k ? "" : k)} aria-label={`More for ${c.name}`} aria-expanded={menu === k} className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted" data-testid="saved-studio-more"><MoreHorizontal className="h-[18px] w-[18px]" /></button>
-        {menu === k && (
-          <Menu onClose={() => setMenu("")}>
-            {c.id && <Item onClick={() => { setMenu(""); setRenaming(c); }} testId="setup-rename">Rename</Item>}
-            {c.id && <Item onClick={() => { setMenu(""); void act(() => apiRequest("POST", `${KEY}/${c.id}/duplicate`)); }} testId="setup-duplicate">Duplicate</Item>}
-            {backups.length > 0 && <Item onClick={() => { setMenu(""); setRestoring(true); }} testId="setup-restore">Restore an earlier version</Item>}
-            {c.id && <Item onClick={() => { setMenu(""); setDeleting(c); }} danger testId="setup-delete">Delete</Item>}
-          </Menu>
-        )}
+      <span className="flex shrink-0 items-center gap-0.5">
+        {c.id && <Act label="Duplicate" onClick={() => void act(() => apiRequest("POST", `${KEY}/${c.id}/duplicate`))} testId="setup-duplicate"><Copy className="h-[17px] w-[17px]" /></Act>}
+        {invite && <Act label={copied === k ? "Guest link copied" : "Invite a guest (copies the link)"} onClick={() => copyInvite(k)} testId="setup-invite">{copied === k ? <Check className="h-[17px] w-[17px] text-[#027a48]" /> : <Link2 className="h-[17px] w-[17px]" />}</Act>}
+        {c.id && <Act label="Delete" danger onClick={() => setDeleting(c)} testId="setup-delete"><Trash2 className="h-[17px] w-[17px]" /></Act>}
       </span>
     );
   };
+  /** The name with its pencil (Andrew, 29 Nov: "Add a pencil to edit studio name"). */
+  // The pencil rides on the name's last word, so it stays beside the name when it wraps.
+  const Name = ({ c, cls }: { c: Card; cls: string; two?: boolean }) => (
+    <span className={`block min-w-0 font-bold leading-snug text-foreground line-clamp-2 [text-wrap:balance] ${cls}`}>
+      {c.name}
+      {c.id && <>{"\u00a0"}<span className="inline-flex align-middle"><Act label="Rename" small onClick={() => setRenaming(c)} testId="setup-rename"><Pencil className="h-[15px] w-[15px]" /></Act></span></>}
+    </span>
+  );
   const rowProps = (c: Card) => ({
     role: "button" as const, tabIndex: off(c) ? -1 : 0, "aria-disabled": off(c) || undefined, title: off(c) ? offWhy : undefined,
     onClick: () => { if (!off(c) && !busy) void open(c); },
@@ -305,17 +312,17 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
       {/* 1. Up next, or Continue */}
       <div {...rowProps(top)} className={`${box} flex cursor-pointer flex-col gap-0 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/40 sm:flex-row sm:items-center sm:gap-5 sm:p-3 ${off(top) ? "cursor-not-allowed opacity-60" : "hover:border-[#c8d0dc] dark:hover:border-white/20"}`} data-testid="studio-up-next">
         <span className="block w-full shrink-0 sm:w-[360px]"><Thumb first={top.first ?? null} bg={top.bg} radius={12} own={own} /></span>
-        <span className="flex min-w-0 flex-1 items-end gap-3 px-1 pb-1 pt-3 sm:flex-col sm:items-start sm:gap-4 sm:p-0 sm:pr-3">
-          <span className="min-w-0 flex-1 sm:flex-none">
+        <span className="flex min-w-0 flex-1 flex-col items-start gap-3 px-1 pb-1 pt-3 sm:gap-4 sm:p-0 sm:pr-3">
+          <span className="w-full min-w-0">
             <span className="flex items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{onAir ? "In your studio" : scheduled ? "Up next" : "Continue"}{status}</span>
-            <Title t={top.name} cls="mt-0.5 text-[17px] sm:text-[21px]" two />
+            <span className="mt-0.5 block"><Name c={top} cls="text-[17px] sm:text-[21px]" two /></span>
             <span className="mt-1.5 block truncate text-[13px] text-muted-foreground">{scheduled && !onAir ? <When c={top} big /> : meta(top, false)}</span>
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             <span className="flex h-10 items-center gap-1 rounded-full px-4 text-[13.5px] font-bold text-white" style={{ background: NAVY }} data-testid="saved-studio-open">
               {busy === top.id && top.id ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Open<ChevronRight className="h-4 w-4" />
             </span>
-            <span className="hidden sm:block"><More c={top} /></span>
+            <span className="ml-1"><Actions c={top} /></span>
           </span>
         </span>
       </div>
@@ -347,13 +354,13 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
               <div key={c.id} {...rowProps(c)} className={`flex cursor-pointer items-center gap-3 border-t border-border px-3 py-3 first:border-t-0 sm:gap-4 sm:px-4 ${off(c) ? "cursor-not-allowed opacity-60" : "hover:bg-muted/50"}`} data-testid="saved-studio">
                 <span className="w-[112px] shrink-0 sm:w-[152px]"><Thumb first={c.first ?? null} bg={c.bg} radius={8} own={own} /></span>
                 <span className="min-w-0 flex-1">
-                  <Title t={c.name} cls="text-[15px]" />
+                  <Name c={c} cls="text-[15px]" />
                   <span className="mt-0.5 block truncate text-[13px] text-muted-foreground"><span className="sm:hidden">{meta(c, true)}</span><span className="hidden sm:inline">{meta(c, false)}</span></span>
-                  <span className="mt-1.5 block sm:hidden"><Pill k={pill(c)} /></span>
+                  <span className="mt-1 flex items-center justify-between gap-2 sm:hidden"><Pill k={pill(c)} /><Actions c={c} /></span>
                 </span>
                 {busy === c.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                 <span className="hidden sm:block"><Pill k={pill(c)} /></span>
-                <More c={c} />
+                <span className="hidden sm:block"><Actions c={c} /></span>
               </div>
             ))}
           </div>
@@ -362,7 +369,14 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo }: {
 
       {/* 4. Start a new one: the templates stay on the page (Andrew, 28 Nov: "blank, interview, solo, panel"). */}
       <section ref={startRef} className="scroll-mt-6" data-testid="studio-start-new">
-        <Section>Start a new studio</Section>
+        <div className="mb-2.5 flex items-center justify-between gap-3">
+          <h2 className="text-[13px] font-bold text-muted-foreground">Start a new studio</h2>
+          {backups.length > 0 && (
+            <button type="button" onClick={() => setRestoring(true)} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-semibold text-[#053877] hover:bg-muted dark:text-[#c7d7f0]" data-testid="setup-restore">
+              <History className="h-4 w-4" aria-hidden />Restore an earlier version
+            </button>
+          )}
+        </div>
         <TemplateGrid v3={v3} bg={bg} locked={locked} own={own} />
       </section>
       {restoring && (
