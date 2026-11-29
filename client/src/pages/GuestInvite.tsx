@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { guestWhere, otherLinkCopy } from "@shared/guestWhere";
 
-type Invite = { questions?: string[]; hostName: string; hostPhoto: string; show: string; guestName: string; whenText: string; zoomLink: string; linkLater?: boolean; where?: string; note: string; answered: boolean };
+export type Invite = { questions?: string[]; hostName: string; hostPhoto: string; show: string; guestName: string; whenText: string; zoomLink: string; linkLater?: boolean; where?: string; note: string; answered: boolean };
 
 /**
  * The guest's side of an interview invitation: a few questions before the interview and the photo they want shown with their name.
@@ -31,16 +31,8 @@ async function shrinkPhoto(file: File): Promise<Blob> {
 
 export default function GuestInvite({ token }: { token: string }) {
   useEffect(() => { document.title = "Your interview · MilitaryVoices.ai"; }, []);
-  const q = useQuery<Invite>({ queryKey: ["/api/public/guest-invite", token], retry: false, queryFn: async () => { const r = await fetch(`/api/public/guest-invite/${token}`); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "That link isn't working."); return r.json(); } });
-  const [f, setF] = useState({ name: "", title: "", bio: "", topics: "", links: "", avoid: "" });
-  const [photo, setPhoto] = useState<File | null>(null);
-  const [extra, setExtra] = useState<Record<string, string>>({});
-  const [consent, setConsent] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const q = useGuestInvite(token);
   const [done, setDone] = useState(false);
-  useEffect(() => { if (q.data?.guestName) setF((x) => (x.name ? x : { ...x, name: q.data!.guestName })); }, [q.data?.guestName]);
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   const shell = "min-h-screen bg-[#f5f7fb] px-4 py-8 text-[#14213a]";
   if (q.isLoading) return <div className={shell}><div className="mx-auto max-w-xl pt-20 text-center"><Loader2 className="mx-auto h-6 w-6 animate-spin" /></div></div>;
@@ -48,25 +40,6 @@ export default function GuestInvite({ token }: { token: string }) {
   const d = q.data;
   // StreamYard, Restream or OBS: their own label, never "Zoom" (Andrew, 25 Nov).
   const other = otherLinkCopy(guestWhere(d.zoomLink, d.where), d.hostName || "Your host");
-
-  const submit = async () => {
-    setError(""); setBusy(true);
-    try {
-      const body = new FormData();
-      for (const [k, v] of Object.entries(f)) body.append(k, v);
-      body.append("consent", consent ? "yes" : "no");
-      for (const [k, v] of Object.entries(extra)) body.append(k, v);
-      if (photo) {
-        const small = await shrinkPhoto(photo);
-        if (small.size > 4_000_000) throw new Error("That photo is too large to send. Try a smaller picture, or a screenshot of it.");
-        body.append("photo", small, small === photo ? photo.name : "photo.jpg");
-      }
-      const r = await fetch(`/api/public/guest-invite/${token}`, { method: "POST", body }).catch(() => { throw new Error("That didn't go through. Check your connection and press Send again."); });
-      const j = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(j.message || "That didn't go through. Try again.");
-      setDone(true);
-    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
-  };
 
   return (
     <div className={shell}>
@@ -102,8 +75,55 @@ export default function GuestInvite({ token }: { token: string }) {
             <p className="mt-1 text-muted-foreground">{d.hostName || "Your host"} has your answers and your photo. See you at the interview.</p>
           </div>
         ) : (
-          <form className="mt-4 space-y-4 rounded-2xl bg-white p-6 text-gray-900 shadow-sm ring-1 ring-black/5 [&_input:not([type=file]):not([type=checkbox])]:border-gray-300 [&_input:not([type=file]):not([type=checkbox])]:bg-white [&_input]:text-gray-900 [&_input::placeholder]:text-gray-400 [&_textarea]:border-gray-300 [&_textarea]:bg-white [&_textarea]:text-gray-900 [&_textarea::placeholder]:text-gray-400 [&_label]:text-gray-900" style={{ colorScheme: "light" }} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-            <p className="text-sm text-muted-foreground">A few quick questions to get ready. It takes about five minutes.</p>
+          <GuestAnswers token={token} invite={d} onDone={() => setDone(true)} className="mt-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-black/5" />
+        )}
+        <p className="mt-6 text-center text-xs text-muted-foreground">MilitaryVoices.ai</p>
+      </div>
+    </div>
+  );
+}
+
+/** The guest's invitation (public, the link is the key). Shared with the booking page's "one last step" (29 Nov). */
+export function useGuestInvite(token: string | null) {
+  return useQuery<Invite>({ queryKey: ["/api/public/guest-invite", token], enabled: !!token, retry: false, queryFn: async () => { const r = await fetch(`/api/public/guest-invite/${token}`); if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || "That link isn't working."); return r.json(); } });
+}
+
+/**
+ * The questions and the photo. Here on /guest-invite/<token>, and inline on the booking page once a guest who came from an
+ * invitation has booked (Andrew, 29 Nov: one call to action in the email, so the questions come straight after booking).
+ */
+export function GuestAnswers({ token, invite: d, onDone, className = "", intro = true }: { token: string; invite: Invite; onDone: () => void; className?: string; intro?: boolean }) {
+  const [f, setF] = useState({ name: "", title: "", bio: "", topics: "", links: "", avoid: "" });
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [extra, setExtra] = useState<Record<string, string>>({});
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { if (d.guestName) setF((x) => (x.name ? x : { ...x, name: d.guestName })); }, [d.guestName]);
+  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+
+  const submit = async () => {
+    setError(""); setBusy(true);
+    try {
+      const body = new FormData();
+      for (const [k, v] of Object.entries(f)) body.append(k, v);
+      body.append("consent", consent ? "yes" : "no");
+      for (const [k, v] of Object.entries(extra)) body.append(k, v);
+      if (photo) {
+        const small = await shrinkPhoto(photo);
+        if (small.size > 4_000_000) throw new Error("That photo is too large to send. Try a smaller picture, or a screenshot of it.");
+        body.append("photo", small, small === photo ? photo.name : "photo.jpg");
+      }
+      const r = await fetch(`/api/public/guest-invite/${token}`, { method: "POST", body }).catch(() => { throw new Error("That didn't go through. Check your connection and press Send again."); });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.message || "That didn't go through. Try again.");
+      onDone();
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+
+  return (
+          <form className={`space-y-4 text-gray-900 ${className} [&_input:not([type=file]):not([type=checkbox])]:border-gray-300 [&_input:not([type=file]):not([type=checkbox])]:bg-white [&_input]:text-gray-900 [&_input::placeholder]:text-gray-400 [&_textarea]:border-gray-300 [&_textarea]:bg-white [&_textarea]:text-gray-900 [&_textarea::placeholder]:text-gray-400 [&_label]:text-gray-900`} style={{ colorScheme: "light" }} data-testid="guest-answers" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+            {intro && <p className="text-sm text-muted-foreground">A few quick questions to get ready. It takes about five minutes.</p>}
             <div className="space-y-1.5"><Label htmlFor="gi-name">Your name, as it should read</Label><Input id="gi-name" value={f.name} onChange={set("name")} maxLength={80} required /></div>
             <div className="space-y-1.5"><Label htmlFor="gi-title">What you do</Label><Input id="gi-title" value={f.title} onChange={set("title")} maxLength={120} placeholder="Author and Army veteran" /></div>
             <div className="space-y-1.5"><Label htmlFor="gi-bio">A short bio</Label><Textarea id="gi-bio" value={f.bio} onChange={set("bio")} rows={4} maxLength={1500} placeholder="Two or three sentences the host can read to introduce you." /></div>
@@ -122,9 +142,5 @@ export default function GuestInvite({ token }: { token: string }) {
             {error && <p className="text-sm font-medium text-red-700" role="alert">{error}</p>}
             <Button type="submit" disabled={busy || !f.name.trim() || !photo || !consent} className="w-full rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="guest-invite-send">{busy ? "Sending…" : "Send my answers"}</Button>
           </form>
-        )}
-        <p className="mt-6 text-center text-xs text-muted-foreground">MilitaryVoices.ai</p>
-      </div>
-    </div>
   );
 }

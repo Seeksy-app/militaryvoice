@@ -5,13 +5,18 @@ import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, Globe, Video } from
 import type { GuestBooking, OpenSlots } from "@shared/booking";
 import { partsInZone } from "@shared/studioSchedule";
 import { detectLocalTimeZone } from "@/lib/schedule";
+import { GuestAnswers, useGuestInvite } from "@/pages/GuestInvite";
 import { CalIcon, HostFace, SelectBox, dateLabel, dayIn, field, link, navyBtn, quietBtn, timeIn, zoneName, zoneOptions } from "@/components/booking/bookingUi";
 
 /**
  * A creator's booking page, militaryvoices.ai/<handle>/book (Andrew approved the mockup, 29 Nov: "they all look good,
  * A everywhere"): who you're meeting on the left, the month and that day's times on the right, then name and email.
  * /<handle>/book/b/<token> is the guest's own booking: the confirmation, and where they move or cancel it.
+ * ?invite=<token> (29 Nov): the guest came from the host's invitation, which has one call to action, Pick a time (Andrew: "if
+ * we do two calls to action in the email, they'll probably forget to do the questions"). Their name is filled in, the booking
+ * is tied to the invitation, and once it's booked the same page asks the invitation's questions and photo, then All set.
  */
+const inviteParam = () => new URLSearchParams(window.location.search).get("invite") || null;
 
 type Err = Error & { status?: number; body?: { message?: string; field?: string } };
 async function call<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -150,8 +155,9 @@ function Picker({ handle, tz, setTz, except, onPicked, header }: { handle: strin
 }
 
 /** Name, email and a line for the host; Book it. */
-function Form({ d, slot, tz, back, onBooked }: { d: OpenSlots; slot: string; tz: string; back: (msg?: string) => void; onBooked: (b: GuestBooking) => void }) {
-  const [name, setName] = useState("");
+function Form({ d, slot, tz, back, onBooked, invite = null, guestName = "" }: { d: OpenSlots; slot: string; tz: string; back: (msg?: string) => void; onBooked: (b: GuestBooking) => void; invite?: string | null; guestName?: string }) {
+  const [name, setName] = useState(guestName);
+  useEffect(() => { if (guestName) setName((n) => n || guestName); }, [guestName]);
   const [email, setEmail] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -160,7 +166,7 @@ function Form({ d, slot, tz, back, onBooked }: { d: OpenSlots; slot: string; tz:
   const submit = async () => {
     setBusy(true); setBad(null);
     try {
-      const r = await call<{ booking: GuestBooking }>("POST", `/api/book/${encodeURIComponent(d.handle)}`, { start: slot, name: name.trim(), email: email.trim(), note: note.trim(), tz });
+      const r = await call<{ booking: GuestBooking }>("POST", `/api/book/${encodeURIComponent(d.handle)}`, { start: slot, name: name.trim(), email: email.trim(), note: note.trim(), tz, ...(invite ? { invite } : {}) });
       onBooked(r.booking);
     } catch (e) {
       const err = e as Err;
@@ -194,12 +200,15 @@ export default function BookPage({ handle }: { handle: string }) {
   const [pick, setPick] = useState<{ slot: string; d: OpenSlots } | null>(null);
   const [taken, setTaken] = useState("");
   const qc = useQueryClient();
+  const invite = useMemo(inviteParam, []);
+  const inv = useGuestInvite(invite);
   useEffect(() => { document.title = "Book a time · MilitaryVoices.ai"; }, []);
   return (
     <Shell>
       {pick ? (
         <Form d={pick.d} slot={pick.slot} tz={tz} back={(msg) => { setPick(null); if (msg) { setTaken(msg); void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith(`/api/book/${handle}`) }); } }}
-          onBooked={(b) => { qc.setQueryData([`/api/booking/${b.token}`], b); navigate(b.manageUrl); }} />
+          invite={invite} guestName={inv.data?.guestName ?? ""}
+          onBooked={(b) => { qc.setQueryData([`/api/booking/${b.token}`], b); navigate(invite ? `${b.manageUrl}?invite=${encodeURIComponent(invite)}` : b.manageUrl); }} />
       ) : (
         <Picker handle={handle} tz={tz} setTz={setTz} onPicked={(slot, d) => { setTaken(""); setPick({ slot, d }); }}
           header={taken ? <p className="mb-4 rounded-lg border border-[#b42318]/40 px-3 py-2 text-sm text-[#b42318] dark:text-[#fda29b]" role="alert" data-testid="book-taken">{taken}</p> : null} />
@@ -218,10 +227,14 @@ export function BookingManage({ handle, token }: { handle: string; token: string
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const fresh = useMemo(() => new URLSearchParams(window.location.search).get("moved") === "1", []);
+  // From the host's invitation: the questions and photo come here, straight after booking, then All set.
+  const invite = useMemo(inviteParam, []);
+  const inv = useGuestInvite(invite);
+  const [answered, setAnswered] = useState(false);
   useEffect(() => { document.title = "Your booking · MilitaryVoices.ai"; }, []);
 
   if (error) return <Shell><Plain title="We couldn't find that booking" body="The link may be wrong. Check the email we sent you." ><a href={`/${handle}/book`} className={`mt-4 inline-block text-sm ${link}`}>Book a new time</a></Plain></Shell>;
-  if (!b) return <Shell><div className="mx-auto w-full max-w-[560px] rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">Loading your booking…</div></Shell>;
+  if (!b || (invite && inv.isLoading)) return <Shell><div className="mx-auto w-full max-w-[560px] rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">Loading your booking…</div></Shell>;
 
   const move = async (slot: string) => {
     setBusy(true); setMsg("");
@@ -245,6 +258,18 @@ export function BookingManage({ handle, token }: { handle: string; token: string
 
   const cancelled = b.status === "cancelled";
   const past = Date.parse(b.end) < Date.now();
+  if (invite && inv.data && !inv.data.answered && !answered && !cancelled && !past) return (
+    <Shell>
+      <div className="mx-auto w-full max-w-[560px] space-y-4" data-testid="book-questions-step">
+        <div className="rounded-2xl border border-border bg-card p-6">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#067647] text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
+          <h1 className="mt-3 text-xl font-bold tracking-tight text-[#000741] [text-wrap:balance] dark:text-white">You're booked for {dayIn(b.start, tz)}, {timeIn(b.start, tz)} {shortZone(tz)}</h1>
+          <p className="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">One last step: a few quick questions and the photo you'd like shown with your name (about five minutes).</p>
+        </div>
+        <GuestAnswers token={invite} invite={inv.data} intro={false} onDone={() => { setAnswered(true); window.scrollTo({ top: 0 }); }} className="rounded-2xl border border-border bg-white p-6" />
+      </div>
+    </Shell>
+  );
   return (
     <Shell>
       <div className="mx-auto w-full max-w-[560px] rounded-2xl border border-border bg-card p-6" data-testid="book-confirm">
@@ -257,8 +282,8 @@ export function BookingManage({ handle, token }: { handle: string; token: string
         ) : (
           <>
             <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#067647] text-white"><Check className="h-5 w-5" strokeWidth={3} /></span>
-            <h1 className="mt-3 text-xl font-bold tracking-tight text-[#000741] [text-wrap:balance] dark:text-white">You're booked with {b.hostName}</h1>
-            <p className="mt-1 text-sm text-muted-foreground">{msg || (fresh ? "Moved. We emailed you and the host the new time." : "We emailed the invite to you and to the host.")}</p>
+            <h1 className="mt-3 text-xl font-bold tracking-tight text-[#000741] [text-wrap:balance] dark:text-white" data-testid={answered ? "book-all-set" : undefined}>{answered ? "All set" : `You're booked with ${b.hostName}`}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{msg || (answered ? `${b.hostName} has your answers and your photo. We emailed the invite to you and to the host.` : fresh ? "Moved. We emailed you and the host the new time." : "We emailed the invite to you and to the host.")}</p>
             <dl className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
               <div className="flex gap-3"><dt className="w-20 shrink-0 text-muted-foreground">When</dt><dd className="font-semibold">{dayIn(b.start, tz)}, {timeIn(b.start, tz)}–{timeIn(b.end, tz)} {shortZone(tz)}</dd></div>
               <div className="flex gap-3"><dt className="w-20 shrink-0 text-muted-foreground">Where</dt><dd className="min-w-0 break-words"><span className="font-semibold">Online, in the host's Studio</span><br /><a href={b.meetUrl} className="break-all text-[#053877] hover:underline dark:text-[#8ab4f8]">{b.meetUrl.replace(/^https?:\/\//, "")}</a><br /><span className="text-muted-foreground">Opens in your browser. Nothing to install.</span></dd></div>
