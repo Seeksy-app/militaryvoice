@@ -13,6 +13,7 @@ import {
 import { useTheme } from "@/lib/theme";
 import { getQueryFn } from "@/lib/queryClient";
 import type { ProfileRow } from "@shared/schema";
+import { foundingOpen } from "@shared/tokens";
 
 function scrollToAnchor(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
   const hash = href.split("#")[1];
@@ -29,7 +30,7 @@ function scrollToAnchor(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
 // The platform's front door (Andrew, 25 Nov: Creator directory first, Discovery and FAQ off the bar since Ask Alex
 // answers questions, Events, then Brands, then About Us). Discovery is still reached from Brands and the dashboard;
 // FAQ stays in the footer.
-const LINKS: { href: string; label: string; anchor?: boolean; also?: string[] }[] = [
+const LINKS: { href: string; label: string; anchor?: boolean; also?: string[]; server?: boolean }[] = [
   { href: "/directory", label: "Creator Directory" },
   { href: "/events", label: "Events" },
   { href: "/for-brands", label: "Brands", also: ["/sponsor"] },
@@ -72,7 +73,10 @@ export function NavBar({ product, account, tone = "light", bare = false }: { pro
   const dark = tone === "dark";
   const [location] = useLocation();
   // The same bar on every public page (6 Oct): Discovery only swaps in its own account button.
-  const links = LINKS;
+  // Black Friday leads the bar, as plain text like the rest, while Founding Members 2026 is open (it drops out at
+  // 11:59 pm ET Sun 29 Nov). It goes through the counted /go/bf link to /black-friday (Andrew, 29 Nov: "Take Black
+  // Friday off the home page HERO… we can still put Black Friday in the nav bar and take them to that page").
+  const links = foundingOpen() ? [{ href: "/go/bf?src=nav", label: "Black Friday", server: true, also: ["/black-friday"] }, ...LINKS] : LINKS;
   const { theme, toggle } = useTheme();
 
   // Signed-in podcasters see "Dashboard" instead of "Sign in". 401 → null.
@@ -105,6 +109,7 @@ export function NavBar({ product, account, tone = "light", bare = false }: { pro
           {links.map((link) => {
             const active = !link.anchor && (location === link.href || location.startsWith(`${link.href}/`) || !!link.also?.includes(location) || (location.startsWith("/event/") && location.endsWith(link.href)));
             const testid = `link-nav-${link.label.toLowerCase().replace(/\s+/g, "-")}`;
+            if (link.server) return <a key={link.href} href={link.href} className={linkCls(active)} data-testid={testid}>{link.label}</a>;
             return link.anchor ? (
               <a key={link.href} href={link.href} onClick={(e) => scrollToAnchor(e, link.href)} className={linkCls(false)} data-testid={testid}>
                 {link.label}
@@ -166,7 +171,11 @@ export function NavBar({ product, account, tone = "light", bare = false }: { pro
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">
               {links.map((link) =>
-                link.anchor ? (
+                link.server ? (
+                  <DropdownMenuItem key={link.href} asChild>
+                    <a href={link.href}>{link.label}</a>
+                  </DropdownMenuItem>
+                ) : link.anchor ? (
                   <DropdownMenuItem key={link.href} asChild>
                     <a href={link.href} onClick={(e) => scrollToAnchor(e, link.href)}>{link.label}</a>
                   </DropdownMenuItem>
