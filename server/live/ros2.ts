@@ -15,7 +15,6 @@ import {
 import { audit, now, requireProductionRole, type LiveReq } from "./access.js";
 import { bumpStages, oneSession, ProgrammeError, runOfShow, sessionOf, stageOf } from "./programme.js";
 
-const Bad = ProgrammeError;
 const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0, n) : "");
 const iso = (v: unknown): string | null => { const t = Date.parse(str(v, 40)); return Number.isFinite(t) ? new Date(t).toISOString() : null; };
 const json = <T>(raw: string, fallback: T): T => { try { const v = JSON.parse(raw || ""); return (v ?? fallback) as T; } catch { return fallback; } };
@@ -88,15 +87,15 @@ export function formatFields(b: Record<string, unknown>, before?: LiveSessionRow
   const out: { format?: string; seats?: number } = {};
   if (b.format !== undefined) {
     if (b.format === null || b.format === "") { out.format = ""; out.seats = 0; return out; }
-    if (!(SESSION_FORMATS as readonly string[]).includes(String(b.format))) throw new Bad(400, "Format is solo or fireside.");
+    if (!(SESSION_FORMATS as readonly string[]).includes(String(b.format))) throw new ProgrammeError(400, "Format is solo or fireside.");
     out.format = String(b.format);
   }
   const f = (out.format ?? before?.format ?? "") as SessionFormat | "";
   if (b.seats !== undefined || out.format !== undefined) {
-    if (!f) { if (b.seats !== undefined && Number(b.seats)) throw new Bad(400, "Choose solo or fireside first."); return out; }
+    if (!f) { if (b.seats !== undefined && Number(b.seats)) throw new ProgrammeError(400, "Choose solo or fireside first."); return out; }
     const allowed = seatsFor(f);
     const want = b.seats !== undefined ? Math.round(Number(b.seats)) : before?.format === f ? before.seats : allowed[0];
-    if (!allowed.includes(want)) throw new Bad(400, f === "solo" ? "A solo talk has 1 seat." : "A fireside chat has 2, 3 or 4 seats.");
+    if (!allowed.includes(want)) throw new ProgrammeError(400, f === "solo" ? "A solo talk has 1 seat." : "A fireside chat has 2, 3 or 4 seats.");
     out.seats = want;
   }
   return out;
@@ -104,7 +103,7 @@ export function formatFields(b: Record<string, unknown>, before?: LiveSessionRow
 
 async function partOf(productionId: number, sessionId: number, partId: number): Promise<LiveSessionPartRow> {
   const [p] = await db.select().from(liveSessionParts).where(and(eq(liveSessionParts.id, partId), eq(liveSessionParts.sessionId, sessionId), eq(liveSessionParts.productionId, productionId))).limit(1);
-  if (!p) throw new Bad(404, "We couldn't find that part.");
+  if (!p) throw new ProgrammeError(404, "We couldn't find that part.");
   return p;
 }
 
@@ -120,12 +119,12 @@ export async function updatePart(who: string, productionId: number, role: LiveRo
   const before = await partOf(productionId, s.id, partId);
   const set: Partial<LiveSessionPartRow> = {};
   if (b.on !== undefined) set.on = b.on === true;
-  if (b.seconds !== undefined) { const v = Math.round(Number(b.seconds)); if (!Number.isFinite(v) || v < 0 || v > 14_400) throw new Bad(400, "A part is 0 to 4 hours."); set.seconds = v; }
-  if (b.layout !== undefined) { if (!(PART_LAYOUTS as readonly string[]).includes(String(b.layout))) throw new Bad(400, "Layout is full or beside."); set.layout = String(b.layout); }
+  if (b.seconds !== undefined) { const v = Math.round(Number(b.seconds)); if (!Number.isFinite(v) || v < 0 || v > 14_400) throw new ProgrammeError(400, "A part is 0 to 4 hours."); set.seconds = v; }
+  if (b.layout !== undefined) { if (!(PART_LAYOUTS as readonly string[]).includes(String(b.layout))) throw new ProgrammeError(400, "Layout is full or beside."); set.layout = String(b.layout); }
   if (b.mediaLabel !== undefined) set.mediaLabel = str(b.mediaLabel, 160);
   if (b.mediaUrl !== undefined) {
     const u = str(b.mediaUrl, 1000);
-    if (u && !/^https:\/\//.test(u)) throw new Bad(400, "The file needs an https:// link.");
+    if (u && !/^https:\/\//.test(u)) throw new ProgrammeError(400, "The file needs an https:// link.");
     // A new file isn't ready until it's checked (step A8 starts the check). Clearing it empties the part.
     Object.assign(set, u ? { mediaUrl: u, mediaKey: "", mediaKind: /\.(png|jpe?g|webp|gif)(\?|$)/i.test(u) ? "image" : "video", mediaState: "checking", checkId: 0, fileCheck: "" }
       : { mediaUrl: "", mediaKey: "", mediaKind: "", mediaLabel: "", mediaState: "none", checkId: 0, fileCheck: "" });
@@ -133,12 +132,12 @@ export async function updatePart(who: string, productionId: number, role: LiveRo
   }
   if (b.sponsorId !== undefined) {
     const id = Number(b.sponsorId) || 0;
-    if (id) { const [sp] = await db.select({ id: liveSponsors.id }).from(liveSponsors).where(and(eq(liveSponsors.id, id), eq(liveSponsors.productionId, productionId), eq(liveSponsors.removed, false))).limit(1); if (!sp) throw new Bad(400, "That sponsor isn't on this production."); }
+    if (id) { const [sp] = await db.select({ id: liveSponsors.id }).from(liveSponsors).where(and(eq(liveSponsors.id, id), eq(liveSponsors.productionId, productionId), eq(liveSponsors.removed, false))).limit(1); if (!sp) throw new ProgrammeError(400, "That sponsor isn't on this production."); }
     set.sponsorId = id;
   }
   if (b.scriptId !== undefined) {
     const id = Number(b.scriptId) || 0;
-    if (id) { const [sc] = await db.select({ id: liveScripts.id }).from(liveScripts).where(and(eq(liveScripts.id, id), eq(liveScripts.sessionId, s.id), ne(liveScripts.state, "removed"))).limit(1); if (!sc) throw new Bad(400, "That script isn't on this session."); }
+    if (id) { const [sc] = await db.select({ id: liveScripts.id }).from(liveScripts).where(and(eq(liveScripts.id, id), eq(liveScripts.sessionId, s.id), ne(liveScripts.state, "removed"))).limit(1); if (!sc) throw new ProgrammeError(400, "That script isn't on this session."); }
     set.scriptId = id;
   }
   if (!Object.keys(set).length) return oneSession(productionId, s.id, role);
@@ -152,7 +151,7 @@ export async function updatePart(who: string, productionId: number, role: LiveRo
 export async function setScriptRead(who: string, productionId: number, role: LiveRole, sessionId: number, speakerId: number, read: boolean) {
   const s = await sessionOf(productionId, sessionId);
   const [link] = await db.select().from(liveSessionPeople).where(and(eq(liveSessionPeople.sessionId, s.id), eq(liveSessionPeople.speakerId, speakerId))).limit(1);
-  if (!link) throw new Bad(404, "They aren't on this session.");
+  if (!link) throw new ProgrammeError(404, "They aren't on this session.");
   const set = read ? { scriptReadBy: who, scriptReadAt: now() } : { scriptReadBy: "", scriptReadAt: "" };
   await db.update(liveSessionPeople).set(set).where(eq(liveSessionPeople.id, link.id));
   await audit(productionId, who, read ? "script.read" : "script.unread", "session", s.id, link, { speakerId, ...set });
@@ -196,17 +195,17 @@ async function dayOf(productionId: number, stageId: number, day: string): Promis
 
 export async function putDay(who: string, productionId: number, stageId: number, day: string, b: Record<string, unknown>): Promise<StageDay> {
   await stageOf(productionId, stageId);
-  if (!DAY.test(day)) throw new Bad(400, "The day is YYYY-MM-DD.");
+  if (!DAY.test(day)) throw new ProgrammeError(400, "The day is YYYY-MM-DD.");
   const before = await dayOf(productionId, stageId, day);
   const startsAt = b.startsAt !== undefined ? iso(b.startsAt) : before?.startsAt ?? null;
   const endsAt = b.endsAt !== undefined ? iso(b.endsAt) : before?.endsAt ?? null;
-  if (!startsAt || !endsAt) throw new Bad(400, "Give the day a start and an end.");
-  if (Date.parse(endsAt) <= Date.parse(startsAt)) throw new Bad(400, "The day ends before it starts.");
-  if (Date.parse(endsAt) - Date.parse(startsAt) > 24 * 3600_000) throw new Bad(400, "A day is at most 24 hours.");
+  if (!startsAt || !endsAt) throw new ProgrammeError(400, "Give the day a start and an end.");
+  if (Date.parse(endsAt) <= Date.parse(startsAt)) throw new ProgrammeError(400, "The day ends before it starts.");
+  if (Date.parse(endsAt) - Date.parse(startsAt) > 24 * 3600_000) throw new ProgrammeError(400, "A day is at most 24 hours.");
   const segmentMinutes = b.segmentMinutes !== undefined ? Math.round(Number(b.segmentMinutes)) : before?.segmentMinutes ?? 30;
   const transitionMinutes = b.transitionMinutes !== undefined ? Math.round(Number(b.transitionMinutes)) : before?.transitionMinutes ?? 0;
-  if (!(segmentMinutes >= 5 && segmentMinutes <= 240)) throw new Bad(400, "A segment is 5 to 240 minutes.");
-  if (!(transitionMinutes >= 0 && transitionMinutes <= 60)) throw new Bad(400, "A transition is 0 to 60 minutes.");
+  if (!(segmentMinutes >= 5 && segmentMinutes <= 240)) throw new ProgrammeError(400, "A segment is 5 to 240 minutes.");
+  if (!(transitionMinutes >= 0 && transitionMinutes <= 60)) throw new ProgrammeError(400, "A transition is 0 to 60 minutes.");
   const vals = { startsAt, endsAt, segmentMinutes, transitionMinutes, updatedBy: who, updatedAt: now() };
   const [after] = before
     ? await db.update(liveStageDays).set(vals).where(eq(liveStageDays.id, before.id)).returning()
@@ -224,7 +223,7 @@ export async function putDay(who: string, productionId: number, stageId: number,
 export async function layoutDay(who: string, productionId: number, role: LiveRole, stageId: number, day: string): Promise<LayoutResult> {
   await stageOf(productionId, stageId);
   const d = await dayOf(productionId, stageId, day);
-  if (!d) throw new Bad(404, "Set the day's start, end and segment length first.");
+  if (!d) throw new ProgrammeError(404, "Set the day's start, end and segment length first.");
   const inDay = (await sessionsInDay(productionId, stageId, d)).sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.id - b.id);
   const filled = inDay.filter((s) => !s.laidOut);
   // Untouched slots this day laid out before, even ones outside its window now (the day got shorter): any laid-out
