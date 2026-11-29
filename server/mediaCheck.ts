@@ -12,6 +12,7 @@ import crypto from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db, schemaIsReady } from "./storage.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
+import { publicHttpsAddress } from "./publicUrl.js";
 import { mediaChecks, type MediaCheckRow } from "../shared/schema.js";
 import { MEDIA_REFUSED, type MediaCheck, type MediaCheckReport, type MediaCheckStatus } from "../shared/mediaCheck.js";
 
@@ -35,7 +36,8 @@ const KEY_OK = /^[\w./-]{1,300}$/;
  */
 export async function startMediaCheck(opts: { url: string; tag?: string; key?: string }): Promise<number> {
   const url = String(opts.url ?? "").trim();
-  if (!/^https?:\/\//i.test(url)) throw new Error("startMediaCheck needs an http(s) link the worker can fetch");
+  // https to a public address only; the worker checks again when it fetches (DNS can change in between).
+  await publicHttpsAddress(url).catch((err: Error) => { throw new Error(`startMediaCheck: ${err.message}`); });
   const key = String(opts.key ?? "").trim();
   if (key && (!KEY_OK.test(key) || key.includes(".."))) throw new Error("startMediaCheck: that key isn't a storage key");
   await schemaIsReady();
