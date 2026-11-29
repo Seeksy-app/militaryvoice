@@ -100,7 +100,13 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   const [noteOpen, setNoteOpen] = useState(false);
   const [qsOpen, setQsOpen] = useState(false);
   const [preview, setPreview] = useState(true);
-  const sender = useQuery<{ slug: string; address: string; replyTo: string; fromShow?: boolean; who?: string; show?: string; studioLink?: string }>({ queryKey: ["/api/host/guest-invites/sender", pickedShow], queryFn: async () => (await apiRequest("GET", `/api/host/guest-invites/sender${pickedShow ? `?show=${pickedShow}` : ""}`)).json() });
+  const sender = useQuery<{ slug: string; address: string; replyTo: string; fromShow?: boolean; who?: string; show?: string; studioLink?: string; booking?: { on: boolean; url: string } }>({ queryKey: ["/api/host/guest-invites/sender", pickedShow], queryFn: async () => (await apiRequest("GET", `/api/host/guest-invites/sender${pickedShow ? `?show=${pickedShow}` : ""}`)).json() });
+  // "Include my booking page so they can pick a time" (Andrew approved the mockup, 29 Nov): ticked for them while their
+  // booking page is on. Then there's no day or time to set, and the meeting link is optional (the booking confirmation
+  // carries their meet link). Not for a Radio show, which has its own time. Booking off: the box shows, unticked and greyed.
+  const [bookIt, setBookIt] = useState(true);
+  const bookingOn = !!sender.data?.booking?.on;
+  const withBooking = bookingOn && bookIt && where !== "booth";
   const [editSlug, setEditSlug] = useState<string | null>(null);
   const saveSlug = useMutation({
     mutationFn: async () => (await apiRequest("PUT", "/api/host/guest-invites/sender", { slug: editSlug })).json(),
@@ -127,9 +133,9 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   const lookUp = () => startBrief.mutate({ guestName: f.guestName.trim(), guestEmail: f.guestEmail.trim(), linkedin: f.linkedin.trim(), showId: pickedShow });
   const send = useMutation({
     mutationFn: async () => {
-      const whenIso = f.when ? new Date(f.when).toISOString() : "";
-      const whenText = whenLabel(f.when);
-      return (await apiRequest("POST", "/api/host/guest-invites", { guestName: f.guestName, guestEmail: f.guestEmail, linkedin: f.linkedin.trim(), whenText, whenIso, zoomLink: byLink && !linkLater ? f.zoomLink.trim() : "", linkLater: byLink && linkLater, note: f.note, ...(where === "booth" ? { where: "booth", bookingId: pickedBooking } : where === "studio" ? { where: "studio" } : isOutside(where) ? { where } : {}), questions: questions.map((q) => q.trim()).filter(Boolean), ...(pickedShow ? { showId: pickedShow } : {}), ...(briefHere ? { briefId: briefHere.id } : {}) })).json();
+      const whenIso = f.when && !withBooking ? new Date(f.when).toISOString() : "";
+      const whenText = withBooking ? "" : whenLabel(f.when);
+      return (await apiRequest("POST", "/api/host/guest-invites", { guestName: f.guestName, guestEmail: f.guestEmail, linkedin: f.linkedin.trim(), whenText, whenIso, zoomLink: byLink && (withBooking || !linkLater) ? f.zoomLink.trim() : "", linkLater: byLink && !withBooking && linkLater, ...(withBooking ? { includeBooking: true } : {}), note: f.note, ...(where === "booth" ? { where: "booth", bookingId: pickedBooking } : where === "studio" ? { where: "studio" } : isOutside(where) ? { where } : {}), questions: questions.map((q) => q.trim()).filter(Boolean), ...(pickedShow ? { showId: pickedShow } : {}), ...(briefHere ? { briefId: briefHere.id } : {}) })).json();
     },
     onSuccess: (sent: { id?: number }) => {
       if (!briefHere && briefOn && sent?.id && canLookUp(f.guestName, f.guestEmail, f.linkedin) && allowance.data?.left !== 0) afterSend.mutate({ guestName: f.guestName.trim(), guestEmail: f.guestEmail.trim(), linkedin: f.linkedin.trim(), showId: pickedShow, inviteId: sent.id });
@@ -241,7 +247,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
         </div>
 
       <div className="mt-3.5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-        <form data-testid="guest-invite-form" className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); const fix = typoFix(f.guestEmail); if (fix && window.confirm(`Is ${f.guestEmail} right? It looks like it should end in .com (${fix}).\n\nOK sends it to ${f.guestEmail}. Cancel lets you fix it.`) === false) return; if (byLink && !f.zoomLink.trim() && !linkLater) { setNeedLink(true); document.getElementById("gi-f-zoom")?.focus(); return; } send.mutate(); }}>
+        <form data-testid="guest-invite-form" className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); const fix = typoFix(f.guestEmail); if (fix && window.confirm(`Is ${f.guestEmail} right? It looks like it should end in .com (${fix}).\n\nOK sends it to ${f.guestEmail}. Cancel lets you fix it.`) === false) return; if (byLink && !withBooking && !f.zoomLink.trim() && !linkLater) { setNeedLink(true); document.getElementById("gi-f-zoom")?.focus(); return; } send.mutate(); }}>
           {many && (
             <div className="flex flex-col gap-1.5 sm:col-span-2" data-testid="invite-show">
               <Label htmlFor="gi-f-show">For which show?</Label>
@@ -271,16 +277,31 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
                 {coming.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
               </Select>
             </div>
-          ) : (
+          ) : withBooking ? null : (
             <div className="flex flex-col gap-1.5"><Label htmlFor="gi-f-when">When is the interview?</Label><Input id="gi-f-when" type="datetime-local" value={f.when} onChange={set("when")} />{byLink && !f.when && <p className="text-xs text-amber-800" data-testid="invite-when-nudge">Add the day and time so your guest knows when to join.</p>}</div>
+          )}
+          {where !== "booth" && (
+            <label htmlFor="gi-f-book" className={`flex items-start gap-3 rounded-xl border border-border p-3.5 sm:col-span-2 ${bookingOn ? "cursor-pointer" : ""}`} data-testid="invite-booking">
+              <Checkbox id="gi-f-book" checked={withBooking} disabled={!bookingOn} onCheckedChange={(v) => setBookIt(v === true)} className="mt-0.5 shrink-0" data-testid="invite-booking-box" />
+              <span className="min-w-0">
+                <span className={`block text-sm font-semibold ${bookingOn ? "" : "text-muted-foreground"}`}>Include my booking page so they can pick a time</span>
+                {bookingOn ? <>
+                  <span className="mt-0.5 block break-all text-sm font-medium">{(sender.data?.booking?.url ?? "").replace(/^https?:\/\/(www\.)?/, "")}</span>
+                  <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">{where === "studio" ? "They pick a time you're free, and you meet in your Studio. No day or time to set here." : "They pick a time you're free. No day or time to set here."}</span>
+                </> : (
+                  <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">Turn on your <a href="/host/dashboard/booking" className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Booking page</a> first. Until then, set the day and time here.</span>
+                )}
+              </span>
+            </label>
           )}
           <div className="space-y-1.5" data-testid="invite-linkedin"><Label htmlFor="gi-f-li">LinkedIn <span className="font-medium text-muted-foreground">(optional)</span></Label><Input id="gi-f-li" value={f.linkedin} onChange={set("linkedin")} placeholder="linkedin.com/in/their-name" inputMode="url" /></div>
           {where === "studio" && <p className="self-center text-xs text-muted-foreground [text-wrap:pretty] sm:pt-6" data-testid="invite-studio-note">Your guest gets the link to your studio. No account needed.</p>}
           {where === "booth" && coming.length > 0 && <p className="self-center text-xs text-muted-foreground [text-wrap:pretty] sm:pt-6">Your guest gets a private link into your Radio show, with the time filled in. They open it on the day, allow their camera and microphone, and they're in. No account needed.</p>}
           {byLink && (
             <div className="space-y-1.5">
-              <Label htmlFor="gi-f-zoom">{where === "zoom" ? "Zoom link" : OUTSIDE[where as keyof typeof OUTSIDE].link}</Label>
-              <Input id="gi-f-zoom" value={linkLater ? "" : f.zoomLink} onChange={(e) => { set("zoomLink")(e); setNeedLink(false); }} placeholder={linkLater ? "You'll send it yourself" : where === "zoom" ? "Paste the link from Zoom" : "Paste the link your guest opens"} disabled={linkLater} aria-invalid={needLink} data-testid="invite-zoom-link" />
+              <Label htmlFor="gi-f-zoom">{where === "zoom" ? "Zoom link" : OUTSIDE[where as keyof typeof OUTSIDE].link}{withBooking && <span className="ml-1 font-medium text-muted-foreground">(optional)</span>}</Label>
+              <Input id="gi-f-zoom" value={linkLater && !withBooking ? "" : f.zoomLink} onChange={(e) => { set("zoomLink")(e); setNeedLink(false); }} placeholder={linkLater && !withBooking ? "You'll send it yourself" : where === "zoom" ? "Paste the link from Zoom" : "Paste the link your guest opens"} disabled={linkLater && !withBooking} aria-invalid={needLink} data-testid="invite-zoom-link" />
+              {withBooking ? <p className="text-xs text-muted-foreground" data-testid="invite-link-optional">Leave it empty and their booking confirmation gives them a link to join you.</p> : <>
               <label htmlFor="gi-f-later" className="flex items-center gap-2 pt-1 text-sm" data-testid="invite-link-later">
                 <Checkbox id="gi-f-later" checked={linkLater} onCheckedChange={(v) => { setLinkLater(v === true); setNeedLink(false); }} />
                 I'll send {where === "zoom" ? "the Zoom link" : "the link"} in a separate email
@@ -288,6 +309,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
               {needLink
                 ? <p className="text-xs font-medium text-red-700" role="alert" data-testid="invite-need-link">{where === "zoom" ? "Paste your Zoom link" : "Paste the link your guest opens"}, or tick the box if you'll send it yourself.</p>
                 : <p className="text-xs text-muted-foreground">{linkLater ? "We'll tell your guest the link is coming from you." : where === "zoom" ? "Make the meeting in Zoom and paste its link here." : `Your guest joins you in ${OUTSIDE[where as keyof typeof OUTSIDE].name} with this link.`}</p>}
+              </>}
             </div>
           )}
           {briefOn && (briefHere
@@ -353,7 +375,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
             <button type="button" onClick={() => setPreview((v) => !v)} className="inline-flex shrink-0 items-center gap-1.5 self-start text-sm font-semibold text-[#053877] hover:underline sm:self-auto dark:text-[#8fb5e8]" aria-expanded={preview} data-testid="invite-preview-toggle"><Eye className="h-4 w-4" />{preview ? "Hide the email" : "Preview the email"}</button>
           </div>
         </form>
-        {preview && <InvitePreview who={sender.data?.who ?? "Your host"} show={sender.data?.show ?? ""} studioLink={sender.data?.studioLink ?? ""} guestName={f.guestName} when={f.when} where={where} link={f.zoomLink.trim()} linkLater={linkLater} note={f.note} />}
+        {preview && <InvitePreview who={sender.data?.who ?? "Your host"} show={sender.data?.show ?? ""} studioLink={sender.data?.studioLink ?? ""} guestName={f.guestName} when={withBooking ? "" : f.when} where={where} link={f.zoomLink.trim()} linkLater={linkLater && !withBooking} note={f.note} bookingUrl={withBooking ? sender.data?.booking?.url ?? "" : ""} />}
       </div>
       </div>
       </>}
@@ -365,7 +387,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
  * The email the guest gets, drawn from what's in the form (Andrew, 26 Nov: "Show them what it will look like").
  * The words are sendInterviewInvite's in server/email.ts: change them there and here together.
  */
-function InvitePreview({ who, show, studioLink, guestName, when, where, link, linkLater, note }: { who: string; show: string; studioLink: string; guestName: string; when: string; where: Where; link: string; linkLater: boolean; note: string }) {
+function InvitePreview({ who, show, studioLink, guestName, when, where, link, linkLater, note, bookingUrl = "" }: { who: string; show: string; studioLink: string; guestName: string; when: string; where: Where; link: string; linkLater: boolean; note: string; bookingUrl?: string }) {
   const first = guestName.trim().split(/\s+/)[0] || "there";
   const whenText = whenLabel(when);
   const other = isOutside(where) ? otherLinkCopy(where, who) : null;
@@ -376,10 +398,16 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
       <p className="mt-2.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#B9770E]">You're invited</p>
       <p className="mt-0.5 text-[15px] font-bold [text-wrap:balance]">Hi {first}, you're invited to {show || "the podcast"}</p>
       <p className="mt-1.5">{who} would like you as a guest.</p>
+      {/* With the booking page, Pick a time leads: the join link below is for the time they pick. */}
+      {bookingUrl && <div data-testid="invite-preview-pick">
+        <p className="mt-1">Pick a time that suits you on {who}'s calendar.</p>
+        <span className="mt-2 inline-block rounded-full bg-[#F0A71F] px-4 py-1.5 text-xs font-semibold text-[#1a1200]">Pick a time</span>
+        <p className="mt-1 mb-2 text-xs">{url(bookingUrl)}</p>
+      </div>}
       {whenText && <p className="mt-1"><b>When:</b> {whenText}</p>}
       {where === "studio" && <>
         <p className="mt-1"><b>Your link to join:</b> {studioLink ? url(studioLink) : "your studio link"}</p>
-        <p className="mt-1 text-foreground/80">Open it at the time, allow your camera and microphone, and you're in the studio with {who}. No account needed.</p>
+        <p className="mt-1 text-foreground/80">Open it {bookingUrl && !whenText ? "at the time you pick" : "at the time"}, allow your camera and microphone, and you're in the studio with {who}. No account needed.</p>
       </>}
       {where === "booth" && <>
         <p className="mt-1"><b>Your link to join:</b> a private link into your Radio show</p>
@@ -391,8 +419,14 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
         {other.help && <p className="mt-1 text-foreground/80">{other.help}</p>}
       </> : linkLater ? <p className="mt-1"><b>{other.label}:</b> {other.later}</p> : null)}
       {note.trim() && <p className="mt-2.5 whitespace-pre-line">{note}</p>}
-      <p className="mt-2.5">To get ready, please answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>
-      <span className="mt-2.5 inline-block rounded-full bg-[#053877] px-3.5 py-1.5 text-xs font-semibold text-white">Answer a few questions</span>
+      {bookingUrl ? <>
+        {/* One call to action (Andrew, 29 Nov: "if we do two calls to action in the email, they'll probably forget to do the
+            questions"): Pick a time, and the questions come straight after they book. */}
+        <p className="mt-2.5">Once you've booked, you'll answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>
+      </> : <>
+        <p className="mt-2.5">To get ready, please answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>
+        <span className="mt-2.5 inline-block rounded-full bg-[#053877] px-3.5 py-1.5 text-xs font-semibold text-white">Answer a few questions</span>
+      </>}
       <p className="mt-3 text-[11px] text-muted-foreground">Sent for {who} through MilitaryVoices.ai. Reply to this email to reach them.</p>
     </div>
   );

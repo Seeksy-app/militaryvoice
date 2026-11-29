@@ -179,6 +179,8 @@ export function HostNav({
         ...(cohostHours > 0 ? [{ key: "cohost" as const, label: "Co-host dashboard", hint: `The ${cohostHours} ${cohostHours === 1 ? "hour" : "hours"} you're co-hosting at the desk, and who's on with you`, icon: Mic2 }] : []),
         { key: "podcast", label: "Podcast", hint: "Host your show: your RSS feed for Apple and Spotify, episodes, and downloads sponsors trust", icon: Podcast },
         { key: "podcaststats", label: "Analytics", hint: "Your downloads and listens, from every place your podcast is heard", icon: BarChart3, sub: true },
+        // Booking page under Podcast (PM, 29 Nov): it's how guests pick a time for an episode, so it sits with the show.
+        { key: "booking", label: "Booking page", hint: "Guests and sponsors pick a time you're free, and you meet in your Studio", icon: CalendarCheck, sub: true },
         { key: "recordings", label: "Library", hint: "Every episode in one place: studio recordings, uploads, Zoom calls and cleaned-up versions", icon: Library },
       ],
     },
@@ -189,8 +191,6 @@ export function HostNav({
         // Studio is the Room for every creator (20 Nov 2026, Andrew): the one we're making StreamYard-like, on every plan.
         // Studio lands on the Studio page (Andrew, 27 Nov: the Studio home mockup, "1"); Enter my studio is top right there.
         { key: "studio", label: "Studios", hint: "Your studios: open one to record or go live, or start one from a template. Your guest link and connections are here too.", icon: MonitorPlay },
-        // Booking page (Andrew approved the mockup, 29 Nov: "A everywhere"): guests pick a free time and meet in the Studio.
-        { key: "booking", label: "Booking page", hint: "Guests and sponsors pick a time you're free, and you meet in your Studio", icon: CalendarCheck, sub: true },
         // The producer console (Radio and events) only for the people who run it: admins and studio hosts on a real event.
         ...(consoleOn ? [{ key: "pro" as const, feature: "studio", label: "Studio console", hint: "The producer console for Radio and events: scenes, run of show and lower thirds", icon: SlidersHorizontal }] : []),
         ...(path !== "planner" ? [{ key: "myevents" as const, label: "Events", hint: "The events you're in, and your own: create one, build your page and lineup, and run it from our studio", icon: CalendarDays, badge: eventsCount || undefined }] : []),
