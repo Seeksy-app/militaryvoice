@@ -9,7 +9,7 @@ import type { Express, Request, Response } from "express";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../storage.js";
 import {
-  approvals, liveScripts, liveSessionPeople, liveSessions, liveSpeakers, liveSponsors, liveTemplates, productions, stages, versions,
+  approvals, liveScripts, liveSessionPeople, liveSessions, liveSpeakers, liveSponsors, liveTemplates, productionMembers, productions, stages, versions,
   type ApprovalRow, type LiveScriptRow, type LiveSessionRow, type LiveSpeakerRow, type LiveSponsorRow, type LiveTemplateRow, type StageRow,
 } from "../../shared/schema.js";
 import {
@@ -417,8 +417,12 @@ export function registerProgramme(app: Express): void {
   app.post(`${P}/scripts`, ...requireProductionRole(...WORDS), (req, res) => send(res, createScript(who(req), pid(req), body(req)), 201));
   app.patch(`${P}/scripts/:scriptId`, ...requireProductionRole(...WORDS), (req, res) => send(res, updateScript(who(req), pid(req), n(req.params.scriptId), body(req))));
 
-  app.get(`${P}/sponsors`, ...requireProductionRole(...MV), (req, res) => send(res, (async () =>
-    (await db.select().from(liveSponsors).where(and(eq(liveSponsors.productionId, pid(req)), eq(liveSponsors.removed, false))).orderBy(liveSponsors.name)).map(sponsorView))()));
+  // v2 (A6): a Sponsor Contact sees only its own sponsor.
+  app.get(`${P}/sponsors`, ...requireProductionRole(...MV, "sponsor_contact"), (req, res) => send(res, (async () => {
+    const own = role(req) === "sponsor_contact" ? (await db.select({ s: productionMembers.sponsorId }).from(productionMembers).where(and(eq(productionMembers.productionId, pid(req)), eq(productionMembers.email, who(req)))).limit(1))[0]?.s || -1 : 0;
+    const rows = await db.select().from(liveSponsors).where(and(eq(liveSponsors.productionId, pid(req)), eq(liveSponsors.removed, false))).orderBy(liveSponsors.name);
+    return rows.filter((s) => !own || s.id === own).map(sponsorView);
+  })()));
   app.post(`${P}/sponsors`, ...requireProductionRole(...EDIT), (req, res) => send(res, (async () => {
     const f = sponsorFields(body(req), true);
     const [s] = await db.insert(liveSponsors).values({ ...f, name: f.name!, productionId: pid(req), createdBy: who(req), createdAt: now(), updatedAt: now() }).returning();

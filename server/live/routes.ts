@@ -3,7 +3,7 @@
 import type { Express, Request, RequestHandler, Response } from "express";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { db, schemaIsReady } from "../storage.js";
-import { approvals, auditLog, liveOrgBrands, organizations, productionMembers, productions, stages, venues, type ApprovalRow, type OrganizationRow, type ProductionMemberRow, type ProductionRow, type StageRow, type VenueRow } from "../../shared/schema.js";
+import { approvals, auditLog, liveOrgBrands, liveSponsors, organizations, productionMembers, productions, stages, venues, type ApprovalRow, type OrganizationRow, type ProductionMemberRow, type ProductionRow, type StageRow, type VenueRow } from "../../shared/schema.js";
 import {
   ALEX_EMAIL, ALEX_JOBS, ALEX_NAME, CLIENT_CONTENT_SUBJECTS, CLIENT_ROLES, INVITABLE_ROLES, MEMBER_ROLES, type AlexJob, PRODUCTION_STATUSES, LIVE_TEST_CLIENT, LIVE_TEST_CREW,
   type Approval, type AuditEntry, type LiveOrg, type LiveRole, type Member, type Production, type Stage, type Venue,
@@ -23,7 +23,7 @@ const day = (v: unknown) => { const s = str(v, 10); return /^\d{4}-\d{2}-\d{2}$/
 const tz = (v: unknown) => { const s = str(v, 64); if (!s) return ""; try { new Intl.DateTimeFormat("en-US", { timeZone: s }); return s; } catch { return null; } };
 // sponsor_contact (run of show v2) can't be given until its sponsor scoping lands (Packet A6): a sponsor contact
 // without a sponsorId would have nothing to see.
-const asRole = (v: unknown): MemberRole | null => String(v) !== "sponsor_contact" && (MEMBER_ROLES as string[]).includes(String(v)) ? (v as MemberRole) : null;
+const asRole = (v: unknown): MemberRole | null => (MEMBER_ROLES as string[]).includes(String(v)) ? (v as MemberRole) : null;
 const parse = (s: string): unknown => { if (!s) return null; try { return JSON.parse(s); } catch { return s; } };
 class Bad extends Error { constructor(public code: number, msg: string) { super(msg); } }
 
@@ -76,6 +76,7 @@ const memberView = (m: ProductionMemberRow, org: LiveOrg | null): Member => ({
   id: m.id, productionId: m.productionId, email: m.email, name: m.name, org, role: m.role as MemberRole,
   status: m.status as Member["status"], invitedBy: m.invitedBy, createdAt: m.createdAt, inviteSent: false,
   ai: m.role === "alex", jobs: m.role === "alex" ? jobsOf(m.jobs) : [],
+  sponsorId: m.role === "sponsor_contact" ? m.sponsorId || null : null,
 });
 
 /** Alex's row on a production (made with it; idempotent): active, every job, MV's own (no org). */
@@ -210,9 +211,18 @@ export async function listMembers(who: LiveWho, id: number, role: LiveRole): Pro
 async function inviteScope(who: LiveWho, id: number, role: LiveRole): Promise<{ roles: MemberRole[]; orgId: number | null }> {
   if (role === "mv_admin" || role === "mv_coordinator") return { roles: [...INVITABLE_ROLES], orgId: null };
   const me = await memberRow(id, who.email);
-  if (role === "client_admin" && me?.orgId) return { roles: CLIENT_ROLES as MemberRole[], orgId: me.orgId };
+  if (role === "client_admin" && me?.orgId) return { roles: [...CLIENT_ROLES, "sponsor_contact"] as MemberRole[], orgId: me.orgId };
   if (role === "crew_lead" && me?.orgId) return { roles: ["crew_operator"], orgId: me.orgId };
   throw new Bad(403, "Your role on this production can't add people.");
+}
+
+/** v2 (A6): a Sponsor Contact speaks for one sponsor of this production; nobody else has one. */
+async function sponsorFor(productionId: number, role: string, raw: unknown): Promise<number> {
+  const sid = Number(raw) || 0;
+  if (role !== "sponsor_contact") { if (sid) throw new Bad(400, "Only a Sponsor Contact has a sponsor."); return 0; }
+  const [sp] = sid ? await db.select({ id: liveSponsors.id }).from(liveSponsors).where(and(eq(liveSponsors.id, sid), eq(liveSponsors.productionId, productionId), eq(liveSponsors.removed, false))).limit(1) : [];
+  if (!sp) throw new Bad(400, "Pick the sponsor they speak for.");
+  return sp.id;
 }
 
 export async function inviteMember(who: LiveWho, id: number, role: LiveRole, b: Record<string, unknown>): Promise<Member> {
@@ -229,7 +239,8 @@ export async function inviteMember(who: LiveWho, id: number, role: LiveRole, b: 
   }
   const had = await memberRow(id, email);
   if (had && had.status !== "removed") throw new Bad(409, "They're already on this production.");
-  const values = { productionId: id, email, name: str(b.name, 80), orgId, role: newRole, status: "invited", invitedBy: who.email, createdAt: now(), joinedAt: "" };
+  const sponsorId = await sponsorFor(id, newRole, b.sponsorId);
+  const values = { productionId: id, email, name: str(b.name, 80), orgId, role: newRole, status: "invited", invitedBy: who.email, createdAt: now(), joinedAt: "", sponsorId };
   const [m] = had
     ? await db.update(productionMembers).set({ ...values, createdAt: had.createdAt }).where(eq(productionMembers.id, had.id)).returning()
     : await db.insert(productionMembers).values(values).returning();
@@ -262,6 +273,8 @@ export async function patchMember(who: LiveWho, id: number, role: LiveRole, memb
   if (b.role !== undefined) { const r = asRole(b.role); if (!r || !scope.roles.includes(r)) throw new Bad(403, "You can't give that role."); set.role = r; }
   if (b.status !== undefined) { if (b.status !== "active" && b.status !== "removed") throw new Bad(400, "Status is active or removed."); set.status = b.status === "active" && m.status === "removed" ? "invited" : String(b.status); }
   if (b.name !== undefined) set.name = str(b.name, 80);
+  // v2: moving to or from Sponsor Contact, or changing whose sponsor, keeps the sponsor rule (A6).
+  if (set.role !== undefined || b.sponsorId !== undefined) set.sponsorId = await sponsorFor(id, set.role ?? m.role, b.sponsorId !== undefined ? b.sponsorId : (set.role ?? m.role) === m.role ? m.sponsorId : 0);
   if (!Object.keys(set).length) return memberView(m, (await orgsById([m.orgId])).get(m.orgId));
   const [after] = await db.update(productionMembers).set(set).where(eq(productionMembers.id, m.id)).returning();
   await audit(id, who.email, "member.updated", "member", m.id, m, after);

@@ -135,7 +135,10 @@ export type MemberInput = { email: string; name?: string; role: Exclude<LiveRole
 /** PATCH /api/production/productions/:id/members/:memberId → Member. Nobody changes their own row. */
 export type MemberPatch = { role?: Exclude<LiveRole, "mv_admin">; status?: "active" | "removed"; name?: string;
   /** Alex's row only (MV Admin, MV Coordinator): her jobs. Her role and name don't change. */
-  jobs?: AlexJob[] };
+  jobs?: AlexJob[];
+  /** v2: a Sponsor Contact's sponsor (required when the role becomes sponsor_contact; refused for other roles; cleared
+   *  when the role moves away). Client Admins can invite Sponsor Contacts in their own org. */
+  sponsorId?: number | null };
 
 /** GET/POST /api/production/venues → Venue[] / Venue. Venues are shared across productions (MV roles and admins). */
 export type Venue = { id: number; name: string; address: string; timezone: string; power: string; network: string; createdAt: string };
