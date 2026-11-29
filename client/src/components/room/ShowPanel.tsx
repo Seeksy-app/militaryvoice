@@ -33,9 +33,10 @@ function EditCard({ studioName, showTitle, view, onDone, onShow }: { studioName:
   const setups = useSetups(null);
   const shows = view?.shows ?? [];
   const hosted = shows.find((x) => x.id === view?.showId);
-  const typedNow = view?.showTyped ?? (!hosted || hosted.title.trim() !== showTitle.trim());
+  // No show of theirs matches (no list, an empty one, or a showId outside it): the name they see is a typed one.
+  const typedNow = !hosted || (view?.showTyped ?? hosted.title.trim() !== showTitle.trim());
   const [name, setName] = useState(studioName);
-  const [pick, setPick] = useState<string>(typedNow ? TYPED : String(hosted!.id));
+  const [pick, setPick] = useState<string>(!hosted || typedNow ? TYPED : String(hosted.id));
   const [typed, setTyped] = useState(typedNow ? showTitle : "");
   const onAir = !!(view?.live || view?.recording);
   const showChanged = pick === TYPED ? typed.trim() !== showTitle.trim() : Number(pick) !== view?.showId || typedNow;
