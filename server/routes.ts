@@ -147,7 +147,7 @@ import { registerSurvey } from "./survey.js";
 import { registerSms } from "./sms.js";
 import { logSceneTake, registerSceneLog } from "./sceneLog.js";
 import { studioForStage, stageStudios, eventForStudio, mvEventStudios, type StageStudio } from "./stageStudio.js";
-import { consoleText, stageOfStudio, stageTimeUp, syncStageScenes } from "./stageConsole.js";
+import { consoleText, stageHeldKey, stageOfStudio, stageTimeUp, syncStageScenes } from "./stageConsole.js";
 import { eventFor, eventPickStatus, explicitOn, listMvEvents } from "./mvEvents.js";
 import { audienceRecipients, registerPeople } from "./people.js";
 import { registerDirectories } from "./directories.js";
@@ -5805,6 +5805,11 @@ export function registerRoutes(app: Express): void {
   async function applyScene(sceneId: number, how = "press"): Promise<{ status: number; body: unknown }> {
     const r = await applySceneNow(sceneId);
     if (r.status === 200) await logSceneTake(sceneId, how).catch((err) => console.error("Scene-take log failed:", err));
+    // A new scene on a stage studio ends any "clip finished" hold (run of show v2).
+    if (r.status === 200) {
+      const sc = await storage.getScene(sceneId);
+      if (sc && (await stageOfStudio(sc.studioId))) await storage.setSetting(stageHeldKey(sc.studioId), "").catch(() => {});
+    }
     return r;
   }
   async function applySceneNow(sceneId: number): Promise<{ status: number; body: unknown }> {
@@ -6125,6 +6130,12 @@ export function registerRoutes(app: Express): void {
     // "Are they done?", and only that press (or the producer taking a scene) moves on. Radio and the Marathon
     // studios have no stage and carry on below, unchanged.
     if (await stageOfStudio(studio.id)) {
+      // A file part that has played to its end holds (L9): the same button, worded for it, takes the next part.
+      if (cur.mediaUrl && studio.doneSceneId !== cur.id && (await storage.getSetting(stageHeldKey(studio.id))) === String(cur.id)) {
+        const row = cur.runItemId ? await storage.getRunItem(cur.runItemId) : undefined;
+        const title = (row?.title || cur.name || "The clip").trim();
+        return res.json({ action: "ask-done", why: `${title} has finished. Take the next part when you're ready.`, label: "Clip finished · next part →", deskName: "", at: new Date().toISOString() });
+      }
       const up = await stageTimeUp(studio, cur, next);
       return res.json(up ? { action: "ask-done", why: up.why, deskName: "", at: up.at } : { action: "none" });
     }
@@ -6185,6 +6196,12 @@ export function registerRoutes(app: Express): void {
     if (before && before.url !== studio.stageMediaUrl) {
       await restoreStage(studio);
       return res.json({ advanced: false, restored: true });
+    }
+    // A LIVE stage studio (run of show v2, L9): a file part plays to its own end and then holds for the producer.
+    // The auto-tick offers the next part; nothing moves by itself. Radio and the Marathon carry on below.
+    if (await stageOfStudio(studio.id)) {
+      await storage.setSetting(stageHeldKey(studio.id), String(scene.id));
+      return res.json({ advanced: false, held: true });
     }
     const list = await storage.listScenes(studio.id);
     const next = list[list.findIndex((s) => s.id === scene.id) + 1];

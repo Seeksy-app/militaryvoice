@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -517,8 +517,10 @@ export function SceneRail({
           </div>
         )}
 
-        {shown.map(({ sc, i }) => {
+        {shown.map(({ sc, i }, idx) => {
           const on = sc.id === currentSceneId;
+          // Run of show v2: a LIVE segment's parts sit under the segment's title, once, above its first part.
+          const groupHead = sc.groupKey && (idx === 0 || shown[idx - 1].sc.groupKey !== sc.groupKey) ? sc.groupLabel || "Segment" : "";
           const k = kindOf(sc);
           const sg = sc.runItemId
             ? signups.find((x) => x.id === runItems.find((r) => r.id === sc.runItemId)?.signupId)
@@ -551,8 +553,13 @@ export function SceneRail({
             : false;
 
           return (
+            <Fragment key={sc.id}>
+            {groupHead && (
+              <p className="truncate px-1 pt-2 text-[11px] font-bold uppercase tracking-[0.12em] text-white/55" data-testid="scene-group-head" title={groupHead}>
+                {groupHead}
+              </p>
+            )}
             <div
-              key={sc.id}
               ref={on ? liveRef : undefined}
               data-scene-id={sc.id}
               draggable={editable && !locked && renaming !== sc.id}
@@ -880,6 +887,7 @@ export function SceneRail({
                 </form>
               )}
             </div>
+            </Fragment>
           );
         })}
       </div>

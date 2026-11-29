@@ -9,10 +9,10 @@
  *    production, behind the `live:console` setting. Off, or any studio without a stage (Radio, the Marathon), keeps
  *    the Marathon's words.
  */
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
-import { productionMembers, productions, stages, type RunItemRow, type SceneRow, type StudioRow } from "../shared/schema.js";
-import { ALEX_NAME } from "../shared/live.js";
+import { liveSessions, productionMembers, productions, stages, type RunItemRow, type SceneRow, type StudioRow } from "../shared/schema.js";
+import { ALEX_NAME, PART_KIND_LABEL, type PartKind } from "../shared/live.js";
 
 // v1 session and script rows, and v2 part rows (run of show v2, 29 Nov).
 const LIVE_KEY = /^live-(session|script|part)-\d+$/;
@@ -41,7 +41,7 @@ export async function stageOfStudio(studioId: number): Promise<StageOf | null> {
  * removed. Scenes not made from a live row (a countdown, a standby card someone added) stay where they are, after
  * the live ones. Returns what changed. Safe to call any number of times.
  */
-type SceneFields = Pick<SceneRow, "name" | "kind" | "mediaUrl" | "mediaKind" | "mediaLabel" | "startAtUtc">;
+type SceneFields = Pick<SceneRow, "name" | "kind" | "mediaUrl" | "mediaKind" | "mediaLabel" | "startAtUtc" | "groupKey" | "groupLabel"> & Partial<Pick<SceneRow, "stageOnTake">>;
 /** The plan, before anything is written: each entry is an existing scene id or a row that needs a new scene. */
 export type ScenePlan = {
   order: ({ sceneId: number } | { newFor: number })[];
@@ -50,19 +50,38 @@ export type ScenePlan = {
   remove: number[];
 };
 
-function sceneFieldsFor(r: RunItemRow): SceneFields {
-  return {
-    name: r.title || "Session",
+/**
+ * Run of show v2 (29 Nov 2026): what taking a part scene does to the people on stage. A transition clears the stage (L5).
+ * Intro, speakers and outro keep whoever is on: without this, taking the outro sent the speakers to the green room
+ * mid-segment (a row with no booking keeps only the hosts). Sponsor parts and breaks follow the studio's own rule, so
+ * a full-frame video still steps people off.
+ */
+const PART_STAGE: Partial<Record<PartKind, "clear" | "keep">> = { transition: "clear", intro: "keep", speakers: "keep", outro: "keep" };
+
+/** segmentTitles: a LIVE segment's title by its key ("live-session-<id>"), for the rail's group header. */
+function sceneFieldsFor(r: RunItemRow, segmentTitles: Map<string, string> = new Map()): SceneFields {
+  const part = (r.part ?? "") as PartKind | "";
+  // Transitions and breaks stand alone between segments; the other parts sit under their segment's title.
+  const grouped = Boolean(part && r.segmentKey && part !== "transition" && part !== "break");
+  const groupKey = grouped ? r.segmentKey! : "";
+  const fields: SceneFields = {
+    // Under its segment's header a part reads as the part ("Sponsor open"); on its own, the row's own title.
+    name: grouped ? PART_KIND_LABEL[part as PartKind] ?? r.title : r.title || "Session",
     kind: r.mediaUrl ? "media" : "camera",
     mediaUrl: r.mediaUrl || "",
     mediaKind: r.mediaKind || "video",
     mediaLabel: r.mediaLabel || "",
     startAtUtc: r.startAtUtc || "",
+    groupKey,
+    groupLabel: grouped ? segmentTitles.get(groupKey) ?? r.title.replace(/^[^:]*:\s*/, "") : "",
   };
+  const stage = part ? PART_STAGE[part as PartKind] : undefined;
+  if (stage) fields.stageOnTake = stage;
+  return fields;
 }
 
 /** Pure: what syncStageScenes will do with these rows and scenes. */
-export function planStageScenes(eventRows: RunItemRow[], scenes: SceneRow[], currentSceneId: number): ScenePlan {
+export function planStageScenes(eventRows: RunItemRow[], scenes: SceneRow[], currentSceneId: number, segmentTitles: Map<string, string> = new Map()): ScenePlan {
   const rows = eventRows.filter(isLiveRow);
   const rowIds = new Set(rows.map((r) => r.id));
   const runIds = new Set(eventRows.map((r) => r.id));
@@ -71,7 +90,7 @@ export function planStageScenes(eventRows: RunItemRow[], scenes: SceneRow[], cur
   const others = scenes.filter((s) => !liveScenes.includes(s));
   const plan: ScenePlan = { order: [], create: [], update: [], remove: [] };
   for (const r of rows) {
-    const fields = sceneFieldsFor(r);
+    const fields = sceneFieldsFor(r, segmentTitles);
     const have = liveScenes.find((s) => s.runItemId === r.id);
     if (!have) {
       plan.create.push({ runItemId: r.id, fields });
@@ -79,9 +98,11 @@ export function planStageScenes(eventRows: RunItemRow[], scenes: SceneRow[], cur
       continue;
     }
     plan.order.push({ sceneId: have.id });
+    // A part's stage rule is set when its scene is made; after that it's the producer's (the scene menu).
+    const { stageOnTake: _rule, ...follow } = fields;
     // The scene on air keeps what it has until it's off air; the next sync brings it up to date.
-    const differs = (Object.keys(fields) as (keyof SceneFields)[]).some((k) => have[k] !== fields[k]);
-    if (differs && have.id !== currentSceneId) plan.update.push({ sceneId: have.id, fields });
+    const differs = (Object.keys(follow) as (keyof typeof follow)[]).some((k) => have[k] !== follow[k]);
+    if (differs && have.id !== currentSceneId) plan.update.push({ sceneId: have.id, fields: follow });
   }
   for (const s of liveScenes) {
     if (rowIds.has(s.runItemId)) continue;
@@ -97,7 +118,13 @@ export async function syncStageScenes(studioId: number): Promise<{ created: numb
   if (!studio) throw new Error(`No studio ${studioId}`);
   if (!(await stageOfStudio(studio.id))) throw new Error(`Studio ${studioId} runs no stage`);
   const eventRows = await storage.listRunOfShow(studio.eventId);
-  const plan = planStageScenes(eventRows, await storage.listScenes(studio.id), studio.currentSceneId ?? 0);
+  // The segments' own titles, for the headers their parts sit under.
+  const segIds = Array.from(new Set(eventRows.map((r) => /^live-session-(\d+)$/.exec(r.segmentKey ?? "")?.[1]).filter(Boolean).map(Number)));
+  const segmentTitles = new Map<string, string>();
+  if (segIds.length) {
+    for (const x of await db.select({ id: liveSessions.id, title: liveSessions.title }).from(liveSessions).where(inArray(liveSessions.id, segIds))) segmentTitles.set(`live-session-${x.id}`, x.title);
+  }
+  const plan = planStageScenes(eventRows, await storage.listScenes(studio.id), studio.currentSceneId ?? 0, segmentTitles);
   const made = new Map<number, number>();
   for (const c of plan.create) made.set(c.runItemId, (await storage.createScene({ studioId: studio.id, runItemId: c.runItemId, sortIndex: 0, ...c.fields })).id);
   for (const u of plan.update) await storage.updateScene(u.sceneId, u.fields);
@@ -105,6 +132,9 @@ export async function syncStageScenes(studioId: number): Promise<{ created: numb
   await storage.reorderScenes(studio.id, plan.order.map((o) => ("sceneId" in o ? o.sceneId : made.get(o.newFor)!)));
   return { created: plan.create.length, updated: plan.update.length, removed: plan.remove.length, total: eventRows.filter(isLiveRow).length };
 }
+
+/** The site setting that holds a stage studio on a file part that has played to its end: the scene's id, or "". */
+export const stageHeldKey = (studioId: number) => `stage:held:${studioId}`;
 
 /* ── 2. Zero asks; it never cuts ── */
 

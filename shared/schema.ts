@@ -1448,6 +1448,10 @@ export const scenes = pgTable("scenes", {
    *  "Awards slide + the host" is a scene, not two presses. */
   stagePeople: text("stage_people").notNull().default(""),
   createdAt: text("created_at").notNull(),
+  /** Run of show v2 (29 Nov 2026): a LIVE segment's part scenes share its key ("live-session-<id>") and title, so
+   *  the rail shows them grouped under the segment. Empty on every other scene. */
+  groupKey: text("group_key").notNull().default(""),
+  groupLabel: text("group_label").notNull().default(""),
 });
 export type SceneRow = typeof scenes.$inferSelect;
 

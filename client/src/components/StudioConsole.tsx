@@ -1379,7 +1379,7 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
   useEffect(() => {
     if (teamUnread.first && !firstTeam.current) { firstTeam.current = true; setChatOpen((n) => n + 1); }
   }, [teamUnread.first]);
-  const [autoNote, setAutoNote] = useState<{ action: string; why: string; deskName: string; at?: string } | null>(null);
+  const [autoNote, setAutoNote] = useState<{ action: string; why: string; deskName: string; at?: string; label?: string } | null>(null);
   useEffect(() => {
     if (!broadcasting) { setAutoNote(null); return; }
     let stop = false;
@@ -1388,9 +1388,9 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
         // Per studio (Engineering, 27 Nov): a LIVE stage studio ticks its own run of show; Radio and the Marathon studio
         // get the same studio the server picked before.
         const r = await adminSend("POST", "/api/admin/studio/auto-tick", { stageSpeaking: speakingRef.current, studioId, eventId });
-        const j = (await r.json()) as { action: string; why?: string; deskName?: string; at?: string };
+        const j = (await r.json()) as { action: string; why?: string; deskName?: string; at?: string; label?: string };
         if (stop) return;
-        setAutoNote(j.action === "none" ? null : { action: j.action, why: j.why ?? "", deskName: j.deskName ?? "", at: j.at });
+        setAutoNote(j.action === "none" ? null : { action: j.action, why: j.why ?? "", deskName: j.deskName ?? "", at: j.at, label: j.label });
         if (j.action === "take") void queryClient.invalidateQueries();
       } catch {
         // A missed beat is fine; the next one asks again.
@@ -1716,7 +1716,8 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
                 {/* A LIVE session at time: asked, never cut on the clock (Packet B, 27 Nov). */}
-                <span className="truncate">{autoNote.action === "ask-done" ? "Are they done? →" : `Waiting for "We're done" · they're done →`}</span>
+                {/* A file part that played to its end (run of show v2) says so: "Clip finished · next part →". */}
+                <span className="truncate">{autoNote.action === "ask-done" ? autoNote.label || "Are they done? →" : `Waiting for "We're done" · they're done →`}</span>
               </button>
             )}
             {autoNote && autoNote.action !== "take" && autoNote.action !== "wait-done" && autoNote.action !== "ask-done" && (
