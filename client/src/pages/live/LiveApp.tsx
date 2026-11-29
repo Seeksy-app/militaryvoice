@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, Redirect, Route, Switch, useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, CalendarDays, CheckSquare, Film, LayoutDashboard, ListOrdered, LogOut, Radio, Sparkles, Users } from "lucide-react";
+import { BarChart3, CalendarDays, CheckSquare, Film, LayoutDashboard, ListOrdered, LogOut, Moon, Radio, Sparkles, Sun, Users } from "lucide-react";
 import { LoginCard } from "@/pages/HostDashboard";
 import { sideOf, STATUS_LABEL, useAlexQueue, useApprovals, useMe, useProductions, useStages, type Production, type Role, type Side } from "./api";
-import { C, FONT_BODY, FONT_COND, FONT_MONO, Pill, useEtClock, useLiveFonts } from "./ui";
+import { applyTheme, C, FONT_BODY, FONT_COND, FONT_MONO, Pill, readTheme, useEtClock, useLiveFonts, type Theme } from "./ui";
 import Overview from "./Overview";
 import Events, { EventEdit } from "./Events";
 import Crew from "./Crew";
@@ -19,7 +19,7 @@ import Alex from "./Alex";
  * only mirror it and never show a control the role can't use.
  */
 
-type Ctx = { productions: Production[]; current: Production | null; setCurrent: (id: number) => void; role: Role | null; side: Side; isAdmin: boolean; email: string };
+type Ctx = { productions: Production[]; current: Production | null; setCurrent: (id: number) => void; role: Role | null; side: Side; isAdmin: boolean; email: string; theme: Theme; setTheme: (t: Theme) => void };
 const LiveCtx = createContext<Ctx | null>(null);
 export const useLive = () => {
   const c = useContext(LiveCtx);
@@ -32,6 +32,9 @@ const OWN = ["events", "crew", "run-of-show", "ai", "control", "media", "approva
 
 export default function LiveApp() {
   useLiveFonts();
+  // Day is the default (PM, 29 Nov); Night is the 27 Nov navy. Remembered per browser.
+  const [theme, setThemeState] = useState<Theme>(() => { const t = readTheme(); applyTheme(t); return t; });
+  const setTheme = (t: Theme) => { applyTheme(t); setThemeState(t); };
   const qc = useQueryClient();
   const me = useMe();
   const signedOut = me.error?.status === 401;
@@ -58,7 +61,7 @@ export default function LiveApp() {
   const current = list.find((p) => p.id === pick) ?? list[0] ?? null;
   const setCurrent = (id: number) => { setPick(id); try { localStorage.setItem("live:prod", String(id)); } catch { /* private window */ } };
   const role = current?.myRole ?? (isAdmin ? "mv_admin" : null);
-  const ctx = useMemo<Ctx>(() => ({ productions: list, current, setCurrent, role, side: sideOf(role), isAdmin, email }), [list, current, role, isAdmin, email]);
+  const ctx = useMemo<Ctx>(() => ({ productions: list, current, setCurrent, role, side: sideOf(role), isAdmin, email, theme, setTheme }), [list, current, role, isAdmin, email, theme]);
 
   if (me.isLoading) return <Splash />;
   if (signedOut || prods.error?.status === 401) return <SignIn />;
@@ -71,7 +74,7 @@ export default function LiveApp() {
   return (
     <LiveCtx.Provider value={ctx}>
       {/* Arrays, not fragments: wouter's Switch only looks at its direct children. */}
-      <Switch>
+      <Switch key={theme}>
         {ctx.side === "client" ? [
           <Route key="portal" path="/:slug/:tab?">{(p) => <ClientPortal slug={p.slug} tab={p.tab} />}</Route>,
           <Route key="home"><Redirect to={`/${current?.org?.slug || "portal"}`} replace /></Route>,
@@ -111,7 +114,7 @@ const NAV: NavItem[] = [
 ];
 
 function Shell({ children }: { children: ReactNode }) {
-  const { productions, current, setCurrent, side, email, isAdmin } = useLive();
+  const { productions, current, setCurrent, side, email, theme, setTheme } = useLive();
   const [loc] = useLocation();
   const clock = useEtClock();
   const stages = useStages(current?.id ?? null);
@@ -124,21 +127,21 @@ function Shell({ children }: { children: ReactNode }) {
   const approvals = useApprovals(side === "mv" ? current?.id ?? null : null);
   const count: Record<string, number> = { "/ai": queue.data?.length ?? 0, "/approvals": (approvals.data ?? []).filter((a) => a.mine).length };
   return (
-    <div className="flex min-h-screen flex-col" style={{ background: C.bg, color: C.ink, fontFamily: FONT_BODY }} data-testid="live-shell">
+    <div className="flex min-h-screen flex-col" style={{ background: C.bg, color: C.ink, fontFamily: FONT_BODY, colorScheme: C.scheme, ...vars() } as React.CSSProperties} data-testid="live-shell">
       <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-3 border-b px-3 sm:gap-4 sm:px-4" style={{ background: C.head, borderColor: C.line }}>
         <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Military Voices LIVE">
           <span className="hidden sm:inline text-[17px] font-bold tracking-[.06em]" style={{ fontFamily: FONT_COND }}>MILITARY VOICES</span>
-          <span className="rounded px-1.5 py-px text-[13px] font-bold italic tracking-[.08em]" style={{ fontFamily: FONT_COND, background: C.gold, color: "#0b2447" }}>LIVE</span>
+          <span className="rounded px-1.5 py-px text-[13px] font-bold italic tracking-[.08em]" style={{ fontFamily: FONT_COND, background: C.mark, color: C.onMark }}>LIVE</span>
         </Link>
         <span className="hidden h-7 w-px shrink-0 sm:block" style={{ background: C.line }} aria-hidden />
-        <div className="min-w-0 leading-tight">
+        <div className="min-w-0 flex-1 leading-tight">
           <p className="text-[15px] font-semibold" style={{ fontFamily: FONT_COND, letterSpacing: ".04em" }}>Production Command</p>
           {productions.length > 1 ? (
             <select
               value={current?.id ?? ""}
               onChange={(e) => setCurrent(Number(e.target.value))}
-              className="-ml-1 max-w-[420px] truncate rounded bg-transparent px-1 text-[12.5px] outline-none hover:bg-white/5"
-              style={{ color: C.muted, colorScheme: "dark" }}
+              className="-ml-1 w-full max-w-[420px] truncate rounded sm:w-auto sm:max-w-full bg-transparent px-1 text-[12.5px] outline-none hover:bg-[var(--lv-hover)]"
+              style={{ color: C.muted, colorScheme: C.scheme }}
               aria-label="Production"
               data-testid="live-production-pick"
             >
@@ -151,7 +154,8 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="ml-auto flex shrink-0 items-center gap-3">
           {current && <span className="hidden sm:inline"><Pill tone="gold">{STATUS_LABEL[current.status].toUpperCase()}</Pill></span>}
           <span className="hidden text-[13px] tabular-nums md:inline" style={{ fontFamily: FONT_MONO, color: C.muted }}>{clock}</span>
-          <span className="hidden max-w-[200px] truncate text-[12.5px] lg:inline" style={{ color: C.muted }} title={email}>{email}</span>
+          <span className="hidden max-w-[200px] truncate text-[12.5px] xl:inline" style={{ color: C.muted }} title={email}>{email}</span>
+          <DayNight theme={theme} set={setTheme} />
           <SignOut />
         </div>
       </header>
@@ -163,14 +167,14 @@ function Shell({ children }: { children: ReactNode }) {
               <Link
                 key={n.href}
                 href={n.href}
-                className="mb-0.5 flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[14px] font-medium hover:bg-white/5"
-                style={on ? { background: C.active, color: "#fff" } : { color: n.phase > 2 ? "#7f90ab" : C.ink }}
+                className="mb-0.5 flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[14px] font-medium hover:bg-[var(--lv-hover)]"
+                style={on ? { background: C.active, color: C.onActive } : { color: n.phase > 2 ? C.dim : C.ink }}
                 data-testid={`live-nav-${n.href.slice(1) || "home"}`}
               >
-                <n.icon className="h-4 w-4 shrink-0" style={{ color: on ? C.gold : undefined }} aria-hidden />
+                <n.icon className="h-4 w-4 shrink-0" style={{ color: on ? (C.scheme === "light" ? C.onActive : C.gold) : undefined }} aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{n.label}</span>
-                {n.phase > 2 && <span className="text-[10.5px]" style={{ fontFamily: FONT_MONO, color: "#7f90ab" }}>P{n.phase}</span>}
-                {n.phase <= 2 && count[n.href] > 0 && <span className="min-w-[22px] rounded-full px-1.5 text-center text-[11.5px] font-bold" style={{ background: "rgba(141,182,240,.16)", color: "#8db6f0" }} data-testid={`live-nav-count-${n.href.slice(1)}`}>{count[n.href]}</span>}
+                {n.phase > 2 && <span className="text-[10.5px]" style={{ fontFamily: FONT_MONO, color: C.dim }}>P{n.phase}</span>}
+                {n.phase <= 2 && count[n.href] > 0 && <span className="min-w-[22px] rounded-full px-1.5 text-center text-[11.5px] font-bold" style={C.scheme === "light" ? { background: on ? "#ffffff" : C.active, color: on ? C.active : C.onActive } : { background: "rgba(141,182,240,.16)", color: C.info }} data-testid={`live-nav-count-${n.href.slice(1)}`}>{count[n.href]}</span>}
               </Link>
             );
           })}
@@ -180,12 +184,34 @@ function Shell({ children }: { children: ReactNode }) {
           <div className="-mx-3 mb-3 flex gap-1 overflow-x-auto border-b px-3 pb-2 md:hidden" style={{ borderColor: C.line }}>
             {nav.filter((n) => n.phase <= 2).map((n) => {
               const on = n.href === "/" ? loc === "/" : loc.startsWith(n.href);
-              return <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13.5px] font-semibold" style={on ? { background: C.active, color: "#fff" } : { color: C.muted }}>{n.href === "/" ? "Overview" : n.label}</Link>;
+              return <Link key={n.href} href={n.href} className="whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13.5px] font-semibold" style={on ? { background: C.active, color: C.onActive } : { color: C.muted }}>{n.href === "/" ? "Overview" : n.label}</Link>;
             })}
           </div>
           {children}
         </main>
       </div>
+    </div>
+  );
+}
+
+/** The palette's colours for Tailwind classes that can't read C (hover, accent, error text). */
+const vars = () => ({ "--lv-hover": C.hover, "--lv-accent": C.accent, "--lv-bad": C.bad, "--lv-warn": C.warn, "--lv-info": C.info });
+
+/** Day / Night, two real buttons; the words show from tablet up, the sun and moon always. */
+function DayNight({ theme, set }: { theme: Theme; set: (t: Theme) => void }) {
+  const opts: { key: Theme; label: string; Icon: typeof Sun }[] = [{ key: "day", label: "Day", Icon: Sun }, { key: "night", label: "Night", Icon: Moon }];
+  return (
+    <div className="flex shrink-0 rounded-md border p-0.5" style={{ borderColor: C.line, background: C.bg }} role="radiogroup" aria-label="Look" data-testid="live-theme">
+      {opts.map(({ key, label, Icon }) => {
+        const on = theme === key;
+        return (
+          <button key={key} type="button" role="radio" aria-checked={on} aria-label={label} title={label} onClick={() => set(key)}
+            className="flex h-7 items-center gap-1.5 rounded px-2 text-[12.5px] font-semibold"
+            style={on ? { background: C.active, color: C.onActive } : { color: C.muted }} data-testid={`live-theme-${key}`}>
+            <Icon className="h-3.5 w-3.5" aria-hidden /><span className="hidden sm:inline">{label}</span>
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -201,7 +227,7 @@ function SignOut() {
     <button
       type="button"
       onClick={out}
-      className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[13px] font-semibold hover:bg-white/10"
+      className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[13px] font-semibold hover:bg-[var(--lv-hover)]"
       style={{ color: C.muted }}
       data-testid="live-sign-out"
     >
@@ -231,7 +257,7 @@ function SignIn() {
     <div className="min-h-screen pb-10 text-white" style={{ fontFamily: FONT_BODY, background: C.bg }}>
       <div className="mx-auto flex max-w-md items-center gap-2 px-4 pt-10">
         <span className="text-[17px] font-bold tracking-[.06em]" style={{ fontFamily: FONT_COND }}>MILITARY VOICES</span>
-        <span className="rounded px-1.5 py-px text-[13px] font-bold italic tracking-[.08em]" style={{ fontFamily: FONT_COND, background: C.gold, color: "#0b2447" }}>LIVE</span>
+        <span className="rounded px-1.5 py-px text-[13px] font-bold italic tracking-[.08em]" style={{ fontFamily: FONT_COND, background: C.mark, color: C.onMark }}>LIVE</span>
       </div>
       <LoginCard pending={null} />
     </div>

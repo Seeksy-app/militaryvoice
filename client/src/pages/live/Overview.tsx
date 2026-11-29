@@ -37,10 +37,10 @@ export default function Overview() {
   return (
     <div className="flex flex-col gap-3" data-testid="live-overview">
       {alerts.map((a) => (
-        <div key={a.text} className="flex items-center gap-2.5 rounded-md border-l-[3px] px-3 py-2 text-[13.5px]" style={{ borderColor: a.tone === "warn" ? "#f0c050" : "#8db6f0", background: a.tone === "warn" ? "rgba(240,192,80,.10)" : "rgba(141,182,240,.10)" }}>
-          {a.tone === "warn" ? <AlertTriangle className="h-4 w-4 shrink-0 text-[#f0c050]" aria-hidden /> : <Info className="h-4 w-4 shrink-0 text-[#8db6f0]" aria-hidden />}
+        <div key={a.text} className="flex items-center gap-2.5 rounded-md border-l-[3px] px-3 py-2 text-[13.5px]" style={{ borderColor: a.tone === "warn" ? C.warn : C.info, background: a.tone === "warn" ? C.warnBg : C.infoBg, ...(C.scheme === "light" ? { border: `1px solid ${C.line}`, borderLeft: `3px solid ${a.tone === "warn" ? C.warn : C.info}` } : {}) }}>
+          {a.tone === "warn" ? <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--lv-warn)]" aria-hidden /> : <Info className="h-4 w-4 shrink-0 text-[var(--lv-info)]" aria-hidden />}
           <span className="min-w-0 flex-1">{a.text}</span>
-          {a.href && <Link href={a.href} className="shrink-0 font-semibold hover:underline" style={{ color: a.tone === "warn" ? "#f0c050" : "#8db6f0" }}>{a.go}</Link>}
+          {a.href && <Link href={a.href} className="shrink-0 font-semibold hover:underline" style={{ color: a.tone === "warn" ? C.warn : C.info }}>{a.go}</Link>}
         </div>
       ))}
 

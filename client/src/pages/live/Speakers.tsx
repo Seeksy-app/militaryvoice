@@ -56,14 +56,14 @@ function SpeakerCard({ p, s, onEdit }: { p: Production; s: Speaker; onEdit?: () 
         <p className="mt-1 line-clamp-3 text-[13.5px] leading-snug" style={{ color: s.bio ? C.ink : C.muted }}>{s.bio || `No bio yet.`}</p>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
           <SayIt text={s.pronunciationText} audioUrl={s.pronunciationAudioUrl} />
-          {missing && <span className="text-[12.5px]" style={{ color: "#ff8a80" }}>Needs a {missing}</span>}
+          {missing && <span className="text-[12.5px]" style={{ color: C.bad }}>Needs a {missing}</span>}
           <span className="text-[12.5px]" style={{ color: C.muted }}>{s.sessionIds.length ? `On ${s.sessionIds.length} session${s.sessionIds.length === 1 ? "" : "s"}` : "On no session yet"}</span>
         </div>
         {onEdit && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <Btn small onClick={onEdit} data-testid={`speaker-edit-${s.id}`}>Edit</Btn>
             {canSend && <Btn small disabled={send.isPending} onClick={() => send.mutate({ subjectType: "speaker", subjectId: s.id })} data-testid={`speaker-send-${s.id}`}>{send.isPending ? "Sending…" : "Send to client"}</Btn>}
-            {send.error && <span className="text-[12.5px]" style={{ color: "#ff8a80" }}>{send.error.message}</span>}
+            {send.error && <span className="text-[12.5px]" style={{ color: C.bad }}>{send.error.message}</span>}
           </div>
         )}
       </div>
@@ -95,7 +95,7 @@ function SpeakerForm({ pid, s, onDone }: { pid: number; s?: Speaker; onDone: () 
       <div className="flex flex-wrap items-center gap-2">
         <Btn primary type="submit" disabled={!ok || busy}>{busy ? "Saving…" : s ? "Save" : "Add speaker"}</Btn>
         <Btn onClick={onDone}>Cancel</Btn>
-        <span className="text-[12.5px]" style={{ color: err || !urlOk ? "#ff8a80" : C.muted }}>{err?.message ?? (!urlOk ? "Headshot links start with https://." : s && s.approval !== "none" ? "Saving a change means the client approves this speaker again." : "")}</span>
+        <span className="text-[12.5px]" style={{ color: err || !urlOk ? C.bad : C.muted }}>{err?.message ?? (!urlOk ? "Headshot links start with https://." : s && s.approval !== "none" ? "Saving a change means the client approves this speaker again." : "")}</span>
       </div>
     </form>
   );
@@ -152,7 +152,7 @@ function TemplateRow({ p, t }: { p: Production; t: LiveTemplate }) {
           <p className="text-[12px]" style={{ color: C.muted }}>Fill-ins: {"{{Speaker_Name}} {{Session_Title}} {{Session_Time}} {{Stage}} {{Production}} {{Call_Time}}"}</p>
           <div className="flex flex-wrap items-center gap-2">
             <Btn primary type="submit" disabled={patch.isPending}>{patch.isPending ? "Saving…" : "Save"}</Btn>
-            <span className="text-[12.5px]" style={{ color: patch.error ? "#ff8a80" : C.muted }}>{patch.error?.message ?? (t.state === "approved" ? "Saving makes it a draft again: it needs a new approval before Alex can send it." : "")}</span>
+            <span className="text-[12.5px]" style={{ color: patch.error ? C.bad : C.muted }}>{patch.error?.message ?? (t.state === "approved" ? "Saving makes it a draft again: it needs a new approval before Alex can send it." : "")}</span>
           </div>
         </form>
       )}

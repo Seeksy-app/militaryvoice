@@ -5,9 +5,48 @@ import { Link } from "wouter";
  * Production Command's look, from the approved mockup (26 Nov 2026): navy #071a33, cards #0c2445, gold #e0b23a only as a
  * fill behind navy text, Barlow / Barlow Condensed / IBM Plex Mono. The client portal stays light (ClientPortal.tsx).
  */
-export const C = {
-  bg: "#071a33", head: "#0a2142", card: "#0c2445", line: "#1d3a63", active: "#12345f", muted: "#a9b8cf", gold: "#e0b23a", ink: "#eef2f8",
+export type Theme = "day" | "night";
+type Palette = {
+  scheme: "dark" | "light"; bg: string; head: string; card: string; line: string; active: string; onActive: string; muted: string; dim: string; gold: string; ink: string;
+  /** The page's one primary action, and its text. */
+  primary: string; onPrimary: string;
+  /** The LIVE mark beside the wordmark. */
+  mark: string; onMark: string;
+  ok: string; warn: string; bad: string; info: string; alex: string;
+  /** Behind a warning or note row: a tint at night, the card by day (no tints in Day). */
+  warnBg: string; infoBg: string; badBg: string;
+  hover: string; accent: string;
+  /** Initials behind a face with no photo, and the text on them. */
+  faces: string[]; onFace: string;
 };
+/** Night: the approved 27 Nov navy, unchanged. */
+export const NIGHT: Palette = {
+  scheme: "dark", bg: "#071a33", head: "#0a2142", card: "#0c2445", line: "#1d3a63", active: "#12345f", onActive: "#ffffff", muted: "#a9b8cf", dim: "#7f90ab", gold: "#e0b23a", ink: "#eef2f8",
+  primary: "#e0b23a", onPrimary: "#0b2447", mark: "#e0b23a", onMark: "#0b2447",
+  ok: "#7fe0a6", warn: "#f0c050", bad: "#ff8a80", info: "#8db6f0", alex: "#c4b5fd",
+  warnBg: "rgba(240,192,80,.10)", infoBg: "rgba(141,182,240,.10)", badBg: "rgba(255,120,110,.10)",
+  hover: "rgba(255,255,255,.06)", accent: "#e0b23a",
+  faces: ["#e0b23a", "#8db6f0", "#7fe0a6", "#f2a0b5", "#b9a6f5", "#c9d3e2"], onFace: "#0b2447",
+};
+/** Day: the dashboard's light look. White cards on cool grey, navy text, solid navy selected and primary, live red. */
+export const DAY: Palette = {
+  scheme: "light", bg: "#f3f5f9", head: "#ffffff", card: "#ffffff", line: "#dde3ec", active: "#0b2447", onActive: "#ffffff", muted: "#4f5d72", dim: "#5d6b80", gold: "#e0b23a", ink: "#0d1b2e",
+  primary: "#0b2447", onPrimary: "#ffffff", mark: "#D7141C", onMark: "#ffffff",
+  ok: "#067647", warn: "#8a5a00", bad: "#b42318", info: "#1f4f8f", alex: "#5b3fb5",
+  warnBg: "#ffffff", infoBg: "#ffffff", badBg: "#ffffff",
+  hover: "rgba(11,36,71,.05)", accent: "#0b2447",
+  faces: ["#0b2447", "#1f4f8f", "#067647", "#8a5a00", "#5b3fb5", "#4f5d72"], onFace: "#ffffff",
+};
+/** The palette every LIVE screen reads. LiveApp swaps it in place when the Day/Night switch changes, then redraws. */
+export const C: Palette = { ...NIGHT, faces: [...NIGHT.faces] };
+export const LIVE_RED = "#D7141C";
+export function readTheme(): Theme {
+  try { return localStorage.getItem("live:theme") === "night" ? "night" : "day"; } catch { return "day"; }
+}
+export function applyTheme(t: Theme) {
+  Object.assign(C, t === "night" ? NIGHT : DAY);
+  try { localStorage.setItem("live:theme", t); } catch { /* private window */ }
+}
 export const FONT_BODY = "'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif";
 export const FONT_COND = "'Barlow Condensed', 'Arial Narrow', Arial, sans-serif";
 export const FONT_MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
@@ -52,8 +91,8 @@ export function Card({ title, action, children, className = "", testId }: { titl
 
 /** Gold fill with navy text for the one primary action; outline otherwise. */
 const btnCls = (primary?: boolean, small?: boolean) =>
-  `inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${small ? "h-7 px-2.5 text-[12.5px]" : "h-9 px-3.5 text-[13.5px]"} ${primary ? "hover:brightness-105" : "border hover:bg-white/5"}`;
-const btnStyle = (primary?: boolean) => (primary ? { background: C.gold, color: "#0b2447" } : { borderColor: C.line, color: C.ink });
+  `inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${small ? "h-7 px-2.5 text-[12.5px]" : "h-9 px-3.5 text-[13.5px]"} ${primary ? "hover:brightness-110" : "border hover:bg-[var(--lv-hover)]"}`;
+const btnStyle = (primary?: boolean) => (primary ? { background: C.primary, color: C.onPrimary } : { borderColor: C.line, color: C.ink, background: C.scheme === "light" ? C.card : undefined });
 export function Btn({ children, primary, small, className = "", ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; small?: boolean }) {
   return <button type="button" {...rest} className={`${btnCls(primary, small)} ${className}`} style={btnStyle(primary)}>{children}</button>;
 }
@@ -64,6 +103,11 @@ export function LinkBtn({ href, children, primary, small, className = "", testId
 
 export type Tone = "muted" | "ok" | "warn" | "gold" | "bad" | "alex" | "info";
 export function Pill({ children, tone = "muted" }: { children: ReactNode; tone?: Tone }) {
+  // Day has no tinted pills: a solid dot and the words in the tone's colour.
+  if (C.scheme === "light") {
+    const c = { muted: C.muted, bad: C.bad, alex: C.alex, info: C.info, ok: C.ok, warn: C.warn, gold: C.ink }[tone];
+    return <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold" style={{ color: c }}><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: c }} aria-hidden />{children}</span>;
+  }
   const s = {
     muted: { background: "rgba(255,255,255,.08)", color: C.muted },
     bad: { background: "rgba(255,120,110,.14)", color: "#ff8a80" },
@@ -95,7 +139,7 @@ export function Row({ label, children }: { label: ReactNode; children: ReactNode
   );
 }
 
-const inputCls = "h-9 w-full min-w-0 rounded-md border bg-transparent px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-[#e0b23a]/60";
+const inputCls = "h-9 w-full min-w-0 rounded-md border bg-transparent px-2.5 text-[14px] outline-none focus:ring-2 focus:ring-[var(--lv-accent)]/60";
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
@@ -105,10 +149,10 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 export function Input(p: React.InputHTMLAttributes<HTMLInputElement>) {
-  return <input {...p} className={`${inputCls} ${p.className ?? ""}`} style={{ borderColor: C.line, color: C.ink, colorScheme: "dark", ...p.style }} />;
+  return <input {...p} className={`${inputCls} ${p.className ?? ""}`} style={{ borderColor: C.line, color: C.ink, colorScheme: C.scheme, ...p.style }} />;
 }
 export function Select({ children, ...p }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return <select {...p} className={`${inputCls} ${p.className ?? ""}`} style={{ borderColor: C.line, color: C.ink, background: C.bg, colorScheme: "dark" }}>{children}</select>;
+  return <select {...p} className={`${inputCls} ${p.className ?? ""}`} style={{ borderColor: C.line, color: C.ink, background: C.bg, colorScheme: C.scheme }}>{children}</select>;
 }
 
 export const fmtDay = (d: string) => (d ? new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
@@ -165,14 +209,13 @@ export function readTime(text: string) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} read`;
 }
 
-const FACE_BG = ["#e0b23a", "#8db6f0", "#7fe0a6", "#f2a0b5", "#b9a6f5", "#c9d3e2"];
 /** A person's headshot, or their initials on a steady colour. */
 export function Face({ name, photoUrl = "", size = 26, ring = C.card }: { name: string; photoUrl?: string; size?: number; ring?: string }) {
-  const i = name.split("").reduce((n, ch) => n + ch.charCodeAt(0), 0) % FACE_BG.length;
+  const i = name.split("").reduce((n, ch) => n + ch.charCodeAt(0), 0) % C.faces.length;
   const st = { width: size, height: size, boxShadow: `0 0 0 2px ${ring}` };
   return photoUrl
     ? <img src={photoUrl} alt="" className="shrink-0 rounded-full object-cover" style={st} />
-    : <span className="flex shrink-0 items-center justify-center rounded-full font-bold" style={{ ...st, background: FACE_BG[i], color: "#0b2447", fontSize: Math.round(size * 0.4) }} aria-hidden>{initials(name)}</span>;
+    : <span className="flex shrink-0 items-center justify-center rounded-full font-bold" style={{ ...st, background: C.faces[i], color: C.onFace, fontSize: Math.round(size * 0.4) }} aria-hidden>{initials(name)}</span>;
 }
 
 /** How to say a name, with Play when there's a recording. */
@@ -182,7 +225,7 @@ export function SayIt({ text, audioUrl, light = false }: { text: string; audioUr
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 text-[12.5px]" style={{ color: light ? "#4f5d72" : C.muted }}>
       <span className="whitespace-nowrap">Say it:</span> <span style={{ color: light ? "#0d1b2e" : C.ink }}>{text || "listen"}</span>
-      {a && <button type="button" onClick={() => { a.currentTime = 0; void a.play(); }} className="font-semibold hover:underline" style={{ color: light ? "#1f4f8f" : "#8db6f0" }}>▶ Play</button>}
+      {a && <button type="button" onClick={() => { a.currentTime = 0; void a.play(); }} className="font-semibold hover:underline" style={{ color: light ? "#1f4f8f" : C.info }}>▶ Play</button>}
     </span>
   );
 }
@@ -196,7 +239,7 @@ export function Tabs<K extends string | number>({ items, value, onChange, testId
         return (
           <button key={String(t.key)} type="button" role="tab" aria-selected={on} onClick={() => onChange(t.key)}
             className="h-7 whitespace-nowrap rounded px-2.5 text-[13px] font-semibold"
-            style={on ? { background: C.active, color: "#fff" } : { color: C.muted }}>{t.label}</button>
+            style={on ? { background: C.active, color: C.onActive } : { color: C.muted }}>{t.label}</button>
         );
       })}
     </div>
@@ -212,8 +255,8 @@ export function Chips<K extends string>({ items, value, onChange }: { items: { k
         return (
           <button key={t.key} type="button" onClick={() => onChange(t.key)} aria-pressed={on}
             className="h-7 whitespace-nowrap rounded-full border px-2.5 text-[12.5px] font-semibold"
-            style={on ? { borderColor: "#8db6f0", background: "rgba(141,182,240,.14)", color: "#fff" } : { borderColor: C.line, color: C.muted }}>
-            {t.label}{t.n !== undefined && <span className="ml-1" style={{ color: on ? "#fff" : C.ink }}>{t.n}</span>}
+            style={on ? (C.scheme === "light" ? { borderColor: C.active, background: C.active, color: C.onActive } : { borderColor: "#8db6f0", background: "rgba(141,182,240,.14)", color: "#fff" }) : { borderColor: C.line, color: C.muted, background: C.scheme === "light" ? C.card : undefined }}>
+            {t.label}{t.n !== undefined && <span className="ml-1" style={{ color: on ? C.onActive : C.ink }}>{t.n}</span>}
           </button>
         );
       })}
@@ -227,5 +270,5 @@ export function ApproveBtn({ children = "Approve", ...p }: React.ButtonHTMLAttri
 }
 
 export const TextArea = (p: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => (
-  <textarea {...p} className={`w-full min-w-0 rounded-md border bg-transparent px-2.5 py-2 text-[14px] leading-snug outline-none focus:ring-2 focus:ring-[#e0b23a]/60 ${p.className ?? ""}`} style={{ borderColor: C.line, color: C.ink, background: C.bg, colorScheme: "dark" }} />
+  <textarea {...p} className={`w-full min-w-0 rounded-md border bg-transparent px-2.5 py-2 text-[14px] leading-snug outline-none focus:ring-2 focus:ring-[var(--lv-accent)]/60 ${p.className ?? ""}`} style={{ borderColor: C.line, color: C.ink, background: C.bg, colorScheme: C.scheme }} />
 );

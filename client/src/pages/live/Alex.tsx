@@ -89,7 +89,7 @@ function Proposal({ a, pid }: { a: AiProposal; pid: number }) {
         <p className="mt-1 text-[12.5px]" style={{ color: C.muted }}>
           {[SOURCE(a.source), was && key !== "text" ? "Replaces what's there now" : "", quoted ? "Her voice is made only after this is approved" : ""].filter(Boolean).join(" · ")}
         </p>
-        {act.error && <p className="mt-1 text-[12.5px]" style={{ color: "#ff8a80" }}>{act.error.message}</p>}
+        {act.error && <p className="mt-1 text-[12.5px]" style={{ color: C.bad }}>{act.error.message}</p>}
       </div>
       <div className="ml-auto flex shrink-0 items-start gap-2">
         {editing ? (
@@ -110,7 +110,7 @@ function Proposal({ a, pid }: { a: AiProposal; pid: number }) {
 }
 
 function Thumb({ url, word, checker = false }: { url?: string; word: string; checker?: boolean }) {
-  const bg = checker ? { backgroundImage: "repeating-conic-gradient(#1d3a63 0 25%, #12345f 0 50%)", backgroundSize: "10px 10px" } : { background: C.active };
+  const bg = checker ? { backgroundImage: `repeating-conic-gradient(${C.line} 0 25%, ${C.scheme === "light" ? C.bg : C.active} 0 50%)`, backgroundSize: "10px 10px" } : { background: C.active };
   return url
     ? <img src={url} alt={word} className="h-14 w-14 shrink-0 rounded-md object-cover" style={bg} />
     : <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md text-[11.5px]" style={{ ...bg, color: C.muted }}>{word}</span>;
@@ -132,7 +132,7 @@ function Jobs() {
   ];
   return (
     <Card title="Her jobs" action={current && canManageAlex(current) ? <LinkBtn small href="/crew">Change</LinkBtn> : undefined} testId="alex-jobs">
-      {alex?.status === "removed" && <p className="mb-1 text-[13px]" style={{ color: "#f0c050" }}>Alex is off this production.</p>}
+      {alex?.status === "removed" && <p className="mb-1 text-[13px]" style={{ color: C.warn }}>Alex is off this production.</p>}
       {rows.map(([k, sub, v, ok]) => (
         <div key={k} className="flex items-center justify-between gap-3 border-b py-1.5 text-[13.5px] last:border-b-0" style={{ borderColor: C.line }}>
           <span className="min-w-0 truncate"><b>{k}</b> <span style={{ color: C.muted }}>{sub}</span></span>
@@ -161,7 +161,7 @@ function Activity() {
 function ActivityRow({ a }: { a: ActivityEntry }) {
   const alex = a.actor === "alex";
   const mv = /@militaryvoices?\.ai$/i.test(a.who);
-  const [letter, bg] = alex ? ["A", "#b9a6f5"] : a.actor === "script" ? ["S", "#c9d3e2"] : mv ? ["P", "#c9d3e2"] : ["C", "#e0b23a"];
+  const [letter, bg] = alex ? ["A", C.faces[4]] : a.actor === "script" ? ["S", C.faces[5]] : mv ? ["P", C.faces[5]] : ["C", C.faces[0]];
   const who = alex ? "" : a.actor === "script" ? "Automatic: " : mv ? `${shortWho(a.who)} ` : "Client ";
   const d = new Date(a.at);
   const t = d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -171,7 +171,7 @@ function ActivityRow({ a }: { a: ActivityEntry }) {
   const what = a.summary?.trim() ? `${verb} · ${a.summary.trim()}` : verb;
   return (
     <div className="flex items-center gap-2.5 border-b py-1.5 text-[13.5px] last:border-b-0" style={{ borderColor: C.line }}>
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold" style={{ background: bg, color: "#0b2447" }} aria-label={alex ? "Alex" : undefined}>{letter}</span>
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold" style={{ background: bg, color: C.onFace }} aria-label={alex ? "Alex" : undefined}>{letter}</span>
       <span className="min-w-0 flex-1 truncate" title={`${a.who}: ${what}`}>{who}{what}</span>
       <span className="shrink-0 text-[12.5px] tabular-nums" style={{ color: C.muted }}>{t}</span>
     </div>

@@ -24,7 +24,7 @@ export default function RunOfShow({ view = "" }: { view?: string }) {
         <h1 className="text-[24px] font-semibold leading-none" style={{ fontFamily: FONT_COND }}>Run of show</h1>
         <nav className="flex gap-3 text-[14px] font-semibold" aria-label="Run of show">
           {views.map((v) => (
-            <Link key={v.key} href={`/run-of-show${v.key ? `/${v.key}` : ""}`} className="border-b-2 pb-0.5" style={view === v.key ? { borderColor: C.gold, color: "#fff" } : { borderColor: "transparent", color: C.muted }}>{v.label}</Link>
+            <Link key={v.key} href={`/run-of-show${v.key ? `/${v.key}` : ""}`} className="border-b-2 pb-0.5" style={view === v.key ? { borderColor: C.scheme === "light" ? C.active : C.gold, color: C.scheme === "light" ? C.ink : "#fff" } : { borderColor: "transparent", color: C.muted }}>{v.label}</Link>
           ))}
         </nav>
       </div>
@@ -65,7 +65,7 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit, canDecide = false, porta
   const send = useRequestApproval(pid);
 
   if (stagesQ.isLoading) return <Loading />;
-  if (!stages.length) return <Card><p className="text-[13.5px]" style={{ color: C.muted }}>No stage yet. {canEdit && <Link href={`/events/${pid}`} className="font-semibold hover:underline" style={{ color: C.gold }}>Add a stage</Link>}</p></Card>;
+  if (!stages.length) return <Card><p className="text-[13.5px]" style={{ color: C.muted }}>No stage yet. {canEdit && <Link href={`/events/${pid}`} className="font-semibold hover:underline" style={{ color: C.scheme === "light" ? C.info : C.gold }}>Add a stage</Link>}</p></Card>;
 
   const all = (ros?.sessions ?? []).filter((x) => dayIn(x.startsAt, tz) === day);
   const changed = new Set([...(ros?.changes.added ?? []), ...(ros?.changes.changed ?? [])]);
@@ -85,7 +85,7 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit, canDecide = false, porta
         {stages.length > 1 && <Tabs items={stages.map((s) => ({ key: s.id, label: s.name }))} value={stageId!} onChange={(k) => { setStage(k); setEditing(null); }} testId="ros-stages" />}
         {days.length > 0 && <Tabs items={days.map((d) => ({ key: d, label: dayTab(d) }))} value={day} onChange={(k) => { setDay(k); setEditing(null); }} testId="ros-days" />}
         <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          {ros && <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-[12.5px] font-semibold" style={{ background: "rgba(240,192,80,.14)", color: "#f0c050" }} data-testid="ros-version">v{ros.version} · {STATE_CHIP[ros.state]}</span>}
+          {ros && <span className="whitespace-nowrap rounded-full px-2.5 py-1 text-[12.5px] font-semibold" style={C.scheme === "light" ? { color: C.warn, border: `1px solid ${C.line}`, background: C.card, borderRadius: 6 } : { background: "rgba(240,192,80,.14)", color: C.warn }} data-testid="ros-version">v{ros.version} · {STATE_CHIP[ros.state]}</span>}
           {canEdit && ros && !v2 && <Btn onClick={() => setEditing("new")} data-testid="ros-add"><Plus className="h-4 w-4" aria-hidden />Add session</Btn>}
           {canEdit && ros && v2 && shareLink && (
             <Btn title={`Their portal: ${shareLink}. They sign in with a code sent to their email.`} data-testid="ros-share"
@@ -102,13 +102,13 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit, canDecide = false, porta
           )}
         </div>
       </div>
-      {send.error && <p className="text-[13px]" style={{ color: "#ff8a80" }}>{send.error.message}</p>}
+      {send.error && <p className="text-[13px]" style={{ color: C.bad }}>{send.error.message}</p>}
 
       {ros && asked && (
         <Banner tone="bad"><b>The client asked for changes to v{asked.version}:</b> {asked.note || "no note"}</Banner>
       )}
       {ros && ros.approvedVersion && nChanges > 0 && (
-        <Banner tone="warn" action={<button type="button" className="font-semibold hover:underline" style={{ color: C.gold }} onClick={() => setOnlyChanges(!onlyChanges)} data-testid="ros-see-changes">{onlyChanges ? "Show the whole day" : "See what changed"}</button>}>
+        <Banner tone="warn" action={<button type="button" className="font-semibold hover:underline" style={{ color: C.scheme === "light" ? C.info : C.gold }} onClick={() => setOnlyChanges(!onlyChanges)} data-testid="ros-see-changes">{onlyChanges ? "Show the whole day" : "See what changed"}</button>}>
           <b>{nChanges} change{nChanges === 1 ? "" : "s"} since the client approved v{ros.approvedVersion}:</b>{" "}
           {[
             ...ros.changes.changed.map((id) => ros.sessions.find((x) => x.id === id)?.title).filter(Boolean).map((t) => `${t} changed`),
@@ -121,7 +121,7 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit, canDecide = false, porta
       {q.isLoading ? <Loading /> : notYet(q.error) ? (
         <Card><p className="text-[13.5px]" style={{ color: C.muted }}>The run of show opens here once it's switched on for this production.</p></Card>
       ) : q.error ? (
-        <Card><p className="text-[13.5px]" style={{ color: "#ff8a80" }}>{q.error.message}</p></Card>
+        <Card><p className="text-[13.5px]" style={{ color: C.bad }}>{q.error.message}</p></Card>
       ) : ros && v2 ? (
         <RosV2Day ros={ros} pid={pid} tz={tz} day={day} dayRow={dayRow} canEdit={canEdit} canDecide={canDecide} speakers={speakers} sponsors={sponsors.data ?? []}
           editing={editing} setEditing={setEditing}
@@ -145,7 +145,7 @@ function Sessions({ pid, tz, startsOn, endsOn, canEdit, canDecide = false, porta
 
       {ros && (
         <p className="flex items-start gap-2 text-[13px]" style={{ color: C.muted }} data-testid="ros-console-note">
-          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: ros.approvedVersion ? "#5fd08f" : "#7f90ab" }} aria-hidden />
+          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: ros.approvedVersion ? C.ok : C.dim }} aria-hidden />
           <span>
             {ros.approvedVersion
               ? <>The stage studio's console runs <b style={{ color: C.ink }}>v{ros.approvedVersion}</b>, the last version the client approved{ros.version > ros.approvedVersion ? `, until they approve v${ros.version}` : ""}.</>
@@ -190,7 +190,7 @@ function Rows({ rows, all, ros, tz, speakers, canEdit, pid, editing, setEditing,
 
   return (
     <>
-      {err && <p className="border-b px-3 py-2 text-[13px]" style={{ borderColor: C.line, color: "#ff8a80" }}>{err}</p>}
+      {err && <p className="border-b px-3 py-2 text-[13px]" style={{ borderColor: C.line, color: C.bad }}>{err}</p>}
       {rows.map((x) => {
         const [label, tone] = rowState(x, ros, speakers);
         const sub = subline(x);
@@ -208,12 +208,12 @@ function Rows({ rows, all, ros, tz, speakers, canEdit, pid, editing, setEditing,
               className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:grid md:min-h-[50px] md:py-1.5"
               style={{
                 ...GRID,
-                background: over === x.id ? "rgba(224,178,58,.10)" : tone === "warn" ? "rgba(240,192,80,.035)" : undefined,
+                background: over === x.id ? (C.scheme === "light" ? "#eef1f6" : "rgba(224,178,58,.10)") : tone === "warn" && C.scheme === "dark" ? "rgba(240,192,80,.035)" : undefined,
                 opacity: drag === x.id ? 0.5 : x.status === "cancelled" ? 0.6 : 1,
               }}
               data-testid={`ros-row-${x.id}`}
             >
-              <span className="hidden md:block" style={{ color: "#5b6f8f", cursor: dragOk ? "grab" : "default" }} aria-hidden>{dragOk && <GripVertical className="h-4 w-4" />}</span>
+              <span className="hidden md:block" style={{ color: C.dim, cursor: dragOk ? "grab" : "default" }} aria-hidden>{dragOk && <GripVertical className="h-4 w-4" />}</span>
               <span className="w-[92px] shrink-0 whitespace-nowrap text-[13.5px] tabular-nums md:w-auto" style={{ fontFamily: FONT_MONO }}>{clockIn(x.startsAt, tz)}–{clockIn(x.endsAt, tz)}</span>
               <div className="min-w-0 flex-1 basis-[calc(100%-110px)] md:basis-auto">
                 <p className={`line-clamp-2 text-[14.5px] font-semibold leading-snug ${x.status === "cancelled" ? "line-through" : ""}`}>{x.title}</p>
@@ -262,9 +262,9 @@ function subline(x: Session) {
 }
 
 function Banner({ tone, children, action }: { tone: "warn" | "bad"; children: ReactNode; action?: ReactNode }) {
-  const c = tone === "warn" ? "#f0c050" : "#ff8a80";
+  const c = tone === "warn" ? C.warn : C.bad;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border-l-[3px] px-3 py-2 text-[13.5px]" style={{ borderColor: c, background: tone === "warn" ? "rgba(240,192,80,.08)" : "rgba(255,120,110,.08)" }} data-testid={`ros-banner-${tone}`}>
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border-l-[3px] px-3 py-2 text-[13.5px]" style={{ borderColor: c, background: tone === "warn" ? C.warnBg : C.badBg, ...(C.scheme === "light" ? { border: `1px solid ${C.line}`, borderLeft: `3px solid ${c}` } : {}) }} data-testid={`ros-banner-${tone}`}>
       <span className="min-w-0 flex-1">{children}</span>
       {action && <span className="shrink-0">{action}</span>}
     </div>
@@ -319,31 +319,31 @@ function SessionForm({ pid, tz, stageId, day, days, speakers, session, startAfte
               <span key={p.speakerId} className="inline-flex h-8 items-center gap-1.5 rounded-full border pl-1 pr-1.5 text-[13px]" style={{ borderColor: C.line }}>
                 <Face name={s?.name ?? "?"} photoUrl={s?.photoUrl} size={22} />
                 {s?.name ?? "Speaker"}
-                <select value={p.role} onChange={(e) => set("people", f.people.map((y, j) => (j === i ? { ...y, role: e.target.value as typeof p.role } : y)))} className="bg-transparent text-[12.5px] outline-none" style={{ color: C.muted, colorScheme: "dark" }} aria-label={`${s?.name ?? "Speaker"}'s role`}>
+                <select value={p.role} onChange={(e) => set("people", f.people.map((y, j) => (j === i ? { ...y, role: e.target.value as typeof p.role } : y)))} className="bg-transparent text-[12.5px] outline-none" style={{ color: C.muted, colorScheme: C.scheme }} aria-label={`${s?.name ?? "Speaker"}'s role`}>
                   {(["speaker", "moderator", "host", "performer"] as const).map((r) => <option key={r} value={r} style={{ background: C.bg }}>{r[0].toUpperCase() + r.slice(1)}</option>)}
                 </select>
-                <button type="button" onClick={() => set("people", f.people.filter((_, j) => j !== i))} aria-label={`Take ${s?.name ?? "them"} off`} className="rounded-full p-0.5 hover:bg-white/10"><X className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => set("people", f.people.filter((_, j) => j !== i))} aria-label={`Take ${s?.name ?? "them"} off`} className="rounded-full p-0.5 hover:bg-[var(--lv-hover)]"><X className="h-3.5 w-3.5" /></button>
               </span>
             );
           })}
           {left.length > 0 && (
-            <select value="" onChange={(e) => e.target.value && set("people", [...f.people, { speakerId: Number(e.target.value), role: "speaker" }])} className="h-8 rounded-full border bg-transparent px-2.5 text-[13px] outline-none" style={{ borderColor: C.line, color: C.muted, colorScheme: "dark" }} aria-label="Add a speaker" data-testid="ros-form-add-person">
+            <select value="" onChange={(e) => e.target.value && set("people", [...f.people, { speakerId: Number(e.target.value), role: "speaker" }])} className="h-8 rounded-full border bg-transparent px-2.5 text-[13px] outline-none" style={{ borderColor: C.line, color: C.muted, colorScheme: C.scheme }} aria-label="Add a speaker" data-testid="ros-form-add-person">
               <option value="" style={{ background: C.bg }}>+ Add a speaker</option>
               {left.map((s) => <option key={s.id} value={s.id} style={{ background: C.bg }}>{s.name}</option>)}
             </select>
           )}
-          <Link href="/run-of-show/speakers" className="text-[12.5px] font-semibold hover:underline" style={{ color: "#8db6f0" }}>New speaker</Link>
+          <Link href="/run-of-show/speakers" className="text-[12.5px] font-semibold hover:underline" style={{ color: C.info }}>New speaker</Link>
         </div>
       </div>
       <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
         <Field label="MV notes (the client never sees these)"><TextArea rows={2} value={f.notes} onChange={(e) => set("notes", e.target.value)} maxLength={4000} /></Field>
-        <label className="flex h-9 items-center gap-2 text-[13.5px]"><input type="checkbox" checked={f.mvOnly} onChange={(e) => set("mvOnly", e.target.checked)} className="h-4 w-4 accent-[#e0b23a]" />MV and crew only</label>
+        <label className="flex h-9 items-center gap-2 text-[13.5px]"><input type="checkbox" checked={f.mvOnly} onChange={(e) => set("mvOnly", e.target.checked)} className="h-4 w-4 accent-[var(--lv-accent)]" />MV and crew only</label>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Btn primary type="submit" disabled={!ok || busy} data-testid="ros-form-save">{busy ? "Saving…" : session ? "Save" : "Add session"}</Btn>
         <Btn onClick={onDone}>Cancel</Btn>
         {session && <Btn className="ml-auto" disabled={busy} onClick={() => { if (window.confirm(`Remove ${session.title}? It leaves the console at the next approval.`)) del.mutate(session.id, { onSuccess: onDone }); }}>Remove session</Btn>}
-        <span className="basis-full text-[12.5px]" style={{ color: error ? "#ff8a80" : C.muted }}>
+        <span className="basis-full text-[12.5px]" style={{ color: error ? C.bad : C.muted }}>
           {error?.message ?? (!okTime ? "It has to end after it starts." : session && !session.mvOnly ? "Saving a change means the client approves this day again." : "")}
         </span>
       </div>

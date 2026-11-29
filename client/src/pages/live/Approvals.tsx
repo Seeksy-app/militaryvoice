@@ -140,7 +140,7 @@ export function Decide({ a, light = false, render }: { a: Approval; light?: bool
           </div>
         </form>
       )}
-      {act.error && <span className="text-[12.5px]" style={{ color: light ? "#b42318" : "#ff8a80" }}>{act.error.message}</span>}
+      {act.error && <span className="text-[12.5px]" style={{ color: light ? "#b42318" : C.bad }}>{act.error.message}</span>}
     </div>
   );
   return <>{render(buttons, note)}</>;

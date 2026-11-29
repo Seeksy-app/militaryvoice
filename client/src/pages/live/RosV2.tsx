@@ -3,7 +3,7 @@ import { Download, Pencil, Play, Plus, Search, Wand2 } from "lucide-react";
 import { PART_KIND_LABEL, SESSION_FORMAT_LABEL, seatsFor, type LiveSponsor, type RunOfShow, type Session, type SessionFormat, type SessionPart, type StageDay, type Submission } from "@shared/live";
 import { useAddSession, useDecide, useLayoutDay, usePatchPart, usePatchSession, usePutDay, useScriptRead, type Speaker } from "./api";
 import { C, clockIn, FONT_MONO, hmIn, zonedIso } from "./ui";
-import { CheckBox, condLabel, fileStatus, LIGHT, MediaDialog, secs, StatusLine, Toggle, type Pal } from "./rosKit";
+import { CheckBox, condLabel, DARK, fileStatus, LIGHT, MediaDialog, secs, StatusLine, Toggle, type Pal } from "./rosKit";
 
 /**
  * Run of show v2 for one stage's day (Packet C1, the mockup Andrew approved 29 Nov): segments with their five parts,
@@ -11,8 +11,8 @@ import { CheckBox, condLabel, fileStatus, LIGHT, MediaDialog, secs, StatusLine, 
  * host team added, waiting for MV; and the day line with its tally. v1 sessions on the same day show as plain rows.
  */
 
-/** Light, as the mockup is drawn (Andrew, 29 Nov: "hard to look at when it's dark"). One line back to DARK for Night. */
-const pal: Pal = LIGHT;
+/** Light by Day (Andrew, 29 Nov: "hard to look at when it's dark"), the navy at Night: set each time the day draws. */
+let pal: Pal = LIGHT;
 /** Buttons in the palette: solid navy for the one primary, white with a thin border for the rest. */
 function Btn({ children, primary, small, className = "", ...rest }: React.ButtonHTMLAttributes<HTMLButtonElement> & { primary?: boolean; small?: boolean }) {
   return (
@@ -33,6 +33,7 @@ export function RosV2Day({ ros, pid, tz, day, dayRow, canEdit, canDecide, speake
   ros: RunOfShow; pid: number; tz: string; day: string; dayRow: StageDay | undefined; canEdit: boolean; canDecide: boolean;
   speakers: Map<number, Speaker>; sponsors: LiveSponsor[]; form: (x: Session) => ReactNode; editing: number | "new" | null; setEditing: (x: number | null) => void;
 }) {
+  pal = C.scheme === "light" ? LIGHT : DARK;
   const [q, setQ] = useState("");
   const [media, setMedia] = useState<{ session: Session; between: Session | null; partId?: number } | null>(null);
   const all = useMemo(() => ros.sessions.filter((x) => dayIn(x.startsAt, tz) === day), [ros, tz, day]);

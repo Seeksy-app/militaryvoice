@@ -26,7 +26,7 @@ export default function Events() {
           </thead>
           <tbody>
             {productions.map((p) => (
-              <tr key={p.id} className="cursor-pointer border-b last:border-b-0 hover:bg-white/5" style={{ borderColor: C.line }}
+              <tr key={p.id} className="cursor-pointer border-b last:border-b-0 hover:bg-[var(--lv-hover)]" style={{ borderColor: C.line }}
                 onClick={() => { setCurrent(p.id); go(`/events/${p.id}`); }} data-testid={`live-event-row-${p.id}`}>
                 <td className="max-w-[320px] truncate px-3 py-2 font-semibold">{p.name}</td>
                 <td className="px-3 py-2" style={{ color: C.muted }}>{p.org?.name ?? "Not set"}</td>
@@ -92,7 +92,7 @@ export function EventEdit({ id }: { id: number | null }) {
   return (
     <div className="flex flex-col gap-3" data-testid="live-event-edit">
       <div className="flex items-center gap-2">
-        <Link href="/events" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-white/5" aria-label="Back to Events"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
+        <Link href="/events" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-[var(--lv-hover)]" aria-label="Back to Events"><ChevronLeft className="h-5 w-5" aria-hidden /></Link>
         <h1 className="min-w-0 truncate text-[24px] font-semibold leading-none" style={{ fontFamily: FONT_COND }}>{id === null ? "New production" : p!.name}</h1>
       </div>
       <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
@@ -121,7 +121,7 @@ export function EventEdit({ id }: { id: number | null }) {
               <div className="col-span-2"><Field label="Scope"><Input value={f.scope} onChange={(e) => setF({ ...f, scope: e.target.value })} placeholder="Stages, cameras, destinations, deliverables" maxLength={4000} /></Field></div>
               <div className="col-span-2 flex items-center gap-3 pt-1">
                 <Btn primary type="submit" disabled={busy || !ready || (id !== null && !dirty)} data-testid="live-f-save">{busy ? "Saving…" : id === null ? "Create production" : "Save changes"}</Btn>
-                <span className="text-[13px]" style={{ color: err || datesBad ? "#ff8a80" : C.muted }}>{datesBad ? "The last day is before the first." : err ?? (saved ? "Saved." : "")}</span>
+                <span className="text-[13px]" style={{ color: err || datesBad ? C.bad : C.muted }}>{datesBad ? "The last day is before the first." : err ?? (saved ? "Saved." : "")}</span>
               </div>
             </form>
           ) : (
@@ -193,7 +193,7 @@ function Stages({ productionId, canAdd }: { productionId: number; canAdd: boolea
           )}
           <div className="col-span-2 flex items-center gap-3">
             <Btn type="submit" disabled={busy || !ready} data-testid="live-stage-add">{busy ? "Adding…" : "Add stage"}</Btn>
-            {err && <span className="text-[13px] text-[#ff8a80]">{err}</span>}
+            {err && <span className="text-[13px] text-[var(--lv-bad)]">{err}</span>}
           </div>
         </form>
       )}
@@ -239,7 +239,7 @@ function ClientBrand({ org }: { org: LiveOrg }) {
         {color && <button type="button" className="h-9 shrink-0 px-1 text-[13px] hover:underline" style={{ color: C.muted }} onClick={() => setColor("")}>Use navy</button>}
         <Btn type="submit" small disabled={!dirty || !logoOk || save.isPending} data-testid="live-brand-save">{save.isPending ? "Saving…" : "Save"}</Btn>
       </div>
-      <p className="mt-1.5 text-[12.5px]" style={{ color: !logoOk || broken || save.error ? "#ff8a80" : C.muted }}>
+      <p className="mt-1.5 text-[12.5px]" style={{ color: !logoOk || broken || save.error ? C.bad : C.muted }}>
         {!logoOk ? "Logo links start with https://." : broken ? "That link doesn't open as an image." : save.error?.message ?? (saved ? "Saved. The client's portal shows it now." : `Shows on ${org.name}'s portal, for every production with them.`)}
       </p>
     </form>

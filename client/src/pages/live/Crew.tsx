@@ -39,8 +39,8 @@ export default function Crew() {
               role="tab"
               aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className="h-8 rounded-md px-3 text-[13.5px] font-semibold hover:bg-white/5"
-              style={tab === t ? { background: C.active, color: "#fff" } : { color: C.muted }}
+              className="h-8 rounded-md px-3 text-[13.5px] font-semibold hover:bg-[var(--lv-hover)]"
+              style={tab === t ? { background: C.active, color: C.onActive } : { color: C.muted }}
             >
               {t === "crew" ? "People" : t === "kit" ? "Kit" : "Signal"}
             </button>
@@ -131,7 +131,7 @@ function Invite({ productionId, roles, asMv }: { productionId: number; roles: Me
         )}
         <Btn primary type="submit" disabled={!ok || save.isPending} data-testid="live-invite-save">{save.isPending ? "Saving…" : "Save invite"}</Btn>
       </form>
-      <p className="mt-2 text-[13px]" style={{ color: save.error ? "#ff8a80" : done ? "#7fe0a6" : C.muted }} role="status">
+      <p className="mt-2 text-[13px]" style={{ color: save.error ? C.bad : done ? C.ok : C.muted }} role="status">
         {save.error?.message ?? (done || (isSponsor ? "A Sponsor Contact sees only their sponsor, and sends the file for their spot. Invites are saved, not emailed." : "Invites are saved, not emailed. We'll send them when invites are switched on."))}
       </p>
     </Card>
@@ -173,7 +173,7 @@ function AlexRow({ m, productionId, canManage }: { m: Member; productionId: numb
               <button
                 type="button"
                 onClick={() => { if (window.confirm("Take Alex off this production? Alex stops doing these jobs here until you put Alex back.")) patch.mutate({ status: "removed" }); }}
-                className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-white/10"
+                className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-[var(--lv-hover)]"
                 style={{ color: C.muted }}
                 aria-label="Take Alex off this production"
                 title="Take off"
@@ -189,7 +189,7 @@ function AlexRow({ m, productionId, canManage }: { m: Member; productionId: numb
           <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-3">
             {ALEX_JOBS.map((j) => (
               <label key={j} className="flex cursor-pointer items-center gap-2 text-[13px]">
-                <input type="checkbox" checked={jobs.includes(j)} onChange={() => toggle(j)} className="h-4 w-4 accent-[#e0b23a]" />
+                <input type="checkbox" checked={jobs.includes(j)} onChange={() => toggle(j)} className="h-4 w-4 accent-[var(--lv-accent)]" />
                 {ALEX_JOB_LABEL[j]}
               </label>
             ))}
@@ -201,7 +201,7 @@ function AlexRow({ m, productionId, canManage }: { m: Member; productionId: numb
           </div>
         </div>
       )}
-      {patch.error && <p className="mt-1 text-[12px] text-[#ff8a80]">{patch.error.message}</p>}
+      {patch.error && <p className="mt-1 text-[12px] text-[var(--lv-bad)]">{patch.error.message}</p>}
     </div>
   );
 }
@@ -236,7 +236,7 @@ function MemberRow({ m, roles, productionId, self }: { m: Member; roles: MemberR
           value={asSponsor ? "sponsor_contact" : m.role}
           onChange={(e) => pickRole(e.target.value as MemberRole)}
           className="h-8 w-[150px] rounded-md border bg-transparent px-2 text-[13px] outline-none"
-          style={{ borderColor: C.line, color: C.ink, colorScheme: "dark" }}
+          style={{ borderColor: C.line, color: C.ink, colorScheme: C.scheme }}
           aria-label={`Role for ${m.email}`}
         >
           {roles.filter((r) => sideOf(r) === sideOf(m.role)).map((r) => <option key={r} value={r} style={{ background: C.bg }}>{ROLE_LABEL[r]}</option>)}
@@ -253,7 +253,7 @@ function MemberRow({ m, roles, productionId, self }: { m: Member; roles: MemberR
         <button
           type="button"
           onClick={() => { if (window.confirm(`Take ${m.email} off this production?`)) patch.mutate({ status: "removed" }); }}
-          className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-white/10"
+          className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-[var(--lv-hover)]"
           style={{ color: C.muted }}
           aria-label={`Remove ${m.email}`}
           title="Remove"
@@ -262,7 +262,7 @@ function MemberRow({ m, roles, productionId, self }: { m: Member; roles: MemberR
         </button>
       ) : <span className="w-8" />}
       {asSponsor && !patch.error && <span className="basis-full text-[12.5px] sm:text-right" style={{ color: C.muted }}>Pick the sponsor they speak for to make them a Sponsor Contact.</span>}
-      {patch.error && <span className="text-[12px] text-[#ff8a80]">{patch.error.message}</span>}
+      {patch.error && <span className="text-[12px] text-[var(--lv-bad)]">{patch.error.message}</span>}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, Check, Film, Image as ImageIcon, Loader2, Upload, X } from "lucide-react";
 import { PART_KIND_LABEL, PART_LAYOUT_LABEL, type FileCheck, type PartKind, type PartLayout, type Session, type SessionPart } from "@shared/live";
 import { getMediaCheck, isMock, mediaUploadUrl, startMediaCheck, useAddSubmission, usePatchPart } from "./api";
-import { C, clockIn, FONT_COND, FONT_MONO } from "./ui";
+import { C, clockIn, FONT_COND, FONT_MONO, NIGHT } from "./ui";
 
 /**
  * Run of show v2's shared pieces (Andrew, 29 Nov: "Build it as shown"): the palettes (the LIVE app's navy, and the host
@@ -12,7 +12,7 @@ import { C, clockIn, FONT_COND, FONT_MONO } from "./ui";
 
 export type Pal = { scheme: "dark" | "light"; bg: string; card: string; head: string; line: string; ink: string; muted: string; link: string; warn: string; warnBg: string; ok: string; bad: string; on: string; onInk: string; hatch: string; field: string };
 export const DARK: Pal = {
-  scheme: "dark", bg: C.bg, card: C.card, head: C.head, line: C.line, ink: C.ink, muted: C.muted, link: "#8db6f0", warn: "#f0c050", warnBg: "rgba(240,192,80,.08)", ok: "#7fe0a6", bad: "#ff8a80",
+  scheme: "dark", bg: NIGHT.bg, card: NIGHT.card, head: NIGHT.head, line: NIGHT.line, ink: NIGHT.ink, muted: NIGHT.muted, link: "#8db6f0", warn: "#f0c050", warnBg: "rgba(240,192,80,.08)", ok: "#7fe0a6", bad: "#ff8a80",
   on: "#8db6f0", onInk: "#071a33", hatch: "repeating-linear-gradient(135deg, rgba(255,255,255,.035) 0 8px, transparent 8px 16px)", field: "#071a33",
 };
 export const LIGHT: Pal = {
