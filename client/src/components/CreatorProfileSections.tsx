@@ -30,7 +30,7 @@ export type Profile = {
   posts: Post[];
   content: {
     reelsPct: number | null; shortsPct: number | null; likesMedian: number | null; commentsMedian: number | null; reelsMedianViews: number | null; reelsAvgViews: number | null;
-    avgViewsLong: number | null; avgViewsShorts: number | null; medianViewsLong: number | null; engagementLong: number | null; engagementShorts: number | null;
+    avgViewsLong: number | null; avgViewsShorts: number | null; medianViewsLong: number | null; medianViewsShorts?: number | null; engagementLong: number | null; engagementShorts: number | null;
     lastLongVideo: string; lastShort: string; hashtags: { name: string; count: number }[]; keywords: string[]; categories: string[]; niches: string[];
     promotesAffiliates: boolean | null; hasMerch: boolean | null;
   };

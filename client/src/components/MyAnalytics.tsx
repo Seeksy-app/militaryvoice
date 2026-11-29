@@ -152,9 +152,10 @@ export function MyAnalytics({ onConnect, socialSection }: { onConnect: () => voi
 
   // Every connected account, with the full audience data on the one the index read.
   // Typical views are the index's medians (Andrew, 29 Nov: medians, not averages): Reels on Instagram and TikTok,
-  // long-form on YouTube. Shorts have no median from the index yet, so their price says "estimated".
+  // long-form on YouTube. The index rarely has a Shorts median, so Shorts use the average (labelled "average"), and an
+  // estimate only when neither is there.
   const yt = d.platform === "youtube";
-  const main = { platform: d.platform ?? "", handle: d.handle, followers: id.followers ?? 0, medianViews: (yt ? p.content?.medianViewsLong : p.content?.reelsMedianViews) ?? null, shortsViews: null };
+  const main = { platform: d.platform ?? "", handle: d.handle, followers: id.followers ?? 0, medianViews: (yt ? p.content?.medianViewsLong : p.content?.reelsMedianViews) ?? null, shortsViews: yt ? p.content?.medianViewsShorts ?? null : null, shortsAvgViews: yt ? p.content?.avgViewsShorts ?? null : null };
   const others = (social.data?.accounts ?? []).filter((x) => x.platform !== main.platform && (x.followers ?? 0) > 0).map((x) => ({ platform: x.platform, handle: x.username, followers: x.followers ?? 0 }));
   // The podcast's own rate: downloads for a typical recent episode (the median of the last ten that have any).
   const pod = podSources.map((src) => {

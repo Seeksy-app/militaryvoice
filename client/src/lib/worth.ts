@@ -23,8 +23,10 @@ export interface WorthInput {
   followers: number;
   /** Median views of their Reels (Instagram), long-form videos (YouTube) or videos (TikTok). */
   medianViews?: number | null;
-  /** Median views of their YouTube Shorts. */
+  /** Median views of their YouTube Shorts (the index rarely has one). */
   shortsViews?: number | null;
+  /** Average views of their YouTube Shorts: used, and labelled "average", when there is no median. */
+  shortsAvgViews?: number | null;
 }
 
 export interface Deliverable {
@@ -37,7 +39,7 @@ export interface Deliverable {
   source: Source;
   confidence: Confidence;
 }
-export interface Views { value: number; label: string; estimated: boolean; note?: string; source?: Source }
+export interface Views { value: number; label: string; estimated: boolean; /** An average, not a median (Shorts). */ average?: boolean; note?: string; source?: Source }
 export interface Worth { platform: WorthPlatform; followers: number; tier: string; views: Views[]; deliverables: Deliverable[] }
 
 /** Brands rarely pay small creators less than this a post: OpenSponsorship's median paid deliverable, nano and micro. */
@@ -82,9 +84,10 @@ function paidReach(f: number): [number, string] {
   return f < 10_000 ? [0.199, "under 10K"] : f < 50_000 ? [0.046, "10–50K"] : f < 250_000 ? [0.02, "50–250K"] : f < 1_000_000 ? [0.015, "250K–1M"] : [0.011, "1M and up"];
 }
 
-/** The creator's own median views, or an estimate from followers that says where it came from. */
-function viewsOf(measured: number | null | undefined, followers: number, label: string, how: "reel" | "paid"): Views {
+/** The creator's own median views; else their average, labelled so; else an estimate from followers that says where it came from. */
+function viewsOf(measured: number | null | undefined, followers: number, label: string, how: "reel" | "paid", avg?: number | null): Views {
   if (measured != null && measured > 0) return { value: r(measured), label, estimated: false };
+  if (avg != null && avg > 0) return { value: r(avg), label, estimated: false, average: true };
   const [rate, band] = how === "reel" ? reelReach(followers) : paidReach(followers);
   return {
     value: Math.max(1, r(followers * rate)), label, estimated: true,
@@ -115,7 +118,7 @@ export function worthFor(i: WorthInput): Worth | null {
     }
     case "youtube": {
       const v = viewsOf(i.medianViews, f, "views a video", "paid");
-      const s = viewsOf(i.shortsViews, f, "views a Short", "paid");
+      const s = viewsOf(i.shortsViews, f, "views a Short", "paid", i.shortsAvgViews);
       // Agentio prices by the channel's views: $51 under 50k, $28 for 50–300k, $22 above. Its tiers are the range.
       const cpm = v.value < 50_000 ? 51 : v.value < 300_000 ? 28 : 22;
       const integ = (v.value * cpm) / 1000, lo = (v.value * 22) / 1000, hi = (v.value * 51) / 1000;
@@ -123,7 +126,7 @@ export function worthFor(i: WorthInput): Worth | null {
       return { ...base, views: [v, s], deliverables: [
         item("integration", "Integration", "A 60–90 second read in a video", integ, lo, hi, `${n(v.value)} views × $${cpm} per 1,000 = ${$(integ)}`, SRC.agentio, "High"),
         item("dedicated", "Dedicated video", "A whole video about the brand", integ * 1.7, lo * 1.67, hi * 2, `Integration ${$(integ)} × 1.7 = ${$(integ * 1.7)}`, SRC.aspire, "Medium"),
-        item("short", "Short", "A sponsored Short", short, (s.value * cpm * 0.25) / 1000, (s.value * cpm * 0.5) / 1000, `${n(s.value)} Short views × $${sRate.toFixed(sRate < 10 ? 2 : 0).replace(/\.00$/, "")} per 1,000 = ${$(short)}`, SRC.oneOf10, "Low"),
+        item("short", "Short", "A sponsored Short", short, (s.value * cpm * 0.25) / 1000, (s.value * cpm * 0.5) / 1000, `${n(s.value)} ${s.average ? "average " : ""}Short views × $${sRate.toFixed(sRate < 10 ? 2 : 0).replace(/\.00$/, "")} per 1,000 = ${$(short)}`, SRC.oneOf10, "Low"),
       ] };
     }
     case "tiktok": {

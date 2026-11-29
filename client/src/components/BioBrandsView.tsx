@@ -32,7 +32,12 @@ export function ratesFor(data: BioBrandsPublic): { key: string; title: string; n
   if (pod) out.push({ key: "podcast", title: data.podcast?.title ? `Podcast: ${data.podcast.title}` : "Podcast", note: `From about ${compact(n.perEpisode!)} ${unit} per episode.`, items: pod.deliverables });
   for (const f of n.followers.slice(0, 2)) {
     const same = a && a.platform === f.platform;
-    const w = worthFor({ platform: f.platform, followers: f.followers, medianViews: same ? a!.medianViews : null });
+    const yt = f.platform === "youtube";
+    const w = worthFor(same ? {
+      platform: f.platform, followers: f.followers,
+      medianViews: (yt ? a!.medianViewsLong : a!.reelsMedianViews ?? a!.medianViews) ?? null,
+      shortsViews: yt ? a!.medianViewsShorts ?? null : null, shortsAvgViews: yt ? a!.avgViewsShorts ?? null : null,
+    } : { platform: f.platform, followers: f.followers });
     const v = w?.views[0];
     if (w && v) out.push({ key: f.platform, title: platformLabel(f.platform as SocialPlatform), note: v.estimated ? `From ${compact(f.followers)} followers, with views estimated at ${v.note}.` : `From about ${compact(v.value)} typical ${v.label}.`, items: w.deliverables });
   }

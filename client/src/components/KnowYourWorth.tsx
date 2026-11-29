@@ -51,7 +51,7 @@ function Facts({ items }: { items: React.ReactNode[] }) {
     </p>
   );
 }
-const viewFact = (v: Views) => <><b className="tabular-nums">{v.value.toLocaleString()}</b> <span className="text-muted-foreground">{v.estimated ? `${v.label}, estimated` : `typical ${v.label}`}</span></>;
+const viewFact = (v: Views) => <><b className="tabular-nums">{v.value.toLocaleString()}</b> <span className="text-muted-foreground">{v.estimated ? `${v.label}, estimated` : v.average ? `average ${v.label}` : `typical ${v.label}`}</span></>;
 
 /**
  * Know your worth: what to ask a brand for one sponsored post or read, a tab per connected account and the podcast
