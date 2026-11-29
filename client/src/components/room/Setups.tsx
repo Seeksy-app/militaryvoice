@@ -17,7 +17,8 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 type First = Partial<Scene> | null;
 type Card = { id: string; name: string; savedAt: string; usedAt: string; auto: boolean; status: "draft" | "recorded" | "live"; active?: boolean; scenes: number; clips: number; first: First };
-type Current = { name: string; usedAt: string; scenes: number; clips: number; first: First };
+// id (Engineering, 29 Nov): the saved row the card's name comes from, null when it reads "Last time".
+type Current = { id?: string | null; name: string; usedAt: string; scenes: number; clips: number; first: First };
 type Setups = { current: Current | null; setups: Card[] };
 const SETUPS_KEY = "/api/host/my-studio/setups";
 
