@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
 /**
  * Flip view for VOICES · The Creator Edition (Andrew, 28 Nov: "more of a flip magazine, not a PDF").
- * Opened with /creator-edition?view=flip (#page-7 opens on page 7; the page's own #p6-style anchors are for the scroll view). It takes the magazine's own 44 .pg sections and shows them
+ * Opened with /creator-edition?view=flip (#page-7 opens on page 7; the page's own #p6-style anchors are for the scroll view). It takes the magazine's own 50 .pg sections and shows them
  * as a magazine you turn:
  * - Computer: two-page spreads (even pages left, odd pages right; the covers alone). The arrows, the ← → keys or a swipe
  *   turn the page. The right page lifts over the spine and the next left page lies down.
@@ -88,7 +88,7 @@ const Chevron = ({ dir }: { dir: "l" | "r" }) => (
 function startPage(count: number) {
   const m = /^#page-(\d+)$/.exec(window.location.hash);
   const n = m ? Number(m[1]) : 1;
-  return Math.min(Math.max(1, n), count || 44);
+  return Math.min(Math.max(1, n), count || 50);
 }
 
 export function FlipView({ stackRef }: { stackRef: RefObject<HTMLElement> }) {

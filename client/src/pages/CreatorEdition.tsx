@@ -3,7 +3,7 @@ import QRCode from "qrcode";
 import { FlipView, FLIP_CSS } from "./CreatorEditionFlip";
 
 /**
- * VOICES · The Creator Edition. A 44-page magazine about the platform, at /creator-edition (second pass, 28 Nov 2026).
+ * VOICES · The Creator Edition. A 50-page magazine about the platform, at /creator-edition (second pass, 28 Nov 2026).
  *
  * - On a computer the pages are drawn at print size (US Letter, 816 × 1056 CSS px) as spreads and scaled to fit.
  * - On a phone (≤760px) the same pages reflow into one column; the covers and the ads stay whole, scaled to the screen.
@@ -24,6 +24,18 @@ const START_URL = "https://www.militaryvoices.ai/host/dashboard?start";
 const AWARD_URL = "https://www.militaryvoices.ai/s/36";
 const PRICING_URL = "https://www.militaryvoices.ai/pricing";
 const IMG = (n: string) => `/edition/${n}`;
+
+// The back cover's sound wave: one gold line across the page, quiet at the edges and loud in the middle.
+const WAVE_D = (() => {
+  const pts: string[] = [];
+  for (let x = 0; x <= 816; x += 3) {
+    const t = x / 816;
+    const env = Math.pow(Math.sin(Math.PI * t), 1.6) * (0.55 + 0.45 * Math.sin(t * 19 + 1.3));
+    const y = 100 + 88 * env * Math.sin(x * 0.115) * Math.cos(x * 0.031);
+    pts.push(`${x},${y.toFixed(1)}`);
+  }
+  return `M${pts.join(" L")}`;
+})();
 
 // The Marathon hosts, each person once, in lineup order (from /api/magazine, 28 Nov). Files are edition/faces/NN.jpg.
 const FACES = [
@@ -177,7 +189,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 /* ---- Contents, masthead and letter ---- */
 .toc-h { margin-top:18px; font:800 60px/1 var(--head); letter-spacing:-.025em; }
 .toc { margin-top:24px; display:grid; grid-template-columns:1fr 1fr; gap:0 32px; }
-.toc a { display:grid; grid-template-columns:38px 1fr; align-items:baseline; padding:8px 0; border-top:1px solid var(--rule); color:inherit; text-decoration:none; }
+.toc a { display:grid; grid-template-columns:38px 1fr; align-items:baseline; padding:5px 0; border-top:1px solid var(--rule); color:inherit; text-decoration:none; }
 .toc a b { font:800 19px/1 var(--head); color:var(--gold-ink); font-variant-numeric:tabular-nums; }
 .toc a span { font:700 16px/1.2 var(--head); }
 .toc a small { display:block; margin-top:2px; font:400 12.5px/1.3 var(--sans); color:var(--muted); }
@@ -225,6 +237,45 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .white { background:#fff; }
 .white.site-right .big { color:var(--navy); } .white.site-right .big em { color:var(--gold-ink); }
 .bigline { margin-top:34px; font:700 40px/1.15 var(--head); color:var(--navy); text-wrap:balance; } .bigline em { font-style:normal; color:var(--gold-ink); }
+
+/* Features (Andrew, 29 Nov: Wired-style SI articles) */
+.ft-hero .grad { background:linear-gradient(180deg, rgba(4,6,22,.25) 0%, rgba(4,6,22,0) 30%, rgba(4,6,22,.35) 50%, rgba(4,6,22,.92) 80%, rgba(4,6,22,.97) 100%); }
+.ft-big { position:absolute; left:56px; right:56px; bottom:110px; z-index:5; color:#fff; }
+.ft-big .kicker { color:var(--gold); }
+.ft-big h2 { margin-top:20px; font:800 94px/.92 var(--head); letter-spacing:-.03em; }
+.ft-big h2 em { font-style:normal; color:var(--gold); }
+.ft-big p { margin-top:22px; max-width:600px; font:400 20px/1.5 var(--sans); color:rgba(255,255,255,.86); }
+.ft-pull { margin-top:22px; padding-left:22px; border-left:3px solid var(--gold); font:700 36px/1.15 var(--head); letter-spacing:-.01em; color:var(--navy); text-wrap:balance; }
+.ft-by { margin-top:26px; padding-top:12px; border-top:1px solid var(--rule); font:600 11px/1 var(--sans); letter-spacing:.18em; text-transform:uppercase; color:var(--muted); }
+.ft-body { margin-top:26px; columns:2; column-gap:34px; }
+.ft-body p { font:400 16.5px/1.64 var(--sans); color:#2c3040; }
+.ft-body p + p { margin-top:11px; }
+.ft-body p:first-child::first-letter { float:left; margin:6px 10px 0 0; font:800 66px/.8 var(--head); color:var(--gold-ink); }
+.ft-body .end { font-weight:600; color:var(--navy); }
+.ft-txt .ruled { margin-top:auto; }
+.ft-open .hd { margin-top:18px; }
+.ft-photo .ft-card { position:absolute; left:56px; right:56px; bottom:96px; z-index:5; padding:24px 26px; border-radius:18px; background:#fff; color:var(--ink); }
+.ft-card h4 { font:600 11px/1 var(--sans); letter-spacing:.2em; text-transform:uppercase; color:var(--gold-ink); }
+.ft-card ul { margin-top:12px; list-style:none; display:grid; grid-template-columns:1fr 1fr; gap:0 26px; }
+.ft-card li { padding:9px 0; border-top:1px solid var(--rule); font:600 15.5px/1.3 var(--head); color:var(--navy); }
+.ft-photo .pcap { top:auto; bottom:300px; text-shadow:0 1px 8px rgba(0,0,0,.6); }
+.ft-num { margin-top:40px; font:800 214px/.82 var(--head); letter-spacing:-.05em; color:var(--gold); }
+.ft-numcap { margin-top:18px; max-width:520px; font:500 19px/1.4 var(--sans); color:rgba(255,255,255,.8); }
+.ft-type .hd { margin-top:auto; font-size:100px; }
+.ft-type .deck { max-width:600px; }
+
+/* Back cover: "Be heard." (Andrew, 29 Nov: concept M2) */
+.cover.bk2 { background:radial-gradient(120% 70% at 50% 62%, #0d1f63 0%, #000741 58%, #00031f 100%); }
+.bk2 h2 { position:absolute; left:46px; right:46px; top:112px; z-index:3; font:800 218px/.84 var(--head); letter-spacing:-.05em; }
+.bk2 h2 em { font-style:normal; color:var(--gold); }
+.bk2 .wave { position:absolute; left:0; top:530px; width:816px; height:200px; z-index:2; }
+.bk2 .sub { position:absolute; left:48px; right:48px; bottom:84px; z-index:5; display:flex; gap:32px; align-items:flex-end; justify-content:space-between; }
+.bk2 .sub p { max-width:470px; font:600 25px/1.3 var(--head); color:#fff; text-wrap:balance; }
+.bk2 .sub p span { display:block; margin-top:14px; font:400 16px/1.4 var(--sans); color:rgba(255,255,255,.78); }
+.bk2 .sub p b { color:var(--gold); font-weight:600; }
+.bk2 .tile { flex:none; width:150px; padding:12px; border-radius:16px; background:#fff; }
+.bk2 .tile svg { width:100%; height:auto; display:block; }
+.bk2 .tile small { display:block; margin-top:8px; text-align:center; font:600 10px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--navy); }
 .mlist { margin-top:26px; list-style:none; padding:0; }
 .mlist li { position:relative; padding:11px 0 11px 22px; border-top:1px solid rgba(255,255,255,.16); font:400 16.5px/1.45 var(--sans); color:rgba(255,255,255,.85); }
 .mlist li::before { content:""; position:absolute; left:2px; top:20px; width:7px; height:7px; border-radius:50%; background:var(--gold); }
@@ -456,6 +507,11 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .ce-bar { padding:0 16px; } .ce-bar .t b, .ce-bar .t span { display:none; }
   .ce-bar .a { gap:6px; } .ce-btn { padding:0 13px; } .ce-btn .lg { display:none; }
   .ce-stack { padding:0; gap:0; } .bigline { font-size:28px; margin-top:20px; }
+  .ft-hero { height:620px; } .ft-big { left:20px; right:20px; bottom:30px; } .ft-big h2 { font-size:54px; margin-top:14px; } .ft-big p { font-size:16.5px; margin-top:14px; }
+  .ft-pull { font-size:23px; } .ft-body { columns:1; } .ft-body p { font-size:16.5px; }
+  .pg.full.ft-photo { height:auto; overflow:visible; } .ft-photo .photo { position:relative; height:420px; } .ft-photo .pcap { top:16px; }
+  .ft-photo .ft-card { position:relative; left:auto; right:auto; bottom:auto; margin:0; border-radius:0; } .ft-card ul { grid-template-columns:1fr; }
+  .ft-num { font-size:104px; margin-top:24px; } .ft-numcap { font-size:16.5px; } .ft-type .hd { margin-top:40px; font-size:54px; }
   .ce-frame { width:100% !important; height:auto !important; }
   .ce-sheet { display:block; width:auto !important; transform:none !important; box-shadow:none; }
   .pg { width:100%; height:auto; overflow:visible; }
@@ -682,9 +738,12 @@ export default function CreatorEdition() {
                 [34, "The keepsake", "VOICES of the Military"],
                 [35, "Events", "Host your own"],
                 [36, "MilitaryVoices Radio", "Get on the air"],
-                [39, "Start today", "Three steps to your first show"],
-                [40, "Military Voices LIVE", "For organizations"],
-                [42, "Travel", "Perks for the road"],
+                [38, "The producer who never sleeps", "Feature: SI on the night shift"],
+                [40, "Every episode, every shape", "Feature: one recording, everywhere"],
+                [42, "Found in the noise", "Feature: being found"],
+                [45, "Start today", "Three steps to your first show"],
+                [46, "Military Voices LIVE", "For organizations"],
+                [48, "Travel", "Perks for the road"],
               ] as [number, string, string][]).map(([n, t, s]) => (
                 <a key={n} href={`#p${n}`}><b>{String(n).padStart(2, "0")}</b><span>{t}<small>{s}</small></span></a>
               ))}
@@ -692,7 +751,6 @@ export default function CreatorEdition() {
             <div className="mh">
               <div><h4>The photographs</h4><p>Most are illustrative, and the people in them were created for this issue. Riccoh, the Marathon hosts and our award winner are real.</p></div>
               <div><h4>The screens</h4><p>Real MilitaryVoices.ai pages, pictured with sample shows, people and figures.</p></div>
-              <div><h4>Prices and plans</h4><p>As of 28 November 2026, and they can change. Today's are at militaryvoices.ai/pricing.</p></div>
               <div><h4>Say hello</h4><p>hello@militaryvoices.ai · militaryvoices.ai</p></div>
               <p className="copy">© 2026 OHIOWA Management Group LLC, the company behind MilitaryVoices.ai. All rights reserved. Apple Podcasts, Spotify, Amazon Music, Audible, iHeartRadio, YouTube, Zoom, StreamYard, OBS, Instagram, TikTok, X, LinkedIn, Facebook, Threads, Twitch and Buzzsprout are trademarks of their owners.</p>
             </div>
@@ -1169,10 +1227,103 @@ export default function CreatorEdition() {
           </section>
         </Frame>
 
-        {/* 38–39 · Ad and Start */}
-        <Frame w={1632} label="Pages 38 and 39: an advertisement, and start in three steps">
-          <Ad src="ad-yvb-itf.jpg" alt="YourVABenefits: protect your start date with an Intent to File" />
-          <section className="pg pad" id="p39">
+        {/* 38–43 · Features (Andrew, 29 Nov: three Wired-style SI articles, picked from the pitches). Every claim is something on these pages
+            or live on the platform today; no invented numbers, and the people in the photographs were created for this issue. */}
+        <Frame w={1632} label="Pages 38 and 39: The producer who never sleeps">
+          <section className="pg full ft-hero" id="p38">
+            <img className="photo" src={IMG("feat-night.jpg")} alt="" style={{ objectPosition: "50% 30%" }} />
+            <div className="grad" />
+            <div className="ft-big">
+              <div className="kicker">Feature · Superintelligence</div>
+              <h2>The producer who <span className="nw">never <em>sleeps.</em></span></h2>
+              <p>Big shows have a producer to book the guests, watch the clock and write it all up afterward. Small shows had the host, on their own. Now they have superintelligence, or SI.</p>
+            </div>
+            <p className="pcap" style={{ top: 40, bottom: "auto" }}><span>Illustrative photograph.</span></p>
+            <div className="folio light"><span><b>38</b> &nbsp; Feature</span><span>VOICES · The Creator Edition</span></div>
+          </section>
+          <section className="pg pad white ft-txt">
+            <p className="ft-pull">Speed is the machine's job. Judgment stays with the person whose name is on the show.</p>
+            <div className="ft-body">
+              <p>Every podcast that sounds effortless has someone behind it doing the unglamorous work. Somebody books the guest and sends the link. Somebody checks the mic before the red light goes on, keeps an eye on the clock, writes the notes afterward and turns an hour of talk into something people will find. On a network show, that somebody is a producer. On most military and veteran shows, it's the host, after a full day of everything else.</p>
+              <p>That's the work MilitaryVoices.ai hands to Alex, our SI producer. On MilitaryVoices Radio, Alex checks every guest's camera and mic before they go on, introduces the show and keeps the hand-offs moving. The clock never cuts anyone off: the show moves on when the host is done.</p>
+              <p>Then the recording stops, and the second shift starts. Pōstify writes the transcript, finds the moments that stand on their own and cuts them into captioned clips in three shapes. It cleans the ums, false starts and dead air out of a copy of the episode. Your show's website gets a page for it, with the notes, the transcript and the clips.</p>
+              <p>What SI doesn't do is publish without asking. Clips wait in Pōstify until you've looked at them, and nothing goes to your social accounts without your say.</p>
+              <p>And when it's late and you can't find a setting, Ask Alex sits at the top of your dashboard. Type what you want to do, and the answer comes back in plain words.</p>
+              <p className="end">The producer who never sleeps doesn't replace the host. It's how the host gets some sleep.</p>
+            </div>
+            <div className="ruled c3">
+              <div><h4>Before the show</h4><p>Guests check their camera and mic with Alex.</p></div>
+              <div><h4>After the show</h4><p>A transcript, clips and a clean episode, made for you.</p></div>
+              <div><h4>Before it goes out</h4><p>You look first. Nothing posts without your say.</p></div>
+            </div>
+            <Folio n={39} name="The producer who never sleeps" side="r" />
+          </section>
+        </Frame>
+
+        <Frame w={1632} label="Pages 40 and 41: Every episode, every shape">
+          <section className="pg pad white ft-open" id="p40">
+            <div className="kicker">Feature · One recording</div>
+            <h2 className="hd m">Every episode, every <em>shape.</em></h2>
+            <p className="deck">A recording used to become one file and one link. Now the same hour can be a feed, a website, a week of clips and an answer to a listener's question.</p>
+            <div className="ft-body" style={{ marginTop: 26 }}>
+              <p>For most of podcasting's history, an episode had one shape: an audio file in a feed. You uploaded it, shared a link and hoped. The people who might have loved it scrolled past, because an hour of audio asks a lot of a stranger on a phone.</p>
+              <p>Clips changed that. A short moment with good captions asks for almost nothing, and it travels where the full episode never would. The catch was the work: someone had to find the moment, cut it, caption it word by word and resize it for every platform.</p>
+              <p>On MilitaryVoices.ai, the recording can come from My Studio, from Zoom, from StreamYard, OBS or Restream, or from the podcast host you already use. Pōstify finds the strongest moments and cuts them vertical, square and wide, with word-by-word captions and music from our library if you want it. It makes a clean copy of the episode as MP3 and MP4, and never touches your original.</p>
+              <p>Then the episode goes out in every shape at once. The feed carries it to Apple Podcasts, Spotify and the other apps. Your show's website gives it a page, ready for search engines. The Social desk posts or schedules the clips, and on your SmartLink, Ask my show answers listeners' questions from your own episodes.</p>
+              <p className="end">The story doesn't change. It just gets more ways in.</p>
+            </div>
+            <Folio n={40} name="Every episode, every shape" side="l" />
+          </section>
+          <section className="pg full ft-photo">
+            <img className="photo" src={IMG("feat-shapes.jpg")} alt="" style={{ objectPosition: "50% 40%" }} />
+            <div className="grad" />
+            <p className="pcap"><span>Illustrative photograph.</span></p>
+            <div className="ft-card">
+              <h4>One recording becomes</h4>
+              <ul>
+                <li>An episode in every podcast app</li>
+                <li>A web page with its transcript</li>
+                <li>Captioned clips in 9:16, 1:1 and 16:9</li>
+                <li>A clean episode, as MP3 and MP4</li>
+                <li>Posts on seven social networks</li>
+                <li>Answers for your listeners</li>
+              </ul>
+            </div>
+            <div className="folio light"><span>VOICES · The Creator Edition</span><span>Feature &nbsp; <b>41</b></span></div>
+          </section>
+        </Frame>
+
+        <Frame w={1632} label="Pages 42 and 43: Found in the noise">
+          <section className="pg pad dark2 ft-type" id="p42">
+            <div className="kicker">Feature · Discovery</div>
+            <div className="ft-num">800M+</div>
+            <p className="ft-numcap">creator profiles across Instagram, YouTube, TikTok, X and Twitch, read by superintelligence, or SI.</p>
+            <h2 className="hd">Found in the <em>noise.</em></h2>
+            <p className="deck">The hard part isn't making something good. It's being found, and finding the right people to make it with.</p>
+            <Folio n={42} name="Found in the noise" side="l" />
+          </section>
+          <section className="pg pad ft-txt">
+            <p className="ft-pull">There's no algorithm for a good story. There's no excuse for one going unheard.</p>
+            <div className="ft-body">
+              <p>Ask a podcaster what's hardest and it's rarely the talking. It's the email to a guest who never answers, the sponsor who wants numbers you don't have, and the sense that the right listeners are out there, just not here.</p>
+              <p>Most of that has been guesswork. A big following can be mostly bots, or people who stopped paying attention years ago. And the creators who would make perfect guests are spread across five platforms, under handles you'd never think to search.</p>
+              <p>Discovery on MilitaryVoices.ai turns the guessing into a search. It draws on more than 800 million creator profiles. You ask in plain English, SI comes back with a ranked list, and every profile shows real reach, audience quality and the brands a creator has worked with.</p>
+              <p>For a host, that means finding guests who've already been on podcasts in your field, or the shows that take guests like you. For a sponsor, it means seeing how much of a following is real before spending a dollar, then finding more creators with an audience like it.</p>
+              <p>Then the other half: being found. Every show we host is listed in the MilitaryVoices directory. Your show's website puts every episode where search engines can find it, with a Be a guest form for the next interview.</p>
+              <p className="end">The noise isn't going anywhere. Now there's a way through it.</p>
+            </div>
+            <div className="ruled c2">
+              <div><h4>Try it free</h4><p>3 searches and 3 full profiles on every free account.</p></div>
+              <div><h4>Verified creators</h4><p>Creators from a MilitaryVoices event lineup carry their real numbers.</p></div>
+            </div>
+            <Folio n={43} name="Found in the noise" side="r" />
+          </section>
+        </Frame>
+
+        {/* 44–45 · Ad and Start */}
+        <Frame w={1632} label="Pages 44 and 45: an advertisement, and start in three steps">
+          <Ad src="ad-yvb-itf.jpg" alt="YourVABenefits: protect your start date with an Intent to File" id="p44" />
+          <section className="pg pad" id="p45">
             <div className="kicker">Start today</div>
             <h2 className="hd m">Three steps to your first <em>show.</em></h2>
             <div className="big-steps">
@@ -1184,15 +1335,15 @@ export default function CreatorEdition() {
               {qrSvg}
               <div><h4>Scan to start free</h4><p>Or go to <b>militaryvoices.ai</b> and press Start free.</p></div>
             </div>
-            <Folio n={39} name="Start today" side="r" />
+            <Folio n={45} name="Start today" side="r" />
           </section>
         </Frame>
 
-        {/* 40–41 · Military Voices LIVE (Andrew, 29 Nov: a sales article for organizations). Every line is from the LIVE plan session's fact pack:
+        {/* 46–47 · Military Voices LIVE (Andrew, 29 Nov: a sales article for organizations). Every line is from the LIVE plan session's fact pack:
             the service is described as how we produce an event, what isn't built yet is marked Coming, no organization is named as a client,
             there are no audience numbers and no price. */}
-        <Frame w={1632} label="Pages 40 and 41: Military Voices LIVE, for organizations">
-          <section className="pg dark live-l" id="p40">
+        <Frame w={1632} label="Pages 46 and 47: Military Voices LIVE, for organizations">
+          <section className="pg dark live-l" id="p46">
             <figure className="lv-ph"><img src={IMG("live-stage.jpg")} alt="" /><figcaption>Illustrative photograph</figcaption></figure>
             <div className="lv-pad">
               <div className="kicker"><span>For organizations · <span className="nw">Exhibitor and creator stages</span></span></div>
@@ -1206,7 +1357,7 @@ export default function CreatorEdition() {
                 </div>
               </div>
             </div>
-            <Folio n={40} name="Military Voices LIVE" side="l" />
+            <Folio n={46} name="Military Voices LIVE" side="l" />
           </section>
           <section className="pg pad live-r">
             <div className="kicker">How it works</div>
@@ -1246,13 +1397,13 @@ export default function CreatorEdition() {
               <div className="code" dangerouslySetInnerHTML={{ __html: qrPricing }} />
               <div><h4>Let's talk.</h4><p>Go to <b>militaryvoices.ai/pricing</b> and press Contact us, or write to <b>hello@militaryvoices.ai</b>.</p></div>
             </div>
-            <Folio n={41} name="Military Voices LIVE" side="r" />
+            <Folio n={47} name="Military Voices LIVE" side="r" />
           </section>
         </Frame>
 
-        {/* 42–43 · Travel (Andrew, 29 Nov: Travel goes at the end) */}
-        <Frame w={1632} label="Pages 42 and 43: Travel">
-          <section className="pg full trav" id="p42">
+        {/* 48–49 · Travel (Andrew, 29 Nov: Travel goes at the end) */}
+        <Frame w={1632} label="Pages 48 and 49: Travel">
+          <section className="pg full trav" id="p48">
             <img className="photo" src={IMG("travel.jpg")} alt="" style={{ objectPosition: "50% 45%" }} />
             <div className="grad" />
             <div className="big">
@@ -1260,7 +1411,7 @@ export default function CreatorEdition() {
               <h2>Perks for the <em>road.</em></h2>
             </div>
             <p className="pcap"><span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>42</b> &nbsp; Travel</span><span>VOICES · The Creator Edition</span></div>
+            <div className="folio light"><span><b>48</b> &nbsp; Travel</span><span>VOICES · The Creator Edition</span></div>
           </section>
           <section className="pg pad">
             <div className="kicker">Travel</div>
@@ -1283,27 +1434,24 @@ export default function CreatorEdition() {
               <div><h4>Who qualifies, and how to book</h4><p>Each perk says who it's for, how you prove it and where to book.</p></div>
             </div>
             <p className="cap" style={{ marginTop: 12 }}>Check each perk's terms with the airline or hotel.</p>
-            <Folio n={43} name="Travel" side="r" />
+            <Folio n={49} name="Travel" side="r" />
           </section>
         </Frame>
 
-        {/* 44 · Back cover */}
+        {/* 50 · Back cover: a full-page ad (Andrew, 29 Nov: concept M2, "Be heard.") */}
         <Frame w={816} keep label="Back cover">
-          <section className="pg back cover">
-            <img className="photo" src={IMG("back.jpg")} alt="" style={{ objectPosition: "45% 40%" }} />
-            <div className="grad" />
+          <section className="pg cover bk2">
             <div className="top">
               <div className="brand"><img src="/logo-wave.png" alt="" /><b>MilitaryVoices<span>.ai</span></b></div>
               <div>VOICES · The Creator Edition</div>
             </div>
-            <div className="main">
-              <div>
-                <h2>Your show starts <em>here.</em></h2>
-                <p>Start free at <b>militaryvoices.ai</b></p>
-              </div>
+            <h2>Be <em>heard.</em></h2>
+            <svg className="wave" viewBox="0 0 816 200" preserveAspectRatio="none" aria-hidden="true"><path d={WAVE_D} fill="none" stroke="#F0A71F" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" /></svg>
+            <div className="sub">
+              <p>The studio, the SI producer and the audience for military and veteran creators.<span>Start free at <b>militaryvoices.ai</b></span></p>
               <div className="tile"><div dangerouslySetInnerHTML={{ __html: qr }} /><small>Scan to start</small></div>
             </div>
-            <div className="foot"><span>Illustrative photograph</span><span>militaryvoices.ai</span></div>
+            <div className="foot"><span>Made for military-connected creators</span><span>militaryvoices.ai</span></div>
           </section>
         </Frame>
       </main>
