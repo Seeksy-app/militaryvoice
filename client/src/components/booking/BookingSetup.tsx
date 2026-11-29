@@ -15,20 +15,34 @@ import { Box, CAL_NAME, CalIcon, HALF_HOURS, Note, SelectBox, Radio, Seg, dayIn,
 
 const DAY_NAME: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 type Cal = "google" | "outlook" | "apple";
-const CALS: Record<Cal, { label: string; placeholder: string; steps: ReactNode[] }> = {
+/** "Show me how": a redrawn copy of each provider's page (sample data only: you@example.com, the address dotted out),
+ *  with the field to copy ringed in red. Sources in exports/booking-howto. */
+type Pic = { src: string; w: number; h: number; alt: string; phone: [number, number] };
+const CALS: Record<Cal, { label: string; placeholder: string; steps: ReactNode[]; pic: Pic }> = {
   google: {
-    label: "Secret address in iCal format", placeholder: "https://calendar.google.com/…/basic.ics",
-    steps: [<>On a computer, open <b>Google Calendar</b>, click the gear, then <b>Settings</b>.</>, <>On the left, under <b>Settings for my calendars</b>, click your calendar.</>, <>Click <b>Integrate calendar</b>.</>, <>Copy <b>Secret address in iCal format</b> and paste it here.</>],
+    label: "Secret address in iCal format", placeholder: "https://calendar.google.com/…/private-…/basic.ics",
+    steps: [<>On a computer, open <b>Google Calendar</b>, click the gear, then <b>Settings</b>.</>, <>On the left, under <b>Settings for my calendars</b>, click your calendar.</>, <>Click <b>Integrate calendar</b>.</>, <>Scroll to <b>Secret address in iCal format</b>, click the copy icon, and paste it here.</>],
+    pic: { src: "/help/calendar/google.webp", w: 2200, h: 940, phone: [1640, 405], alt: "Google Calendar's Integrate calendar settings. Not the Public address in iCal format: copy the Secret address in iCal format with its copy icon." },
   },
   outlook: {
     label: "ICS link", placeholder: "https://outlook.office365.com/…/calendar.ics",
-    steps: [<>In <b>Outlook on the web</b>, open <b>Settings › Calendar › Shared calendars</b>.</>, <>Under <b>Publish a calendar</b>, pick your calendar and <b>Can view when I'm busy</b>.</>, <>Click <b>Publish</b>.</>, <>Copy the <b>ICS</b> link and paste it here.</>],
+    steps: [<>In <b>Outlook on the web</b>, click the gear, then <b>Calendar › Shared calendars</b>.</>, <>Under <b>Publish a calendar</b>, pick your calendar and <b>Can view when I'm busy</b>, then click <b>Publish</b>.</>, <>Click the <b>ICS</b> link (not HTML), choose <b>Copy link</b>, and paste it here.</>],
+    pic: { src: "/help/calendar/outlook.webp", w: 2200, h: 860, phone: [1380, 440], alt: "Outlook's Shared calendars settings. Not the HTML link: click the ICS link and choose Copy link." },
   },
   apple: {
     label: "Public calendar link", placeholder: "webcal://…",
-    steps: [<>On <b>iCloud.com</b>, open <b>Calendar</b>.</>, <>Click the share icon beside your calendar and turn on <b>Public Calendar</b>.</>, <>Copy the link it shows (it starts webcal://) and paste it here.</>],
+    steps: [<>On <b>iCloud.com</b>, open <b>Calendar</b>.</>, <>Point at your calendar in the list and click the <b>ⓘ</b> beside it.</>, <>Turn on <b>Public Calendar</b>, click <b>Copy</b>, and paste the link here (it starts webcal://).</>],
+    pic: { src: "/help/calendar/apple.webp", w: 2200, h: 700, phone: [930, 470], alt: "iCloud Calendar's calendar info: turn on Public Calendar and click Copy." },
   },
 };
+
+/** Addresses we can tell are the wrong one before asking the server (Andrew pasted Google's public one, 29 Nov). */
+export function wrongAddress(address: string): { cal: Cal; text: string } | null {
+  const a = address.trim().toLowerCase();
+  if (a.includes("calendar.google.com") && a.includes("/public/")) return { cal: "google", text: "That's your public address. Copy the one under Secret address in iCal format, further down the same page. It has \"private\" in it." };
+  if ((a.includes("outlook.") || a.includes("office365.com")) && a.includes("/owa/calendar/") && /\.html?(\?|#|$)/.test(a)) return { cal: "outlook", text: "That's the HTML link, for viewing in a browser. Copy the ICS link just under it. It ends in .ics." };
+  return null;
+}
 
 const ago = (iso: string | null) => {
   if (!iso) return "not yet";
@@ -201,14 +215,26 @@ function Calendar({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
             ))}
           </div>
           <div className="mt-4 space-y-4">
-            {find && (
-              <ol className="space-y-2 text-sm" data-testid="cal-steps">
-                {c.steps.map((st, i) => (
-                  <li key={i} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1.5"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#053877] text-[11px] font-bold text-white">{i + 1}</span><span className="leading-snug">{st}</span></li>
-                ))}
-              </ol>
+            {find ? (
+              <div className="space-y-3" data-testid="cal-how">
+                <ol className="space-y-2 text-sm" data-testid="cal-steps">
+                  {c.steps.map((st, i) => (
+                    <li key={i} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-1.5"><span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#053877] text-[11px] font-bold text-white">{i + 1}</span><span className="leading-snug">{st}</span></li>
+                  ))}
+                </ol>
+                {/* On a phone, a close-up of just the field to copy; the whole page opens from the link below it. */}
+                <a href={c.pic.src} target="_blank" rel="noreferrer" className="block w-full max-w-[760px] overflow-hidden rounded-lg border border-[#e4e7ec] bg-white dark:border-white/15" data-testid={`cal-pic-${cal}`}>
+                  <picture>
+                    <source media="(max-width: 639px)" srcSet={c.pic.src.replace(".webp", "-phone.webp")} width={c.pic.phone[0]} height={c.pic.phone[1]} />
+                    <img src={c.pic.src} alt={c.pic.alt} width={c.pic.w} height={c.pic.h} className="block h-auto w-full" loading="lazy" />
+                  </picture>
+                </a>
+                <p className="text-[12.5px] text-muted-foreground">A redrawn copy of {CAL_NAME[cal]}'s page, with sample details. Yours shows your own. <a href={c.pic.src} target="_blank" rel="noreferrer" className={`sm:hidden ${link}`}>See the whole page</a></p>
+              </div>
+            ) : (
+              <button type="button" onClick={where} className={`text-[13px] ${link}`} data-testid="cal-where">Show me how in {CAL_NAME[cal]}</button>
             )}
-            <form className="max-w-md" onSubmit={(e) => { e.preventDefault(); if (address.trim()) connect.mutate(); }}>
+            <form className="max-w-md" onSubmit={(e) => { e.preventDefault(); if (!address.trim()) return; const w = wrongAddress(address); if (w) { setCal(w.cal); setErr(w.text); setFind(true); return; } connect.mutate(); }}>
               <label className="block text-sm font-semibold" htmlFor="cal-url">{c.label}</label>
               <div className="mt-1.5 flex gap-2" data-testid="cal-paste-row">
                 <input id="cal-url" className={field} placeholder={c.placeholder} spellCheck={false} autoComplete="off" value={address} onChange={(e) => { setAddress(e.target.value); setErr(""); }} aria-invalid={!!err} data-testid="cal-paste" />
@@ -216,7 +242,6 @@ function Calendar({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
               </div>
               {err && <p className="mt-2 text-[13px] text-[#b42318] dark:text-[#fda29b]" role="alert" data-testid="cal-error">{err}</p>}
               <p className="mt-2 flex items-start gap-1.5 text-[13px] text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />Stored sealed: the address shows your events, so only our system reads it, and only for busy times.</p>
-              {!find && <button type="button" onClick={where} className={`mt-2 text-[13px] ${link}`} data-testid="cal-where">Where do I find it?</button>}
             </form>
           </div>
         </>
