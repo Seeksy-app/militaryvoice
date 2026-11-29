@@ -238,10 +238,17 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
           </div>
         </div>
         {/* Phones skip the steps: the line above already says it (UI/UX, 26 Nov). */}
+        {/* With the booking page they pick a time first, and the questions come after (PM, 29 Nov). */}
         <div className="mt-3 hidden flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-xl border border-border bg-card px-3 py-2 text-[13px] font-medium text-muted-foreground sm:flex" data-testid="invite-steps">
-          <span className="inline-flex items-center gap-1.5"><Art3D name="clipboard" size={18} />They answer a few questions</span>
-          <span aria-hidden className="text-muted-foreground/50">→</span>
-          <span className="inline-flex items-center gap-1.5"><Art3D name="camera" size={18} />Send their photo</span>
+          {withBooking ? <>
+            <span className="inline-flex items-center gap-1.5"><Art3D name="calendar" size={18} />Pick a time</span>
+            <span aria-hidden className="text-muted-foreground/50">→</span>
+            <span className="inline-flex items-center gap-1.5"><Art3D name="clipboard" size={18} />Answer a few questions</span>
+          </> : <>
+            <span className="inline-flex items-center gap-1.5"><Art3D name="clipboard" size={18} />They answer a few questions</span>
+            <span aria-hidden className="text-muted-foreground/50">→</span>
+            <span className="inline-flex items-center gap-1.5"><Art3D name="camera" size={18} />Send their photo</span>
+          </>}
           <span aria-hidden className="text-muted-foreground/50">→</span>
           <span className="inline-flex items-center gap-1.5"><Art3D name="link" size={18} />Join with one link</span>
         </div>
@@ -402,7 +409,8 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
       {bookingUrl && <div data-testid="invite-preview-pick">
         <p className="mt-1">Pick a time that suits you on {who}'s calendar.</p>
         <span className="mt-2 inline-block rounded-full bg-[#F0A71F] px-4 py-1.5 text-xs font-semibold text-[#1a1200]">Pick a time</span>
-        <p className="mt-1 text-xs">{url(bookingUrl)}</p>
+        {/* Each guest's own link: the email sends /<handle>/book?invite=<their token> (Engineering, fcaa249e). */}
+        <p className="mt-1 text-xs">{url(`${bookingUrl}?invite=…`)}</p>
         {/* One call to action (Andrew, 29 Nov: "if we do two calls to action in the email, they'll probably forget to do the
             questions"). The email's own words, in grey under the link (Engineering, fcaa249e). */}
         <p className="mt-1 mb-2 text-xs text-muted-foreground [text-wrap:pretty]">After you book, there are a few quick questions and a photo for your name card. It takes about five minutes.</p>
