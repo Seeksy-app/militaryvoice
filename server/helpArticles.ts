@@ -46,7 +46,7 @@ a In Go live, press Add a key. Or, on your dashboard's Studio screen, press Add 
 b Type a name (like Facebook), paste the server (it starts rtmp:// or rtmps://) and the stream key, then save it.
 c On the Studio screen, each key has a switch to turn it on or off for your next Go live. The bin removes it.
 You can add up to six. Go live needs at least one place to go: YouTube or a key.
-On Radio or Marathon day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
+On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
 8 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.ai/help.
@@ -318,6 +318,29 @@ With a stream key, YouTube uses your channel's default title and description for
 4 Before the day
 Live streaming has to be switched on for your channel. YouTube asks for a verified phone number and takes up to 24 hours the first time you enable it, so do it ahead of time, not on the day. In YouTube Studio: Create → Go live.
 Facebook, LinkedIn or another site? In the studio's Go live, press Add a key and paste that site's streaming key the same way.
+Something not working? Ask Alex, or reply to any email from us.
+Ready? It takes about two minutes.
+Add my stream key
+
+=== MILITARYVOICES.AI PLATFORM · www.militaryvoices.ai/help/facebook ===
+All help Help · Going out live
+Your show on Facebook Live, too
+Paste your Facebook stream key once and your live shows go out on your Facebook profile or Page as well, at the same time. Five steps in Facebook, about two minutes.
+1 Open Live Producer
+In Facebook, open Live Producer. Under Choose where to post, pick your profile or your Page. Open Live Producer
+2 Set up a live video
+Under Go live, click Set up live video.
+3 Choose Streaming software
+Under Select a video source, choose Streaming software.
+4 Turn on Persistent stream key
+Open Advanced settings and turn on Persistent stream key, so the same key works every time you go live. Leave Backup stream off.
+5 Copy the key to us
+Copy the Stream key into our Stream key box and click Save key. We've filled in Facebook's Server URL for you; it's the same for everyone.
+The boxes are in your dashboard: open Integrations, find Facebook Live and press Add a key. In your studio, it's Go live, then Add a destination, then Facebook.
+Already filled in for you
+6 After that
+In your studio, press Go live and pick Facebook. The same key works every time.
+Keep the key to yourself: anyone with it can go live on your Facebook. If you reset it in Facebook, paste the new one in Integrations.
 Something not working? Ask Alex, or reply to any email from us.
 Ready? It takes about two minutes.
 Add my stream key
