@@ -58,7 +58,8 @@ export interface OpenSlots {
   handle: string;
   name: string;
   show: string;
-  photo: string;
+  /** null when they have no picture: the page draws initials, never a stock face. */
+  photo: string | null;
   length: number;
   hostTz: string;
   tz: string;
@@ -66,6 +67,8 @@ export interface OpenSlots {
   days: { date: string; slots: string[] }[];
   /** The first day with a slot from today on, so the page can open on the right month. */
   firstOpen: string | null;
+  /** On, but no open time anywhere in the days-ahead window ("No open times right now"). */
+  bookedOut: boolean;
 }
 
 /** A guest's booking (confirm and manage screens, the emails). */

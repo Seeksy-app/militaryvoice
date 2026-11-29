@@ -501,7 +501,7 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     const slots = openSlots(rulesOf(p), busy, t, win[0], win[1]);
     const ahead = openSlots(rulesOf(p), busy, t, t, t + p.daysAhead * DAY);
     const who = await whoIs(p.email);
-    const out: OpenSlots = { handle: owner.handle, name: who.name, show: who.show, photo: who.photo, length: p.length, hostTz: p.tz, tz, month, days: byGuestDay(slots, tz), firstOpen: ahead.length ? partsInZone(new Date(ahead[0]), tz).date : null };
+    const out: OpenSlots = { handle: owner.handle, name: who.name, show: who.show, photo: who.photo || null, length: p.length, hostTz: p.tz, tz, month, days: byGuestDay(slots, tz), firstOpen: ahead.length ? partsInZone(new Date(ahead[0]), tz).date : null, bookedOut: ahead.length === 0 };
     res.json(out);
   });
 
@@ -513,9 +513,9 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     if (!owner || !p?.on) return res.status(404).json({ message: "This booking page isn't on." });
     const b = req.body ?? {};
     const name = str(b.name, 80), email = norm(b.email).slice(0, 200), note = String(b.note ?? "").trim().slice(0, 1000);
-    if (!name) return res.status(400).json({ message: "Your name, please." });
-    if (!EMAIL.test(email)) return res.status(400).json({ message: "That email doesn't look right." });
-    if (email === p.email) return res.status(400).json({ message: "That's the host's own email. Use yours." });
+    if (!name) return res.status(400).json({ message: "Your name, please.", field: "name" });
+    if (!EMAIL.test(email)) return res.status(400).json({ message: "That email doesn't look right.", field: "email" });
+    if (email === p.email) return res.status(400).json({ message: "That's the host's own email. Use yours.", field: "email" });
     const guestTz = validZone(b.tz) ? b.tz : p.tz;
     const got = await claim(p, String(b.start ?? ""), async (q, end) => {
       const [row] = await q.insert(bookings).values({ pageId: p.id, hostEmail: p.email, token: crypto.randomBytes(18).toString("base64url"), start: new Date(Date.parse(String(b.start))).toISOString(), end, guestName: name, guestEmail: email, note, guestTz, createdAt: now() }).returning();
