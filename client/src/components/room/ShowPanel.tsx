@@ -20,7 +20,7 @@ const MY_STUDIO = ["/api/host/my-studio"];
 const SETUPS = "/api/host/my-studio/setups";
 
 /** What the Show card reads from the Studio's own query (MyStudio fills it; this never fetches it itself). */
-type StudioView = { showTitle?: string; studioName?: string; shows?: { id: number; title: string }[]; showId?: number | null; recording: unknown; live: unknown };
+type StudioView = { showTitle?: string; showTyped?: boolean; studioName?: string; shows?: { id: number; title: string }[]; showId?: number | null; recording: unknown; live: unknown };
 
 /**
  * Edit on the Show card (Andrew via PM, 29 Nov: "please add an Edit to Studio Name and Show"): the same card, inline.
@@ -28,12 +28,12 @@ type StudioView = { showTitle?: string; studioName?: string; shows?: { id: numbe
  * is one of theirs or a name they type, which titles the recording and the broadcast from the next take. While live or
  * recording the show stays put (the server says no, and the logo in the corner follows the show).
  */
-function EditCard({ studioName, showTitle, view, onDone }: { studioName: string; showTitle: string; view: StudioView | undefined; onDone: () => void }) {
+function EditCard({ studioName, showTitle, view, onDone, onShow }: { studioName: string; showTitle: string; view: StudioView | undefined; onDone: () => void; onShow?: () => void }) {
   const qc = useQueryClient();
   const setups = useSetups(null);
   const shows = view?.shows ?? [];
   const hosted = shows.find((x) => x.id === view?.showId);
-  const typedNow = !hosted || hosted.title.trim() !== showTitle.trim();
+  const typedNow = view?.showTyped ?? (!hosted || hosted.title.trim() !== showTitle.trim());
   const [name, setName] = useState(studioName);
   const [pick, setPick] = useState<string>(typedNow ? TYPED : String(hosted!.id));
   const [typed, setTyped] = useState(typedNow ? showTitle : "");
@@ -46,6 +46,8 @@ function EditCard({ studioName, showTitle, view, onDone }: { studioName: string;
         const body = pick === TYPED ? { showTitle: typed.trim() } : { showId: Number(pick) };
         const v = await (await apiRequest("PATCH", "/api/host/my-studio", body)).json();
         qc.setQueryData(MY_STUDIO, (old: object | undefined) => ({ ...(old ?? {}), ...v }));
+        // The Studio's 8 s poll asks with the show it opened on; a different one counts as a pick and would undo this.
+        onShow?.();
       }
       if (nameChanged && name.trim()) {
         // Saved studios belong to a show: after a switch, the card may name another one, so ask again first.
@@ -94,7 +96,7 @@ function when(iso: string, text: string): [string, string] {
   return [date, d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" })];
 }
 
-export function ShowPanel({ showTitle: given }: { showTitle: string }) {
+export function ShowPanel({ showTitle: given, onShow }: { showTitle: string; onShow?: () => void }) {
   // The Studio line is the saved studio they're in, as named on the Studio page; never the room's own stored name,
   // which nobody can rename (it read "Veteran Benefits Podcast" under a studio renamed "Next Mile Podcast", 27 Nov).
   const studioName = useCurrentStudioName();
@@ -112,7 +114,7 @@ export function ShowPanel({ showTitle: given }: { showTitle: string }) {
   const same = !studioName || !showTitle || studioName.trim().toLowerCase() === showTitle.trim().toLowerCase();
   return (
     <div className="flex flex-col gap-3 p-4" data-testid="show-panel">
-      {editing ? <EditCard studioName={studioName} showTitle={showTitle} view={view} onDone={() => setEditing(false)} /> : (
+      {editing ? <EditCard studioName={studioName} showTitle={showTitle} view={view} onDone={() => setEditing(false)} onShow={onShow} /> : (
         <div className="relative rounded-xl border border-[#e4e7ec] px-3.5 py-3">
           <button type="button" onClick={() => setEditing(true)} className="absolute right-3 top-2.5 text-[13px] font-bold text-[#053877] hover:underline" data-testid="show-panel-edit-open">Edit</button>
           {!same && <><div className={label}>Studio</div><div className="pr-10 text-[15px] font-bold text-[#101828]">{studioName}</div></>}

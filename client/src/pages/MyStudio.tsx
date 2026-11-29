@@ -117,6 +117,8 @@ export default function MyStudio({ invite }: { invite?: string }) {
   const forShow = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("show") ?? "" : "";
   // The host's show pick (?show=, or the entry screen's Show picker); the server remembers it.
   const pick = useRef(forShow);
+  // The Show card changed the show (29 Nov): stop asking for the one we opened on, or the next poll switches it back.
+  const clearPick = useCallback(() => { pick.current = ""; }, []);
   const guestInfo = useQuery<{ name: string }>({ queryKey: ["/api/my-studio/invite", invite, forShow], enabled: !owner, queryFn: async () => (await apiRequest("GET", `/api/my-studio/invite/${invite}${/^\d+$/.test(forShow) ? `?show=${forShow}` : ""}`)).json(), retry: false });
   // The host's studio opened for one of their shows (?show=<id>) takes that show's name, icon and recording title.
   const studio = useQuery<Studio>({ queryKey: ["/api/host/my-studio"], enabled: owner, queryFn: async () => (await apiRequest("GET", `/api/host/my-studio${/^\d+$/.test(pick.current) ? `?show=${pick.current}` : ""}`)).json(), retry: false, refetchInterval: conn ? 8000 : false });
@@ -201,7 +203,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
       style={{ height: "100dvh" }}
     >
       <RoomAudioRenderer />
-      <StudioFrame owner={owner} roomName={conn.name} studio={owner ? studio.data : undefined} title={setup.title} meKey={meKeyOf(invite)} />
+      <StudioFrame owner={owner} roomName={conn.name} studio={owner ? studio.data : undefined} title={setup.title} meKey={meKeyOf(invite)} onShow={clearPick} />
     </LiveKitRoom>
   );
 }
@@ -477,7 +479,7 @@ function HidePanelTab({ hidden, onToggle }: { hidden: boolean; onToggle: () => v
   );
 }
 
-function StudioFrame({ owner, roomName, studio, title, meKey }: { owner: boolean; roomName: string; studio?: Studio; title: string; meKey: string }) {
+function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner: boolean; roomName: string; studio?: Studio; title: string; meKey: string; onShow?: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const room = useRoomContext();
@@ -713,7 +715,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey }: { owner: boolean
               <LayoutPicker value={scene.layout} onPick={(layout) => kit.change((l) => ({ ...l, scenes: l.scenes.map((s) => (s.id === scene.id ? { ...s, layout } : s)) }))} />
             </div>
           )}
-          {v3 && <PhoneStudio kit={kit} onEditLayout={setLayoutFor} menu={setupMenu} show={owner ? <ShowPanel showTitle={studio?.showTitle || studio?.name || ""} /> : undefined} />}
+          {v3 && <PhoneStudio kit={kit} onEditLayout={setLayoutFor} menu={setupMenu} show={owner ? <ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /> : undefined} />}
           <Backstage kit={kit} />
           {owner && <PrompterNews onOpen={() => setTab("notes")} />}
           <PeopleStrip kit={kit} owner={owner} sharing={isScreenShareEnabled} onShare={() => void share()} onInvite={copyInvite} />
@@ -738,7 +740,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey }: { owner: boolean
           <HidePanelTab hidden={rail.hidden} onToggle={() => rail.setHidden(!rail.hidden)} />
           <div className={`min-w-0 flex-1 flex-col ${rail.hidden ? "hidden" : "flex"}`}>
             {tab === "look" && editing && <LookPanel kit={kit} />}
-            {tab === "show" && v3 && owner && <><p className="border-b border-[#eef0f4] px-4 py-3 text-[15px] font-bold">Show</p><ShowPanel showTitle={studio?.showTitle || studio?.name || ""} /></>}
+            {tab === "show" && v3 && owner && <><p className="border-b border-[#eef0f4] px-4 py-3 text-[15px] font-bold">Show</p><ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /></>}
             {tab === "banners" && v3 && <BannersPanel kit={kit} />}
             {tab === "media" && v3 && <MediaPanel kit={kit} fallback={logo} />}
             {tab === "style" && v3 && <StylePanel kit={kit} />}
