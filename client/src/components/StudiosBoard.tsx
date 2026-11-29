@@ -1,7 +1,8 @@
 // The Studios page's body (Andrew, 28 Nov: "Yes, build it" to exports/studios-hybrid-mockup, folders later). On top,
 // Up next: the soonest scheduled studio with its time, or Continue with the last edited one. Then Coming up (the other
-// scheduled studios, hidden when there are none), Your studios, a full-width list, and Start a new studio with the
-// templates (New studio in the header scrolls there). A host with no studios gets only the templates. Automatic "Before <date>" copies stay out of the list, under Restore an earlier version beside Start a new studio. Each studio's actions are icons named on hover.
+// scheduled studios, hidden when there are none), Most recent, a full-width list newest edit first, and Choose from
+// our templates (New studio in the header scrolls there) (Andrew, 29 Nov: "'Choose from our templates' at the bottom,
+// and then up at the top, 'most recent'"). A host with no studios gets only the templates. Automatic "Before <date>" copies stay out of the list, under Restore an earlier version beside the templates. Each studio's actions are icons named on hover.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight, Circle, Copy, History, Link2, Loader2, Pencil, Plus, Radio, Trash2, X } from "lucide-react";
@@ -237,7 +238,8 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
   if (q.isLoading) return <div className="flex h-40 items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const all = q.data?.setups ?? [];
   const backups = q.data?.backups ?? all.filter((x) => x.auto);
-  const list = all.filter((x) => !x.auto);
+  // Newest edit first (the server sends them newest used first).
+  const list = all.filter((x) => !x.auto).sort((a, b) => editedOf(b).localeCompare(editedOf(a)));
   const cur = q.data?.current ?? null;
   const bg = cur?.bg ?? list[0]?.bg ?? null;
 
@@ -345,10 +347,10 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
         </section>
       )}
 
-      {/* 3. Your studios */}
+      {/* 3. Most recent: the rest, newest edit first */}
       {rest.length > 0 && (
         <section>
-          <Section>Your studios</Section>
+          <Section>Most recent</Section>
           <div className={box}>
             {rest.map((c) => (
               <div key={c.id} {...rowProps(c)} className={`flex cursor-pointer items-center gap-3 border-t border-border px-3 py-3 first:border-t-0 sm:gap-4 sm:px-4 ${off(c) ? "cursor-not-allowed opacity-60" : "hover:bg-muted/50"}`} data-testid="saved-studio">
@@ -370,10 +372,10 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
       {/* 4. Start a new one: the templates stay on the page (Andrew, 28 Nov: "blank, interview, solo, panel"). */}
       <section ref={startRef} className="scroll-mt-6" data-testid="studio-start-new">
         <div className="mb-2.5 flex items-center justify-between gap-3">
-          <h2 className="text-[13px] font-bold text-muted-foreground">Start a new studio</h2>
+          <h2 className="whitespace-nowrap text-[13px] font-bold text-muted-foreground">Choose from our templates</h2>
           {backups.length > 0 && (
-            <button type="button" onClick={() => setRestoring(true)} className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-semibold text-[#053877] hover:bg-muted dark:text-[#c7d7f0]" data-testid="setup-restore">
-              <History className="h-4 w-4" aria-hidden />Restore an earlier version
+            <button type="button" onClick={() => setRestoring(true)} className="flex shrink-0 items-center whitespace-nowrap gap-1.5 rounded-lg px-2 py-1 text-[13px] font-semibold text-[#053877] hover:bg-muted dark:text-[#c7d7f0]" data-testid="setup-restore">
+              <History className="h-4 w-4" aria-hidden /><span className="sm:hidden">Restore</span><span className="hidden sm:inline">Restore an earlier version</span>
             </button>
           )}
         </div>

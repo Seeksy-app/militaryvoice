@@ -116,7 +116,7 @@ export function SaveSetupDialog({ show, showId, onClose }: { show: string; showI
       onSave={async (n) => {
         const r = await (await apiRequest("POST", SETUPS_KEY, { name: n })).json() as { updated?: boolean };
         void qc.invalidateQueries({ queryKey: [SETUPS_KEY] });
-        toast({ title: r.updated ? `Updated ${n}` : `Saved ${n}`, description: "It's under Your studios on your Studios page." });
+        toast({ title: r.updated ? `Updated ${n}` : `Saved ${n}`, description: "It's on your Studios page, under Most recent." });
         onClose();
       }} />
   );
