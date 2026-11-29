@@ -8,8 +8,9 @@ import { hostedEpisodes, hostedFeedHits, hostedShows, hostPosts, type PostResult
  * Queued in the outbox with kind "episode-day:<episodeId>" and filled in at send time, so every link is a real one.
  * If any link isn't live yet (the episode, Apple or Spotify not showing it, no clips), it is held,
  * never sent with a gap: the outbox tries again every 5 minutes until 11:45 am ET, then marks it "held" with the
- * reason and Slacks the team (#mv-inbox). YouTube is the one optional link (Andrew, 29 Nov): with no video for the
- * episode, the YouTube line is left out and the email still goes.
+ * reason and Slacks the team (#mv-inbox). YouTube (Andrew, 29 Nov): an episode set to post there (ticked, sent or
+ * failed) holds the email until its video link is live, like Apple and Spotify; one never set to post there just leaves
+ * the YouTube line out.
  */
 export const EPISODE_DAY_KIND = "episode-day:";
 const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
@@ -44,10 +45,19 @@ async function appLink(show: typeof hostedShows.$inferSelect, key: "apple" | "sp
   return { url, why: "" };
 }
 
-/** The episode's YouTube video, from the post that sent it. */
-async function youtubeLink(e: typeof hostedEpisodes.$inferSelect): Promise<string> {
+/** The episode's YouTube video, from the post that sent it. `why` is set when the episode was meant to go to YouTube and
+ *  the link isn't there yet (so the email waits); an episode never set to post there comes back with neither. */
+async function youtubeLink(e: typeof hostedEpisodes.$inferSelect): Promise<{ url: string; why: string }> {
   let y: { state?: string; post?: number } = {};
   try { y = JSON.parse(e.youtube || "{}"); } catch { /* not posted */ }
+  const url = await youtubeUrl(e, y);
+  if (url) return { url, why: "" };
+  if (y.state === "failed") return { url: "", why: "the YouTube post failed" };
+  if (e.youtubeWanted || y.state === "sent") return { url: "", why: "the YouTube video isn't up yet" };
+  return { url: "", why: "" };
+}
+
+async function youtubeUrl(e: typeof hostedEpisodes.$inferSelect, y: { state?: string; post?: number }): Promise<string> {
   const ids = y.post ? [y.post] : [];
   const posts = ids.length ? await db.select().from(hostPosts).where(inArray(hostPosts.id, ids)) : [];
   if (!posts.length && e.recordingId) posts.push(...await db.select().from(hostPosts).where(and(eq(hostPosts.kind, "recording"), eq(hostPosts.refId, e.recordingId))));
@@ -58,6 +68,17 @@ async function youtubeLink(e: typeof hostedEpisodes.$inferSelect): Promise<strin
     if (yt) return yt.url;
   }
   return "";
+}
+
+/** The episode's clips. An episode made from a clean copy (egressId "CLEAN_<original>") has its clips on the original
+ *  recording, where Pōstify cut them (29 Nov: Frank's three episodes), so those count too. */
+async function clipsOf(recordingId: number | null) {
+  if (!recordingId) return [];
+  const own = await storage.listClips(recordingId);
+  if (own.length) return own;
+  const rec = await storage.getRecording(recordingId);
+  const original = Number(/^CLEAN_(\d+)$/.exec(rec?.egressId ?? "")?.[1] ?? 0);
+  return original ? storage.listClips(original) : [];
 }
 
 export async function episodeDayMail(episodeId: number, nowIso = new Date().toISOString()): Promise<Built> {
@@ -71,8 +92,10 @@ export async function episodeDayMail(episodeId: number, nowIso = new Date().toIS
   const spotify = await appLink(show, "spotify", "Spotify", e.publishedAt);
   if (apple.why) missing.push(apple.why);
   if (spotify.why) missing.push(spotify.why);
-  const youtube = await youtubeLink(e);
-  const clips = e.recordingId ? (await storage.listClips(e.recordingId)).filter((c) => /^https:\/\//.test(c.verticalUrl || c.url)) : [];
+  const yt = await youtubeLink(e);
+  if (yt.why) missing.push(yt.why);
+  const youtube = yt.url;
+  const clips = (await clipsOf(e.recordingId)).filter((c) => /^https:\/\//.test(c.verticalUrl || c.url));
   if (!clips.length) missing.push("no clips ready for the episode yet");
   if (missing.length) return { ok: false, why: missing.join("; ") };
 
