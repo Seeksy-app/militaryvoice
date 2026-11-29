@@ -771,6 +771,13 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
   );
 }
 
+/**
+ * The main number's card (Andrew, 29 Nov: "Not a fan of the blue cards… too much going on"; picked C): a white card like
+ * its neighbours with a thin navy left edge, no gradient, and the change as plain solid text with an arrow (red down,
+ * green up), never a tinted pill.
+ */
+const HERO = { card: "border border-border border-l-[3px] border-l-[#053877] bg-background dark:border-l-[#8ab4f8]", num: "text-[#053877] dark:text-[#8ab4f8]", label: "text-muted-foreground", up: "text-emerald-700 dark:text-emerald-400", down: "text-[#D7141C] dark:text-red-400" };
+
 /** The big number takes the whole first row on a phone, then sits first in the row on a wide screen. */
 const GRID: Record<number, string> = { 0: "grid-cols-1", 1: "grid-cols-2", 2: "grid-cols-2 lg:grid-cols-3", 3: "grid-cols-3 lg:grid-cols-4" };
 const MAIN_SPAN: Record<number, string> = { 2: "col-span-2 lg:col-span-1", 3: "col-span-3 lg:col-span-1" };
@@ -814,7 +821,7 @@ function Panel({ m, art, span, children }: { m: Model; art: string; span: Span; 
   const apps = v?.apps && Object.keys(v.apps).length > 0 ? v.apps : null;
   const audience = !!(apps || d?.audience?.age || d?.audience?.gender || (d?.audience?.countries && Object.keys(d.audience.countries).length));
   const mainLabel = d && v ? (span.all && m.source === "podbean" ? `${per(v.sum, d.unit)}, last 2 years` : `${per(v.sum, d.unit)}, ${span.label}`) : "";
-  const changeText = change === null ? "" : change >= 900 ? `${Math.round(v!.sum / v!.prevSum!)}×` : `${change > 0 ? "+" : ""}${change}%`;
+  const changeText = change === null ? "" : change >= 900 ? `${Math.round(v!.sum / v!.prevSum!)}×` : `${Math.abs(change)}%`; // the arrow says which way
   return (
     <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-6" data-testid={`listens-${m.key}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -833,23 +840,21 @@ function Panel({ m, art, span, children }: { m: Model; art: string; span: Span; 
 
       {!d && m.main && (
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-          <div className="relative overflow-hidden rounded-2xl bg-[#000741] px-4 py-3 text-white" data-testid="podcast-main">
-            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_120%_at_100%_0%,rgba(59,130,246,0.45),transparent_60%)]" aria-hidden />
-            <p className={`relative text-3xl font-black leading-none tabular-nums ${m.main.n === "–" ? "text-white/50" : ""}`}>{m.main.n}</p>
-            <p className="relative mt-1.5 text-xs text-white/70">{m.main.label}</p>
+          <div className={`rounded-2xl px-4 py-3 ${HERO.card}`} data-testid="podcast-main">
+            <p className={`text-3xl font-black leading-none tabular-nums ${HERO.num} ${m.main.n === "–" ? "opacity-50" : ""}`}>{m.main.n}</p>
+            <p className={`mt-1.5 text-xs ${HERO.label}`}>{m.main.label}</p>
           </div>
         </div>
       )}
       {(d && v) || tiles.length ? (
         <div className={`mt-4 grid gap-2.5 sm:gap-3 ${!(d && v) ? "grid-cols-2 lg:grid-cols-4" : GRID[tiles.length] ?? GRID[3]}`}>
           {d && v && (
-            <div className={`relative overflow-hidden rounded-2xl bg-[#000741] px-4 py-3 text-white ${MAIN_SPAN[tiles.length] ?? ""}`} data-testid="podcast-main">
-              <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_120%_at_100%_0%,rgba(59,130,246,0.45),transparent_60%)]" aria-hidden />
-              <div className="relative flex items-end gap-3 lg:block">
-                <p className="text-3xl font-black leading-none tabular-nums" data-testid="podcast-hero-number"><CountUp n={v.sum} /></p>
-                {change !== null && <span className={`mb-0.5 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-xs font-bold lg:mt-2 ${change >= 0 ? "bg-emerald-400/15 text-emerald-300" : "bg-red-400/15 text-red-300"}`} data-testid="podcast-change">{change >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{changeText} <span className="font-medium opacity-80">vs {span.before}</span></span>}
+            <div className={`rounded-2xl px-4 py-3 ${HERO.card} ${MAIN_SPAN[tiles.length] ?? ""}`} data-testid="podcast-main">
+              <div className="flex flex-wrap items-end gap-x-3 gap-y-1 lg:block">
+                <p className={`text-3xl font-black leading-none tabular-nums ${HERO.num}`} data-testid="podcast-hero-number"><CountUp n={v.sum} /></p>
+                {change !== null && <span className={`mb-0.5 inline-flex items-center gap-0.5 text-xs font-bold lg:mt-2 ${change >= 0 ? HERO.up : HERO.down}`} data-testid="podcast-change">{change >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{changeText} <span className="font-medium">vs {span.before}</span></span>}
               </div>
-              <p className="relative mt-1.5 text-xs text-white/70">{mainLabel}</p>
+              <p className={`mt-1.5 text-xs ${HERO.label}`}>{mainLabel}</p>
             </div>
           )}
           {tiles.map((t) => (
