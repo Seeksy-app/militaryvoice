@@ -9,7 +9,7 @@
  * Pages load from the network first, so a new version is there on the next
  * visit; the cached shell is only for when the network isn't.
  */
-const VERSION = "mv-app-v2";
+const VERSION = "mv-app-v3";
 const SHELL = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png"];
 const SKIP = [/^\/api\//, /^\/s\//, /^\/go\//, /^\/og\//, /^\/sw\.js$/];
 
@@ -25,6 +25,17 @@ self.addEventListener("activate", (event) => {
   );
 });
 
+/**
+ * Keep a copy of a good answer under key. The copy is taken now, before the response goes back to the page: once the
+ * page starts reading it, its body is used up and can't be copied (29 Nov: ~190 "body is already used" errors when the
+ * clone ran later, inside caches.open). Only same-origin answers (basic) that came back ok.
+ */
+function keep(key, res) {
+  if (!res.ok || res.type !== "basic") return;
+  const copy = res.clone();
+  caches.open(VERSION).then((c) => c.put(key, copy)).catch(() => {});
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
@@ -39,7 +50,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) caches.open(VERSION).then((c) => c.put("/index.html", res.clone()));
+          keep("/index.html", res);
           return res;
         })
         .catch(async () => (await caches.match("/index.html")) || (await caches.match("/offline.html"))),
@@ -51,7 +62,7 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/assets/")) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) caches.open(VERSION).then((c) => c.put(req, res.clone()));
+        keep(req, res);
         return res;
       })),
     );
@@ -63,7 +74,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(req).then((hit) => {
         const fresh = fetch(req).then((res) => {
-          if (res.ok) caches.open(VERSION).then((c) => c.put(req, res.clone()));
+          keep(req, res);
           return res;
         }).catch(() => hit);
         return hit || fresh;
