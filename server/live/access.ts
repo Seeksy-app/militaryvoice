@@ -94,6 +94,8 @@ export function requireProductionRole(...roles: LiveRole[]): RequestHandler[] {
       const role = await roleOn(r.live, id);
       if (!role) return void res.status(404).json({ message: "We couldn't find that production." });
       if (roles.length && role !== "mv_admin" && !roles.includes(role)) return void res.status(403).json({ message: "Your role on this production can't do that." });
+      // Run of show v2: a sponsor contact sees only its own sponsor, so it passes only routes that name it.
+      if (!roles.length && role === "sponsor_contact") return void res.status(403).json({ message: "Your role on this production can't do that." });
       r.liveRole = role;
       r.productionId = id;
       next();

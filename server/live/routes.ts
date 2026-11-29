@@ -18,7 +18,9 @@ const str = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(0
 const validEmail = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);
 const day = (v: unknown) => { const s = str(v, 10); return /^\d{4}-\d{2}-\d{2}$/.test(s) || s === "" ? s : null; };
 const tz = (v: unknown) => { const s = str(v, 64); if (!s) return ""; try { new Intl.DateTimeFormat("en-US", { timeZone: s }); return s; } catch { return null; } };
-const asRole = (v: unknown): MemberRole | null => (MEMBER_ROLES as string[]).includes(String(v)) ? (v as MemberRole) : null;
+// sponsor_contact (run of show v2) can't be given until its sponsor scoping lands (Packet A6): a sponsor contact
+// without a sponsorId would have nothing to see.
+const asRole = (v: unknown): MemberRole | null => String(v) !== "sponsor_contact" && (MEMBER_ROLES as string[]).includes(String(v)) ? (v as MemberRole) : null;
 const parse = (s: string): unknown => { if (!s) return null; try { return JSON.parse(s); } catch { return s; } };
 class Bad extends Error { constructor(public code: number, msg: string) { super(msg); } }
 

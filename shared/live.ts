@@ -12,7 +12,9 @@
  */
 
 /** Roles, held per production. mv_admin is never stored: it's what a platform admin is on every production. */
-export const LIVE_ROLES = ["mv_admin", "mv_producer", "mv_coordinator", "mv_editor", "crew_lead", "crew_operator", "client_admin", "client_reviewer", "client_viewer", "alex"] as const;
+export const LIVE_ROLES = ["mv_admin", "mv_producer", "mv_coordinator", "mv_editor", "crew_lead", "crew_operator", "client_admin", "client_reviewer", "client_viewer", "alex",
+  /* Run of show v2 (29 Nov): the host team's "can add" role and the sponsor-only role. See the v2 block at the end. */
+  "client_contributor", "sponsor_contact"] as const;
 export type LiveRole = (typeof LIVE_ROLES)[number];
 /** The roles a production_members row can hold (alex included: her row is made with the production). */
 export const MEMBER_ROLES = LIVE_ROLES.filter((r) => r !== "mv_admin") as Exclude<LiveRole, "mv_admin">[];
@@ -20,12 +22,16 @@ export const MEMBER_ROLES = LIVE_ROLES.filter((r) => r !== "mv_admin") as Exclud
 export const INVITABLE_ROLES = MEMBER_ROLES.filter((r) => r !== "alex") as Exclude<LiveRole, "mv_admin" | "alex">[];
 export const MV_ROLES: LiveRole[] = ["mv_admin", "mv_producer", "mv_coordinator", "mv_editor"];
 export const CREW_ROLES: LiveRole[] = ["crew_lead", "crew_operator"];
-export const CLIENT_ROLES: LiveRole[] = ["client_admin", "client_reviewer", "client_viewer"];
+/** The client's side: reads the run of show as a client (no mvOnly rows, no MV notes). client_contributor reads like a
+ *  viewer and adds through submissions; it never approves. sponsor_contact is NOT here: it sees only its own sponsor. */
+export const CLIENT_ROLES: LiveRole[] = ["client_admin", "client_reviewer", "client_viewer", "client_contributor"];
+/** Everyone on the host team, for the "Your team" role picker (client_admin invites these, stored only). */
+export const HOST_TEAM_ROLES: LiveRole[] = [...CLIENT_ROLES, "sponsor_contact"];
 /** Plain-word names for screens. */
 export const ROLE_LABEL: Record<LiveRole, string> = {
   mv_admin: "MV Admin", mv_producer: "MV Producer", mv_coordinator: "MV Coordinator", mv_editor: "MV Editor",
   crew_lead: "Crew Lead", crew_operator: "Crew Operator", client_admin: "Client Admin", client_reviewer: "Client Reviewer", client_viewer: "Client Viewer",
-  alex: "Alex (AI)",
+  alex: "Alex (AI)", client_contributor: "Client Contributor", sponsor_contact: "Sponsor Contact",
 };
 
 /**
@@ -118,10 +124,14 @@ export type Member = {
   ai?: boolean;
   /** Alex's jobs (keys of ALEX_JOB_LABEL); [] for people. Always sent. */
   jobs?: AlexJob[];
+  /** v2: a sponsor_contact's own sponsor (live_sponsors id); null for every other role. */
+  sponsorId?: number | null;
 };
 /** POST /api/production/productions/:id/members → Member (201). 409 when that email is already on the production. */
 /** role "alex" is refused (403): Alex comes with the production. */
-export type MemberInput = { email: string; name?: string; role: Exclude<LiveRole, "mv_admin">; orgId?: number | null; newOrg?: { name: string; kind: "client" | "vendor" } };
+export type MemberInput = { email: string; name?: string; role: Exclude<LiveRole, "mv_admin">; orgId?: number | null; newOrg?: { name: string; kind: "client" | "vendor" };
+  /** v2: required for sponsor_contact (a sponsor of this production; 400 without it), refused for other roles. */
+  sponsorId?: number | null };
 /** PATCH /api/production/productions/:id/members/:memberId → Member. Nobody changes their own row. */
 export type MemberPatch = { role?: Exclude<LiveRole, "mv_admin">; status?: "active" | "removed"; name?: string;
   /** Alex's row only (MV Admin, MV Coordinator): her jobs. Her role and name don't change. */
@@ -193,11 +203,12 @@ export const LIVE_TEST_CREW = "hello+livecrew@militaryvoices.ai";
  * console keeps the last approved version until the client approves again.
  */
 
-export const SESSION_KINDS = ["keynote", "panel", "fireside", "interview", "performance", "presentation", "ceremony", "break", "other"] as const;
+export const SESSION_KINDS = ["keynote", "panel", "fireside", "interview", "performance", "presentation", "ceremony", "break", "other",
+  /* v2 (29 Nov): a laid-out segment, and a transition between segments. */ "segment", "transition"] as const;
 export type SessionKind = (typeof SESSION_KINDS)[number];
 export const SESSION_KIND_LABEL: Record<SessionKind, string> = {
   keynote: "Keynote", panel: "Panel", fireside: "Fireside chat", interview: "Interview", performance: "Performance",
-  presentation: "Presentation", ceremony: "Ceremony", break: "Break", other: "Other",
+  presentation: "Presentation", ceremony: "Ceremony", break: "Break", other: "Other", segment: "Segment", transition: "Transition",
 };
 /** draft → confirmed; cancelled stays listed (struck through) until it's removed. removed rows are never returned. */
 export const SESSION_STATUSES = ["draft", "confirmed", "cancelled"] as const;
@@ -245,7 +256,10 @@ export type SpeakerInput = {
  *  (only when they're on no session; 409 otherwise). */
 
 /** Who's on a session, in order. */
-export type SessionPerson = { speakerId: number; name: string; role: SessionPersonRole; photoUrl: string; cutoutUrl: string };
+export type SessionPerson = { speakerId: number; name: string; role: SessionPersonRole; photoUrl: string; cutoutUrl: string;
+  /** v2, L1 "no script, no air": the stage manager marks that this person has read their script. Always sent from v2
+   *  servers; optional so v1 screens still type-check. POST .../sessions/:sessionId/people/:speakerId/script-read { read }. */
+  scriptRead?: boolean; scriptReadBy?: string; scriptReadAt?: string };
 
 export type ScriptKind = "intro" | "transition" | "sponsor_read" | "outro";
 export const SCRIPT_KINDS: ScriptKind[] = ["intro", "transition", "sponsor_read", "outro"];
@@ -296,6 +310,18 @@ export type Session = {
   changedSinceApproval: boolean;
   createdAt: string;
   updatedAt: string;
+  /* v2 (29 Nov). Always sent from v2 servers; optional so v1 screens still type-check. */
+  /** "solo" | "fireside" for a v2 segment; null for v1 sessions, transitions and breaks. */
+  format?: SessionFormat | null;
+  /** Seats on stage: 1 for solo, 2–4 for fireside; 0 when format is null. */
+  seats?: number;
+  /** Seats with nobody named yet (seats minus speaker/moderator people, never below 0). */
+  openSeats?: number;
+  /** A segment's five parts in order (PART_KINDS), or a transition/break's one part; [] for v1 sessions. */
+  parts?: SessionPart[];
+  /** True once anyone has filled it in (a title of their own, a person, a file, a part changed, or confirmed).
+   *  "Lay out the day" never moves or removes a filled-in session. */
+  filledIn?: boolean;
 };
 /** POST /api/production/productions/:id/sessions → Session (201); PATCH .../sessions/:sessionId → Session (any subset).
  *  DELETE .../sessions/:sessionId → { ok: true } (removed; its console row goes at the next approval). */
@@ -310,6 +336,10 @@ export type SessionInput = {
   notes?: string; // up to 4000
   /** Replaces who's on it, in this order. Speakers must be this production's. */
   people?: { speakerId: number; role?: SessionPersonRole }[];
+  /** v2. Setting a format on a session with no parts makes its five (all on). solo forces seats 1; fireside 2–4
+   *  (default 2). null turns it back into a v1 session (its parts are kept, switched off, and not sent to the console). */
+  format?: SessionFormat | null;
+  seats?: number;
 };
 
 /** "draft" (never sent), "in_review" (with the client), "approved", "changes_requested" (the client asked), or
@@ -331,6 +361,10 @@ export type RunOfShow = {
   sessions: Session[]; // by startsAt, then sort
   /** Since the last approval: session ids added, changed and removed. Empty before the first approval. */
   changes: { added: number[]; changed: number[]; removed: { id: number; title: string }[] };
+  /** v2: the stage's day settings, each with its tally, by day. Always sent from v2 servers ([] when none). */
+  days?: StageDay[];
+  /** v2: host-team submissions waiting for MV on this stage (MV roles: all; host team: their own). */
+  waiting?: Submission[];
 };
 
 /** A production's sponsor and what we owe them (e.g. "2 reads on Main Stage", "logo on lower thirds"). MV roles. */
@@ -431,3 +465,231 @@ export type AlexStatus = {
 /** Templates (phase 2, step 3): POST .../approvals { subjectType: "template", subjectId } makes two rows: MV Admin
  *  (the exact text Andrew OKs) and, when it goes out in the client's name, Client Admin. It's sendable once both
  *  that apply are approved. MV starters (orgId 0) need MV Admin only. */
+
+/* ══ Run of show v2 (Packet A, Podcasting, 29 Nov 2026) ═════════════════════════════════════════════════════════
+ * One run of show: the Marathon's run of show taken to v2, not a second model. FROZEN like phases 1–2: add fields only.
+ * Mockup: https://claude.ai/artifact/DGqbjjY8BFh8SRWoNH2rtY. Everything here is behind live:on.
+ *
+ * Shape:
+ *  - A segment is a live_sessions row with a format (solo | fireside) and five parts, in PART_KINDS order. Any part can
+ *    be switched off for that segment.
+ *  - Transitions and breaks are sessions of kind "transition" | "break" with one part of the same kind (its video).
+ *  - Stage days hold start, end, segment length and transition length; "Lay out the day" fills the gaps.
+ *  - The host team (client_contributor, sponsor_contact, and the client roles) adds through submissions; each waits for
+ *    MV (state waiting_mv) and, once approved, joins the session or speaker list like MV's own change (so the run of
+ *    show's version rises and the client sees "changed since you approved").
+ *
+ * Tables (new columns only): live_session_parts (new), live_stage_days (new), live_submissions (new);
+ * live_sessions + format, seats; live_session_people + script_read_by, script_read_at; production_members + sponsor_id;
+ * run_of_show (the console rows) + segment_key, part, part_on, all nullable: v1 rows keep null and play as today.
+ */
+
+/** A segment's five parts, in order. */
+export const SEGMENT_PART_KINDS = ["sponsor_open", "intro", "speakers", "outro", "sponsor_close"] as const;
+/** What sits between segments: one part, the video on stage. */
+export const BETWEEN_PART_KINDS = ["transition", "break"] as const;
+export const PART_KINDS = [...SEGMENT_PART_KINDS, ...BETWEEN_PART_KINDS] as const;
+export type PartKind = (typeof PART_KINDS)[number];
+export const PART_KIND_LABEL: Record<PartKind, string> = {
+  sponsor_open: "Sponsor ad (open)", intro: "Intro", speakers: "Speakers on stage", outro: "Outro", sponsor_close: "Sponsor ad (close)",
+  transition: "Transition", break: "Break",
+};
+
+/** The speakers part's format: a solo talk (1 seat) or a fireside chat (2, 3 or 4 seats). */
+export const SESSION_FORMATS = ["solo", "fireside"] as const;
+export type SessionFormat = (typeof SESSION_FORMATS)[number];
+export const SESSION_FORMAT_LABEL: Record<SessionFormat, string> = { solo: "Solo talk", fireside: "Fireside chat" };
+export const MIN_SEATS = 1;
+export const MAX_SEATS = 4;
+/** Seats a format allows: solo → [1], fireside → [2, 3, 4]. */
+export const seatsFor = (f: SessionFormat): number[] => (f === "solo" ? [1] : [2, 3, 4]);
+
+/** Where a part's file plays: "full" = full screen, nobody on stage; "beside" = beside the people on stage. */
+export const PART_LAYOUTS = ["full", "beside"] as const;
+export type PartLayout = (typeof PART_LAYOUTS)[number];
+export const PART_LAYOUT_LABEL: Record<PartLayout, string> = { full: "Full screen, nobody on stage", beside: "Beside the speakers" };
+
+/** Who put the part's file there. */
+export type PartSource = "mv" | "host_team" | "sponsor" | "alex";
+/** The part's file: none yet → checking (checkMedia running) → ready | refused. Only "ready" goes to the console. */
+export const PART_MEDIA_STATES = ["none", "checking", "ready", "refused"] as const;
+export type PartMediaState = (typeof PART_MEDIA_STATES)[number];
+/** L5: who's on stage during a part, worked out by the server (full-screen file → nobody; intro/outro → host;
+ *  speakers → speakers; a beside file → whoever the part would have without it). */
+export type OnStage = "nobody" | "host" | "speakers";
+
+/**
+ * A file's check, as screens see it (L6: every file is checked on upload). The server maps it from Engineering's
+ * MediaCheck (shared/mediaCheck.ts, Packet B3: startMediaCheck queues the clip worker on the Alex VPS, never blocks).
+ * Over 1080p, HDR/10-bit, or a codec browsers won't play comes back as a playable 1080p copy (url is then the copy).
+ */
+export type FileCheck = {
+  /** queued/running: still checking (a 4K re-encode takes minutes). ok: ready. refused: won't play. failed: our side broke (try again). */
+  status: "queued" | "running" | "ok" | "refused" | "failed";
+  /** The file to use: the upload, or the playable copy once one was made. */
+  url: string;
+  kind: "video" | "image";
+  seconds: number; // 0 for an image or until checked
+  width: number;
+  height: number;
+  /** Integrated loudness, LUFS; null for an image, a silent file, or until checked. */
+  loudnessLufs: number | null;
+  /** True when we made a playable copy. */
+  converted: boolean;
+  /** Plain words when refused or failed, e.g. "This file won't play: it has no video or sound we can read."; "" otherwise. */
+  reason: string;
+  /** Plain-word notes that don't block, e.g. "Quiet: -31 LUFS (aim for about -16)". */
+  notes: string[];
+  checkedAt: string; // ISO, "" until done
+};
+
+/** One part of a segment, or a transition's or break's one part. */
+export type SessionPart = {
+  id: number;
+  productionId: number;
+  sessionId: number;
+  kind: PartKind;
+  /** Order within the session (the PART_KINDS order for a segment). */
+  sort: number;
+  /** Off = skipped on air and not sent to the console. */
+  on: boolean;
+  /** Planned length. L2: the speakers part never ends on the clock (the console asks "Are they done?" at zero).
+   *  L9: a part with a file plays to the file's end (seconds then follows the file's length). */
+  seconds: number;
+  mediaUrl: string; // "" when none
+  mediaKind: "video" | "image" | "";
+  mediaLabel: string; // e.g. the file's name, "" when none
+  layout: PartLayout;
+  mediaState: PartMediaState;
+  /** The check of mediaUrl; null when there's no file. mediaState follows it (queued/running → checking, ok → ready,
+   *  refused/failed → refused). */
+  fileCheck: FileCheck | null;
+  source: PartSource;
+  addedBy: string; // email, "alex", or "" for the empty part
+  /** The script read in this part (intro, outro, sponsor reads), or null. */
+  scriptId: number | null;
+  /** The sponsor of a sponsor part, or null. */
+  sponsorId: number | null;
+  onStage: OnStage;
+  /** Raised by every change to the part (it also raises the session's version). */
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+/** PATCH /api/production/productions/:id/sessions/:sessionId/parts/:partId → Session (the whole session back).
+ *  MV Admin, Producer, Coordinator. A new mediaUrl goes to mediaState "checking" until its check is done.
+ *  The host team never patches parts: they send a "media" submission instead. */
+export type SessionPartInput = {
+  on?: boolean;
+  seconds?: number; // 0–14400
+  mediaUrl?: string; // https:// (an R2 file from the upload route) or "" to clear
+  mediaLabel?: string;
+  layout?: PartLayout;
+  sponsorId?: number | null;
+  scriptId?: number | null;
+};
+/** POST /api/production/productions/:id/media/upload-url { name, type, size } → { uploadUrl, url }: a signed R2 PUT, as
+ *  the site's other browser uploads. POST .../media { url, label? } → { checkId, check: FileCheck } (202): starts the
+ *  check and answers at once (status queued). GET .../media/:checkId → FileCheck, to follow it. MV roles,
+ *  client_contributor and sponsor_contact. Video or image, up to 2 GB. Put the url on a part (PATCH) or in a media
+ *  submission; the part becomes "ready" by itself when the check finishes ok. */
+
+/** A stage's day. Times are ISO UTC like sessions; screens show them in the production's time zone. */
+export type StageDay = {
+  id: number;
+  productionId: number;
+  stageId: number;
+  day: string; // YYYY-MM-DD in the production's time zone
+  startsAt: string; // ISO UTC
+  endsAt: string;
+  segmentMinutes: number; // 5–240
+  /** 0 = no transitions between segments. L3: late running comes out of transitions and breaks first. */
+  transitionMinutes: number; // 0–60
+  tally: DayTally;
+  updatedAt: string;
+};
+/** The day's speaker count, for the day line. */
+export type DayTally = {
+  /** Seats on segments whose speakers part is on (cancelled sessions don't count). */
+  seats: number;
+  named: number; // seats with a speaker or moderator
+  toName: number; // seats - named
+  /** Speaker submissions from the host team waiting for MV's OK. */
+  waitingOk: number;
+};
+/** GET /api/production/productions/:id/stages/:stageId/days → StageDay[]. PUT .../days/:day StageDayInput → StageDay
+ *  (create or change; MV Admin, Producer, Coordinator). Changing settings moves nothing until "Lay out the day". */
+export type StageDayInput = { startsAt?: string; endsAt?: string; segmentMinutes?: number; transitionMinutes?: number };
+/**
+ * POST /api/production/productions/:id/stages/:stageId/days/:day/layout → LayoutResult. MV Admin, Producer, Coordinator.
+ * Fills the day from startsAt to endsAt with segments of segmentMinutes (format solo, five parts on, titled "Segment N"),
+ * a transition of transitionMinutes between each. Idempotent: run twice, the second changes nothing. Filled-in sessions
+ * (Session.filledIn) are never moved or removed; slots that would overlap one are skipped. Empty ones it made before are
+ * moved to fit the new settings, or removed when the day got shorter.
+ */
+export type LayoutResult = { day: StageDay; created: number[]; moved: number[]; removed: number[]; kept: number[]; runOfShow: RunOfShow };
+
+/* ── The host team: submissions ── */
+export const SUBMISSION_KINDS = ["speaker", "sponsor", "media"] as const;
+export type SubmissionKind = (typeof SUBMISSION_KINDS)[number];
+export const SUBMISSION_STATES = ["waiting_mv", "approved", "declined"] as const;
+export type SubmissionState = (typeof SUBMISSION_STATES)[number];
+/** What a media submission carries: the file for one part (or a transition/break). */
+export type MediaSubmission = { sessionId: number; partId: number; mediaUrl: string; mediaLabel?: string; layout: PartLayout };
+/**
+ * Something the host team added, waiting for MV. Each makes an Approval { subjectType: "submission", subjectId: id,
+ * approverRole: "mv_producer" }: MV Admin, Producer or Coordinator decide it through the usual
+ * POST /api/production/approvals/:id/decide ("approved", or "changes_requested" = declined). Nobody decides their own.
+ * Approved: a speaker joins the speaker list (and the session, if sessionId is set), a sponsor joins the sponsors, a
+ * file goes on its part. The run of show's version rises, so the client sees "changed since you approved".
+ */
+export type Submission = {
+  id: number;
+  productionId: number;
+  kind: SubmissionKind;
+  state: SubmissionState;
+  /** Who sent it: email, role, and name ("" when unknown). */
+  from: string;
+  fromRole: LiveRole;
+  fromName: string;
+  /** For a speaker: SpeakerInput plus an optional sessionId (put them on that session). For a sponsor:
+   *  LiveSponsorInput. For media: MediaSubmission. Contact details are shown only to MV and Client Admin. */
+  payload: (SpeakerInput & { sessionId?: number | null }) | LiveSponsorInput | MediaSubmission;
+  /** The file's check, for media (and a sponsor logo); null otherwise. Only an "ok" file can be approved. */
+  fileCheck: FileCheck | null;
+  approvalId: number | null;
+  decidedBy: string;
+  decidedAt: string;
+  note: string; // MV's note when declining
+  /** What it became once approved: the speaker, sponsor or part id. */
+  resultId: number | null;
+  createdAt: string;
+};
+/** POST /api/production/productions/:id/submissions SubmissionInput → Submission (201). client_admin, client_reviewer,
+ *  client_contributor; sponsor_contact only "sponsor" or "media" for their own sponsor's parts (403 otherwise).
+ *  GET .../submissions?state= → Submission[] (MV roles: all; the host team: their own; newest first). */
+export type SubmissionInput = { kind: SubmissionKind; payload: Submission["payload"] };
+
+/* ── Who may do what in v2 (requireProductionRole) ──
+ *  - Lay out the day, parts, day settings, script read: MV Admin, Producer, Coordinator (script read: also crew_lead).
+ *  - Submissions: the host team adds; only MV decides; nobody decides their own.
+ *  - client_contributor: reads the run of show like a Client Viewer, adds submissions, never approves anything.
+ *  - sponsor_contact: sees only its own sponsor (GET .../sponsors returns that one; its parts' files via submissions).
+ *    Every other production route answers 403 for this role unless the route lists it.
+ *  - Invites for both roles are stored only (no email) until Andrew switches invites on.
+ *  - live:send and live:voice stay off.
+ *
+ * ── Alex (L7) ──
+ *  When a segment's seats or people change, she redrafts its intro and outro: an ai_actions proposal (kind "intro", subjectType
+ *  "script", the session's intro or outro script; proposed { text }) behind a script draft. Nothing changes until MV accepts it, as today.
+ *
+ * ── The console (Engineering, Packet B1) ──
+ *  Approving a run of show freezes it and writes run_of_show rows from the frozen copy, as phase 2 does, plus for each
+ *  v2 segment one row per part that's on, in order:
+ *    sourceKey "live-part-<partId>", segmentKey "live-session-<sessionId>", part <PartKind>, partOn true,
+ *    mediaUrl/mediaKind/mediaLabel from the part (ready files only), durationMinutes = ceil(seconds / 60).
+ *  A v2 segment writes part rows instead of its single "live-session-<id>" row. Transitions and breaks write one part
+ *  row each. Rows with part null are v1 rows and play exactly as today. A rebuild leaves "edited" rows alone.
+ */
+/** The console row fields v2 adds to run_of_show (null on every v1 row). */
+export type ConsolePartFields = { segmentKey: string | null; part: PartKind | null; partOn: boolean | null };
