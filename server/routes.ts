@@ -167,6 +167,7 @@ import { socialTrial, socialBlocked } from "./socialTrial.js";
 import { registerMarathonFounding } from "./marathonFounding.js";
 import { registerShareLogin } from "./shareLogin.js";
 import { registerRecordingIn } from "./recordingIn.js";
+import { registerBooking } from "./booking.js";
 import { orgMemberEmails, registerOrgs } from "./orgs.js";
 import { registerProspects } from "./prospects.js";
 import { registerTravel } from "./travel.js";
@@ -7447,6 +7448,8 @@ export function registerRoutes(app: Express): void {
   registerMarathonFounding(app, requireAdmin);
   registerShareLogin(app, requireAdmin);
   registerRecordingIn(app, requireHostSession, requireAdmin);
+  // The booking page (/<handle>/book): settings, open times, bookings, /<handle>/meet and the calendar cron.
+  registerBooking(app, requireHostSession);
   registerHealth(app, requireAdmin);
   // Track R (26 Nov): the MV events list for the admin picker, with the featured-event fallback counts.
   registerMvEvents(app, requireAdmin);

@@ -138,6 +138,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/cron/booking-calendars",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/help-desk",
       "schedule": "*/5 * * * *"
     },

@@ -3462,6 +3462,56 @@ export const outboxMail = pgTable("outbox_mail", {
 export type OutboxMailRow = typeof outboxMail.$inferSelect;
 
 /**
+ * A creator's booking page at /<handle>/book (shared/booking.ts, server/booking.ts; 29 Nov 2026). One per creator.
+ * calBox is their calendar's read-only address, sealed (server/secretBox.ts): never logged, never sent to a browser.
+ * busy keeps only when they're busy ([startMs, endMs] pairs, the next days-ahead window), never what the events are.
+ */
+export const bookingPages = pgTable("booking_pages", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  on: boolean("on").notNull().default(false),
+  tz: text("tz").notNull().default("America/New_York"),
+  /** WeekHours as JSON. */
+  hours: text("hours").notNull().default(""),
+  length: integer("length").notNull().default(30),
+  gap: integer("gap").notNull().default(15),
+  noticeHours: integer("notice_hours").notNull().default(4),
+  daysAhead: integer("days_ahead").notNull().default(30),
+  /** google | outlook | apple | ics, or "" with no calendar. */
+  calKind: text("cal_kind").notNull().default(""),
+  calBox: text("cal_box").notNull().default(""),
+  calCheckedAt: text("cal_checked_at").notNull().default(""),
+  calError: text("cal_error").notNull().default(""),
+  busy: text("busy").notNull().default("[]"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull().default(""),
+}, (t) => [uniqueIndex("booking_pages_email").on(t.email)]);
+export type BookingPageRow = typeof bookingPages.$inferSelect;
+
+/** A time a guest booked on someone's page. token is the guest's own link to see, move or cancel it. */
+export const bookings = pgTable("bookings", {
+  id: serial("id").primaryKey(),
+  pageId: integer("page_id").notNull(),
+  hostEmail: text("host_email").notNull(),
+  token: text("token").notNull(),
+  start: text("start").notNull(),
+  end: text("end").notNull(),
+  guestName: text("guest_name").notNull(),
+  guestEmail: text("guest_email").notNull(),
+  note: text("note").notNull().default(""),
+  guestTz: text("guest_tz").notNull().default(""),
+  /** booked | cancelled */
+  status: text("status").notNull().default("booked"),
+  /** guest | host, once cancelled. */
+  cancelledBy: text("cancelled_by").notNull().default(""),
+  /** Bumped on every move, so a calendar app updates the one event (the .ics SEQUENCE). */
+  sequence: integer("sequence").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull().default(""),
+}, (t) => [uniqueIndex("bookings_token").on(t.token), index("bookings_page_start").on(t.pageId, t.start)]);
+export type BookingRow = typeof bookings.$inferSelect;
+
+/**
  * Text messages, both ways: show-day texts we send (a cue, the green room
  * link) and replies that come back. One row per message; `providerId` is
  * Telnyx's, so a delivery report can find its row.
