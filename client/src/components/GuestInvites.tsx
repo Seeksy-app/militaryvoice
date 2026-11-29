@@ -402,7 +402,10 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
       {bookingUrl && <div data-testid="invite-preview-pick">
         <p className="mt-1">Pick a time that suits you on {who}'s calendar.</p>
         <span className="mt-2 inline-block rounded-full bg-[#F0A71F] px-4 py-1.5 text-xs font-semibold text-[#1a1200]">Pick a time</span>
-        <p className="mt-1 mb-2 text-xs">{url(bookingUrl)}</p>
+        <p className="mt-1 text-xs">{url(bookingUrl)}</p>
+        {/* One call to action (Andrew, 29 Nov: "if we do two calls to action in the email, they'll probably forget to do the
+            questions"). The email's own words, in grey under the link (Engineering, fcaa249e). */}
+        <p className="mt-1 mb-2 text-xs text-muted-foreground [text-wrap:pretty]">After you book, there are a few quick questions and a photo for your name card. It takes about five minutes.</p>
       </div>}
       {whenText && <p className="mt-1"><b>When:</b> {whenText}</p>}
       {where === "studio" && <>
@@ -419,11 +422,7 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
         {other.help && <p className="mt-1 text-foreground/80">{other.help}</p>}
       </> : linkLater ? <p className="mt-1"><b>{other.label}:</b> {other.later}</p> : null)}
       {note.trim() && <p className="mt-2.5 whitespace-pre-line">{note}</p>}
-      {bookingUrl ? <>
-        {/* One call to action (Andrew, 29 Nov: "if we do two calls to action in the email, they'll probably forget to do the
-            questions"): Pick a time, and the questions come straight after they book. */}
-        <p className="mt-2.5">Once you've booked, you'll answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>
-      </> : <>
+      {bookingUrl ? null : <>
         <p className="mt-2.5">To get ready, please answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>
         <span className="mt-2.5 inline-block rounded-full bg-[#053877] px-3.5 py-1.5 text-xs font-semibold text-white">Answer a few questions</span>
       </>}
