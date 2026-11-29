@@ -378,9 +378,39 @@ export const podcasterProfiles = pgTable("podcaster_profiles", {
   // already exists and needs nobody to be emailed. The copy the site uses is
   // 720px and cannot be printed; this one can.
   artworkPrintUrl: text("artwork_print_url").notNull().default(""),
+  /** Which AI accounts they have, asked once in the new-account flow (Andrew, 29 Nov): a comma list
+   *  from AI_TOOLS ("none" alone). Read it with aiToolsOf(). Set only by PATCH /api/host/profile. */
+  aiTools: text("ai_tools").notNull().default(""),
+  /** When they answered (ISO, like the table's other times); "" = never asked. Older accounts stay ""
+   *  and are not asked: only sign-up asks. */
+  aiToolsAt: text("ai_tools_at").notNull().default(""),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+/** The AI accounts the new-account step offers (choose all that apply). */
+export const AI_TOOLS = ["claude", "chatgpt", "perplexity", "gemini", "copilot", "other", "none"] as const;
+export type AiTool = (typeof AI_TOOLS)[number];
+/** The stored answer as a list, unknown values dropped. */
+export function aiToolsOf(v: string | null | undefined): AiTool[] {
+  return (v ?? "").split(",").map((p) => p.trim()).filter((p): p is AiTool => (AI_TOOLS as readonly string[]).includes(p));
+}
+/** Accounts made from this moment on are "new" and get asked (Andrew, 29 Nov: "ask new accounts"); older ones never are. */
+export const AI_ASK_SINCE = "2026-11-29T05:00:00.000Z"; // 29 Nov 2026, midnight ET
+/** Ask this account? Made since AI_ASK_SINCE and not answered yet. */
+export function shouldAskAiTools(p: { createdAt?: string | null; aiToolsAt?: string | null }): boolean {
+  const made = Date.parse(p.createdAt ?? "");
+  return !p.aiToolsAt && Number.isFinite(made) && made >= Date.parse(AI_ASK_SINCE);
+}
+/** A chosen list, cleaned, or an error message: at least one, all from AI_TOOLS, "none" on its own. */
+export function checkAiTools(v: unknown): { tools: AiTool[] } | { message: string } {
+  if (!Array.isArray(v) || !v.every((x) => typeof x === "string")) return { message: "Pick the AI accounts you have, or None." };
+  const tools = Array.from(new Set(v.map((x) => x.trim().toLowerCase())));
+  if (!tools.length) return { message: "Pick at least one, or None." };
+  if (!tools.every((x) => (AI_TOOLS as readonly string[]).includes(x))) return { message: "Pick from the list." };
+  if (tools.includes("none") && tools.length > 1) return { message: "None can't go with other choices." };
+  return { tools: AI_TOOLS.filter((t) => tools.includes(t)) };
+}
 
 // Optional URL field: blank is fine; anything else must look like a web
 // address. A missing scheme is added so "youtube.com/@show" becomes a working link.
@@ -484,6 +514,8 @@ export const profileFieldsSchema = createInsertSchema(podcasterProfiles)
     photoUrl: true,
     uploadPostUsername: true,
     socialAccounts: true,
+    aiTools: true,
+    aiToolsAt: true,
   })
   .extend({
     // Required of podcasters only, in the refinement below: everyone else never
@@ -554,6 +586,8 @@ export type IntroStyle = "virtual" | "straight";
 
 export type InsertProfile = z.infer<typeof insertProfileSchema>;
 export type ProfileRow = typeof podcasterProfiles.$inferSelect;
+/** What GET /api/host/profile sends: the row, with the AI-accounts answer as a list (null = never asked). */
+export type HostProfile = Omit<ProfileRow, "aiTools" | "aiToolsAt"> & { aiTools: AiTool[]; aiToolsAt: string | null; aiAsk: boolean };
 
 // Public-safe podcaster shape (no contact info) for the homepage roster —
 // podcasters who've finished a profile, whether or not they've claimed a slot.

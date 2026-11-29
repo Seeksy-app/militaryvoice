@@ -20,6 +20,9 @@ import {
   updateEventSchema,
   insertProfileSchema,
   INTERESTS,
+  aiToolsOf,
+  checkAiTools,
+  shouldAskAiTools,
   pathOf,
   runItemInputSchema,
   platformInterestSchema,
@@ -11475,7 +11478,20 @@ export function registerRoutes(app: Express): void {
   app.get("/api/host/profile", requireHostSession, async (req, res) => {
     const email = (req as any).hostEmail as string;
     const profile = await storage.getProfileByEmail(email);
-    res.json(profile ?? null);
+    // The AI-accounts answer reads as a list, and null when never asked; aiAsk = a new account that hasn't answered.
+    res.json(profile ? { ...profile, aiTools: aiToolsOf(profile.aiTools), aiToolsAt: profile.aiToolsAt || null, aiAsk: shouldAskAiTools(profile) } : null);
+  });
+
+  // ---- Host: which AI accounts they have (Andrew, 29 Nov: asked in the new-account flow) ----
+  // JSON { aiTools: ["claude", "chatgpt"] } or ["none"]. Stamps when they answered; changes nothing else.
+  app.patch("/api/host/profile", requireHostSession, async (req, res) => {
+    const email = (req as any).hostEmail as string;
+    if (!("aiTools" in (req.body ?? {}))) return res.status(400).json({ message: "Nothing to save." });
+    const r = checkAiTools(req.body.aiTools);
+    if ("message" in r) return res.status(400).json({ message: r.message });
+    if (!(await storage.getProfileByEmail(email))) return res.status(404).json({ message: "Set up your profile first." });
+    const p = await storage.upsertProfile(email, { aiTools: r.tools.join(","), aiToolsAt: new Date().toISOString() } as never);
+    res.json({ aiTools: aiToolsOf(p.aiTools), aiToolsAt: p.aiToolsAt || null });
   });
 
   // ---- Host: their own on/off for the public Member Directory (Andrew, 27 Nov 2026) ----
