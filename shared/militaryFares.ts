@@ -264,7 +264,7 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
     ],
     "veterans_note": "Nothing. Southwest's military page names veterans only for hiring, Honor Flight and Wounded Warrior partnerships. Veterans and retirees aren't eligible for military fares, the bag-fee exemption or early boarding.",
     "verification": "Show a valid Uniformed Services Active Duty ID card at the ticket counter or check-in. Dependents 12 and older need a card showing active-duty dependent status. There's no online verification.",
-    "bags_leisure": "Active duty with a valid ID: the bag-policy table lists the 1st and 2nd checked bags as free on mainland flights, plus a free carry-on and personal item. The military page also exempts them from the two-piece limit and from excess, oversize and overweight fees, as long as no bag is over 100 lb or 80 linear inches (limit 20 pieces). Dependents traveling without the member pay normal fees. The exemption applies to personal trips too; it isn't tied to orders. Everyone else pays: $45 first / $55 second on U.S. mainland travel booked on or after Apr 9, 2026 (southwest.com bag policy; $35/$45 if booked before).",
+    "bags_leisure": "Active duty with a valid ID: the bag-policy table lists the 1st and 2nd checked bags as free on mainland flights, plus a free carry-on and personal item. The military page also exempts them from the two-piece limit and from excess, oversize and overweight fees, as long as no bag is over 100 lb or 80 linear inches (limit 20 pieces per flight; 'No fee is charged for additional pieces of baggage', military page, rechecked 29 Nov 2026). The general bag table lists only the 1st and 2nd as free for active duty and a $150 3rd+ fee with no military note, so carry the military page's wording. Dependents traveling without the member pay normal fees. The exemption applies to personal trips too; it isn't tied to orders. Everyone else pays: $45 first / $55 second on U.S. mainland travel booked on or after Apr 9, 2026 (southwest.com bag policy; $35/$45 if booked before).",
     "bags_orders": "Same as personal travel; Southwest doesn't set a separate allowance for orders or PCS. People on official orders can ship firearms secured in a crate or hard-sided case (arrange it ahead with airport officials).",
     "other_perks": "Active duty with ID can board in Priority Boarding, just before Group 1. Military working-dog handlers need a DoD ID plus DD Form 1610 or PCS orders. A site banner says Rapid Rewards changes take effect Jan 1, 2027; the new 2027 bag tables have no active-duty row, so check again in January.",
     "stacking": "Rapid Rewards points can't be used for military fares. With sales: not stated.",
@@ -276,12 +276,12 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
       "https://www.southwest.com/bagpolicy/"
     ],
     "confidence": "high",
-    "last_verified": "2026-11-26",
+    "last_verified": "2026-11-29",
     "quick": {
       "active_duty_fare": "Unpublished % (phone)",
       "veteran_fare": "Nothing",
       "veteran_free_bags": "No",
-      "active_duty_bags_personal": "2 free + no overweight fees",
+      "active_duty_bags_personal": "Up to 20 free (100 lb each)",
       "status": "operating"
     }
   },
