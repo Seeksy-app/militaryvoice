@@ -212,13 +212,17 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .brand { display:flex; align-items:center; gap:10px; font:600 15px/1 var(--sans); letter-spacing:.04em; text-transform:none; }
 .brand img { height:18px; width:auto; } .brand b { font-weight:600; } .brand span { color:var(--gold); }
 .cover .top .ed { color:var(--gold); letter-spacing:.32em; }
-.cover .mast { position:absolute; top:62px; left:0; right:0; z-index:2; text-align:center; font:800 232px/1 var(--head); letter-spacing:-.035em; color:#fff; }
+.cover .mast { position:absolute; top:58px; left:0; right:0; z-index:2; text-align:center; color:#fff; }
+/* The masthead stacks like the logo (Andrew, 30 Nov: "yes to the masthead"): MILITARY small in gold over a big VOICES, the issue name under it. */
+.cover .mast .m1 { display:block; font:800 34px/1 var(--head); letter-spacing:.62em; margin-right:-.62em; text-transform:uppercase; color:var(--gold); }
+.cover .mast .m2 { display:block; margin-top:0; font:800 232px/.86 var(--head); letter-spacing:-.035em; }
+.cover .issue { position:absolute; top:318px; left:48px; z-index:5; font:800 34px/1 var(--head); letter-spacing:-.01em; color:var(--gold); }
 .cover .lines { position:absolute; left:48px; top:400px; width:214px; z-index:5; display:grid; gap:18px; }
 .cover .lines div { border-top:1px solid rgba(255,255,255,.35); padding-top:10px; }
 .cover .lines small { display:block; margin-bottom:7px; font:600 10.5px/1 var(--sans); letter-spacing:.2em; text-transform:uppercase; color:var(--gold); }
 .cover .lines span { display:block; font:700 19px/1.15 var(--head); text-wrap:balance; }
 .cover .main { position:absolute; left:48px; right:48px; bottom:84px; z-index:5; }
-.cover .main h1 { font:800 108px/.9 var(--head); letter-spacing:-.03em; }
+.cover .main h1 { font:800 88px/.9 var(--head); letter-spacing:-.03em; white-space:nowrap; }
 .cover .main h1 em { font-style:normal; color:var(--gold); }
 .cover .main p { margin-top:16px; max-width:610px; font:400 18px/1.4 var(--sans); color:rgba(255,255,255,.86); }
 .cover .foot { position:absolute; left:48px; right:48px; bottom:34px; z-index:5; display:flex; justify-content:space-between; padding-top:14px; border-top:1px solid rgba(255,255,255,.22); font:500 11.5px/1 var(--sans); letter-spacing:.2em; text-transform:uppercase; color:rgba(255,255,255,.7); }
@@ -717,8 +721,8 @@ function Frame({ w, keep, label, children }: { w: 816 | 1632; keep?: boolean; la
 
 function Folio({ n, name, side }: { n: number; name: string; side: "l" | "r" }) {
   return side === "l"
-    ? <div className="folio"><span><b>{n}</b> &nbsp; {name}</span><span>VOICES · The Creator Edition</span></div>
-    : <div className="folio"><span>VOICES · The Creator Edition</span><span>{name} &nbsp; <b>{n}</b></span></div>;
+    ? <div className="folio"><span><b>{n}</b> &nbsp; {name}</span><span>Military Voices · Creator Edition</span></div>
+    : <div className="folio"><span>Military Voices · Creator Edition</span><span>{name} &nbsp; <b>{n}</b></span></div>;
 }
 
 function Browser({ url, src, className = "", style }: { url: string; src: string; className?: string; style?: CSSProperties }) {
@@ -767,7 +771,7 @@ export default function CreatorEdition() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = "VOICES · The Creator Edition · MilitaryVoices.ai";
+    document.title = "Military Voices · Creator Edition · MilitaryVoices.ai";
     // Unlisted for now (Andrew, 28 Nov: "private link"): keep it out of search.
     const robots = document.createElement("meta");
     robots.name = "robots";
@@ -806,7 +810,7 @@ export default function CreatorEdition() {
       <style>{CSS + FLIP_CSS}</style>
       <header className="ce-bar">
         <a href="/" className="t" style={{ color: "inherit", textDecoration: "none" }}>
-          <img src="/logo-wave.png" alt="" /><b>MilitaryVoices.ai</b><span>VOICES · The Creator Edition</span>
+          <img src="/logo-wave.png" alt="" /><b>MilitaryVoices.ai</b><span>Military Voices · Creator Edition</span>
         </a>
         <div className="a">
           <button type="button" className="ce-btn" onClick={toggleFlip} data-testid="creator-edition-view">{flip ? "Scroll view" : "Flip view"}</button>
@@ -821,14 +825,14 @@ export default function CreatorEdition() {
           <section className="pg cover">
             <img className="bg" src={IMG("cover.jpg")} alt="" />
             <div className="shade" />
-            <div className="mast">VOICES</div>
+            <div className="mast"><span className="m1">Military</span><span className="m2">VOICES</span></div>
             <img className="cut" src={IMG("cover-cut.webp")} alt="" />
             <div className="shade2" />
             <div className="top">
               <div className="brand"><img src="/logo-wave.png" alt="" /><b>MilitaryVoices<span>.ai</span></b></div>
-              <div className="ed">The Creator Edition</div>
               <div>Issue 01 · Winter 2026</div>
             </div>
+            <div className="issue">Creator <span className="nw">Edition</span></div>
             <div className="lines">
               <div><small>SmartLink · p.6</small><span>Everything you make, behind one shareable link</span></div>
               <div><small>Your numbers · p.28</small><span>Get your own data, or bring it with you</span></div>
@@ -836,7 +840,7 @@ export default function CreatorEdition() {
               <div><small>Award · p.32</small><span>Excellence in Storytelling</span></div>
             </div>
             <div className="main">
-              <h1>Start the <em>show.</em></h1>
+              <h1>Share your <em className="nw">story.</em></h1>
               <p>A studio, a producer, a home for your podcast and one link that ties it all together. Here is everything you get, and how to start today, free.</p>
             </div>
             <div className="foot"><span>Made for military-connected creators</span><b>militaryvoices.ai</b></div>
@@ -927,7 +931,7 @@ export default function CreatorEdition() {
             <img className="photo" src={IMG("smartlink.jpg")} alt="" style={{ objectPosition: "40% 50%" }} />
             <div className="grad" />
             <p className="pcap">One link for a business card, a profile and the last line of every episode. <span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>6</b> &nbsp; SmartLink</span><span>VOICES · The Creator Edition</span></div>
+            <div className="folio light"><span><b>6</b> &nbsp; SmartLink</span><span>Military Voices · Creator Edition</span></div>
           </section>
           <section className="pg pad">
             <div className="kicker">SmartLink</div>
@@ -1050,7 +1054,7 @@ export default function CreatorEdition() {
             <img className="photo" src={IMG("zoom.jpg")} alt="" style={{ objectPosition: "64% 50%" }} />
             <div className="grad" />
             <p className="pcap">Already recording on Zoom? Connect it once. <span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>16</b> &nbsp; However you work</span><span>VOICES · The Creator Edition</span></div>
+            <div className="folio light"><span><b>16</b> &nbsp; However you work</span><span>Military Voices · Creator Edition</span></div>
           </section>
           <section className="pg pad">
             {/* Andrew, 29 Nov: simpler. Keep your host and your streaming tools; we pull the recordings in, then the clips. */}
@@ -1104,7 +1108,7 @@ export default function CreatorEdition() {
             <img className="photo" src={IMG("social.jpg")} alt="" style={{ objectPosition: "50% 50%" }} />
             <div className="grad" />
             <p className="pcap">Planned on Sunday. Posted all week. <span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>20</b> &nbsp; Social desk</span><span>VOICES · The Creator Edition</span></div>
+            <div className="folio light"><span><b>20</b> &nbsp; Social desk</span><span>Military Voices · Creator Edition</span></div>
           </section>
           <section className="pg pad">
             <div className="kicker">Social desk</div>
@@ -1141,7 +1145,7 @@ export default function CreatorEdition() {
             <img className="photo" src={IMG("listener.jpg")} alt="" style={{ objectPosition: "50% 50%" }} />
             <div className="grad" />
             <p className="pcap">Wherever they listen, your show is there. <span>Illustrative photograph.</span></p>
-            <div className="folio light"><span>VOICES · The Creator Edition</span><span>Hosting &nbsp; <b>23</b></span></div>
+            <div className="folio light"><span>Military Voices · Creator Edition</span><span>Hosting &nbsp; <b>23</b></span></div>
           </section>
         </Frame>
 
@@ -1317,7 +1321,7 @@ export default function CreatorEdition() {
             <img className="photo" src={IMG("radio.jpg")} alt="" style={{ objectPosition: "62% 50%" }} />
             <div className="grad" />
             <p className="pcap">Book a slot, send your guests a link, and go on the air. <span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>36</b> &nbsp; Radio</span><span>VOICES · The Creator Edition</span></div>
+            <div className="folio light"><span><b>36</b> &nbsp; Radio</span><span>Military Voices · Creator Edition</span></div>
           </section>
           <section className="pg pad dark">
             <div className="kicker">MilitaryVoices Radio</div>
@@ -1356,7 +1360,7 @@ export default function CreatorEdition() {
               <p>Big shows have a producer to book the guests, watch the clock and write it all up afterward. Small shows had the host, on their own. Now they have superintelligence, or SI.</p>
             </div>
             <p className="pcap" style={{ top: 40, bottom: "auto" }}><span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>38</b> &nbsp; Feature</span><span>VOICES · The Creator Edition</span></div>
+            <div className="folio light"><span><b>38</b> &nbsp; Feature</span><span>Military Voices · Creator Edition</span></div>
           </section>
           <section className="pg pad white ft-txt">
             <p className="ft-pull">Speed is the machine's job. Judgment stays with the person whose name is on the show.</p>
@@ -1406,7 +1410,7 @@ export default function CreatorEdition() {
                 <li>Answers for your listeners</li>
               </ul>
             </div>
-            <div className="folio light"><span>VOICES · The Creator Edition</span><span>Feature &nbsp; <b>41</b></span></div>
+            <div className="folio light"><span>Military Voices · Creator Edition</span><span>Feature &nbsp; <b>41</b></span></div>
           </section>
         </Frame>
 
@@ -1505,7 +1509,7 @@ export default function CreatorEdition() {
               <h2>Perks for the <em>road.</em></h2>
             </div>
             <p className="pcap"><span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>48</b> &nbsp; Travel</span><span>VOICES · The Creator Edition</span></div>
+            <div className="folio light"><span><b>48</b> &nbsp; Travel</span><span>Military Voices · Creator Edition</span></div>
           </section>
           <section className="pg pad tv-r">
             <div className="kicker">Travel</div>
@@ -1563,7 +1567,7 @@ export default function CreatorEdition() {
           <section className="pg cover bk2">
             <div className="top">
               <div className="brand"><img src="/logo-wave.png" alt="" /><b>MilitaryVoices<span>.ai</span></b></div>
-              <div>VOICES · The Creator Edition</div>
+              <div>Military Voices · Creator Edition</div>
             </div>
             <h2>Be <em>heard.</em></h2>
             <svg className="wave" viewBox="0 0 816 200" preserveAspectRatio="none" aria-hidden="true"><path d={WAVE_D} fill="none" stroke="#F0A71F" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" /></svg>

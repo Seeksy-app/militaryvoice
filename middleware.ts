@@ -44,10 +44,10 @@ const SHARE: Record<string, { title: string; description: string; image: string;
   // The magazine (Andrew, 30 Nov: "change the social share image on … the flip book"). Every ?view and #page shares this
   // one card: the query isn't part of the path and the hash never reaches the server. Still unlisted: noindex below.
   "/creator-edition": {
-    title: "VOICES · The Creator Edition · MilitaryVoices.ai",
+    title: "Military Voices · Creator Edition · MilitaryVoices.ai",
     description: "A 50-page magazine for military and veteran creators: a studio, a producer, a home for your podcast and one link that ties it all together.",
     image: `${ORIGIN}/og-creator-edition.jpg?v=1`,
-    alt: "The cover of VOICES, The Creator Edition, beside the words Creator Edition and MilitaryVoices.ai",
+    alt: "The cover of Military Voices, Creator Edition, beside its masthead and the words Share your story",
   },
 };
 const NOINDEX = new Set(["/creator-edition"]);
