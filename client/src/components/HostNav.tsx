@@ -106,12 +106,12 @@ export function HostNav({
   const { isAuthenticated: adminSignedIn, admin: adminMe } = useAdminAuth();
   const viewingAsOther = !!adminMe?.email && !!account?.email && adminMe.email.trim().toLowerCase() !== account.email.trim().toLowerCase();
   const isAdmin = adminSignedIn && !viewingAsOther;
-  // The console: platform and event admins, and studio hosts on a real event (Radio, the Marathon). A studio host whose only
-  // studio is their own Personal studio isn't one; the admins turn it on by adding someone as a studio host on an event.
-  const me = adminMe as { studioHost?: boolean; teamHost?: boolean } | null;
-  const consoleOn = isAdmin && !(me?.studioHost && !me.teamHost);
+  // The console in the creator's menu: platform admins only (Andrew, 30 Nov: "platform admin only"). An event admin or a
+  // studio host on an event reaches it from the event or production page, as before; the console's own checks are unchanged.
+  const me = adminMe as { studioHost?: boolean; eventAdmin?: boolean } | null;
+  const consoleOn = isAdmin && !me?.studioHost && !me?.eventAdmin;
   /** Doors that are pages of their own rather than dashboard screens. */
-  const pageHref = (it: Item): string | undefined => it.feature === "studio" ? (me?.studioHost ? "/studio/control" : "/admin/studio") : undefined;
+  const pageHref = (it: Item): string | undefined => it.feature === "studio" ? "/admin/studio" : undefined;
   const guideName = useGuideName();
   const helpHint = guideName === "Alex" ? "Search the help articles, or ask Alex, our assistant" : `Search the help articles, or ask ${guideName}, your AI guide`;
   const brand = path === "brand";
