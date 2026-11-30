@@ -51,15 +51,19 @@ const GUIDE_FACES: [string, string][] = [["lori", "Lori"], ["marcus", "Marcus"],
 
 // The nine sections on every Discovery profile (CreatorProfileSections.tsx).
 // The same nine, as a creator reads them about their own profile (pages 28–29); names as Discovery's menu shows them.
+// p46–47 edits (Andrew, 30 Nov, via PM). The convention stage photo is Andrew's own; caption and alt stay generic.
+const LIVE_STAGE_PHOTO = "live-convention.jpg";
+const LIVE_HEADLINE = <>Advanced meeting software.<br />More for your attendees <span className="nw">and <em>sponsors.</em></span></>;
+
 // p47 · Military Voices LIVE as six cards (Andrew, 29 Nov: "No more weekly meetings… We increase the ability to get sponsorships. That's the big thing.").
 // Cards 1–2 are marked Coming: the client portal is in build and Alex doesn't send yet. Cards 3–6 are ready today.
 const LIVE_CARDS: [string, string, boolean][] = [
-  ["Your event dashboard", "Agenda, speakers and sponsors in one place, and your team approves each version. No weekly planning calls.", true],
-  ["SI agents run the details", "Alex keeps the agenda, emails and follows up with every speaker, and sends the 15‑minute alert before each session. A person on our team approves what goes out.", true],
-  ["We run the show remotely", "Our producer runs the show and the recording from our remote studio. The clock never cuts a speaker off.", false],
-  ["One of us on the ground", "One person from our team on site, working with one or two of your people on stage moves.", false],
-  ["We bring the AV crew", "We contract the camera and audio crew and work with them on every sponsor placement.", false],
-  ["More to sell your sponsors", "Sponsor reads, logos on screen and segments presented by a sponsor, then clips and posts after the show.", false],
+  ["Your event dashboard", "Agenda, speakers and sponsors in one place. No weekly calls.", true],
+  ["SI agents run the details", "Emails, follow-ups and 15‑minute alerts, approved by our team.", true],
+  ["We run the show remotely", "The show and the recording, from our remote studio.", false],
+  ["A producer on site", "With your two volunteers for the whole event.", false],
+  ["We bring the AV crew", "Cameras and audio, with every sponsor placement planned.", false],
+  ["More to sell your sponsors", "Reads, logos on screen, presented-by segments, clips and posts.", false],
 ];
 
 const OWN_SECTIONS: [string, string][] = [
@@ -433,7 +437,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 
 /* ---- Military Voices LIVE ---- */
 .live-l { display:flex; flex-direction:column; }
-.lv-ph { position:relative; height:440px; flex:none; margin:0; overflow:hidden; }
+.lv-ph { position:relative; height:370px; flex:none; margin:0; overflow:hidden; }
 .lv-ph img { width:100%; height:100%; object-fit:cover; object-position:50% 42%; }
 .lv-ph figcaption { position:absolute; left:56px; bottom:16px; font:500 11px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.8); text-shadow:0 1px 3px rgba(0,0,0,.5); }
 .lv-pad { flex:1; display:flex; flex-direction:column; padding:44px 64px 96px; }
@@ -462,6 +466,18 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .lv-soon::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--gold); }
 .lv-cards h4 { margin-top:10px; font:700 21px/1.2 var(--head); color:var(--navy); text-wrap:balance; }
 .lv-cards p { margin-top:6px; font:400 14.5px/1.45 var(--sans); color:#33374a; }
+.lv-body { color:#fff !important; }
+.lv-trio { margin-top:auto; display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+.lv-trio img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:10px; display:block; }
+.lv-studio { margin-top:18px; font:700 28px/1.15 var(--head); color:#fff; text-wrap:balance; }
+.lv-studio-p { margin-top:6px; font:400 17px/1.45 var(--sans); color:#fff; }
+.live-r .lv-deck, .lv-cards p, .live-r .lv-cta p { color:#000; }
+.lv-name { margin-top:14px; font:700 104px/.92 'Barlow Condensed', 'Arial Narrow', Arial, sans-serif; text-transform:uppercase; letter-spacing:.02em; color:#fff; }
+.lv-name em { font-style:normal; color:var(--gold); }
+.live-l .lv-body { margin-top:16px; max-width:600px; font-size:22px; }
+.lv-cards > div { padding:18px 20px 20px; } .lv-cards p { font-size:16px; }
+.hd.s.lv-hd { font-size:46px; }
+.live-r .lv-cards { flex:1; grid-auto-rows:1fr; margin-bottom:18px; } .live-r .lv-cards h4 { font-size:23px; }
 .live-r .qr { margin-top:auto; }
 .lv-steps > div { padding:16px 0 18px 50px; } .lv-steps > div::before { top:12px; }
 .live-r .lv-cta { padding:16px 20px; gap:20px; } .live-r .lv-cta .code { width:96px; height:96px; } .live-r .lv-cta h4 { font-size:26px; } .live-r .lv-cta p { margin-top:6px; }
@@ -617,7 +633,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .qr { margin-top:28px; } .qr .code { width:104px; height:104px; } .qr h4 { font-size:24px; }
   .lv-ph { height:300px; } .lv-ph figcaption { left:20px; }
   .lv-pad { padding:34px 20px 40px; }
-  .lv-how { margin-top:28px; flex-direction:column; gap:14px; } .lv-thumb { width:100%; height:auto; aspect-ratio:16/9; }
+  .hd.s.lv-hd { font-size:36px; } .lv-hd br { display:none; } .lv-name { font-size:64px; } .live-l .lv-body { font-size:19px; } .lv-trio { margin-top:26px; gap:8px; } .lv-studio { font-size:24px; } .lv-studio-p { font-size:16px; }
   .lv-q q { font-size:21px; }
   .lv-st { grid-template-columns:1fr; gap:22px; }
   .lv-cards { grid-template-columns:1fr; gap:12px; margin-top:22px; } .lv-cards h4 { font-size:20px; } .lv-deck { font-size:17px; }
@@ -673,6 +689,14 @@ function Ad({ src, alt, id, children }: { src: string; alt: string; id?: string;
 const svgQr = (url: string) => QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000741", light: "#ffffff" } });
 
 export default function CreatorEdition() {
+  // Barlow Condensed for the LIVE spread's name, the Production Command look (Andrew, 30 Nov). Loaded only here.
+  useEffect(() => {
+    if (document.getElementById("ce-barlow")) return;
+    const l = document.createElement("link");
+    l.id = "ce-barlow"; l.rel = "stylesheet";
+    l.href = "https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700&display=swap";
+    document.head.appendChild(l);
+  }, []);
   const printing = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("print");
   const [qr, setQr] = useState("");
   const [qrAward, setQrAward] = useState("");
@@ -1391,23 +1415,21 @@ export default function CreatorEdition() {
           <section className="pg dark live-l" id="p46">
             <figure className="lv-ph"><img src={IMG("live-stage.jpg")} alt="" /><figcaption>Illustrative photograph</figcaption></figure>
             <div className="lv-pad">
-              <div className="kicker"><span>For organizations · <span className="nw">Exhibitor and creator stages</span></span></div>
-              <h2 className="hd s">Military Voices LIVE, on your exhibitor <em>stage.</em></h2>
-              <p className="deck">We show up on your exhibitor or creator stage and handle everything behind the scenes: running the show, tracking the agenda, intros and outros, and a contracted crew with cameras and audio. Little for you to do, and real value for everyone in the room and watching online.</p>
-              <div className="lv-how">
-                <figure className="lv-thumb"><img src={IMG("live-remote.jpg")} alt="" /><figcaption>Illustrative</figcaption></figure>
-                <div>
-                  <h4>Produced from our remote studio</h4>
-                  <p>Three cameras in the hall (wide, left and close-up) feed our producer, who runs the show from our remote studio. The crew's switcher on site keeps a backup feed, the audience screen and a local recording. We check the hall's internet before the event. If it can't carry three feeds, we stream the <span className="nw">on-site</span> program instead.</p>
-                </div>
+              <div className="kicker">For organizations</div>
+              <h2 className="lv-name">Military Voices <em>LIVE</em></h2>
+              <p className="deck lv-body">We run your stage show start to finish. You bring two volunteers, the stage and the <span className="nw">chairs.</span></p>
+              <div className="lv-trio">
+                <img src={IMG("live-control.jpg")} alt="A producer at a switcher in a broadcast control room" />
+                <img src={IMG(LIVE_STAGE_PHOTO)} alt="Two chairs on a convention exhibitor stage" />
+                <img src={IMG("live-camera.jpg")} alt="A camera operator filming a stage in an expo hall" />
               </div>
+              <h4 className="lv-studio">Produced from our remote <span className="nw">studio</span></h4>
             </div>
             <Folio n={46} name="Military Voices LIVE" side="l" />
           </section>
           <section className="pg pad live-r">
             <div className="kicker">How it works</div>
-            <h2 className="hd s">Fewer meetings. More <em>sponsors.</em></h2>
-            <p className="lv-deck">Your team stays on the stage. We run everything behind it.</p>
+            <h2 className="hd s lv-hd">{LIVE_HEADLINE}</h2>
             <div className="lv-cards">
               {LIVE_CARDS.map(([t, d, soon], k) => (
                 <div key={t} className={k === 5 ? "big" : undefined}>
