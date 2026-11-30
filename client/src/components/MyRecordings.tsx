@@ -383,6 +383,11 @@ export function MyRecordings({
                 <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums text-xs text-muted-foreground">
                   {(() => { const t = sourceTag(main); return <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[10px] font-semibold ${t.cls}`}><t.icon className="h-3 w-3" />{t.label}</span>; })()}
                   {new Date(r.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
+                  {/* CC at a glance (Andrew, 30 Nov: "yes"): this version has captions, a clean copy too (its source's lines,
+                      mapped through the cut). A solid outline, no tint; it opens the Captions window. */}
+                  {(main as RecordingRow & { hasCaptions?: boolean }).hasCaptions === true && (
+                    <button type="button" onClick={() => setCaptionsOf({ id: main.id, title: plainTitle(main.title) })} title="Captions" aria-label="Captions: open them" className="inline-flex items-center rounded-[4px] border-[1.5px] border-current px-[3px] text-[9.5px] font-extrabold leading-[13px] tracking-[0.02em] text-[#053877] hover:bg-[#053877] hover:text-white dark:text-[#8fb5e8] dark:hover:bg-[#8fb5e8] dark:hover:text-[#04102b]" data-testid={`recording-cc-${main.id}`}>CC</button>
+                  )}
                   {onShowClips && (clipCounts?.get(main.id) ?? 0) > 0 && (
                     <> · <button type="button" onClick={() => onShowClips(main.id)} className="font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid={`recording-clips-${main.id}`}>{clipCounts!.get(main.id)} clip{clipCounts!.get(main.id) === 1 ? "" : "s"} →</button></>
                   )}
