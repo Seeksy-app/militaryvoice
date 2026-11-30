@@ -250,6 +250,10 @@ import {
   ensureUploadPostProfile,
   createConnectUrl,
   fetchConnectedAccounts,
+  uploadPostProfileExists,
+  isProfileGoneError,
+  profileGone,
+  RECONNECT_MESSAGE,
   enrichWithFollowers,
   withLinkedinPage,
   linkedinPages,
@@ -3909,7 +3913,8 @@ export function registerRoutes(app: Express): void {
       res.json({ ok: true, ...out });
     } catch (err: any) {
       console.error("Publishing a photo failed:", err);
-      res.status(502).json({ message: err?.message ?? "Couldn't post that right now." });
+      // Their Upload-Post profile is gone: say reconnect, not a raw 400 (30 Nov).
+      res.status(profileGone(err) ? 409 : 502).json({ message: err?.message ?? "Couldn't post that right now.", ...(profileGone(err) ? { reconnect: true } : {}) });
     }
   });
 
@@ -3950,7 +3955,8 @@ export function registerRoutes(app: Express): void {
       res.json({ ok: true, ...out });
     } catch (err: any) {
       console.error("Publishing a clip failed:", err);
-      res.status(502).json({ message: err?.message ?? "Couldn't post that right now." });
+      // Their Upload-Post profile is gone: say reconnect, not a raw 400 (30 Nov).
+      res.status(profileGone(err) ? 409 : 502).json({ message: err?.message ?? "Couldn't post that right now.", ...(profileGone(err) ? { reconnect: true } : {}) });
     }
   });
 
@@ -4259,7 +4265,8 @@ export function registerRoutes(app: Express): void {
       res.json({ ok: true, ...out });
     } catch (err: any) {
       console.error("Publishing a recording failed:", err);
-      res.status(502).json({ message: err?.message ?? "Couldn't post that right now." });
+      // Their Upload-Post profile is gone: say reconnect, not a raw 400 (30 Nov).
+      res.status(profileGone(err) ? 409 : 502).json({ message: err?.message ?? "Couldn't post that right now.", ...(profileGone(err) ? { reconnect: true } : {}) });
     }
   });
 
@@ -4300,7 +4307,8 @@ export function registerRoutes(app: Express): void {
       res.json({ ok: true, ...out });
     } catch (err: any) {
       console.error("Admin post-for failed:", err);
-      res.status(502).json({ message: err?.message ?? "Couldn't post that right now." });
+      // Their Upload-Post profile is gone: say reconnect, not a raw 400 (30 Nov).
+      res.status(profileGone(err) ? 409 : 502).json({ message: err?.message ?? "Couldn't post that right now.", ...(profileGone(err) ? { reconnect: true } : {}) });
     }
   });
 
@@ -12373,9 +12381,12 @@ The Podcast Marathon team`;
   app.get("/api/host/social", requireHostSession, async (req, res) => {
     const email = (req as any).hostEmail as string;
     const profile = await storage.getProfileByEmail(email);
+    // The saved copy names accounts on a profile Upload-Post no longer has: none are connected, ask them to reconnect.
+    const gone = !!profile?.uploadPostUsername && isUploadPostConfigured() && !(await uploadPostProfileExists(profile.uploadPostUsername));
     res.json({
       configured: isUploadPostConfigured(),
-      accounts: parseSocialAccounts(profile?.socialAccounts),
+      accounts: gone ? [] : parseSocialAccounts(profile?.socialAccounts),
+      ...(gone ? { reconnect: true, message: RECONNECT_MESSAGE } : {}),
       lastSyncedAt: profile?.updatedAt ?? null,
       // Free Growth accounts: social is 30 days from their first Connect. free=false means it isn't counted (a plan, comp, tester).
       trial: await socialTrial(email),
@@ -12435,6 +12446,7 @@ The Podcast Marathon team`;
       const accounts = await syncSocialAccounts(email, profile.uploadPostUsername);
       res.json({ configured: true, accounts });
     } catch (err: any) {
+      if (isProfileGoneError(err?.status, String(err?.message ?? ""))) return void res.json({ configured: true, accounts: [], reconnect: true, message: RECONNECT_MESSAGE });
       console.error("Upload-Post refresh failed:", err);
       res.status(502).json({ message: "Couldn't read your connected accounts right now." });
     }

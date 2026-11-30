@@ -39,6 +39,47 @@ export function isUploadPostConfigured(): boolean {
   return !!API_KEY;
 }
 
+// "Profile gone" (PM, 30 Nov): an account still names an Upload-Post profile that no longer exists there (mv-16,
+// mv-1, mv-18), so our saved copy showed its accounts as connected and a post came back "Username not associated
+// with any profile". The accounts read answers reconnect: true and a post answers with this sentence instead.
+// Nothing on our side is cleared: Connect remakes the profile under the same name (ensureUploadPostProfile).
+export const RECONNECT_MESSAGE = "Your social accounts need reconnecting. Press Connect and link them again, then post.";
+
+/** Upload-Post's way of saying that profile doesn't exist. */
+export function isProfileGoneError(status: number | undefined, message: string): boolean {
+  return /not associated with any profile|profile not found/i.test(message) && (status === 400 || status === 404 || status === undefined);
+}
+
+/** A thrown error that means the profile is gone; routes answer it with reconnect: true. */
+export function profileGone(err: unknown): boolean {
+  return (err as { code?: string } | null)?.code === "PROFILE_GONE";
+}
+
+function goneError(status: number): Error {
+  return Object.assign(new Error(RECONNECT_MESSAGE), { status, code: "PROFILE_GONE" });
+}
+
+const profileSeen = new Map<string, { exists: boolean; at: number }>();
+/**
+ * Does this Upload-Post profile still exist? Remembered for 5 minutes. Only a clear "not found" counts as gone;
+ * an outage or any other answer reads as "exists", so a blip never tells anyone to reconnect.
+ */
+export async function uploadPostProfileExists(username: string): Promise<boolean> {
+  if (!API_KEY || !username) return true;
+  const hit = profileSeen.get(username);
+  // "Gone" for a minute only: once they press Connect the profile is back, on whichever instance answers next.
+  if (hit && Date.now() - hit.at < (hit.exists ? 5 * 60_000 : 60_000)) return hit.exists;
+  let exists = true;
+  try {
+    const res = await fetch(`${BASE}/uploadposts/users/${encodeURIComponent(username)}`, { headers: { Authorization: `Apikey ${API_KEY}` } });
+    if (!res.ok) exists = !isProfileGoneError(res.status, await res.text().catch(() => ""));
+  } catch {
+    exists = true;
+  }
+  profileSeen.set(username, { exists, at: Date.now() });
+  return exists;
+}
+
 async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   if (!API_KEY) throw new Error("Upload-Post is not configured (UPLOAD_POST_API_KEY missing).");
   const res = await fetch(`${BASE}${path}`, {
@@ -67,6 +108,7 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 /** Create the Upload-Post profile if it doesn't exist yet. Idempotent. */
 export async function ensureUploadPostProfile(username: string): Promise<void> {
+  profileSeen.delete(username);
   try {
     await call("POST", "/uploadposts/users", { username });
   } catch (err: any) {
@@ -457,6 +499,7 @@ export async function publishVideo(input: {
   }
   if (!res.ok) {
     const msg = (json as any)?.message || (json as any)?.error || text || res.statusText;
+    if (isProfileGoneError(res.status, String(msg))) throw goneError(res.status);
     throw new Error(`Upload-Post couldn't post that (${res.status}): ${msg}`);
   }
   return { ok: true, raw: json, ...publishIds(json) };
@@ -509,6 +552,7 @@ export async function publishPhoto(input: {
   }
   if (!res.ok) {
     const msg = (json as any)?.message || (json as any)?.error || text || res.statusText;
+    if (isProfileGoneError(res.status, String(msg))) throw goneError(res.status);
     throw new Error(String(msg));
   }
   return { ok: true, raw: json, ...publishIds(json) };
