@@ -163,6 +163,7 @@ import { registerWorldLabs } from "./worldlabs.js";
 import { registerSite } from "./site.js";
 import { registerGtm } from "./gtm.js";
 import { registerSocialCleanup } from "./socialCleanup.js";
+import { postCoverUrl, registerPostCovers } from "./postCovers.js";
 import { registerPromo, noteFoundingTrial } from "./promo.js";
 import { socialTrial, socialBlocked } from "./socialTrial.js";
 import { registerMarathonFounding } from "./marathonFounding.js";
@@ -3731,10 +3732,13 @@ export function registerRoutes(app: Express): void {
     res.json({ url });
   });
 
-  /** The cover picked for a video post (a frame from it, or one they uploaded), signed for Upload-Post to fetch. */
+  /**
+   * The cover picked for a video post (a frame from it, or one they uploaded), at its permanent /og/cover address:
+   * Upload-Post reads a scheduled post's cover at post time, after a signed link would have run out (30 Nov).
+   */
   async function thumbnailFrom(body: any): Promise<string | undefined> {
     const k = typeof body?.thumbnailKey === "string" && /^show-assets\/[\w.-]+$/.test(body.thumbnailKey) ? body.thumbnailKey : "";
-    return k ? await signedRecordingUrl(k, 7 * 24 * 3600) : undefined;
+    return k ? await postCoverUrl(k) : undefined;
   }
 
   /**
@@ -3806,7 +3810,7 @@ export function registerRoutes(app: Express): void {
       description: String(y.description ?? "").trim().slice(0, 5000) || undefined,
       privacyStatus: (["public", "unlisted", "private"].includes(y.privacyStatus) ? y.privacyStatus : "public") as "public" | "unlisted" | "private",
       tags: Array.isArray(y.tags) ? y.tags.map((t: unknown) => String(t).trim()).filter(Boolean) : undefined,
-      thumbnailUrl: thumbKey ? await signedRecordingUrl(thumbKey, 7 * 24 * 3600) : undefined,
+      thumbnailUrl: thumbKey ? await postCoverUrl(thumbKey) : undefined,
       madeForKids: y.madeForKids === true,
       notifySubscribers: y.notifySubscribers !== false,
     };
@@ -7523,6 +7527,7 @@ export function registerRoutes(app: Express): void {
   registerSite(app);
   registerGtm(app, requireAdmin);
   registerSocialCleanup(app, requireAdmin);
+  registerPostCovers(app);
   registerPromo(app, requireAdmin);
   registerMarathonFounding(app, requireAdmin);
   registerShareLogin(app, requireAdmin);
