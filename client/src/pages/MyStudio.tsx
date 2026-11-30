@@ -31,6 +31,7 @@ import { StylePanel } from "@/components/room/StylePanel";
 import { PhoneStudio } from "@/components/room/PhoneStudio";
 import { LayoutEditor } from "@/components/room/LayoutEditor";
 import { MarkClip } from "@/components/room/MarkClip";
+import { SavingRecording } from "@/components/room/SavingRecording";
 import { ShowPanel } from "@/components/room/ShowPanel";
 import { AddDestinationSheet, DestinationBar, anyDestinationOn } from "@/components/room/Destinations";
 import { CopyLinkButton } from "@/components/WatchLink";
@@ -551,11 +552,16 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
   const rec = studio?.recording;
   const live = studio?.live;
   const set = (s: Studio) => qc.setQueryData(["/api/host/my-studio"], s);
+  // After Stop: Record's place says it's saving until the Library has the file (SavingRecording).
+  const [saving, setSaving] = useState<{ since: string; stoppedAt: number } | null>(null);
+  const doneSaving = useCallback(() => setSaving(null), []);
   const record = async (on: boolean) => {
     setBusy("rec");
+    const was = studio?.recording?.since ?? "";
     try {
       set((await (await apiRequest("POST", "/api/host/my-studio/record", { on })).json()) as Studio);
-      toast(on ? { title: "Recording to your Library" } : { title: "Recording saved", description: "It's in your Library in a minute or two, ready for clips." });
+      if (on) { setSaving(null); toast({ title: "Recording to your Library" }); }
+      else if (was) setSaving({ since: was, stoppedAt: Date.now() });
     } catch (e) { toast({ title: on ? "Couldn't start recording" : "Couldn't stop recording", description: say(e), variant: "destructive" }); }
     finally { setBusy(""); void qc.invalidateQueries({ queryKey: STUDIO_HOURS_KEY }); }
   };
@@ -670,6 +676,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
                   </button>
                 )}
               </div>
+            ) : saving ? (
+              <SavingRecording since={saving.since} stoppedAt={saving.stoppedAt} onDone={doneSaving} />
             ) : studio.canRecord ? (
               <button type="button" onClick={startRecord} disabled={busy !== ""} className="flex h-[42px] items-center gap-2 rounded-xl border border-[#fda29b] bg-white px-4 text-sm font-bold text-[#b42318] hover:bg-[#fef3f2] disabled:opacity-60" data-testid="my-studio-record">
                 {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Circle className="h-2.5 w-2.5 fill-current" />} Record
@@ -698,7 +706,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
         <div className="flex min-w-0 flex-1 flex-col items-center px-4 pt-5 lg:px-6">
           {owner ? (
             // The host sees exactly what's recorded and streamed (Engineering's RoomStage); guests keep the plain grid.
-            <div className="relative shrink-0 rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_W }}>
+            // select-none: a drag or Cmd+A painted Chrome's blue selection over the preview (Andrew's "pale blue wash", 30 Nov).
+            <div className="relative shrink-0 select-none rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_W }}>
               <RoomStage muted onMediaEnded={() => { if (kit.live.playing) kit.play(null); }} />
               {/* The teleprompter: on this screen only, over the preview; the program is drawn elsewhere. */}
               <PrompterOverlay roomKey={noteKey} text={notes} />
@@ -751,7 +760,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
             {tab === "tips" && v3 && owner && <TipsPanel />}
             {tab === "people" && <PeoplePanel owner={owner} studio={studio} onCopy={copyInvite} kit={kit} meKey={meKey} showArt={!!logo} />}
             {tab === "notes" && <NotesPanel roomKey={noteKey} text={notes} setText={setNotes} prompter={owner} sync={owner ? notesSync : undefined} />}
-            {tab === "recording" && owner && <RecordingPanel studio={studio} now={now} busy={busy} onRecord={(on) => { if (on) startRecord(); else void record(false); }} onGoLive={openLive} onEndLive={() => void endLive()} />}
+            {tab === "recording" && owner && <RecordingPanel studio={studio} now={now} busy={saving ? "saving" : busy} onRecord={(on) => { if (on) startRecord(); else void record(false); }} onGoLive={openLive} onEndLive={() => void endLive()} />}
             {tab === "chat" && <ChatPanel />}
           </div>
           <nav className={`flex w-[96px] shrink-0 flex-col items-center gap-1 pt-3 ${rail.hidden ? "" : "border-l border-[#eef0f4]"}`} aria-label="Panels">
