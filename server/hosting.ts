@@ -884,8 +884,10 @@ async function postEpisodeToYouTube(e: HostedEpisodeRow, show: HostedShowRow, pr
   const post = await storage.addHostPost({ email: show.email, kind: "episode", refId: e.id, shape: "", title: e.title, description, platforms: "youtube", scheduledAt: "", status: "sending", error: "", jobId: "", requestId: "", results: "", mediaKey: "", metrics: "", metricsAt: "" });
   try {
     const videoUrl = await signedRecordingUrl(key, 21_600);
+    // Live captions as a CC track, only when the episode is the recording's own file (a bookended or edited one has none).
+    const track = e.recordingId ? await (await import("./liveCaptions.js")).youtubeCaptionTrack(e.recordingId, key) : undefined;
     const r = await publishVideo({ username: profile.uploadPostUsername, platforms: ["youtube"], videoUrl, title: e.title, description, externalId: `hp-${post.id}`,
-      youtube: { title: e.title.slice(0, 100), description, privacyStatus: privacy, thumbnailUrl: e.artworkUrl || show.artworkUrl || undefined, madeForKids: false, notifySubscribers: privacy === "public" } });
+      youtube: { title: e.title.slice(0, 100), description, privacyStatus: privacy, thumbnailUrl: e.artworkUrl || show.artworkUrl || undefined, madeForKids: false, notifySubscribers: privacy === "public", ...track } });
     await storage.updateHostPost(post.id, { status: "sent", requestId: r.requestId ?? `hp-${post.id}`, jobId: r.jobId ?? "" });
     const yt = JSON.stringify({ state: "sent", at: now(), privacy, post: post.id });
     await db.update(hostedEpisodes).set({ youtube: yt, youtubeWanted: false }).where(eq(hostedEpisodes.id, e.id));
