@@ -17,9 +17,14 @@ import { RoomPicture } from "@/components/RoomStage";
 
 export default function RoomComposite({ k }: { k: string }) {
   (window as unknown as { __mvBroadcast?: boolean }).__mvBroadcast = true;
-  const params = useMemo(() => new URLSearchParams(window.location.search), []);
+  // LiveKit adds url and token to whatever query is already there; if it ever joins them with a second "?" instead of
+  // "&", read that "?" as "&" so url, token and clean all still come through.
+  const params = useMemo(() => new URLSearchParams(window.location.search.replace(/(?!^)\?/g, "&")), []);
   const url = params.get("url");
   const token = params.get("token");
+  // Record clean (Andrew, 30 Nov: "yes"): the recorder films ?clean=1 and never burns captions in, so clips made from
+  // the recording don't carry them twice. The stream to YouTube and Facebook has no clean and keeps them when on.
+  const clean = /^(1|true)$/i.test(params.get("clean") ?? "");
 
   const started = useRef(false);
   const onState = useCallback(({ connected, failed }: { connected: boolean; failed: boolean }) => {
@@ -37,7 +42,7 @@ export default function RoomComposite({ k }: { k: string }) {
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#04102b]">
       {/* Headless Chrome has no speakers to protect, so this is the one place audio must flow. */}
-      <RoomPicture url={url} token={token} lookKey={k} muted={false} forRecording onState={onState} />
+      <RoomPicture url={url} token={token} lookKey={k} muted={false} forRecording clean={clean} onState={onState} />
     </div>
   );
 }

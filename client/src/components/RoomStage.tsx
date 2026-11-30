@@ -40,6 +40,7 @@ export function RoomPicture({
   onState,
   extra,
   onCaptions,
+  clean = false,
 }: {
   url: string | null;
   token: string | null;
@@ -55,6 +56,8 @@ export function RoomPicture({
   extra?: StageTile[];
   /** A watch page draws its own captions band and CC button: the latest line, and whether the host left captions for viewers on (watch on, not burnt in). */
   onCaptions?: (c: { line: CaptionLine | null; own: boolean }) => void;
+  /** The recording's copy (record clean): never burn captions in, whatever the room says. */
+  clean?: boolean;
 }) {
   const id = studioId ?? studioIdFromRoom(roomOfToken(token));
   const [look, setLook] = useState<RoomLook | null>(null);
@@ -70,7 +73,8 @@ export function RoomPicture({
   );
   const onAir = raw as unknown as RoomLive;
   // Captions in the frame only when the host ticks "Put captions in the stream" (off by default; Engineering sets it in the room).
-  const burnt = (raw as RoomMeta).captionsBurn === true ? caption : null;
+  // The recorder's clean copy never burns them (Andrew, 30 Nov: record clean), so clips don't get captions twice.
+  const burnt = !clean && (raw as RoomMeta).captionsBurn === true ? caption : null;
   // The watch page's own band: only when "Show captions on the watch page" is on and they aren't burnt in already.
   const ownCaptions = (raw as RoomMeta).captionsWatch !== false && (raw as RoomMeta).captionsBurn !== true;
   useEffect(() => { onCaptions?.({ line: ownCaptions ? caption : null, own: ownCaptions }); }, [caption, ownCaptions, onCaptions]);
