@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Volume2, VolumeX } from "lucide-react";
 import { LivePicture, Reconnecting, type LiveNow } from "@/components/LivePicture";
+import { CaptionBand, PlayerCaptionControls, useCaptionPrefs, type CaptionLine } from "@/components/captions/LiveCaptions";
 
 /**
  * The LIVE card on a SmartLink (Andrew, 25 Nov 2026: "Yes, build it", the watch page for everyone; option 1: nothing to
@@ -43,6 +44,12 @@ export function SmartLinkLive({ handle }: { handle: string }) {
     return () => io.disconnect();
   }, [!!seat]); // eslint-disable-line react-hooks/exhaustive-deps
   const [muted, setMuted] = useState(true);
+  // Live captions, the same as the full watch page: the band while the host has them on for viewers, CC once a line arrives.
+  const cc = useCaptionPrefs();
+  const [cap, setCap] = useState<{ line: CaptionLine | null; own: boolean }>({ line: null, own: false });
+  const [heard, setHeard] = useState(false);
+  useEffect(() => { if (!seat || !seen) { setCap({ line: null, own: false }); setHeard(false); } }, [seat, seen]);
+  useEffect(() => { if (cap.own && cap.line?.text) setHeard(true); }, [cap.own, cap.line?.text]);
   if (!seat || !q.data) return null;
   const since = at(seat.since);
   return (
@@ -54,8 +61,10 @@ export function SmartLinkLive({ handle }: { handle: string }) {
       </div>
       <div ref={box} className="relative aspect-video w-full bg-[#0b1630]">
         {seen && (
-          <LivePicture seat={seat} name={q.data.name} muted={muted} />
+          <LivePicture seat={seat} name={q.data.name} muted={muted} onCaptions={setCap} />
         )}
+        {seen && cap.own && cc.on && <CaptionBand caption={cap.line} size={cc.size} />}
+        {seen && cap.own && heard && <PlayerCaptionControls {...cc} />}
         {live && "reconnecting" in live && live.reconnecting && (
           <Reconnecting />
         )}

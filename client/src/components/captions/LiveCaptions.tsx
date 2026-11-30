@@ -292,16 +292,21 @@ type RecordingCaptions = { srtUrl: string; vttUrl?: string; speakers: string[]; 
  * 404 when it has none). The Library has no page per recording, so the card and the list open here.
  */
 export function RecordingCaptionsDialog({ recordingId, title, onClose }: { recordingId: number | null; title: string; onClose: () => void }) {
+  // While the window fades out the parent has already cleared the id: keep showing the recording it opened for, so
+  // the closing frames don't flash "No captions" under a blank title.
+  const last = useRef<{ id: number; title: string } | null>(null);
+  if (recordingId != null) last.current = { id: recordingId, title };
+  const shown = last.current;
   const q = useQuery<RecordingCaptions>({
-    queryKey: ["/api/host/recordings", recordingId, "captions"], enabled: recordingId != null, retry: false, staleTime: 300_000,
-    queryFn: async () => (await apiRequest("GET", `/api/host/recordings/${recordingId}/captions`)).json(),
+    queryKey: ["/api/host/recordings", shown?.id ?? null, "captions"], enabled: shown != null, retry: false, staleTime: 300_000,
+    queryFn: async () => (await apiRequest("GET", `/api/host/recordings/${shown!.id}/captions`)).json(),
   });
   return (
     <Dialog open={recordingId != null} onOpenChange={(v) => { if (!v) onClose(); }}>
       <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto" data-testid="cc-dialog">
         <DialogHeader>
           <DialogTitle className="text-balance">Captions</DialogTitle>
-          <DialogDescription className="truncate">{title}</DialogDescription>
+          <DialogDescription className="truncate">{shown?.title ?? title}</DialogDescription>
         </DialogHeader>
         {q.isLoading ? (
           <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading the captions…</p>

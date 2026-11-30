@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, Copy, Volume2, VolumeX } from "lucide-react";
 import NotFound from "@/pages/not-found";
 import { LivePicture, Reconnecting, type LiveNow } from "@/components/LivePicture";
+import { CaptionBand, PlayerCaptionControls, useCaptionPrefs, type CaptionLine } from "@/components/captions/LiveCaptions";
 
 /**
  * militaryvoices.ai/<handle>/live (Andrew, 22 Nov 2026: "Going live on their MilitaryVoices web page"). Whatever the
@@ -41,6 +42,13 @@ export default function LivePage({ handle }: { handle: string }) {
     setSeat((cur) => (cur && cur.kind === live.kind && cur.since === live.since ? cur : live));
   }, [live?.kind, live?.since]); // eslint-disable-line react-hooks/exhaustive-deps
   const [muted, setMuted] = useState(true);
+  // Live captions (30 Nov): the page draws its own band while the host has "Show captions on the watch page" on, and
+  // the CC button once a line has arrived. Viewers' On/Off and size are kept per browser.
+  const cc = useCaptionPrefs();
+  const [cap, setCap] = useState<{ line: CaptionLine | null; own: boolean }>({ line: null, own: false });
+  const [heard, setHeard] = useState(false);
+  useEffect(() => { if (!seat) { setCap({ line: null, own: false }); setHeard(false); } }, [seat]);
+  useEffect(() => { if (cap.own && cap.line?.text) setHeard(true); }, [cap.own, cap.line?.text]);
 
   useEffect(() => { if (q.data?.name) document.title = `${q.data.name} · Live on MilitaryVoices.ai`; }, [q.data?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   // A page with no SmartLink behind it stays out of search (the plan Andrew OK'd, 25 Nov).
@@ -87,7 +95,9 @@ export default function LivePage({ handle }: { handle: string }) {
         <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black shadow-[0_24px_48px_rgba(0,0,0,0.4)]" data-testid="live-page-player">
           {seat ? (
             <>
-              <LivePicture seat={seat} name={d.name} muted={muted} />
+              <LivePicture seat={seat} name={d.name} muted={muted} onCaptions={setCap} />
+              {cap.own && cc.on && <CaptionBand caption={cap.line} size={cc.size} />}
+              {cap.own && heard && <PlayerCaptionControls {...cc} />}
               {live && "reconnecting" in live && live.reconnecting && <Reconnecting big />}
               <button type="button" onClick={() => setMuted((m) => !m)} className="absolute bottom-3 left-3 z-30 flex items-center gap-2 rounded-full bg-black/65 px-3.5 py-2 text-sm font-semibold backdrop-blur hover:bg-black/80" data-testid="live-page-sound">
                 {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />} {muted ? "Turn sound on" : "Sound on"}

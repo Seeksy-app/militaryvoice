@@ -39,6 +39,7 @@ export function RoomPicture({
   onMediaEnded,
   onState,
   extra,
+  onCaptions,
 }: {
   url: string | null;
   token: string | null;
@@ -52,6 +53,8 @@ export function RoomPicture({
   onState?: (s: { connected: boolean; failed: boolean }) => void;
   /** People drawn on this page only, never in the room (the host's practice guest). The recorder's and viewers' pages never pass any. */
   extra?: StageTile[];
+  /** A watch page draws its own captions band and CC button: the latest line, and whether the host left captions for viewers on (watch on, not burnt in). */
+  onCaptions?: (c: { line: CaptionLine | null; own: boolean }) => void;
 }) {
   const id = studioId ?? studioIdFromRoom(roomOfToken(token));
   const [look, setLook] = useState<RoomLook | null>(null);
@@ -68,6 +71,9 @@ export function RoomPicture({
   const onAir = raw as unknown as RoomLive;
   // Captions in the frame only when the host ticks "Put captions in the stream" (off by default; Engineering sets it in the room).
   const burnt = (raw as RoomMeta).captionsBurn === true ? caption : null;
+  // The watch page's own band: only when "Show captions on the watch page" is on and they aren't burnt in already.
+  const ownCaptions = (raw as RoomMeta).captionsWatch !== false && (raw as RoomMeta).captionsBurn !== true;
+  useEffect(() => { onCaptions?.({ line: ownCaptions ? caption : null, own: ownCaptions }); }, [caption, ownCaptions, onCaptions]);
   // What's drawn: the scene on air, held on the one before while a clip's first frame loads (no black between).
   const held = useReadyScene(look, onAir);
   const live: RoomLive = held === onAir.activeScene ? onAir : { ...onAir, activeScene: held ?? undefined };

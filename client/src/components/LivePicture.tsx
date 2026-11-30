@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RoomPicture } from "@/components/RoomStage";
+import type { CaptionLine } from "@/components/captions/LiveCaptions";
 
 /**
  * What a watch page plays (the watch page for everyone, 25 Nov 2026). A studio's Go live and a stream sent in through
@@ -21,7 +22,11 @@ export function Reconnecting({ big = false }: { big?: boolean }) {
   );
 }
 
-export function LivePicture({ seat, name, muted }: { seat: LiveNow; name: string; muted: boolean }) {
+export function LivePicture({ seat, name, muted, onCaptions }: {
+  seat: LiveNow; name: string; muted: boolean;
+  /** A studio's live captions, for the page's own band and CC button (a box stream has none). */
+  onCaptions?: (c: { line: CaptionLine | null; own: boolean }) => void;
+}) {
   if (seat.kind === "hls") return <HlsPicture key={seat.src} src={seat.src} muted={muted} />;
   return (
     <RoomPicture
@@ -32,6 +37,7 @@ export function LivePicture({ seat, name, muted }: { seat: LiveNow; name: string
       lookKey={seat.kind === "studio" ? seat.lookKey : null}
       name={name}
       muted={muted}
+      onCaptions={onCaptions}
     />
   );
 }
