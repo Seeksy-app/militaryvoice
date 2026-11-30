@@ -3523,6 +3523,27 @@ export const bookings = pgTable("bookings", {
 }, (t) => [uniqueIndex("bookings_token").on(t.token), index("bookings_page_start").on(t.pageId, t.start)]);
 export type BookingRow = typeof bookings.$inferSelect;
 
+/**
+ * A creator's saved booking-page settings to reuse (Andrew via PM, 30 Nov: "Yes, build it"). Up to 10 each. Only the
+ * hours and the four picks: never the calendar, the time zone or the link, which stay on the page itself. nameKey is
+ * the name lower-cased, so the same name twice is refused.
+ */
+export const bookingTemplates = pgTable("booking_templates", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  nameKey: text("name_key").notNull(),
+  /** WeekHours as JSON, the shape booking_pages.hours keeps. */
+  hours: text("hours").notNull(),
+  length: integer("length").notNull(),
+  gap: integer("gap").notNull(),
+  noticeHours: integer("notice_hours").notNull(),
+  daysAhead: integer("days_ahead").notNull(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull().default(""),
+}, (t) => [uniqueIndex("booking_templates_email_name").on(t.email, t.nameKey)]);
+export type BookingTemplateRow = typeof bookingTemplates.$inferSelect;
+
 /** A file checked by the clip worker before it can go in a run of show (shared/mediaCheck.ts). result is the worker's MediaCheckReport as JSON. */
 export const mediaChecks = pgTable("media_checks", {
   id: serial("id").primaryKey(),

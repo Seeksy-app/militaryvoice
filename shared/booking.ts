@@ -18,6 +18,22 @@ export const NOTICE_HOURS = [0, 1, 2, 4, 8, 12, 24, 48] as const;
 export const DAYS_AHEAD = [7, 14, 30, 60, 90] as const;
 export type CalendarKind = "google" | "outlook" | "apple" | "ics";
 
+/**
+ * Saved booking-page settings a creator can reuse (GET/POST /api/host/booking/templates, PATCH/DELETE .../:id).
+ * Applying one is a plain copy of these five fields onto PUT /api/host/booking; the calendar, time zone and link stay put.
+ */
+export interface BookingTemplate {
+  id: number;
+  name: string;
+  hours: WeekHours;
+  length: number;
+  gap: number;
+  noticeHours: number;
+  daysAhead: number;
+}
+export const TEMPLATES_MAX = 10;
+export const TEMPLATE_NAME_MAX = 60;
+
 export const DEFAULT_HOURS: WeekHours = {
   mon: { on: true, from: "09:00", to: "17:00" },
   tue: { on: true, from: "09:00", to: "17:00" },
