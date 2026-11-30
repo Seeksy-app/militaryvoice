@@ -569,8 +569,9 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
   const [fallbackLabel, setFallbackLabel] = useState<string | null>(null);
 
   // Which room we're looking at. Remembered per browser so a refresh mid-show
-  // doesn't drop you back into the wrong studio.
-  const [studioId, setStudioId] = useState<number | null>(() => {
+  // doesn't drop you back into the wrong studio. The console only uses it once it is
+  // one of this event's studios (studioId below).
+  const [pickedId, setPickedId] = useState<number | null>(() => {
     if (fixedStudioId) return fixedStudioId;
     const v = Number(localStorage.getItem("mv_admin_studio"));
     return Number.isFinite(v) && v > 0 ? v : null;
@@ -650,31 +651,46 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
     };
   }, [focus]);
 
-  const { data: studios } = useQuery<(StudioRow & { isPrimary: boolean; eventName?: string })[]>({
+  const { data: studios, isFetched: studiosFetched } = useQuery<(StudioRow & { isPrimary: boolean; eventName?: string })[]>({
     // Every studio, whatever event it belongs to — a rehearsal room shows up
     // next to the live one.
     queryKey: ["/api/admin/studios", eventId ?? "all"],
     queryFn: () => adminGet(eventId ? `/api/admin/studios?eventId=${eventId}` : "/api/admin/studios?all=1"),
   });
+  const visibleStudios = (studios ?? []).filter((x) => (kind === "event" ? x.isPrimary : kind === "room" ? !x.isPrimary : true));
+  // The studio this console runs: its fixed one, or the remembered pick only when it belongs to the
+  // event in the address. A studio remembered from another event is never sent (PM, 30 Nov).
+  const studioId: number | null = fixedStudioId ?? (pickedId && visibleStudios.some((x) => x.id === pickedId) ? pickedId : null);
+  // Nothing about the studio is asked until we know which one it is.
+  const studioReady = !!fixedStudioId || studiosFetched;
 
   const pick = (id: number | null) => {
     if (fixedStudioId) return;
-    setStudioId(id);
+    setPickedId(id);
     if (id) localStorage.setItem("mv_admin_studio", String(id));
     else localStorage.removeItem("mv_admin_studio");
     queryClient.removeQueries({ queryKey: ["/api/admin/studio"] });
   };
 
-  const q = studioId ? `?studioId=${studioId}` : "";
+  // Every call names its studio, or its event when no studio is picked; never "whatever is featured".
+  const q = studioId ? `?studioId=${studioId}` : eventId ? `?eventId=${eventId}` : "";
+  // The run of show belongs to the event; a room without one asks by its studio.
+  const rosQ = eventId ? `?eventId=${eventId}` : studioId ? `?studioId=${studioId}` : "";
+  const rosKey = eventId ?? `s${studioId ?? 0}`;
 
-  const { data, isLoading } = useQuery<StudioPayload>({
+  const studioQ = useQuery<StudioPayload>({
     queryKey: ["/api/admin/studio", studioId],
     queryFn: () => adminGet<StudioPayload>(`/api/admin/studio${q}`),
+    enabled: studioReady,
     refetchInterval: 4000,
   });
+  const { data } = studioQ;
+  // Once the console must name its event, a call without one answers this: show the picker instead.
+  const mustPick = studioQ.error?.message === "Pick an event.";
   const { data: runItems } = useQuery<RunItemRow[]>({
-    queryKey: ["/api/admin/run-of-show", eventId ?? "featured"],
-    queryFn: () => adminGet<RunItemRow[]>(eventId ? `/api/admin/run-of-show?eventId=${eventId}` : "/api/admin/run-of-show"),
+    queryKey: ["/api/admin/run-of-show", rosKey],
+    queryFn: () => adminGet<RunItemRow[]>(`/api/admin/run-of-show${rosQ}`),
+    enabled: studioReady,
   });
 
   // Live pictures for the green room, when the event has a media layer.
@@ -939,6 +955,7 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
   const { data: scenes } = useQuery<SceneRow[]>({
     queryKey: ["/api/admin/scenes", studioId],
     queryFn: () => adminGet(`/api/admin/scenes${q}`),
+    enabled: studioReady,
     // More than one console runs the day (Michael's, a studio host's): a
     // scene added or removed in one reaches the others within half a minute.
     refetchInterval: 30_000,
@@ -1058,8 +1075,9 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
   // room and Alex read, so everybody at the desk sees one number.
   // The signed-in studio manager, for the avatar at the right of the bar.
   const { data: desks } = useQuery<Record<number, { name: string; photoUrl: string; email: string; role?: "cohost" | "producer" }>>({
-    queryKey: ["/api/admin/run-of-show/desks", eventId ?? "featured"],
-    queryFn: () => adminGet(`/api/admin/run-of-show/desks${eventId ? `?eventId=${eventId}` : ""}`),
+    queryKey: ["/api/admin/run-of-show/desks", rosKey],
+    queryFn: () => adminGet(`/api/admin/run-of-show/desks${rosQ}`),
+    enabled: studioReady,
     staleTime: 60_000,
   });
   const { data: me0 } = useQuery<{ email?: string; displayName: string; title: string; photoUrl: string; studioHost?: boolean }>({
@@ -1249,13 +1267,15 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
     setRenaming(null);
   }
 
-  const visibleStudios = (studios ?? []).filter((x) => (kind === "event" ? x.isPrimary : kind === "room" ? !x.isPrimary : true));
-  // Keep the selection inside what this surface is allowed to show.
+  // Keep the selection inside what this surface is allowed to show. A remembered studio from
+  // another event is dropped: the first of this event's studios, or none.
   useEffect(() => {
-    if (!kind || visibleStudios.length === 0) return;
-    if (!studioId || !visibleStudios.some((x) => x.id === studioId)) pick(visibleStudios[0].id);
+    if (fixedStudioId || !(kind || eventId) || !studios) return;
+    if (studioId) return;
+    if (visibleStudios.length) pick(visibleStudios[0].id);
+    else if (pickedId) pick(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind, studioId, studios]);
+  }, [kind, eventId, studioId, pickedId, studios]);
   const currentStudio = visibleStudios.find((x) => x.id === (studioId ?? visibleStudios[0]?.id));
   const isPrimary = currentStudio?.isPrimary !== false;
   /**
@@ -1461,6 +1481,16 @@ export function StudioConsole({ adminGet, adminSend, view, eventId, kind, fixedS
   // Step 3 is optional, so it never blocks the prompt — it only shows as the
   // next thing to do once everything required is done.
   const step = steps.find((x) => !x.done && x.n !== 3) ?? steps.find((x) => !x.done);
+
+  if (mustPick) {
+    return (
+      <div className="mx-auto mt-10 max-w-md rounded-xl border border-border bg-card p-5 text-center" data-testid="studio-pick-event">
+        <p className="text-base font-bold">Pick an event first</p>
+        <p className="mt-1 text-sm text-muted-foreground">The console runs one event's studio at a time.</p>
+        <a href="/admin/studio" className="mt-4 inline-flex h-9 items-center rounded-lg bg-[#053877] px-4 text-sm font-bold text-white hover:bg-[#042c5e]">Pick an event</a>
+      </div>
+    );
+  }
 
   return (
     <Card

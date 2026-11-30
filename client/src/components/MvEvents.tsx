@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDown, ChevronRight, Clapperboard, MonitorPlay, Plus, Radio } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -257,5 +257,99 @@ function NewMvEvent({ onDone }: { onDone: (id: number | null) => void }) {
       </div>
       {(bad || create.error) && <p className="mt-2 text-[13px] text-destructive">{bad ? "The last day is before the first." : create.error?.message}</p>}
     </form>
+  );
+}
+
+/**
+ * /admin/studio: which event's console to open (Andrew via PM, 30 Nov). On now and coming up first, hidden test
+ * events with them marked Test; the past folded underneath, where the Marathon lives. Nothing is opened for you.
+ */
+const PROGRAM_ICON: Record<string, typeof Radio> = { radio: Radio, live: Clapperboard, marathon: MonitorPlay, "": MonitorPlay };
+const PROGRAM_NAME: Record<string, string> = { radio: "Radio", live: "LIVE", marathon: "Marathon", "": "Event" };
+const byStart = (a: MvEventEntry, b: MvEventEntry) => (a.startAt < b.startAt ? -1 : 1);
+
+function StudioRow({ e, onOpen, muted = false }: { e: MvEventEntry; onOpen: (id: number) => void; muted?: boolean }) {
+  const Icon = PROGRAM_ICON[e.program] ?? MonitorPlay;
+  const id = openId(e);
+  const day = e.days?.find((d) => d.id === id);
+  // The hours stay together on one line: "7am–10pm ET", never split at the dash.
+  const when = day && (e.days?.length ?? 0) > 1 ? `${dayLabel(day)} · ${timeRange(day).replace(/–/g, "\u2060–\u2060")}` : mvDates(e);
+  const studios = (day?.studios.length ? day.studios : e.studios).map((x) => x.name).join(", ");
+  const on = e.status === "live";
+  return (
+    <button type="button" onClick={() => onOpen(id)} data-testid={`studio-event-${e.id}`}
+      className="group flex w-full items-center gap-3 border-b border-border px-3.5 py-3 text-left last:border-b-0 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none">
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${muted ? "bg-muted text-muted-foreground" : "bg-[#053877] text-white dark:bg-white dark:text-[#053877]"}`} aria-hidden>
+        <Icon className="h-[18px] w-[18px]" strokeWidth={2.2} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-baseline gap-2">
+          <span className={`truncate text-[15px] font-bold ${muted ? "text-muted-foreground" : ""}`}>{e.name}</span>
+          {e.visible === false && <span className="shrink-0 text-[12px] font-bold uppercase tracking-wide text-[#b54708] dark:text-[#f2c95e]">Test</span>}
+        </span>
+        <span className="mt-0.5 block text-[12.5px] text-muted-foreground sm:truncate">
+          {PROGRAM_NAME[e.program] ?? "Event"} · {when}{studios ? ` · ${studios}` : " · No studio yet"}
+        </span>
+      </span>
+      {on ? (
+        <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold text-[#c01048] dark:text-[#ff8fab]">
+          <span className="h-2 w-2 rounded-full bg-current" aria-hidden />On now
+        </span>
+      ) : e.status === "upcoming" ? (
+        <span className="hidden shrink-0 text-[13px] font-semibold text-muted-foreground sm:block">Upcoming</span>
+      ) : null}
+      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden />
+    </button>
+  );
+}
+
+export function StudioEventPicker({ onOpen }: { onOpen: (id: number) => void }) {
+  const q = useMvEvents();
+  const [showPast, setShowPast] = useState(false);
+  const all = q.data?.events ?? [];
+  // A hidden test event is always up top, whatever its dates say: it's where rehearsals happen.
+  const now = all.filter((e) => e.status !== "past" || e.visible === false);
+  const current = [
+    ...now.filter((e) => e.visible !== false && e.status === "live").sort(byStart),
+    ...now.filter((e) => e.visible !== false && e.status !== "live").sort(byStart),
+    ...now.filter((e) => e.visible === false).sort(byStart),
+  ];
+  const past = all.filter((e) => e.status === "past" && e.visible !== false).sort((a, b) => -byStart(a, b));
+  const open = (id: number) => {
+    try { localStorage.setItem(PICK, String(id)); } catch { /* fine */ }
+    onOpen(id);
+  };
+  return (
+    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-3" data-testid="studio-event-picker">
+      <div>
+        <h2 className="text-2xl font-bold tracking-tight">Pick an event</h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">Opens that event's studio console.</p>
+      </div>
+      {q.isLoading ? <Skeleton className="h-48 w-full rounded-xl" /> : q.error ? (
+        <p className="rounded-xl border border-border bg-card p-4 text-sm text-muted-foreground">Events didn't load: {q.error.message}</p>
+      ) : (
+        <>
+          <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">On now and coming up</p>
+          <div className="overflow-hidden rounded-xl border border-border bg-card">
+            {current.length === 0 && <p className="px-3.5 py-4 text-sm text-muted-foreground">Nothing on now or coming up.</p>}
+            {current.map((e) => <StudioRow key={e.id} e={e} onOpen={open} />)}
+          </div>
+          {past.length > 0 && (
+            <>
+              <button type="button" onClick={() => setShowPast((v) => !v)} aria-expanded={showPast} data-testid="studio-past-toggle"
+                className="mt-1 flex items-center gap-1.5 self-start text-[13px] font-bold text-muted-foreground hover:text-foreground">
+                <ChevronDown className={`h-4 w-4 transition-transform ${showPast ? "" : "-rotate-90"}`} aria-hidden />
+                Past events ({past.length})
+              </button>
+              {showPast && (
+                <div className="overflow-hidden rounded-xl border border-border bg-card">
+                  {past.map((e) => <StudioRow key={e.id} e={e} onOpen={open} muted />)}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </div>
   );
 }

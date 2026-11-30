@@ -52,7 +52,7 @@ import { AdminNav, EVENT_GROUPS, TOP_GROUPS, EVENT_SECTION_KEYS, TOP_SECTION_KEY
 import { MagazineAdmin } from "@/components/MagazineAdmin";
 import Discover from "@/pages/Discover";
 import { AdminHealth, HealthLight } from "@/components/AdminHealth";
-import { CREATE_ON, MvEventPicker, MvEventsList, pickedEvent, useMvEvents } from "@/components/MvEvents";
+import { CREATE_ON, MvEventPicker, MvEventsList, StudioEventPicker, pickedEvent, useMvEvents } from "@/components/MvEvents";
 import { Directories } from "@/components/Directories";
 import { BonusCreditsButton } from "@/components/BonusCredits";
 import { SponsorLeads } from "@/components/SponsorLeads";
@@ -4944,10 +4944,12 @@ export default function Admin({ tab, eventId: eventParam }: { tab?: string; even
     const key = EVENT_SECTION_KEYS.has(slug) ? slug : "";
     navigate(`/admin/e/${myEvents[0]}${key ? `/${key}` : ""}`, { replace: true });
   }, [eventOnly, myEvents.join(","), selectedEventId, slug]);
-  // Old links (/admin/studio, /admin/texts, from Slack and email) were the
-  // featured event's sections: send them there.
+  // Old links (/admin/texts, from Slack and email) were the featured event's
+  // sections: send them there. /admin/studio is the console's own page now: it
+  // asks which event instead of guessing (Andrew via PM, 30 Nov).
+  const pickStudio = !eventOnly && !selectedEventId && slug === "studio";
   useEffect(() => {
-    if (eventOnly || selectedEventId || !slug || TOP_SECTION_KEYS.has(slug) || !adminEvents?.length) return;
+    if (eventOnly || selectedEventId || !slug || slug === "studio" || TOP_SECTION_KEYS.has(slug) || !adminEvents?.length) return;
     const key = slug === "podcasters" ? "signups" : slug;
     if (!EVENT_SECTION_KEYS.has(key)) return;
     const ev = adminEvents.find((e) => e.isFeatured) ?? adminEvents[0];
@@ -5251,6 +5253,8 @@ export default function Admin({ tab, eventId: eventParam }: { tab?: string; even
             </>
           ) : openRoomId ? (
             <RoomView roomId={openRoomId} onBack={() => openRoom(null)} />
+          ) : pickStudio ? (
+            <StudioEventPicker onOpen={(id) => navigate(`/admin/e/${id}/studio`)} />
           ) : (
             <Tabs value={topTab} onValueChange={setEventTab}>
               <div className="flex flex-col gap-4 lg:flex-row lg:gap-7">
