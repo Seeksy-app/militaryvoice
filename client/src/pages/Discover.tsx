@@ -25,6 +25,8 @@ import { PodcastResults, PodcastDrawer, POD_PEOPLE_SORTS, POD_SHOW_SORTS, podCar
 import { IconTile } from "@/components/ui/icon-tile";
 import { CreditsUpgrade, CreditsUsedUp, FreeCounter, FreeUpgrade, FreeUsedUp, noteFree, openCredits, openUpgrade, type FreeState } from "@/components/DiscoverFree";
 
+/** A public read: an error answer (a 401 or 500 body) is no data, never data of the wrong shape (PM, 30 Nov: /discover went blank). */
+const readOpen = async (url: string) => { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status}`); return r.json(); };
 const NAVY = "#04102b";
 const GOLD = "#F0A71F";
 
@@ -240,7 +242,7 @@ export default function Discover({ embedded = false, part = "all" }: { embedded?
   const [spotlight, setSpotlight] = useState(false);
   const [demoHide, setDemoHide] = useState(false);
   // The saved sample search, and the nudge to try your own once it's been seen.
-  const sampleQ = useQuery<Sample | { none: true }>({ queryKey: ["/api/discover/sample"], queryFn: async () => (await fetch("/api/discover/sample")).json(), staleTime: 30 * 60_000 });
+  const sampleQ = useQuery<Sample | { none: true }>({ queryKey: ["/api/discover/sample"], queryFn: () => readOpen("/api/discover/sample"), staleTime: 30 * 60_000 });
   const sample = sampleQ.data && !("none" in sampleQ.data) ? sampleQ.data : null;
   if (typeof window !== "undefined") (window as unknown as { __mvSampleQ?: string }).__mvSampleQ = sample?.q;
   const sampleKeys = useMemo(() => new Set((sample?.results ?? []).map((c) => `${c.platform}:${c.handle}`.toLowerCase())), [sample]);
@@ -262,7 +264,7 @@ export default function Discover({ embedded = false, part = "all" }: { embedded?
   const [pcGuests, setPcGuests] = useState(false);
   const [podOpen, setPodOpen] = useState<PodOpen | null>(null);
   const [podFrom, setPodFrom] = useState<PodOpen[]>([]);
-  const pcStatus = useQuery<{ on: boolean; ok?: boolean; people?: boolean; locked?: string[] }>({ queryKey: ["/api/discover/podcasts/status"], queryFn: async () => (await fetch("/api/discover/podcasts/status")).json(), staleTime: 10 * 60_000 });
+  const pcStatus = useQuery<{ on: boolean; ok?: boolean; people?: boolean; locked?: string[] }>({ queryKey: ["/api/discover/podcasts/status"], queryFn: () => readOpen("/api/discover/podcasts/status"), staleTime: 10 * 60_000 });
   const pcLocked = new Set(pcStatus.data?.locked ?? []);
   // Hosts & guests opens Oct 5 (admins sooner); until then Book guests searches creators.
   const peopleOpen = pcStatus.data?.people === true;
@@ -1220,9 +1222,10 @@ function DemoRail({ c, open, reading }: { c: Showcase; open: boolean; reading: b
  * Hovering pauses it; clicking opens the real profile.
  */
 export function PreviewStack({ verified, onOpen }: { verified: Card[]; onOpen: (c: Card) => void }) {
-  const showcase = useQuery<Showcase[]>({ queryKey: ["/api/discover/showcase"], queryFn: async () => (await fetch("/api/discover/showcase")).json(), staleTime: 30 * 60_000 });
+  const showcase = useQuery<Showcase[]>({ queryKey: ["/api/discover/showcase"], queryFn: () => readOpen("/api/discover/showcase"), staleTime: 30 * 60_000 });
   const pool = useMemo(() => {
-    const demo = (showcase.data ?? []).filter((d) => d.picture);
+    // Anything but a list (an error body) means no demo, never a blank page (PM, 30 Nov).
+    const demo = (Array.isArray(showcase.data) ? showcase.data : []).filter((d) => d.picture);
     if (demo.length) return demo;
     // Still loading hers: wait (the placeholder shows) rather than flash the
     // first lineup podcaster and swap. The lineup is only the fallback if the
