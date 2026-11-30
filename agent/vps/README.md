@@ -28,7 +28,9 @@ and someone in the room. Logs: `docker logs -f --tail 100 mv-listener`. Spend: A
 the docker container `mv-captions` (1 CPU, 1GB), with the listener's three variables (`/etc/mv-listener.env`). It joins a
 My Studio room hidden only while `/api/agent/captions/rooms` lists it: recording or live, captions on (watch page or
 stream), and today's minutes under the cap (setting `captions:cap-day-min`, default 600; Slack #mv-inbox when hit). One
-Deepgram nova-3 stream per unmuted, on-stage mic. Logs: `docker logs -f --tail 100 mv-captions`. Today: Admin
+Deepgram nova-3 stream per person (their newest mic track; shared-screen sound is skipped), only while unmuted and on
+stage. It reads `/api/agent/captions/rev` every 2 s, which moves when a recording or live stream starts or stops, so it
+joins and leaves within ~2 s rather than at the 15 s poll. Logs: `docker logs -f --tail 100 mv-captions`. Today: Admin
 `GET /api/admin/captions`; System health shows it as "Live captions (VPS)".
 
 **Everyday commands** (Mac: `ssh vps`, which is root):

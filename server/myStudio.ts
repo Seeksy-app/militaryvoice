@@ -15,6 +15,7 @@ import { createBroadcast } from "./youtube.js";
 import { getYoutubeKey, youtubeKeyHint, youtubePushUrl, YOUTUBE_OAUTH } from "./youtubeKey.js";
 import { onLookSaved, roomLookKey } from "./roomKit.js";
 import { liveHandleOf, livePageOn, liveUrlOf } from "./livePage.js";
+import { wakeCaptions } from "./captionsWake.js";
 import { bumpLookRev, noteMusicOnAir, registerRoomStage, roomTemplateUrl, useRoomKit, v3For } from "./roomStage.js";
 import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
 import { inviteShow, ownerShows, studioShow, studioShowKey, studioTitle, studioTypedTitle, studioTypedTitleKey, TYPED_TITLE_MAX } from "./hostShows.js";
@@ -380,6 +381,8 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         [s] = await db.update(personalStudios).set({ recordingEgressId: "", recordingSince: "" }).where(eq(personalStudios.id, s.id)).returning();
         await syncStudioMeter(s);
       }
+      // Captions start (or stop billing) within a couple of seconds, not at the worker's next 15 s poll.
+      void wakeCaptions();
       res.json(view(await titled(s), await yt(email)));
     } catch (err) {
       console.error("My studio record failed:", err);
@@ -424,6 +427,7 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         [s] = await db.update(personalStudios).set({ liveEgressId: "", liveSince: "", liveWatchUrl: "" }).where(eq(personalStudios.id, s.id)).returning();
         await syncStudioMeter(s);
       }
+      void wakeCaptions();
       res.json(view(await titled(s), await yt(email)));
     } catch (err) {
       console.error("My studio live failed:", err);

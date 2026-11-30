@@ -1,7 +1,7 @@
 // Live closed captions worker (Andrew, 30 Nov 2026: "Yes, build it"; Deepgram nova-3, capped at 600 minutes a day).
 //
 // Runs on the Alex VPS as the docker container mv-captions (agent/vps/update.sh), from the clipper's image. Every 15s
-// it asks /api/agent/captions/rooms which My Studio rooms want captions. A room is listed only while it is recording or
+// (and within ~2 s of a recording or live stream starting or stopping, via /api/agent/captions/rev) it asks /api/agent/captions/rooms which My Studio rooms want captions. A room is listed only while it is recording or
 // live and the host has captions on (watch page or stream) and today's minutes are under the cap; never for people just
 // sitting in the room or the green room. It joins each one hidden (no tile, never filmed, can't publish audio or video)
 // and streams each on-stage, unmuted mic to Deepgram on its own connection, so every line carries that person's name.
@@ -15,7 +15,7 @@
 //
 //   API_BASE=https://www.militaryvoices.ai AGENT_TOKEN=… node --import tsx agent/liveCaptions.ts
 import {
-  Room, RoomEvent, AudioStream, TrackKind, dispose,
+  Room, RoomEvent, AudioStream, TrackKind, TrackSource, dispose,
   type RemoteTrack, type RemoteParticipant, type RemoteTrackPublication, type Participant, type TrackPublication,
 } from "@livekit/rtc-node";
 import WebSocket from "ws";
@@ -23,6 +23,8 @@ import WebSocket from "ws";
 const API_BASE = (process.env.API_BASE || "http://localhost:3000").replace(/\/+$/, "");
 const AGENT_TOKEN = (process.env.AGENT_TOKEN || "").trim();
 const POLL_MS = 15_000;
+/** The API's "who's on air changed" mark, read this often, so captions start (and stop billing) within ~2 s. */
+const REV_MS = 2_000;
 /** Polls in a row a room can be missing before we leave it (one LiveKit list hiccup isn't "off air"). */
 const MISSES_TO_LEAVE = 2;
 const RATE = 16_000;
@@ -63,7 +65,7 @@ class Voice {
   sentMs = 0;
   closed = false;
 
-  constructor(private s: Session, readonly key: string, private p: RemoteParticipant, private pub: RemoteTrackPublication, track: RemoteTrack) {
+  constructor(private s: Session, readonly key: string, private p: RemoteParticipant, private pub: RemoteTrackPublication, readonly track: RemoteTrack) {
     void this.read(track);
   }
 
@@ -179,14 +181,26 @@ class Session {
     room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, pub: RemoteTrackPublication, p: RemoteParticipant) => {
       // People's voices only: never the player bot's music or clips.
       if (track.kind !== TrackKind.KIND_AUDIO || !real(p.identity)) return;
-      const key = `${p.identity}:${track.sid}`;
-      this.voices.get(key)?.stop();
-      this.voices.set(key, new Voice(this, key, p, pub, track));
+      // Their mic only (never a shared screen's sound), and one per person: a second mic track (another tab or
+      // device, or the browser swapping mics) replaces the first rather than running beside it, which double-billed
+      // Andrew's first recording (30 Nov). The newest is the one they just switched to.
+      const source = pub.source ?? TrackSource.SOURCE_UNKNOWN;
+      if (source !== TrackSource.SOURCE_MICROPHONE && source !== TrackSource.SOURCE_UNKNOWN) {
+        log(`studio ${this.id}: skipping ${p.identity}'s ${TrackSource[source] ?? source} track ${track.sid}`);
+        return;
+      }
+      const old = this.voices.get(p.identity);
+      log(`studio ${this.id}: mic track ${track.sid} for ${p.name || p.identity} (${TrackSource[source] ?? source}, ${pub.mimeType || "?"}${pub.muted ? ", muted" : ""})${old ? `, replacing ${old.track.sid}` : ""}`);
+      old?.stop();
+      this.voices.set(p.identity, new Voice(this, p.identity, p, pub, track));
     });
-    room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, _pub: RemoteTrackPublication, p: RemoteParticipant) => this.voices.get(`${p.identity}:${track.sid}`)?.stop());
+    room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack, _pub: RemoteTrackPublication, p: RemoteParticipant) => {
+      const v = this.voices.get(p.identity);
+      if (v && v.track.sid === track.sid) v.stop();
+    });
     // Muted or sent to the green room: that connection closes at once (the next frame would do it too).
-    room.on(RoomEvent.TrackMuted, (pub: TrackPublication, p: Participant) => { if (real(p.identity) && pub.kind === TrackKind.KIND_AUDIO) for (const [k, v] of this.voices) if (k.startsWith(`${p.identity}:`)) v.shut(); });
-    room.on(RoomEvent.ParticipantAttributesChanged, (_c: Record<string, string>, p: Participant) => { if (real(p.identity) && !onStage(p)) for (const [k, v] of this.voices) if (k.startsWith(`${p.identity}:`)) v.shut(); });
+    room.on(RoomEvent.TrackMuted, (pub: TrackPublication, p: Participant) => { if (real(p.identity) && pub.kind === TrackKind.KIND_AUDIO) this.voices.get(p.identity)?.shut(); });
+    room.on(RoomEvent.ParticipantAttributesChanged, (_c: Record<string, string>, p: Participant) => { if (real(p.identity) && !onStage(p)) this.voices.get(p.identity)?.shut(); });
     room.on(RoomEvent.Disconnected, () => { log(`studio ${this.id}: disconnected`); void this.stop(); });
     await room.connect(pass.url, pass.token, { autoSubscribe: true, dynacast: false });
     log(`studio ${this.id}: captions joined (hidden)${pass.recording ? ", recording" : ""}`);
@@ -247,7 +261,7 @@ class Session {
 const sessions = new Map<number, Session>();
 
 async function poll() {
-  let got: { rooms: RoomPass[]; off?: number[]; capped?: boolean };
+  let got: { rooms: RoomPass[]; off?: number[]; capped?: boolean; sure?: boolean };
   try {
     got = await api("GET", "/api/agent/captions/rooms");
   } catch (err) {
@@ -261,7 +275,8 @@ async function poll() {
     if (s.isDone) { sessions.delete(id); continue; }
     if (got.capped || off.has(id)) { sessions.delete(id); await s.stop(); continue; }
     if (want.has(id)) { s.missed = 0; continue; }
-    if (++s.missed >= MISSES_TO_LEAVE) { sessions.delete(id); await s.stop(); }
+    // LiveKit answered and the studio isn't recording or live: leave now (it bills by the second).
+    if (got.sure || ++s.missed >= MISSES_TO_LEAVE) { sessions.delete(id); await s.stop(); }
   }
   if (got.capped) return;
   for (const pass of got.rooms) {
@@ -275,7 +290,7 @@ async function poll() {
 
 async function main() {
   if (!AGENT_TOKEN) { console.error("No AGENT_TOKEN."); process.exit(1); }
-  log(`Live captions worker watching ${API_BASE}, every ${POLL_MS / 1000}s`);
+  log(`Live captions worker watching ${API_BASE}, every ${POLL_MS / 1000}s (and on change, checked every ${REV_MS / 1000}s)`);
   await api("POST", "/api/agent/worker-note", { text: `${process.env.WORKER_NAME || "local"}: captions worker started` }).catch(() => {});
   let stopping = false;
   const quit = async () => {
@@ -290,9 +305,22 @@ async function main() {
   process.on("SIGINT", () => void quit());
   setInterval(() => { for (const s of sessions.values()) void s.flush(); }, 5_000);
   setInterval(() => { for (const s of sessions.values()) void s.report(); }, 60_000);
+  // Ask for the rooms every 15 s, and at once whenever the API's mark moves (a recording or live stream started or
+  // stopped, or captions were switched), read every 2 s.
+  let rev: string | null = null;
+  let last = 0;
   for (;;) {
-    await poll();
-    await new Promise((r) => setTimeout(r, POLL_MS));
+    let moved = false;
+    try {
+      const r = await api<{ rev: string }>("GET", "/api/agent/captions/rev");
+      moved = rev !== null && r.rev !== rev;
+      rev = r.rev;
+    } catch { /* the regular poll still runs */ }
+    if (moved || Date.now() - last >= POLL_MS) {
+      last = Date.now();
+      await poll();
+    }
+    await new Promise((r) => setTimeout(r, REV_MS));
   }
 }
 

@@ -13,7 +13,7 @@
 // PM's cost guard (30 Nov): per-day minute cap (setting captions:cap-day-min, default 600 = about $4.62 at $0.0077 a
 // minute). Reaching it posts once to #mv-inbox, and the worker leaves every room until tomorrow (UTC).
 import type { Express, RequestHandler } from "express";
-import { asc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import { AccessToken } from "livekit-server-sdk";
 import { db, inTransaction, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
@@ -27,6 +27,7 @@ import { mergeRoomMeta } from "./roomStage.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { slackNote } from "./slack.js";
 import { beat } from "./health.js";
+import { captionsRev, wakeCaptions } from "./captionsWake.js";
 
 const PAGE_ONLY = "page";
 const CAP_DEFAULT_MIN = 600;
@@ -84,12 +85,15 @@ async function addNow(studioId: number, sec: number): Promise<boolean> {
   return capped;
 }
 
-/** The studio rows that are recording or live right now, by what LiveKit is actually running. Read only. */
-async function onAir(): Promise<{ s: typeof personalStudios.$inferSelect; recording: boolean }[]> {
+/**
+ * The studio rows that are recording or live right now, by what LiveKit is actually running. Read only.
+ * Null when LiveKit couldn't be asked, which is never read as "off air".
+ */
+async function onAir(): Promise<{ s: typeof personalStudios.$inferSelect; recording: boolean }[] | null> {
   const rows = await db.select().from(personalStudios).where(or(ne(personalStudios.liveEgressId, ""), ne(personalStudios.recordingEgressId, "")));
   if (!rows.length) return [];
   const running = await runningEgressIds().catch(() => null);
-  if (!running) return [];
+  if (!running) return null;
   return rows.map((s) => {
     const recording = !!s.recordingEgressId && running.has(s.recordingEgressId);
     const live = s.liveEgressId === PAGE_ONLY || (!!s.liveEgressId && running.has(s.liveEgressId));
@@ -113,6 +117,52 @@ async function linkRecording(studioId: number, egressId: string): Promise<void> 
 async function linesOf(recordingId: number): Promise<TimedCaption[]> {
   const rows = await db.select().from(captionLines).where(eq(captionLines.recordingId, recordingId)).orderBy(asc(captionLines.startMs), asc(captionLines.id));
   return rows.map((r) => ({ startMs: r.startMs, endMs: r.endMs, speaker: r.speaker, text: r.text }));
+}
+
+/** A time in the original, placed in the clean copy (a time inside a cut lands where the cut closed), as agent/clipper.ts does. */
+export function intoCleanMs(ms: number, keeps: [number, number][]): number {
+  let before = 0;
+  for (const [a, z] of keeps) {
+    if (ms < a * 1000) return before;
+    if (ms <= z * 1000) return before + (ms - a * 1000);
+    before += (z - a) * 1000;
+  }
+  return before;
+}
+/** The source's lines, placed in the clean copy: a line wholly inside a cut goes, the rest keep their words. */
+export function throughKeeps(lines: TimedCaption[], keeps: [number, number][]): TimedCaption[] {
+  const out: TimedCaption[] = [];
+  for (const l of lines) {
+    if (!keeps.some(([a, z]) => l.startMs < z * 1000 && l.endMs > a * 1000)) continue;
+    const startMs = Math.round(intoCleanMs(l.startMs, keeps));
+    const endMs = Math.max(Math.round(intoCleanMs(l.endMs, keeps)), startMs + 1);
+    out.push({ ...l, startMs, endMs });
+  }
+  return out;
+}
+const keepsOf = (v: unknown): [number, number][] | null => {
+  if (!Array.isArray(v) || !v.length) return null;
+  const k = v.filter((x): x is [number, number] => Array.isArray(x) && x.length === 2 && x.every((n) => Number.isFinite(Number(n)))).map(([a, z]) => [Number(a), Number(z)] as [number, number]);
+  return k.length === v.length ? k : null;
+};
+
+/**
+ * A recording's caption lines. A clean copy (egressId CLEAN_<source>, made by the clean pass, which cuts fillers,
+ * pauses and the lead-in) has none of its own: it reads its source's, mapped through the stretches the pass kept,
+ * but only while the copy is still the file those stretches describe (a re-clean can leave it on an older file).
+ */
+export async function captionLinesFor(recordingId: number): Promise<TimedCaption[]> {
+  const own = await linesOf(recordingId);
+  if (own.length) return own;
+  const [rec] = await db.select({ egressId: recordings.egressId, url: recordings.url }).from(recordings).where(eq(recordings.id, recordingId)).limit(1);
+  const src = Number(/^CLEAN_(\d+)$/.exec(rec?.egressId ?? "")?.[1]);
+  if (!src) return [];
+  const [source] = await db.select({ clean: recordings.clean }).from(recordings).where(eq(recordings.id, src)).limit(1);
+  let c: { videoKey?: string; keeps?: unknown } = {};
+  try { c = JSON.parse(source?.clean || "{}"); } catch { return []; }
+  const keeps = keepsOf(c.keeps);
+  if (!keeps || !c.videoKey || c.videoKey !== rec?.url) return [];
+  return throughKeeps(await linesOf(src), keeps);
 }
 
 /** The recording stopped: its .srt and .vtt beside the MP4 in R2. Never throws into the caller's work. */
@@ -143,7 +193,7 @@ export async function youtubeCaptionTrack(recordingId: number, postedKey: string
     const [rec] = await db.select({ url: recordings.url }).from(recordings).where(eq(recordings.id, recordingId)).limit(1);
     const key = keyOf(rec?.url);
     if (!key || key !== keyOf(postedKey)) return undefined;
-    const lines = await linesOf(recordingId);
+    const lines = await captionLinesFor(recordingId);
     if (!lines.length) return undefined;
     const srtKey = `${key.replace(/\.[a-z0-9]+$/i, "")}.srt`;
     await putRecordingObject(srtKey, Buffer.from(toSrt(lines)), "application/x-subrip");
@@ -159,7 +209,12 @@ export async function captionedRecordingIds(ids: number[]): Promise<Set<number>>
   if (!ids.length) return new Set();
   try {
     const rows = await db.selectDistinct({ id: captionLines.recordingId }).from(captionLines).where(inArray(captionLines.recordingId, ids));
-    return new Set(rows.map((r) => r.id));
+    const out = new Set(rows.map((r) => r.id));
+    // Clean copies read their source's lines.
+    const rest = ids.filter((i) => !out.has(i));
+    const copies = rest.length ? await db.select({ id: recordings.id }).from(recordings).where(and(inArray(recordings.id, rest), like(recordings.egressId, "CLEAN_%"))) : [];
+    for (const c of copies) if ((await captionLinesFor(c.id)).length) out.add(c.id);
+    return out;
   } catch {
     return new Set();
   }
@@ -202,10 +257,17 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     }
     // Every view reads them from the room. No room yet: the worker's poll writes them once one is up.
     await mergeRoomMeta(`my-${s.id}`, { captionsWatch: next.watch, captionsBurn: next.burn }).catch(() => false);
+    void wakeCaptions();
     res.json(next);
   });
 
   // ---- The worker --------------------------------------------------------------------------------------------------
+  /** Polled every 2 s: when this moves (a recording or live stream started or stopped), the worker asks for the rooms. */
+  app.get("/api/agent/captions/rev", requireAgent, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ rev: await captionsRev() });
+  });
+
   app.get("/api/agent/captions/rooms", requireAgent, async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     void beat("captions");
@@ -214,7 +276,10 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     const today = await captionsToday();
     const out: unknown[] = [];
     const off: number[] = [];
-    const live = await onAir();
+    const asked = await onAir();
+    // sure: LiveKit answered, so a studio missing from the list is off air and the worker leaves it at once.
+    const sure = asked !== null;
+    const live = asked ?? [];
     const seen = new Set<number>();
     for (const { s, recording } of live) {
       seen.add(s.id);
@@ -244,11 +309,11 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
       const id = Number(String(r.key).split(":")[1]);
       let link: RecLink | null = null;
       try { link = JSON.parse(String(r.value)) as RecLink; } catch { link = null; }
-      if (!id || !link || link.done) continue;
+      if (!id || !link || link.done || !sure) continue;
       const stillRecording = live.some((x) => x.s.id === id && x.recording && x.s.recordingEgressId === link!.egressId);
       if (!stillRecording && Date.now() - link.seenAt > LATE_MS) await finish(id, link).catch((e) => console.warn("[captions] finish:", (e as Error).message));
     }
-    res.json({ rooms: out, off, capped: today.capped, onAir: Array.from(seen) });
+    res.json({ rooms: out, off, capped: today.capped, onAir: Array.from(seen), sure });
   });
 
   /** A Deepgram token for one streaming connection, for a box without its own key. The key never leaves here. */
@@ -318,7 +383,7 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     res.setHeader("Cache-Control", "no-store");
     const rec = await mine(req);
     if (!rec) return res.status(404).json({ message: NONE });
-    const lines = await linesOf(rec.id);
+    const lines = await captionLinesFor(rec.id);
     if (!lines.length) return res.status(404).json({ message: NONE });
     const speakers = Array.from(new Set(lines.map((l) => l.speaker).filter(Boolean)));
     const out: RecordingCaptions = { srtUrl: `/api/host/recordings/${rec.id}/captions.srt`, vttUrl: `/api/host/recordings/${rec.id}/captions.vtt`, speakers, lines };
@@ -328,7 +393,7 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     app.get(`/api/host/recordings/:id/captions.${ext}`, requireHostSession, async (req, res) => {
       res.setHeader("Cache-Control", "no-store");
       const rec = await mine(req);
-      const lines = rec ? await linesOf(rec.id) : [];
+      const lines = rec ? await captionLinesFor(rec.id) : [];
       if (!rec || !lines.length) return res.status(404).json({ message: NONE });
       res.setHeader("Content-Type", ext === "srt" ? "application/x-subrip; charset=utf-8" : "text/vtt; charset=utf-8");
       res.setHeader("Content-Disposition", disposition(rec.title, ext));
