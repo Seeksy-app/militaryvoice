@@ -223,7 +223,7 @@ import { registerAutomations } from "./automations.js";
 import { registerTrash, toTrash } from "./trash.js";
 import { registerMyStudio } from "./myStudio.js";
 import { registerStarters } from "./starters.js";
-import { captionedRecordingIds, registerLiveCaptions } from "./liveCaptions.js";
+import { captionedRecordingIds, registerLiveCaptions, youtubeCaptionTrack } from "./liveCaptions.js";
 import { registerCreatorTravel } from "./creatorTravel.js";
 import { registerCreatorHotels } from "./creatorHotels.js";
 import { isCompPlan, nextCreditsAt, registerPostifyCredits } from "./postifyCredits.js";
@@ -4246,7 +4246,11 @@ export function registerRoutes(app: Express): void {
       }
       const out = await publishAndRecord({
         email, kind: "recording", refId: row.id, shape: "", title, description, platforms, when: when || "", queue: req.body?.queue === true,
-        publish: (x) => publishVideo({ username, platforms, videoUrl, title, description: description || undefined, scheduledDate: x.scheduledDate, timezone: x.scheduledDate ? String(req.body?.timezone ?? "") || undefined : undefined, youtube, thumbnailUrl, addToQueue: x.addToQueue, externalId: x.externalId }),
+        // Its live captions go up with it as YouTube's CC track (Upload-Post adds it after the upload).
+        publish: async (x) => {
+          const track = platforms.includes("youtube") ? await youtubeCaptionTrack(row.id, row.url) : undefined;
+          return publishVideo({ username, platforms, videoUrl, title, description: description || undefined, scheduledDate: x.scheduledDate, timezone: x.scheduledDate ? String(req.body?.timezone ?? "") || undefined : undefined, youtube: track ? { ...(youtube ?? {}), ...track } : youtube, thumbnailUrl, addToQueue: x.addToQueue, externalId: x.externalId });
+        },
       });
       res.json({ ok: true, ...out });
     } catch (err: any) {
@@ -4284,7 +4288,10 @@ export function registerRoutes(app: Express): void {
       const thumbnailUrl = await thumbnailFrom(req.body);
       const out = await publishAndRecord({
         email, kind: "recording", refId: row.id, shape: "", title, description, platforms, when: when || "", queue: false,
-        publish: (x) => publishVideo({ username, platforms, videoUrl, title, description: description || undefined, scheduledDate: x.scheduledDate, addToQueue: false, externalId: x.externalId, thumbnailUrl }),
+        publish: async (x) => {
+          const track = platforms.includes("youtube") ? await youtubeCaptionTrack(row.id, row.url) : undefined;
+          return publishVideo({ username, platforms, videoUrl, title, description: description || undefined, scheduledDate: x.scheduledDate, addToQueue: false, externalId: x.externalId, thumbnailUrl, youtube: track });
+        },
       });
       res.json({ ok: true, ...out });
     } catch (err: any) {

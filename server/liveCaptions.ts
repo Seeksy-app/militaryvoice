@@ -24,7 +24,7 @@ import {
 } from "../shared/captions.js";
 import { studioTitle } from "./hostShows.js";
 import { mergeRoomMeta } from "./roomStage.js";
-import { putRecordingObject } from "./recordingStorage.js";
+import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { slackNote } from "./slack.js";
 import { beat } from "./health.js";
 
@@ -127,6 +127,31 @@ async function finish(studioId: number, link: RecLink): Promise<void> {
     }
   }
   await storage.setSetting(recKey(studioId), JSON.stringify({ ...link, done: true }));
+}
+
+/**
+ * A whole recording going to YouTube: its caption track for Upload-Post (Andrew via PM, 30 Nov: "YouTube gets
+ * captions as a CC track"). Only when the posted file IS the recording's own file (never a clip, never an episode
+ * with bookends, whose times would be off) and it has lines. The .srt is written fresh from the lines, so it never
+ * waits on finish(), and the link lasts 7 days (the most R2 signs for) so a queued or scheduled post still reads it.
+ * Never throws: no track is better than no post.
+ */
+export async function youtubeCaptionTrack(recordingId: number, postedKey: string): Promise<{ subtitleUrl: string; subtitleLanguage: string; subtitleName: string } | undefined> {
+  const keyOf = (u: unknown) => String(u ?? "").replace(/^https?:\/\/[^/]+\//, "").replace(/\?.*$/, "");
+  try {
+    if (!recordingId) return undefined;
+    const [rec] = await db.select({ url: recordings.url }).from(recordings).where(eq(recordings.id, recordingId)).limit(1);
+    const key = keyOf(rec?.url);
+    if (!key || key !== keyOf(postedKey)) return undefined;
+    const lines = await linesOf(recordingId);
+    if (!lines.length) return undefined;
+    const srtKey = `${key.replace(/\.[a-z0-9]+$/i, "")}.srt`;
+    await putRecordingObject(srtKey, Buffer.from(toSrt(lines)), "application/x-subrip");
+    return { subtitleUrl: await signedRecordingUrl(srtKey, 7 * 24 * 3600), subtitleLanguage: "en", subtitleName: "English" };
+  } catch (err) {
+    console.error("Captions track for YouTube skipped:", (err as Error).message);
+    return undefined;
+  }
 }
 
 /** Recordings with at least one caption line, for the Library's hasCaptions. */

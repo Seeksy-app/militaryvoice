@@ -102,10 +102,14 @@ export async function bumpLookRev(studioId: number, rev: number): Promise<void> 
 // Our own page films the room when it can be reached; otherwise LiveKit's stock grid does, so a
 // bad deploy (or a room kit not wired yet) can never cost anyone a recording.
 let tpl: { at: number; ok: boolean } | null = null;
-export async function roomTemplateUrl(studioId: number): Promise<string | undefined> {
+/**
+ * `clean`: the recording's copy, which never burns captions in (Andrew via PM, 30 Nov: "Always record clean";
+ * "Put captions in the stream" is for the live stream only). LiveKit adds url and token to this query itself.
+ */
+export async function roomTemplateUrl(studioId: number, o: { clean?: boolean } = {}): Promise<string | undefined> {
   const key = kit?.roomLookKey(studioId);
   if (!key) return undefined;
-  const url = `${ORIGIN}/room/composite/${encodeURIComponent(key)}`;
+  const url = `${ORIGIN}/room/composite/${encodeURIComponent(key)}${o.clean ? "?clean=1" : ""}`;
   if (tpl && Date.now() - tpl.at < 60_000) return tpl.ok ? url : undefined;
   let ok = false;
   try {

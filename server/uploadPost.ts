@@ -384,7 +384,14 @@ export async function publishVideo(input: {
   scheduledDate?: string;
   timezone?: string;
   /** YouTube's own settings, used when YouTube is one of the platforms. */
-  youtube?: { title?: string; description?: string; privacyStatus?: "public" | "unlisted" | "private"; tags?: string[]; thumbnailUrl?: string; madeForKids?: boolean; notifySubscribers?: boolean };
+  youtube?: {
+    title?: string; description?: string; privacyStatus?: "public" | "unlisted" | "private"; tags?: string[]; thumbnailUrl?: string; madeForKids?: boolean; notifySubscribers?: boolean;
+    /**
+     * A caption track (.srt/.vtt link Upload-Post can fetch): they add it with YouTube's Captions API right after
+     * the upload, and a failed track never stops the post (Andrew via PM, 30 Nov). Language defaults to "en".
+     */
+    subtitleUrl?: string; subtitleLanguage?: string; subtitleName?: string;
+  };
   /** The next open slot in their posting queue, instead of a time. */
   addToQueue?: boolean;
   /** Our own id for it, read back from Upload-Post's history (live links, status). */
@@ -415,6 +422,11 @@ export async function publishVideo(input: {
     for (const t of (yt.tags ?? []).slice(0, 30)) form.append("tags[]", t.slice(0, 60));
     form.set("selfDeclaredMadeForKids", yt.madeForKids ? "true" : "false");
     if (yt.notifySubscribers !== undefined) form.set("youtube_notify_subscribers", yt.notifySubscribers ? "true" : "false");
+    if (yt.subtitleUrl) {
+      form.set("youtube_subtitle_url", yt.subtitleUrl);
+      form.set("youtube_subtitle_language", yt.subtitleLanguage || "en");
+      if (yt.subtitleName) form.set("youtube_subtitle_name", yt.subtitleName);
+    }
   }
   const thumb = yt?.thumbnailUrl || input.thumbnailUrl;
   if (thumb) {

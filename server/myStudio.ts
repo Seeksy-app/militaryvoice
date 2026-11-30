@@ -364,7 +364,8 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         const stamp = new Date().toISOString().replace(/[:.]/g, "-");
         const filepath = `personal/${s.id}/${stamp}.mp4`;
         // Film our own page (the room's look, scene and clips); the stock grid if it can't be reached.
-        const egressId = await startSegmentRecording(room(s), filepath, await roomTemplateUrl(s.id));
+        // Always clean: captions burn into the live stream only, never the file (clips and vertical crops).
+        const egressId = await startSegmentRecording(room(s), filepath, await roomTemplateUrl(s.id, { clean: true }));
         // The studio's title: a show name typed for it, else its show's (fuller), else its own name.
         const title = `${await studioTitle(email, s.id, s.name).catch(() => s.name)} · ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}`;
         // A Library recording like an upload's: no event, no studio row, theirs by email.
