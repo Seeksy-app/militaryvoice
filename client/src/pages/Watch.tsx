@@ -6,6 +6,7 @@ import { StageGrid, useStageRoom } from "@/components/StageView";
 import { WatchSchedule } from "@/components/WatchSchedule";
 import { WatchAlex } from "@/components/WatchAlex";
 import { apiRequest } from "@/lib/queryClient";
+import { CaptionBand, PlayerCaptionControls, useCaptionPrefs } from "@/components/captions/LiveCaptions";
 import { Volume2, VolumeX, Radio, Users, CalendarDays } from "lucide-react";
 
 // Where the audience watches, on our own site.
@@ -105,6 +106,14 @@ export default function Watch({ slug }: { slug?: string }) {
   }, [muted, preShowMusic]);
   const onAir = shownTiles.length > 0 || Boolean(shownMeta.fallbackPlaying && (meta.preVideoUrl || meta.fallbackVideoUrl));
 
+  // Live captions (Andrew, 30 Nov): our own band, which each viewer turns on or off and sizes, unless the host burns
+  // them into the picture (then the frame carries them and there's nothing to turn off). The CC button waits for the
+  // first line, so a show with captions off, or no captioner in the room, never shows a dead button.
+  const cc = useCaptionPrefs();
+  const [heard, setHeard] = useState(false);
+  useEffect(() => { if (streaming && caption?.text) setHeard(true); }, [streaming, caption?.text]);
+  const ownCaptions = streaming && meta.captionsWatch !== false && meta.captionsBurn !== true;
+
   useEffect(() => {
     document.title = `Watch — ${data?.eventName ?? "MilitaryVoices.ai"}`;
   }, [data?.eventName]);
@@ -172,6 +181,8 @@ export default function Watch({ slug }: { slug?: string }) {
             <StageGrid tiles={shownTiles} meta={shownMeta} muted={muted} idleTitle={data?.eventName} caption={streaming ? caption : null} />
           )}
 
+          {ownCaptions && cc.on && <CaptionBand caption={caption} size={cc.size} />}
+
           {muted && onAir && (
             <button
               type="button"
@@ -184,6 +195,7 @@ export default function Watch({ slug }: { slug?: string }) {
               </span>
             </button>
           )}
+          {ownCaptions && heard && <PlayerCaptionControls {...cc} />}
         </div>
         {!embed && <WatchAlex open={alexOpen} onOpen={() => setAlex(true)} onClose={() => setAlex(false)} />}
         </div>

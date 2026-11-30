@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Captions, HiddenVoices, LogoOverlay, NameTagContext, StageGrid, Tile, TickerOverlay, useStageRoom, type NameTagStyle, type RoomMeta, type StageTile } from "@/components/StageView";
 import { apiRequest } from "@/lib/queryClient";
+import type { CaptionLine } from "@/components/captions/LiveCaptions";
 import { useClipSync } from "@/components/room/clipSound";
 import { useReadyScene } from "@/components/room/mediaReady";
 import { practiceTile, usePractice } from "@/components/room/practiceGuest";
@@ -65,6 +66,8 @@ export function RoomPicture({
     pickKey,
   );
   const onAir = raw as unknown as RoomLive;
+  // Captions in the frame only when the host ticks "Put captions in the stream" (off by default; Engineering sets it in the room).
+  const burnt = (raw as RoomMeta).captionsBurn === true ? caption : null;
   // What's drawn: the scene on air, held on the one before while a clip's first frame loads (no black between).
   const held = useReadyScene(look, onAir);
   const live: RoomLive = held === onAir.activeScene ? onAir : { ...onAir, activeScene: held ?? undefined };
@@ -144,7 +147,7 @@ export function RoomPicture({
 
   const full = boxed && bc ? (
     <NameTagContext.Provider value={tag}>
-      <BoxStage boxes={scene!.boxes!} byBox={bc.byBox} people={people} media={scene!.media?.url ? scene!.media : null} loop={loop} bg={bg} logo={logo} logoCorner={String((meta as { logoCorner?: string }).logoCorner ?? "")} logoPlate={(meta as { logoPlate?: string }).logoPlate} muted={muted} caption={caption} />
+      <BoxStage boxes={scene!.boxes!} byBox={bc.byBox} people={people} media={scene!.media?.url ? scene!.media : null} loop={loop} bg={bg} logo={logo} logoCorner={String((meta as { logoCorner?: string }).logoCorner ?? "")} logoPlate={(meta as { logoPlate?: string }).logoPlate} muted={muted} caption={burnt} />
     </NameTagContext.Provider>
   ) : card ? (
     <RoomCard slot={card.slot as RoomCardSlot} text={card.slot === "countdown" ? countdownText(card, now) : ""} name={name || (raw as RoomMeta).studioName || ""} bg={bg} logo={logo} color={style?.brandColor} font={style?.font} />
@@ -170,7 +173,7 @@ export function RoomPicture({
         </>
       ) : (
         <NameTagContext.Provider value={tag}>
-          <StageGrid tiles={drawn} meta={stageMeta as unknown as RoomMeta} muted={muted} caption={caption} idleTitle={name || "Starting soon"} onMediaEnded={onMediaEnded} />
+          <StageGrid tiles={drawn} meta={{ ...(stageMeta as unknown as RoomMeta), captionsBurn: burnt != null }} muted={muted} caption={burnt} idleTitle={name || "Starting soon"} onMediaEnded={onMediaEnded} />
           <HiddenVoices tiles={heard} muted={muted} />
         </NameTagContext.Provider>
       )}
@@ -298,7 +301,7 @@ function RoomCard({ slot, text, name, bg, logo, color, font }: { slot: RoomCardS
  */
 function BoxStage({ boxes, byBox, people, media, loop = true, bg, logo, logoCorner, logoPlate, muted, caption }: {
   boxes: RoomBox[]; byBox: Record<string, string[]>; people: StageTile[]; media: { url: string; mime?: string } | null; loop?: boolean;
-  bg: string; logo: string; logoCorner: string; logoPlate?: string; muted: boolean; caption?: { speaker: string; text: string } | null;
+  bg: string; logo: string; logoCorner: string; logoPlate?: string; muted: boolean; caption?: CaptionLine | null;
 }) {
   const tileOf = (id: string) => people.find((t) => t.identity === id);
   return (

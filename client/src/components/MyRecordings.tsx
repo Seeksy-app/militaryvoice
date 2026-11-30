@@ -9,7 +9,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, D
 import { PostDialog } from "@/components/PostDialog";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { DEFAULT_CLIP_OPTIONS, parseClipOptions, type RecordingRow } from "@shared/schema";
-import { CalendarClock, Check, Download, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Share2, Sparkles, Trash2, Upload, Video, Wand2, X, Send } from "lucide-react";
+import { RecordingCaptionsDialog } from "@/components/captions/LiveCaptions";
+import { CalendarClock, Captions as CaptionsIcon, Check, Download, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Share2, Sparkles, Trash2, Upload, Video, Wand2, X, Send } from "lucide-react";
 import { PodcastEpisodeGrid, usePodcastEpisodes } from "@/components/PodcastEpisodes";
 import { MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
 import { seesTwoPeople } from "@/components/LayoutPicker";
@@ -157,6 +158,8 @@ export function MyRecordings({
   /** Which version each episode's card shows, by the episode's id. */
   const [picked, setPicked] = useState<Record<number, number>>({});
   const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
+  // Live captions, kept with the recording (Engineering: hasCaptions on each row, then /api/host/recordings/:id/captions).
+  const [captionsOf, setCaptionsOf] = useState<{ id: number; title: string } | null>(null);
   async function saveTitle() {
     if (!renaming) return;
     const title = renaming.title.trim();
@@ -412,6 +415,11 @@ export function MyRecordings({
                     <DropdownMenuItem onSelect={() => void download(r.id)} className="gap-2" data-testid={`button-download-recording-${r.id}`}>
                       <Download className="h-4 w-4" /> {versions.length > 0 ? `Download ${olderPicked ? "this edit" : versions.find((v) => v.rec.id === r.id)?.label.toLowerCase()}` : "Download"}
                     </DropdownMenuItem>
+                    {(main as RecordingRow & { hasCaptions?: boolean }).hasCaptions === true && (
+                      <DropdownMenuItem onSelect={() => setCaptionsOf({ id: main.id, title: plainTitle(main.title) })} className="gap-2" data-testid={`button-captions-recording-${main.id}`}>
+                        <CaptionsIcon className="h-4 w-4" /> Captions
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem onSelect={() => void sendToEditor(r.id)} className="gap-2" data-testid={`button-editor-recording-${r.id}`}>
                       <Send className="h-4 w-4" /> Send to my editor
                     </DropdownMenuItem>
@@ -511,6 +519,7 @@ export function MyRecordings({
         })}
       </ul>}
 
+      <RecordingCaptionsDialog recordingId={captionsOf?.id ?? null} title={captionsOf?.title ?? ""} onClose={() => setCaptionsOf(null)} />
       <PostDialog target={publishing ? { kind: "recording", id: publishing.id, title: publishing.title, clipsFrom: sourceOf(publishing) ?? publishing.id } : null} onClose={() => setPublishing(null)} schedule={scheduling} />
       <ConfirmDelete
         open={!!deleting}

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Captions as CaptionsIcon, Check, Download, FileText, Settings } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RoomEvent, type Room } from "livekit-client";
+import { Captions as CaptionsIcon, Check, Download, FileText, Loader2, Settings } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { apiRequest } from "@/lib/queryClient";
 
 /**
  * Live closed captions (Andrew via PM, 30 Nov: "Yes, build it"): the CC button and the player menu on the watch page,
@@ -10,8 +14,33 @@ import { Captions as CaptionsIcon, Check, Download, FileText, Settings } from "l
 export type CaptionLine = { speaker: string; text: string; final?: boolean; role?: "host" | "guest" | null };
 export type CaptionSize = "s" | "m" | "l";
 
-/** "Riccoh Player" when the room knows the name, otherwise "Host" or "Guest", otherwise nothing. */
+/** The person's name when the room knows it, otherwise "Host" or "Guest", otherwise nothing. */
 export const speakerLabel = (c: CaptionLine) => c.speaker?.trim() || (c.role === "host" ? "Host" : c.role === "guest" ? "Guest" : "");
+
+/** One message on the room's "captions" topic, or null when it isn't one. */
+export function readCaption(payload: Uint8Array, topic?: string): CaptionLine | null | undefined {
+  if (topic && topic !== "captions") return undefined;
+  try {
+    const m = JSON.parse(new TextDecoder().decode(payload)) as { type?: string; speaker?: string; text?: string; final?: boolean; role?: string };
+    if (m.type !== "caption") return undefined;
+    const text = (m.text ?? "").trim();
+    return text ? { speaker: m.speaker ?? "", text, final: m.final, role: m.role === "host" || m.role === "guest" ? m.role : null } : null;
+  } catch {
+    return undefined; // anything unparseable on this topic isn't ours
+  }
+}
+
+/** The latest line heard in a room the page is already in (Studio's own LiveKit room). */
+export function useRoomCaption(room: Room | undefined) {
+  const [line, setLine] = useState<CaptionLine | null>(null);
+  useEffect(() => {
+    if (!room) return;
+    const on = (payload: Uint8Array, _p?: unknown, _k?: unknown, topic?: string) => { const c = readCaption(payload, topic); if (c !== undefined && c) setLine(c); };
+    room.on(RoomEvent.DataReceived, on);
+    return () => { room.off(RoomEvent.DataReceived, on); };
+  }, [room]);
+  return line;
+}
 
 /** A narrow player shows the newest sentence, never a cut-off "…". */
 const rolled = (text: string, narrow: boolean) => {
@@ -189,6 +218,29 @@ export function StudioCaptionsButton({ settings, onChange, last, saving, error }
   );
 }
 
+const SETTINGS = "/api/host/my-studio/captions";
+const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "") || "That didn't save. Try again.";
+
+/**
+ * The header button wired to the host's studio settings (Engineering: GET/PATCH /api/host/my-studio/captions,
+ * { watch, burn }). Hidden until the server answers, so it never shows before captions exist there.
+ */
+export function StudioCaptions({ room }: { room?: Room }) {
+  const qc = useQueryClient();
+  const q = useQuery<StudioCaptionSettings>({ queryKey: [SETTINGS], retry: false, staleTime: 60_000, queryFn: async () => (await apiRequest("GET", SETTINGS)).json() });
+  const last = useRoomCaption(room);
+  const save = useMutation({
+    mutationFn: async (s: Partial<StudioCaptionSettings>) => (await apiRequest("PATCH", SETTINGS, s)).json() as Promise<StudioCaptionSettings>,
+    onSuccess: (s) => qc.setQueryData([SETTINGS], s),
+  });
+  if (!q.data || typeof q.data.watch !== "boolean") return null;
+  const now = save.isPending && save.variables ? { ...q.data, ...save.variables } : q.data;
+  return (
+    <StudioCaptionsButton settings={now} last={last} saving={save.isPending} error={save.error ? say(save.error) : undefined}
+      onChange={(s) => save.mutate(s.watch !== q.data!.watch ? { watch: s.watch } : { burn: s.burn })} />
+  );
+}
+
 export type TimedLine = { startMs: number; speaker: string; text: string };
 const clock = (ms: number) => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -216,12 +268,12 @@ export function CaptionsReadyCard({ srtUrl, speakers }: { srtUrl: string; speake
 }
 
 /** The timed captions under the recording. Times are from the start of the recording. */
-export function CaptionsList({ lines }: { lines: TimedLine[] }) {
+export function CaptionsList({ lines, heading = "Captions" }: { lines: TimedLine[]; heading?: string | null }) {
   if (!lines.length) return null;
   return (
     <div className="rounded-2xl border border-[#e4e7ec] bg-white p-4 sm:p-5" data-testid="cc-list">
-      <p className="text-sm font-bold text-[#101828]">Captions</p>
-      <ul className="mt-2 divide-y divide-[#eaecf0]">
+      {heading && <p className="text-sm font-bold text-[#101828]">{heading}</p>}
+      <ul className={`${heading ? "mt-2" : "-my-1"} divide-y divide-[#eaecf0]`}>
         {lines.map((l, i) => (
           <li key={`${l.startMs}-${i}`} className="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 py-2.5 text-sm">
             <span className="tabular-nums text-[#667085]">{clock(l.startMs)}</span>
@@ -230,5 +282,38 @@ export function CaptionsList({ lines }: { lines: TimedLine[] }) {
         ))}
       </ul>
     </div>
+  );
+}
+
+type RecordingCaptions = { srtUrl: string; vttUrl?: string; speakers: string[]; lines: (TimedLine & { endMs?: number })[] };
+
+/**
+ * A recording's captions, from its ⋯ menu in the Library (Engineering: GET /api/host/recordings/:id/captions;
+ * 404 when it has none). The Library has no page per recording, so the card and the list open here.
+ */
+export function RecordingCaptionsDialog({ recordingId, title, onClose }: { recordingId: number | null; title: string; onClose: () => void }) {
+  const q = useQuery<RecordingCaptions>({
+    queryKey: ["/api/host/recordings", recordingId, "captions"], enabled: recordingId != null, retry: false, staleTime: 300_000,
+    queryFn: async () => (await apiRequest("GET", `/api/host/recordings/${recordingId}/captions`)).json(),
+  });
+  return (
+    <Dialog open={recordingId != null} onOpenChange={(v) => { if (!v) onClose(); }}>
+      <DialogContent className="max-h-[90dvh] max-w-2xl overflow-y-auto" data-testid="cc-dialog">
+        <DialogHeader>
+          <DialogTitle className="text-balance">Captions</DialogTitle>
+          <DialogDescription className="truncate">{title}</DialogDescription>
+        </DialogHeader>
+        {q.isLoading ? (
+          <p className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading the captions…</p>
+        ) : q.data && Array.isArray(q.data.lines) ? (
+          <div className="space-y-4">
+            <CaptionsReadyCard srtUrl={q.data.srtUrl} speakers={Array.isArray(q.data.speakers) ? q.data.speakers : []} />
+            <CaptionsList lines={q.data.lines} heading={null} />
+          </div>
+        ) : (
+          <p className="py-6 text-sm text-muted-foreground" role="alert">{q.error ? say(q.error).replace("That didn't save. Try again.", "We couldn't load the captions. Try again in a minute.") : "No captions for this recording."}</p>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
