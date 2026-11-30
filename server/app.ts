@@ -119,7 +119,8 @@ app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
   const status = err.status || err.statusCode || 500;
   const message = err.message || "Internal Server Error";
 
-  console.error("Internal Server Error:", err);
+  // A thrown 4xx (e.g. the console's 400 "Pick an event.") is the caller's to fix, not an outage in the logs.
+  if (status >= 500) console.error("Internal Server Error:", err);
 
   if (res.headersSent) {
     return next(err);

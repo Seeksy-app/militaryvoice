@@ -148,7 +148,7 @@ import { registerSms } from "./sms.js";
 import { logSceneTake, registerSceneLog } from "./sceneLog.js";
 import { studioForStage, stageStudios, eventForStudio, mvEventStudios, type StageStudio } from "./stageStudio.js";
 import { consoleText, stageHeldKey, stageOfStudio, stageTimeUp, syncStageScenes } from "./stageConsole.js";
-import { eventFor, eventPickStatus, explicitOn, listMvEvents, EventPickError } from "./mvEvents.js";
+import { eventFor, eventPickStatus, explicitOn, featuredFallback, listMvEvents, EventPickError } from "./mvEvents.js";
 import { audienceRecipients, registerPeople } from "./people.js";
 import { registerDirectories } from "./directories.js";
 import { registerOrganizer } from "./organizer.js";
@@ -4545,16 +4545,28 @@ export function registerRoutes(app: Express): void {
   /** The studio an admin request is talking about, defaulting to the event's own. */
   const readyKey = (eventId: number, email: string) => `ready:${eventId}:${email.trim().toLowerCase()}`;
 
+  /**
+   * The console's studio: the studioId named, else the eventId's own studio. With neither (Track R, area "console",
+   * Andrew 30 Nov: the console opens on "Pick an event" and never falls back to the Marathon): while
+   * events:explicit:console is off, today's answer, the featured event's studio, counted as a fallback; once it's on,
+   * 400 "Pick an event." and no studio is made. A studio host or event admin who names nothing gets their own first
+   * event once it's on (not counted: theirs isn't the featured event's fallback).
+   */
   async function adminStudio(req: Request) {
     // A studio host only ever reaches the studios of the events they host.
     const allowed: number[] | undefined = (req as any).studioHost || (req as any).eventAdmin ? (req as any).studioHostEvents : undefined;
-    let eventId = Number(req.query.eventId) || Number(req.body?.eventId) || (await storage.getFeaturedEvent()).id;
-    if (allowed && !allowed.includes(eventId)) eventId = allowed[0];
     const wanted = Number(req.query.studioId) || Number(req.body?.studioId) || 0;
     if (wanted) {
       const picked = await storage.getStudioById(wanted);
       if (picked && (!allowed || allowed.includes(picked.eventId))) return { eventId: picked.eventId, studio: picked };
     }
+    let eventId = Number(req.query.eventId) || Number(req.body?.eventId) || 0;
+    if (!eventId) {
+      eventId = allowed?.length
+        ? ((await explicitOn("console")) ? allowed[0] : (await storage.getFeaturedEvent()).id)
+        : (await featuredFallback(req, "console")).id;
+    }
+    if (allowed && !allowed.includes(eventId)) eventId = allowed[0];
     return { eventId, studio: await storage.getOrCreateStudio(eventId) };
   }
 
@@ -6044,7 +6056,11 @@ export function registerRoutes(app: Express): void {
     noStore(res);
     const allowed: number[] | undefined = (req as any).studioHost || (req as any).eventAdmin ? (req as any).studioHostEvents : undefined;
     const legacy = async () => { const id = Number(req.query.eventId) || (await storage.getFeaturedEvent()).id; return allowed && !allowed.includes(id) ? allowed[0] : id; };
-    const eventId = await rosEventId(req, legacy);
+    // As GET /api/admin/run-of-show: a console that names its studio reads that studio's own event (30 Nov: it read
+    // the featured event's desks for a LIVE studio, the one run-of-show fallback counted that week).
+    const eventId = !Number(req.query.eventId) && Number(req.query.studioId)
+      ? (await adminStudio(req)).studio.eventId
+      : await rosEventId(req, legacy);
     const ev = await storage.getEventById(eventId);
     if (!ev) return res.json({});
     const rows = await storage.listRunOfShow(eventId);

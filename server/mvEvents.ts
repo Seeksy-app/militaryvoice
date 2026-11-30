@@ -19,6 +19,9 @@ export const EVENT_AREAS = [
   "discovery", "inbox", "survey", "sms", "alex", "magazine", "analytics", "captures",
   // Engineering (R-C)
   "cron", "health", "ingress", "scenes",
+  // The Studio console's own studio lookup, adminStudio() in routes.ts (Andrew, 30 Nov: the console opens on "Pick an
+  // event" and never falls back to the Marathon)
+  "console",
 ] as const;
 export type EventArea = (typeof EVENT_AREAS)[number];
 export type EventCategory = "mv" | "member" | "personal";
@@ -145,6 +148,17 @@ export async function eventFor(req: Request, area: EventArea, own?: () => Promis
   countFallback(area, `${req.method} ${req.path}`);
   return allow(await storage.getFeaturedEvent());
 }
+/**
+ * For a route that names its event its own way (adminStudio's eventId/studioId) and found none: the area switch
+ * decides, as in eventFor. Off returns today's featured event and counts one fallback; on throws 400 "Pick an event."
+ * No scoping here: the caller keeps its own rules for event admins and studio hosts.
+ */
+export async function featuredFallback(req: Request, area: EventArea): Promise<EventRow> {
+  if (await explicitOn(area)) throw new EventPickError(400, "Pick an event.");
+  countFallback(area, `${req.method} ${req.path}`);
+  return storage.getFeaturedEvent();
+}
+
 /** For a route's catch: the status and message to send, or null when it isn't ours. */
 export function eventPickStatus(err: unknown): { status: number; message: string } | null {
   return err instanceof EventPickError ? { status: err.status, message: err.message } : null;
