@@ -26,7 +26,7 @@ interface Mine {
 const compact = (n: number | null | undefined) =>
   n == null ? "–" : n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1)}K` : String(n);
 
-export function MyAnalytics({ onConnect, socialSection }: { onConnect: () => void; /** The social media analytics, shown as the first section under the name and photo. */ socialSection?: React.ReactNode }) {
+export function MyAnalytics({ onConnect, socialSection, navLeft }: { onConnect: () => void; /** The social media analytics, shown as the first section under the name and photo. */ socialSection?: React.ReactNode; /** "On this page" on the left (the Your Discovery sheet and the Analytics page). */ navLeft?: boolean }) {
   const { toast } = useToast();
   const scroller = useRef<HTMLDivElement>(null);
   const q = useQuery<Mine>({
@@ -178,7 +178,7 @@ export function MyAnalytics({ onConnect, socialSection }: { onConnect: () => voi
         onOpenCreator={() => {}}
         similar={null}
         own
-        flat={{ headerKey: "know-your-worth", headerTitle: "Know your worth" }}
+        flat={{ headerKey: "know-your-worth", headerTitle: "Know your worth", navLeft }}
         lead={socialSection ? { key: "social", title: "Social Media", sub: "how your posts are doing", body: <div data-testid="my-analytics-social">{socialSection}</div> } : undefined}
       />
     </div>

@@ -186,7 +186,7 @@ export function CreatorProfileSections(props: {
    * no rail, no numbers, the page's own scroll, a plain "On this page" list on wide screens, and Followers / Likers
    * on the heading of each section it changes. `header` comes first, under "On this page" as `headerTitle`.
    */
-  flat?: { headerKey: string; headerTitle: string };
+  flat?: { headerKey: string; headerTitle: string; /** "On this page" as a column on the left (Andrew 30 Nov: "put the menu back on the left side"; PM: the sheet and their Analytics page alike); else on the right. */ navLeft?: boolean };
 }) {
   const { profile, toolbar, header, placeholder } = props;
   if (!profile) {
@@ -224,7 +224,7 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
   media?: MediaGroup;
   groupTitle?: string;
   lead?: LeadSection;
-  flat?: { headerKey: string; headerTitle: string };
+  flat?: { headerKey: string; headerTitle: string; /** "On this page" as a column on the left (Andrew 30 Nov: "put the menu back on the left side"; PM: the sheet and their Analytics page alike); else on the right. */ navLeft?: boolean };
 }) {
   // The profile's sections (social), then the page's own (media), numbered as one list.
   const extra = media?.sections ?? [];
@@ -234,7 +234,8 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
   const [source, setSource] = useState<(typeof sources)[number] | undefined>(sources[0]);
   useEffect(() => setSource(sources[0]), [profile.handle]); // eslint-disable-line react-hooks/exhaustive-deps
   const aud = (source && profile.audiences[source]) || null;
-  const [active, setActive] = useState<SectionKey>(ALL[0][0]);
+  // A section key, or (flat) the header's key while the header is what's on screen.
+  const [active, setActive] = useState<string>(flat ? flat.headerKey : ALL[0][0]);
   const refs = useRef<Partial<Record<SectionKey, HTMLElement | null>>>({});
 
   // Scroll-spy: the section whose heading last crossed the top third is "here".
@@ -243,7 +244,7 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
     if (!flat && !root) return;
     const onScroll = () => {
       const top = root ? root.getBoundingClientRect().top + root.clientHeight * 0.3 : window.innerHeight * 0.3;
-      let here: SectionKey = ALL[0][0];
+      let here: string = flat ? flat.headerKey : ALL[0][0];
       for (const [k] of ALL) {
         const el = refs.current[k];
         if (el && el.getBoundingClientRect().top <= top) here = k;
@@ -251,9 +252,13 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
       setActive(here);
     };
     onScroll();
-    const on: HTMLElement | Window = root ?? window;
-    on.addEventListener("scroll", onScroll, { passive: true });
-    return () => on.removeEventListener("scroll", onScroll);
+    // Flat: the page, or whatever box it sits in (the Your Discovery sheet scrolls its own box), so listen to every scroll.
+    if (!root) {
+      document.addEventListener("scroll", onScroll, { passive: true, capture: true });
+      return () => document.removeEventListener("scroll", onScroll, { capture: true });
+    }
+    root.addEventListener("scroll", onScroll, { passive: true });
+    return () => root.removeEventListener("scroll", onScroll);
   }, [scrollRoot, profile.handle, !!flat]); // eslint-disable-line react-hooks/exhaustive-deps
   const jump = (k: SectionKey) => refs.current[k]?.scrollIntoView({ behavior: "smooth", block: "start" });
 
@@ -318,7 +323,7 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
   const maxPerMonth = Math.max(1, ...profile.postsPerMonth.map((m) => m.count));
 
   return (
-    <div className={flat ? "xl:grid xl:grid-cols-[minmax(0,1fr)_10.5rem] xl:gap-12" : "min-h-full lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]"}>
+    <div className={flat ? (flat.navLeft ? "lg:grid lg:grid-cols-[10.5rem_minmax(0,1fr)] lg:gap-10" : "xl:grid xl:grid-cols-[minmax(0,1fr)_10.5rem] xl:gap-12") : "min-h-full lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]"}>
       {/* contents */}
       {!flat && <nav aria-label="Profile sections" className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur lg:h-[100dvh] lg:border-b-0 lg:border-r lg:bg-muted/30 lg:backdrop-blur-0">
         <div className="flex gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] lg:flex-col lg:gap-0.5 lg:overflow-visible lg:px-4 lg:py-6 [&::-webkit-scrollbar]:hidden">
@@ -718,7 +723,7 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
       </div>
       {/* On this page: wide screens only, plain text that follows you down. No box, no scroll of its own. */}
       {flat && (
-        <nav aria-label="On this page" className="hidden xl:block">
+        <nav aria-label="On this page" className={flat.navLeft ? "hidden lg:order-first lg:block" : "hidden xl:block"}>
           <div className="sticky top-6 border-l border-border pl-4">
             <div className="pb-2 text-xs font-semibold text-muted-foreground">On this page</div>
             {[[flat.headerKey, flat.headerTitle] as const, ...ALL.map(([k, t]) => [k, t] as const)].map(([k, title]) => (

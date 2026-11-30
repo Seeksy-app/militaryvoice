@@ -16,18 +16,26 @@ const CONF: Record<Confidence, { dot: string; ink: string }> = {
 };
 
 /** One price, with its receipt under it: the sum, the source and how sure the source is. */
-function Rate({ d, testid }: { d: Deliverable; testid: string }) {
+function Rate({ d, testid, unit }: { d: Deliverable; testid: string; unit: string }) {
   const c = CONF[d.confidence];
+  // Rounds to $0: say why instead of a $0 price, and keep the receipt (Andrew, 30 Nov). Never a floor or a made-up rate.
+  const early = Math.round(d.mid) < 1;
   return (
     <div className="flex flex-col rounded-2xl border border-border bg-card p-4" data-testid={testid}>
       <div>
         <p className="text-[15px] font-semibold">{d.label}</p>
         <p className="text-[13px] text-muted-foreground">{d.hint}</p>
       </div>
-      <p className="mt-2 text-[32px] font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-400">{money(d.mid)}</p>
-      <p className="mt-1.5 text-[13px] text-muted-foreground">
-        {d.low != null && d.high != null ? <>Range <b className="font-semibold tabular-nums text-foreground">{money(d.low)}–{money(d.high)}</b></> : "No published range yet"}
-      </p>
+      {early ? (
+        <p className="mt-2 text-[15px] font-semibold leading-snug text-foreground [text-wrap:pretty]" data-testid={`${testid}-early`}>Too early to price: about 1,000 {unit} gets you a real rate</p>
+      ) : (
+        <>
+          <p className="mt-2 text-[32px] font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-400">{money(d.mid)}</p>
+          <p className="mt-1.5 text-[13px] text-muted-foreground">
+            {d.low != null && d.high != null ? <>Range <b className="font-semibold tabular-nums text-foreground">{money(d.low)}–{money(d.high)}</b></> : "No published range yet"}
+          </p>
+        </>
+      )}
       {/* The receipt takes the slack, so label, price and range sit at one height across a row. */}
       <div className="mt-3.5 flex-1 border-t border-border pt-3" data-testid={`${testid}-receipt`}>
         <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">How we got this</p>
@@ -75,6 +83,8 @@ export function KnowYourWorth({ accounts, podcast }: { accounts: (WorthInput & {
     ? [podcast!.name, <><b className="tabular-nums">{Math.round(pw!.perEpisode).toLocaleString()}</b> <span className="text-muted-foreground">downloads a typical episode</span></>]
     : [...(a.handle ? [`@${a.handle.replace(/^@/, "")}`] : []), w!.tier, <><b className="tabular-nums">{compact(a.followers)}</b> <span className="text-muted-foreground">{unit}</span></>, ...w!.views.map(viewFact)];
   const est = w?.views.filter((v) => v.estimated) ?? [];
+  // What the 1,000 counts in a "Too early to price" card: downloads an episode, views a video, a Short, a Reel or a post.
+  const unitFor = (key: string) => onPod ? "downloads an episode" : (key === "short" ? w!.views[1] ?? w!.views[0] : w!.views[0]).label.replace(/^Reel views$/, "views a Reel");
   return (
     <section className="scroll-mt-6 border-t border-border py-8" data-testid="know-your-worth">
       <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -105,7 +115,7 @@ export function KnowYourWorth({ accounts, podcast }: { accounts: (WorthInput & {
       )}
 
       <div className="grid gap-3 sm:grid-cols-3">
-        {items.map((d) => <Rate key={d.key} d={d} testid={`worth-${tab}-${d.key}`} />)}
+        {items.map((d) => <Rate key={d.key} d={d} testid={`worth-${tab}-${d.key}`} unit={unitFor(d.key)} />)}
       </div>
 
       {!onPod && (

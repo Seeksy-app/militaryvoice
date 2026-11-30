@@ -1524,7 +1524,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
           <BioBuilder />
         ) : screen === "analytics" ? (
           <section className="mt-6 space-y-8">
-            <MyAnalytics onConnect={() => goTo("integrations")} socialSection={<SocialScreen view="analytics" />} />
+            <MyAnalytics onConnect={() => goTo("integrations")} socialSection={<SocialScreen view="analytics" />} navLeft />
           </section>
         ) : screen === "pro" ? (
           <ProScreen feature={proFeature} />

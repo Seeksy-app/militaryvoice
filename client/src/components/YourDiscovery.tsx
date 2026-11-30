@@ -55,7 +55,8 @@ export function YourDiscoverySheet({ open, onOpenChange, free, onFind, onConnect
           </SheetDescription>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
-          {open && <MyAnalytics onConnect={onConnect} />}
+          {/* Room on both sides, so the photo's ring, the cards and Share with a brand never touch the edges (Andrew, 30 Nov). */}
+          {open && <div className="px-5 pb-6 pt-5 sm:px-8"><MyAnalytics onConnect={onConnect} navLeft /></div>}
         </div>
         <div className="flex flex-wrap items-center gap-3 border-t border-border bg-background px-5 py-3 sm:px-6">
           {free && <FreeCounter free={free} />}
