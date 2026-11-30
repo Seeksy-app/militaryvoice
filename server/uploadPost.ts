@@ -85,6 +85,11 @@ export async function ensureUploadPostProfile(username: string): Promise<void> {
   }
 }
 
+/** Delete the profile at Upload-Post, with every social account linked to it (admin clean-up only). */
+export async function deleteUploadPostProfile(username: string): Promise<void> {
+  await call("DELETE", "/uploadposts/users", { username });
+}
+
 export async function createConnectUrl(input: {
   username: string;
   redirectUrl: string;

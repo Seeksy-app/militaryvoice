@@ -162,6 +162,7 @@ import { registerFinances } from "./finances.js";
 import { registerWorldLabs } from "./worldlabs.js";
 import { registerSite } from "./site.js";
 import { registerGtm } from "./gtm.js";
+import { registerSocialCleanup } from "./socialCleanup.js";
 import { registerPromo, noteFoundingTrial } from "./promo.js";
 import { socialTrial, socialBlocked } from "./socialTrial.js";
 import { registerMarathonFounding } from "./marathonFounding.js";
@@ -7508,6 +7509,7 @@ export function registerRoutes(app: Express): void {
   registerWorldLabs(app, requireAdmin);
   registerSite(app);
   registerGtm(app, requireAdmin);
+  registerSocialCleanup(app, requireAdmin);
   registerPromo(app, requireAdmin);
   registerMarathonFounding(app, requireAdmin);
   registerShareLogin(app, requireAdmin);
