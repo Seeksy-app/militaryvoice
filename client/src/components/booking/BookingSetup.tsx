@@ -5,6 +5,7 @@ import { DAYS, DAYS_AHEAD, GAPS, LENGTHS, NOTICE_HOURS, type BookingSetup as Set
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { showGuide } from "@/components/Guide";
+import { SaveAsTemplate, TemplatesPicker, type Template } from "./BookingTemplates";
 import { Box, CAL_NAME, CalIcon, HALF_HOURS, Note, SelectBox, Radio, Seg, dayIn, field, hhmmLabel, link, navyBtn, timeIn, zoneName, zoneOptions } from "./bookingUi";
 
 /**
@@ -75,12 +76,14 @@ export function BookingSetup() {
   const put = (v: Setup) => qc.setQueryData(["/api/host/booking"], v);
 
   const [draft, setDraft] = useState<Draft | null>(null);
+  // A template picked into the form (29 Nov): its name, and the form as it was, for Undo. Save makes it live.
+  const [applied, setApplied] = useState<{ name: string; before: Draft } | null>(null);
   useEffect(() => { if (s && !draft) setDraft(draftOf(s)); }, [s, draft]);
   const dirty = !!(s && draft && JSON.stringify(draftOf(s)) !== JSON.stringify(draft));
 
   const save = useMutation({
     mutationFn: async (body: Partial<Draft> & { on?: boolean }) => (await apiRequest("PUT", "/api/host/booking", body)).json() as Promise<Setup>,
-    onSuccess: (v, body) => { put(v); if (body.on === undefined) { setDraft(draftOf(v)); toast({ title: "Saved", description: "Guests see the new times now." }); } },
+    onSuccess: (v, body) => { put(v); if (body.on === undefined) { setDraft(draftOf(v)); setApplied(null); toast({ title: "Saved", description: "Guests see the new times now." }); } },
     onError: (e: Error) => toast({ title: "Not saved", description: e.message, variant: "destructive" }),
   });
 
@@ -89,6 +92,7 @@ export function BookingSetup() {
   const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
   const setDay = (d: Day, p: Partial<WeekHours[Day]>) => set({ hours: { ...draft.hours, [d]: { ...draft.hours[d], ...p } } });
   const pretty = s.url.replace(/^https?:\/\//, "");
+  const pick = (t: Template) => { setApplied({ name: t.name, before: applied?.before ?? draft }); setDraft({ ...draft, hours: t.hours, length: t.length, gap: t.gap, noticeHours: t.noticeHours, daysAhead: t.daysAhead }); };
   const copy = () => { navigator.clipboard?.writeText(s.url).then(() => toast({ title: "Link copied" }), () => undefined); };
 
   return (
@@ -116,6 +120,13 @@ export function BookingSetup() {
 
       <div className="mt-6">
         <Calendar s={s} onSet={put} />
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border py-4" data-testid="booking-templates-row">
+          <TemplatesPicker onPick={pick} />
+          {applied ? (
+            <p className="text-sm [text-wrap:pretty]" data-testid="booking-template-applied">Filled from <b>{applied.name}</b>. Save to make it live. <button type="button" onClick={() => { setDraft(applied.before); setApplied(null); }} className={link} data-testid="booking-template-undo">Undo</button></p>
+          ) : <p className="text-[13px] text-muted-foreground [text-wrap:pretty]">Switch between saved hours and meeting settings.</p>}
+        </div>
 
         <Part n={2} title="When you're free" sub="Your usual hours. Busy times in your calendar come off.">
           <ul className="space-y-1.5" data-testid="booking-hours">
@@ -157,6 +168,7 @@ export function BookingSetup() {
 
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
           <button type="button" onClick={() => save.mutate(draft)} disabled={!dirty || save.isPending} className={navyBtn} data-testid="booking-save">{save.isPending ? "Saving…" : "Save"}</button>
+          <SaveAsTemplate settings={{ hours: draft.hours, length: draft.length, gap: draft.gap, noticeHours: draft.noticeHours, daysAhead: draft.daysAhead }} />
           {dirty ? <Note>You have changes to save.</Note> : <Note>Put it on your SmartLink: add Book a meeting, then pick "My MilitaryVoices booking page".</Note>}
         </div>
 
