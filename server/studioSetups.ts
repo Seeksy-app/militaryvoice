@@ -26,6 +26,8 @@ type Setup = {
   scheduledAt?: string; tz?: string; kind?: Kind; eventId?: number;
   /** When its scenes or Media last changed (usedAt also moves when it's only opened or goes live). */
   editedAt?: string;
+  /** Its latest recording, so the Studios page can show a frame from it (UI/UX via PM, 30 Nov). The newest wins. */
+  recordingId?: number;
 };
 const MAX = 60;
 const UNTITLED = "Untitled studio";
@@ -68,11 +70,12 @@ async function syncActive(studioId: number, cur?: Look): Promise<Setup[]> {
  * Recorded or Live on the studio the room is in (called when a recording or Go live starts). A status only moves up:
  * a studio that went live stays Live after a later recording.
  */
-export async function markStudioStatus(studioId: number, status: Exclude<Status, "draft">): Promise<void> {
+export async function markStudioStatus(studioId: number, status: Exclude<Status, "draft">, recordingId?: number): Promise<void> {
   const list = await syncActive(studioId);
   const id = await getActive(studioId);
   if (!list.some((x) => x.id === id)) return;
-  await writeAll(studioId, list.map((x) => (x.id === id && RANK[status] > RANK[x.status ?? "draft"] ? { ...x, status, usedAt: now() } : x.id === id ? { ...x, usedAt: now() } : x)));
+  const rec = recordingId ? { recordingId } : {};
+  await writeAll(studioId, list.map((x) => (x.id === id && RANK[status] > RANK[x.status ?? "draft"] ? { ...x, ...rec, status, usedAt: now() } : x.id === id ? { ...x, ...rec, usedAt: now() } : x)));
 }
 /** The show the studio is set to now (null for hosts with one show or none): setups are kept per show. */
 const showOf = async (s: PersonalStudioRow) => (await studioShow(s.ownerEmail, s.id, s.name).catch(() => null))?.id ?? null;
@@ -86,6 +89,7 @@ const card = (x: Setup) => ({
   // Rows from before editedAt was kept: the later of saved and used, which is when syncActive last moved it.
   editedAt: x.editedAt ?? ((x.usedAt ?? "") > (x.savedAt ?? "") ? x.usedAt : x.savedAt),
   scheduledAt: x.scheduledAt ?? null, tz: x.tz ?? null, kind: x.kind ?? null, eventId: x.eventId ?? null,
+  recordingId: x.recordingId ?? null,
   scenes: x.look.scenes.length, clips: x.look.videos?.length ?? 0,
   first: x.look.scenes[0] ? { type: x.look.scenes[0].type, layout: x.look.scenes[0].layout, people: x.look.scenes[0].people, boxes: x.look.scenes[0].boxes } : null,
   // The first scene's background, so the Studios page draws each one in the creator's own look (UI/UX, 28 Nov).
@@ -405,7 +409,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const taken = new Set(list.filter((y) => y.showId === x.showId).map((y) => y.name));
     // A copy is new: it reads "Edited today, <now>" on the Studios page, not the original's last edit (UI/UX, 29 Nov).
     const t = now();
-    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: t, usedAt: t, editedAt: t, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined };
+    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: t, usedAt: t, editedAt: t, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined, recordingId: undefined };
     await writeAll(s.id, [...list, copy]);
     res.json({ setup: card(copy) });
   });

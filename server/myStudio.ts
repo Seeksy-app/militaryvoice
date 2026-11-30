@@ -370,11 +370,12 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         // The studio's title: a show name typed for it, else its show's (fuller), else its own name.
         const title = `${await studioTitle(email, s.id, s.name).catch(() => s.name)} · ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" })}`;
         // A Library recording like an upload's: no event, no studio row, theirs by email.
-        await storage.createRecording({ eventId: 0, studioId: 0, signupId: null, email, title, egressId, filepath });
+        const rec = await storage.createRecording({ eventId: 0, studioId: 0, signupId: null, email, title, egressId, filepath });
         [s] = await db.update(personalStudios).set({ recordingEgressId: egressId, recordingSince: now() }).where(eq(personalStudios.id, s.id)).returning();
         void noteMusicOnAir(s.id);
-        // The studio they're in shows Recorded on the Studios page (28 Nov). Never holds up or fails the recording.
-        void markStudioStatus(s.id, "recorded").catch((e) => console.warn("[studios] recorded:", (e as Error).message));
+        // The studio they're in shows Recorded on the Studios page (28 Nov), and carries this recording so its card can
+        // show a frame from it (UI/UX via PM, 30 Nov). Never holds up or fails the recording.
+        void markStudioStatus(s.id, "recorded", rec.id).catch((e) => console.warn("[studios] recorded:", (e as Error).message));
         await syncStudioMeter(s);
       } else if (!on && s.recordingEgressId) {
         await stopEgressById(s.recordingEgressId).catch(() => {});
