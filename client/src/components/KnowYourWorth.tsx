@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowUpRight, DollarSign, Headphones } from "lucide-react";
-import { PlatformIcon, platformLabel } from "@/components/SocialIcons";
+import { platformLabel } from "@/components/SocialIcons";
+import { BrandMark, type Brand } from "@/components/BrandMark";
 import type { SocialPlatform } from "@shared/schema";
 import { worthFor, isWorthPlatform, podcastWorthFor, USUAL_MINIMUM, type Confidence, type Deliverable, type Views, type WorthInput } from "@/lib/worth";
 
@@ -27,7 +28,7 @@ function Rate({ d, testid, unit }: { d: Deliverable; testid: string; unit: strin
         <p className="text-[13px] text-muted-foreground">{d.hint}</p>
       </div>
       {early ? (
-        <p className="mt-2 text-[15px] font-semibold leading-snug text-foreground [text-wrap:pretty]" data-testid={`${testid}-early`}>Too early to price: about 1,000 {unit} gets you a real rate</p>
+        <p className="mt-2 text-[15px] font-semibold leading-snug text-foreground [text-wrap:pretty]" data-testid={`${testid}-early`}>Too early to price: about 250 {unit} gets you a first rate</p>
       ) : (
         <>
           <p className="mt-2 text-[32px] font-bold leading-none tabular-nums text-emerald-700 dark:text-emerald-400">{money(d.mid)}</p>
@@ -49,7 +50,11 @@ function Rate({ d, testid, unit }: { d: Deliverable; testid: string; unit: strin
   );
 }
 
-const tabCls = (on: boolean) => `-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm font-semibold ${on ? "border-[#053877] text-foreground dark:border-white" : "border-transparent text-muted-foreground hover:text-foreground"}`;
+// Tabs you can't miss (Andrew, 30 Nov): a real brand mark in colour on its white tile, the picked one solid navy. No tint, no pills.
+const tabCls = (on: boolean) => `inline-flex h-12 min-w-0 items-center gap-2.5 rounded-xl border-[1.5px] pl-2 pr-4 text-[15px] font-semibold transition-colors ${on ? "border-[#053877] bg-[#053877] text-white dark:border-white dark:bg-white dark:text-[#04102b]" : "border-border bg-card text-foreground hover:border-[#053877]/50"}`;
+const tile = "h-8 w-8 rounded-lg";
+// Instagram, YouTube, X, then any other account, and the podcast last (Andrew, 30 Nov).
+const ORDER = ["instagram", "youtube", "x", "tiktok", "facebook", "linkedin"];
 
 /** Plain facts on one line, dot-separated: the tier is words, not a pill. */
 function Facts({ items }: { items: React.ReactNode[] }) {
@@ -66,10 +71,10 @@ const viewFact = (v: Views) => <><b className="tabular-nums">{v.value.toLocaleSt
  * first. Each price is typical views × a published rate per 1,000 views, with its receipt (lib/worth.ts).
  */
 export function KnowYourWorth({ accounts, podcast }: { accounts: (WorthInput & { handle?: string })[]; podcast?: { name: string; perEpisode: number } | null }) {
-  const list = accounts.filter((a) => isWorthPlatform(a.platform) && a.followers > 0).sort((a, b) => b.followers - a.followers);
+  const list = accounts.filter((a) => isWorthPlatform(a.platform) && a.followers > 0).sort((a, b) => ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform) || b.followers - a.followers);
   const pw = podcast ? podcastWorthFor(podcast.perEpisode) : null;
-  // The podcast leads when there is one: it's what sponsors buy first.
-  const [pick, setPick] = useState(pw ? -1 : 0);
+  // The first tab is the one that's open; the podcast's tab comes last.
+  const [pick, setPick] = useState(list.length ? 0 : -1);
   if (!list.length && !pw) return null;
   const onPod = pick === -1 && !!pw;
   const a = list[Math.min(Math.max(0, pick), list.length - 1)];
@@ -83,7 +88,7 @@ export function KnowYourWorth({ accounts, podcast }: { accounts: (WorthInput & {
     ? [podcast!.name, <><b className="tabular-nums">{Math.round(pw!.perEpisode).toLocaleString()}</b> <span className="text-muted-foreground">downloads a typical episode</span></>]
     : [...(a.handle ? [`@${a.handle.replace(/^@/, "")}`] : []), w!.tier, <><b className="tabular-nums">{compact(a.followers)}</b> <span className="text-muted-foreground">{unit}</span></>, ...w!.views.map(viewFact)];
   const est = w?.views.filter((v) => v.estimated) ?? [];
-  // What the 1,000 counts in a "Too early to price" card: downloads an episode, views a video, a Short, a Reel or a post.
+  // What the 250 counts in a "Too early to price" card: downloads an episode, views a video, a Short, a Reel or a post.
   const unitFor = (key: string) => onPod ? "downloads an episode" : (key === "short" ? w!.views[1] ?? w!.views[0] : w!.views[0]).label.replace(/^Reel views$/, "views a Reel");
   return (
     <section className="scroll-mt-6 border-t border-border py-8" data-testid="know-your-worth">
@@ -92,17 +97,17 @@ export function KnowYourWorth({ accounts, podcast }: { accounts: (WorthInput & {
         <span className="text-sm text-muted-foreground">what to ask a brand for one sponsored {onPod ? "read" : "post"}</span>
       </div>
 
-      <div className="mb-4 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none]" role="tablist">
-        {pw && (
-          <button type="button" role="tab" aria-selected={onPod} onClick={() => setPick(-1)} className={tabCls(onPod)} data-testid="worth-tab-podcast">
-            <Headphones className="h-4 w-4" /> Podcast
-          </button>
-        )}
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="tablist">
         {list.map((x, i) => (
           <button key={`${x.platform}-${i}`} type="button" role="tab" aria-selected={!onPod && i === pick} onClick={() => setPick(i)} className={tabCls(!onPod && i === pick)} data-testid={`worth-tab-${x.platform}`}>
-            <PlatformIcon platform={x.platform as SocialPlatform} className="h-4 w-4" /> {platformLabel(x.platform as SocialPlatform)}
+            <BrandMark brand={x.platform as Brand} tile className="h-[18px] w-[18px]" tileClassName={tile} title="" /> {platformLabel(x.platform as SocialPlatform)}
           </button>
         ))}
+        {pw && (
+          <button type="button" role="tab" aria-selected={onPod} onClick={() => setPick(-1)} className={tabCls(onPod)} data-testid="worth-tab-podcast">
+            <span className={`inline-flex shrink-0 items-center justify-center border border-black/10 bg-white ${tile}`} aria-hidden><Headphones className="h-[18px] w-[18px] text-[#053877]" /></span> Podcast
+          </button>
+        )}
       </div>
 
       <Facts items={facts} />

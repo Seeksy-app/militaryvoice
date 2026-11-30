@@ -7,7 +7,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { LogoLockup } from "@/components/Logo";
 import { useTheme, type ThemeMode } from "@/lib/theme";
 import { GetTheApp } from "@/components/GetTheApp";
-import { LayoutDashboard, CalendarCheck, Plus, Podcast, Clapperboard, Film, Upload, Globe, ChevronRight, ChevronDown, UserRound, CalendarDays, Link2, Users, Mail, Contact, MonitorPlay, Lock, LifeBuoy, Mic2, Compass, BarChart3, Wand2, ChevronsUpDown, LogOut, Library, Share2, Headphones, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor, Check, MoreHorizontal, BadgeCheck, CalendarClock, CreditCard, Trash2, Video, Radio, Building2, Send, Inbox, SlidersHorizontal, Menu, Plane, Scissors } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, Plus, Podcast, Clapperboard, Film, Upload, Globe, ChevronRight, ChevronDown, UserRound, CalendarDays, Link2, Users, Mail, Contact, MonitorPlay, Lock, LifeBuoy, Mic2, Compass, BarChart3, Wand2, ChevronsUpDown, LogOut, Library, Share2, Headphones, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor, Check, MoreHorizontal, BadgeCheck, CalendarClock, CreditCard, Trash2, Video, Radio, Building2, Send, Inbox, SlidersHorizontal, Menu, Plane, Scissors, ExternalLink } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NotificationsMenuItem } from "@/components/Notifications";
 import { Link } from "wouter";
@@ -242,10 +242,14 @@ export function HostNav({
   const rawLink = (it: Item, compact: boolean) => {
     const Icon = it.icon;
     if (it.href) {
+      // Help opens in a new tab, so the dashboard they were on stays put (Andrew, 30 Nov).
+      const newTab = it.href === "/help";
+      const L = newTab ? "a" : Link;
       return (
-        <Link
+        <L
           key={`href-${it.href}`}
           href={it.href}
+          {...(newTab ? { target: "_blank", rel: "noopener" } : {})}
           className={compact
             ? "flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#053877]/[0.06] px-3 py-1.5 text-sm font-medium text-foreground"
             : "flex items-center gap-3 rounded-full px-4 py-2 text-left text-foreground/80 transition-colors hover:bg-muted hover:text-foreground"}
@@ -255,11 +259,12 @@ export function HostNav({
           <Icon className={`h-4 w-4 shrink-0 ${compact ? "text-[#053877]" : "text-muted-foreground"}`} />
           <span className="flex min-w-0 flex-1 items-center gap-2 text-[14px] font-medium">
             {it.label}
+            {newTab && <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label="(opens in a new tab)" />}
             {it.status && (
               <span className={`rounded-full px-2 py-px text-[11px] font-bold leading-4 ${it.status.tone === "red" ? "bg-[#ED1C24] text-white" : it.status.tone === "green" ? "bg-[#16a34a] text-white" : "bg-[#F0A71F]/25 text-[#8a5a00] dark:text-[#F0A71F]"}`} data-testid="booth-status-chip">{it.status.text}</span>
             )}
           </span>
-        </Link>
+        </L>
       );
     }
     const adminThrough = isAdmin && !!it.soon;

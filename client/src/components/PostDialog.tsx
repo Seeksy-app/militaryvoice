@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,12 +16,11 @@ import { videoFrame } from "@/lib/videoFrame";
 import { isSocialLocked402, socialLocked, SOCIAL_UPGRADE_NOTE, type SocialTrial } from "@/components/SocialTrial";
 import { UpgradeDialog } from "@/components/PostStudio";
 import { postableTitle } from "@shared/episodeTitle";
-import { CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
+import { AlertCircle, CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
 
 interface YouTubeSettings { privacyStatus: "public" | "unlisted" | "private"; tags: string; madeForKids: boolean; notifySubscribers: boolean }
 const blankYt: YouTubeSettings = { privacyStatus: "public", tags: "", madeForKids: false, notifySubscribers: true };
 
-const chip = (on: boolean) => `rounded-full border px-3 py-1 text-xs font-semibold ${on ? "border-[#053877] bg-[#053877] text-white" : "border-border hover:border-[#053877]/40"}`;
 const link = "font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]";
 
 /** YouTube's own extras, folded into one line until they press Change. The title, description and thumbnail are the shared ones. */
@@ -41,11 +40,13 @@ function YouTubeExtras({ yt, onChange }: { yt: YouTubeSettings; onChange: (y: Yo
       </div>
       {open && (
         <div className="mt-3 space-y-3 border-t border-border pt-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-xs font-semibold text-muted-foreground">Visibility</span>
-            {(["public", "unlisted", "private"] as const).map((v) => (
-              <button key={v} type="button" onClick={() => onChange({ ...yt, privacyStatus: v })} className={`${chip(yt.privacyStatus === v)} capitalize`} data-testid={`yt-privacy-${v}`}>{v}</button>
-            ))}
+          <div>
+            <p className="mb-1 text-xs font-semibold text-muted-foreground" id="yt-privacy">Visibility</p>
+            <div role="radiogroup" aria-labelledby="yt-privacy" className="grid grid-cols-3 gap-1 rounded-lg bg-muted/70 p-1">
+              {(["public", "unlisted", "private"] as const).map((v) => (
+                <button key={v} type="button" role="radio" aria-checked={yt.privacyStatus === v} onClick={() => onChange({ ...yt, privacyStatus: v })} className={`rounded-md px-2 py-1.5 text-[13px] font-semibold capitalize transition-colors ${yt.privacyStatus === v ? "bg-[#053877] text-white shadow-sm dark:bg-white dark:text-[#04102b]" : "text-muted-foreground hover:text-foreground"}`} data-testid={`yt-privacy-${v}`}>{v}</button>
+              ))}
+            </div>
           </div>
           <div>
             <Label htmlFor="yt-tags" className="text-xs">Tags</Label>
@@ -158,6 +159,18 @@ function names(ps: SocialPlatform[]): string {
   return l.length <= 1 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`;
 }
 
+/**
+ * What a failed post says, in plain words. Upload-Post's "Username not associated with any profile" means the link to
+ * their accounts is gone (30 Nov), which they fix by connecting again; anything else is our server's own sentence.
+ */
+function plainPostError(msg: string): { text: string; reconnect: boolean } {
+  if (/not associated with any profile|profile (not found|does not exist)|reconnect/i.test(msg)) {
+    return { text: "Your social accounts need connecting again. Press Connect, link them, then post.", reconnect: true };
+  }
+  const m = msg.trim().replace(/^\d{3}:\s*/, "");
+  return { text: m && m.length < 200 && !/[{}<>]/.test(m) ? `Couldn't post that. ${m.replace(/\.?$/, ".")}` : "Couldn't post that. Try again in a minute.", reconnect: false };
+}
+
 type Account = { platform: SocialPlatform; username?: string; displayName?: string };
 /** One place it can go: ready to tick, or shown greyed with why and the way forward. */
 type Dest = { platform: SocialPlatform; who: string; what: string; blocked?: { why?: string; cta: string; title?: string; href: string } };
@@ -171,7 +184,7 @@ type Dest = { platform: SocialPlatform; who: string; what: string; blocked?: { w
 export function PostDialog({ target, onClose, at, schedule = false }: { target: PostTarget | null; onClose: () => void; /** A time already chosen (an open slot on the calendar): datetime-local. */ at?: string; /** Opened from "Schedule…": the date and time are what's asked first. */ schedule?: boolean }) {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const social = useQuery<{ configured: boolean; accounts: Account[]; trial?: SocialTrial }>({
+  const social = useQuery<{ configured: boolean; accounts: Account[]; trial?: SocialTrial; /** Their Upload-Post profile is gone: connect again. */ reconnect?: boolean }>({
     queryKey: ["/api/host/social"],
     queryFn: async () => (await apiRequest("GET", "/api/host/social")).json(),
     enabled: !!target,
@@ -393,8 +406,13 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   const limit = !episode ? 2200 : has("linkedin") && !liOwn ? 3000 : 5000;
   const tooLong = description.length > limit || (liOwn && liText.length > 3000);
 
+  // A failed post is said inside the window, solid and in plain words, right above the button (Andrew, 30 Nov: "I can't
+  // read that error": the toast sat under the window's dimmed backdrop).
+  const [postErr, setPostErr] = useState<{ text: string; reconnect: boolean } | null>(null);
+  useEffect(() => setPostErr(null), [key]);
   const send = useMutation({
     mutationFn: async () => {
+      setPostErr(null);
       if (!target) return null;
       const words = description.trim();
       // The cover: waited on for a few seconds at most if it's still being made (a post never waits long on it).
@@ -444,8 +462,17 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     onError: (e: Error) => {
       // The free 30 days ran out while it was open: the plans, not an error.
       if (isSocialLocked402(e)) { void qc.invalidateQueries({ queryKey: ["/api/host/social"] }); setUpgrade(true); onClose(); return; }
-      toast({ title: "Couldn't post that", description: e.message, variant: "destructive" });
+      const err = plainPostError(e.message);
+      setPostErr(err);
+      // The server says their link is gone (409 reconnect): read the accounts again, so the window shows the one way back.
+      if (err.reconnect) void qc.invalidateQueries({ queryKey: ["/api/host/social"] });
     },
+  });
+  // Connect = the same as Integrations → Social media → "Connect accounts": makes their profile again and opens the link page.
+  const connect = useMutation({
+    mutationFn: async () => (await apiRequest("POST", "/api/host/social/connect", { returnTo: window.location.pathname })).json() as Promise<{ url: string }>,
+    onSuccess: ({ url }) => { window.location.href = url; },
+    onError: () => setPostErr((e) => (e?.reconnect ? { text: "Couldn't open the connection page. Try again in a minute.", reconnect: true } : e)),
   });
   // Growth's 30 days of free posting are over: Post opens the plans instead (Andrew, 21 Nov).
   const [upgrade, setUpgrade] = useState(false);
@@ -456,6 +483,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   }
 
   const loading = social.isLoading || (episode && info.isLoading);
+  const reconnect = social.data?.reconnect === true;
   const pickedTime = new Date(when);
   // The button says what happens (Andrew, 22 Nov).
   const action =
@@ -478,6 +506,15 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
 
           {loading ? (
             <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+          ) : reconnect ? (
+            // Their link to Upload-Post is gone (Social, 30 Nov): one plain line and the way back, no stale accounts to tick.
+            <div className="mb-5 flex items-center gap-3 rounded-xl border border-border px-4 py-3.5" data-testid="post-reconnect">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-foreground">Your social accounts need connecting again</p>
+                {connect.isError && <p role="alert" className="mt-0.5 text-[13px] font-medium text-[#b42318] dark:text-[#ff8a80]">Couldn't open the connection page. Try again in a minute.</p>}
+              </div>
+              <Button onClick={() => connect.mutate()} disabled={connect.isPending} className="shrink-0 gap-1.5 rounded-full" data-testid="post-reconnect-connect">{connect.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Connect</Button>
+            </div>
           ) : !episode && dests.length === 0 ? (
             <div className="mb-4 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
               Connect Instagram, YouTube, TikTok, LinkedIn or Facebook first, and they'll show up here.
@@ -491,31 +528,36 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
                 <p className="text-[13px] font-semibold text-foreground">Where it goes</p>
                 {platforms.length > 1 && <p className="text-xs text-muted-foreground">Untick one to skip it</p>}
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-2" data-testid="post-destinations">
+              {/* Compact tiles, three to a row (Andrew, 30 Nov: "make the 'Where it goes' smaller… rows of three"), so When
+                  sits in view without scrolling. Phone: the icon and tick on top, the name and account under them. */}
+              <div className="grid grid-cols-3 gap-2" data-testid="post-destinations">
                 {dests.map((d) => {
                   const on = !d.blocked && has(d.platform);
+                  const tile = "relative flex min-w-0 flex-col gap-1.5 rounded-xl border-[1.5px] p-2 sm:flex-row sm:items-center sm:gap-2 sm:px-2.5";
                   const inner = (
                     <>
-                      <BrandMark brand={d.platform as Brand} tile className="h-5 w-5" tileClassName="h-9 w-9 rounded-[9px]" />
-                      <span className="min-w-0 flex-1">
-                        <span className={`block text-sm font-semibold ${d.blocked ? "text-muted-foreground" : "text-foreground"}`}>{platformLabel(d.platform)}</span>
-                        <span className={`block truncate text-xs font-medium ${d.blocked ? "text-muted-foreground" : "text-foreground"}`}>{d.who}</span>
-                        {(d.what || d.blocked) && <span className="block truncate text-xs text-muted-foreground">{d.blocked ? <>{d.blocked.why && `${d.blocked.why} · `}<span className="font-semibold text-[#053877] dark:text-[#8fb5e8]">{d.blocked.cta}</span></> : d.what}</span>}
+                      <BrandMark brand={d.platform as Brand} tile className="h-4 w-4" tileClassName="h-7 w-7 shrink-0 rounded-[7px]" />
+                      <span className="min-w-0 flex-1 sm:pr-6">
+                        <span className={`block truncate text-[13px] font-semibold leading-tight ${d.blocked ? "text-muted-foreground" : "text-foreground"}`}>{platformLabel(d.platform)}</span>
+                        {d.blocked
+                          ? <span className="block truncate text-xs font-semibold leading-tight text-[#053877] dark:text-[#8fb5e8]">{d.blocked.cta}</span>
+                          : <span className="block truncate text-xs leading-tight text-muted-foreground">{d.who}</span>}
                       </span>
                     </>
                   );
+                  const tip = d.blocked ? [d.blocked.why, d.blocked.title].filter(Boolean).join(": ") || undefined : [d.who, d.what].filter(Boolean).join(" · ") || undefined;
                   return d.blocked ? (
-                    <a key={d.platform} href={d.blocked.href} title={d.blocked.title} className="flex items-center gap-2.5 rounded-[14px] border-[1.5px] border-dashed border-border bg-muted/40 px-3 py-2.5 hover:border-[#053877]/40" data-testid={`dest-${d.platform}-blocked`}>
+                    <a key={d.platform} href={d.blocked.href} title={tip} className={`${tile} border-dashed border-border bg-muted/40 hover:border-[#053877]/40`} data-testid={`dest-${d.platform}-blocked`}>
                       {inner}
-                      <span className="h-[22px] w-[22px] shrink-0 rounded-[7px] border-[1.5px] border-border" aria-hidden />
+                      <span className="absolute right-2 top-2 h-5 w-5 rounded-[6px] border-[1.5px] border-border sm:top-1/2 sm:-translate-y-1/2" aria-hidden />
                     </a>
                   ) : (
-                    <label key={d.platform} className={`flex cursor-pointer items-center gap-2.5 rounded-[14px] border-[1.5px] px-3 py-2.5 transition-colors ${on ? "border-[#053877] bg-[#053877]/[0.04] dark:border-[#8fb5e8] dark:bg-white/5" : "border-border hover:border-[#053877]/40"}`} data-testid={`dest-${d.platform}`}>
+                    <label key={d.platform} title={tip} className={`${tile} cursor-pointer transition-colors ${on ? "border-[#053877] dark:border-[#8fb5e8]" : "border-border hover:border-[#053877]/40"}`} data-testid={`dest-${d.platform}`}>
                       {inner}
                       <Checkbox
                         checked={on}
                         onCheckedChange={(v) => setPicked((cur) => (v ? [...cur, d.platform] : cur.filter((x) => x !== d.platform)))}
-                        className="h-[22px] w-[22px] rounded-[7px]"
+                        className="absolute right-2 top-2 h-5 w-5 rounded-[6px] sm:top-1/2 sm:-translate-y-1/2"
                         aria-label={`Post to ${platformLabel(d.platform)}`}
                         data-testid={`checkbox-publish-${d.platform}`}
                       />
@@ -529,11 +571,41 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
                 </p>
               )}
 
+              {/* When, right under where it goes (Andrew, 30 Nov: "Pick a time" got lost at the very bottom). */}
+              {(episode ? platforms.length > 0 : true) && (
+                <div className="mt-3.5">
+                  <p className="mb-1.5 text-[13px] font-semibold">When</p>
+                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/70 p-1" role="radiogroup" aria-label="When">
+                    {([
+                      { v: "queue", l: "Next open slot", s: nextSlot ? shortWhen(nextSlot) : "" },
+                      { v: "now", l: "Now", s: "" },
+                      { v: "later", l: "Pick a time", s: later ? shortWhen(pickedTime) : "" },
+                    ] as const).map((o) => (
+                      <button
+                        key={o.v}
+                        type="button"
+                        role="radio"
+                        aria-checked={mode === o.v}
+                        onClick={() => setMode(o.v)}
+                        className={`flex min-h-[44px] flex-col items-center justify-center rounded-[9px] px-1.5 py-1.5 text-center text-[13px] font-semibold leading-tight ${mode === o.v ? "bg-[#053877] text-white shadow-sm dark:bg-white dark:text-[#04102b]" : "text-foreground/80 hover:text-foreground"}`}
+                        data-testid={`post-when-${o.v}`}
+                      >
+                        {o.l}
+                        {o.s && <span className={`mt-0.5 text-[11px] font-medium ${mode === o.v ? "text-white/80 dark:text-[#04102b]/70" : "text-muted-foreground"}`}>{o.s}</span>}
+                      </button>
+                    ))}
+                  </div>
+                  {later && <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="mt-2 h-9 w-auto" data-testid="input-post-when" />}
+                </div>
+              )}
+
               {target?.kind === "clip" && target.shapes.length > 1 && (
                 <div className="mt-3.5">
                   <p className="text-[13px] font-semibold">Which shape</p>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {target.shapes.map((s) => <button key={s} type="button" onClick={() => setShape(s)} className={chip(shape === s)}>{SHAPE_LABEL[s]}</button>)}
+                  <div className="mt-1.5 grid gap-1 rounded-xl bg-muted/70 p-1" style={{ gridTemplateColumns: `repeat(${target.shapes.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label="Which shape">
+                    {target.shapes.map((s) => (
+                      <button key={s} type="button" role="radio" aria-checked={shape === s} onClick={() => setShape(s)} className={`min-h-[36px] rounded-[9px] px-1.5 text-[13px] font-semibold ${shape === s ? "bg-[#053877] text-white shadow-sm dark:bg-white dark:text-[#04102b]" : "text-foreground/80 hover:text-foreground"}`} data-testid={`post-shape-${s}`}>{SHAPE_LABEL[s]}</button>
+                    ))}
                   </div>
                 </div>
               )}
@@ -587,45 +659,30 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
                     <ThumbnailRow thumb={thumb} shape={target.kind === "clip" ? shape : undefined} onAnother={anotherFrame} onUseFrame={backToFrame} onCover={target.kind === "recording" && hasCover !== false ? () => pickCover(titleRef.current.trim()) : undefined} onUpload={uploadOwn} />
                   )}
 
-                  {has("youtube") && <div className="mt-3.5"><YouTubeExtras key={key} yt={yt} onChange={setYt} /></div>}
-
-                  <div className="mt-3.5 pb-4">
-                    <p className="mb-1.5 text-[13px] font-semibold">When</p>
-                    <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/70 p-1" role="radiogroup" aria-label="When">
-                      {([
-                        { v: "queue", l: "Next open slot", s: nextSlot ? shortWhen(nextSlot) : "" },
-                        { v: "now", l: "Now", s: "" },
-                        { v: "later", l: "Pick a time", s: later ? shortWhen(pickedTime) : "" },
-                      ] as const).map((o) => (
-                        <button
-                          key={o.v}
-                          type="button"
-                          role="radio"
-                          aria-checked={mode === o.v}
-                          onClick={() => setMode(o.v)}
-                          className={`flex min-h-[44px] flex-col items-center justify-center rounded-[9px] px-1.5 py-1.5 text-center text-[13px] font-semibold leading-tight ${mode === o.v ? "bg-background text-[#053877] shadow-sm dark:text-white" : "text-foreground/80 hover:text-foreground"}`}
-                          data-testid={`post-when-${o.v}`}
-                        >
-                          {o.l}
-                          {o.s && <span className="mt-0.5 text-[11px] font-medium text-muted-foreground">{o.s}</span>}
-                        </button>
-                      ))}
-                    </div>
-                    {later && <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="mt-2 h-9 w-auto" data-testid="input-post-when" />}
-                  </div>
+                  {has("youtube") && <div className="mt-3.5 pb-4"><YouTubeExtras key={key} yt={yt} onChange={setYt} /></div>}
+                  {!has("youtube") && <div className="pb-4" />}
                 </>
               )}
             </div>
           )}
         </div>
 
-        <DialogFooter className="sticky bottom-0 flex-row items-center gap-2.5 border-t border-border bg-background px-5 py-3.5 sm:px-6">
-          <p className="mr-auto hidden text-xs text-muted-foreground sm:block">Nothing goes out until you press the button.</p>
-                    <Button onClick={() => send.mutate()} disabled={loading || send.isPending || picked.length === 0 || !title.trim() || tooLong} className="flex-1 gap-2 rounded-full sm:flex-none" data-testid="button-publish-confirm">
-            {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === "now" ? <Send className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}
-            {finishing ? "Finishing the thumbnail…" : action}
-          </Button>
-        </DialogFooter>
+        {!reconnect && <div className="sticky bottom-0 border-t border-border bg-background px-5 py-3.5 sm:px-6">
+          {postErr && (
+            <div role="alert" className="mb-3 flex items-start gap-2.5 rounded-lg bg-[#b42318] px-3 py-2.5 text-[13.5px] font-medium leading-snug text-white" data-testid="post-error">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <p className="min-w-0 flex-1 text-pretty">{postErr.text}</p>
+              {postErr.reconnect && <button type="button" onClick={() => connect.mutate()} disabled={connect.isPending} className="shrink-0 rounded-md bg-white px-2.5 py-1 text-[13px] font-bold text-[#b42318] hover:bg-white/90" data-testid="post-error-connect">Connect</button>}
+            </div>
+          )}
+          <div className="flex items-center gap-2.5">
+            <p className="mr-auto hidden text-xs text-muted-foreground sm:block">Nothing goes out until you press the button.</p>
+            <Button onClick={() => send.mutate()} disabled={loading || reconnect || send.isPending || picked.length === 0 || !title.trim() || tooLong} className="flex-1 gap-2 rounded-full sm:flex-none" data-testid="button-publish-confirm">
+              {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === "now" ? <Send className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}
+              {finishing ? "Finishing the thumbnail…" : action}
+            </Button>
+          </div>
+        </div>}
       </DialogContent>
     </Dialog>
   );
