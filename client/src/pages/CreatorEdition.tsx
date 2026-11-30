@@ -51,6 +51,16 @@ const GUIDE_FACES: [string, string][] = [["lori", "Lori"], ["marcus", "Marcus"],
 
 // The nine sections on every Discovery profile (CreatorProfileSections.tsx).
 // The same nine, as a creator reads them about their own profile (pages 28–29); names as Discovery's menu shows them.
+// p49 · Travel (Andrew, 30 Nov: "put the look and feel of the flights on here"). Three rows of the real example search the
+// Travel page runs each day (GET /api/travel/example, Washington, DC area → San Francisco, Dec 14–20, checked 30 Nov 2026,
+// active duty), with the tags the page shows for them. Positive tags only. "Have us call" is marked Coming: calls are off.
+const TRAVEL_ROWS: { iata: string; airline: string; price: number; legs: [string, string][]; tags: string[] }[] = [
+  { iata: "F9", airline: "Frontier", price: 460, legs: [["1:40 pm – 7:31 pm", "DCA → SFO · 1 stop, DEN · 8h 51m"], ["11:23 am – 9:59 pm", "1 stop, DEN · 7h 36m"]], tags: ["2 free bags + carry-on"] },
+  { iata: "UA", airline: "United", price: 488, legs: [["9:00 am – 9:35 pm", "IAD → SFO · 1 stop, FLL · 15h 35m"], ["4:49 pm – 12:59 am+1", "Nonstop · 5h 10m"]], tags: ["5% off online", "3 free bags"] },
+  { iata: "UA", airline: "United", price: 586, legs: [["8:00 am – 11:12 am", "BWI → SFO · Nonstop · 6h 12m"], ["9:25 pm – 5:40 am+1", "Nonstop · 5h 15m"]], tags: ["5% off online", "3 free bags"] },
+];
+const TRAVEL_LOGOS = ["DL", "UA", "AA", "AS", "HA", "B6", "WN", "F9", "G4", "MX", "XP"];
+
 // p46–47 edits (Andrew, 30 Nov, via PM). The convention stage photo is Andrew's own; caption and alt stay generic.
 const LIVE_STAGE_PHOTO = "live-convention.jpg";
 const LIVE_HEADLINE = <>Advanced meeting software.<br />More for your attendees <span className="nw">and <em>sponsors.</em></span></>;
@@ -494,6 +504,39 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .onair { display:inline-flex; align-items:center; gap:8px; font:700 11px/1 var(--sans); letter-spacing:.2em; text-transform:uppercase; color:#fff; }
 .onair i { width:9px; height:9px; border-radius:50%; background:#ED1C24; box-shadow:0 0 0 4px rgba(237,28,36,.25); }
 
+/* p49 · Travel, drawn from the live page (30 Nov) */
+.tv-r .deck { margin-top:10px; }
+.tv-nums { margin-top:12px; } .tv-nums div { display:flex; align-items:baseline; gap:8px; padding-top:6px; } .tv-nums strong { display:inline; font-size:34px; } .tv-nums span { display:inline; margin-top:0; }
+.tv-app { margin-top:12px; padding:12px 16px; border-radius:16px; background:#fff; border:1px solid var(--rule); box-shadow:0 24px 44px -28px rgba(10,12,30,.35); }
+.tv-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.tv-status, .tv-tabs { display:flex; gap:6px; }
+.tv-status span, .tv-tabs span { padding:6px 12px; border-radius:8px; border:1px solid var(--rule); font:700 12px/1 var(--sans); color:var(--navy); white-space:nowrap; }
+.tv-status .on, .tv-tabs .on { background:var(--navy); border-color:var(--navy); color:#fff; }
+.tv-form { margin-top:10px; display:grid; grid-template-columns:1.5fr 1.2fr .8fr .8fr auto; gap:8px; }
+.tv-form span { padding:6px 10px; border-radius:10px; border:1px solid var(--rule); font:700 13.5px/1.2 var(--sans); color:var(--navy); white-space:nowrap; overflow:hidden; }
+.tv-form small { display:block; margin-bottom:3px; font:500 10px/1 var(--sans); color:var(--muted); }
+.tv-form b { display:flex; align-items:center; padding:0 16px; border-radius:10px; background:var(--gold); font:800 14px/1 var(--sans); color:var(--navy); white-space:nowrap; }
+.tv-ex { margin-top:12px; padding-bottom:6px; border-bottom:1px solid var(--rule); font:600 13px/1.3 var(--sans); color:var(--navy); }
+.tv-row { display:grid; grid-template-columns:92px 1fr 150px 112px; gap:12px; align-items:center; padding:6px 0; border-bottom:1px solid var(--rule); }
+.tv-logo { width:84px; height:20px; object-fit:contain; object-position:left center; }
+.tv-legs div + div { margin-top:2px; }
+.tv-legs b { display:block; font:700 13px/1.2 var(--sans); color:var(--navy); }
+.tv-legs span { display:block; font:400 11.5px/1.25 var(--sans); color:var(--muted); }
+.tv-tags span { display:flex; align-items:center; gap:5px; font:600 11.5px/1.3 var(--sans); color:#177245; }
+.tv-tags span::before { content:"\2713"; font-weight:800; }
+.tv-price { text-align:right; }
+.tv-price b { display:block; font:800 22px/1 var(--head); color:var(--navy); }
+.tv-price span { display:block; margin-top:3px; font:500 10.5px/1.25 var(--sans); color:var(--muted); }
+.tv-strip { margin-top:8px; }
+.tv-strip h5 { font:600 10.5px/1 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--gold-ink); }
+.tv-strip div { margin-top:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.tv-strip img { height:13px; width:auto; max-width:50px; min-width:0; flex:0 1 auto; object-fit:contain; }
+.tv-call { margin-top:10px; display:flex; align-items:center; gap:12px; padding:8px 14px; border:1px solid var(--rule); border-top:3px solid var(--gold); border-radius:12px; }
+.tv-call i { flex:none; display:flex; align-items:center; justify-content:center; width:38px; height:38px; border-radius:50%; background:var(--gold); color:var(--navy); }
+.tv-call .lv-soon { font-size:9.5px; } .tv-call h5 { margin-top:4px; font:700 14px/1.3 var(--sans); color:var(--navy); text-wrap:balance; }
+.tv-call p { margin-top:3px; font:400 12px/1.4 var(--sans); color:var(--muted); }
+.tv-call > b { flex:none; padding:10px 16px; border-radius:10px; background:var(--navy); font:700 13px/1 var(--sans); color:#fff; white-space:nowrap; }
+.tv-cap { margin-top:8px; }
 /* ---- Events and Travel ---- */
 .half-ph { height:450px; overflow:hidden; flex:none; position:relative; }
 .half-ph img { width:100%; height:100%; object-fit:cover; }
@@ -636,6 +679,11 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .hd.s.lv-hd { font-size:36px; } .lv-hd br { display:none; } .lv-name { font-size:64px; } .live-l .lv-body { font-size:19px; } .lv-trio { margin-top:26px; gap:8px; } .lv-studio { font-size:24px; } .lv-studio-p { font-size:16px; }
   .lv-q q { font-size:21px; }
   .lv-st { grid-template-columns:1fr; gap:22px; }
+  .tv-bar { flex-direction:column; align-items:stretch; } .tv-status span { flex:1; text-align:center; white-space:normal; line-height:1.2; } .tv-tabs span { flex:1; text-align:center; }
+  .tv-form { grid-template-columns:1fr 1fr; } .tv-form b { grid-column:1 / -1; justify-content:center; padding:12px; }
+  .tv-row { grid-template-columns:1fr auto; gap:8px 12px; } .tv-legs, .tv-tags { grid-column:1 / -1; } .tv-tags { display:flex; flex-wrap:wrap; gap:4px 14px; } .tv-price { grid-row:1; grid-column:2; }
+  .tv-strip div { flex-wrap:wrap; justify-content:flex-start; gap:12px 18px; }
+  .tv-call { flex-wrap:wrap; } .tv-call > div { flex:1 1 200px; } .tv-call > b { width:100%; text-align:center; }
   .lv-cards { grid-template-columns:1fr; gap:12px; margin-top:22px; } .lv-cards h4 { font-size:20px; } .lv-deck { font-size:17px; }
   .live-r .qr { margin-top:28px; } .live-r .lv-cta { flex-direction:column; align-items:flex-start; gap:14px; }
   .big-steps > div { padding-left:60px; } .big-steps > div::before { font-size:50px; }
@@ -1459,27 +1507,53 @@ export default function CreatorEdition() {
             <p className="pcap"><span>Illustrative photograph.</span></p>
             <div className="folio light"><span><b>48</b> &nbsp; Travel</span><span>VOICES · The Creator Edition</span></div>
           </section>
-          <section className="pg pad">
+          <section className="pg pad tv-r">
             <div className="kicker">Travel</div>
             <h2 className="hd m">Find the best fares and hotels, with <em>SI.</em></h2>
-            <p className="deck">Tell Travel where you're going. SI search finds flights and hotels for your trip, and shows the military and veteran perks that come with them. On every account, free.</p>
-            <div className="nums">
-              <div><strong>14</strong><span>airlines</span></div>
+            <p className="deck">Tell Travel where you're going. It finds flights and hotels for your trip and puts your military perk on every result. On every account, free.</p>
+            <div className="nums tv-nums">
+              <div><strong>15</strong><span>airlines</span></div>
               <div><strong>21</strong><span>hotel brands</span></div>
               <div><strong>10</strong><span>lodging programs</span></div>
             </div>
-            <div className="tsearch">
-              <div className="tabs"><span className="on">Flights</span><span>Hotels</span></div>
-              <div className="fields"><span><small>From</small>Your airport</span><span><small>To</small>Where you're going</span><span><small>When</small>Your dates</span></div>
-              <div className="go">Find flights</div>
+            <div className="tv-app">
+              <div className="tv-bar">
+                <div className="tv-status"><span>Veteran or retiree</span><span className="on">Active duty, Guard or Reserve</span></div>
+                <div className="tv-tabs"><span className="on">Flights</span><span>Hotels</span></div>
+              </div>
+              <div className="tv-form">
+                <span><small>From</small>Washington, DC area</span>
+                <span><small>To</small>San Francisco</span>
+                <span><small>Depart</small>Dec 14</span>
+                <span><small>Return</small>Dec 20</span>
+                <b>Find Flights</b>
+              </div>
+              <p className="tv-ex">Example: Washington, DC area → San <span className="nw">Francisco · Dec 14–20</span></p>
+              {TRAVEL_ROWS.map((r) => (
+                <div className="tv-row" key={r.price}>
+                  <img className="tv-logo" src={`/logos/airlines/${r.iata}.svg`} alt={r.airline} />
+                  <div className="tv-legs">
+                    {r.legs.map(([t, d]) => <div key={t}><b>{t}</b><span>{d}</span></div>)}
+                  </div>
+                  <div className="tv-tags">{r.tags.map((t) => <span key={t}>{t}</span>)}</div>
+                  <div className="tv-price"><b>${r.price}</b><span>round trip, bags included</span></div>
+                </div>
+              ))}
+              <div className="tv-strip">
+                <h5>Verified military benefits, airline by airline</h5>
+                <div>{TRAVEL_LOGOS.map((c) => <img key={c} src={`/logos/airlines/${c}.svg`} alt={c} />)}</div>
+              </div>
+              <div className="tv-call">
+                <i aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z" /></svg></i>
+                <div>
+                  <span className="lv-soon">Coming</span>
+                  <h5>Pick up to 3 flights and we'll call for their military fare.</h5>
+                  <p>When an airline's military fare is phone-only, our automated caller asks for it and reports back. It never books, pays or gives your details.</p>
+                </div>
+                <b>Have us call</b>
+              </div>
             </div>
-            <p className="cap" style={{ marginTop: 10 }}>An illustration of the search on your Travel page.</p>
-            <div className="feat" style={{ marginTop: 14 }}>
-              <div><h4>Flights</h4><p>Military fares where an airline has them, and bag allowances for personal trips and for travel on orders.</p></div>
-              <div><h4>Hotels</h4><p>Search hotels and see the military rate or discount each brand offers.</p></div>
-              <div><h4>Who qualifies, and how to book</h4><p>Each perk says who it's for, how you prove it and where to book.</p></div>
-            </div>
-            <p className="cap" style={{ marginTop: 12 }}>Check each perk's terms with the airline or hotel.</p>
+            <p className="cap tv-cap">Real results from the example search, Nov 30, 2026. Check each perk's terms with the airline or <span className="nw">hotel.</span></p>
             <Folio n={49} name="Travel" side="r" />
           </section>
         </Frame>
