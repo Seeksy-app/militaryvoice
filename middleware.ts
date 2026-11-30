@@ -10,7 +10,7 @@
 //    that page's title, description and image in the share tags.
 import { rewrite, next } from "@vercel/functions";
 
-export const config = { matcher: ["/", "/podcast-one-pitch", "/black-friday", "/about-us", "/military-travel-benefits"] };
+export const config = { matcher: ["/", "/podcast-one-pitch", "/black-friday", "/about-us", "/military-travel-benefits", "/creator-edition"] };
 
 const ORIGIN = "https://www.militaryvoices.ai";
 const SHARE: Record<string, { title: string; description: string; image: string; alt: string }> = {
@@ -41,7 +41,16 @@ const SHARE: Record<string, { title: string; description: string; image: string;
     image: `${ORIGIN}/og-about-us.jpg?v=1`,
     alt: "Riccoh Player, Founding & Operating Partner of MilitaryVoices.ai. Col, USMC (ret), founder of OHIOWA Management Group LLC.",
   },
+  // The magazine (Andrew, 30 Nov: "change the social share image on … the flip book"). Every ?view and #page shares this
+  // one card: the query isn't part of the path and the hash never reaches the server. Still unlisted: noindex below.
+  "/creator-edition": {
+    title: "VOICES · The Creator Edition · MilitaryVoices.ai",
+    description: "A 50-page magazine for military and veteran creators: a studio, a producer, a home for your podcast and one link that ties it all together.",
+    image: `${ORIGIN}/og-creator-edition.jpg?v=1`,
+    alt: "The cover of VOICES, The Creator Edition, beside the words Creator Edition and MilitaryVoices.ai",
+  },
 };
+const NOINDEX = new Set(["/creator-edition"]);
 
 const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
@@ -75,6 +84,10 @@ export default async function middleware(request: Request): Promise<Response> {
   const res = await fetch(new URL("/index.html", request.url));
   if (!res.ok) return next();
   return new Response(withShare(await res.text(), url.pathname, share), {
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=0, must-revalidate" },
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "public, max-age=0, must-revalidate",
+      ...(NOINDEX.has(url.pathname) ? { "x-robots-tag": "noindex, nofollow" } : {}),
+    },
   });
 }
