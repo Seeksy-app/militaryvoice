@@ -140,6 +140,21 @@ const DEFS: Def[] = [
     },
   },
   {
+    key: "captions", db: true, name: "Live captions (VPS)", group: "The platform", powers: "Captions on the watch page, in the stream and saved with recordings",
+    // The captions worker asks for rooms every 15 seconds, on air or not. Off until it has checked in once (it ships
+    // with the 30 Nov build), then down after three quiet minutes. Today's minutes against the cap ride along.
+    run: async () => {
+      const t = await lastBeat("captions");
+      if (!t) return { state: "off", detail: "Hasn't checked in yet" };
+      const u = JSON.parse((await storage.getSetting(`captions-usage:${new Date().toISOString().slice(0, 10)}`).catch(() => "")) || "{}") as { sec?: number };
+      const capN = Number(await storage.getSetting("captions:cap-day-min").catch(() => null));
+      const cap = Number.isFinite(capN) && capN > 0 ? capN : 600;
+      const used = `${Math.round((u.sec ?? 0) / 60)} of ${cap} min today`;
+      if (Date.now() - t < 3 * 60_000) return { state: "ok", detail: `Checking rooms (${ago(Date.now() - t)}) · ${used}` };
+      return { state: "down", detail: `Last checked rooms ${ago(Date.now() - t)} · ${used}` };
+    },
+  },
+  {
     key: "queue", db: true, name: "Worker queue (VPS)", group: "The platform", powers: "How much work is waiting for the clip worker, and whether any of it is stuck",
     // Every queue the worker takes from, counted where it lives. Red when work piles up or a job
     // has been "running" for over half an hour (the worker died holding it and hasn't handed it on).

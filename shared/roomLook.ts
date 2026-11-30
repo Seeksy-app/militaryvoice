@@ -157,6 +157,9 @@ export interface RoomLive {
    * every scene until it's stopped. `on` false keeps the words for next time.
    */
   ticker?: { text: string; on: boolean } | null;
+  /** Live captions (30 Nov): the studio's two settings, kept here so the watch page and the composite read them. */
+  captionsWatch?: boolean;
+  captionsBurn?: boolean;
 }
 
 /** Intro or outro: the slot first, then the v3 video shelf. */

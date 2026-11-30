@@ -44,22 +44,36 @@ RUNNING=$(docker ps -q -f "name=^${NAME}$")
 # its rooms, and the new one is back in them within 15 seconds.
 LISTENER=mv-listener
 LISTENER_ENV=/etc/mv-listener.env
-start_listener() {
-  local image=$1
+# The live captions worker (agent/liveCaptions.ts, 30 Nov 2026): the same image and the same three variables, its own
+# small container. In a room only while it records or is live with captions on; leaves on SIGTERM, back within 15s.
+CAPTIONS=mv-captions
+# A small container from the worker's image: run_small <name> <script> <image>
+run_small() {
+  local name=$1 script=$2 image=$3
   docker image inspect "$image" >/dev/null 2>&1 || return 0
-  (umask 077; grep -E '^(API_BASE|AGENT_TOKEN|DEEPGRAM_API_KEY)=' "$ENV_FILE" > "$LISTENER_ENV")
-  docker rm -f "$LISTENER" >/dev/null 2>&1 || true
-  docker run -d --name "$LISTENER" --restart unless-stopped \
+  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker run -d --name "$name" --restart unless-stopped \
     --env-file "$LISTENER_ENV" -e WORKER_NAME=vps \
     --cpus 1 --memory 1g --memory-swap 1g \
     --log-opt max-size=20m --log-opt max-file=3 \
     --stop-timeout 20 \
-    "$image" node --import tsx agent/starters.ts >/dev/null
-  echo "running $LISTENER:${image##*:}"
+    "$image" node --import tsx "$script" >/dev/null
+  echo "running $name:${image##*:}"
+}
+start_listener() {
+  local image=$1
+  docker image inspect "$image" >/dev/null 2>&1 || return 0
+  (umask 077; grep -E '^(API_BASE|AGENT_TOKEN|DEEPGRAM_API_KEY)=' "$ENV_FILE" > "$LISTENER_ENV")
+  run_small "$LISTENER" agent/starters.ts "$image"
+  run_small "$CAPTIONS" agent/liveCaptions.ts "$image"
 }
 ensure_listener() {
-  [ -n "$(docker ps -q -f "name=^${LISTENER}$")" ] && return 0
-  start_listener "$(docker inspect -f '{{.Config.Image}}' "$NAME" 2>/dev/null || true)"
+  local image
+  image=$(docker inspect -f '{{.Config.Image}}' "$NAME" 2>/dev/null || true)
+  [ -n "$image" ] || return 0
+  [ -f "$LISTENER_ENV" ] || (umask 077; grep -E '^(API_BASE|AGENT_TOKEN|DEEPGRAM_API_KEY)=' "$ENV_FILE" > "$LISTENER_ENV")
+  [ -n "$(docker ps -q -f "name=^${LISTENER}$")" ] || run_small "$LISTENER" agent/starters.ts "$image"
+  [ -n "$(docker ps -q -f "name=^${CAPTIONS}$")" ] || run_small "$CAPTIONS" agent/liveCaptions.ts "$image"
 }
 
 if [ "$FORCE" = 0 ] && [ -n "$RUNNING" ] && [ -n "$CUR" ]; then

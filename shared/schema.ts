@@ -2462,6 +2462,22 @@ export const roomMarks = pgTable("room_marks", {
   atSec: integer("at_sec").notNull(),
   createdAt: text("created_at").notNull(),
 }, (t) => [index("room_marks_recording_idx").on(t.recordingId)]);
+/**
+ * Live captions (Andrew, 30 Nov 2026: "Yes, build it"): each finished line heard while a My Studio recording ran,
+ * timed from the recording's start. The .srt and .vtt beside the recording are made from these.
+ */
+export const captionLines = pgTable("caption_lines", {
+  id: serial("id").primaryKey(),
+  studioId: integer("studio_id").notNull(),
+  recordingId: integer("recording_id").notNull(),
+  startMs: integer("start_ms").notNull(),
+  endMs: integer("end_ms").notNull(),
+  speaker: text("speaker").notNull().default(""),
+  role: text("role").notNull().default(""),
+  text: text("text").notNull(),
+  createdAt: text("created_at").notNull(),
+}, (t) => [index("caption_lines_recording_idx").on(t.recordingId, t.startMs)]);
+export type CaptionLineRow = typeof captionLines.$inferSelect;
 
 // Saved segment — a named filter that can be used as a broadcast target
 export const segments = pgTable("segments", {

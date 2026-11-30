@@ -223,6 +223,7 @@ import { registerAutomations } from "./automations.js";
 import { registerTrash, toTrash } from "./trash.js";
 import { registerMyStudio } from "./myStudio.js";
 import { registerStarters } from "./starters.js";
+import { captionedRecordingIds, registerLiveCaptions } from "./liveCaptions.js";
 import { registerCreatorTravel } from "./creatorTravel.js";
 import { registerCreatorHotels } from "./creatorHotels.js";
 import { isCompPlan, nextCreditsAt, registerPostifyCredits } from "./postifyCredits.js";
@@ -3595,7 +3596,10 @@ export function registerRoutes(app: Express): void {
     noStore(res);
     const email = getSessionEmail(req) ?? "";
     // One taken out of their Library (an event session the event keeps) isn't shown to them.
-    res.json((await storage.listRecordingsByEmail(email)).filter((r) => !r.libraryHidden));
+    const list = (await storage.listRecordingsByEmail(email)).filter((r) => !r.libraryHidden);
+    // Live captions saved with it (Library ⋯ → Captions).
+    const captioned = await captionedRecordingIds(list.map((r) => r.id));
+    res.json(list.map((r) => ({ ...r, hasCaptions: captioned.has(r.id) })));
   });
 
   /** Library folders: the podcaster's own, for sorting episodes. */
@@ -7490,6 +7494,8 @@ export function registerRoutes(app: Express): void {
   registerMyStudio(app, requireHostSession, { youtubeToken });
   // Conversation starters: the hidden listener on the Alex VPS (agent/starters.ts) asks these with the agent token.
   registerStarters(app, requireAgent, requireAdmin);
+  // Live captions (30 Nov): the captions worker on the Alex VPS (agent/liveCaptions.ts), the host's two settings, the .srt/.vtt.
+  registerLiveCaptions(app, { requireHostSession, requireAgent, requireAdmin });
   registerCreatorTravel(app, requireHostSession, requireAdmin);
   registerCreatorHotels(app, requireHostSession);
   registerPostifyCredits(app, requireHostSession, requireAdmin);
