@@ -124,7 +124,7 @@ const TIERS = [
   {
     name: "Growth", price: 0, cost: COST.base + COST.uploadPost,
     costNote: "free for good; the first Pōstify episode (~$1.10) once",
-    bullets: ["SmartLink, podcast hosting, Ask my show", "Discovery: 10 contact emails a month", "Events with an SI co-host", "First episode of clips free"],
+    bullets: ["SmartLink, podcast hosting, Ask my show", "Discovery: 10 contact emails a month", "MilitaryVoices event invitations", "First episode of clips free"],
   },
   {
     name: PLANS.creator.name, price: PLANS.creator.cents / 100, pick: false,

@@ -29,20 +29,20 @@ type Feature = { t: string; tip: string };
 const STUDIO_HOURS = { growth: 2, creator: 4, pro: 10 } as const;
 
 const GROWTH: Feature[] = [
-  { t: `Live Studio, ${STUDIO_HOURS.growth} hours a month`, tip: "Go live, record and stream from your browser, with scenes, your logo, banners and guests. Everything it does is listed below." },
+  { t: `${STUDIO_HOURS.growth} hours of Studio production a month`, tip: "Record, stream or go live from your browser, with your logo, scenes and guests." },
   { t: "SmartLink for every bio", tip: "Your page at militaryvoices.ai/you: your show, your links, your latest episodes and a way for listeners to reach you." },
-  { t: "Podcast hosting + directory", tip: "We host your show and its feed, and it's listed in the MilitaryVoices directory." },
-  { t: "Publish to 10+ podcast apps", tip: "One feed, listed once in each: Apple Podcasts, Spotify, Amazon Music and Audible, iHeartRadio, YouTube Music, Pocket Casts, TuneIn, Deezer, Player FM, Castbox and Podcast Index, which feeds dozens more. We copy your feed and walk you through each one." },
-  { t: "SmartChat for your listeners", tip: "Listeners ask your show a question and get an answer from your own episodes, any time of day." },
-  // Free since 20 Nov 2026 (Andrew): guestInvites.ts has no plan gate. Same name as the app's Podcast tab.
-  { t: "Invite a guest", tip: "Send your guest an invitation from your Podcast page. They answer a few questions and add the photo they want shown, and you get it all before the interview." },
+  { t: "Free podcast hosting", tip: "We host your show and its feed, and list it in the MilitaryVoices directory." },
+  { t: "Publish to Apple, Spotify and every podcast app", tip: "One feed reaches Apple Podcasts, Spotify, Amazon Music, YouTube Music and the rest. We walk you through each one." },
+  { t: "Ask my show, on your SmartLink", tip: "Listeners type a question on your SmartLink and get an answer from your own episodes." },
+  // Free since 20 Nov 2026 (Andrew): guestInvites.ts has no plan gate. Wording Andrew-approved 30 Nov.
+  { t: "Invite podcast guests", tip: "Send your guest one link with the time, a few questions and a spot for their photo." },
   { t: "Zoom recordings, straight in", tip: "Connect Zoom once. Every cloud recording comes in on its own, ready for clips and a clean episode." },
-  { t: "Events with an SI co-host", tip: "Take a slot in MilitaryVoices live events. Alex, our SI co-host, introduces you and keeps the hand-offs moving." },
+  { t: "Invitations to MilitaryVoices events", tip: "Get invited to all of our live events and take part." },
 ];
 
 const PLAN_FEATURES: Record<string, Feature[]> = {
   creator: [
-    { t: `Live Studio, ${STUDIO_HOURS.creator} hours a month`, tip: "More time in the Studio each month. Everything it does is listed below." },
+    { t: `${STUDIO_HOURS.creator} hours of Studio production a month`, tip: "More time in the Studio each month. Everything it does is listed below." },
     // Social posting is a Scale/Pro feature (Growth's 30-day trial stays off the page: Andrew, 27 Nov "Leave it off" / "we definitely want to show the social media posting aspects").
     { t: "Post to all your socials", tip: "Send your clips to YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Post now, at the next open slot or a time you pick, and see it all on your Social calendar." },
     { t: "30 Pōstify credits a month", tip: "About 3 episodes a month with animated captions, or 6 with Classic." },
@@ -53,7 +53,7 @@ const PLAN_FEATURES: Record<string, Feature[]> = {
     { t: "Extra credits 60¢ each, up to a limit you set", tip: "Run out, and Pōstify keeps going. Extras go on your next bill, never past the limit you set." },
   ],
   pro: [
-    { t: `Live Studio, ${STUDIO_HOURS.pro} hours a month`, tip: "The most time in the Studio each month. Everything it does is listed below." },
+    { t: `${STUDIO_HOURS.pro} hours of Studio production a month`, tip: "The most time in the Studio each month. Everything it does is listed below." },
     { t: "90 Pōstify credits a month", tip: "About 7 episodes a month with animated captions, or 12 with Classic." },
     { t: "6 clips an episode instead of 4", tip: "Two more moments from every episode, in every shape." },
     { t: "Room for a weekly show", tip: "A weekly 60-minute show uses 48 credits a month on Pro, so you have room for more." },
