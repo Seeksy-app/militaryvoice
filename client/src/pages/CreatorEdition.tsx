@@ -376,6 +376,12 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .guides figcaption { margin-top:8px; font:700 17px/1 var(--head); }
 
 /* ---- Pōstify ---- */
+/* Pōstify pp 18–19 and the post on p21, from real screens (30 Nov) */
+.ex-ed { margin-top:28px; }
+.ex-h { font:800 38px/1.05 var(--head); letter-spacing:-.02em; color:var(--navy); }
+.ex-h + .shot { margin-top:18px; }
+.ex-h.two { margin-top:30px; }
+.ex-card { margin-top:30px; }
 .shapes { margin-top:34px; display:flex; align-items:flex-end; gap:18px; }
 .shapes figure { position:relative; overflow:hidden; border-radius:14px; box-shadow:0 22px 40px -20px rgba(10,12,30,.5); flex:none; background:#222; }
 .shapes img { width:100%; height:100%; object-fit:cover; }
@@ -666,6 +672,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
   .alex-l { padding:34px 20px 0; min-height:640px; } .alex-l .por { width:100%; max-width:420px; } .alex-l .side { position:static; width:auto; margin-top:24px; padding-bottom:320px; }
   .guides { gap:12px; }
   .shapes { gap:8px; } .shapes .v { width:118px; height:210px; } .shapes .q { width:110px; height:110px; } .shapes .w { width:104px; height:58px; } .shapes .cc { font-size:12.5px; bottom:8px; } .shapes .w .cc { display:none; }
+  .ex-h { font-size:30px; }
   .bleed-r { margin-right:0; } .bw-l .bw-shot { margin:24px 0 0; border-radius:12px; } .bw-top { height:300px; } .bw-band { padding:0 20px 34px; } .bw-h { font-size:28px; } .kyw b { font-size:26px; } .kyw div { padding:12px; } .nine2 { margin-top:24px; } .nine2 ol { grid-template-columns:1fr; }
   .stat .n { font-size:88px; }
   .faces { grid-template-columns:repeat(5, 1fr); gap:6px; }
@@ -1073,31 +1080,24 @@ export default function CreatorEdition() {
           </section>
         </Frame>
 
-        {/* 18–19 · Pōstify */}
+        {/* 18–19 · Pōstify (Andrew via PM and LIVE, 30 Nov: "Let's just make it up. Just build it."). Example screens built as UI, not
+            captured: a made-up show (The Long Ruck), made-up people (generated photographs, no real faces) and sample numbers,
+            each screen marked Sample. Built from scratchpad mock.mjs; the caption-style row follows his reference. */}
         <Frame w={1632} label="Pages 18 and 19: Pōstify">
           <section className="pg pad" id="p18">
             <div className="kicker">Pōstify</div>
-            <h2 className="hd xl">One episode. Every <em>shape.</em></h2>
-            <p className="deck">Pōstify finds the moments that stand up on their own and cuts them into captioned clips, ready for every platform.</p>
-            <div className="shapes">
-              <figure className="v"><img src={IMG("postify.jpg")} alt="" /><span className="ratio">9:16</span><span className="cc">and that's the part <span>nobody</span> asks about.</span></figure>
-              <figure className="q"><img src={IMG("postify.jpg")} alt="" /><span className="ratio">1:1</span><span className="cc">I went back for <span>my brothers.</span></span></figure>
-              <figure className="w"><img src={IMG("postify.jpg")} alt="" /><span className="ratio">16:9</span><span className="cc">You come home and <span>everyone</span> wants the stories.</span></figure>
-            </div>
-            <p className="cap" style={{ marginTop: 14 }}>One sample episode, cut three ways. Illustrative photograph.</p>
+            <h2 className="hd l">One episode. Every <em>shape.</em></h2>
+            <p className="deck">Here it is on a made-up show: a 38-minute video interview with an Army veteran. Pōstify cleans it, picks the moments and cuts the clips on its <span className="nw">own.</span></p>
+            <Browser url="militaryvoices.ai/postify" src={IMG("ex-editor.jpg")} className="ex-ed" />
+            <p className="cap" style={{ marginTop: 14 }}>The episode in Pōstify, with the ums, false starts and dead air marked and taken out. Your original stays as it was. A sample screen: the show, the people and the numbers are made <span className="nw">up.</span></p>
             <Folio n={18} name="Pōstify" side="l" />
           </section>
-          {/* Andrew, 29 Nov: no pricing here, and a light page so it reads. */}
           <section className="pg pad white">
-            <Browser url="militaryvoices.ai/postify" src={IMG("ui-postify.jpg")} className="bleed-r" />
-            <p className="cap" style={{ marginTop: 14 }}>Pōstify pictured with a sample episode.</p>
-            <p className="bigline">Record once. Pōstify does the cutting, the captions and <span className="nw">the <em>clean-up.</em></span></p>
-            <div className="ruled c2" style={{ marginTop: "auto" }}>
-              <div><h4>Captioned clips</h4><p>The strongest moments, with word-by-word captions, in vertical, square and wide.</p></div>
-              <div><h4>A clean episode</h4><p>The ums, false starts and dead air taken out, as MP3 and MP4. Your original is never changed.</p></div>
-              <div><h4>Music and titles</h4><p>Add a track from our library to every clip, and change any title.</p></div>
-              <div><h4>Straight to your socials</h4><p>Send the clips to the Social desk to post now or schedule for later.</p></div>
-            </div>
+            <h3 className="ex-h">Six clips, cut on their <span className="nw">own.</span></h3>
+            <img className="shot" src={IMG("ex-film.jpg")} alt="Six clips from the sample episode, each with its title, the show's name and word-by-word captions" />
+            <h3 className="ex-h two">Then pick how the captions <span className="nw">look.</span></h3>
+            <img className="shot" src={IMG("ex-styles.jpg")} alt="Five caption styles on one clip, Headline picked, above the controls for colour, font, size, words per line, position, outline and animation" />
+            <p className="cap" style={{ marginTop: 14 }}>Every clip comes in 9:16, 1:1 and 16:9, with its title, the show's name and word-by-word captions in your colours. Sample <span className="nw">screens.</span></p>
             <Folio n={19} name="Pōstify" side="r" />
           </section>
         </Frame>
@@ -1114,8 +1114,9 @@ export default function CreatorEdition() {
             <div className="kicker">Social desk</div>
             <h2 className="hd xl">Post it <em>once.</em></h2>
             <p className="deck">Connect your accounts once, then post or schedule every clip from one desk, across Instagram, TikTok, YouTube, X, LinkedIn, Facebook and Threads.</p>
-            <img className="shot" src={IMG("ui-social.jpg")} alt="" style={{ marginTop: 34 }} />
-            <p className="cap" style={{ marginTop: 12 }}>A sample week and figures, for illustration.</p>
+            {/* Andrew via PM and LIVE, 30 Nov: the clip's results card, made up like pp 18–19 (sample numbers, marked Sample). */}
+            <img className="shot ex-card" src={IMG("ex-card.jpg")} alt="One clip's results: the vertical clip with its captions beside views, likes, comments and engagement, the YouTube, Instagram and X tabs, its title, description and the full episode" />
+            <p className="cap" style={{ marginTop: 12 }}>One clip after it went out: views, likes and comments on each network, beside the full episode it came from. Sample numbers from a made-up <span className="nw">show.</span></p>
             <div className="ruled c3" style={{ marginTop: "auto" }}>
               <div><h4>Plan the week</h4><p>Schedule clips on the calendar, and they go out on their own.</p></div>
               <div><h4>See what worked</h4><p>Analytics shows how every post did, network by network.</p></div>
