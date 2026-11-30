@@ -23,6 +23,8 @@ type Card = {
   scenes: number; first?: Partial<Scene> | null; bg?: Background | null;
   /** When it's next on (Engineering's schedule, server/studioSetups.ts): the creator's own zone and live or recording. */
   scheduledAt?: string | null; tz?: string | null; kind?: ScheduleKind | null;
+  /** Its latest recording (Engineering): the card shows a frame from it once the file is ready. */
+  recordingId?: number | null;
 };
 type Current = { name: string; usedAt: string; scenes: number; first: Partial<Scene> | null; bg?: Background | null };
 /** `upcoming` is soonest first, past times dropped; `backups` are the "Before <date>" copies for Restore. */
@@ -84,7 +86,33 @@ const frame = { borderRadius: "1.6cqw", boxShadow: "0 0.6cqw 2cqw rgba(0,0,0,0.3
  * its background, the host's photo in their box and guests as silhouettes with name tags, and slides where the
  * media goes. Sized in container units, so it reads the same at 96px or 360px.
  */
-function Thumb({ first, bg, radius, own }: { first: Partial<Scene> | null; bg?: Background | null; radius: number; own: Own }) {
+/**
+ * A studio that has been recorded wears a frame from its latest recording (Andrew, 30 Nov: "the thumbnails after a
+ * recording is done need to show up in the studio library … easier for people to find which studio they want to open").
+ * The same frame the Library card shows: the Ready file read at 8 s, no render and nothing stored. Until it loads, or
+ * when there is none, the layout preview underneath shows.
+ */
+function RecordingFrame({ id, radius }: { id: number; radius: number }) {
+  const [shown, setShown] = useState(false);
+  const [gone, setGone] = useState(false);
+  if (gone) return null;
+  return (
+    <video
+      src={`/api/host/recordings/${id}/video#t=8`}
+      preload="metadata"
+      muted
+      playsInline
+      aria-hidden
+      onLoadedData={() => setShown(true)}
+      onError={() => setGone(true)}
+      className={`absolute inset-0 h-full w-full bg-black object-cover transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`}
+      style={{ borderRadius: radius }}
+      data-testid="studio-recording-frame"
+    />
+  );
+}
+
+function Thumb({ first, bg, radius, own, recordingId }: { first: Partial<Scene> | null; bg?: Background | null; radius: number; own: Own; recordingId?: number | null }) {
   const s = { id: "x", n: 1, name: "", layout: "side", stage: [], ...(first ?? {}) } as Scene;
   const custom = s.boxes?.filter((b) => b.kind !== "grid");
   const boxes: MiniBox[] = custom?.length
@@ -113,6 +141,7 @@ function Thumb({ first, bg, radius, own }: { first: Partial<Scene> | null; bg?: 
           </span>
         );
       })}
+      {recordingId ? <RecordingFrame id={recordingId} radius={radius} /> : null}
     </span>
   );
 }
@@ -315,7 +344,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
 
       {/* 1. Up next, or Continue */}
       <div {...rowProps(top)} className={`${box} flex cursor-pointer flex-col gap-0 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/40 sm:flex-row sm:items-center sm:gap-5 sm:p-3 ${off(top) ? "cursor-not-allowed opacity-60" : "hover:border-[#c8d0dc] dark:hover:border-white/20"}`} data-testid="studio-up-next">
-        <span className="block w-full shrink-0 sm:w-[360px]"><Thumb first={top.first ?? null} bg={top.bg} radius={12} own={own} /></span>
+        <span className="block w-full shrink-0 sm:w-[360px]"><Thumb first={top.first ?? null} bg={top.bg} radius={12} own={own} recordingId={top.recordingId} /></span>
         <span className="flex min-w-0 flex-1 flex-col items-start gap-3 px-1 pb-1 pt-3 sm:gap-4 sm:p-0 sm:pr-3">
           <span className="w-full min-w-0">
             <span className="flex items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{onAir ? "In your studio" : scheduled ? "Up next" : "Continue"}{status}</span>
@@ -356,7 +385,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
           <div className={box}>
             {rest.map((c) => (
               <div key={c.id} {...rowProps(c)} className={`flex cursor-pointer items-center gap-3 border-t border-border px-3 py-3 first:border-t-0 sm:gap-4 sm:px-4 ${off(c) ? "cursor-not-allowed opacity-60" : "hover:bg-muted/50"}`} data-testid="saved-studio">
-                <span className="w-[112px] shrink-0 sm:w-[152px]"><Thumb first={c.first ?? null} bg={c.bg} radius={8} own={own} /></span>
+                <span className="w-[112px] shrink-0 sm:w-[152px]"><Thumb first={c.first ?? null} bg={c.bg} radius={8} own={own} recordingId={c.recordingId} /></span>
                 <span className="min-w-0 flex-1">
                   <Name c={c} cls="text-[15px]" />
                   <span className="mt-0.5 block truncate text-[13px] text-muted-foreground"><span className="sm:hidden">{meta(c, true)}</span><span className="hidden sm:inline">{meta(c, false)}</span></span>
