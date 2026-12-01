@@ -196,3 +196,68 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
     res.status(201).json({ id: created.id, show: created.podcastName, host: created.hostName, photo: created.photoUrl, day: ev.name, startAtUtc: new Date(slotStartMs(ev, slotIndex)).toISOString(), endAtUtc: new Date(slotStartMs(ev, slotIndex + span)).toISOString(), calendar: d.calendarFor(created, ev, origin) });
   });
 }
+
+/**
+ * Radio's week in one admin call (1 Dec, Andrew's yes): the one studio (setting dx:studio, plus its name) and
+ * the days, each made once by slug (digital-experience-<date>) from the last full Radio day, then added to
+ * dx:events. Old ids stay for history. Calling it again changes nothing that's already there; dryRun: true
+ * says what it would do and writes nothing. Order matters: dx:studio first, so no new day makes a studio.
+ */
+export function registerRadioSetup(app: Express, requireAdmin: RequestHandler): void {
+  app.post("/api/admin/radio/setup", requireAdmin, async (req, res) => {
+    const b = req.body ?? {};
+    const dryRun = b.dryRun === true;
+    const studioId = Number(b.studioId) || 0;
+    const studioName = typeof b.studioName === "string" ? b.studioName.trim().slice(0, 80) : "";
+    const dates: string[] = Array.isArray(b.dates) ? Array.from(new Set<string>(b.dates.filter((d: unknown) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)))) : [];
+    if (!studioId && !dates.length) return res.status(400).json({ message: "Nothing to do: send studioId, dates, or both." });
+    if (dates.length > 10) return res.status(400).json({ message: "Ten days at most in one go." });
+    const studio = studioId ? await storage.getStudioById(studioId) : undefined;
+    if (studioId && !studio) return res.status(404).json({ message: `There's no studio ${studioId}.` });
+
+    const ids = await dxEventIds();
+    const all = await storage.listEvents();
+    const template = ids.map((id) => all.find((e) => e.id === id)).filter((e): e is EventRow => !!e && e.durationHours >= 10).pop();
+    if (dates.length && !template) return res.status(409).json({ message: "No full Radio day to copy from." });
+    const bySlug = new Map(all.map((e) => [e.slug, e]));
+    const days = dates.map((d) => {
+      const noon = new Date(`${d}T12:00:00Z`);
+      // 7 am Eastern: 12:00Z in winter, 11:00Z in summer.
+      const etHour = Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }).format(noon));
+      const startAtUtc = new Date(noon.getTime() - (etHour - 7) * 3600_000).toISOString();
+      const label = noon.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
+      const wd = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][noon.getUTCDay()];
+      const slug = `digital-experience-${d}`;
+      return { date: d, slug, name: `MilitaryVoices Radio · ${label}`, startAtUtc, wd, existing: bySlug.get(slug)?.id ?? null };
+    });
+    const studioBefore = studio && { id: studio.id, name: studio.name, eventId: studio.eventId };
+    const setting = (await storage.getSetting("dx:studio")) ?? "";
+    if (dryRun) return res.json({ dryRun: true, dxStudio: setting, studio: studioBefore, studioName, days, dxEvents: ids, template: template?.id ?? null });
+
+    if (studio) {
+      await storage.setSetting("dx:studio", String(studio.id));
+      if (studioName && studioName !== studio.name) await storage.updateStudio(studio.id, { name: studioName });
+    }
+    const made: number[] = [];
+    for (const day of days) {
+      if (day.existing) continue;
+      const { id: _id, createdAt: _c, adminPassword: _p, ...base } = template as EventRow;
+      const ev = await storage.createEvent({
+        ...base,
+        slug: day.slug,
+        name: day.name,
+        startAtUtc: day.startAtUtc,
+        imageUrl: base.imageUrl.replace(/\/dx\/\w+\.jpg/, `/dx/${day.wd}.jpg`),
+        isFeatured: false,
+        visible: false,
+        closed: false,
+      } as any);
+      day.existing = ev.id;
+      made.push(ev.id);
+    }
+    const next = [...ids, ...days.map((d) => d.existing as number).filter((id) => !ids.includes(id))];
+    if (next.length !== ids.length) await storage.setSetting("dx:events", JSON.stringify(next));
+    const after = studio && (await storage.getStudioById(studio.id));
+    res.json({ dxStudio: (await storage.getSetting("dx:studio")) ?? "", studio: after && { id: after.id, name: after.name, eventId: after.eventId }, made, days, dxEvents: next });
+  });
+}

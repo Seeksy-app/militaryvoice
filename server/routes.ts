@@ -81,7 +81,7 @@ import { registerDiscoveryRoutes, probeIc } from "./discovery.js";
 import { registerMce } from "./mce.js";
 import { registerCreatomate } from "./creatomate.js";
 import { registerGlimpse } from "./glimpse.js";
-import { registerDigitalExperience } from "./digitalExperience.js";
+import { registerDigitalExperience, registerRadioSetup } from "./digitalExperience.js";
 import { registerBooth } from "./booth.js";
 import { registerDxBroadcast } from "./dxBroadcast.js";
 import { dxEventIds } from "./digitalExperience.js";
@@ -9756,6 +9756,7 @@ export function registerRoutes(app: Express): void {
   registerCreatomate(app, requireAdmin, requireAgent);
   registerGlimpse(app, requireAdmin, requireAgent);
   registerRadioVoice(app, requireAdmin, requireAgent);
+  registerRadioSetup(app, requireAdmin);
 
   app.post("/api/host/recordings/:id/clip", requireHostSession, async (req, res) => {
     const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
