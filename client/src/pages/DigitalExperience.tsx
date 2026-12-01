@@ -59,6 +59,19 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
     if (p) setF((x) => ({ hostName: x.hostName || p.hostName, showName: x.showName || p.podcastName, link: x.link || p.link, phone: x.phone || p.phone, about: x.about }));
   }, [mine.data]);
   const hasPhoto = !!mine.data?.profile?.photoUrl;
+  // The Book button always works. Pressed with a field still empty, it points at that field with a plain line
+  // instead of sitting greyed out with no reason (Andrew, 1 Dec: "What am I not adding to enage the CTA").
+  const [tried, setTried] = useState(false);
+  const gaps = [["dx-name", !f.hostName.trim(), "Add your name"], ["dx-show", !f.showName.trim(), "Add your show or segment name"], ["dx-about", !f.about.trim(), "Add your show description"], ["dx-photo", !hasPhoto && !photo, "Add your photo"]] as const;
+  const gap = gaps.find(([, empty]) => empty);
+  const bad = (id: string) => (tried && gap?.[0] === id ? "border-destructive ring-1 ring-destructive" : "");
+  const tryBook = () => {
+    if (!gap) { void book(); return; }
+    setTried(true);
+    const el = document.getElementById(gap[0]);
+    el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    el?.focus({ preventScroll: true });
+  };
   const end = plus(slot.startAtUtc, day.slotMinutes * span);
   const onAir = `${time(plus(slot.startAtUtc, day.bufferMinutes / 2))}–${time(plus(end, -day.bufferMinutes / 2))}`;
 
@@ -150,28 +163,29 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
           <div className="space-y-3">
             {session.data?.email && <p className="rounded-lg bg-muted/60 px-3 py-2 text-xs text-muted-foreground">Signed in as <span className="font-semibold text-foreground">{session.data.email}</span>. {mine.data?.profile ? "We've filled in what we have; change anything." : ""}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
-              <div><Label htmlFor="dx-name">Your name</Label><Input id="dx-name" value={f.hostName} onChange={(e) => setF({ ...f, hostName: e.target.value })} className="mt-1" /></div>
-              <div><Label htmlFor="dx-show">Show or segment name</Label><Input id="dx-show" value={f.showName} onChange={(e) => setF({ ...f, showName: e.target.value })} className="mt-1" /></div>
+              <div><Label htmlFor="dx-name">Your name<span className="text-destructive" aria-hidden> *</span></Label><Input id="dx-name" value={f.hostName} aria-required aria-invalid={!!bad("dx-name")} onChange={(e) => setF({ ...f, hostName: e.target.value })} className={`mt-1 ${bad("dx-name")}`} /></div>
+              <div><Label htmlFor="dx-show">Show or segment name<span className="text-destructive" aria-hidden> *</span></Label><Input id="dx-show" value={f.showName} aria-required aria-invalid={!!bad("dx-show")} onChange={(e) => setF({ ...f, showName: e.target.value })} className={`mt-1 ${bad("dx-show")}`} /></div>
             </div>
             <div>
-              <Label htmlFor="dx-about">What you'll do</Label>
-              <Textarea id="dx-about" rows={2} value={f.about} onChange={(e) => setF({ ...f, about: e.target.value })} placeholder="Your topic or episode title, e.g. Life after the Corps: starting a business" className="mt-1" />
+              <Label htmlFor="dx-about">Show Description<span className="text-destructive" aria-hidden> *</span></Label>
+              <Textarea id="dx-about" rows={2} value={f.about} aria-required aria-invalid={!!bad("dx-about")} onChange={(e) => setF({ ...f, about: e.target.value })} placeholder="What your show or this episode is about, e.g. Life after the Corps: starting a business" className={`mt-1 ${bad("dx-about")}`} />
               <p className="mt-1 text-xs text-muted-foreground">You can update and fine-tune it in your account any time before you're on.</p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div><Label htmlFor="dx-link">Link to your show <span className="font-normal text-muted-foreground">(optional)</span></Label><Input id="dx-link" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} placeholder="https://" className="mt-1" /></div>
-              <div><Label htmlFor="dx-phone">Mobile <span className="font-normal text-muted-foreground">(for show-day texts)</span></Label><Input id="dx-phone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className="mt-1" /></div>
+              <div><Label htmlFor="dx-phone">Mobile <span className="font-normal text-muted-foreground">(optional)</span></Label><Input id="dx-phone" type="tel" placeholder="For show-day texts" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className="mt-1" /></div>
             </div>
             <div>
-              <Label htmlFor="dx-photo">Your photo {hasPhoto ? <span className="font-normal text-muted-foreground">(we have one; add a new one to change it)</span> : <span className="font-normal text-muted-foreground">(shows on screen while you're on)</span>}</Label>
+              <Label htmlFor="dx-photo">Your photo{!hasPhoto && <span className="text-destructive" aria-hidden> *</span>} {hasPhoto ? <span className="font-normal text-muted-foreground">(we have one; add a new one to change it)</span> : <span className="font-normal text-muted-foreground">(shows on screen while you're on)</span>}</Label>
               <div className="mt-1 flex items-center gap-3">
                 {(photo || hasPhoto) && <img src={photo ? URL.createObjectURL(photo) : mine.data!.profile!.photoUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover" />}
-                <Input id="dx-photo" type="file" accept="image/*" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
+                <Input id="dx-photo" type="file" accept="image/*" aria-required={!hasPhoto} aria-invalid={!!bad("dx-photo")} onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} className={bad("dx-photo")} />
               </div>
             </div>
-            <Button className="w-full bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b94a]" disabled={busy || !f.hostName.trim() || !f.showName.trim() || !f.about.trim() || (!hasPhoto && !photo)} onClick={() => void book()} data-testid="dx-book">
+            <Button className="w-full bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b94a]" disabled={busy} onClick={tryBook} data-testid="dx-book">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Book ${span === 2 ? "60" : "30"} minutes${format === "recorded" ? ", recorded" : ""}`}
             </Button>
+            {tried && gap && <p className="text-center text-sm font-semibold text-destructive" role="alert" data-testid="dx-book-gap">{gap[2]}, then book.</p>}
           </div>
         )}
         {step === "done" && done && (
