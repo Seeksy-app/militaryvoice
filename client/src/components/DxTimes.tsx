@@ -14,7 +14,7 @@ import { Pencil } from "lucide-react";
 // their account too. Nothing shows when they have none.
 
 export type DxCal = { google: string; outlook: string; ics: string };
-type Booking = { id: number; startAtUtc: string; endAtUtc: string; show: string; host: string; photo: string; about?: string; calendar: DxCal };
+type Booking = { id: number; startAtUtc: string; endAtUtc: string; show: string; host: string; photo: string; about?: string; calendar: DxCal; vod?: { format: string } | null };
 
 const ET = "America/New_York";
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: ET, hour: "numeric", minute: "2-digit" });

@@ -54,7 +54,7 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
   const [busy, setBusy] = useState(false);
   const [f, setF] = useState({ hostName: "", showName: "", link: "", phone: "", about: "" });
   const [photo, setPhoto] = useState<File | null>(null);
-  const [done, setDone] = useState<{ id: number; show: string; host: string; photo: string; startAtUtc: string; endAtUtc: string; calendar: Cal } | null>(null);
+  const [done, setDone] = useState<{ id: number; show: string; host: string; photo: string; startAtUtc: string; endAtUtc: string; calendar: Cal; vod?: { format: string } } | null>(null);
   useEffect(() => { if (session.data && step !== "done") setStep("details"); }, [session.data]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const p = mine.data?.profile;
@@ -93,7 +93,7 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
     for (const [k, v] of Object.entries(f)) fd.set(k, v.trim());
     if (photo) fd.set("photo", photo);
     const r = (await (await apiUpload("POST", "/api/dx/book", fd)).json()) as { id: number; show: string; host: string; photo: string; startAtUtc: string; endAtUtc: string; calendar: Cal };
-    setDone(r);
+    setDone({ ...r, vod: { format } });
     setStep("done");
     onBooked();
   }, "Couldn't book that");

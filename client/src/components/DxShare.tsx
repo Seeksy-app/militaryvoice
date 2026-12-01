@@ -7,7 +7,9 @@ import { Check, Copy, Download, Loader2 } from "lucide-react";
 // browser (canvas), in the week's look (client/public/dx), so there's nothing
 // to render on the server and nothing to wait for.
 
-export type DxShareBooking = { id: number; show: string; host: string; photo: string; startAtUtc: string; endAtUtc: string };
+export type DxShareBooking = { id: number; show: string; host: string; photo: string; startAtUtc: string; endAtUtc: string; vod?: { format: string } | null };
+/** A recorded episode airs; it isn't "live" (PM, 1 Dec: "I'm on MilitaryVoices Radio" for recorded bookings). */
+const isRecorded = (b: DxShareBooking) => b.vod?.format === "recorded";
 
 const ET = "America/New_York";
 const time = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: ET, hour: "numeric", minute: "2-digit" });
@@ -15,7 +17,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZon
 
 export const dxShareUrl = (id: number) => `${window.location.origin}/radio?show=${id}`;
 export const dxCaption = (b: DxShareBooking) =>
-  `I'm live on MilitaryVoices Radio ${day(b.startAtUtc)} at ${time(b.startAtUtc)} ET with ${b.show}. The live station for military and veteran voices. Tune in: ${dxShareUrl(b.id)}`;
+  `I'm ${isRecorded(b) ? "on" : "live on"} MilitaryVoices Radio ${day(b.startAtUtc)} at ${time(b.startAtUtc)} ET with ${b.show}. The live station for military and veteran voices. Tune in: ${dxShareUrl(b.id)}`;
 
 function loadImage(src: string, cors = true): Promise<HTMLImageElement | null> {
   return new Promise((resolve) => {
@@ -73,8 +75,12 @@ export async function draw(b: DxShareBooking, shape: "square" | "story"): Promis
   const logo = await loadImage("/logo-wave.png", false);
   if (logo) x.drawImage(logo, 70, 70, 120, 120 * (logo.height / logo.width));
   x.fillStyle = "#fff"; x.font = font(800, 30); x.fillText("MILITARYVOICES", 210, 112);
-  x.fillStyle = "#ED1C24"; x.beginPath(); x.roundRect(W - 230, 70, 160, 60, 30); x.fill();
-  x.fillStyle = "#fff"; x.font = font(900, 28); x.fillText("● LIVE", W - 205, 111);
+  // A recorded episode's graphic says ON AIR, not LIVE.
+  const tag = isRecorded(b) ? "● ON AIR" : "● LIVE";
+  x.font = font(900, 28);
+  const tw = x.measureText(tag).width + 50;
+  x.fillStyle = "#ED1C24"; x.beginPath(); x.roundRect(W - 70 - tw, 70, tw, 60, 30); x.fill();
+  x.fillStyle = "#fff"; x.fillText(tag, W - 70 - tw + 25, 111);
   // Headline.
   x.textAlign = "center";
   x.fillStyle = "#fff"; x.font = font(900, shape === "square" ? 52 : 64);
@@ -122,7 +128,7 @@ export async function draw(b: DxShareBooking, shape: "square" | "story"): Promis
 export function DxShare({ b }: { b: DxShareBooking }) {
   const [art, setArt] = useState<{ square: string; story: string } | null>(null);
   const [copied, setCopied] = useState<"" | "link" | "caption">("");
-  useEffect(() => { let on = true; void Promise.all([draw(b, "square"), draw(b, "story")]).then(([square, story]) => on && setArt({ square, story })); return () => { on = false; }; }, [b.id, b.photo, b.show]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { let on = true; void Promise.all([draw(b, "square"), draw(b, "story")]).then(([square, story]) => on && setArt({ square, story })); return () => { on = false; }; }, [b.id, b.photo, b.show, b.vod?.format]); // eslint-disable-line react-hooks/exhaustive-deps
   const link = dxShareUrl(b.id);
   const caption = dxCaption(b);
   const copy = (what: "link" | "caption", text: string) => void navigator.clipboard.writeText(text).then(() => { setCopied(what); setTimeout(() => setCopied(""), 2000); });
