@@ -142,6 +142,20 @@ async function withEventTimes(email: string, list: Setup[]): Promise<Setup[]> {
   return list.map((x) => (x.eventId && at.has(x.eventId) ? { ...x, scheduledAt: at.get(x.eventId) } : x));
 }
 
+/**
+ * Read only, for the Show panel's Next guest (Andrew, 1 Dec: Riccoh's card showed in every studio): the studio the room
+ * is in now (its saved row's id and when it's next on, a linked event's time winning), and every saved row's id.
+ * active is null when no row is open. Never writes (no syncActive).
+ */
+export async function openStudioOf(email: string): Promise<{ active: { id: string; scheduledAt: string } | null; ids: string[] }> {
+  const s = await studioOf(email.trim().toLowerCase());
+  if (!s) return { active: null, ids: [] };
+  const list = await withEventTimes(s.ownerEmail.trim().toLowerCase(), await readAll(s.id));
+  const id = await getActive(s.id);
+  const x = list.find((y) => y.id === id);
+  return { active: x ? { id: x.id, scheduledAt: x.scheduledAt ?? "" } : null, ids: list.map((y) => y.id) };
+}
+
 export function registerStudioSetups(app: Express, requireHostSession: RequestHandler): void {
   const studio = async (req: Request, res: import("express").Response, change = false) => {
     const s = await studioOf(me(req));

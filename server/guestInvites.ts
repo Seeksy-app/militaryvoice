@@ -14,6 +14,7 @@ import { sendInterviewInvite, sendInterviewAnswered } from "./email.js";
 import { boothGuestKey, bookingTimes } from "./booth.js";
 import { dxEventIds } from "./digitalExperience.js";
 import { roomInviteLink } from "./myStudio.js";
+import { openStudioOf } from "./studioSetups.js";
 import { inviteShow, showFor, type Show } from "./hostShows.js";
 import { buildShareCard } from "./shareCard.js";
 import { attachBrief, deleteBriefOf, ensureBriefs } from "./guestBrief.js";
@@ -85,6 +86,8 @@ function ensure(): Promise<void> {
     await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS include_booking INTEGER NOT NULL DEFAULT 0`);
     // Where it's recorded when it's the host's own tool (streamyard | restream | obs; '' = Zoom or ours), so the email names the link right.
     await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS link_kind TEXT NOT NULL DEFAULT ''`);
+    // Which of the host's studios (a saved row's id, studioSetups.ts) it was sent from; '' = none (the dashboard, or older).
+    await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS studio_setup TEXT NOT NULL DEFAULT ''`);
     // The guest brief (26 Nov): guest_briefs, and brief_id here.
     await ensureBriefs();
   })());
@@ -115,13 +118,22 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     res.json(rows(await db.execute(sql`select * from guest_invites where owner_email=${mine(req)} order by id desc limit 100`)).map(view));
   });
 
-  /** Studio → Show panel (26 Nov): the next guest, nearest from an hour ago on, or null. Host only. */
+  /**
+   * Studio → Show panel (26 Nov): the next guest for the studio the room is in, nearest from an hour ago on, or null.
+   * Host only. Since 1 Dec (Andrew: "Next Guest card with Riccoh is on every studio I have, even brand new ones"; PM's
+   * rule): an invite sent from a studio shows only in that studio; one with no studio (the dashboard, or older) shows
+   * only in a studio scheduled within an hour of the guest's time; nothing else does.
+   */
   app.get("/api/host/guest-invites/next", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     await ensure();
+    const { active } = await openStudioOf(mine(req));
+    if (!active) return res.json(null);
     const from = Date.now() - 3600_000;
-    const next = rows(await db.execute(sql`select id, guest_name, when_text, when_iso, brief_id from guest_invites where owner_email=${mine(req)} and when_iso<>''`))
-      .map((r) => ({ r, t: Date.parse(String(r.when_iso)) || 0 })).filter((x) => x.t >= from).sort((a, b) => a.t - b.t)[0]?.r;
+    const sched = Date.parse(active.scheduledAt) || 0;
+    const here = (r: Record<string, unknown>, t: number) => (String(r.studio_setup ?? "") ? String(r.studio_setup) === active.id : !!sched && Math.abs(t - sched) <= 3600_000);
+    const next = rows(await db.execute(sql`select id, guest_name, when_text, when_iso, brief_id, studio_setup from guest_invites where owner_email=${mine(req)} and when_iso<>''`))
+      .map((r) => ({ r, t: Date.parse(String(r.when_iso)) || 0 })).filter((x) => x.t >= from && here(x.r, x.t)).sort((a, b) => a.t - b.t)[0]?.r;
     res.json(next ? { id: Number(next.id), guestName: String(next.guest_name), whenText: String(next.when_text), whenIso: String(next.when_iso), briefId: Number(next.brief_id ?? 0) || null } : null);
   });
 
@@ -206,6 +218,9 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     const now = new Date().toISOString();
     const [r] = rows(await db.execute(sql`insert into guest_invites (token, owner_email, guest_email, guest_name, when_text, when_iso, zoom_link, link_later, note, questions, created_at, invited_at) values (${token}, ${owner}, ${guestEmail}, ${guestName}, ${whenText}, ${whenIso}, ${zoomLink}, ${linkLater ? 1 : 0}, ${note}, ${JSON.stringify(questions)}, ${now}, ${now}) returning *`));
     if (show) { await db.execute(sql`update guest_invites set show_id=${show.id} where id=${Number(r.id)}`); r.show_id = show.id; }
+    // Sent from inside a studio: that studio (one of theirs), so Next guest shows it there only.
+    const setupId = str(req.body?.studioSetupId, 40);
+    if (setupId && (await openStudioOf(owner)).ids.includes(setupId)) { await db.execute(sql`update guest_invites set studio_setup=${setupId} where id=${Number(r.id)}`); r.studio_setup = setupId; }
     if (linkedinUrl) { await db.execute(sql`update guest_invites set linkedin_url=${linkedinUrl} where id=${Number(r.id)}`); r.linkedin_url = linkedinUrl; }
     if (linkKind) { await db.execute(sql`update guest_invites set link_kind=${linkKind} where id=${Number(r.id)}`); r.link_kind = linkKind; }
     if (bookingUrl) { await db.execute(sql`update guest_invites set include_booking=1 where id=${Number(r.id)}`); r.include_booking = 1; }
