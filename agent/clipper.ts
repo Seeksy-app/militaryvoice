@@ -2768,6 +2768,17 @@ async function handleMediaCheck(job: Job): Promise<void> {
           .catch((err: Error) => { console.warn(`${tag} tone-mapping unavailable (${err.message.slice(0, 120)}) — 8-bit without it`); return encode(`format=yuv420p${fit}`); });
       } else await encode(`format=yuv420p${fit}`);
       const dims = (await runNow("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", out]).catch(() => "")).trim().split(",").map(Number);
+      // A browser-recorded webm often has no duration in its header (PM, 1 Dec: an 8 s part kept 300 s). The copy we
+      // just wrote has one, so it's the file's length; and the too-long rule applies to it like any other file.
+      if (!measured.durationSec) {
+        const copySec = Number((await runNow("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).catch(() => "")).trim()) || 0;
+        if (copySec > 0) {
+          measured.durationSec = Math.round(copySec * 100) / 100;
+          console.log(`${tag} no duration in the upload; the playable copy is ${measured.durationSec}s`);
+          if (copySec < 0.5) return refuse(MEDIA_REFUSED.tooShort);
+          if (copySec > MEDIA_MAX_SEC) return refuse(MEDIA_REFUSED.tooLong);
+        }
+      }
       const sizeBytes = (await fs.stat(out)).size;
       const key = await uploadBig(out, v ? "video/mp4" : "audio/mp4");
       fixed = { key, width: dims[0] > 0 ? dims[0] : null, height: dims[1] > 0 ? dims[1] : null, sizeBytes };
