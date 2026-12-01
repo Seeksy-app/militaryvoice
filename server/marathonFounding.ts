@@ -6,8 +6,11 @@
  * From "Riccoh Player <hello@militaryvoices.ai>", blind-copied to Riccoh. They run on the 5-minute outbox cron
  * (outbox_mail kinds founding-marathon-1/2/3, sender "riccoh-named").
  *
- * Nothing is queued by code. POST /api/admin/promo/marathon/queue needs confirm = "andrew-ok" (his go on the exact
- * texts and the test send). Email 3 says the account will be closed and archived: NOTHING here archives anything.
+ *   4  "We've extended it to Sunday" → Founding Members extended to 11:59 pm ET Sun 6 Dec (Andrew, 1 Dec: "Yes, to
+ *      Dec 6"), to the people email 3 actually went to, the same test. Its text is PM's DRAFT until Andrew's go on the words.
+ *
+ * Nothing is queued by code. POST /api/admin/promo/marathon/queue (1–3) and /queue-4 (4) need confirm = "andrew-ok"
+ * (his go on the exact texts and the test send). Email 3 says the account will be closed and archived: NOTHING here archives anything.
  *
  * "Answered" = since email 1 went: wrote back, used a sign-in code, clicked their own link, started a plan, or
  * unsubscribed. Their own link is /go/bf?src=email-marathon-N&u=<opaque token> (no email in the URL).
@@ -18,7 +21,7 @@ import { and, eq, gt, isNotNull, like } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { emailShell, sendOneOffEmail, bccFor } from "./email.js";
 import { inboundEmails, loginTokens, outboxMail } from "../shared/schema.js";
-import { PLANS } from "../shared/tokens.js";
+import { PLANS, FOUNDING, foundingOpen } from "../shared/tokens.js";
 
 const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
 export const RICCOH_FROM = "Riccoh Player <hello@militaryvoices.ai>";
@@ -39,7 +42,7 @@ const GETS = [
 ];
 
 type Para = string | string[];
-export type MarathonStep = 1 | 2 | 3;
+export type MarathonStep = 1 | 2 | 3 | 4;
 export const STEPS: Record<MarathonStep, { subject: string; preheader: string; heading: string; paras: Para[]; cta: string }> = {
   1: {
     subject: "I'm letting you in first",
@@ -80,6 +83,20 @@ export const STEPS: Record<MarathonStep, { subject: string; preheader: string; h
       "Thank you for being on the Marathon.",
     ],
     cta: "Stay as a Founding Member",
+  },
+  // DRAFT (PM, 1 Dec, shared notes founding-extension-dec6.md): not approved. Nothing queues it until Andrew's go on these words.
+  4: {
+    subject: "We've extended it to Sunday",
+    preheader: `Founding Members is open through ${FOUNDING.endsLabel}.`,
+    heading: "Extended through Sunday",
+    paras: [
+      "Hi {first},",
+      "Black Friday week went fast, so we've extended Founding Members through this Sunday, December 6.",
+      OFFER,
+      "That's clips from every episode, posting to all your socials (Instagram, Facebook, YouTube, TikTok and LinkedIn), animated captions, a clean edit and your own Studio.",
+      "Your account is still here. Join by 11:59 pm ET on Sunday and you're a Founding Member.",
+    ],
+    cta: "Become a Founding Member",
   },
 };
 
@@ -128,6 +145,8 @@ export async function marathonSkip(toIn: string, kind: string): Promise<string |
   const to = toIn.trim().toLowerCase();
   if ((await storage.listUnsubscribedEmails()).has(to)) return "Unsubscribed.";
   if (kind === `${MARATHON_KIND}1`) return null;
+  // Email 4 is about the extension: never after the offer has closed.
+  if (kind === `${MARATHON_KIND}4` && !foundingOpen()) return "The offer has closed.";
   const [first] = await db.select({ sentAt: outboxMail.sentAt }).from(outboxMail)
     .where(and(eq(outboxMail.to, to), eq(outboxMail.kind, `${MARATHON_KIND}1`), eq(outboxMail.status, "sent")));
   if (!first?.sentAt) return "Email 1 never went.";
@@ -168,7 +187,7 @@ export function registerMarathonFounding(app: Express, requireAdmin: RequestHand
     if (req.body?.confirm !== "andrew-ok") return res.status(400).json({ message: "Only with Andrew's go on the exact texts and the test." });
     await schemaIsReady();
     const at = (k: string) => { const t = Date.parse(String(req.body?.[k] ?? "")); return Number.isFinite(t) ? new Date(t).toISOString() : ""; };
-    const when: Record<MarathonStep, string> = { 1: at("step1At"), 2: at("step2At") || "2026-11-25T14:00:00.000Z", 3: at("step3At") || "2026-11-27T13:00:00.000Z" };
+    const when: Record<1 | 2 | 3, string> = { 1: at("step1At"), 2: at("step2At") || "2026-11-25T14:00:00.000Z", 3: at("step3At") || "2026-11-27T13:00:00.000Z" };
     if (!when[1]) return res.status(400).json({ message: "When does email 1 go? (step1At)" });
     const people = (Array.isArray(req.body?.recipients) ? req.body.recipients : [])
       .map((p: any) => ({ email: String(p?.email ?? "").trim().toLowerCase(), first: String(p?.first ?? "").trim() }))
@@ -182,7 +201,7 @@ export function registerMarathonFounding(app: Express, requireAdmin: RequestHand
       const [had] = await db.select({ id: outboxMail.id }).from(outboxMail).where(and(eq(outboxMail.to, p.email), like(outboxMail.kind, `${MARATHON_KIND}%`), eq(outboxMail.status, "queued"))).limit(1);
       if (had) { skipped.push(`${p.email}: already queued`); continue; }
       await storage.setSetting(`mf-u:${personToken(p.email)}`, p.email);
-      for (const step of [1, 2, 3] as MarathonStep[]) {
+      for (const step of [1, 2, 3] as const) {
         const r = renderMarathon(step, p.email, p.first);
         await db.insert(outboxMail).values({ to: p.email, subject: r.subject, html: r.html, text: r.text, sender: "riccoh-named", kind: `${MARATHON_KIND}${step}`, sendAt: when[step], createdAt: created });
       }
@@ -190,6 +209,39 @@ export function registerMarathonFounding(app: Express, requireAdmin: RequestHand
     }
     await storage.setSetting("mf-audience", JSON.stringify({ at: created, people, when }));
     res.json({ queued, skipped, when });
+  });
+
+  /**
+   * Email 4 (the extension) to everyone email 3 went to, with their first name from the email 1 list. dryRun = true
+   * shows who it would go to and queues nothing; anything else needs confirm = "andrew-ok" (his go on the exact words).
+   * The skip test runs again at send time. Re-running skips anyone already queued for 4.
+   */
+  app.post("/api/admin/promo/marathon/queue-4", requireAdmin, async (req, res) => {
+    const dry = req.body?.dryRun === true;
+    if (!dry && req.body?.confirm !== "andrew-ok") return res.status(400).json({ message: "Only with Andrew's go on the exact text of email 4." });
+    await schemaIsReady();
+    const t = Date.parse(String(req.body?.sendAt ?? "2026-12-02T14:00:00.000Z"));
+    if (!Number.isFinite(t) || t >= Date.parse(FOUNDING.endsAt)) return res.status(400).json({ message: "sendAt has to be a time before the offer ends." });
+    const sendAt = new Date(t).toISOString();
+    const audience = JSON.parse((await storage.getSetting("mf-audience")) || "{}") as { people?: { email: string; first: string }[] };
+    const firstOf = new Map((audience.people ?? []).map((p) => [p.email, p.first]));
+    const got3 = await db.select({ to: outboxMail.to }).from(outboxMail).where(and(eq(outboxMail.kind, `${MARATHON_KIND}3`), eq(outboxMail.status, "sent")));
+    const emails = Array.from(new Set(got3.map((r) => r.to.trim().toLowerCase())));
+    const created = new Date().toISOString();
+    const queued: string[] = [];
+    const skipped: string[] = [];
+    for (const email of emails) {
+      const [had] = await db.select({ id: outboxMail.id }).from(outboxMail).where(and(eq(outboxMail.to, email), eq(outboxMail.kind, `${MARATHON_KIND}4`))).limit(1);
+      if (had) { skipped.push(`${email}: already has email 4`); continue; }
+      const why = await marathonSkip(email, `${MARATHON_KIND}4`).catch(() => "Couldn't check.");
+      if (why) { skipped.push(`${email}: ${why}`); continue; }
+      if (!dry) {
+        const r = renderMarathon(4, email, firstOf.get(email) ?? "");
+        await db.insert(outboxMail).values({ to: email, subject: r.subject, html: r.html, text: r.text, sender: "riccoh-named", kind: `${MARATHON_KIND}4`, sendAt, createdAt: created });
+      }
+      queued.push(email);
+    }
+    res.json({ dryRun: dry, sendAt, gotEmail3: emails.length, [dry ? "wouldQueue" : "queued"]: queued.length, people: queued, skipped });
   });
 
   /** Where each one stands. */
