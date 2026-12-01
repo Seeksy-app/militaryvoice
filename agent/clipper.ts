@@ -59,6 +59,7 @@ import { textPath, fitSize, textWidth } from "../server/textPath.js";
 import { cutList, snapToAudio, keepRanges, selectGraph, envelope, type Word } from "./refine.js";
 import { captionTrack, type CaptionStyle, type TimedWord } from "./wordCaptions.js";
 import { glimpseLane } from "./glimpse.js";
+import { radioVoiceLane } from "./radioVoice.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { writeIntroLine, spoken, speak, mixIntro, cardVideo, type VoicedBookends } from "./voicedIntro.js";
 
@@ -3509,7 +3510,8 @@ async function main(): Promise<void> {
     }
   };
   // The Glimpse pilot: idle unless an admin turns it on (server/glimpse.ts).
-  await Promise.all([...Array.from({ length: LANES }, (_, i) => lane(i)), quickLane(), glimpseLane(api, run)]);
+  // Radio's spoken clips: idle unless an admin armed a remake (server/radioVoice.ts).
+  await Promise.all([...Array.from({ length: LANES }, (_, i) => lane(i)), quickLane(), glimpseLane(api, run), radioVoiceLane(api, run)]);
 }
 
 // Importing this file to test a piece of it must not start the loop.

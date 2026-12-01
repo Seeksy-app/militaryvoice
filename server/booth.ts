@@ -16,6 +16,7 @@ import { dxEventIds } from "./digitalExperience.js";
 import { cornerLogoOf } from "./showLogo.js";
 import { buildShareCard } from "./shareCard.js";
 import { signedRecordingUrl, putRecordingObject } from "./recordingStorage.js";
+import { radioBed, radioMusicCredits } from "./studioLibrary.js";
 import type { EventRow, SignupRow } from "../shared/schema.js";
 
 /** How early the booth opens, and how long after their end it stays open. */
@@ -91,7 +92,7 @@ async function radioDay(): Promise<EventRow | undefined> {
 }
 
 
-/** The station's spoken clips (made by scripts/radio-voice.ts, stored in R2): one welcome, one sign-off, an intro and an outro per booking. */
+/** The station's spoken clips (made on the Alex VPS by server/radioVoice.ts + agent/radioVoice.ts, stored in R2): one welcome, one sign-off, an intro and an outro per booking. */
 type VoiceMap = { welcome?: { key: string; sec: number }; signoff?: { key: string; sec: number }; map: Record<string, { introKey?: string; outroKey?: string }> };
 async function readVoice(): Promise<VoiceMap> {
   try { const j = JSON.parse((await storage.getSetting("dx:voice")) ?? "{}"); return { welcome: j.welcome, signoff: j.signoff, map: j.map ?? {} }; } catch { return { map: {} }; }
@@ -127,8 +128,9 @@ export function registerBooth(app: Express): void {
       welcomeSec: v.welcome?.sec ?? 0,
       signoffUrl: v.signoff?.key ? await signedRecordingUrl(v.signoff.key, 6 * 3600).catch(() => "") : "",
       signoffSec: v.signoff?.sec ?? 0,
-      // A soft music bed for any stretch that would otherwise be silent (a replay that ends before its slot does, a booth with no one in it).
-      bedUrl: await (async () => { const t = await storage.getMusic("soft-landing").catch(() => undefined); return t?.url ? await signedRecordingUrl(t.url, 6 * 3600).catch(() => "") : ""; })(),
+      // A soft music bed for any stretch that would otherwise be silent (a replay that ends before its slot does, a booth with
+      // no one in it): HoliznaCC0's Calm Current from the Studio library since 1 Dec (Andrew: "Yes, go"), no longer ElevenLabs.
+      bedUrl: await (async () => { try { return await signedRecordingUrl(radioBed("bed").key, 6 * 3600); } catch { return ""; } })(),
     };
   }
 
@@ -204,7 +206,7 @@ export function registerBooth(app: Express): void {
   app.get("/api/radio", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const ev = await radioDay();
-    if (!ev) return res.json({ day: null });
+    if (!ev) return res.json({ day: null, music: radioMusicCredits() });
     const studio = await storage.getOrCreateStudio(ev.id);
     const list = (await storage.listSignups(ev.id)).filter((s) => s.status !== "cancelled").sort((a, b) => a.slotIndex - b.slotIndex);
     const start = ms(ev.startAtUtc), end = start + ev.durationHours * 3600_000;
@@ -213,6 +215,8 @@ export function registerBooth(app: Express): void {
       onAir: studio.status === "Live" || (Date.now() >= start && Date.now() < end),
       youtube: (await storage.getSetting("dx:youtube-url")) ?? "",
       liveone: (await storage.getSetting("dx:liveone-url")) ?? "",
+      // The station's music, for the credit under the lineup (CC BY 4.0: title, artist, licence, and that we changed it).
+      music: radioMusicCredits(),
       bookings: list.map((s) => { const t = bookingTimes(ev, s); return { id: s.id, show: s.podcastName, host: s.hostName, photo: s.photoUrl, about: s.notes, startAtUtc: new Date(t.start).toISOString(), endAtUtc: new Date(t.end).toISOString() }; }),
       // Half hours nobody has booked: the encore that plays there (same pick as the player), and the slot to claim.
       open: await (async () => {
@@ -396,7 +400,7 @@ export function registerBooth(app: Express): void {
     const b = await bookingFor(Number(req.params.id));
     const key = (process.env.ELEVENLABS_API_KEY || process.env.ELEVEN_LABS_API_KEY || "").trim();
     if (!b) return res.status(404).json({ message: "That booking isn't on MilitaryVoices Radio." });
-    // The finished clip (voice over music), made by scripts/radio-voice.ts: use it when it is there.
+    // The finished clip (voice over music), made on the Alex VPS (server/radioVoice.ts): use it when it is there.
     const made = (await readVoice()).map[String(b.s.id)]?.[kind === "outro" ? "outroKey" : "introKey"];
     if (made) {
       res.setHeader("Cache-Control", "public, max-age=600");

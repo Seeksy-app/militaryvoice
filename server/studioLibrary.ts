@@ -98,6 +98,46 @@ const complete = (x: LibraryItem) =>
 /** What the Studio may offer: complete items only. */
 export const libraryReady = (): LibraryItem[] => LIBRARY.filter(complete);
 
+/**
+ * MilitaryVoices Radio's music (Andrew, 1 Dec 2026: "Hold, use Holizna", then "Yes, go" to this list): one library
+ * bed per job, in place of the ElevenLabs beds. PRO check 1 Dec: none of these is registered with ASCAP, BMI, GMR or
+ * SESAC. Holizna's registered works (Bye Bye, Dreaming Of Home, Snow Day, Space Heater, Winter Soul, Long Day) are
+ * not in the library, and a bed here must be a ready library music item, so they can't be put on air by mistake.
+ */
+export const RADIO_BEDS = {
+  /** The welcome at 7 am. */
+  welcome: "spring-in-sight",
+  /** Under each booking's three-minute intro. */
+  intro: "day-dreams",
+  /** Under each booking's three-minute outro. */
+  outro: "roof-tops",
+  /** The sign-off before 10 pm. */
+  signoff: "ease-into-night",
+  /** Looped by the program page wherever the air would otherwise be silent. */
+  bed: "calm-current",
+} as const;
+export type RadioBedJob = keyof typeof RADIO_BEDS;
+
+/** The library item for a Radio job; throws if the list names something that isn't ready music. */
+export function radioBed(job: RadioBedJob): LibraryItem {
+  const x = libraryReady().find((i) => i.slug === RADIO_BEDS[job] && i.kind === "music");
+  if (!x) throw new Error(`Radio bed "${RADIO_BEDS[job]}" for ${job} isn't ready library music.`);
+  return x;
+}
+
+/** The credit for the Radio page: every track Radio plays, once each, with its page (CC BY 4.0). */
+export function radioMusicCredits(): Array<{ title: string; artist: string; page: string; licence: string; credit: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ title: string; artist: string; page: string; licence: string; credit: string }> = [];
+  for (const job of Object.keys(RADIO_BEDS) as RadioBedJob[]) {
+    const x = radioBed(job);
+    if (seen.has(x.slug)) continue;
+    seen.add(x.slug);
+    out.push({ title: x.source.title, artist: x.source.artist, page: x.source.page, licence: x.source.licence, credit: x.source.credit ?? "" });
+  }
+  return out;
+}
+
 /** The asset shape the look uses, for a library item (id "lib-<slug>"). */
 export const libraryAsset = (x: LibraryItem) => ({ id: `lib-${x.slug}`, kind: x.kind, name: x.name, mime: "audio/mpeg", sec: x.sec, url: `${ORIGIN}/api/room-library/${x.slug}` });
 

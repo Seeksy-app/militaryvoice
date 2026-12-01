@@ -234,6 +234,7 @@ import { registerShowLogo, cornerLogoOf, showCoverOf } from "./showLogo.js";
 import { registerShortcuts } from "./shortcuts.js";
 import { registerRoomKit, marksFor, withCredits } from "./roomKit.js";
 import { registerFreesoundImport } from "./studioLibrary.js";
+import { registerRadioVoice } from "./radioVoice.js";
 import { registerNudges, fireNudgeFor } from "./nudges.js";
 import { registerCreatorCampaigns } from "./creatorCampaigns.js";
 import { registerContactProfile } from "./contactProfile.js";
@@ -9754,6 +9755,7 @@ export function registerRoutes(app: Express): void {
   /** The podcaster's own "Make clips": queue one of their finished recordings that hasn't been clipped (or failed). */
   registerCreatomate(app, requireAdmin, requireAgent);
   registerGlimpse(app, requireAdmin, requireAgent);
+  registerRadioVoice(app, requireAdmin, requireAgent);
 
   app.post("/api/host/recordings/:id/clip", requireHostSession, async (req, res) => {
     const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
