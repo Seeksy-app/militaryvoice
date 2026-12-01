@@ -18,6 +18,7 @@ import { buildShareCard } from "./shareCard.js";
 import { signedRecordingUrl, putRecordingObject } from "./recordingStorage.js";
 import { RADIO_BEDS, radioBed, radioMusicCredits, type RadioBedJob } from "./studioLibrary.js";
 import type { EventRow, SignupRow } from "../shared/schema.js";
+import { listenForVodChecks, vodStatus, setVodFormat, startVodCheck, removeVodFile, vodPreviewUrl, vodChangesCloseMs, UPLOAD_KEY, VOD_CLOSE_MIN } from "./radioVod.js";
 
 /** How early the booth opens, and how long after their end it stays open. */
 const OPENS_MIN = 60;
@@ -122,6 +123,7 @@ async function openEarly(signupId: number): Promise<boolean> {
 }
 
 export function registerBooth(app: Express): void {
+  listenForVodChecks();
   /** Open (or close again) one booth before its hour. Admin only. */
   app.post("/api/admin/booth/:id/open-early", async (req, res) => {
     if (!getAdminEmail(req)) return res.status(403).json({ message: "Admins only." });
@@ -492,6 +494,8 @@ export function registerBooth(app: Express): void {
     res.json({
       signupId: b.s.id,
       clip: await clipStatus(b.s.id),
+      // Live or recorded, and the recorded file's state (host and admin only).
+      vod: role === "guest" ? null : await vodStatus(b.ev, b.s),
       role,
       show: b.s.podcastName,
       host: b.s.hostName,
@@ -592,6 +596,60 @@ export function registerBooth(app: Express): void {
     if (role !== "host" && role !== "admin") return res.status(403).json({ message: "Only the host can do that." });
     await storage.setSetting(`dx:clip:${b.s.id}`, "");
     res.json({ ok: true });
+  });
+
+  /**
+   * Recorded episodes (radioVod.ts). The host picks live or recorded, and uploads the file here; it airs only once the
+   * check passes and it fits the time. Changes close VOD_CLOSE_MIN before the booking starts (an admin can still help).
+   */
+  async function vodGate(req: Parameters<Parameters<Express["get"]>[1]>[0], res: Parameters<Parameters<Express["get"]>[1]>[1], g: unknown) {
+    const b = await bookingFor(Number(req.params.id));
+    if (!b) { res.status(404).json({ message: "That booking isn't on MilitaryVoices Radio." }); return null; }
+    const role = roleOf(req, b.s, g);
+    if (role !== "host" && role !== "admin") { res.status(403).json({ message: "Only the host can change this." }); return null; }
+    if (role !== "admin" && Date.now() >= vodChangesCloseMs(b.ev, b.s)) { res.status(409).json({ message: `Changes close ${VOD_CLOSE_MIN} minutes before your time.` }); return null; }
+    return b;
+  }
+  app.post("/api/booth/:id/format", async (req, res) => {
+    const format = req.body?.format;
+    if (format !== "live" && format !== "recorded") return res.status(400).json({ message: "Pick live or recorded." });
+    const b = await vodGate(req, res, req.body?.g);
+    if (!b) return;
+    await setVodFormat(b.s, format);
+    const s = (await storage.getSignupById(b.s.id))!;
+    res.json({ vod: await vodStatus(b.ev, s) });
+  });
+  app.post("/api/booth/:id/recording", async (req, res) => {
+    const key = String(req.body?.key ?? "");
+    const fileName = String(req.body?.fileName ?? "").trim() || key.split("/").pop() || "Your episode";
+    if (!UPLOAD_KEY.test(key)) return res.status(400).json({ message: "That file didn't upload. Try again." });
+    const b = await vodGate(req, res, req.body?.g);
+    if (!b) return;
+    try {
+      await startVodCheck(b.s, key, fileName);
+    } catch (err) {
+      console.error(`Radio VOD check for booking ${b.s.id} didn't start:`, err);
+      return res.status(502).json({ message: "We couldn't start checking your file. Try again in a moment." });
+    }
+    const s = (await storage.getSignupById(b.s.id))!;
+    res.json({ vod: await vodStatus(b.ev, s) });
+  });
+  app.post("/api/booth/:id/recording/remove", async (req, res) => {
+    const b = await vodGate(req, res, req.body?.g);
+    if (!b) return;
+    await removeVodFile(b.s);
+    const s = (await storage.getSignupById(b.s.id))!;
+    res.json({ vod: await vodStatus(b.ev, s) });
+  });
+  app.get("/api/booth/:id/recording/preview", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const b = await bookingFor(Number(req.params.id));
+    if (!b) return res.status(404).json({ message: "That booking isn't on MilitaryVoices Radio." });
+    const role = roleOf(req, b.s, req.query.g);
+    if (role !== "host" && role !== "admin") return res.status(403).json({ message: "Only the host can watch this." });
+    const url = await vodPreviewUrl(b.s).catch(() => "");
+    if (!url) return res.status(404).json({ message: "No file ready yet." });
+    res.json({ url });
   });
 
   /** Into the day's room, carrying the booking's id. Open from an hour before until ten minutes after. */

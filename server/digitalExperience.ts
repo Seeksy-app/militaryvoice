@@ -11,6 +11,7 @@ import type { Express, RequestHandler } from "express";
 import { eq } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { insertSignupSchema, signups, type EventRow, type SignupRow } from "../shared/schema.js";
+import { vodStatus } from "./radioVod.js";
 
 type Deps = {
   requireHostSession: RequestHandler;
@@ -74,7 +75,7 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
       const ev = await storage.getEventById(id);
       if (!ev) continue;
       for (const s of (await storage.listSignups(ev.id)).filter((x) => active(x) && x.email.trim().toLowerCase() === email)) {
-        bookings.push({ id: s.id, eventId: ev.id, day: ev.name, slotIndex: s.slotIndex, span: s.slotSpan || 1, show: s.podcastName, host: s.hostName, photo: s.photoUrl, about: s.notes, startAtUtc: new Date(slotStartMs(ev, s.slotIndex)).toISOString(), endAtUtc: new Date(slotStartMs(ev, s.slotIndex + (s.slotSpan || 1))).toISOString(), calendar: d.calendarFor(s, ev, origin) });
+        bookings.push({ id: s.id, eventId: ev.id, day: ev.name, slotIndex: s.slotIndex, span: s.slotSpan || 1, show: s.podcastName, host: s.hostName, photo: s.photoUrl, about: s.notes, startAtUtc: new Date(slotStartMs(ev, s.slotIndex)).toISOString(), endAtUtc: new Date(slotStartMs(ev, s.slotIndex + (s.slotSpan || 1))).toISOString(), calendar: d.calendarFor(s, ev, origin), vod: await vodStatus(ev, s) });
       }
     }
     const lastShow = profile?.podcastName || "";
@@ -112,6 +113,8 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
     const phone = String(b.phone ?? "").trim().slice(0, 40);
     const link = String(b.link ?? "").trim().slice(0, 500);
     const about = String(b.about ?? "").trim().slice(0, 600);
+    // Live, or a recorded episode they upload in the booth afterwards (1 Dec). Anything else is live, as before.
+    const showFormat = b.format === "recorded" ? "prerecorded" : "live";
     if (!(await dxEventIds()).includes(eventId)) return res.status(404).json({ message: "That day isn't part of MilitaryVoices Radio." });
     const ev = await storage.getEventById(eventId);
     if (!ev) return res.status(404).json({ message: "That day isn't part of MilitaryVoices Radio." });
@@ -158,7 +161,7 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
       ...(link && youtube && !profile?.youtubeUrl ? { youtubeUrl: link } : {}),
       ...(link && !youtube && !profile?.rssUrl ? { rssUrl: link } : {}),
     } as any);
-    await storage.upsertEventShow(email, ev.id, { showName, showFormat: "live", interviewNeed: "none" });
+    await storage.upsertEventShow(email, ev.id, { showName, showFormat, interviewNeed: "none" });
 
     const parsed = insertSignupSchema.safeParse({
       eventId: ev.id,
@@ -178,7 +181,7 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
       rssUrl: profile.rssUrl,
       youtubeUrl: profile.youtubeUrl,
       socialAccounts: profile.socialAccounts,
-      showFormat: "live",
+      showFormat,
       branch: profile.branch,
       serviceStatus: profile.serviceStatus,
       notes: about,
@@ -193,7 +196,7 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
       d.sendConfirmation(created, ev, origin),
       d.notifyOrganiser(created, ev, origin, all.reduce((n, s) => n + (s.slotSpan || 1), 0), slotsIn(ev)),
     ]);
-    res.status(201).json({ id: created.id, show: created.podcastName, host: created.hostName, photo: created.photoUrl, day: ev.name, startAtUtc: new Date(slotStartMs(ev, slotIndex)).toISOString(), endAtUtc: new Date(slotStartMs(ev, slotIndex + span)).toISOString(), calendar: d.calendarFor(created, ev, origin) });
+    res.status(201).json({ vod: await vodStatus(ev, created), id: created.id, show: created.podcastName, host: created.hostName, photo: created.photoUrl, day: ev.name, startAtUtc: new Date(slotStartMs(ev, slotIndex)).toISOString(), endAtUtc: new Date(slotStartMs(ev, slotIndex + span)).toISOString(), calendar: d.calendarFor(created, ev, origin) });
   });
 }
 
