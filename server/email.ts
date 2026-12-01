@@ -167,12 +167,25 @@ function calendarText(c: CalendarLinks): string {
   return `Add to your calendar:\n  Google: ${c.google}\n  Outlook: ${c.outlook}\n  Apple/.ics: ${c.ics}\n`;
 }
 
+/**
+ * MilitaryVoices Radio, recorded bookings (1 Dec; Andrew: "Later, with reminders": they book first, the emails chase the
+ * file). DRAFT WORDS, waiting on Andrew's go through PM: change them here only, every recorded line reads from this.
+ */
+export const RADIO_RECORDED_COPY = {
+  confirmation: (maxMinutes: number) => `You picked a recorded episode. Upload it in your Radio booth by 30 minutes before your time. It can run up to ${maxMinutes} minutes. We'll check it and show "Ready to air" there once it's set.`,
+  status: { ready: "Ready to air", none: "not uploaded yet", checking: "being checked", refused: "can't air" } as const,
+  finalLine: (status: string) => `Your episode: ${status}. Uploads close 30 minutes before your time.`,
+  onAirReady: (airs: string) => `Your episode airs at ${airs}. Nothing to do: you can listen live at militaryvoices.ai/radio.`,
+  onAirMissing: (closes: string) => `Your episode isn't ready to air yet. Upload it by ${closes}, or go live instead from the same page.`,
+};
+export type RadioRecordedState = keyof typeof RADIO_RECORDED_COPY.status;
+
 export interface ConfirmationEmailInput {
   to: string;
   /** A header image for this event's own look (MilitaryVoices Radio), in place of the usual one. */
   banner?: string;
   /** MilitaryVoices Radio: its own next steps (share, booth in the menu), none of the Marathon's. */
-  dx?: { shareUrl: string };
+  dx?: { shareUrl: string; recorded?: { boothUrl: string; maxMinutes: number } };
   calendar?: CalendarLinks;
   hostName: string;
   podcastName: string;
@@ -213,7 +226,9 @@ function buildHtml(rawInput: ConfirmationEmailInput): string {
       </div>
       ${rawInput.dx
         ? `<p style="margin:0 0 12px;">Next: tell your audience. Your graphics, caption and link are ready on <a href="${rawInput.dx.shareUrl}" style="color:#053877;font-weight:700;">the schedule page</a>, and you can update what you'll do from your dashboard.</p>
-      <p style="margin:0;">On the day, your Radio show opens an hour before your time: find <strong>Radio</strong> in your dashboard menu and be in it <strong>10 minutes before</strong> you're live. Our AI producer brings you on and off.</p>`
+      ${rawInput.dx.recorded
+        ? `<p style="margin:0;">${escapeHtml(RADIO_RECORDED_COPY.confirmation(rawInput.dx.recorded.maxMinutes))} <a href="${rawInput.dx.recorded.boothUrl}" style="color:#053877;font-weight:700;">Open your Radio booth</a>.</p>`
+        : `<p style="margin:0;">On the day, your Radio show opens an hour before your time: find <strong>Radio</strong> in your dashboard menu and be in it <strong>10 minutes before</strong> you're live. Our AI producer brings you on and off.</p>`}`
         : `<p style="margin:0 0 12px;">Next, from your dashboard: set your show up for the event, send us anything you want played
         (intro, outro, images), and tick the ready-made posts and we'll promote your slot from your own accounts.</p>
       <p style="margin:0;">On the day, be in the studio page <strong>10 minutes before</strong> you're on. We'll email the details ahead of time.</p>`}`,
@@ -224,7 +239,7 @@ function buildHtml(rawInput: ConfirmationEmailInput): string {
 
 function buildText(input: ConfirmationEmailInput): string {
   const next = input.dx
-    ? `Next: tell your audience. Your graphics, caption and link: ${input.dx.shareUrl}\n\nOn the day, your Radio show opens an hour before your time: find Radio in your dashboard menu and be in it 10 minutes before you're live.`
+    ? `Next: tell your audience. Your graphics, caption and link: ${input.dx.shareUrl}\n\n${input.dx.recorded ? `${RADIO_RECORDED_COPY.confirmation(input.dx.recorded.maxMinutes)} Your Radio booth: ${input.dx.recorded.boothUrl}` : "On the day, your Radio show opens an hour before your time: find Radio in your dashboard menu and be in it 10 minutes before you're live."}`
     : `We'll email you the studio details and how to log in ahead of the event. Please be ready and online 10 minutes before your go-live time.`;
   return `You're on the schedule, ${input.hostName}\n\n${input.podcastName} is confirmed for ${input.eventName}.\n\nYou're on air: ${input.onAirStartLabel} - ${input.onAirEndLabel} (${input.timezoneLabel})\n\n${next}\n\nThe schedule: ${input.agendaUrl}\n${input.calendar ? "\n" + calendarText(input.calendar) : ""}`;
 }
@@ -829,6 +844,45 @@ export async function sendOnAirNudge(v: NudgeInput): Promise<string | null> {
   return sendRawEmail({ kind: "sendOnAirNudge", to: v.to, ...renderNudge("onair", v) });
 }
 
+/** A recorded booking's two reminders: the two-day one says where the file stands; the hour-out one says nothing to do, or the last call. */
+async function sendDxRecordedReminder(kind: "final" | "onair", v: DxReminderInput, rec: NonNullable<DxReminderInput["recorded"]>, first: string): Promise<string | null> {
+  const p = (t: string) => `<p style="margin:0 0 16px;">${t}</p>`;
+  const C = RADIO_RECORDED_COPY;
+  const ready = rec.state === "ready";
+  const status = rec.state === "refused" && rec.reason ? `${C.status.refused}: ${rec.reason.trim().replace(/[.!]+$/, "")}` : C.status[rec.state];
+  const link = (href: string, label: string) => `<a href="${href}" style="color:#053877;font-weight:700;">${label}</a>`;
+  let body: string, text: string, subject: string, cta: { href: string; label: string };
+  if (kind === "final") {
+    body = p(`<strong>${escapeHtml(v.show)}</strong> is on MilitaryVoices Radio:`) +
+      `<div style="background:#fff7e6;border:1px solid #f0a71f;border-radius:12px;padding:16px 20px;margin:0 0 18px;"><p style="margin:0;color:#1f2937;font-size:18px;font-weight:800;">${escapeHtml(v.whenLabel)}</p><p style="margin:4px 0 0;color:#6b7280;font-size:13px;">Your episode airs at ${escapeHtml(v.liveLabel)}, after the station's 3-minute intro.</p></div>` +
+      p(`${escapeHtml(C.finalLine(status))} ${link(v.boothUrl, "Open your Radio booth")}.`) +
+      p("Your graphics, caption and link are ready to post, so your audience knows when to tune in.");
+    text = `Hi ${first},\n\n${v.show} is on MilitaryVoices Radio: ${v.whenLabel}. Your episode airs at ${v.liveLabel}, after the station's 3-minute intro.\n\n${C.finalLine(status)} Your Radio booth: ${v.boothUrl}\n\nYour graphics, caption and link: ${v.pageUrl}`;
+    subject = `Two days to go: ${v.show} on MilitaryVoices Radio`;
+    cta = ready ? { href: v.pageUrl, label: "Get your graphics and link" } : { href: v.boothUrl, label: "Add your episode" };
+  } else if (ready) {
+    body = p(escapeHtml(C.onAirReady(v.liveLabel)));
+    text = `Hi ${first},\n\n${C.onAirReady(v.liveLabel)}`;
+    subject = `Your episode airs at ${v.liveLabel}`;
+    cta = { href: `${SITE}/radio`, label: "Listen live" };
+  } else {
+    body = p(`${escapeHtml(C.onAirMissing(rec.closesLabel))} ${link(v.boothUrl, "Open your Radio booth")}.`) + (rec.state === "refused" && rec.reason ? p(escapeHtml(rec.reason)) : "");
+    text = `Hi ${first},\n\n${C.onAirMissing(rec.closesLabel)} Your Radio booth: ${v.boothUrl}${rec.state === "refused" && rec.reason ? `\n\n${rec.reason}` : ""}`;
+    subject = `Add your episode by ${rec.closesLabel}`;
+    cta = { href: v.boothUrl, label: "Add your episode" };
+  }
+  const html = emailShell({
+    banner: `${SITE}/dx/email.jpg`,
+    bannerAlt: "MilitaryVoices Radio",
+    eyebrow: "MilitaryVoices Radio",
+    heading: kind === "final" ? `You're on in two days, ${escapeHtml(first)}` : ready ? `You're on soon, ${escapeHtml(first)}` : `Your episode isn't in yet, ${escapeHtml(first)}`,
+    body,
+    cta,
+    footerNote: "You're getting this because you booked a time on MilitaryVoices Radio. Reply and a person will read it.",
+  });
+  return sendRawEmail({ kind: kind === "final" ? "dxReminderFinal" : "dxReminderOnAir", to: v.to, subject, html, text });
+}
+
 // ---------------------------------------------------------------------------
 // MilitaryVoices Radio's own reminders: its look, its page, its booth.
 // Nothing here points at the Marathon (Andrew, 20 Oct).
@@ -843,6 +897,8 @@ export interface DxReminderInput {
   liveLabel: string;
   pageUrl: string;
   boothUrl: string;
+  /** A recorded booking: the file's state, why it can't air, and when uploads close ("9:00 PM ET"). */
+  recorded?: { state: RadioRecordedState; reason: string; closesLabel: string };
 }
 
 /** "final" two days out (your time, your topic, your graphics); "onair" an hour out (your booth is open). */
@@ -850,6 +906,8 @@ export async function sendDxReminder(kind: "final" | "onair", v: DxReminderInput
   const first = (v.hostName || "").trim().split(/\s+/)[0] || "there";
   const p = (t: string) => `<p style="margin:0 0 16px;">${t}</p>`;
   const final = kind === "final";
+  const rec = v.recorded;
+  if (rec) return sendDxRecordedReminder(kind, v, rec, first);
   const body = final
     ? p(`<strong>${escapeHtml(v.show)}</strong> is on MilitaryVoices Radio:`) +
       `<div style="background:#fff7e6;border:1px solid #f0a71f;border-radius:12px;padding:16px 20px;margin:0 0 18px;"><p style="margin:0;color:#1f2937;font-size:18px;font-weight:800;">${escapeHtml(v.whenLabel)}</p><p style="margin:4px 0 0;color:#6b7280;font-size:13px;">You're live at ${escapeHtml(v.liveLabel)}, after the station's 3-minute intro.</p></div>` +

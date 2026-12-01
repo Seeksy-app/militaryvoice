@@ -82,6 +82,7 @@ import { registerMce } from "./mce.js";
 import { registerCreatomate } from "./creatomate.js";
 import { registerGlimpse } from "./glimpse.js";
 import { registerDigitalExperience, registerRadioSetup } from "./digitalExperience.js";
+import { isRecorded, onAirSecOf, vodStatus, vodChangesCloseMs } from "./radioVod.js";
 import { registerBooth } from "./booth.js";
 import { registerDxBroadcast } from "./dxBroadcast.js";
 import { dxEventIds } from "./digitalExperience.js";
@@ -1205,6 +1206,10 @@ export function registerRoutes(app: Express): void {
               liveLabel: `${d(onAir.start, { hour: "numeric", minute: "2-digit" })} ET`,
               pageUrl: `${PUBLIC_ORIGIN}/radio/book?show=${signup.id}`,
               boothUrl: `${PUBLIC_ORIGIN}/booth/${signup.id}`,
+              ...(isRecorded(signup) ? { recorded: await (async () => {
+                const v = await vodStatus(event, signup);
+                return { state: v.state, reason: v.reason, closesLabel: `${d(new Date(vodChangesCloseMs(event, signup)), { hour: "numeric", minute: "2-digit" })} ET` };
+              })() } : {}),
             });
             if (!sent) await storage.releaseNudge(signup.id, kind);
           } catch (err) {
@@ -10773,7 +10778,11 @@ export function registerRoutes(app: Express): void {
         agendaUrl: `${origin}${schedulePath(event)}`,
         calendar: calendarLinksFor(signup, event, origin),
         // MilitaryVoices Radio's own look, not the Marathon's.
-        ...(event.slug.startsWith("digital-experience") ? { banner: `${origin}/dx/email.jpg`, dx: { shareUrl: `${origin}/radio/book?show=${signup.id}` } } : {}),
+        ...(event.slug.startsWith("digital-experience") ? { banner: `${origin}/dx/email.jpg`, dx: {
+          shareUrl: `${origin}/radio/book?show=${signup.id}`,
+          // A recorded booking: where to upload, and how long it can run (Andrew, 1 Dec: "Later, with reminders").
+          ...(isRecorded(signup) ? { recorded: { boothUrl: `${origin}/booth/${signup.id}`, maxMinutes: onAirSecOf(event, signup) / 60 } } : {}),
+        } } : {}),
       });
       if (id) await storage.recordCadenceSend(event.id, "confirmation", signup.email, id).catch(() => {});
       return !!id;
