@@ -515,6 +515,11 @@ export async function publishPhoto(input: {
   photoUrl: string;
   title: string;
   description?: string;
+  /**
+   * Instagram's whole caption. Upload-Post ignores `description` on Instagram
+   * and posts `title` there, so without this a short title is all IG gets.
+   */
+  instagramCaption?: string;
   /** Post later: an ISO date, read in `timezone` (default UTC). Returns 202 and a job. */
   scheduledDate?: string;
   timezone?: string;
@@ -528,6 +533,7 @@ export async function publishPhoto(input: {
   form.set("user", input.username);
   for (const p of input.platforms) form.append("platform[]", p);
   form.append("photos[]", input.photoUrl);
+  if (input.instagramCaption && input.platforms.includes("instagram")) form.set("instagram_title", input.instagramCaption.slice(0, 2200));
   if (input.addToQueue && !input.scheduledDate) form.set("add_to_queue", "true");
   if (input.externalId) form.set("external_id", input.externalId);
   // Several networks use the title as the caption, so it carries the post.

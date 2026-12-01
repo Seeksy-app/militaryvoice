@@ -139,7 +139,7 @@ export function registerGtm(app: Express, requireAdmin: RequestHandler): void {
       const common = { username: who.username, platforms, title, description: caption || undefined, scheduledDate: when || undefined, timezone: when ? "UTC" : undefined, externalId: `hp-${row.id}` };
       const r = a.kind === "video"
         ? await publishVideo({ ...common, videoUrl: a.url, youtube: platforms.includes("youtube") ? { title, description: caption, privacyStatus: "public" } : undefined })
-        : await publishPhoto({ ...common, photoUrl: a.url });
+        : await publishPhoto({ ...common, photoUrl: a.url, instagramCaption: caption || undefined });
       await storage.updateHostPost(row.id, { status: when ? "scheduled" : "sent", jobId: r.jobId ?? "", requestId: r.requestId ?? `hp-${row.id}` });
       res.json({ ok: true, scheduled: Boolean(when) });
     } catch (err) {
