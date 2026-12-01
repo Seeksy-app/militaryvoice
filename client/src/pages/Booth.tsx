@@ -3,8 +3,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { useQuery } from "@tanstack/react-query";
 import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, PreJoin, RoomAudioRenderer, useLocalParticipant, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
 import { RoomEvent, Track, type RemoteParticipant } from "livekit-client";
-import { Check, CircleAlert, Clapperboard, Copy, Loader2, Mic, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { Check, CircleAlert, Clapperboard, Copy, Loader2, LogIn, Mic, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
+import { apiRequest, getQueryFn } from "@/lib/queryClient";
 import { RadioStreamIn } from "@/components/RadioStreamIn";
 import { durationOf, uploadToStorage } from "@/lib/upload";
 
@@ -288,6 +288,12 @@ function VodPanel({ id, g, info, onChange }: { id: string; g: string; info: Info
   const [preview, setPreview] = useState("");
   const inp = useRef<HTMLInputElement>(null);
   const open = now < Date.parse(vod.changesCloseAtUtc) || info.role === "admin";
+  // The emailed host link (?g=) opens the booth without an account, but a file only goes up from a signed-in browser
+  // (the upload needs a host session). Say so before they pick a file, and again if the upload is refused (PM, 1 Dec).
+  const sess = useQuery<{ email: string } | null>({ queryKey: ["/api/host/session"], queryFn: getQueryFn({ on401: "returnNull" }), retry: false, staleTime: 60_000, enabled: !!g && info.role !== "admin" });
+  const [refused401, setRefused401] = useState(false);
+  const signIn = !!g && info.role !== "admin" && (refused401 || sess.data === null);
+  const signInHref = `/host/dashboard?return=${encodeURIComponent(`/booth/${id}${g ? `?g=${g}` : ""}`)}`;
   const post = async (path: string, body: Record<string, unknown> = {}) => {
     setErr(""); setBusy(true);
     try { await apiRequest("POST", `/api/booth/${id}${path}`, { g: g || undefined, ...body }); onChange(); } catch (e) { setErr(say(e)); } finally { setBusy(false); }
@@ -295,7 +301,7 @@ function VodPanel({ id, g, info, onChange }: { id: string; g: string; info: Info
   const upload = async (file: File) => {
     setErr(""); setPreview("");
     try { const key = await uploadToStorage(file, setPct); setPct(null); await post("/recording", { key, fileName: file.name }); }
-    catch (e) { setPct(null); setErr(say(e)); } finally { if (inp.current) inp.current.value = ""; }
+    catch (e) { setPct(null); if ((e as { status?: number }).status === 401) setRefused401(true); else setErr(say(e)); } finally { if (inp.current) inp.current.value = ""; }
   };
   const listen = async () => {
     if (preview) { setPreview(""); return; }
@@ -308,12 +314,18 @@ function VodPanel({ id, g, info, onChange }: { id: string; g: string; info: Info
       <div className="min-w-0"><p className="font-bold">{title}</p><p className="mt-0.5 text-sm text-white/75">{sub}</p></div>
     </div>
   );
-  const pick = (big = false) => open && (
+  const pick = (big = false) => open && (signIn ? (
+    <div className="mt-4 rounded-xl bg-white/[0.07] p-4" data-testid="booth-vod-signin">
+      <p className="font-bold">{vod.state === "ready" ? "Sign in to send a different file" : "Sign in to upload your episode"}</p>
+      <p className="mt-0.5 text-sm text-white/75 [text-wrap:pretty]">Use the email you booked with. You'll come straight back here.</p>
+      <a href={signInHref} className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#F0A71F] px-5 py-2.5 text-sm font-bold text-[#1a1200] hover:bg-[#f5b94a]"><LogIn className="h-4 w-4" />Sign in</a>
+    </div>
+  ) : (
     <button type="button" disabled={busy} onClick={() => inp.current?.click()}
       className={`inline-flex items-center gap-2 rounded-full bg-[#F0A71F] font-bold text-[#1a1200] hover:bg-[#f5b94a] disabled:opacity-60 ${big ? "mt-4 px-6 py-3 text-base" : "px-5 py-2.5 text-sm"}`} data-testid="booth-vod-pick">
       <Upload className={big ? "h-5 w-5" : "h-4 w-4"} />{big ? "Choose your episode file" : "Send a different file"}
     </button>
-  );
+  ));
   const ghost = "rounded-full border border-white/30 px-4 py-1.5 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-60";
   const spin = <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-[#F0A71F]" />;
   const maxMin = Math.round(vod.maxSec / 60);
@@ -324,15 +336,16 @@ function VodPanel({ id, g, info, onChange }: { id: string; g: string; info: Info
         {row(<Check className="mt-0.5 h-5 w-5 shrink-0 text-[#4ade80]" />, "Ready to air", <>{vod.fileName} · {len(vod.durationSec)} · <span className="whitespace-nowrap">plays {dayName(info.startAtUtc)} {hm(info.onAirAtUtc)} ET</span></>, "ok")}
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={() => void listen()} className={ghost} data-testid="booth-vod-listen">{preview ? "Close the preview" : "Listen to it"}</button>
-          {open && <button type="button" disabled={busy} onClick={() => inp.current?.click()} className={ghost}>Send a different file</button>}
+          {open && !signIn && <button type="button" disabled={busy} onClick={() => inp.current?.click()} className={ghost}>Send a different file</button>}
         </div>
+        {signIn && pick()}
         {preview && <video src={preview} controls autoPlay playsInline className="mt-3 aspect-video w-full rounded-xl bg-black" data-testid="booth-vod-player" />}
       </div>
     )
     : vod.state === "refused" ? (
       <div>
         {row(<CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#fca5a5]" />, "This one can't air", vod.reason || "Try another file.", "no")}
-        <div className="mt-3 flex justify-center">{pick()}</div>
+        <div className={signIn ? "" : "mt-3 flex justify-center"}>{pick()}</div>
       </div>
     )
     : open ? (

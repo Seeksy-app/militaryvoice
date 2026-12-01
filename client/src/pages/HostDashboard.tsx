@@ -397,6 +397,10 @@ export function LoginCard({ pending, start = false }: { pending: PendingSlotSumm
       // previous account's slots after a sign-out/sign-in and showed the wrong
       // person "Choose a time" for a slot they already held.
       queryClient.resetQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("/api/host") });
+      // Sent here from a Radio booth to sign in before uploading (?return=/booth/<id>, with its host link): go back.
+      // Only a booth path, so the link can't be used to send someone anywhere else.
+      const ret = new URLSearchParams(window.location.search).get("return") ?? "";
+      if (/^\/booth\/\d+(\?g=[A-Za-z0-9_-]{1,64})?$/.test(ret)) window.location.assign(ret);
     },
     onError: (err: Error) => toast({ title: "That code didn't work", description: err.message, variant: "destructive" }),
   });
