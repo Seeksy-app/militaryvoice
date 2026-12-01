@@ -13,6 +13,7 @@ import { apiRequest, apiUpload } from "@/lib/queryClient";
 import { Bot, Check, CircleAlert, Clapperboard, Clock, Loader2, Mic, Share2 } from "lucide-react";
 import { CalendarButtons, EditTopic } from "@/components/DxTimes";
 import { DxShare } from "@/components/DxShare";
+import { useTheme } from "@/lib/theme";
 import { isRadioTest } from "@shared/radio";
 
 // MilitaryVoices Radio: a live channel, weekdays 7 am to
@@ -245,6 +246,7 @@ function Episode({ id, vod }: { id: number; vod: Vod }) {
 
 export default function DigitalExperience() {
   const qc = useQueryClient();
+  const night = useTheme().theme === "dark";
   const { data, isLoading } = useQuery<{ days: Day[] }>({ queryKey: ["/api/dx", "upcoming"], queryFn: async () => (await apiRequest("GET", "/api/dx?upcoming=1")).json(), refetchInterval: 60_000 });
   const session = useQuery<{ email: string } | null>({ queryKey: ["dx-session"], queryFn: async () => { const r = await fetch("/api/host/session", { credentials: "include" }); return r.ok ? r.json() : null; } });
   const mine = useQuery<Mine>({ queryKey: ["/api/dx/mine"], enabled: !!session.data, queryFn: async () => (await apiRequest("GET", "/api/dx/mine")).json() });
@@ -287,26 +289,28 @@ export default function DigitalExperience() {
       <NavBar />
       {/* The hero is the artwork itself (client/public/dx), built in the page rather than shown as a picture in a box:
           the name once, big, with the broadcast mic beside it (Andrew, 20 Oct). */}
-      <section className="relative overflow-hidden bg-[#000741] text-white" style={{ background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" }}>
+      {/* Day and Night follow the site theme (Andrew, 1 Dec: "Yes, build it", exports/radio-daynight): Night is the navy
+          artwork; Day is white with navy ink and the studio photo multiplied in, faint. */}
+      <section className={`relative overflow-hidden ${night ? "bg-[#000741] text-white" : "border-b border-[#e4e7ec] bg-white text-[#000741]"}`} style={night ? { background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" } : undefined} data-testid="dx-hero">
         {/* Hosts on the mic in a studio, faded in (Andrew, 20 Oct): it's a broadcast, not an in-person event. Mirrored so the host sits on the right. */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 hidden bg-cover opacity-55 mix-blend-luminosity grayscale md:block" style={{ backgroundImage: "url(/dx/onair.jpg)", backgroundPosition: "center 35%", transform: "scaleX(-1)", WebkitMaskImage: "linear-gradient(270deg, transparent 0%, rgba(0,0,0,.35) 30%, #000 60%)", maskImage: "linear-gradient(270deg, transparent 0%, rgba(0,0,0,.35) 30%, #000 60%)" }} />
-        <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 -left-32 h-[26rem] w-[56rem] opacity-60" style={{ background: "repeating-linear-gradient(-28deg, rgba(255,255,255,.035) 0 26px, transparent 26px 58px)" }} />
+        <div aria-hidden="true" className={`pointer-events-none absolute inset-0 hidden bg-cover grayscale md:block ${night ? "opacity-55 mix-blend-luminosity" : "opacity-35 mix-blend-multiply"}`} style={{ backgroundImage: "url(/dx/onair.jpg)", backgroundPosition: "center 35%", transform: "scaleX(-1)", WebkitMaskImage: "linear-gradient(270deg, transparent 0%, rgba(0,0,0,.35) 30%, #000 60%)", maskImage: "linear-gradient(270deg, transparent 0%, rgba(0,0,0,.35) 30%, #000 60%)" }} />
+        <div aria-hidden="true" className={`pointer-events-none absolute -bottom-40 -left-32 h-[26rem] w-[56rem] opacity-60 ${night ? "" : "hidden"}`} style={{ background: "repeating-linear-gradient(-28deg, rgba(255,255,255,.035) 0 26px, transparent 26px 58px)" }} />
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.35fr_1fr]">
           <div>
             <p className="flex items-center gap-3 text-sm font-extrabold uppercase tracking-[0.2em]"><img src="/logo-wave.png" alt="" className="h-6 w-auto" /> MilitaryVoices Radio</p>
             <p className="mt-6 flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-2 rounded-full bg-[#ED1C24] px-3.5 py-1 text-xs font-black uppercase tracking-[0.18em]"><span className="h-2 w-2 rounded-full bg-white" /> Live From Anywhere</span>
+              <span className="inline-flex items-center gap-2 rounded-full bg-[#ED1C24] px-3.5 py-1 text-xs font-black uppercase tracking-[0.18em] text-white"><span className="h-2 w-2 rounded-full bg-white" /> Live From Anywhere</span>
               {/* The week from the days themselves; no hard-coded fallback, so an empty list never shows an old week. */}
-              {range && <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#F0A71F]">Free beta · {range}</span>}
+              {range && <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#b36b00] dark:text-[#F0A71F]">Free beta · {range}</span>}
             </p>
             <h1 className="mt-4 text-5xl font-black leading-[0.95] tracking-[-0.03em] sm:text-6xl">
-              Your show, live on <span className="text-[#F0A71F]">MilitaryVoices Radio</span>
+              Your show, live on <span className="text-[#b36b00] dark:text-[#F0A71F]">MilitaryVoices Radio</span>
             </h1>
             <p className="mt-5 max-w-xl text-xl font-bold leading-snug [text-wrap:pretty] sm:text-2xl">The live station for military and veteran voices, weekdays 7 am – 10 pm ET.</p>
-            <p className="mt-3 max-w-xl text-base text-white/80 [text-wrap:pretty] sm:text-lg sm:leading-snug">Book a 30- or 60-minute slot and go live on LiveOne, YouTube and MilitaryVoices.ai. Our AI producer opens and closes your show. You just talk.</p>
+            <p className="mt-3 max-w-xl text-base text-[#475467] [text-wrap:pretty] dark:text-white/80 sm:text-lg sm:leading-snug">Book a 30- or 60-minute slot and go live on LiveOne, YouTube and MilitaryVoices.ai. Our AI producer opens and closes your show. You just talk.</p>
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <a href="#pick-a-time" className="inline-flex h-12 items-center rounded-full bg-[#F0A71F] px-7 text-base font-bold text-[#1a1200] hover:bg-[#f5b94a]" data-testid="dx-pick-cta">Book my slot ↓</a>
-              <a href="/radio" className="text-sm font-semibold text-white/85 underline underline-offset-4 hover:text-white" data-testid="dx-listen">Listen live →</a>
+              <a href="/radio" className="text-sm font-semibold text-[#475467] underline underline-offset-4 hover:text-[#000741] dark:text-white/85 dark:hover:text-white" data-testid="dx-listen">Listen live →</a>
             </div>
           </div>
         </div>
