@@ -1,0 +1,372 @@
+<style>
+/* Live Control (phase 3) mockup. Production Command's own palette (client/src/pages/live/ui.tsx): Night is the 27 Nov navy,
+   Day the light dashboard. Night is the default here because this is the show-day room. Sample data, role labels only. */
+:host {
+  --bg:#f3f5f9; --head:#ffffff; --card:#ffffff; --line:#dde3ec; --active:#0b2447; --onActive:#ffffff; --muted:#4f5d72; --dim:#5d6b80;
+  --ink:#0d1b2e; --primary:#0b2447; --onPrimary:#ffffff; --mark:#D7141C; --onMark:#ffffff; --gold:#b07d0a;
+  --ok:#067647; --warn:#8a5a00; --bad:#b42318; --info:#1f4f8f; --alex:#5b3fb5; --hover:rgba(11,36,71,.05);
+  --well:#0b1a30; --wellInk:#dbe4f2; --rowAlt:#f8f9fc; --badRow:#ffffff;
+  --body:'Barlow',system-ui,-apple-system,'Segoe UI',sans-serif; --cond:'Barlow Condensed','Arial Narrow',Arial,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+  color-scheme: light;
+}
+:host(.night) {
+  --bg:#071a33; --head:#0a2142; --card:#0c2445; --line:#1d3a63; --active:#12345f; --onActive:#ffffff; --muted:#a9b8cf; --dim:#7f90ab;
+  --ink:#eef2f8; --primary:#e0b23a; --onPrimary:#0b2447; --mark:#e0b23a; --onMark:#0b2447; --gold:#e0b23a;
+  --ok:#7fe0a6; --warn:#f0c050; --bad:#ff8a80; --info:#8db6f0; --alex:#c4b5fd; --hover:rgba(255,255,255,.06);
+  --well:#04101f; --wellInk:#dbe4f2; --rowAlt:rgba(255,255,255,.02); --badRow:rgba(255,120,110,.08);
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+
+:host{display:block;color:var(--ink);font:14px/1.4 var(--body)}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{text-wrap:balance}
+p,td,.sub{text-wrap:pretty}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.cond{font-family:var(--cond)}
+svg.i{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.s{width:14px;height:14px}
+.ok{color:var(--ok)} .warn{color:var(--warn)} .bad{color:var(--bad)} .mut{color:var(--muted)} .dim{color:var(--dim)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;background:currentColor}
+
+/* Shell: top bar + left nav, as LiveApp.tsx */
+.top{display:flex;align-items:center;gap:14px;height:56px;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));background:var(--head);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.brand b{font:700 17px var(--cond);letter-spacing:.06em}
+.mark{font:italic 700 13px var(--cond);letter-spacing:.08em;background:var(--mark);color:var(--onMark);border-radius:4px;padding:1px 6px}
+.ptitle{border-left:1px solid var(--line);padding-left:14px;min-width:0}
+.ptitle p:first-child{font:600 15px var(--cond);letter-spacing:.04em}
+.ptitle p:last-child{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:4px}
+.top .sp{flex:1}
+.onair{display:inline-flex;align-items:center;gap:7px;font:700 13px var(--cond);letter-spacing:.08em;white-space:nowrap}
+.onair .dot{background:#D7141C;box-shadow:0 0 0 3px rgba(215,20,28,.22)}
+.clock{font:500 13px var(--mono);color:var(--muted);white-space:nowrap}
+.who{font-size:13px;color:var(--muted);white-space:nowrap}
+.dn{display:flex;border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px}
+.dn button{font:600 12.5px var(--body);display:flex;align-items:center;gap:6px;height:28px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
+.dn button.on{background:var(--active);color:var(--onActive)}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - 56px)}
+nav.side{border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px}
+nav.side a{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:7px;color:var(--ink);text-decoration:none;font-weight:500;font-size:14px}
+nav.side a .ph{margin-left:auto;font:500 10.5px var(--mono);color:var(--dim)}
+nav.side a.on{background:var(--active);color:var(--onActive)}
+nav.side a.on .ph{color:var(--onActive);opacity:.75}
+
+main{padding:16px max(16px,env(safe-area-inset-right,0px)) 32px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.phead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.phead h1{font:600 26px var(--cond);letter-spacing:.01em;white-space:nowrap}
+.stages{display:flex;gap:4px;flex-wrap:wrap}
+.stages button{font:600 13px var(--body);height:32px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.stages button.on{background:var(--active);border-color:var(--active);color:var(--onActive)}
+.stages .dot{width:7px;height:7px}
+.phead .sp{flex:1}
+.btn{font:600 13px var(--body);height:32px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--ink);display:inline-flex;align-items:center;gap:7px;white-space:nowrap;cursor:pointer}
+.btn.pri{background:var(--primary);border-color:var(--primary);color:var(--onPrimary)}
+.btn.sm{height:26px;padding:0 9px;font-size:12.5px}
+
+/* Status strip */
+.strip{display:grid;grid-template-columns:1.5fr repeat(4,1fr);border:1px solid var(--line);border-radius:9px;background:var(--card);overflow:hidden}
+.strip>div{padding:9px 14px;border-right:1px solid var(--line);min-width:0}
+.strip>div:last-child{border-right:0}
+.lab{font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.strip .v{font-weight:600;font-size:14.5px;display:flex;align-items:center;gap:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.strip .v small{font:500 12px var(--mono);color:var(--muted)}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);gap:12px;align-items:start}
+.col{display:flex;flex-direction:column;gap:12px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:12px 14px;min-width:0}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:10px;min-height:24px}
+.ch .lab{flex:none}
+.ch .note{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ch .sp{flex:1}
+
+/* Feeds */
+.feeds{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.feed{border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.feed.lost{border-color:var(--bad)}
+.pic{aspect-ratio:16/9;max-width:100%;background:var(--well);position:relative;color:var(--wellInk);overflow:hidden}
+.pic svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.pic .tag{position:absolute;left:7px;top:7px;font:700 12px var(--cond);letter-spacing:.06em;background:rgba(4,16,31,.78);color:#fff;border-radius:4px;padding:2px 6px;display:flex;gap:6px;align-items:center}
+.pic .tag kbd{font:600 11px var(--mono);background:#e0b23a;color:#0b2447;border-radius:3px;padding:0 4px}
+.pic .aud{position:absolute;right:7px;top:7px;font:600 11px var(--mono);background:rgba(4,16,31,.78);color:#fff;border-radius:4px;padding:2px 6px;display:flex;align-items:center;gap:5px}
+.pic .meter{position:absolute;right:7px;bottom:7px;display:flex;gap:2px;align-items:flex-end;height:22px}
+.pic .meter i{width:4px;background:#7fe0a6;border-radius:1px}
+.pic .meter i.y{background:#f0c050}
+.pic .air{position:absolute;left:7px;bottom:7px;font:700 11px var(--cond);letter-spacing:.08em;background:#D7141C;color:#fff;border-radius:3px;padding:1px 6px}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.feedrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:10px;margin-top:10px}
+.prog,.addcam{border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;align-items:center;gap:10px;font-size:12.5px;min-width:0;flex-wrap:wrap}
+.prog .state{margin-left:auto}
+.addcam{border-style:dashed}
+.addcam .btn{margin-left:auto}
+.fld{display:inline-flex;align-items:center;gap:6px}
+.fl{color:var(--muted)}
+.sel{border:1px solid var(--line);border-radius:6px;padding:2px 8px;font-weight:600;display:inline-flex;align-items:center;gap:4px;background:var(--card)}
+.opts{display:inline-flex;gap:2px;border:1px solid var(--line);border-radius:6px;padding:1px}
+.opt{padding:1px 7px;border-radius:4px;color:var(--muted);font-weight:600;white-space:nowrap}
+.opt.on{background:var(--active);color:var(--onActive)}
+.step,.step span,.rad+.mut,.tag{white-space:nowrap}
+.rad{margin-left:8px}
+.fstats{padding:8px 9px;display:grid;grid-template-columns:1fr 1fr;gap:3px 10px;font-size:12px}
+.fstats .k{color:var(--muted)}
+.fstats .n{font:500 12px var(--mono);text-align:right}
+.fst{display:flex;align-items:center;gap:6px;padding:7px 9px;border-top:1px solid var(--line);font-size:12.5px;font-weight:600}
+.fst .sp{flex:1}
+.fst a{font-weight:600;color:var(--info);text-decoration:none;font-size:12px}
+.keys{margin-top:10px;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.keys b{color:var(--ink);font-weight:600}
+
+/* Audio */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+table{border-collapse:collapse;width:100%}
+td,th{padding:6px 0;border-top:1px solid var(--line);text-align:left;font-size:13px;vertical-align:middle}
+th{font:600 11.5px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-top:0;padding-top:0}
+td.r,th.r{text-align:right}
+.rad{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--dim);display:inline-block;position:relative;flex:none;vertical-align:-3px}
+.rad.on{border-color:var(--primary)}
+.rad.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--primary)}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:6px;overflow:hidden;font:500 12.5px var(--mono)}
+.step span{padding:2px 8px;min-width:58px;text-align:right}
+.step i{font-style:normal;padding:2px 7px;color:var(--muted);border-left:1px solid var(--line)}
+.step i:first-child{border-left:0;border-right:1px solid var(--line)}
+
+/* Destinations */
+.dest td:first-child{width:28px}
+.brandic{width:20px;height:20px;display:block}
+.sub{display:block;font-size:12px;color:var(--muted)}
+
+/* Go / no-go */
+.signs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.sign{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.sign .r{font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sign .s{font:700 18px var(--cond);letter-spacing:.04em;display:flex;align-items:center;gap:6px;margin-top:1px}
+.sign .w{font-size:12px;color:var(--muted)}
+.sign.go{border-color:var(--ok)} .sign.go .s{color:var(--ok)}
+.sign.wait .s{color:var(--muted)}
+.chk{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--dim);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.chk.on{background:var(--ok);border-color:var(--ok)}
+.chk.on svg{width:11px;height:11px;stroke:#fff;stroke-width:3.2}
+.chk.no{border-color:var(--bad)}
+.chk.no svg{width:10px;height:10px;stroke:var(--bad);stroke-width:3.2}
+.items td{padding:6px 0}
+.items td:first-child{width:24px}
+.items .own{font-size:12px;color:var(--muted);white-space:nowrap}
+
+/* Incidents */
+.inc td{font-size:13px}
+.inc tr.open td:first-child{box-shadow:inset 3px 0 0 var(--bad)}
+.inc td:first-child{padding-left:9px;width:44px;font:500 12px var(--mono);color:var(--muted)}
+.m-only{display:none}
+.state{font-weight:600;font-size:12.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+
+/* Tabs: kit, call times, escalation */
+.tabs{display:flex;gap:16px;border-bottom:1px solid var(--line);margin:-2px 0 8px}
+.tabs span{font-weight:600;font-size:13px;color:var(--muted);padding-bottom:7px;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.tabs span.on{color:var(--ink);border-color:var(--primary)}
+.tree{display:flex;flex-direction:column;gap:6px}
+.lvl{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;align-items:center;border:1px solid var(--line);border-radius:7px;padding:6px 9px;font-size:13px}
+.lvl .n{font:600 12px var(--mono);color:var(--muted)}
+.lvl b{font-weight:600}
+.lvl .t{font:500 12px var(--mono);color:var(--muted);white-space:nowrap}
+.rule{font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:flex-start;line-height:1.35}
+.rule svg{margin-top:1px}
+.foot{display:flex;gap:10px;align-items:center;font-size:12.5px;color:var(--muted);border:1px solid var(--line);border-radius:9px;padding:9px 14px;background:var(--card)}
+
+/* Phone */
+@media (max-width: 760px){
+  .shell{grid-template-columns:1fr}
+  nav.side{display:none}
+  .who,.ptitle,.dn span,.top .clock,.ch .note,.inc .oc{display:none}
+  .m-only{display:block !important}
+  .fst{white-space:nowrap}
+  .top{gap:10px}
+  .ptitle{padding-left:10px}
+  main{padding:12px max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
+  .phead h1{font-size:23px}
+  .phead .btn{display:none}
+  .stages{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto}
+  .strip{grid-template-columns:1fr 1fr}
+  .strip>div:first-child{grid-column:1 / -1;border-bottom:1px solid var(--line);border-right:0}
+  .strip>div:nth-child(3),.strip>div:nth-child(5){border-right:0}
+  .strip>div:nth-child(2),.strip>div:nth-child(3){border-bottom:1px solid var(--line)}
+  .grid,.two{grid-template-columns:1fr}
+  .feeds{grid-template-columns:1fr 1fr;gap:8px}
+  .feedrow{grid-template-columns:1fr}
+  .fstats{display:none}
+  .signs{grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .sign{padding:7px 8px}
+  .sign .s{font-size:16px}
+  .sign .w{display:none}
+  .hide-m{display:none}
+}
+
+main{padding:0 !important}
+main{container-type:inline-size}
+@container (max-width:1180px){.feeds{grid-template-columns:1fr 1fr}.feedrow{grid-template-columns:1fr}}
+@container (min-width:700px) and (max-width:1180px){.strip{grid-template-columns:1.9fr repeat(4,1fr)}}
+.demo{font:600 10.5px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);border:1px solid var(--line);border-radius:4px;padding:1px 6px;margin-left:8px;white-space:nowrap;vertical-align:1px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--active);color:var(--onActive);font:600 13px var(--body);padding:9px 14px;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);z-index:50}
+button,a{cursor:pointer}
+</style>
+<main>
+    <div class="phead">
+      <h1>Live Control</h1>
+      <div class="stages" role="tablist" aria-label="Stage">
+        <button class="on" type="button"><span class="dot" style="color:#D7141C"></span>Exhibit Hall Stage</button>
+        <button type="button"><span class="dot ok"></span>General Session Hall</button>
+        <button type="button"><span class="dot dim"></span>Breakout Room B</button>
+      </div>
+      <div class="sp"></div>
+      <button class="btn" type="button"><svg class="i s" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Log incident</button>
+      <button class="btn pri" type="button"><svg class="i s" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8M12 18v4"/></svg>Open Producer Console</button>
+    </div>
+
+    <div class="strip">
+      <div><p class="lab">On air now · Day 2, Sun Aug 1</p><p class="v">Segment 3: Speakers on stage <small>11:26 in</small></p><p style="margin-top:4px"><span class="demo" style="margin-left:0">Sample data · demo</span></p></div>
+      <div><p class="lab">Up next</p><p class="v">Transition <small>10:30</small></p></div>
+      <div><p class="lab">Feeds</p><p class="v"><span class="dot warn"></span>4 of 5 healthy</p></div>
+      <div><p class="lab">Destinations</p><p class="v"><span class="dot ok"></span>3 live · 2 standby</p></div>
+      <div><p class="lab">Recording</p><p class="v"><span class="dot ok"></span>Cloud + local ISO</p></div>
+    </div>
+
+    <div class="grid">
+      <div class="col">
+        <section class="card">
+          <div class="ch"><p class="lab">Feeds · Exhibit Hall Stage</p><span class="note">SRT to our ingest box · 1080p30 · buffer 1,200 ms</span><span class="sp"></span><button class="btn sm" type="button"><svg class="i s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add a camera</button></div>
+          <div class="feeds">
+            <div class="feed">
+              <div class="pic"><img src="/live-demo/cam1-wide.jpg" alt="Cam 1 · Wide">
+                <span class="tag"><kbd>1</kbd>Cam 1 · Wide</span>
+                <span class="air">PROGRAM</span>
+                <span class="meter"><i style="height:9px"></i><i style="height:15px"></i><i class="y" style="height:19px"></i><i style="height:12px"></i></span>
+              </div>
+              <div class="fstats"><span class="k">Bitrate</span><span class="n">8.1 Mb/s</span><span class="k">Round trip</span><span class="n">38 ms</span><span class="k">Packet loss</span><span class="n">0.02%</span><span class="k">Up</span><span class="n">3 h 07 m</span><span class="k">Audio</span><span class="n">source</span></div>
+              <div class="fst ok"><span class="dot"></span>Healthy<span class="sp"></span><a href="#" style="white-space:nowrap">Key</a></div>
+            </div>
+            <div class="feed">
+              <div class="pic"><img src="/live-demo/cam2-three.jpg" alt="Cam 2 · Three-shot">
+                <span class="tag"><kbd>2</kbd>Cam 2 · Three-shot</span>
+              </div>
+              <div class="fstats"><span class="k">Bitrate</span><span class="n">7.9 Mb/s</span><span class="k">Round trip</span><span class="n">41 ms</span><span class="k">Packet loss</span><span class="n">0.04%</span><span class="k">Up</span><span class="n">3 h 07 m</span><span class="k">Delay</span><span class="n">+40 ms</span></div>
+              <div class="fst ok"><span class="dot"></span>Healthy<span class="sp"></span><a href="#" style="white-space:nowrap">Key</a></div>
+            </div>
+            <div class="feed">
+              <div class="pic"><img src="/live-demo/cam3-close.jpg" alt="Cam 3 · Close-up">
+                <span class="tag"><kbd>3</kbd>Cam 3 · Close-up</span>
+              </div>
+              <div class="fstats"><span class="k">Bitrate</span><span class="n warn">4.2 Mb/s</span><span class="k">Round trip</span><span class="n warn">164 ms</span><span class="k">Packet loss</span><span class="n warn">1.8%</span><span class="k">Up</span><span class="n">0 h 41 m</span><span class="k">Delay</span><span class="n">+80 ms</span></div>
+              <div class="fst warn"><span class="dot"></span>Packet loss<span class="sp"></span><a href="#" style="white-space:nowrap">Incident 4</a></div>
+            </div>
+            <div class="feed">
+              <div class="pic"><img src="/live-demo/cam4-side.jpg" alt="Cam 4 · Step &amp; repeat">
+                <span class="tag"><kbd>4</kbd>Cam 4 · Step &amp; repeat</span>
+              </div>
+              <div class="fstats"><span class="k">Bitrate</span><span class="n">7.6 Mb/s</span><span class="k">Round trip</span><span class="n">44 ms</span><span class="k">Packet loss</span><span class="n">0.03%</span><span class="k">Up</span><span class="n">1 h 12 m</span><span class="k">Delay</span><span class="n">+60 ms</span></div>
+              <div class="fst ok"><span class="dot"></span>Healthy · standby<span class="sp"></span><a href="#" style="white-space:nowrap">Key</a></div>
+            </div>
+          </div>
+          <div class="feedrow">
+            <div class="prog"><span class="lab">Program</span><span>From the on-site switcher, sent as the backup</span><span class="mono mut hide-m">6.0 Mb/s · 40 ms · 0.01%</span><span class="state ok"><span class="dot"></span>Healthy · standby</span></div>
+            <div class="addcam">
+              <span class="lab">Add a camera</span>
+              <span class="fld"><span class="fl">Name</span><span class="sel">Standby <svg class="i s" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></span></span>
+              <span class="opts hide-m"><span class="opt on">Standby</span><span class="opt">Side stage</span><span class="opt">Step and repeat</span><span class="opt">Other…</span></span>
+              <span class="fld"><span class="fl">Key</span><span class="mono">5</span></span>
+              <button class="btn sm pri" type="button"><svg class="i s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add and issue key</button>
+            </div>
+          </div>
+          <div class="keys"><svg class="i s" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Feeds are issued by the <b>MV Producer</b>. Each key shows once; reissuing one cuts that feed until the crew pastes the new key.</span><span class="hide-m">Keys 1–4 take a camera in the console. Venue upload: <b class="mono">212 Mb/s</b> hardline · <b class="mono">48 Mb/s</b> cellular, standby</span></div>
+        </section>
+
+        <div class="two">
+          <section class="card">
+            <div class="ch"><p class="lab">Audio</p><span class="note">One source for every feed</span></div>
+            <table>
+              <tr><th>Feed</th><th>Source</th><th class="r">Delay</th></tr>
+              <tr><td>Cam 1 · Wide</td><td><span class="rad on"></span> Venue mix</td><td class="r"><span class="mono mut">source</span></td></tr>
+              <tr><td>Cam 2 · Three-shot</td><td><span class="rad"></span> <span class="mut">Camera mic</span></td><td class="r"><span class="step"><i>−</i><span>+40 ms</span><i>+</i></span></td></tr>
+              <tr><td>Cam 3 · Close-up</td><td><span class="rad"></span> <span class="mut">Camera mic</span></td><td class="r"><span class="step"><i>−</i><span>+80 ms</span><i>+</i></span></td></tr>
+              <tr><td>Cam 4 · Step &amp; repeat</td><td><span class="rad"></span> <span class="mut">Camera mic</span></td><td class="r"><span class="step"><i>−</i><span>+60 ms</span><i>+</i></span></td></tr>
+              <tr><td>Program</td><td><span class="rad"></span> <span class="mut">Switcher mix</span></td><td class="r"><span class="step"><i>−</i><span>0 ms</span><i>+</i></span></td></tr>
+            </table>
+            <p class="rule" style="margin-top:8px"><svg class="i s ok" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Lip sync set at rehearsal on Saturday: under 2&nbsp;ms of drift.</p>
+          </section>
+
+          <section class="card dest">
+            <div class="ch"><p class="lab">Destinations</p><span class="sp"></span><span class="note">Renews in 8 h 51 m</span></div>
+            <table>
+              <tr><td><svg class="brandic" viewBox="0 0 24 24" aria-label="YouTube"><path fill="#FF0000" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8Z"/><path fill="#fff" d="m9.6 15.6 6.2-3.6-6.2-3.6Z"/></svg></td><td>Client YouTube<span class="sub">Primary · 1,284 watching</span></td><td class="r"><span class="state ok"><span class="dot"></span>Live</span></td></tr>
+              <tr><td><svg class="brandic" viewBox="0 0 24 24" aria-label="Facebook"><path fill="#0866FF" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12Z"/></svg></td><td>Client Facebook<span class="sub">Primary · 412 watching</span></td><td class="r"><span class="state ok"><span class="dot"></span>Live</span></td></tr>
+              <tr><td><span class="mark" style="font-size:10px;padding:1px 4px">MV</span></td><td>Watch page<span class="sub">militaryvoices.ai · 96 watching</span></td><td class="r"><span class="state ok"><span class="dot"></span>Live</span></td></tr>
+              <tr><td><svg class="brandic" viewBox="0 0 24 24" aria-label="YouTube"><path fill="#FF0000" d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8Z"/><path fill="#fff" d="m9.6 15.6 6.2-3.6-6.2-3.6Z"/></svg></td><td>YouTube backup ingest<span class="sub">From the on-site switcher</span></td><td class="r"><span class="state mut"><span class="dot"></span>Standby</span></td></tr>
+              <tr><td><svg class="brandic" viewBox="0 0 24 24" aria-label="Facebook"><path fill="#0866FF" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12Z"/></svg></td><td>Facebook backup ingest<span class="sub">From the on-site switcher</span></td><td class="r"><span class="state bad"><span class="dot"></span>No signal</span></td></tr>
+            </table>
+            <p class="rule" style="margin-top:8px"><svg class="i s" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>Watchdog on: a dead broadcast restarts by itself.</p>
+          </section>
+        </div>
+
+        <section class="card">
+          <div class="ch"><p class="lab">Incidents</p><span class="note">2 open · every one has an owner and a deadline</span><span class="sp"></span><button class="btn sm" type="button"><svg class="i s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Log incident</button></div>
+          <table class="inc">
+            <tr><th style="padding-left:9px">No.</th><th>What happened</th><th class="oc">Owner</th><th class="oc">Due</th><th class="r">State</th></tr>
+            <tr class="open"><td>4</td><td>Cam 3 dropping packets, round trip over 150 ms<span class="sub m-only">Crew Lead · due 10:15 AM</span></td><td class="oc">Crew Lead</td><td class="mono oc">10:15 AM</td><td class="r"><span class="state bad"><span class="dot"></span>Open</span></td></tr>
+            <tr class="open"><td>3</td><td>Facebook backup ingest has no signal<span class="sub m-only">MV Producer · due Before Seg 4</span></td><td class="oc">MV Producer</td><td class="mono oc">Before Seg 4</td><td class="r"><span class="state bad"><span class="dot"></span>Open</span></td></tr>
+            <tr><td>2</td><td>Sponsor close ad: old logo in the file<span class="sub m-only">MV Editor · due 9:40 AM</span></td><td class="oc">MV Editor</td><td class="mono oc">9:40 AM</td><td class="r"><span class="state ok"><span class="dot"></span>Fixed 9:31</span></td></tr>
+            <tr class="hide-m"><td>1</td><td>Lav mic 2 crackle at the mic check<span class="sub m-only">Crew Operator · due 8:45 AM</span></td><td class="oc">Crew Operator</td><td class="mono oc">8:45 AM</td><td class="r"><span class="state ok"><span class="dot"></span>Fixed 8:38</span></td></tr>
+          </table>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="card">
+          <div class="ch"><p class="lab">Go / no-go · Day 2</p><span class="sp"></span><span class="note">Opened 7:30 AM</span></div>
+          <div class="signs">
+            <div class="sign go"><p class="r">Crew Lead</p><p class="s">GO</p><p class="w">Technical · 8:52 AM</p></div>
+            <div class="sign go"><p class="r">MV Producer</p><p class="s">GO</p><p class="w">Stream · 8:55 AM</p></div>
+            <div class="sign go"><p class="r">Client Admin</p><p class="s">GO</p><p class="w">Content · 8:58 AM</p></div>
+          </div>
+          <table class="items">
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>Hardline and cellular held every feed for an hour</td><td class="r own">Crew Lead</td></tr>
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>Test stream reached every destination</td><td class="r own">MV Producer</td></tr>
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>Failover drill: program back in 22 s</td><td class="r own">MV Producer</td></tr>
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>Local ISO recording on every camera</td><td class="r own">Crew Operator</td></tr>
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>Run of show approved, version 14</td><td class="r own">Client Admin</td></tr>
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>Backup ingest receiving on both platforms</td><td class="r own">MV Producer</td></tr>
+          </table>
+          <p class="rule" style="margin-top:8px"><svg class="i s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Each role signs its own line; nobody signs for another. A No-go item opens an incident.</p>
+        </section>
+
+        <section class="card">
+          <div class="tabs"><span class="on">Escalation</span><span>Call times</span><span>Kit list</span></div>
+          <div class="tree">
+            <div class="lvl"><span class="n">1</span><span><b>Crew Lead</b> <span class="mut">· on site, the room and the kit</span></span><span class="t">within 2 min</span></div>
+            <div class="lvl"><span class="n">2</span><span><b>MV Producer</b> <span class="mut">· remote, the stream</span></span><span class="t">within 2 min</span></div>
+            <div class="lvl"><span class="n">3</span><span><b>MV Admin</b> <span class="mut">· decides a fallback</span></span><span class="t">within 5 min</span></div>
+            <div class="lvl"><span class="n">4</span><span><b>Client Admin</b> <span class="mut">· told of anything on air</span></span><span class="t">within 10 min</span></div>
+          </div>
+          <p class="rule" style="margin-top:9px"><svg class="i s" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2Z"/></svg>Phone numbers are on file for each role. Call, then log it here.</p>
+          <table style="margin-top:10px" class="hide-m">
+            <tr><th>Call times · Day 2</th><th class="r">ET</th></tr>
+            <tr><td>Crew on site, kit check</td><td class="r mono">6:30 AM</td></tr>
+            <tr><td>MV Producer online, feeds up</td><td class="r mono">7:00 AM</td></tr>
+            <tr><td>Go / no-go opens</td><td class="r mono">7:30 AM</td></tr>
+            <tr><td>Doors</td><td class="r mono">8:30 AM</td></tr>
+            <tr><td>First segment</td><td class="r mono">9:00 AM</td></tr>
+          </table>
+        </section>
+
+        <section class="card hide-m">
+          <div class="ch"><p class="lab">Kit · Exhibit Hall Stage</p><span class="sp"></span><span class="note">11 of 12 checked</span></div>
+          <table class="items">
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>4 cameras with SRT encoders</td><td class="r own">Crew</td></tr>
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>Switcher, ISO recorder, audience screen</td><td class="r own">Crew</td></tr>
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>Bonded cellular unit</td><td class="r own">Crew</td></tr>
+            <tr><td><span class="chk on"><svg viewBox="0 0 24 24" fill="none"><path d="M20 6 9 17l-5-5"/></svg></span></td><td>4 lav mics and 2 handhelds, spare batteries</td><td class="r own">Crew</td></tr>
+            <tr><td><span class="chk"></span></td><td>Spare SRT encoder on the bench</td><td class="r own">Crew Lead</td></tr>
+          </table>
+        </section>
+      </div>
+    </div>
+
+    <div class="foot"><svg class="i s" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="10"/></svg><span>Live Control watches the show; it never switches it. Only Take or a key in the Producer Console change what's on air, and the clock never ends a segment.</span></div>
+  </main>

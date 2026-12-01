@@ -14,6 +14,7 @@ import Approvals from "./Approvals";
 import ClientPortal from "./ClientPortal";
 import RunOfShow from "./RunOfShow";
 import Alex from "./Alex";
+import LiveControlDemo from "./LiveControlDemo";
 
 /**
  * Military Voices LIVE at /live (phase 1, 26 Nov 2026). MV staff and crew get Production Command (navy); a client
@@ -89,6 +90,8 @@ export default function LiveApp() {
           <Route key="approvals" path="/approvals"><Shell><Approvals /></Shell></Route>,
           <Route key="ros" path="/run-of-show/:view?">{(p) => <Shell><RunOfShow view={p.view ?? ""} /></Shell>}</Route>,
           <Route key="ai" path="/ai"><Shell><Alex /></Shell></Route>,
+          // Live Control is a static sample-data demo until phase 3 is built (Andrew, 1 Dec: "please make this live").
+          <Route key="control" path="/control"><Shell><LiveControlDemo theme={theme} /></Shell></Route>,
           ...NAV.filter((n) => n.phase > 2).map((n) => (
             <Route key={n.href} path={n.href}><Shell><ComingPage title={n.label} phase={n.phase} what={n.what ?? ""} /></Shell></Route>
           )),
