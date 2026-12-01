@@ -33,12 +33,16 @@ const slotStartMs = (ev: EventRow, i: number) => Date.parse(ev.startAtUtc) + i *
 
 export function registerDigitalExperience(app: Express, d: Deps): void {
   /** The week: each day's slots, open or whose. Public; no contact details. */
-  app.get("/api/dx", async (_req, res) => {
+  app.get("/api/dx", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
+    // ?upcoming=1: only days not over yet, for /radio/book (1 Dec: a new week sits behind the old ones). Admin and
+    // /events read every day, past weeks included, so the default stays the whole list.
+    const upcoming = req.query.upcoming === "1";
     const days = [];
     for (const id of await dxEventIds()) {
       const ev = await storage.getEventById(id);
       if (!ev) continue;
+      if (upcoming && slotStartMs(ev, slotsIn(ev)) <= Date.now()) continue;
       const list = (await storage.listSignups(ev.id)).filter(active);
       const owner = new Map<number, { id: number; show: string; host: string; photo: string; first: boolean; span: number }>();
       for (const s of list) held(s).forEach((i, k) => owner.set(i, { id: s.id, show: s.podcastName, host: s.hostName, photo: s.photoUrl, first: k === 0, span: s.slotSpan || 1 }));

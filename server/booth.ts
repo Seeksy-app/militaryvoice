@@ -16,7 +16,7 @@ import { dxEventIds } from "./digitalExperience.js";
 import { cornerLogoOf } from "./showLogo.js";
 import { buildShareCard } from "./shareCard.js";
 import { signedRecordingUrl, putRecordingObject } from "./recordingStorage.js";
-import { radioBed, radioMusicCredits } from "./studioLibrary.js";
+import { RADIO_BEDS, radioBed, radioMusicCredits, type RadioBedJob } from "./studioLibrary.js";
 import type { EventRow, SignupRow } from "../shared/schema.js";
 
 /** How early the booth opens, and how long after their end it stays open. */
@@ -96,6 +96,24 @@ async function radioDay(): Promise<EventRow | undefined> {
 type VoiceMap = { welcome?: { key: string; sec: number }; signoff?: { key: string; sec: number }; map: Record<string, { introKey?: string; outroKey?: string }> };
 async function readVoice(): Promise<VoiceMap> {
   try { const j = JSON.parse((await storage.getSetting("dx:voice")) ?? "{}"); return { welcome: j.welcome, signoff: j.signoff, map: j.map ?? {} }; } catch { return { map: {} }; }
+}
+
+/**
+ * The station's music for off-air listening: each Radio bed once, in the day's order (welcome, intro, outro,
+ * sign-off, then the dead-air bed), with its CC BY 4.0 credit. A bed whose link won't sign is left out.
+ */
+async function stationLoop(): Promise<Array<{ title: string; artist: string; credit: string; page: string; sec: number; url: string }>> {
+  const seen = new Set<string>();
+  const out: Array<{ title: string; artist: string; credit: string; page: string; sec: number; url: string }> = [];
+  for (const job of Object.keys(RADIO_BEDS) as RadioBedJob[]) {
+    let x;
+    try { x = radioBed(job); } catch { continue; }
+    if (seen.has(x.slug)) continue;
+    seen.add(x.slug);
+    const url = await signedRecordingUrl(x.key, 6 * 3600).catch(() => "");
+    if (url) out.push({ title: x.source.title, artist: x.source.artist, credit: x.source.credit ?? "", page: x.source.page, sec: x.sec, url });
+  }
+  return out;
 }
 
 /** An admin can open one booking's booth early, so the host and guests can get in before the hour. */
@@ -206,13 +224,17 @@ export function registerBooth(app: Express): void {
   app.get("/api/radio", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const ev = await radioDay();
-    if (!ev) return res.json({ day: null, music: radioMusicCredits() });
-    const studio = await storage.getOrCreateStudio(ev.id);
+    if (!ev) return res.json({ day: null, music: radioMusicCredits(), loop: await stationLoop() });
+    // Look, don't make: every page's nav chip asks this, and a new day must not get a studio just from being read.
+    const studio = (await storage.listStudios(ev.id))[0];
     const list = (await storage.listSignups(ev.id)).filter((s) => s.status !== "cancelled").sort((a, b) => a.slotIndex - b.slotIndex);
     const start = ms(ev.startAtUtc), end = start + ev.durationHours * 3600_000;
+    const onAir = studio?.status === "Live" || (Date.now() >= start && Date.now() < end);
     res.json({
       day: { eventId: ev.id, name: ev.name, startAtUtc: ev.startAtUtc, endAtUtc: new Date(end).toISOString() },
-      onAir: studio.status === "Live" || (Date.now() >= start && Date.now() < end),
+      onAir,
+      // Off air, listeners hear the station's music (no LiveKit): the beds in order, signed for 6 h.
+      loop: onAir ? [] : await stationLoop(),
       youtube: (await storage.getSetting("dx:youtube-url")) ?? "",
       liveone: (await storage.getSetting("dx:liveone-url")) ?? "",
       // The station's music, for the credit under the lineup (CC BY 4.0: title, artist, licence, and that we changed it).
@@ -441,6 +463,11 @@ export function registerBooth(app: Express): void {
     if (!isLiveKitConfigured()) return res.status(503).json({ message: "The station isn't on yet." });
     const ev = await radioDay();
     if (!ev) return res.status(404).json({ message: "Nothing scheduled." });
+    // Only while the day is on (from 15 minutes before to 10 after) or the studio is live: off air nothing publishes,
+    // and a listener sitting in the room only costs LiveKit minutes (1 Dec). Off air the page plays /api/radio's loop.
+    const start = ms(ev.startAtUtc), end = start + ev.durationHours * 3600_000, now = Date.now();
+    const live = (await storage.listStudios(ev.id))[0]?.status === "Live";
+    if (!live && (now < start - 15 * 60_000 || now >= end + 10 * 60_000)) return res.status(404).json({ message: "The station is off air.", offAir: true });
     const studio = await storage.getOrCreateStudio(ev.id);
     const token = await studioToken({ room: roomName(studio.id), identity: `listener-${crypto.randomBytes(6).toString("hex")}`, name: "Listener", canPublish: false, attributes: { role: "listener" } });
     res.json({ url: publicLiveKitUrl(), token, eventId: ev.id });
