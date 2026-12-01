@@ -8,9 +8,9 @@
 // pick a time and book it there, signed in with an emailed code. An hour is
 // one booking holding two slots (signups.slot_span = 2).
 import type { Express, RequestHandler } from "express";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { db, storage } from "./storage.js";
-import { insertSignupSchema, signups, type EventRow, type SignupRow } from "../shared/schema.js";
+import { insertSignupSchema, signups, siteSettings, type EventRow, type SignupRow } from "../shared/schema.js";
 import { vodStatus } from "./radioVod.js";
 
 type Deps = {
@@ -190,6 +190,9 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
     });
     if (!parsed.success) return res.status(400).json({ message: parsed.error.issues[0]?.message ?? "Something in the form isn't right." });
     const created = await storage.createSignup(parsed.data);
+    // Which link brought them (?src= on /radio/book, e.g. a social post or email-radio-dec7), for the per-source count.
+    const src = cleanSrc(b.src);
+    if (src) await storage.setSetting(`${SRC_PREFIX}${created.id}`, src).catch(() => {});
     const origin = `${req.protocol}://${req.get("host")}`;
     const all = (await storage.listSignups(ev.id)).filter(active);
     await Promise.allSettled([
@@ -206,7 +209,29 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
  * dx:events. Old ids stay for history. Calling it again changes nothing that's already there; dryRun: true
  * says what it would do and writes nothing. Order matters: dx:studio first, so no new day makes a studio.
  */
+/** A booking's source lives in site_settings "dx:src:<signupId>" (1 Dec: Social's Radio posts), so signups keeps its columns. */
+const SRC_PREFIX = "dx:src:";
+const cleanSrc = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 60) : "");
+
 export function registerRadioSetup(app: Express, requireAdmin: RequestHandler): void {
+  /** Radio bookings by the link that brought them: bookings, hours and cancellations per src ("" = no src). */
+  app.get("/api/admin/radio/sources", requireAdmin, async (_req, res) => {
+    const rows = await db.select({ key: siteSettings.key, value: siteSettings.value }).from(siteSettings).where(like(siteSettings.key, `${SRC_PREFIX}%`));
+    const srcOf = new Map(rows.map((r) => [Number(r.key.slice(SRC_PREFIX.length)), r.value]));
+    const ids = await dxEventIds();
+    const by = new Map<string, { src: string; bookings: number; hours: number; cancelled: number }>();
+    for (const id of ids) {
+      for (const s of await storage.listSignups(id)) {
+        const src = srcOf.get(s.id) ?? "";
+        const t = by.get(src) ?? { src, bookings: 0, hours: 0, cancelled: 0 };
+        if (s.status === "cancelled") t.cancelled++;
+        else { t.bookings++; t.hours += ((s.slotSpan || 1) * 30) / 60; }
+        by.set(src, t);
+      }
+    }
+    res.json({ sources: Array.from(by.values()).sort((a, b) => b.bookings - a.bookings || a.src.localeCompare(b.src)) });
+  });
+
   app.post("/api/admin/radio/setup", requireAdmin, async (req, res) => {
     const b = req.body ?? {};
     const dryRun = b.dryRun === true;
