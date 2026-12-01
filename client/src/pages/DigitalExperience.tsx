@@ -180,7 +180,7 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
 
 export default function DigitalExperience() {
   const qc = useQueryClient();
-  const { data, isLoading } = useQuery<{ days: Day[] }>({ queryKey: ["/api/dx"], queryFn: async () => (await apiRequest("GET", "/api/dx")).json(), refetchInterval: 60_000 });
+  const { data, isLoading } = useQuery<{ days: Day[] }>({ queryKey: ["/api/dx", "upcoming"], queryFn: async () => (await apiRequest("GET", "/api/dx?upcoming=1")).json(), refetchInterval: 60_000 });
   const session = useQuery<{ email: string } | null>({ queryKey: ["dx-session"], queryFn: async () => { const r = await fetch("/api/host/session", { credentials: "include" }); return r.ok ? r.json() : null; } });
   const mine = useQuery<Mine>({ queryKey: ["/api/dx/mine"], enabled: !!session.data, queryFn: async () => (await apiRequest("GET", "/api/dx/mine")).json() });
   // A rehearsal day ("Radio test …") is no Radio day: no tab, and it stays out of the range (PM, 26 Nov).
@@ -222,7 +222,8 @@ export default function DigitalExperience() {
             <p className="flex items-center gap-3 text-sm font-extrabold uppercase tracking-[0.2em]"><img src="/logo-wave.png" alt="" className="h-6 w-auto" /> MilitaryVoices Radio</p>
             <p className="mt-6 flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-2 rounded-full bg-[#ED1C24] px-3.5 py-1 text-xs font-black uppercase tracking-[0.18em]"><span className="h-2 w-2 rounded-full bg-white" /> Live From Anywhere</span>
-              <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#F0A71F]">Free beta week · {range || "Oct 26–30"}</span>
+              {/* The week from the days themselves; no hard-coded fallback, so an empty list never shows an old week. */}
+              {range && <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#F0A71F]">Free beta week · {range}</span>}
             </p>
             <h1 className="mt-4 text-5xl font-black leading-[0.95] tracking-[-0.03em] sm:text-6xl">
               Your show, live on <span className="text-[#F0A71F]">MilitaryVoices Radio</span>

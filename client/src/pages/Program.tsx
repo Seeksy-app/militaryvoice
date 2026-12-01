@@ -170,8 +170,11 @@ export default function Program() {
   const params = useMemo(() => new URLSearchParams(window.location.search), []);
   // ?listen=1: a listener's copy (the /radio page embeds it). It asks for its own pass, and stays muted until a tap.
   const listen = params.get("listen") === "1";
-  const pass = useQuery<{ url: string; token: string; eventId: number }>({
+  // Off air the server answers 404 {offAir:true} (Engineering 7ef9cc6b, 1 Dec), so a page opened before a Radio day asks
+  // again every minute and joins on its own when the day opens (15 min before). Once it has a pass it keeps it.
+  const pass = useQuery<{ url?: string; token?: string; eventId?: number; offAir?: boolean }>({
     queryKey: ["/api/radio/token"], enabled: listen, staleTime: Infinity, retry: false,
+    refetchInterval: (q) => (q.state.data?.token ? false : 60_000), refetchIntervalInBackground: true,
     queryFn: async () => (await fetch("/api/radio/token", { method: "POST" })).json(),
   });
   const [muted, setMuted] = useState(listen);
