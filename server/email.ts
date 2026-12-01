@@ -875,7 +875,7 @@ async function sendDxRecordedReminder(kind: "final" | "onair", v: DxReminderInpu
     banner: `${SITE}/dx/email.jpg`,
     bannerAlt: "MilitaryVoices Radio",
     eyebrow: "MilitaryVoices Radio",
-    heading: kind === "final" ? `You're on in two days, ${escapeHtml(first)}` : ready ? `You're on soon, ${escapeHtml(first)}` : `Your episode isn't in yet, ${escapeHtml(first)}`,
+    heading: kind === "final" ? `You're on in two days, ${escapeHtml(first)}` : escapeHtml(subject),
     body,
     cta,
     footerNote: "You're getting this because you booked a time on MilitaryVoices Radio. Reply and a person will read it.",
