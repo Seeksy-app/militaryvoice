@@ -57,13 +57,16 @@ export function Turnstile({
   const host = useRef<HTMLDivElement>(null);
   const widget = useRef<string | null>(null);
   const latest = useRef(onToken);
-  // No token after a while usually means a blocker ate the check, and the
-  // button just sits grey with no reason given (6 Oct onboarding audit).
+  // The widget never drawing after a while usually means a blocker ate the
+  // script, and the button just sits grey with no reason given (6 Oct
+  // onboarding audit). Once it has drawn, Cloudflare speaks for itself, so
+  // the blocker line stays away (PM, 1 Dec: it showed under a loaded check).
   const [slow, setSlow] = useState(false);
-  const gotToken = useRef(false);
-  latest.current = (t: string | null) => { if (t) { gotToken.current = true; setSlow(false); } onToken(t); };
+  const [failed, setFailed] = useState(false);
+  const drawn = useRef(false);
+  latest.current = (t: string | null) => { if (t) { setSlow(false); setFailed(false); } onToken(t); };
   useEffect(() => {
-    const id = setTimeout(() => { if (!gotToken.current) setSlow(true); }, 8000);
+    const id = setTimeout(() => { if (!drawn.current) setSlow(true); }, 8000);
     return () => clearTimeout(id);
   }, [siteKey, resetSignal]);
 
@@ -78,8 +81,10 @@ export function Turnstile({
         size: "flexible",
         callback: (token: string) => latest.current(token),
         "expired-callback": () => latest.current(null),
-        "error-callback": () => latest.current(null),
+        "error-callback": () => { setFailed(true); latest.current(null); },
       });
+      drawn.current = true;
+      setSlow(false);
     });
     return () => {
       cancelled = true;
@@ -98,11 +103,15 @@ export function Turnstile({
   return (
     <div>
       <div ref={host} className={appearance === "interaction-only" ? "" : "min-h-[65px]"} data-testid="turnstile" />
-      {slow && (
-        <p className="mt-1 text-xs text-muted-foreground" data-testid="turnstile-slow">
+      {slow ? (
+        <p className="mt-1 text-xs text-muted-foreground [text-wrap:pretty]" data-testid="turnstile-slow">
           The security check hasn't loaded. If you use an ad or privacy blocker, pause it for this page, or try another browser.
         </p>
-      )}
+      ) : failed ? (
+        <p className="mt-1 text-xs text-muted-foreground [text-wrap:pretty]" data-testid="turnstile-failed">
+          The security check didn't go through. Reload the page and try again.
+        </p>
+      ) : null}
     </div>
   );
 }
