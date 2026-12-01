@@ -299,6 +299,7 @@ export async function requestApproval(productionId: number, a: { subjectType: st
 }
 
 export async function decideApproval(who: LiveWho, approvalId: number, b: Record<string, unknown>): Promise<Approval> {
+  if (!Number.isSafeInteger(approvalId) || approvalId < 1) throw new Bad(404, "We couldn't find that approval."); // e.g. /approvals/undefined/decide
   const [a] = await db.select().from(approvals).where(eq(approvals.id, approvalId)).limit(1);
   const role = a ? await roleOn(who, a.productionId) : null;
   if (!a || !role || !seesApprovals(role)) throw new Bad(404, "We couldn't find that approval.");

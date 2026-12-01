@@ -140,7 +140,7 @@ export async function seedLiveFixtures(by: string): Promise<{
 const V2_DAY = SAMPLE_DAY; // the same test day, after the v1 sessions (they end 16:00 UTC)
 const V2_EVENT_SLUG = "live-test-production-a";
 
-/** Test production A's v2 sample: a day from 17:00 to 19:00 UTC laid out in 30-minute segments with 5-minute transitions,
+/** Test production A's v2 sample: a day from 17:00 to 19:45 UTC (4 segments) laid out in 30-minute segments with 5-minute transitions,
  *  Segment 2 a fireside for 3, a break after the day's segments, and a studio on a hidden test event so the console has
  *  something to show. Idempotent. When approve is set, the run of show is frozen and the console written the way an
  *  approval does, recorded as our script's test approval (never as a person's). Production A only. */
@@ -152,7 +152,13 @@ export async function seedV2(by: string, approve: boolean) {
   if (!st) throw new Error("Test production A has no Main stage yet: run the fixtures first.");
   const ros2 = await import("./ros2.js");
   const programme = await import("./programme.js");
-  await ros2.putDay(by, pa.id, st.id, V2_DAY, { startsAt: `${V2_DAY}T17:00:00.000Z`, endsAt: `${V2_DAY}T19:00:00.000Z`, segmentMinutes: 30, transitionMinutes: 5 });
+  // 17:00–19:45 holds 4 segments (the done line wants 4); the break sits after the day, moved there before the layout
+  // so an older sample's 19:00 break doesn't take segment 4's slot.
+  const BREAK = "Break (v2 sample)", BREAK_AT = { startsAt: `${V2_DAY}T19:45:00.000Z`, endsAt: `${V2_DAY}T19:55:00.000Z` };
+  await ros2.putDay(by, pa.id, st.id, V2_DAY, { startsAt: `${V2_DAY}T17:00:00.000Z`, endsAt: BREAK_AT.startsAt, segmentMinutes: 30, transitionMinutes: 5 });
+  const [hadBreak] = await db.select({ id: liveSessions.id, startsAt: liveSessions.startsAt, endsAt: liveSessions.endsAt }).from(liveSessions).where(and(eq(liveSessions.productionId, pa.id), eq(liveSessions.stageId, st.id), eq(liveSessions.title, BREAK))).limit(1);
+  if (!hadBreak) await programme.createSession(by, pa.id, "mv_admin", { stageId: st.id, title: BREAK, kind: "break", withPart: true, ...BREAK_AT, status: "confirmed" });
+  else if (Date.parse(hadBreak.startsAt) !== Date.parse(BREAK_AT.startsAt) || Date.parse(hadBreak.endsAt) !== Date.parse(BREAK_AT.endsAt)) await programme.updateSession(by, pa.id, "mv_admin", hadBreak.id, BREAK_AT);
   const laid = await ros2.layoutDay(by, pa.id, "mv_admin", st.id, V2_DAY);
   const FIRESIDE = "Segment 2: Fireside chat";
   const seg2 = laid.runOfShow.sessions.some((s) => s.title === FIRESIDE) ? undefined : laid.runOfShow.sessions.find((s) => s.title === "Segment 2" && s.filledIn === false);
@@ -161,9 +167,6 @@ export async function seedV2(by: string, approve: boolean) {
     const pick = ["Speaker 2", "Speaker 3"].map((n) => sp.find((x) => x.name === n)?.id).filter((x): x is number => !!x);
     await programme.updateSession(by, pa.id, "mv_admin", seg2.id, { title: FIRESIDE, format: "fireside", seats: 3, people: pick.map((speakerId) => ({ speakerId })) });
   }
-  const BREAK = "Break (v2 sample)";
-  const [hadBreak] = await db.select({ id: liveSessions.id }).from(liveSessions).where(and(eq(liveSessions.productionId, pa.id), eq(liveSessions.stageId, st.id), eq(liveSessions.title, BREAK))).limit(1);
-  if (!hadBreak) await programme.createSession(by, pa.id, "mv_admin", { stageId: st.id, title: BREAK, kind: "break", withPart: true, startsAt: `${V2_DAY}T19:00:00.000Z`, endsAt: `${V2_DAY}T19:10:00.000Z`, status: "confirmed" });
   // A studio for the stage, on a hidden test event (visible false: no listing, no link).
   let studioId = st.studioId;
   if (!studioId) {
