@@ -223,7 +223,7 @@ export default function DigitalExperience() {
             <p className="mt-6 flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-2 rounded-full bg-[#ED1C24] px-3.5 py-1 text-xs font-black uppercase tracking-[0.18em]"><span className="h-2 w-2 rounded-full bg-white" /> Live From Anywhere</span>
               {/* The week from the days themselves; no hard-coded fallback, so an empty list never shows an old week. */}
-              {range && <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#F0A71F]">Free beta week · {range}</span>}
+              {range && <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#F0A71F]">{days.length > 5 ? "Free beta" : "Free beta week"} · {range}</span>}
             </p>
             <h1 className="mt-4 text-5xl font-black leading-[0.95] tracking-[-0.03em] sm:text-6xl">
               Your show, live on <span className="text-[#F0A71F]">MilitaryVoices Radio</span>

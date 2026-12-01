@@ -232,13 +232,16 @@ export default function RadioPage() {
                 const o = r.o;
                 const past = Date.parse(o.endAtUtc) <= now;
                 const isNow = live && now >= Date.parse(o.startAtUtc) && !past;
+                // An encore is named only once it's playing (or has played): ahead of time an open half hour reads as
+                // open, so nobody looks booked who isn't (Andrew via PM, 1 Dec: "on the /radio it is showing podcasters").
+                const encore = isNow || past ? o.encore : null;
                 return (
                   <li key={`o${o.slotIndex}`} className={`flex items-center gap-4 p-4 ${isNow ? "bg-[#ED1C24]/5" : ""} ${past ? "opacity-60" : ""}`} data-testid={`radio-open-${o.slotIndex}`}>
                     <span className="w-24 shrink-0 text-sm font-bold tabular-nums">{hm(o.startAtUtc)}</span>
-                    {o.encore?.photo ? <img src={o.encore.photo} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" /> : <span className="h-11 w-11 shrink-0 rounded-full bg-muted" />}
+                    {encore?.photo ? <img src={encore.photo} alt="" className="h-11 w-11 shrink-0 rounded-full object-cover" /> : <span className="h-11 w-11 shrink-0 rounded-full bg-muted" />}
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-semibold">{o.encore ? o.encore.show : "Open time"}</span>
-                      <span className="block truncate text-sm text-muted-foreground">{o.encore ? `Encore${o.encore.host && o.encore.host !== o.encore.show ? ` · ${o.encore.host}` : ""} · ` : ""}This spot is open</span>
+                      <span className="block truncate font-semibold">{encore ? encore.show : "Open time"}</span>
+                      <span className="block truncate text-sm text-muted-foreground">{encore ? `Encore${encore.host && encore.host !== encore.show ? ` · ${encore.host}` : ""}${past ? "" : " · This spot is open"}` : "This spot is open"}</span>
                     </span>
                     {isNow && <span className="rounded-full bg-[#ED1C24] px-2.5 py-1 text-xs font-bold text-white">On air</span>}
                     {!past && <a href={`/radio/book?claim=${o.eventId}.${o.slotIndex}`} className="shrink-0 rounded-full border-2 border-[#F0A71F] px-4 py-1.5 text-sm font-bold text-foreground hover:bg-[#F0A71F] hover:text-[#1a1200]" data-testid={`radio-claim-${o.slotIndex}`}>Claim this spot</a>}
