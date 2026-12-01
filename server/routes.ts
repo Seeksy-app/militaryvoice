@@ -13520,6 +13520,8 @@ Watch at militaryvoices.ai/agenda
         photoUrl: row.imageUrl || `${PUBLIC_ORIGIN}/og/slot/${row.signupId}.jpg?size=square`,
         title: row.caption.split("\n")[0].slice(0, 200),
         description: row.caption,
+        // Instagram posts the title as its caption, so without this it got only the first line.
+        instagramCaption: row.caption,
         ...(inFuture ? { scheduledDate: row.scheduledAt.replace(/\.\d{3}Z$/, "Z"), timezone: "UTC" } : {}),
       });
       const jobId = String((result as any)?.job_id ?? "");
