@@ -86,7 +86,10 @@ export function NavBar({ product, account, tone = "light", bare = false }: { pro
     retry: false,
     staleTime: 60_000,
   });
-  const signedIn = me !== null && me !== undefined;
+  // A Radio booker can be signed in with no podcaster profile yet (profile answers null): the session still counts,
+  // or the bar says "Sign in" over a page that says "Signed in as …" (Andrew, 1 Dec).
+  const { data: sess } = useQuery<{ email: string } | null>({ queryKey: ["/api/host/session"], queryFn: getQueryFn({ on401: "returnNull" }), retry: false, staleTime: 60_000 });
+  const signedIn = (me !== null && me !== undefined) || !!sess?.email;
 
   const linkCls = (active: boolean) =>
     dark

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Turnstile, useTurnstileSiteKey } from "@/components/Turnstile";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, apiUpload } from "@/lib/queryClient";
-import { Bot, Check, Clapperboard, Clock, Loader2, Mic, Share2 } from "lucide-react";
+import { Bot, Check, CircleAlert, Clapperboard, Clock, Loader2, Mic, Share2 } from "lucide-react";
 import { CalendarButtons, EditTopic } from "@/components/DxTimes";
 import { DxShare } from "@/components/DxShare";
 import { isRadioTest } from "@shared/radio";
@@ -23,7 +23,8 @@ import { isRadioTest } from "@shared/radio";
 type Slot = { index: number; startAtUtc: string; past: boolean; taken: { id: number; show: string; host: string; photo: string; first: boolean; span: number } | null };
 type Day = { eventId: number; name: string; startAtUtc: string; slotMinutes: number; onAirMinutes: number; bufferMinutes: number; closed: boolean; slots: Slot[] };
 type Cal = { google: string; outlook: string; ics: string };
-type Booking = { id: number; eventId: number; day: string; slotIndex: number; span: number; show: string; host: string; photo: string; about?: string; startAtUtc: string; endAtUtc: string; calendar: Cal };
+type Vod = { format: "live" | "recorded"; state: "none" | "checking" | "ready" | "refused"; fileName: string; durationSec: number; maxSec: number; reason: string; changesCloseAtUtc: string };
+type Booking = { id: number; eventId: number; day: string; slotIndex: number; span: number; show: string; host: string; photo: string; about?: string; startAtUtc: string; endAtUtc: string; calendar: Cal; vod?: Vod | null };
 type Mine = { email: string; profile: { hostName: string; phone: string; photoUrl: string; podcastName: string; link: string } | null; bookings: Booking[] };
 
 const ET = "America/New_York";
@@ -36,6 +37,7 @@ const sameClock = (iso: string) => time(iso) === time(iso, localZone);
 
 function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; onClose: () => void; onBooked: () => void }) {
   const { toast } = useToast();
+  const qc = useQueryClient();
   const siteKey = useTurnstileSiteKey();
   const next = day.slots[slot.index + 1];
   const hourOk = !!next && !next.taken && !next.past;
@@ -80,7 +82,7 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
     try { await fn(); } catch (e) { toast({ title: fail, description: (e as Error).message, variant: "destructive" }); setHumanReset((n) => n + 1); } finally { setBusy(false); }
   };
   const sendCode = () => run(async () => { await apiRequest("POST", "/api/host/request-code", { email: email.trim(), turnstileToken: human, context: "dx" }); setStep("code"); }, "Couldn't send a code");
-  const verify = () => run(async () => { await apiRequest("POST", "/api/host/verify-code", { email: email.trim(), code: code.trim(), remember: true }); await session.refetch(); setStep("details"); }, "That code didn't work");
+  const verify = () => run(async () => { await apiRequest("POST", "/api/host/verify-code", { email: email.trim(), code: code.trim(), remember: true }); await session.refetch(); void qc.invalidateQueries({ queryKey: ["/api/host/session"] }); void qc.invalidateQueries({ queryKey: ["/api/host/profile"] }); setStep("details"); }, "That code didn't work");
   const book = () => run(async () => {
     const fd = new FormData();
     fd.set("eventId", String(day.eventId));
@@ -222,6 +224,25 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
   );
 }
 
+/** A recorded booking's episode in "Your times": not sent yet (with the way to send it), checking, ready, or can't air. */
+function Episode({ id, vod }: { id: number; vod: Vod }) {
+  const closed = Date.now() >= Date.parse(vod.changesCloseAtUtc);
+  const by = `${new Date(vod.changesCloseAtUtc).toLocaleDateString("en-US", { timeZone: ET, weekday: "short", month: "short", day: "numeric" })}, ${time(vod.changesCloseAtUtc)} ET`;
+  const [Icon, tone, title, sub] =
+    vod.state === "ready" ? [Check, "text-[#15803d] dark:text-[#4ade80]", "Episode ready to air", `${vod.fileName} · ${Math.floor(vod.durationSec / 60)}:${String(Math.round(vod.durationSec) % 60).padStart(2, "0")}`]
+    : vod.state === "checking" ? [Loader2, "text-[#b36b00] dark:text-[#F0A71F]", "Checking your episode", "We'll show it here when it's ready to air."]
+    : vod.state === "refused" ? [CircleAlert, "text-destructive", "Your episode can't air", vod.reason]
+    : [CircleAlert, "text-destructive", "Episode not sent", closed ? "Changes closed 30 minutes before your time." : `Send it by ${by}.`];
+  const action = !closed && (vod.state === "none" || vod.state === "refused" ? "Upload it" : vod.state === "ready" ? "Change it" : "");
+  return (
+    <div className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-border bg-background px-3 py-2.5" data-testid={`dx-episode-${id}`}>
+      <Icon className={`h-5 w-5 shrink-0 ${tone} ${vod.state === "checking" ? "animate-spin" : ""}`} />
+      <span className="min-w-0 flex-1 basis-48 text-sm"><span className="font-semibold [text-wrap:balance]">{title}</span><span className="block text-xs text-muted-foreground [text-wrap:pretty]">{sub}</span></span>
+      {action && <a href={`/booth/${id}`} className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-bold ${action === "Upload it" ? "bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b94a]" : "border border-border hover:bg-muted"}`} data-testid={`dx-episode-go-${id}`}><Clapperboard className="h-4 w-4" />{action}</a>}
+    </div>
+  );
+}
+
 export default function DigitalExperience() {
   const qc = useQueryClient();
   const { data, isLoading } = useQuery<{ days: Day[] }>({ queryKey: ["/api/dx", "upcoming"], queryFn: async () => (await apiRequest("GET", "/api/dx?upcoming=1")).json(), refetchInterval: 60_000 });
@@ -249,7 +270,16 @@ export default function DigitalExperience() {
   }, [days.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const open = (d: Day) => d.slots.filter((s) => !s.taken && !s.past).length;
   const first = days[0]?.startAtUtc, last = days[days.length - 1]?.startAtUtc;
-  const range = useMemo(() => (first && last ? `${shortDay(first).replace(/^\w+, /, "")}–${new Date(last).toLocaleDateString("en-US", { timeZone: ET, day: "numeric" })}` : ""), [first, last]);
+  const range = useMemo(() => {
+    if (!first || !last) return "";
+    const a = shortDay(first).replace(/^\w+, /, ""), b = shortDay(last).replace(/^\w+, /, "");
+    return a === b ? a : `${a}–${a.split(" ")[0] === b.split(" ")[0] ? b.split(" ")[1] : b}`;
+  }, [first, last]);
+  // Your times: what's coming, soonest first; past ones fold away (Andrew, 1 Dec: "Should we only show their upcoming times?").
+  const nowMs = Date.now();
+  const mineAll = mine.data?.bookings ?? [];
+  const upcoming = mineAll.filter((b) => Date.parse(b.endAtUtc) > nowMs).sort((a, b) => Date.parse(a.startAtUtc) - Date.parse(b.startAtUtc));
+  const past = mineAll.filter((b) => Date.parse(b.endAtUtc) <= nowMs).sort((a, b) => Date.parse(b.startAtUtc) - Date.parse(a.startAtUtc));
   const booked = () => { void qc.invalidateQueries({ queryKey: ["/api/dx"] }); void qc.invalidateQueries({ queryKey: ["/api/dx/mine"] }); };
 
   return (
@@ -267,7 +297,7 @@ export default function DigitalExperience() {
             <p className="mt-6 flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-2 rounded-full bg-[#ED1C24] px-3.5 py-1 text-xs font-black uppercase tracking-[0.18em]"><span className="h-2 w-2 rounded-full bg-white" /> Live From Anywhere</span>
               {/* The week from the days themselves; no hard-coded fallback, so an empty list never shows an old week. */}
-              {range && <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#F0A71F]">{days.length > 5 ? "Free beta" : "Free beta week"} · {range}</span>}
+              {range && <span className="text-xs font-bold uppercase tracking-[0.16em] text-[#F0A71F]">Free beta · {range}</span>}
             </p>
             <h1 className="mt-4 text-5xl font-black leading-[0.95] tracking-[-0.03em] sm:text-6xl">
               Your show, live on <span className="text-[#F0A71F]">MilitaryVoices Radio</span>
@@ -283,19 +313,29 @@ export default function DigitalExperience() {
       </section>
 
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-        {!!mine.data?.bookings.length && (
+        {(upcoming.length > 0 || past.length > 0) && (
           <div className="mb-6 rounded-2xl border border-[#F0A71F]/60 bg-[#fff7e6] p-4 dark:bg-[#F0A71F]/10" data-testid="dx-mine">
             <p className="text-sm font-bold">Your times</p>
-            <ul className="mt-2 space-y-3">
-              {mine.data.bookings.map((b) => (
-                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm"><span className="font-semibold">{dayLabel(b.startAtUtc)}</span>, {time(b.startAtUtc)}–{time(b.endAtUtc)} ET · {b.show}</span>
+            {upcoming.length === 0 && <p className="mt-1 text-sm text-muted-foreground">Nothing coming up yet. Pick a time below.</p>}
+            <ul className="mt-2 divide-y divide-[#F0A71F]/30">
+              {upcoming.map((b) => (
+                <li key={b.id} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0" data-testid={`dx-mine-${b.id}`}>
+                  <span className="text-sm"><span className="font-semibold">{dayLabel(b.startAtUtc)}</span>, <span className="whitespace-nowrap">{time(b.startAtUtc)}–{time(b.endAtUtc)} ET</span> · {b.show}{b.vod?.format === "recorded" ? " · Recorded" : ""}</span>
                   <span className="flex flex-wrap gap-2"><button type="button" onClick={() => setSharing(sharing === b.id ? null : b.id)} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-background px-3.5 text-sm font-semibold hover:bg-muted"><Share2 className="h-4 w-4" /> Share</button><CalendarButtons cal={b.calendar} /></span>
+                  {b.vod?.format === "recorded" && <Episode id={b.id} vod={b.vod} />}
                   <EditTopic id={b.id} about={b.about ?? ""} />
                   {sharing === b.id && <div className="w-full rounded-xl bg-background p-3"><DxShare b={b} /></div>}
                 </li>
               ))}
             </ul>
+            {past.length > 0 && (
+              <details className="mt-3 text-sm" data-testid="dx-mine-past">
+                <summary className="cursor-pointer text-xs font-semibold text-muted-foreground">Past times ({past.length})</summary>
+                <ul className="mt-2 space-y-1 text-muted-foreground">
+                  {past.map((b) => <li key={b.id}>{dayLabel(b.startAtUtc)}, {time(b.startAtUtc)} ET · {b.show}</li>)}
+                </ul>
+              </details>
+            )}
           </div>
         )}
 
