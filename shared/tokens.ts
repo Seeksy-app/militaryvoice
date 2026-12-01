@@ -38,7 +38,7 @@ export const planOf = (key: string) => (key in PLANS ? PLANS[key as PlanKey] : u
 // really on file and they're committed). Shown only on Stripe's page, not on ours ("Let it be in Stripe the first time
 // they see it"); off again if people stop there (Admin → Black Friday funnel: activation started vs finished).
 // People who joined before pay nothing more.
-export const FOUNDING = { plan: "creator", plans: ["creator", "pro"], trialDays: 30, activationCents: 500, endsAt: "2026-11-30T05:00:00.000Z", endsLabel: "Sunday, November 29", endsShort: "Sun, Nov 29", cohort: "founding-2026" } as const;
+export const FOUNDING = { plan: "creator", plans: ["creator", "pro"], trialDays: 30, activationCents: 500, endsAt: "2026-12-07T05:00:00.000Z", endsLabel: "Sunday, December 6", endsShort: "Sun, Dec 6", cohort: "founding-2026" } as const;
 export const foundingOpen = (now = Date.now()) => now < Date.parse(FOUNDING.endsAt);
 
 /** The limit on extra credits each month, unless they choose another. */

@@ -78,7 +78,7 @@ export default function BlackFriday() {
   const box = useRef<HTMLDivElement>(null);
 
   // Open to search while the offer runs (Andrew, 20 Nov 2026: "let Google index the Black Friday page").
-  // REMINDER: the offer ends 11:59 pm ET Sun 29 Nov 2026. From then on this page keeps itself out of search (the noindex below),
+  // REMINDER: the offer ends 11:59 pm ET Sun 6 Dec 2026 (extended from 29 Nov, Andrew 1 Dec: "Yes, to Dec 6"). From then on this page keeps itself out of search (the noindex below),
   // and it should be retired or redirected; also drop it from the sitemap in server/routes.ts (that's automatic too).
   useEffect(() => {
     const before = document.title;
