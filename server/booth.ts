@@ -174,9 +174,17 @@ export function registerBooth(app: Express): void {
     let ev: EventRow | undefined;
     const room = String(req.query.room ?? "");
     if (room) {
+      const matches: number[] = [];
       for (const id of ids) {
         const studio = await storage.getOrCreateStudio(id);
-        if (roomName(studio.id) === room) { ev = await storage.getEventById(id); break; }
+        if (roomName(studio.id) === room) matches.push(id);
+      }
+      // Radio's one studio serves every day without its own (dx:studio), so one room can match several days: the
+      // clock picks (today's, else the next, else the last), the same day /api/radio shows.
+      if (matches.length === 1) ev = await storage.getEventById(matches[0]);
+      else if (matches.length > 1) {
+        const day = await radioDay();
+        ev = day && matches.includes(day.id) ? day : await storage.getEventById(matches[matches.length - 1]);
       }
     } else if (ids.includes(Number(req.query.eventId))) ev = await storage.getEventById(Number(req.query.eventId));
     if (!ev) return res.status(404).json({ message: "Not a MilitaryVoices Radio room." });

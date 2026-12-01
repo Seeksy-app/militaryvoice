@@ -45,7 +45,10 @@ async function houseTargets(eventId: number): Promise<BroadcastTarget[]> {
 export async function startDay(id: number, origin: string): Promise<string> {
   const ev = await storage.getEventById(id);
   if (!ev) throw new Error("No such day.");
-  const studio = await storage.getOrCreateStudio(id);
+  let studio = await storage.getOrCreateStudio(id);
+  // Radio's one studio (dx:studio) follows the day it puts on air, so the console and anything reading
+  // studio.eventId see today's day, not the day the studio was first made for.
+  if (studio.eventId !== id && (await storage.radioStudioFor(id))?.id === studio.id) studio = (await storage.updateStudio(studio.id, { eventId: id })) ?? studio;
   const room = roomName(studio.id);
   // The room has to outlive the gaps when no one's in it, or the stream ends with it.
   await rooms().createRoom({ name: room, emptyTimeout: 20 * 3600, departureTimeout: 20 * 3600 }).catch(() => {});

@@ -712,6 +712,8 @@ async function ensureSchemaSafe(attempt = 0): Promise<void> {
 }
 
 let schemaReady: Promise<void> | null = null;
+/** Radio's one studio: dx:events and dx:studio, read at most every 10 s (see radioStudioFor). */
+let radioStudioCache: { at: number; ids: number[]; studioId: number } | null = null;
 /** For modules that query `db` directly (hosting): wait until the tables exist. */
 export function schemaIsReady(): Promise<void> {
   return ready();
@@ -1587,6 +1589,8 @@ class DatabaseStorage implements IStorage {
       .where(eq(studios.eventId, eventId))
       .orderBy(asc(studios.id));
     if (found) return found;
+    const shared = await this.radioStudioFor(eventId);
+    if (shared) return shared;
     const now = new Date().toISOString();
     const [created] = await db
       .insert(studios)
@@ -1596,13 +1600,36 @@ class DatabaseStorage implements IStorage {
   }
 
   /**
+   * MilitaryVoices Radio's one studio (Andrew, 1 Dec: one permanent Radio studio from Mon 7 Dec). When the setting
+   * "dx:studio" names a studio, a Radio day (in "dx:events") with no studio of its own uses that one instead of making
+   * a new one. Days that already have one (Nov 16–20: studios 5–9) keep theirs, so history stays where it is. The
+   * broadcast points the studio at the day it puts on air (dxBroadcast startDay), so code that reads studio.eventId
+   * (console, recordings) follows the day. Cached 10 s; setSetting clears it.
+   */
+  async radioStudioFor(eventId: number): Promise<StudioRow | undefined> {
+    const now = Date.now();
+    if (!radioStudioCache || radioStudioCache.at < now - 10_000) {
+      let ids: number[] = [];
+      try { ids = (JSON.parse((await this.getSetting("dx:events")) ?? "[]") as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n > 0); } catch { ids = []; }
+      radioStudioCache = { at: now, ids, studioId: Number(await this.getSetting("dx:studio")) || 0 };
+    }
+    const c = radioStudioCache;
+    if (!c.studioId || !c.ids.includes(eventId)) return undefined;
+    return this.getStudioById(c.studioId);
+  }
+
+  /**
    * Every studio for an event, oldest first. The oldest is the event's own —
    * the one the schedule and run of show belong to. Anything after it is a
    * side room someone made on purpose.
    */
   async listStudios(eventId: number): Promise<StudioRow[]> {
     await ready();
-    return db.select().from(studios).where(eq(studios.eventId, eventId)).orderBy(asc(studios.id));
+    const rows = await db.select().from(studios).where(eq(studios.eventId, eventId)).orderBy(asc(studios.id));
+    if (rows.length) return rows;
+    // A Radio day without a studio of its own is served by Radio's one studio (radioStudioFor).
+    const shared = await this.radioStudioFor(eventId);
+    return shared ? [shared] : [];
   }
 
   async getStudioById(id: number): Promise<StudioRow | undefined> {
@@ -3048,6 +3075,7 @@ class DatabaseStorage implements IStorage {
     } else {
       await db.update(siteSettings).set({ value }).where(eq(siteSettings.key, key));
     }
+    if (key === "dx:events" || key === "dx:studio") radioStudioCache = null;
   }
 
   async createSponsorInquiry(data: InsertSponsorInquiry): Promise<SponsorInquiryRow> {
