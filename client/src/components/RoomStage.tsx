@@ -348,11 +348,13 @@ function Shaped({ shape, children }: { shape?: RoomBoxShape; children: ReactNode
   if (shape === "circle") {
     return (
       <div className="flex h-full w-full items-center justify-center">
-        <div className="grid overflow-hidden rounded-full" style={{ width: "min(100cqw, 100cqh)", height: "min(100cqw, 100cqh)" }}>{children}</div>
+        <div className="grid grid-cols-1 grid-rows-1 overflow-hidden rounded-full" style={{ width: "min(100cqw, 100cqh)", height: "min(100cqw, 100cqh)" }}>{children}</div>
       </div>
     );
   }
-  return <div className={`grid h-full w-full overflow-hidden ${shape === "square" ? "" : "rounded-[1.4cqmin]"}`}>{children}</div>;
+  // One track the box's own size (minmax(0, 1fr)): an auto row grew to a tall clip's height, so a vertical video
+  // filled the width and lost its bottom, unlike the editor (Andrew, 1 Dec: "when plays is cut off at the bottom").
+  return <div className={`grid h-full w-full grid-cols-1 grid-rows-1 overflow-hidden ${shape === "square" ? "" : "rounded-[1.4cqmin]"}`}>{children}</div>;
 }
 
 /** A camera grid: everyone it holds, each as big as the box allows. */

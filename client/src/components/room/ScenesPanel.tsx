@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useParticipants } from "@livekit/components-react";
 import { RoomEvent } from "livekit-client";
 import { Check, ChevronDown, Clapperboard, Copy, GripVertical, Image as ImageIcon, LayoutDashboard, Loader2, Lock, MonitorUp, MoreHorizontal, Pencil, Play, Plus, Square, Trash2, Users, X } from "lucide-react";
@@ -104,7 +104,7 @@ export function ScenePicture({ s, scale = 1, bg = "#0b3a8a" }: { s: Partial<Scen
   const scene = { id: "x", n: 1, name: "", layout: "grid", stage: [], ...(s ?? {}) } as Scene;
   return (
     <span className="flex h-full w-full items-center justify-center" style={{ background: bg }} data-testid="scene-picture">
-      {scene.boxes?.length ? <BoxThumb boxes={scene.boxes} className="!w-[78%] !bg-transparent" /> : <span className="shrink-0 origin-center" style={{ transform: `scale(${scale})` }}><MiniScene s={scene} cast={["You", "Guest", "Guest", "Guest", "Guest", "Guest"]} light={false} /></span>}
+      {scene.boxes?.length ? <BoxThumb boxes={scene.boxes} media={scene.media} className="!w-[78%] !bg-transparent" /> : <span className="shrink-0 origin-center" style={{ transform: `scale(${scale})` }}><MiniScene s={scene} cast={["You", "Guest", "Guest", "Guest", "Guest", "Guest"]} light={false} /></span>}
     </span>
   );
 }
@@ -114,7 +114,7 @@ const ACCEPT = "video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/
  * Add a video or picture from right where the scene is (Andrew, 24 Nov: "you would think the uploads would be with
  * the scenes as well"): pick (or drop) the file, tick the rights, and it uploads. `done` gets the new asset.
  */
-function useAddMedia(kit: RoomKit, done: (a: Asset) => void) {
+export function useAddMedia(kit: RoomKit, done: (a: Asset) => void) {
   const { toast } = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -253,15 +253,33 @@ export function LayoutPicker({ value, onPick, size = "md" }: { value: Layout; on
   );
 }
 
-/** A small drawing of a layout (the ready-made buttons, and a scene card with its own layout). */
-export function BoxThumb({ boxes, light = false, className = "" }: { boxes: { kind: RoomBoxKind; x: number; y: number; w: number; h: number; shape?: RoomBoxShape }[]; light?: boolean; className?: string }) {
+/**
+ * A small drawing of a layout (the ready-made buttons, and a scene card with its own layout). With `media`, the
+ * scene's media box shows that media's still (a picture, or a video's poster or first frame), as the Media full
+ * card does (Andrew, 1 Dec: "Once a media is loaded it should show the thumbnail within the thumbnail of the scene").
+ */
+export function BoxThumb({ boxes, light = false, media, className = "" }: { boxes: { kind: RoomBoxKind; x: number; y: number; w: number; h: number; shape?: RoomBoxShape }[]; light?: boolean; media?: Asset | null; className?: string }) {
   const ink = light ? "#053877" : "#ffffff";
+  const t = useThumb(media);
+  const uid = useId().replace(/:/g, "");
   return (
     <svg viewBox="0 0 160 90" className={`block w-full rounded-md bg-[#0a3a8f] ${className}`} aria-hidden>
-      {boxes.map((b, i) => (
-        <rect key={i} x={b.x * 160 + 1} y={b.y * 90 + 1} width={Math.max(2, b.w * 160 - 2)} height={Math.max(2, b.h * 90 - 2)} rx={b.shape === "circle" ? Math.min(b.w * 160, b.h * 90) / 2 : b.shape === "square" ? 0 : 4}
-          fill={ink} fillOpacity={b.kind === "media" ? 0.95 : b.kind === "grid" ? 0.3 : 0.75} stroke={b.kind === "grid" ? ink : light ? "none" : "rgba(16,24,40,0.22)"} strokeWidth={b.kind === "grid" ? 1 : 0.6} strokeDasharray={b.kind === "grid" ? "4 3" : undefined} />
-      ))}
+      {boxes.map((b, i) => {
+        const r = { x: b.x * 160 + 1, y: b.y * 90 + 1, width: Math.max(2, b.w * 160 - 2), height: Math.max(2, b.h * 90 - 2), rx: b.shape === "circle" ? Math.min(b.w * 160, b.h * 90) / 2 : b.shape === "square" ? 0 : 4 };
+        if (b.kind === "media" && media) {
+          const id = `${uid}m${i}`;
+          return (
+            <g key={i} data-testid="thumb-media">
+              <clipPath id={id}><rect {...r} /></clipPath>
+              <rect {...r} fill="#101828" />
+              {t ? <image href={t.src} x={r.x} y={r.y} width={r.width} height={r.height} preserveAspectRatio="xMidYMid slice" clipPath={`url(#${id})`} />
+                : isVideo(media) && <path d={`M${r.x + r.width / 2 - 4} ${r.y + r.height / 2 - 5}v10l8-5z`} fill="#ffffff" fillOpacity={0.8} />}
+              <rect {...r} fill="none" stroke={light ? "rgba(5,56,119,0.25)" : "rgba(255,255,255,0.4)"} strokeWidth={0.8} />
+            </g>
+          );
+        }
+        return <rect key={i} {...r} fill={ink} fillOpacity={b.kind === "media" ? 0.95 : b.kind === "grid" ? 0.3 : 0.75} stroke={b.kind === "grid" ? ink : light ? "none" : "rgba(16,24,40,0.22)"} strokeWidth={b.kind === "grid" ? 1 : 0.6} strokeDasharray={b.kind === "grid" ? "4 3" : undefined} />;
+      })}
     </svg>
   );
 }
@@ -557,7 +575,7 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
       {/* The clip is on the button, not the card, so the ⋯ menu isn't cut off. */}
       <button type="button" onClick={onPick} onPointerDown={(e) => onDragStart(e, false)} onDragStart={(e) => e.preventDefault()} className="block w-full select-none overflow-hidden rounded-[12px] text-left [-webkit-user-drag:none]" aria-label={`Put ${s.name} on air (key ${s.n})`} aria-pressed={on}>
         <div className="relative flex items-center justify-center" style={{ height: "calc(88px * var(--scene-scale, 1))", background: bgCss(cardBg) }}>
-          {v3 && s.boxes?.length ? <span className="block" style={{ width: "calc(104px * var(--scene-scale, 1))" }}><BoxThumb boxes={s.boxes} light={lightBg} className="!bg-transparent" /></span> : <MiniScene s={s} cast={cast} light={lightBg} />}
+          {v3 && s.boxes?.length ? <span className="block" style={{ width: "calc(104px * var(--scene-scale, 1))" }}><BoxThumb boxes={s.boxes} light={lightBg} media={s.media} className="!bg-transparent" /></span> : <MiniScene s={s} cast={cast} light={lightBg} />}
           {logo && <img src={logo.asset.url} alt="" className={`absolute h-4 w-auto rounded-sm ${logo.corner.startsWith("b") ? "bottom-2" : "top-2"} ${logo.corner.endsWith("l") ? "left-2.5" : "right-2.5"}`} />}
           {on && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#12b76a] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-white">ON STAGE</span>}
           {!on && next && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#F0A71F] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-[#101828]">TAKE ME NEXT</span>}

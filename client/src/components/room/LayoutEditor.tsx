@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useParticipants } from "@livekit/components-react";
-import { Grid2x2, ImageIcon, Redo2, Undo2, Video, X } from "lucide-react";
+import { Grid2x2, ImageIcon, Redo2, Undo2, Upload, Video, X } from "lucide-react";
 import { BOX_LIMIT, BOX_MIN, BOX_PRESETS, boxCast, gridColumns, isPlayer } from "@shared/roomLook";
 import { bgCss, newId, type Asset, type Box, type RoomKit, type Scene } from "./look";
-import { BoxThumb, typeOf, peopleOf, TYPES } from "./ScenesPanel";
+import { BoxThumb, typeOf, peopleOf, TYPES, useAddMedia } from "./ScenesPanel";
 import { Select } from "./Select";
 
 /**
@@ -212,7 +212,7 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
   const selected = boxes.find((b) => b.id === sel) ?? null;
   const bg = bgCss(scene.look?.background ?? look.background);
   const typeName = TYPES.find((t) => t.id === typeOf(scene))?.label ?? "";
-  const tool = "flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-semibold disabled:opacity-40";
+  const tool = "flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold disabled:opacity-40";
 
   const presets = (
     <>
@@ -232,29 +232,12 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden" data-testid="layout-editor">
       <div className="flex min-w-0 flex-1 flex-col items-center px-4 pb-4 pt-5 lg:overflow-y-auto lg:px-6 lg:pb-6">
         <div className="w-full max-w-[900px]">
-          {/* Tools */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]" data-testid="layout-tools">
-            <p className="mr-1 min-w-0 truncate px-1 text-[13px] font-bold">Editing: {scene.name}</p>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={() => add("camera")} disabled={full} title={full ? "9 boxes is the most" : "One person's camera"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-camera"><Video className="h-4 w-4" /> Camera</button>
-              <button type="button" onClick={() => add("media")} disabled={full || hasMedia} title={hasMedia ? "One media box per scene" : "Slides, a clip or a picture"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-media"><ImageIcon className="h-4 w-4" /> Media</button>
-              <button type="button" onClick={() => add("grid")} disabled={full || hasGrid} title={hasGrid ? "One camera grid per scene" : "Everyone else, in turn"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-grid"><Grid2x2 className="h-4 w-4" /> Camera grid</button>
-            </div>
-            <div className="ml-auto flex items-center gap-1.5">
-              <button type="button" onClick={undo} disabled={!past.current.length} aria-label="Undo" className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-undo"><Undo2 className="h-4 w-4" /><span className="hidden sm:inline">Undo</span></button>
-              <button type="button" onClick={redo} disabled={!future.current.length} aria-label="Redo" className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-redo"><Redo2 className="h-4 w-4" /><span className="hidden sm:inline">Redo</span></button>
-              <span className="mx-0.5 h-6 w-px bg-[#e4e7ec]" />
-              <button type="button" onClick={cancel} className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-cancel">Cancel</button>
-              <button type="button" onClick={done} className="h-9 rounded-lg bg-[#053877] px-4 text-[13px] font-bold text-white hover:bg-[#04306a]" data-testid="layout-done">Done</button>
-            </div>
-          </div>
-
           {/* The canvas: the 16:9 frame, as recorded and streamed */}
-          <div className="mx-auto mt-3" style={{ width: "min(100%, calc((100dvh - 330px) * 16 / 9))", minWidth: "min(100%, 320px)" }}>
+          <div className="mx-auto" style={{ width: "min(100%, calc((100dvh - 330px) * 16 / 9))", minWidth: "min(100%, 320px)" }}>
             <div ref={canvas} className="relative aspect-video w-full touch-none select-none overflow-hidden rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)] [container-type:inline-size]" style={{ background: bg }} onPointerDown={() => setSel(null)} data-testid="layout-canvas">
               {boxes.length === 0 && (
                 <div className="absolute inset-0 flex items-center justify-center p-6 text-center">
-                  <p className="max-w-[60cqw] rounded-xl bg-white/90 px-4 py-3 text-[13px] font-semibold text-[#344054]">No boxes, so this scene uses its standard layout{typeName ? ` (${typeName})` : ""}. Add a box above, or start from a layout below.</p>
+                  <p className="max-w-[60cqw] rounded-xl bg-white/90 px-4 py-3 text-[13px] font-semibold text-[#344054]">No boxes, so this scene uses its standard layout{typeName ? ` (${typeName})` : ""}. Add a box with the bar below, or start from a layout.</p>
                 </div>
               )}
               {boxes.map((b, i) => {
@@ -289,6 +272,23 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
               {guides.map((g, i) => (
                 <span key={i} className="pointer-events-none absolute z-[50] bg-[#F0A71F]" style={g.axis === "x" ? { left: `${g.at * 100}%`, top: 0, bottom: 0, width: 1.5 } : { top: `${g.at * 100}%`, left: 0, right: 0, height: 1.5 }} data-testid="layout-guide" />
               ))}
+            </div>
+            {/* Tools: right under the frame, so the scene, its boxes and Done sit with what they change (PM, 1 Dec). */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]" data-testid="layout-tools">
+              <p className="mr-1 min-w-0 truncate px-1 text-[13px] font-bold" title={`Editing: ${scene.name}`}><span className="hidden min-[1400px]:inline">Editing: </span>{scene.name}</p>
+              {/* On a phone the boxes take the second row, so the scene name, Undo and Done share the first. */}
+              <div className="order-last flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:w-auto">
+                <button type="button" onClick={() => add("camera")} disabled={full} title={full ? "9 boxes is the most" : "One person's camera"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-camera"><Video className="h-4 w-4" /> Camera</button>
+                <button type="button" onClick={() => add("media")} disabled={full || hasMedia} title={hasMedia ? "One media box per scene" : "Slides, a clip or a picture"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-media"><ImageIcon className="h-4 w-4" /> Media</button>
+                <button type="button" onClick={() => add("grid")} disabled={full || hasGrid} title={hasGrid ? "One camera grid per scene" : "Everyone else, in turn"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-grid"><Grid2x2 className="h-4 w-4" /> Camera grid</button>
+              </div>
+              <div className="ml-auto flex items-center gap-1.5">
+                <button type="button" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (⌘Z)" className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-undo"><Undo2 className="h-4 w-4" /><span className="hidden min-[1400px]:inline">Undo</span></button>
+                <button type="button" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (⇧⌘Z)" className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-redo"><Redo2 className="h-4 w-4" /><span className="hidden min-[1400px]:inline">Redo</span></button>
+                <span className="mx-0.5 h-6 w-px bg-[#e4e7ec]" />
+                <button type="button" onClick={cancel} className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-cancel">Cancel</button>
+                <button type="button" onClick={done} className="h-9 rounded-lg bg-[#053877] px-4 text-[13px] font-bold text-white hover:bg-[#04306a]" data-testid="layout-done">Done</button>
+              </div>
             </div>
             <p className="mt-2 text-center text-xs text-[#667085]">Boxes snap to the edges, the centre and each other. A thin gold line shows where.</p>
           </div>
@@ -333,7 +333,7 @@ function BoxPreview({ box, ids, nameOf, media }: { box: Box; ids: string[]; name
     </div>
   );
   if (box.kind === "media") {
-    if (!media) return <div className="flex h-full w-full items-center justify-center p-2 text-center text-[clamp(9px,7cqmin,13px)] font-semibold text-white/80">Nothing to show yet. Pick it on the right.</div>;
+    if (!media) return <div className="flex h-full w-full items-center justify-center p-2 text-center text-[clamp(9px,7cqmin,13px)] font-semibold text-white/80">Nothing to show yet. Pick or upload it under Media.</div>;
     return (media.mime ?? "").startsWith("image")
       ? <img src={media.url} alt="" draggable={false} className={`pointer-events-none h-full w-full ${box.fit === "cover" ? "object-cover" : "object-contain"}`} />
       : <video src={media.url} muted playsInline className={`pointer-events-none h-full w-full ${box.fit === "cover" ? "object-cover" : "object-contain"}`} />;
@@ -370,6 +370,8 @@ function BoxPanel({ box, people, media, kit, onSet, onMedia, onFront, onBack, on
   const guests = people.filter((p) => !p.host);
   const all = [...(look.videos ?? []).map((v) => v.asset), ...(look.backgrounds ?? []), ...look.logos, ...(media ? [media] : [])].filter((a, i, xs) => xs.findIndex((b) => b.id === a.id) === i);
   const who = box.who ?? "next";
+  // A new picture or video straight into this box (Andrew, 1 Dec: he didn't know where to get media).
+  const upload = useAddMedia(kit, (a) => onMedia(a));
   return (
     <div data-testid="layout-box-panel">
       <div className="flex items-start justify-between gap-2">
@@ -394,11 +396,24 @@ function BoxPanel({ box, people, media, kit, onSet, onMedia, onFront, onBack, on
       )}
       {box.kind === "media" && (
         <>
-          <label className={label} htmlFor="box-media">Shows</label>
-          <Select id="box-media" value={media?.id ?? ""} onChange={(e) => onMedia(all.find((a) => a.id === e.target.value) ?? null)} wrap="mt-1.5 w-full" className="h-10 rounded-lg border border-[#d0d5dd] bg-white pl-3 text-sm" data-testid="layout-media">
-            <option value="">Nothing yet</option>
-            {all.map((a) => <option key={a.id} value={a.id}>{a.name || (a.kind === "video" ? "Video" : "Picture")}</option>)}
-          </Select>
+          <label className={label} htmlFor="box-media">Media</label>
+          {upload.el}
+          {upload.panel ? <div className="mt-1.5">{upload.panel}</div> : all.length === 0 ? (
+            // Nothing in this Studio yet: lead with the upload (Andrew, 1 Dec: "upload media if there are none").
+            <div className="mt-1.5 rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-3" data-testid="layout-media-empty">
+              <p className="text-[13px] font-semibold text-[#101828]">No media in this Studio yet</p>
+              <p className="mt-0.5 text-[12px] leading-snug text-[#667085]">Upload a picture or video and it shows in this box.</p>
+              <button type="button" onClick={upload.choose} className="mt-2.5 flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#053877] text-[13px] font-bold text-white hover:bg-[#04306a]" data-testid="layout-media-upload"><Upload className="h-4 w-4" /> Upload media</button>
+            </div>
+          ) : (
+            <>
+              <Select id="box-media" value={media?.id ?? ""} onChange={(e) => onMedia(all.find((a) => a.id === e.target.value) ?? null)} wrap="mt-1.5 w-full" className="h-10 rounded-lg border border-[#d0d5dd] bg-white pl-3 text-sm" data-testid="layout-media">
+                <option value="">Nothing yet</option>
+                {all.map((a) => <option key={a.id} value={a.id}>{a.name || (a.kind === "video" ? "Video" : "Picture")}</option>)}
+              </Select>
+              <button type="button" onClick={upload.choose} className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white text-[13px] font-semibold text-[#053877] hover:bg-[#f9fafb]" data-testid="layout-media-upload"><Upload className="h-4 w-4" /> Upload media</button>
+            </>
+          )}
           <p className="mt-1.5 text-[12px] leading-snug text-[#667085]">Slides you present in this scene show here too. Empty, it's left out of the recording.</p>
         </>
       )}

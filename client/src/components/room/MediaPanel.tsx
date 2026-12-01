@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { Loader2, Music2, Play, Plus, Repeat, Square, Trash2, Volume2 } from "lucide-react";
+import { Loader2, Music2, Play, Plus, Repeat, Square, Trash2, Upload, Volume2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { warmClipSound } from "./clipSound";
 import { BACKGROUNDS, LIMITS, backgroundShelf, isPresenting, sceneLive, type AssetKind, type Background, type LibraryItem, type LibrarySource, type MusicItem, type PlaySlot, type RoomKit, type SoundItem, type VideoClip } from "./look";
@@ -108,7 +108,15 @@ function Clips({ kit }: { kit: RoomKit }) {
           </div>
         );
       })}
-      {videos.length < 12 && <RightsUpload kind="video" accept="video/*" kit={kit} label="Upload a clip" />}
+      {/* No clips yet: lead with the upload (Andrew, 1 Dec: "upload media if there are none"). */}
+      {!videos.length && (
+        <div className="rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-3" data-testid="media-clips-empty">
+          <p className="text-[13px] font-semibold text-[#101828]">No video clips yet</p>
+          <p className="mb-2.5 mt-0.5 text-[12px] leading-snug text-[#667085]">Upload a video to play on stage, as a clip, your intro or your outro.</p>
+          <RightsUpload kind="video" accept="video/*" kit={kit} label="Upload media" primary />
+        </div>
+      )}
+      {videos.length > 0 && videos.length < 12 && <RightsUpload kind="video" accept="video/*" kit={kit} label="Upload a clip" />}
 
       <p className={label}>Ready-made</p>
       <div className="grid grid-cols-3 gap-1.5">
@@ -286,7 +294,7 @@ function MusicList({ kit }: { kit: RoomKit }) {
 /* ── Small parts ── */
 
 /** Their own clip, sound or music: they tick "I have the rights to use this" before choosing the file. */
-function RightsUpload({ kind, accept, kit, label: l }: { kind: AssetKind; accept: string; kit: RoomKit; label: string }) {
+function RightsUpload({ kind, accept, kit, label: l, primary }: { kind: AssetKind; accept: string; kit: RoomKit; label: string; /** The empty state's solid first step. */ primary?: boolean }) {
   const { toast } = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -300,6 +308,7 @@ function RightsUpload({ kind, accept, kit, label: l }: { kind: AssetKind; accept
     finally { setPct(null); if (input.current) input.current.value = ""; }
   };
   if (pct !== null) return <div className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#d0d5dd] text-[13px] font-semibold text-[#667085]"><Loader2 className="h-4 w-4 animate-spin" /> {pct}%</div>;
+  if (!open && primary) return <button type="button" onClick={() => setOpen(true)} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-lg bg-[#053877] text-[13px] font-bold text-white hover:bg-[#04306a]" data-testid={`upload-${kind}`}><Upload className="h-4 w-4" /> {l}</button>;
   if (!open) return <button type="button" onClick={() => setOpen(true)} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#98a2b3] bg-white text-[13px] font-semibold text-[#475467] hover:bg-[#f9fafb]" data-testid={`upload-${kind}`}><Plus className="h-4 w-4" /> {l}</button>;
   return (
     <div className="rounded-xl border border-[#e4e7ec] bg-[#fcfcfd] p-3" data-testid={`upload-${kind}-rights`}>
