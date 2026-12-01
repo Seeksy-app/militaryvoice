@@ -93,6 +93,8 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
     fd.set("timezone", localZone);
     for (const [k, v] of Object.entries(f)) fd.set(k, v.trim());
     if (photo) fd.set("photo", photo);
+    const src = radioSrc();
+    if (src) fd.set("src", src);
     const r = (await (await apiUpload("POST", "/api/dx/book", fd)).json()) as { id: number; show: string; host: string; photo: string; startAtUtc: string; endAtUtc: string; calendar: Cal };
     setDone({ ...r, vod: { format } });
     setStep("done");
@@ -244,9 +246,23 @@ function Episode({ id, vod }: { id: number; vod: Vod }) {
   );
 }
 
+/**
+ * Where a booking came from (?src=, e.g. rd1-li from a post), kept for the tab so it survives a sign-in round trip
+ * that drops the query string (Engineering, 1 Dec). The server lowercases and trims it; missing is just "".
+ */
+const SRC_KEY = "mv_radio_src";
+function radioSrc(): string {
+  try {
+    const q = new URLSearchParams(window.location.search).get("src");
+    if (q) sessionStorage.setItem(SRC_KEY, q.slice(0, 60));
+    return sessionStorage.getItem(SRC_KEY) ?? "";
+  } catch { return ""; }
+}
+
 export default function DigitalExperience() {
   const qc = useQueryClient();
   const night = useTheme().theme === "dark";
+  useEffect(() => { radioSrc(); }, []);
   const { data, isLoading } = useQuery<{ days: Day[] }>({ queryKey: ["/api/dx", "upcoming"], queryFn: async () => (await apiRequest("GET", "/api/dx?upcoming=1")).json(), refetchInterval: 60_000 });
   const session = useQuery<{ email: string } | null>({ queryKey: ["dx-session"], queryFn: async () => { const r = await fetch("/api/host/session", { credentials: "include" }); return r.ok ? r.json() : null; } });
   const mine = useQuery<Mine>({ queryKey: ["/api/dx/mine"], enabled: !!session.data, queryFn: async () => (await apiRequest("GET", "/api/dx/mine")).json() });
