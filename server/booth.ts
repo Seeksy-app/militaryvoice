@@ -311,6 +311,9 @@ export function registerBooth(app: Express): void {
             const [rec] = await db.select({ d: recordingsTable.durationSec }).from(recordingsTable).where(eq(recordingsTable.url, b.recordingUrl)).limit(1);
             durationSec = rec?.d ?? 0;
           }
+          // A booth upload's state (radioVod.ts), so the run of show can say Checking or Can't air, not only "No file yet".
+          const vs = vod ? await vodStatus(ev, b) : null;
+          if (vs && !durationSec) durationSec = vs.durationSec;
           const liveWindow = (t.onAirEnd - t.onAirStart) / 1000;
           rows.push({
             slot: k, span: Math.max(1, b.slotSpan), startAtUtc: new Date(t.start).toISOString(), endAtUtc: new Date(t.end).toISOString(),
@@ -319,6 +322,7 @@ export function registerBooth(app: Express): void {
             onAirAtUtc: new Date(t.onAirStart).toISOString(), offAirAtUtc: new Date(t.onAirEnd).toISOString(),
             durationSec, warning: vod && !b.recordingUrl ? "No file yet" : vod && durationSec && durationSec > liveWindow ? "Runs longer than its window" : "",
             opensAtUtc: new Date(t.start - OPENS_MIN * 60_000).toISOString(),
+            ...(vs ? { vod: { state: vs.state, reason: vs.reason } } : {}),
           });
         } else if (replays.length) {
           const r = replays[(di * 30 + k) % replays.length];
