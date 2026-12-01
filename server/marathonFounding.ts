@@ -8,6 +8,8 @@
  *
  *   4  "We've extended it to Sunday" → Founding Members extended to 11:59 pm ET Sun 6 Dec (Andrew, 1 Dec: "Yes, to
  *      Dec 6"), to the people email 3 actually went to, the same test. Its text is PM's DRAFT until Andrew's go on the words.
+ *      It also never goes to a paid, gifted or trial account (Andrew, 1 Dec: "Don't send out to anyone that has a paid
+ *      account."): paidAccountReason, at queue time and again at send time.
  *
  * Nothing is queued by code. POST /api/admin/promo/marathon/queue (1–3) and /queue-4 (4) need confirm = "andrew-ok"
  * (his go on the exact texts and the test send). Email 3 says the account will be closed and archived: NOTHING here archives anything.
@@ -20,8 +22,8 @@ import crypto from "node:crypto";
 import { and, eq, gt, isNotNull, like } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { emailShell, sendOneOffEmail, bccFor } from "./email.js";
-import { inboundEmails, loginTokens, outboxMail } from "../shared/schema.js";
-import { PLANS, FOUNDING, foundingOpen } from "../shared/tokens.js";
+import { addonSubscriptions, inboundEmails, loginTokens, outboxMail, postifySubscriptions, postifyTokens } from "../shared/schema.js";
+import { PLANS, FOUNDING, foundingOpen, planOf } from "../shared/tokens.js";
 
 const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
 export const RICCOH_FROM = "Riccoh Player <hello@militaryvoices.ai>";
@@ -141,6 +143,49 @@ export async function noteMarathonClick(token: string): Promise<void> {
   if (email) await storage.setSetting(`mf-click:${email}`, new Date().toISOString());
 }
 
+/** Stripe statuses where the subscription is still theirs (paid, in trial, or owed). */
+const LIVE = new Set(["active", "trialing", "past_due", "unpaid", "paused", "incomplete"]);
+const planName = (key: string) => planOf(key)?.name ?? key;
+
+/**
+ * Email 4 only (Andrew, 1 Dec: "Don't send out to anyone that has a paid account."): why this person has a paid,
+ * gifted or trial account, or null. Our copies first (plan, gift, trial, add-ons, credit packs), then Stripe itself,
+ * in case a webhook never reached us. If Stripe can't be read, the answer is to leave them out.
+ */
+export async function paidAccountReason(toIn: string): Promise<string | null> {
+  const to = toIn.trim().toLowerCase();
+  const [sub] = await db.select().from(postifySubscriptions).where(eq(postifySubscriptions.email, to)).limit(1);
+  if (sub && (LIVE.has(sub.status) || sub.status === "comped")) {
+    if (sub.subscriptionId.startsWith("comp:") || !sub.customerId) return `Gifted plan (${planName(sub.plan)}).`;
+    if (sub.status === "trialing") return `Trial (${planName(sub.plan)}).`;
+    return `Paid plan (${planName(sub.plan)}, ${sub.status}).`;
+  }
+  const addons = await db.select().from(addonSubscriptions).where(eq(addonSubscriptions.email, to));
+  const addon = addons.find((a) => LIVE.has(a.status) || a.status === "comped");
+  if (addon) return addon.status === "comped" ? `Gifted ${addon.addon} add-on.` : `Paid ${addon.addon} add-on (${addon.status}).`;
+  const [pack] = await db.select({ id: postifyTokens.id }).from(postifyTokens).where(and(eq(postifyTokens.email, to), like(postifyTokens.ref, "stripe:%"), gt(postifyTokens.delta, 0))).limit(1);
+  if (pack) return "Bought credits.";
+  const key = process.env.STRIPE_SECRET_KEY || "";
+  if (!key) return "Couldn't check Stripe.";
+  try {
+    const get = async (path: string) => {
+      const r = await fetch(`https://api.stripe.com/v1${path}`, { headers: { authorization: `Bearer ${key}` } });
+      if (!r.ok) throw new Error(`Stripe ${r.status}`);
+      return (await r.json()) as any;
+    };
+    const customers = await get(`/customers?limit=10&email=${encodeURIComponent(to)}`);
+    for (const c of customers.data ?? []) {
+      const subs = await get(`/subscriptions?limit=100&status=all&customer=${encodeURIComponent(String(c.id))}`);
+      // The Stripe account is shared with other businesses: only our own plans and add-ons count.
+      const ours = (subs.data ?? []).find((s: any) => ["postify_plan", "mv_addon"].includes(s?.metadata?.kind) && LIVE.has(String(s.status)));
+      if (ours) return `Paid in Stripe (${ours.metadata.kind === "mv_addon" ? `${ours.metadata.addon} add-on` : planName(String(ours.metadata.plan))}, ${ours.status}).`;
+    }
+  } catch {
+    return "Couldn't check Stripe.";
+  }
+  return null;
+}
+
 /** From the outbox cron, just before a Marathon email goes: why not to send it, or null to send. */
 export async function marathonSkip(toIn: string, kind: string): Promise<string | null> {
   const to = toIn.trim().toLowerCase();
@@ -148,6 +193,11 @@ export async function marathonSkip(toIn: string, kind: string): Promise<string |
   if (kind === `${MARATHON_KIND}1`) return null;
   // Email 4 is about the extension: never after the offer has closed.
   if (kind === `${MARATHON_KIND}4` && !foundingOpen()) return "The offer has closed.";
+  // Email 4 never goes to a paid, gifted or trial account; checked when it's queued and again when it sends.
+  if (kind === `${MARATHON_KIND}4`) {
+    const paid = await paidAccountReason(to);
+    if (paid) return paid;
+  }
   const [first] = await db.select({ sentAt: outboxMail.sentAt }).from(outboxMail)
     .where(and(eq(outboxMail.to, to), eq(outboxMail.kind, `${MARATHON_KIND}1`), eq(outboxMail.status, "sent")));
   if (!first?.sentAt) return "Email 1 never went.";
