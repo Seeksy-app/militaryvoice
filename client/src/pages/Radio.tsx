@@ -10,7 +10,44 @@ import { Check, Link2, Radio as RadioIcon, Share2 } from "lucide-react";
 // (/radio/book). Server: /api/radio in server/booth.ts.
 
 type Booking = { id: number; show: string; host: string; photo: string; about: string; startAtUtc: string; endAtUtc: string };
-type Radio = { day: { eventId: number; name: string; startAtUtc: string; endAtUtc: string } | null; onAir: boolean; youtube: string; liveone: string; bookings: Booking[]; open?: OpenSlot[] };
+type Track = { title: string; artist: string; page: string; licence: string; credit: string };
+type Radio = { day: { eventId: number; name: string; startAtUtc: string; endAtUtc: string } | null; onAir: boolean; youtube: string; liveone: string; bookings: Booking[]; open?: OpenSlot[]; music?: Track[] };
+
+const LICENCE_URL: Record<string, string> = { "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/" };
+const creditLink = "underline underline-offset-2 hover:text-foreground";
+
+/**
+ * The station's music credit (Andrew via PM, 1 Dec: "Yes, go"). Built from /api/radio's `music`, so a bed swap
+ * updates it; hidden when there is none. "levelled and mixed" stays: CC BY asks us to say the music was changed.
+ */
+function MusicCredit({ music }: { music?: Track[] }) {
+  if (!music?.length) return null;
+  const groups: { artist: string; licence: string; tracks: Track[] }[] = [];
+  for (const t of music) {
+    const g = groups.find((x) => x.artist === t.artist && x.licence === t.licence);
+    if (g) g.tracks.push(t);
+    else groups.push({ artist: t.artist, licence: t.licence, tracks: [t] });
+  }
+  return (
+    <p className="mt-6 text-xs leading-relaxed text-muted-foreground" data-testid="radio-music-credit">
+      Station music:{" "}
+      {groups.map((g, gi) => (
+        <span key={`${g.artist}|${g.licence}`}>
+          {gi > 0 && "; "}
+          {g.tracks.map((t, i) => (
+            <span key={t.page || t.title}>
+              {i > 0 && ", "}
+              {t.page ? <a href={t.page} target="_blank" rel="noopener noreferrer" className={creditLink}>{t.title}</a> : t.title}
+            </span>
+          ))}{" "}
+          by {g.artist} (
+          {LICENCE_URL[g.licence] ? <a href={LICENCE_URL[g.licence]} target="_blank" rel="noopener noreferrer license" className={creditLink}>{g.licence}</a> : g.licence})
+        </span>
+      ))}
+      , levelled and mixed under the station voice.
+    </p>
+  );
+}
 type OpenSlot = { eventId: number; slotIndex: number; startAtUtc: string; endAtUtc: string; encore: { show: string; host: string; photo: string } | null };
 
 const ET = "America/New_York";
@@ -225,6 +262,7 @@ export default function RadioPage() {
             })}
           </ul>
         )}
+        <MusicCredit music={data?.music} />
       </main>
       <SiteFooter />
     </div>
