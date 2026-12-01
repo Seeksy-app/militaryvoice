@@ -1,9 +1,9 @@
 import "@livekit/components-styles";
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, PreJoin, RoomAudioRenderer, useLocalParticipant, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
 import { RoomEvent, Track, type RemoteParticipant } from "livekit-client";
-import { Check, Clapperboard, Copy, Loader2, Mic, Radio, Square, Timer, Video, VideoOff } from "lucide-react";
+import { Check, CircleAlert, Clapperboard, Copy, Loader2, Mic, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { RadioStreamIn } from "@/components/RadioStreamIn";
 import { durationOf, uploadToStorage } from "@/lib/upload";
@@ -14,7 +14,8 @@ import { durationOf, uploadToStorage } from "@/lib/upload";
 // and plays the people on this booking (their signupId attribute); the
 // station's intro and outro play on air around them (see Program.tsx).
 
-type Info = { clip?: { ready: boolean; playing: boolean; durationSec: number; startedAtMs: number } | null; signupId: number; role: "host" | "guest" | "admin"; show: string; host: string; day: string; startAtUtc: string; endAtUtc: string; onAirAtUtc: string; offAirAtUtc: string; opensAtUtc: string; closesAtUtc: string; guestLink: string; ready: boolean; anytime?: boolean; endedAtUtc?: string; next?: { show: string; host: string; startAtUtc: string } | null };
+type Vod = { format: "live" | "recorded"; state: "none" | "checking" | "ready" | "refused"; fileName: string; durationSec: number; maxSec: number; reason: string; changesCloseAtUtc: string };
+type Info = { vod?: Vod | null; clip?: { ready: boolean; playing: boolean; durationSec: number; startedAtMs: number } | null; signupId: number; role: "host" | "guest" | "admin"; show: string; host: string; day: string; startAtUtc: string; endAtUtc: string; onAirAtUtc: string; offAirAtUtc: string; opensAtUtc: string; closesAtUtc: string; guestLink: string; ready: boolean; anytime?: boolean; endedAtUtc?: string; next?: { show: string; host: string; startAtUtc: string } | null };
 
 const ET = "America/New_York";
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: ET, hour: "numeric", minute: "2-digit" });
@@ -270,6 +271,92 @@ function ClipBar({ id, g, clip, onChange }: { id: string; g: string; clip?: Info
   );
 }
 
+const dayName = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: ET, weekday: "long" });
+const len = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")}`;
+
+/**
+ * A recorded episode (Radio relaunch, Andrew 1 Dec: "let them upload their media if they are doing VOD"). The host sends
+ * the file any day ahead; the VPS checks it and makes the copy that airs. Changes close 30 minutes before their time.
+ * States: none, uploading (here), checking, ready, refused. Design: the relaunch booth mockup Andrew approved 1 Dec.
+ */
+function VodPanel({ id, g, info, onChange }: { id: string; g: string; info: Info; onChange: () => void }) {
+  const vod = info.vod!;
+  const now = useNow();
+  const [pct, setPct] = useState<number | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState("");
+  const inp = useRef<HTMLInputElement>(null);
+  const open = now < Date.parse(vod.changesCloseAtUtc) || info.role === "admin";
+  const post = async (path: string, body: Record<string, unknown> = {}) => {
+    setErr(""); setBusy(true);
+    try { await apiRequest("POST", `/api/booth/${id}${path}`, { g: g || undefined, ...body }); onChange(); } catch (e) { setErr(say(e)); } finally { setBusy(false); }
+  };
+  const upload = async (file: File) => {
+    setErr(""); setPreview("");
+    try { const key = await uploadToStorage(file, setPct); setPct(null); await post("/recording", { key, fileName: file.name }); }
+    catch (e) { setPct(null); setErr(say(e)); } finally { if (inp.current) inp.current.value = ""; }
+  };
+  const listen = async () => {
+    if (preview) { setPreview(""); return; }
+    setErr("");
+    try { const r = (await (await apiRequest("GET", `/api/booth/${id}/recording/preview${g ? `?g=${encodeURIComponent(g)}` : ""}`)).json()) as { url: string }; setPreview(r.url); } catch (e) { setErr(say(e)); }
+  };
+  const row = (icon: ReactNode, title: string, sub: ReactNode, tone: "" | "ok" | "no" = "") => (
+    <div className={`mt-4 flex items-start gap-3 rounded-xl p-4 text-left ${tone === "ok" ? "bg-[#0f3d24] ring-1 ring-inset ring-[#4ade80]/50" : tone === "no" ? "bg-[#3b0d12] ring-1 ring-inset ring-[#f87171]/50" : "bg-white/[0.07]"}`} data-testid={`booth-vod-${tone || "info"}`}>
+      {icon}
+      <div className="min-w-0"><p className="font-bold">{title}</p><p className="mt-0.5 text-sm text-white/75">{sub}</p></div>
+    </div>
+  );
+  const pick = (big = false) => open && (
+    <button type="button" disabled={busy} onClick={() => inp.current?.click()}
+      className={`inline-flex items-center gap-2 rounded-full bg-[#F0A71F] font-bold text-[#1a1200] hover:bg-[#f5b94a] disabled:opacity-60 ${big ? "mt-4 px-6 py-3 text-base" : "px-5 py-2.5 text-sm"}`} data-testid="booth-vod-pick">
+      <Upload className={big ? "h-5 w-5" : "h-4 w-4"} />{big ? "Choose your episode file" : "Send a different file"}
+    </button>
+  );
+  const ghost = "rounded-full border border-white/30 px-4 py-1.5 text-sm font-bold text-white hover:bg-white/10 disabled:opacity-60";
+  const spin = <Loader2 className="mt-0.5 h-5 w-5 shrink-0 animate-spin text-[#F0A71F]" />;
+  const maxMin = Math.round(vod.maxSec / 60);
+  const body = pct !== null ? row(spin, `Uploading your episode… ${Math.round(pct)}%`, "Keep this page open until it finishes.")
+    : vod.state === "checking" ? row(spin, "Checking your episode", "We check the sound level and make the copy that airs. This takes a few minutes; you can close this page.")
+    : vod.state === "ready" ? (
+      <div>
+        {row(<Check className="mt-0.5 h-5 w-5 shrink-0 text-[#4ade80]" />, "Ready to air", <>{vod.fileName} · {len(vod.durationSec)} · <span className="whitespace-nowrap">plays {dayName(info.startAtUtc)} {hm(info.onAirAtUtc)} ET</span></>, "ok")}
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={() => void listen()} className={ghost} data-testid="booth-vod-listen">{preview ? "Close the preview" : "Listen to it"}</button>
+          {open && <button type="button" disabled={busy} onClick={() => inp.current?.click()} className={ghost}>Send a different file</button>}
+        </div>
+        {preview && <video src={preview} controls autoPlay playsInline className="mt-3 aspect-video w-full rounded-xl bg-black" data-testid="booth-vod-player" />}
+      </div>
+    )
+    : vod.state === "refused" ? (
+      <div>
+        {row(<CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#fca5a5]" />, "This one can't air", vod.reason || "Try another file.", "no")}
+        <div className="mt-3 flex justify-center">{pick()}</div>
+      </div>
+    )
+    : open ? (
+      <div>
+        <p className="mt-1 text-sm text-white/75">MP4, MOV, MP3 or WAV, up to {maxMin} minutes. Video, or audio on its own.</p>
+        {pick(true)}
+      </div>
+    ) : row(<CircleAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#fca5a5]" />, "No episode was sent", "Changes closed 30 minutes before your time, so the station plays your show's card in this slot.", "no");
+  return (
+    <div className="w-full max-w-md rounded-2xl bg-white/10 p-5 text-center" data-testid="booth-vod">
+      <input ref={inp} type="file" accept="video/mp4,video/quicktime,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,.mp4,.mov,.mp3,.wav,.m4a" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+      <p className="text-lg font-semibold">Send your recorded episode</p>
+      {body}
+      {err && <p className="mt-3 text-sm text-red-300" role="alert">{err}</p>}
+      {open && pct === null && (
+        <p className="mt-4 text-xs text-white/60">
+          {vod.state === "ready" ? "You can change it until " : "Send it by "}<span className="whitespace-nowrap">{dayName(vod.changesCloseAtUtc)} {hm(vod.changesCloseAtUtc)} ET</span>.{" "}
+          <button type="button" disabled={busy} onClick={() => void post("/format", { format: "live" })} className="font-semibold text-white/80 underline hover:text-white" data-testid="booth-vod-golive">Go live instead</button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Props that never change, so the page ticking its clock twice a second doesn't hand LiveKit a "new" setting each time. */
 const CONNECT_OPTS = { autoSubscribe: false } as const;
 const ROOM_STYLE = { height: "100dvh", display: "flex", flexDirection: "column", background: "#000741" } as const;
@@ -293,7 +380,9 @@ const PreJoinBox = memo(function PreJoinBox({ username, onJoin, onError }: { use
 
 export default function Booth({ id }: { id: string }) {
   const g = useMemo(() => new URLSearchParams(window.location.search).get("g") ?? "", []);
-  const info = useQuery<Info>({ queryKey: ["/api/booth", id, g], queryFn: async () => (await apiRequest("GET", `/api/booth/${id}${g ? `?g=${encodeURIComponent(g)}` : ""}`)).json(), retry: false });
+  const info = useQuery<Info>({ queryKey: ["/api/booth", id, g], queryFn: async () => (await apiRequest("GET", `/api/booth/${id}${g ? `?g=${encodeURIComponent(g)}` : ""}`)).json(), retry: false,
+    // A recorded episode being checked on the VPS: look again every 10 seconds until it's ready or refused.
+    refetchInterval: (q) => (q.state.data?.vod?.state === "checking" ? 10_000 : false) });
   const [conn, setConn] = useState<{ url: string; token: string } | null>(null);
   const [choices, setChoices] = useState<LocalUserChoices | null>(null);
   const [error, setError] = useState("");
@@ -352,13 +441,25 @@ export default function Booth({ id }: { id: string }) {
     <div className="text-center">
       <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#F0A71F]">MilitaryVoices Radio</p>
       <h1 className="mt-1 text-2xl font-bold [text-wrap:balance]">{d.show}</h1>
-      <p className="mt-1 text-sm text-white/70">{d.day.replace(/^MilitaryVoices Radio · /, "")} · <span className="whitespace-nowrap">{hm(d.startAtUtc)}–{hm(d.endAtUtc)} ET</span> · <span className="whitespace-nowrap">live {hm(d.onAirAtUtc)}–{hm(d.offAirAtUtc)}</span></p>
+      <p className="mt-1 text-sm text-white/70">{d.day.replace(/^MilitaryVoices Radio · /, "")} · <span className="whitespace-nowrap">{hm(d.startAtUtc)}–{hm(d.endAtUtc)} ET</span> · <span className="whitespace-nowrap">{d.vod?.format === "recorded" ? "airs" : "live"} {hm(d.onAirAtUtc)}–{hm(d.offAirAtUtc)}</span></p>
     </div>
   );
+
+  // A recorded episode: no camera or mic to check. The booth is where they send the file, any day ahead.
+  if (!conn && !watchParam && d.vod?.format === "recorded" && (d.role === "host" || d.role === "admin")) {
+    return (
+      <div className={shell}>
+        {header}
+        <VodPanel id={id} g={g} info={d} onChange={() => void info.refetch()} />
+      </div>
+    );
+  }
 
   if (!conn) {
     // An admin (or a developer's machine) can go in any time; the server agrees.
     const early = now < Date.parse(d.opensAtUtc) && !d.anytime;
+    const canSwitch = !!d.vod && (d.role === "host" || d.role === "admin") && (now < Date.parse(d.vod.changesCloseAtUtc) || d.role === "admin");
+    const toRecorded = async () => { setError(""); try { await apiRequest("POST", `/api/booth/${id}/format`, { g: g || undefined, format: "recorded" }); await info.refetch(); } catch (e) { setError(say(e)); } };
     return (
       <div data-lk-theme="default" className={shell}>
         {header}
@@ -367,6 +468,7 @@ export default function Booth({ id }: { id: string }) {
             <p className="text-lg font-semibold">Your Radio show opens at {hm(d.opensAtUtc)} ET</p>
             <p className="mt-1 text-sm text-white/70">An hour before your time. Come back then to check your camera and mic.</p>
             {d.role === "host" && <div className="mt-4"><p className="mb-2 text-xs text-white/60">Bringing a guest? Send them this link:</p><GuestLink link={d.guestLink} /></div>}
+            {canSwitch && <p className="mt-4 text-xs text-white/60">Can't be there live? <button type="button" onClick={() => void toRecorded()} className="font-semibold text-white/80 underline hover:text-white" data-testid="booth-to-recorded">Send a recorded episode instead</button></p>}
           </div>
         ) : watchParam && d.role === "admin" ? (
           <AutoWatch onJoin={onJoin} />

@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Turnstile, useTurnstileSiteKey } from "@/components/Turnstile";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, apiUpload } from "@/lib/queryClient";
-import { Bot, Check, Clock, Loader2, Share2 } from "lucide-react";
+import { Bot, Check, Clapperboard, Clock, Loader2, Mic, Share2 } from "lucide-react";
 import { CalendarButtons, EditTopic } from "@/components/DxTimes";
 import { DxShare } from "@/components/DxShare";
 import { isRadioTest } from "@shared/radio";
@@ -40,6 +40,8 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
   const next = day.slots[slot.index + 1];
   const hourOk = !!next && !next.taken && !next.past;
   const [span, setSpan] = useState<1 | 2>(1);
+  // Live from the browser, or a recorded episode they upload in their booth after booking (Andrew, 1 Dec: "let them upload their media if they are doing VOD").
+  const [format, setFormat] = useState<"live" | "recorded">("live");
   const session = useQuery<{ email: string } | null>({ queryKey: ["dx-session"], queryFn: async () => { const r = await fetch("/api/host/session", { credentials: "include" }); return r.ok ? r.json() : null; } });
   const mine = useQuery<Mine>({ queryKey: ["/api/dx/mine"], enabled: !!session.data, queryFn: async () => (await apiRequest("GET", "/api/dx/mine")).json() });
   const [step, setStep] = useState<"email" | "code" | "details" | "done">("email");
@@ -71,6 +73,7 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
     fd.set("eventId", String(day.eventId));
     fd.set("slotIndex", String(slot.index));
     fd.set("span", String(span));
+    fd.set("format", format);
     fd.set("timezone", localZone);
     for (const [k, v] of Object.entries(f)) fd.set(k, v.trim());
     if (photo) fd.set("photo", photo);
@@ -89,7 +92,23 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
         </DialogHeader>
 
         {step !== "done" && (
-          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="How long">
+          <div className="space-y-1.5">
+            <p className="text-sm font-semibold" id="dx-format-label">How you'll be on</p>
+            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="dx-format-label">
+              {([["live", "Live", "You join from your browser and go on air", Mic], ["recorded", "Recorded", "Send us your episode file; we play it in your slot", Clapperboard]] as const).map(([k, title, sub, Icon]) => (
+                <button key={k} type="button" role="radio" aria-checked={format === k} onClick={() => setFormat(k)}
+                  className={`rounded-xl border-2 p-3 text-left transition-colors ${format === k ? "border-[#053877] bg-[#053877]/5" : "border-border hover:border-[#053877]/40"}`} data-testid={`dx-format-${k}`}>
+                  <span className="flex items-center gap-2 text-base font-bold"><Icon className="h-4 w-4 shrink-0" />{title}</span>
+                  <span className="block text-xs text-muted-foreground [text-wrap:pretty]">{sub}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {step !== "done" && (
+          <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-labelledby="dx-span-label">
+            <p className="col-span-2 text-sm font-semibold" id="dx-span-label">How long</p>
             {([1, 2] as const).map((n) => {
               const off = n === 2 && !hourOk;
               return (
@@ -100,7 +119,9 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
                 </button>
               );
             })}
-            <p className="col-span-2 text-xs text-muted-foreground">You're live {onAir} ET. The station's 3-minute intro plays before you and its outro after.{!sameClock(slot.startAtUtc) ? ` That's ${time(slot.startAtUtc, localZone)} your time.` : ""}</p>
+            <p className="col-span-2 text-xs text-muted-foreground">{format === "recorded"
+              ? `Your episode airs ${time(plus(slot.startAtUtc, day.bufferMinutes / 2))} ET, after the station's 3-minute intro. It can run up to ${day.slotMinutes * span - day.bufferMinutes} minutes. You upload it in your Radio booth after you book.`
+              : `You're live ${onAir} ET. The station's 3-minute intro plays before you and its outro after.`}{!sameClock(slot.startAtUtc) ? ` That's ${time(slot.startAtUtc, localZone)} your time.` : ""}</p>
           </div>
         )}
 
@@ -149,7 +170,7 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
               </div>
             </div>
             <Button className="w-full bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b94a]" disabled={busy || !f.hostName.trim() || !f.showName.trim() || !f.about.trim() || (!hasPhoto && !photo)} onClick={() => void book()} data-testid="dx-book">
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Book ${span === 2 ? "60" : "30"} minutes`}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : `Book ${span === 2 ? "60" : "30"} minutes${format === "recorded" ? ", recorded" : ""}`}
             </Button>
           </div>
         )}
@@ -160,6 +181,15 @@ function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; on
               <p className="text-lg font-bold">{dayLabel(done.startAtUtc)}</p>
               <p className="text-sm">{time(done.startAtUtc)}–{time(done.endAtUtc)} ET{!sameClock(done.startAtUtc) ? ` (${time(done.startAtUtc, localZone)} your time)` : ""}</p>
             </div>
+            {format === "recorded" && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#053877] p-4 dark:border-[#F0A71F]" data-testid="dx-done-upload">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold">Next: send us your episode</p>
+                  <p className="text-xs text-muted-foreground">Upload it in your Radio booth any time up to 30 minutes before your time. We check it and tell you when it's ready to air.</p>
+                </div>
+                <a href={`/booth/${done.id}`} className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#F0A71F] px-4 py-2 text-sm font-bold text-[#1a1200] hover:bg-[#f5b94a]"><Clapperboard className="h-4 w-4" />Upload it now</a>
+              </div>
+            )}
             <div>
               <p className="mb-1 flex items-center gap-1.5 text-sm font-bold"><Share2 className="h-4 w-4" /> Tell your audience</p>
               <p className="mb-3 text-xs text-muted-foreground">Your graphics, a caption and your own link, ready to post.</p>

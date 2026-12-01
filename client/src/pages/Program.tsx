@@ -65,9 +65,11 @@ function Bed({ src, muted, duck }: { src: string; muted: boolean; duck?: boolean
 function Replay({ id, src, show, host, photo, startedAt, now, muted, tag, duck, bedUrl }: { id: string; src: string; show: string; host: string; photo: string; startedAt: number; now: number; muted: boolean; tag?: string; duck?: boolean; bedUrl?: string }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [ended, setEnded] = useState(false);
+  // A recorded episode can be audio only (MP3, WAV): then listeners see the show's card while it plays, not a black frame.
+  const [audioOnly, setAudioOnly] = useState(false);
   const offset = Math.max(0, (now - startedAt) / 1000);
-  const place = () => { const v = ref.current; if (v && Math.abs(v.currentTime - offset) > 2) v.currentTime = offset; };
-  useEffect(() => { setEnded(false); }, [id]);
+  const place = () => { const v = ref.current; if (!v) return; setAudioOnly(!v.videoWidth); if (Math.abs(v.currentTime - offset) > 2) v.currentTime = offset; };
+  useEffect(() => { setEnded(false); setAudioOnly(false); }, [id]);
   // React sets `muted` only when the element is made, so a listener's tap has to reach the element itself.
   useEffect(() => { const v = ref.current; if (v) { v.muted = muted; if (!muted) v.play().catch(() => undefined); } }, [muted, ended]);
   // The station's voice talks over it: turn it down while she does.
@@ -75,10 +77,13 @@ function Replay({ id, src, show, host, photo, startedAt, now, muted, tag, duck, 
   if (ended) return <><Card eyebrow="Thank you for listening" title={show} sub={host ? `with ${host}` : undefined} photo={photo} /><Bed src={bedUrl ?? ""} muted={muted} duck={duck} /></>;
   return (
     <>
-      <video ref={ref} src={src} autoPlay playsInline muted={muted} onLoadedMetadata={place} onEnded={() => setEnded(true)} className="absolute inset-0 h-full w-full bg-black object-contain" />
-      <div className="absolute bottom-8 left-8 rounded-2xl bg-[#000741]/85 px-7 py-4 text-3xl font-bold text-white">{tag ? `${tag} · ` : ""}{show}{host ? ` · with ${host}` : ""}</div>
-      {/* The Marathon's own picture has a red LIVE badge in this corner. An encore is not live: cover it and say so. */}
-      <div className="pointer-events-none absolute left-[1%] top-[2%] flex h-[6.8%] w-[9.8%] items-center justify-center rounded-full bg-[#0b1d4a] font-black uppercase tracking-[0.16em] text-white ring-1 ring-white/30 [font-size:1.1cqw]" data-testid="encore-tag">Encore</div>
+      <video ref={ref} src={src} autoPlay playsInline muted={muted} onLoadedMetadata={place} onEnded={() => setEnded(true)} className={`absolute inset-0 h-full w-full bg-black object-contain ${audioOnly ? "opacity-0" : ""}`} />
+      {audioOnly ? <Card eyebrow={tag ? "Encore" : "On air now"} title={show} sub={host ? `with ${host}` : undefined} photo={photo} /> : (
+        <div className="absolute bottom-8 left-8 rounded-2xl bg-[#000741]/85 px-7 py-4 text-3xl font-bold text-white">{tag ? `${tag} · ` : ""}{show}{host ? ` · with ${host}` : ""}</div>
+      )}
+      {/* The Marathon's own picture has a red LIVE badge in this corner. An encore is not live: cover it and say so.
+          A booked recorded episode (no tag) is the show in its own slot, so it carries no Encore badge. */}
+      {tag && !audioOnly && <div className="pointer-events-none absolute left-[1%] top-[2%] flex h-[6.8%] w-[9.8%] items-center justify-center rounded-full bg-[#0b1d4a] font-black uppercase tracking-[0.16em] text-white ring-1 ring-white/30 [font-size:1.1cqw]" data-testid="encore-tag">Encore</div>}
     </>
   );
 }
