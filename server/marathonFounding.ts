@@ -92,7 +92,8 @@ export const STEPS: Record<MarathonStep, { subject: string; preheader: string; h
     paras: [
       "Hi {first},",
       "Black Friday week went fast, so we've extended Founding Members through this Sunday, December 6.",
-      OFFER,
+      // Andrew, 1 Dec, via PM: "Let's just say, 'Try out all of our features for free for 30 days.'"
+      "Try out all of our features for free for 30 days.",
       "That's clips from every episode, posting to all your socials (Instagram, Facebook, YouTube, TikTok and LinkedIn), animated captions, a clean edit and your own Studio.",
       "Your account is still here. Join by 11:59 pm ET on Sunday and you're a Founding Member.",
     ],
