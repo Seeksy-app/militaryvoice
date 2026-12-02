@@ -142,7 +142,7 @@ export async function createConnectUrl(input: {
     redirect_url: input.redirectUrl,
     logo_image: input.logoUrl,
     redirect_button_text: "Back to MilitaryVoices.ai",
-    connect_title: "Connect your show's social accounts",
+    connect_title: "MilitaryVoices.ai", // also names us in Upload-Post's "How your data is used" box (PM, 2 Dec)
     connect_description:
       "Link the accounts where listeners can follow your podcast. They'll show on your MilitaryVoices.ai profile.",
     platforms: [...SOCIAL_PLATFORMS],
