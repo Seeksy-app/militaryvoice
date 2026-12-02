@@ -136,4 +136,19 @@ export function registerPromo(app: Express, requireAdmin: RequestHandler): void 
     const activation = { cents: FOUNDING.activationCents, since, started: opened?.n ?? 0, finished, stopped: Math.max(0, (opened?.n ?? 0) - finished) };
     res.json({ members: list.length, tests: list.filter((x) => x.test).length, added: list.filter((x) => x.via === "andrew").length, activation, list, clicks: rows.map((r) => { const [, step, src] = r.source.split(":"); return { step, src, n: r.n }; }) });
   });
+
+  /** A Founding Member by Andrew's decision (via "andrew", with a note), e.g. one given the free month on a gifted plan, no card. */
+  app.post("/api/admin/promo/founding", requireAdmin, async (req, res) => {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    const note = String(req.body?.note ?? "").trim().slice(0, 200);
+    if (!/^[^@\s]+@[^@\s]+$/.test(email) || !note) return res.status(400).json({ message: "Whose mark, and why?" });
+    const key = `founding:${email}`;
+    const had = await storage.getSetting(key);
+    if (!had && !foundingOpen()) return res.status(409).json({ message: "The offer has closed." });
+    if (!had) await storage.setSetting(key, JSON.stringify({ at: new Date().toISOString(), via: "andrew", note }));
+    const mark = String((await storage.getSetting(key)) ?? "");
+    let parsed: unknown = mark;
+    try { parsed = JSON.parse(mark); } catch { /* an old plain mark */ }
+    res.json({ email, added: !had, mark: parsed });
+  });
 }
