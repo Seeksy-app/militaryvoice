@@ -151,7 +151,7 @@ import { studioForStage, stageStudios, eventForStudio, mvEventStudios, type Stag
 import { consoleText, stageHeldKey, stageOfStudio, stageTimeUp, syncStageScenes } from "./stageConsole.js";
 import { eventFor, eventPickStatus, explicitOn, featuredFallback, listMvEvents, EventPickError } from "./mvEvents.js";
 import { audienceRecipients, registerPeople } from "./people.js";
-import { registerDirectories } from "./directories.js";
+import { registerDirectories, listenLinks } from "./directories.js";
 import { registerOrganizer } from "./organizer.js";
 import { registerProjects } from "./projects.js";
 import { registerTeamDesk } from "./teamDesk.js";
@@ -2337,6 +2337,7 @@ export function registerRoutes(app: Express): void {
         a.directoryOrder - b.directoryOrder ||
         Number(onLineup.has(b.email.trim().toLowerCase())) - Number(onLineup.has(a.email.trim().toLowerCase())) ||
         a.id - b.id);
+    const listen = await listenLinks();
     res.json(
       rows.map((p) => ({
         id: p.id,
@@ -2351,6 +2352,7 @@ export function registerRoutes(app: Express): void {
         youtubeUrl: p.youtubeUrl,
         socialLinks: p.socialLinks,
         socialAccounts: p.socialAccounts,
+        ...listen(p),
         onLineup: featured && onLineup.has(p.email.trim().toLowerCase()) ? featured.name.trim() : "",
       })),
     );

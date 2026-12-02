@@ -54,6 +54,34 @@ async function verifiedEmails(): Promise<Set<string>> {
   return out;
 }
 
+/**
+ * Apple Podcasts and Spotify on a directory card (Andrew, 2 Dec: "on their cards if they have Spotify and Apple").
+ * From what we already hold, never bought per page view: the show they host with us (its follow links, else its
+ * Directories links), else a link on their own profile. Only an Apple Podcasts or Spotify page counts; "" when none.
+ */
+export type ListenLinks = { appleUrl: string; spotifyUrl: string };
+const APPLE = /https:\/\/podcasts\.apple\.com\/[^\s"'<>,]+/i;
+const SPOTIFY = /https:\/\/open\.spotify\.com\/[^\s"'<>,]+/i;
+const pick = (re: RegExp, ...xs: unknown[]): string => {
+  for (const x of xs) { const m = typeof x === "string" ? x.trim().match(re) : null; if (m && m.index === 0) return m[0].slice(0, 500); }
+  return "";
+};
+export async function listenLinks(): Promise<(p: { email: string; socialLinks: string }) => ListenLinks> {
+  const hosted = new Map<string, ListenLinks>();
+  for (const r of await rows(sql`select lower(trim(email)) e, apple_url, spotify_url, directories from hosted_shows order by id`).catch(() => [])) {
+    let d: Record<string, { url?: unknown }> = {};
+    try { d = JSON.parse(String(r.directories || "{}")) ?? {}; } catch { /* none */ }
+    const have = hosted.get(String(r.e)) ?? { appleUrl: "", spotifyUrl: "" };
+    have.appleUrl ||= pick(APPLE, r.apple_url, d.apple?.url);
+    have.spotifyUrl ||= pick(SPOTIFY, r.spotify_url, d.spotify?.url);
+    hosted.set(String(r.e), have);
+  }
+  return (p) => {
+    const h = hosted.get(norm(p.email));
+    return { appleUrl: h?.appleUrl || pick(APPLE, p.socialLinks), spotifyUrl: h?.spotifyUrl || pick(SPOTIFY, p.socialLinks) };
+  };
+}
+
 type Member = {
   profileId: number; name: string; show: string; photoUrl: string; branch: string; serviceStatus: string;
   platforms: { platform: string; followers: number | null }[]; followers: number | null; public: boolean; featured: boolean;
@@ -237,6 +265,7 @@ export function registerDirectories(app: Express, requireAdmin: RequestHandler) 
     // Never anyone who switched themselves off, nor house or test seats (candidates() leaves those out already).
     const m = (await membersOf(d)).filter((x) => x.public && !x.selfHidden && x.photoUrl);
     const byId = new Map((await storage.listAllProfiles()).map((p) => [p.id, p]));
+    const listen = await listenLinks();
     res.json({
       name: d.name, description: d.description,
       cards: m.map((x) => {
@@ -244,7 +273,7 @@ export function registerDirectories(app: Express, requireAdmin: RequestHandler) 
         return {
           id: p.id, hostName: x.name, podcastName: p.podcastName, photoUrl: x.photoUrl, branch: p.branch, serviceStatus: p.serviceStatus,
           podcaster: isPodcaster(p.interests) && Boolean(p.podcastName.trim()), interests: p.interests, rssUrl: p.rssUrl, youtubeUrl: p.youtubeUrl,
-          socialLinks: p.socialLinks, socialAccounts: p.socialAccounts, onLineup: "", featured: x.featured,
+          socialLinks: p.socialLinks, socialAccounts: p.socialAccounts, ...listen(p), onLineup: "", featured: x.featured,
         };
       }),
     });
