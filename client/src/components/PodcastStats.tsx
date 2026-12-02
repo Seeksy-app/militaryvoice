@@ -9,7 +9,7 @@ import { apiRequest } from "@/lib/queryClient";
 import type { PodcastStatsData } from "@shared/schema";
 
 type Source = "militaryvoices" | "buzzsprout" | "podbean" | "transistor" | "spotify";
-interface SourceView { source: Source; showName: string; status: string; error: string; fetchedAt: string; data: PodcastStatsData | null }
+interface SourceView { source: Source; showName: string; status: string; error: string; fetchedAt: string; data: PodcastStatsData | null; /** An old host whose show now forwards its feed here: not shown. */ forwarded?: boolean }
 interface StatsResponse { sources: SourceView[]; benchmark: { unit: string; avg: number; percentile: number; peers: number }[] }
 
 const KEY = ["/api/host/podcast-stats"];
@@ -216,10 +216,17 @@ function Bars({ items, unit }: { items: [string, number][]; unit?: string }) {
 
 const top = (m: Record<string, number> | undefined, n = 5): [string, number][] => Object.entries(m ?? {}).sort((a, b) => b[1] - a[1]).slice(0, n);
 
-/** The connected podcast hosts with numbers, for the Dashboard. */
+/**
+ * Once a show's old host forwards its feed to ours, that host's numbers stop being the show's (Andrew, 2 Dec: "Once
+ * Buzzfeed [Buzzsprout], or old RSS is switched to MV, we should not show the old stats"). The server marks such a
+ * source forwarded (Buzzsprout, Podbean or Transistor, with a show here that moved from it and forwards; Podcasting f936c329).
+ */
+const forwarded = (s: SourceView) => s.forwarded === true;
+
+/** The connected podcast hosts with numbers, for the Dashboard and Know your worth: an old host's go once the feed forwards here. */
 export function usePodcastSources() {
   const q = usePodcastStats();
-  return (q.data?.sources ?? []).filter((s) => s.data);
+  return (q.data?.sources ?? []).filter((s) => s.data && !forwarded(s));
 }
 
 /** A podcast host in the Dashboard's Connected accounts row: its mark, the show, and its downloads. */
@@ -579,7 +586,9 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
     onError: (e: Error) => toast({ title: "Couldn't connect", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
   });
   if (q.isLoading) return null;
-  const sources = (q.data?.sources ?? []).filter((s) => s.data);
+  // Once the feed forwards here, the old host's numbers aren't the show's any more (Andrew, 2 Dec: "need to remove buzz from
+  // here as well"): no tab, no row, no note, and Top episodes and the average come from our own downloads.
+  const sources = (q.data?.sources ?? []).filter((s) => s.data && !forwarded(s));
   if (!sources.length) {
     return (
       <div className={`${bare ? "" : "mb-6 "}flex flex-wrap items-center gap-4 rounded-2xl border border-dashed border-border p-5`} data-testid="podcast-listens-empty">
@@ -642,7 +651,8 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
   const reads = new Set((hostingQ.data?.shows ?? []).flatMap((x) => x.reading ?? []));
   // "Bring in your Buzzsprout history" only for a show that moved here from Buzzsprout and isn't connected yet
   // (Andrew via PM, 22 Nov: "that banner only needs to show if it pertains to a podcaster who redirected his podcast over"). Everyone else never sees it.
-  const movedFromBuzzsprout = (hostingQ.data?.shows ?? []).some((x) => /buzzsprout/i.test(x.show.importedFrom ?? ""));
+  // Not once its old feed forwards here: then only our own numbers count (Andrew, 2 Dec).
+  const movedFromBuzzsprout = (hostingQ.data?.shows ?? []).some((x) => /buzzsprout/i.test(x.show.importedFrom ?? "") && !x.show.redirectOk);
   const showName = sources.find((x) => x.showName)?.showName || (hostingQ.data?.shows ?? [])[0]?.show.title || "Your show";
   // One app's downloads from our own feed (Apple Podcasts), shaped like any other source so its tab looks the same.
   const appData = (re: RegExp): PodcastStatsData | null => {
