@@ -19,13 +19,18 @@ type DxDay = { eventId: number; name: string; startAtUtc: string; slotMinutes: n
 
 /**
  * Day and Night (Andrew, 1 Dec: "Yes, build it", exports/radio-daynight): the site's own light/dark theme picks the look.
- * Night is the navy artwork; Day is white with navy ink, the gold kept for the button and the accent darkened to read on white.
+ * Night is the navy artwork; Day is white with navy ink, the gold kept for the button. Labels are navy in Day: the darkened gold
+ * read orange (Andrew, 1 Dec). The LIVE mark shows only while the studio is really live (/api/radio onAir).
  */
 const NIGHT_HERO = { background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" };
 const NIGHT_CARD = { background: "radial-gradient(ellipse 80% 90% at 50% 40%, #0d3a8a 0%, #05175a 55%, #000741 100%)" };
 const ink = "text-[#000741] dark:text-white";
 const sub = "text-[#475467] dark:text-white/80";
-const accent = "text-[#b36b00] dark:text-[#F0A71F]";
+const accent = "text-[#000741] dark:text-[#F0A71F]";
+/** "Radio" in the title: navy with a logo-yellow underline in Day (Andrew, 2 Dec: "C"); gold, no line, at Night. */
+const radioWord ="text-[#000741] underline decoration-[#FAB713] decoration-[length:0.09em] underline-offset-[0.12em] [text-decoration-skip-ink:none] dark:text-[#F0A71F] dark:no-underline";
+/** Solid red, only while on air; white on #D92D20 is 4.8:1. */
+const liveMark = "inline-flex items-center gap-1.5 rounded-[4px] bg-[#D92D20] px-2 py-0.5 text-[11px] font-black uppercase leading-5 tracking-[0.14em] text-white";
 const ghost = "bg-white text-[#000741] ring-1 ring-inset ring-[#e4e7ec] hover:bg-[#f2f4f7] dark:bg-white/10 dark:text-white dark:ring-0 dark:hover:bg-white/20";
 const panel = "bg-[#f2f4f7] ring-1 ring-[#e4e7ec] dark:bg-white/[0.06] dark:ring-white/10";
 
@@ -306,15 +311,15 @@ export default function RadioPage() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-8 px-4 py-10 sm:px-6 sm:py-14 lg:grid-cols-[0.9fr_1.1fr]">
           <div>
             <p className="flex items-center gap-3 text-sm font-extrabold uppercase tracking-[0.2em]"><img src="/logo-wave.png" alt="" className="h-6 w-auto" /> MilitaryVoices</p>
-            <h1 className="mt-4 text-5xl font-black leading-[0.95] tracking-[-0.03em] sm:text-7xl">MilitaryVoices <span className={accent}>Radio</span></h1>
-            <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#ED1C24] px-3.5 py-1 text-xs font-black uppercase tracking-[0.18em] text-white"><span className="h-2 w-2 rounded-full bg-white" /> Live From Anywhere</p>
-            <p className="mt-5 max-w-lg text-xl font-bold leading-snug [text-wrap:pretty]">The live station for military and veteran voices, weekdays 7 am – 10 pm ET.</p>
+            <h1 className="mt-4 text-5xl font-black leading-[0.95] tracking-[-0.03em] sm:text-7xl">MilitaryVoices <span className={radioWord} data-testid="radio-word">Radio</span></h1>
+            {data?.onAir && <p className={`mt-5 ${liveMark}`} data-testid="radio-live"><span className="h-1.5 w-1.5 rounded-full bg-white" /> Live</p>}
+            <p className="mt-5 max-w-lg text-xl font-bold leading-snug [text-wrap:pretty]">The live station for military and veteran voices, weekdays 7&nbsp;am&nbsp;– 10&nbsp;pm&nbsp;ET.</p>
             {live && current ? (
               <p className={`mt-5 text-base ${sub}`} data-testid="radio-now"><span className={`font-bold ${accent}`}>On air now:</span> {current.show}, with {current.host}</p>
             ) : day && !aired && !live && loop.length > 0 ? (
               <p className={`mt-5 text-base [text-wrap:pretty] ${sub}`} data-testid="radio-back"><span className={`font-bold ${accent}`}>Back {dayLabel(day.startAtUtc)}</span> at {hm(day.startAtUtc)} ET. Station music plays until then.</p>
             ) : day && !aired ? (
-              <p className={`mt-5 text-base ${sub}`} data-testid="radio-next"><span className={`font-bold ${accent}`}>{live ? "On air now" : "Next on air"}:</span> {live ? "Live From Anywhere" : `${dayLabel(day.startAtUtc)} at ${hm(day.startAtUtc)} ET`}</p>
+              <p className={`mt-5 text-base ${sub}`} data-testid="radio-next"><span className={`font-bold ${accent}`}>{live ? "On air now" : "Next on air"}:</span> {live ? "MilitaryVoices Radio" : `${dayLabel(day.startAtUtc)} at ${hm(day.startAtUtc)} ET`}</p>
             ) : null}
             {live && upNext && (
               <p className={`mt-1.5 text-base ${sub}`} data-testid="radio-up-next"><span className={`font-bold ${accent}`}>Up next:</span> {upNext.show}{upNext.host && upNext.host !== upNext.show ? `, with ${upNext.host}` : ""} at {hm(upNext.startAtUtc)} ET</p>
