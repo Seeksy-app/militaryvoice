@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Search, Headphones, Youtube, Globe, Send, Users, BadgeCheck } from "lucide-react";
+import { Search, Headphones, Youtube, Globe, Send, Users } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Input } from "@/components/ui/input";
@@ -208,10 +208,8 @@ function DirectoryCard({ card: c, onOpen }: { card: Card; onOpen: () => void }) 
           ))}
           <SocialIconRow accounts={accounts} size="sm" variant="filled" className="justify-center" />
         </div>
-        <div className="flex flex-wrap justify-center gap-1.5">
-          {reach > 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/80">{formatFollowers(reach)} followers</span>}
-          {c.onLineup && <span className="rounded-full bg-[#F0A71F]/15 px-2 py-0.5 text-[11px] font-semibold text-[#8a5a00] dark:text-[#F0A71F]">On {c.onLineup}</span>}
-        </div>
+        {/* Plain grey text, no pill. The event tag is gone: it named the Marathon, long over, on every card (PM, 2 Dec). */}
+        {reach > 0 && <p className="text-xs tabular-nums text-muted-foreground">{formatFollowers(reach)} followers</p>}
       </div>
     </button>
   );
@@ -253,12 +251,6 @@ function CardDialog({ card: c, onClose, canInvite }: { card: Card | null; onClos
             {c.podcaster ? `${c.hostName}${who(c) ? ` · ${who(c)}` : ""}` : who(c) || "MilitaryVoices member"}
           </DialogDescription>
         </DialogHeader>
-
-        {c.onLineup && (
-          <p className="flex items-center justify-center gap-1.5 text-sm font-medium text-[#8a5a00] dark:text-[#F0A71F]">
-            <BadgeCheck className="h-4 w-4" /> On the lineup for {c.onLineup}
-          </p>
-        )}
 
         {accounts.length > 0 && (
           <div className="flex min-w-0 flex-col gap-1.5">
