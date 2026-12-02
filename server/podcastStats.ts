@@ -345,6 +345,13 @@ export function registerPodcastStats(app: Express) {
     res.json({ sources: [...hosted, ...rows.map((r) => ({ ...view(r), ...(fwd(r) ? { forwarded: true } : {}) }))], benchmark: await benchmark(rows.filter((r) => !fwd(r))) });
   });
 
+  // Podcast analytics → YouTube: the channel and their episodes there, with views, likes and comments (youtubeStats.ts).
+  app.get("/api/host/podcast-stats/youtube", requireHostSession, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try { res.json(await (await import("./youtubeStats.js")).youtubeTab(email(req))); }
+    catch (err) { console.warn("YouTube tab failed:", (err as Error).message); res.status(502).json({ message: "Couldn't read your YouTube numbers just now." }); }
+  });
+
   // Every 5 minutes: each Buzzsprout connection whose year isn't all saved yet gets one backfill pass
   // (55 days, one minute's allowance on its own token), so a show's history is whole within the hour
   // (Andrew, 21 Nov: Frank's whole year before he cancels Buzzsprout). Read-only on Buzzsprout.
