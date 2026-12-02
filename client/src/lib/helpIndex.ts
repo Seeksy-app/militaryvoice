@@ -280,9 +280,9 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Your podcast episodes on YouTube",
-    summary: "Per show: Ask me each time, or Always post it to YouTube, Public or Unlisted. Never the same video twice.",
+    summary: "Per show, pick one: Post my videos, or Audio only from your feed. Never the same video twice.",
     href: "/help/podcast#youtube",
-    keywords: "podcast youtube publish episode video ask me each time always post it to youtube public unlisted also post it to youtube not this one undo post now twice duplicate",
+    keywords: "podcast youtube publish episode video post my videos audio only youtube music youtube studio rss public unlisted don't post post it open undo try again post again twice duplicate replace",
     audience: "podcasters",
     category: "youtube",
   },

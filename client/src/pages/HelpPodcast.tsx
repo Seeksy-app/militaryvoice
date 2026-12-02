@@ -65,24 +65,26 @@ export default function HelpPodcast() {
         </Section>
 
         <Section n={4} id="youtube" title="Your episodes on YouTube">
-          <p>An episode made from a video (an MP4 you upload, or a Library recording) can go to your YouTube channel too, with its title, notes and picture. Connect your channel once on the <strong>Social</strong> screen.</p>
-          <p className="mt-5 font-semibold text-foreground">Choose once, for each show</p>
-          <Step k="a" text={<>Open your show on the Podcast screen. Find <strong>Your episodes as videos on YouTube</strong>.</>} />
-          <Step k="b" text={<>Under <strong>When I publish an episode with video</strong>, pick <strong>Ask me each time</strong> or <strong>Always post it to YouTube</strong>.</>} />
-          <Step k="c" text={<>Pick <strong>Public</strong> or <strong>Unlisted</strong> (only people with the link can see it). We remember both.</>} />
+          <p>There are two ways to put your show on YouTube. Pick one on the Podcast screen, in <em>Directories</em>, under <strong>YouTube</strong>. Doing both puts every episode on your channel&nbsp;twice.</p>
 
-          <p className="mt-6 font-semibold text-foreground">When you publish</p>
-          <p className="mt-2">The publish window has an <strong>Also post it to YouTube</strong> box, ticked for you on Always. Leave it ticked to post it, or untick it. An episode set for later goes to YouTube when it goes out.</p>
+          <p className="mt-6 font-semibold text-foreground">Post my videos</p>
+          <p className="mt-2">Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the <strong>Social</strong> screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick <strong>Public</strong> or <strong>Unlisted</strong> (only people with the link can see it). An episode set for later goes up at its&nbsp;time.</p>
+
+          <p className="mt-6 font-semibold text-foreground">Audio only</p>
+          <p className="mt-2">YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under <strong>YouTube</strong> in <em>Directories</em>, with a Copy button). New episodes go up on their own, and we post no&nbsp;videos.</p>
 
           <p className="mt-6 font-semibold text-foreground">The YouTube list</p>
+          <p className="mt-2">With Post my videos, each video episode says where it stands, with at most one button:</p>
           <ul className="mt-2 list-disc space-y-2 pl-5">
-            <li>Each video episode says where it stands: on YouTube, going when it's out, not on YouTube, or why it didn't post.</li>
-            <li><strong>Post now</strong> sends one that isn't there yet.</li>
-            <li><strong>Not this one</strong> keeps an episode off YouTube, even on Always. <strong>Undo</strong> brings it back.</li>
+            <li><strong>Posts Dec 16 at 8:30 am</strong>: it goes up then. <strong>Don't post</strong> keeps it off.</li>
+            <li><strong>On YouTube since</strong> a date: <strong>Open</strong> shows it on YouTube.</li>
+            <li><strong>Not on YouTube</strong>: <strong>Post it</strong> sends it now, or at its time if it's set for later.</li>
+            <li><strong>Kept off YouTube</strong>: <strong>Undo</strong> brings it back.</li>
+            <li><strong>Didn't post</strong>, with the reason: <strong>Try again</strong>.</li>
           </ul>
 
           <p className="mt-6 font-semibold text-foreground">Never the same video twice</p>
-          <p className="mt-2">Your Library and your podcast know about each other. If you already posted a recording to YouTube from your Library, publishing it as a podcast episode won't post it again, and the publish window tells you when it went. It works the other way too. Want it there twice on purpose? <strong>Post again</strong> asks you first.</p>
+          <p className="mt-2">Your Library and your podcast know about each other. If you already posted a recording to YouTube from your Library, publishing it as a podcast episode won't post it again, and the publish window tells you when it went. It works the other way too. An episode goes to YouTube once: to replace a video, take the old one down in YouTube Studio first, then ask us to post the new&nbsp;one.</p>
         </Section>
 
         <Section n={5} id="unlist" title="Taking it down">

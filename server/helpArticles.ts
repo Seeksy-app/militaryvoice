@@ -263,19 +263,20 @@ b Choose to add a podcast you already host somewhere else, and paste your feed a
 c Spotify emails a code to your owner email. Enter it, check the details, and submit. It's usually live within hours.
 d Paste the Spotify link under Spotify in Directories and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.
 4 Your episodes on YouTube
-An episode made from a video (an MP4 you upload, or a Library recording) can go to your YouTube channel too, with its title, notes and picture. Connect your channel once on the Social screen.
-Choose once, for each show
-a Open your show on the Podcast screen. Find Your episodes as videos on YouTube.
-b Under When I publish an episode with video, pick Ask me each time or Always post it to YouTube.
-c Pick Public or Unlisted (only people with the link can see it). We remember both.
-When you publish
-The publish window has an Also post it to YouTube box, ticked for you on Always. Leave it ticked to post it, or untick it. An episode set for later goes to YouTube when it goes out.
+There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directories, under YouTube. Doing both puts every episode on your channel twice.
+Post my videos
+Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time.
+Audio only
+YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directories, with a Copy button). New episodes go up on their own, and we post no videos.
 The YouTube list
-Each video episode says where it stands: on YouTube, going when it's out, not on YouTube, or why it didn't post.
-Post now sends one that isn't there yet.
-Not this one keeps an episode off YouTube, even on Always. Undo brings it back.
+With Post my videos, each video episode says where it stands, with at most one button:
+Posts Dec 16 at 8:30 am: it goes up then. Don't post keeps it off.
+On YouTube since a date: Open shows it on YouTube.
+Not on YouTube: Post it sends it now, or at its time if it's set for later.
+Kept off YouTube: Undo brings it back.
+Didn't post, with the reason: Try again.
 Never the same video twice
-Your Library and your podcast know about each other. If you already posted a recording to YouTube from your Library, publishing it as a podcast episode won't post it again, and the publish window tells you when it went. It works the other way too. Want it there twice on purpose? Post again asks you first.
+Your Library and your podcast know about each other. If you already posted a recording to YouTube from your Library, publishing it as a podcast episode won't post it again, and the publish window tells you when it went. It works the other way too. An episode goes to YouTube once: to replace a video, take the old one down in YouTube Studio first, then ask us to post the new one.
 5 Taking it down
 The apps keep a show listed for as long as they can read its feed, so take it down in the apps first, then here.
 Apple Podcasts: in Podcasts Connect, open your show and remove it from Apple Podcasts. It disappears within about a day.
