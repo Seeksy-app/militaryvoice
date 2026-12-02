@@ -863,6 +863,61 @@ export async function podcastYouTubeAt(recordingId: number): Promise<string | nu
 const hasVideo = (e: HostedEpisodeRow) => (e.mime.startsWith("video/") && !!e.audioKey) || !!e.recordingId;
 
 /** Post one episode to the owner's YouTube channel. Throws with a message fit to show them. */
+/**
+ * A 1280×720 YouTube thumbnail from a cover (Andrew, 2 Dec: "the background is blue matching the logo. I see in YT it
+ * is black"). YouTube pads a square thumbnail with black; here the cover sits centred at full height and each side is
+ * filled with that edge's own colour, row by row and softened, so it meets the cover with no seam. A cover that's
+ * already wide is just fitted. Returns its public URL, or "" (never throws): the post then sends the cover as it is.
+ */
+export async function youtubeThumbnail(artUrl: string, name: string): Promise<string> {
+  try {
+    const jpeg = await youtubeThumbnailJpeg(artUrl);
+    return jpeg ? await uploadPhoto(`podcast-art/yt-thumb-${name}-${Date.now()}.jpg`, jpeg, "image/jpeg") : "";
+  } catch (err) {
+    console.warn("YouTube thumbnail:", (err as Error).message);
+    return "";
+  }
+}
+/** The thumbnail's JPEG (null when the cover can't be read). */
+export async function youtubeThumbnailJpeg(artUrl: string): Promise<Buffer | null> {
+  {
+    const r = await fetch(artUrl, { signal: AbortSignal.timeout(20_000) });
+    if (!r.ok) return null;
+    const src = await sharp(Buffer.from(await r.arrayBuffer())).rotate().flatten({ background: "#000000" }).toColourspace("srgb").toBuffer();
+    const meta = await sharp(src).metadata();
+    const W = 1280, H = 720;
+    if (!meta.width || !meta.height) return null;
+    let jpeg: Buffer;
+    if (meta.width / meta.height >= 1.7) jpeg = await sharp(src).resize(W, H, { fit: "cover" }).jpeg({ quality: 90 }).toBuffer();
+    else {
+      const cw = Math.min(W, Math.max(2, Math.round(H * meta.width / meta.height)));
+      const { data: cov } = await sharp(src).resize(cw, H, { fit: "fill" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const left = Math.floor((W - cw) / 2), band = Math.max(1, Math.min(10, Math.floor(cw / 20)));
+      // Each row's average over the outer band of columns, then a vertical Gaussian (sigma 24 rows) so texture doesn't streak.
+      const edge = (x0: number) => Array.from({ length: H }, (_, y) => [0, 1, 2].map((c) => { let s = 0; for (let x = x0; x < x0 + band; x++) s += cov[(y * cw + x) * 3 + c]; return s / band; }));
+      const soften = (rows: number[][]) => { const R = 72, k = Array.from({ length: 2 * R + 1 }, (_, i) => Math.exp(-((i - R) ** 2) / (2 * 24 * 24)));
+        return rows.map((_, y) => { const out = [0, 0, 0]; let wsum = 0; for (let i = -R; i <= R; i++) { const yy = Math.min(H - 1, Math.max(0, y + i)); const w = k[i + R]; wsum += w; for (let c = 0; c < 3; c++) out[c] += rows[yy][c] * w; } return out.map((v) => Math.round(v / wsum)); }); };
+      const L = soften(edge(0)), Rt = soften(edge(cw - band));
+      const out = Buffer.alloc(W * H * 3);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const o = (y * W + x) * 3;
+        if (x < left) { out[o] = L[y][0]; out[o + 1] = L[y][1]; out[o + 2] = L[y][2]; }
+        else if (x >= left + cw) { out[o] = Rt[y][0]; out[o + 1] = Rt[y][1]; out[o + 2] = Rt[y][2]; }
+        else cov.copy(out, o, (y * cw + (x - left)) * 3, (y * cw + (x - left)) * 3 + 3);
+      }
+      jpeg = await sharp(out, { raw: { width: W, height: H, channels: 3 } }).jpeg({ quality: 90 }).toBuffer();
+    }
+    return jpeg;
+  }
+}
+
+/** Admin: the show's YouTube podcast (playlist id; "" clears). Null when there's no such show. */
+export async function setShowYouTubePlaylist(showId: number, playlistId: string) {
+  const [row] = await db.update(hostedShows).set({ youtubePlaylistId: playlistId }).where(eq(hostedShows.id, showId))
+    .returning({ id: hostedShows.id, slug: hostedShows.slug, youtubePlaylistId: hostedShows.youtubePlaylistId });
+  return row ?? null;
+}
+
 async function postEpisodeToYouTube(e: HostedEpisodeRow, show: HostedShowRow, privacyIn: string, again = false): Promise<string> {
   const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
   // Already sent from the Library: note it, don't post it twice (unless they press Post again themselves).
@@ -886,8 +941,11 @@ async function postEpisodeToYouTube(e: HostedEpisodeRow, show: HostedShowRow, pr
     const videoUrl = await signedRecordingUrl(key, 21_600);
     // Live captions as a CC track, only when the episode is the recording's own file (a bookended or edited one has none).
     const track = e.recordingId ? await (await import("./liveCaptions.js")).youtubeCaptionTrack(e.recordingId, key) : undefined;
+    const art = e.artworkUrl || show.artworkUrl;
+    const thumbnailUrl = art ? (await youtubeThumbnail(art, `episode-${e.id}`)) || art : undefined;
     const r = await publishVideo({ username: profile.uploadPostUsername, platforms: ["youtube"], videoUrl, title: e.title, description, externalId: `hp-${post.id}`,
-      youtube: { title: e.title.slice(0, 100), description, privacyStatus: privacy, thumbnailUrl: e.artworkUrl || show.artworkUrl || undefined, madeForKids: false, notifySubscribers: privacy === "public", ...track } });
+      youtube: { title: e.title.slice(0, 100), description, privacyStatus: privacy, thumbnailUrl, madeForKids: false, notifySubscribers: privacy === "public", ...track,
+        ...(show.youtubePlaylistId ? { playlistId: show.youtubePlaylistId } : {}) } });
     await storage.updateHostPost(post.id, { status: "sent", requestId: r.requestId ?? `hp-${post.id}`, jobId: r.jobId ?? "" });
     const yt = JSON.stringify({ state: "sent", at: now(), privacy, post: post.id });
     await db.update(hostedEpisodes).set({ youtube: yt, youtubeWanted: false }).where(eq(hostedEpisodes.id, e.id));

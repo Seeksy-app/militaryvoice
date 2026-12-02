@@ -8637,6 +8637,19 @@ export function registerRoutes(app: Express): void {
     catch (err) { res.status((err as { status?: number }).status ?? 500).json({ message: (err as Error).message }); }
   });
 
+  // Admin: the show's YouTube podcast (2 Dec 2026). Body { playlistId: "PL…" } (blank clears it). Each episode posted to YouTube
+  // from then on is added to it. Nothing is posted or changed on their channel here.
+  app.post("/api/admin/hosted-shows/:id/youtube-playlist", requireAdmin, async (req, res) => {
+    if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
+    const id = Number(req.params.id);
+    const playlistId = String(req.body?.playlistId ?? "").trim();
+    if (!Number.isSafeInteger(id) || id < 1) return res.status(404).json({ message: "No such show." });
+    if (playlistId && !/^PL[\w-]{10,64}$/.test(playlistId)) return res.status(400).json({ message: "That isn't a YouTube playlist id (PL…)." });
+    const row = await (await import("./hosting.js")).setShowYouTubePlaylist(id, playlistId);
+    if (!row) return res.status(404).json({ message: "No such show." });
+    res.json(row);
+  });
+
   // Admin: an older uploaded episode picture kept under the -own- name, so listener pages still show it (27 Nov 2026).
   app.post("/api/admin/hosted-episodes/:id/keep-art", requireAdmin, async (req, res) => {
     if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });

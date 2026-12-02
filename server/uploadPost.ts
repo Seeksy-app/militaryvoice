@@ -433,6 +433,8 @@ export async function publishVideo(input: {
      * the upload, and a failed track never stops the post (Andrew via PM, 30 Nov). Language defaults to "en".
      */
     subtitleUrl?: string; subtitleLanguage?: string; subtitleName?: string;
+    /** A playlist (or YouTube podcast) on the same channel: added after it's published; a failure never stops the post (2 Dec). */
+    playlistId?: string;
   };
   /** The next open slot in their posting queue, instead of a time. */
   addToQueue?: boolean;
@@ -469,6 +471,7 @@ export async function publishVideo(input: {
       form.set("youtube_subtitle_language", yt.subtitleLanguage || "en");
       if (yt.subtitleName) form.set("youtube_subtitle_name", yt.subtitleName);
     }
+    if (yt.playlistId) form.set("youtube_playlist_id", yt.playlistId);
   }
   const thumb = yt?.thumbnailUrl || input.thumbnailUrl;
   if (thumb) {

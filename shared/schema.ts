@@ -3094,6 +3094,8 @@ export const hostedShows = pgTable("hosted_shows", {
   /** Publishing an episode: "ask" (a tick box each time) or "always" (ticked for them). */
   youtubeMode: text("youtube_mode").notNull().default("ask"),
   youtubePrivacy: text("youtube_privacy").notNull().default("public"),
+  /** The show's YouTube podcast (a playlist id, PL…) on their channel: each episode posted to YouTube is added to it. Blank: none. */
+  youtubePlaylistId: text("youtube_playlist_id").notNull().default(""),
   /** Written once, added to the end of every episode's notes (feed and page): {title}, {number}, {season}, {guest} fill in per episode. */
   episodeFooter: text("episode_footer").notNull().default(""),
   /** On: when post-production is done (the episode becomes a final draft) it goes out by itself, to the feed (so every directory) and to YouTube. Off: they press Publish. */
