@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, ChevronDown, Headphones, Infinity as InfinityIcon, Link2, ListMusic, Loader2, RefreshCw, Sparkles, Trophy, Upload, Users, X } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BarChart3, CalendarDays, Check, ChevronDown, ExternalLink, Eye, Headphones, Infinity as InfinityIcon, Link2, ListMusic, Loader2, RefreshCw, Sparkles, Trophy, Upload, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
@@ -30,6 +30,13 @@ const MONTH = 30 * 86400000;
 
 export function usePodcastStats() {
   return useQuery<StatsResponse>({ queryKey: KEY, queryFn: async () => (await apiRequest("GET", "/api/host/podcast-stats")).json(), staleTime: 5 * 60_000 });
+}
+
+/** Podcast analytics → YouTube (Podcasting cdf6b089): channel is null until YouTube is connected; any number can be null. */
+type YouTubeEpisodeStats = { episodeId: number; title: string; publishedAt: string; url: string; views: number | null; likes: number | null; comments: number | null; asOf: string };
+interface YouTubeStats { connected: boolean; channel: null | { subscribers: number | null; views30d: number | null; asOf: string; stale: boolean; totalViews: number | null; videoCount: number | null }; episodes: YouTubeEpisodeStats[] }
+function useYouTubeStats() {
+  return useQuery<YouTubeStats>({ queryKey: ["/api/host/podcast-stats/youtube"], queryFn: async () => (await apiRequest("GET", "/api/host/podcast-stats/youtube")).json(), staleTime: 5 * 60_000, retry: false });
 }
 
 type HostingShowLite = { show: { id: number; title: string; artworkUrl?: string; directories?: string; appleUrl?: string; spotifyUrl?: string; importedFrom?: string; redirectOk?: boolean }; episodes?: { live?: boolean }[]; /** Apps that read the feed in the last 14 days. */ reading?: string[] };
@@ -580,6 +587,7 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
   const [adding, setAdding] = useState(false);
   const [bz, setBz] = useState({ token: "", podcastId: "" });
   const social = useQuery<{ accounts?: { platform: string; username?: string; followers?: number }[] }>({ queryKey: ["/api/host/social"], queryFn: async () => (await apiRequest("GET", "/api/host/social")).json(), staleTime: 5 * 60_000 });
+  const ytQ = useYouTubeStats();
   const addBz = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/host/podcast-stats/buzzsprout", bz)).json(),
     onSuccess: (r: SourceView) => { toast({ title: "Buzzsprout connected", description: `${r.showName || "Your show"}: its history is on this page now.` }); setBz({ token: "", podcastId: "" }); setAdding(false); setTab("all"); void qc.invalidateQueries({ queryKey: KEY }); },
@@ -698,11 +706,24 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
       emptyAction: <SpotifyUpload has={false} />, main: { n: "–", label: "Spotify plays: add your numbers" },
     });
   }
-  if (yt) models.push({
-    key: "yt", label: "YouTube", logo: TAB_MARK.yt, title: <>YouTube{yt.username ? <span className="font-normal text-muted-foreground"> · @{yt.username.replace(/^@/, "")}</span> : null}</>, sub: "Your connected channel", mark: markImg("/brands/youtube.svg"),
-    data: null, who: "YouTube", main: { n: compact(yt.followers ?? 0), label: `${per(yt.followers ?? 0, "subscribers")} today` },
-    empty: "Views and how each post did are under Social → Analytics.",
-  });
+  // YouTube: the channel's subscribers and last 30 days' views, then each episode's video (Andrew, 2 Dec: "Yes, add them").
+  // Until the server has these (or if it can't read them), the subscriber count from the connected account, as before.
+  const ch = ytQ.data?.channel ?? null;
+  const ytEps = ytQ.data?.episodes ?? [];
+  if (yt || ch) {
+    const subs = ch?.subscribers ?? yt?.followers ?? null;
+    models.push({
+      key: "yt", label: "YouTube", logo: TAB_MARK.yt, title: <>YouTube{yt?.username ? <span className="font-normal text-muted-foreground"> · @{yt.username.replace(/^@/, "")}</span> : null}</>,
+      sub: <>Your connected channel{ch?.stale && ch.asOf && <>{" · "}<span className="whitespace-nowrap">Numbers from {stamp(ch.asOf)}</span></>}</>, mark: markImg("/brands/youtube.svg"),
+      data: null, who: "YouTube", main: { n: subs === null ? "–" : compact(subs), label: per(subs ?? 0, "subscribers") },
+      extra: ch ? [
+        { icon: <Eye className="h-4 w-4" />, label: "views, last 30 days", n: ch.views30d === null ? "–" : compact(ch.views30d) },
+        ...(ch.totalViews !== null ? [{ icon: <InfinityIcon className="h-4 w-4" />, label: "views all time", n: compact(ch.totalViews) }] : []),
+        ...(ch.videoCount !== null ? [{ icon: <ListMusic className="h-4 w-4" />, label: ch.videoCount === 1 ? "video" : "videos", n: String(ch.videoCount) }] : []),
+      ] : undefined,
+      empty: !ch ? "Views and how each post did are under Social → Analytics." : !ytEps.length ? "Episodes you post to YouTube from Podcast or the Library show here, with their views, likes and comments." : undefined,
+    });
+  }
   const pick = models.some((m) => m.key === tab) ? tab : models[0].key;
   const cur = models.find((m) => m.key === pick)!;
   // The Overview's list of where the numbers come from: one row each, downloads and plays only, for the same dates.
@@ -776,6 +797,7 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
             )}
           </>
         )}
+        {pick === "yt" && ytEps.length > 0 && <YouTubeVideos eps={ytEps} />}
       </Panel>
     </section>
   );
@@ -807,6 +829,58 @@ type Model = {
 const per = (n: number, unit: string) => (Math.round(n) === 1 ? unit.replace(/s$/, "") : unit);
 const poss = (w: string) => (w.endsWith("s") ? `${w}'` : `${w}'s`);
 const who = (s: SourceView) => (s.source === "militaryvoices" ? "MilitaryVoices" : NAME[s.source]);
+
+function TileCard({ t }: { t: Tile }) {
+  return (
+    <div className="min-w-0 rounded-2xl border border-border bg-background px-3 py-3 sm:px-4" data-testid="podcast-tile">
+      <div className="flex items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#053877]/10 text-[#053877] dark:bg-[#8ab4f8]/15 dark:text-[#8ab4f8]">{t.icon}</span><p className="text-2xl font-black leading-none tabular-nums text-foreground">{t.n}</p></div>
+      <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{t.label}</p>
+    </div>
+  );
+}
+
+/** "Dec 2, 10:34 am": when YouTube's numbers were last read, shown only when they're behind. */
+const stamp = (iso: string) => {
+  const t = new Date(iso);
+  return `${t.toLocaleDateString(undefined, { month: "short", day: "numeric" })}, ${t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).toLowerCase().replace(/\s/g, " ")}`;
+};
+const num = (n: number | null) => (n === null ? "–" : compact(n));
+
+/**
+ * Each episode's video on YouTube, newest first: views, likes and comments, and Open. Columns on a wide screen; on a phone
+ * the numbers sit under the title. "–" until YouTube has reported them.
+ */
+function YouTubeVideos({ eps }: { eps: YouTubeEpisodeStats[] }) {
+  return (
+    <div className="mt-4 rounded-2xl border border-border p-4 sm:p-5" data-testid="yt-videos">
+      <div className="mb-1 hidden grid-cols-[1fr_4.5rem_4.5rem_5.5rem_4.5rem] items-end gap-x-3 sm:grid">
+        <p className="text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground">Your episodes on YouTube</p>
+        {["Views", "Likes", "Comments"].map((x) => <p key={x} className="text-right text-xs font-semibold text-muted-foreground">{x}</p>)}
+        <span />
+      </div>
+      <p className="mb-1 text-xs font-bold uppercase tracking-[0.1em] text-muted-foreground sm:hidden">Your episodes on YouTube</p>
+      <ul className="divide-y divide-border">
+        {eps.map((e) => (
+          <li key={e.episodeId ?? e.url} className="grid grid-cols-[1fr_auto] items-center gap-x-3 py-2.5 sm:grid-cols-[1fr_4.5rem_4.5rem_5.5rem_4.5rem]" data-testid={`yt-video-${e.episodeId}`}>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium text-foreground">{e.title}</span>
+              <span className="mt-0.5 hidden text-xs text-muted-foreground sm:block">{e.publishedAt ? fmtDay(e.publishedAt.slice(0, 10)) : ""}</span>
+            </span>
+            {[e.views, e.likes, e.comments].map((n, i) => <span key={i} className="hidden text-right text-sm font-semibold tabular-nums text-foreground sm:block">{num(n)}</span>)}
+            <span className="text-right">
+              {e.url && <a href={e.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]" data-testid="yt-video-open">Open <ExternalLink className="h-3.5 w-3.5" /></a>}
+            </span>
+            {/* A phone: the date and the numbers on one line of their own, under the title and Open. */}
+            <span className="col-span-2 mt-0.5 text-xs tabular-nums text-muted-foreground sm:hidden">
+              {[...(e.publishedAt ? [fmtDay(e.publishedAt.slice(0, 10))] : []), ...(e.views === null && e.likes === null && e.comments === null ? ["no numbers from YouTube yet"]
+                : [`${num(e.views)} ${e.views === 1 ? "view" : "views"}`, `${num(e.likes)} ${e.likes === 1 ? "like" : "likes"}`, `${num(e.comments)} ${e.comments === 1 ? "comment" : "comments"}`])].join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** One tab's page: header, four numbers, a small trend line, top episodes and apps. The same for every tab. */
 function Panel({ m, art, span, children }: { m: Model; art: string; span: Span; children?: ReactNode }) {
@@ -848,31 +922,28 @@ function Panel({ m, art, span, children }: { m: Model; art: string; span: Span; 
       </div>
       {m.warn && <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300">{m.warn}</p>}
 
-      {!d && m.main && (
+      {/* No download numbers (Spotify before an upload, YouTube): its own big number and tiles share one row. */}
+      {!d && (m.main || tiles.length > 0) && (
         <div className="mt-4 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-          <div className={`rounded-2xl px-4 py-3 ${HERO.card}`} data-testid="podcast-main">
-            <p className={`text-3xl font-black leading-none tabular-nums ${HERO.num} ${m.main.n === "–" ? "opacity-50" : ""}`}>{m.main.n}</p>
-            <p className={`mt-1.5 text-xs ${HERO.label}`}>{m.main.label}</p>
-          </div>
-        </div>
-      )}
-      {(d && v) || tiles.length ? (
-        <div className={`mt-4 grid gap-2.5 sm:gap-3 ${!(d && v) ? "grid-cols-2 lg:grid-cols-4" : GRID[tiles.length] ?? GRID[3]}`}>
-          {d && v && (
-            <div className={`rounded-2xl px-4 py-3 ${HERO.card} ${MAIN_SPAN[tiles.length] ?? ""}`} data-testid="podcast-main">
-              <div className="flex flex-wrap items-end gap-x-3 gap-y-1 lg:block">
-                <p className={`text-3xl font-black leading-none tabular-nums ${HERO.num}`} data-testid="podcast-hero-number"><CountUp n={v.sum} /></p>
-                {change !== null && <span className={`mb-0.5 inline-flex items-center gap-0.5 text-xs font-bold lg:mt-2 ${change >= 0 ? HERO.up : HERO.down}`} data-testid="podcast-change">{change >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{changeText} <span className="font-medium">vs {span.before}</span></span>}
-              </div>
-              <p className={`mt-1.5 text-xs ${HERO.label}`}>{mainLabel}</p>
+          {m.main && (
+            <div className={`rounded-2xl px-4 py-3 ${HERO.card}`} data-testid="podcast-main">
+              <p className={`text-3xl font-black leading-none tabular-nums ${HERO.num} ${m.main.n === "–" ? "opacity-50" : ""}`}>{m.main.n}</p>
+              <p className={`mt-1.5 text-xs ${HERO.label}`}>{m.main.label}</p>
             </div>
           )}
-          {tiles.map((t) => (
-            <div key={t.label} className="min-w-0 rounded-2xl border border-border bg-background px-3 py-3 sm:px-4" data-testid="podcast-tile">
-              <div className="flex items-center gap-2"><span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[#053877]/10 text-[#053877] dark:bg-[#8ab4f8]/15 dark:text-[#8ab4f8]">{t.icon}</span><p className="text-2xl font-black leading-none tabular-nums text-foreground">{t.n}</p></div>
-              <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{t.label}</p>
+          {tiles.map((t) => <TileCard key={t.label} t={t} />)}
+        </div>
+      )}
+      {d && v ? (
+        <div className={`mt-4 grid gap-2.5 sm:gap-3 ${GRID[tiles.length] ?? GRID[3]}`}>
+          <div className={`rounded-2xl px-4 py-3 ${HERO.card} ${MAIN_SPAN[tiles.length] ?? ""}`} data-testid="podcast-main">
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-1 lg:block">
+              <p className={`text-3xl font-black leading-none tabular-nums ${HERO.num}`} data-testid="podcast-hero-number"><CountUp n={v.sum} /></p>
+              {change !== null && <span className={`mb-0.5 inline-flex items-center gap-0.5 text-xs font-bold lg:mt-2 ${change >= 0 ? HERO.up : HERO.down}`} data-testid="podcast-change">{change >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}{changeText} <span className="font-medium">vs {span.before}</span></span>}
             </div>
-          ))}
+            <p className={`mt-1.5 text-xs ${HERO.label}`}>{mainLabel}</p>
+          </div>
+          {tiles.map((t) => <TileCard key={t.label} t={t} />)}
         </div>
       ) : null}
 
