@@ -60,12 +60,17 @@ async function verifiedEmails(): Promise<Set<string>> {
  * Directories links), else a link on their own profile. Only an Apple Podcasts or Spotify page counts; "" when none.
  */
 export type ListenLinks = { appleUrl: string; spotifyUrl: string };
-const APPLE = /https:\/\/podcasts\.apple\.com\/[^\s"'<>,]+/i;
-const SPOTIFY = /https:\/\/open\.spotify\.com\/[^\s"'<>,]+/i;
+// The show's own page only (PM + UI/UX, 2 Dec: Next Mile's card had a Spotify episode). Apple: up to id<n>, so an
+// episode's ?i= (and any other query) is dropped and the show page is what opens. Spotify: /show/<id> only; an episode
+// or anything else is no link (the listen-links run looks the show up instead).
+const APPLE = /https:\/\/podcasts\.apple\.com\/(?:[a-z]{2}\/)?podcast\/(?:[^\s"'<>,\/?#]+\/)?id\d+/i;
+const SPOTIFY = /https:\/\/open\.spotify\.com\/show\/[A-Za-z0-9]{10,40}(?![A-Za-z0-9])/i;
 const pick = (re: RegExp, ...xs: unknown[]): string => {
   for (const x of xs) { const m = typeof x === "string" ? x.trim().match(re) : null; if (m && m.index === 0) return m[0].slice(0, 500); }
   return "";
 };
+export const cleanApple = (u: unknown) => pick(APPLE, u);
+export const cleanSpotify = (u: unknown) => pick(SPOTIFY, u);
 /** Links found by the admin listen-links run (listenLinks.ts), one per card: { appleUrl, spotifyUrl, feed, at }. */
 export const LISTEN_PREFIX = "listen:";
 export const normFeed = (u: string) => String(u || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");

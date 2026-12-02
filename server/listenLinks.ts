@@ -13,14 +13,12 @@ import type { Express, RequestHandler } from "express";
 import { storage } from "./storage.js";
 import { keptOutOfDirectories } from "../shared/review.js";
 import { pathOf } from "../shared/schema.js";
-import { listenLinks, LISTEN_PREFIX, normFeed } from "./directories.js";
+import { listenLinks, LISTEN_PREFIX, normFeed, cleanApple, cleanSpotify } from "./directories.js";
 import { podchaserOn, podchaserSearchRaw } from "./podchaser.js";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const normText = (s: unknown) => String(s ?? "").toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
 const appleOf = (id: string) => `https://podcasts.apple.com/podcast/id${id}`;
-const APPLE_OK = /^https:\/\/podcasts\.apple\.com\/[^\s"'<>,]+$/;
-const SPOTIFY_OK = /^https:\/\/open\.spotify\.com\/show\/[A-Za-z0-9]{10,40}$/;
 
 type ItunesShow = { collectionId: number; collectionName?: string; artistName?: string; feedUrl?: string; releaseDate?: string };
 /** Apple asks for about 20 a minute: a gap between calls. */
@@ -111,8 +109,8 @@ export function registerListenLinks(app: Express, requireAdmin: RequestHandler) 
       let kept = 0, skipped = 0;
       for (const a of apply) {
         const p = byId.get(Number(a.profileId));
-        const appleUrl = typeof a.appleUrl === "string" && APPLE_OK.test(a.appleUrl) ? a.appleUrl : "";
-        const spotifyUrl = typeof a.spotifyUrl === "string" && SPOTIFY_OK.test(a.spotifyUrl) ? a.spotifyUrl : "";
+        const appleUrl = cleanApple(a.appleUrl);
+        const spotifyUrl = cleanSpotify(a.spotifyUrl);
         // Only what this run found ("already" came from the show or profile, which keep their own).
         const newApple = a.appleHow && a.appleHow !== "already" ? appleUrl : "";
         const newSpotify = a.spotifyHow && a.spotifyHow !== "already" ? spotifyUrl : "";
