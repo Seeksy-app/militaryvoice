@@ -144,7 +144,7 @@ export async function createConnectUrl(input: {
     redirect_button_text: "Back to MilitaryVoices.ai",
     connect_title: "Connect your show's social accounts",
     connect_description:
-      "Link the accounts where listeners can follow your podcast. They'll appear on your card in the marathon lineup.",
+      "Link the accounts where listeners can follow your podcast. They'll show on your MilitaryVoices.ai profile.",
     platforms: [...SOCIAL_PLATFORMS],
     show_calendar: false,
     language: "en",
