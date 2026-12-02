@@ -67,6 +67,23 @@ async function youtubeUrl(e: typeof hostedEpisodes.$inferSelect, y: { state?: st
     const yt = rs.find((r) => r.platform === "youtube" && r.ok && /^https:\/\//.test(r.url));
     if (yt) return yt.url;
   }
+  // A post's live link is otherwise only read from Upload-Post when its owner opens their Posts page (2 Dec: Frank's
+  // #57 was up on YouTube but the email held). Ask Upload-Post here too and keep what it says, the same as that page does.
+  for (const p of posts) {
+    if (!p.requestId || p.status !== "sent" || !p.platforms.includes("youtube")) continue;
+    try {
+      const { history } = await (await import("./uploadPost.js")).postHistory(`hp-${p.id}`);
+      if (!history.length) continue;
+      const results: PostResult[] = history.map((h) => ({ platform: h.platform, ok: !!h.success, url: h.success && h.post_url && /^https?:/.test(h.post_url) ? h.post_url : "", error: h.error_message ?? "", at: h.upload_timestamp, inbox: h.fallback_to_inbox || undefined }));
+      const failed = results.every((x) => !x.ok);
+      const rid = history.find((h) => h.request_id)?.request_id ?? "";
+      await storage.updateHostPost(p.id, { results: JSON.stringify(results), status: failed ? "failed" : "sent", error: failed ? results[0]?.error ?? "" : "", ...(rid && p.requestId.startsWith("hp-") ? { requestId: rid } : {}) });
+      const yt = results.find((r) => r.platform === "youtube" && r.ok && /^https:\/\//.test(r.url));
+      if (yt) return yt.url;
+    } catch (err) {
+      console.warn(`Episode-day email, post history for hp-${p.id}:`, (err as Error).message);
+    }
+  }
   return "";
 }
 
