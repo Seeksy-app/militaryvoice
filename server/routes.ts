@@ -152,6 +152,7 @@ import { consoleText, stageHeldKey, stageOfStudio, stageTimeUp, syncStageScenes 
 import { eventFor, eventPickStatus, explicitOn, featuredFallback, listMvEvents, EventPickError } from "./mvEvents.js";
 import { audienceRecipients, registerPeople } from "./people.js";
 import { registerDirectories, listenLinks } from "./directories.js";
+import { registerListenLinks } from "./listenLinks.js";
 import { registerOrganizer } from "./organizer.js";
 import { registerProjects } from "./projects.js";
 import { registerTeamDesk } from "./teamDesk.js";
@@ -7578,6 +7579,7 @@ export function registerRoutes(app: Express): void {
   registerSceneLog(app, requireAdmin);
   registerPeople(app, requireAdmin);
   registerDirectories(app, requireAdmin);
+  registerListenLinks(app, requireAdmin);
   registerOrganizer(app, requireHostSession, requireAdmin);
   registerProjects(app, requireAdmin);
   registerTeamDesk(app, requireAdmin);

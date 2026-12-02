@@ -106,6 +106,10 @@ async function get(path: string, params: Record<string, string | number | boolea
   if (res.status === 400) throw new HttpError(400, "The podcast index couldn't read that search. Try other words.");
   throw new HttpError(502, `Couldn't reach the podcast index (${res.status}).`);
 }
+/** Raw shows for a title search: one request against the month, nothing kept (directory listen links, listenLinks.ts). */
+export async function podchaserSearchRaw(q: string): Promise<any[]> {
+  return list(await get("/search/podcasts", { q }));
+}
 /** A part of a profile the plan may not include: missing, not fatal. */
 async function maybe(path: string, params: Record<string, string | number> = {}): Promise<any> {
   try { return await get(path, params); } catch (err) { if (err instanceof HttpError && [400, 403, 404].includes(err.status)) return null; throw err; }

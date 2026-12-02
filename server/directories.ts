@@ -66,7 +66,18 @@ const pick = (re: RegExp, ...xs: unknown[]): string => {
   for (const x of xs) { const m = typeof x === "string" ? x.trim().match(re) : null; if (m && m.index === 0) return m[0].slice(0, 500); }
   return "";
 };
-export async function listenLinks(): Promise<(p: { email: string; socialLinks: string }) => ListenLinks> {
+/** Links found by the admin listen-links run (listenLinks.ts), one per card: { appleUrl, spotifyUrl, feed, at }. */
+export const LISTEN_PREFIX = "listen:";
+export const normFeed = (u: string) => String(u || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
+export async function listenLinks(): Promise<(p: { id: number; email: string; socialLinks: string; rssUrl: string }) => ListenLinks> {
+  // What the admin run kept, good only while the card's feed is the one it was found for.
+  const found = new Map<number, { appleUrl: string; spotifyUrl: string; feed: string }>();
+  for (const r of await rows(sql`select key, value from site_settings where key like ${LISTEN_PREFIX + "%"}`).catch(() => [])) {
+    try {
+      const v = JSON.parse(String(r.value || "{}"));
+      found.set(Number(String(r.key).slice(LISTEN_PREFIX.length)), { appleUrl: pick(APPLE, v.appleUrl), spotifyUrl: pick(SPOTIFY, v.spotifyUrl), feed: String(v.feed ?? "") });
+    } catch { /* skip */ }
+  }
   const hosted = new Map<string, ListenLinks>();
   for (const r of await rows(sql`select lower(trim(email)) e, apple_url, spotify_url, directories from hosted_shows order by id`).catch(() => [])) {
     let d: Record<string, { url?: unknown }> = {};
@@ -78,7 +89,9 @@ export async function listenLinks(): Promise<(p: { email: string; socialLinks: s
   }
   return (p) => {
     const h = hosted.get(norm(p.email));
-    return { appleUrl: h?.appleUrl || pick(APPLE, p.socialLinks), spotifyUrl: h?.spotifyUrl || pick(SPOTIFY, p.socialLinks) };
+    const f0 = found.get(p.id);
+    const f = f0 && f0.feed === normFeed(p.rssUrl || "") ? f0 : undefined;
+    return { appleUrl: h?.appleUrl || pick(APPLE, p.socialLinks) || f?.appleUrl || "", spotifyUrl: h?.spotifyUrl || pick(SPOTIFY, p.socialLinks) || f?.spotifyUrl || "" };
   };
 }
 
