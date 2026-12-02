@@ -35,7 +35,7 @@ import { useMoveEpisode } from "@/components/MoveEpisode";
  */
 
 type Delivery = { apps: { app: string; got: boolean; checked: string }[] };
-type Ep = HostedEpisodeRow & { downloads: number; live: boolean; hasVideo?: boolean; ytLibrary?: string; delivery?: Delivery | null; announcedAt?: string };
+type Ep = HostedEpisodeRow & { downloads: number; live: boolean; hasVideo?: boolean; ytLibrary?: string; /** The episode's video on YouTube, when there is one. */ ytUrl?: string; delivery?: Delivery | null; announcedAt?: string };
 type Hosted = { show: HostedShowRow; feedUrl: string; missing: string[]; ownerConfirmed: boolean; production?: boolean; episodes: Ep[]; stats: { total: number; last30: number; series: { date: string; count: number }[]; apps: Record<string, number> }; reading?: string[] };
 type Archived = { id: number; title: string; artworkUrl: string; archivedAt: string };
 type Resp = { shows: Hosted[]; archived?: Archived[]; categories: Record<string, string[]>; youtubeReady?: boolean };
@@ -487,7 +487,7 @@ export function PodcastHosting() {
           ) : null}
           {/* A moved show is in the apps already, by its old feed: forwarding that feed moves them all here. */}
           {s.importedFrom && <MoveSubscribers h={h} onDone={refresh} />}
-          <Directories h={h} ready={ready} youtubeReady={!!q.data?.youtubeReady} onSaved={refresh} youtube={<YouTubeEpisodes embedded h={h} ready={!!q.data?.youtubeReady} onDone={refresh} />} />
+          <Directories h={h} ready={ready} youtubeReady={!!q.data?.youtubeReady} onSaved={refresh} />
         </>
       )}
 
@@ -521,7 +521,7 @@ const FIND: Record<string, (t: string) => string> = {
   podcastindex: (t) => `https://podcastindex.org/search?q=${encodeURIComponent(t)}&type=all`,
 };
 // "live": how long after the last step it shows up, said once, under the steps (Andrew via PM, 27 Nov: the steps and the line under them disagreed).
-const DIRS: { key: string; name: string; reach: string; url: string; steps: string[]; link: string; auto?: boolean; live?: string }[] = [
+const DIRS: { key: string; name: string; reach: string; url: string; steps: string[]; link: string; auto?: boolean; live?: string; /** Where step 1's link goes, when that isn't the app itself. */ site?: string }[] = [
   { key: "apple", name: "Apple Podcasts", reach: "Apple Podcasts, and the apps that read Apple's list (Overcast, Castro)", url: "https://podcastsconnect.apple.com/my-podcasts/new-feed", steps: ["Sign in with your Apple ID.", "Choose to add a show with an RSS feed, and paste your feed.", "Submit. Apple reviews it and writes to your owner email."], link: "https://podcasts.apple.com/…", live: "usually in a day or two" },
   { key: "spotify", name: "Spotify", reach: "Spotify", url: "https://creators.spotify.com/", steps: ["Sign in to Spotify for Creators.", "Choose to add a podcast you already have on another host, and paste your feed.", "Spotify emails a code to your owner email: type it in."], link: "https://open.spotify.com/show/…", live: "usually within a few hours" },
   { key: "amazon", name: "Amazon Music & Audible", reach: "Amazon Music, Audible and Alexa", url: "https://podcasters.amazon.com/", steps: ["Sign in with an Amazon account.", "Add your podcast and paste your feed.", "Confirm with the code sent to your owner email."], link: "https://music.amazon.com/podcasts/…" },
@@ -532,7 +532,7 @@ const DIRS: { key: string; name: string; reach: string; url: string; steps: stri
   { key: "playerfm", name: "Player FM", reach: "Player FM", url: "https://player.fm/importer/feed", steps: ["Paste your feed and press Import. No account needed."], link: "https://player.fm/series/…" },
   { key: "castbox", name: "Castbox", reach: "Castbox", url: "https://castbox.fm/", steps: ["Open Castbox and search for your show. If it isn't there, choose Submit a podcast and paste your feed.", "Confirm with the code Castbox emails to your owner email."], link: "https://castbox.fm/channel/…" },
   { key: "podcastindex", name: "Podcast Index", reach: "Dozens of newer apps (Fountain, Podverse, Castamatic and more)", url: "https://podcastindex.org/add", steps: ["Paste your feed and press Submit. That's all."], link: "https://podcastindex.org/podcast/…" },
-  { key: "youtube", name: "YouTube Music", reach: "YouTube and YouTube Music, as an audio podcast", url: "https://studio.youtube.com", steps: ["Open YouTube Studio on your channel.", "Create, then New podcast, then submit an RSS feed. Paste your feed.", "Confirm with the code YouTube emails to your owner email."], link: "https://music.youtube.com/playlist?list=…" },
+  { key: "youtube", name: "YouTube Music", reach: "YouTube and YouTube Music, as an audio podcast", url: "https://studio.youtube.com", steps: ["Open YouTube Studio on your channel.", "Create, then New podcast, then submit an RSS feed. Paste your feed.", "Confirm with the code YouTube emails to your owner email."], link: "https://music.youtube.com/playlist?list=…", site: "YouTube Studio" },
   { key: "listennotes", name: "Listen Notes", reach: "The podcast search engine. We list your show there for you once an episode is out.", url: "https://www.listennotes.com", steps: [], link: "https://www.listennotes.com/podcasts/…", auto: true },
 ];
 
@@ -546,7 +546,8 @@ const ListenNotesMark: IconType = (props) => (
 /** Each app's own mark, so it's recognisable at a glance (7 Oct). */
 // The names each app reads the feed under (server appOf): seen in the last 14 days = it follows the new feed.
 // Podverse, Fountain and TrueFans read through Podcast Index, so one of them fetching proves the Index has the show.
-const READS_AS: Record<string, string[]> = { apple: ["Apple Podcasts"], spotify: ["Spotify"], amazon: ["Amazon Music"], iheart: ["iHeartRadio"], pocketcasts: ["Pocket Casts"], castbox: ["Castbox"], youtube: ["Google / YouTube"], playerfm: ["Player.Fm"], podcastindex: ["Podverse", "Fountain", "Truefans"] };
+// YouTube: its own feed reader only ("YouTube"; old "Google / YouTube" rows were Google's crawlers and lit Frank's row, Podcasting 2 Dec).
+const READS_AS: Record<string, string[]> = { apple: ["Apple Podcasts"], spotify: ["Spotify"], amazon: ["Amazon Music"], iheart: ["iHeartRadio"], pocketcasts: ["Pocket Casts"], castbox: ["Castbox"], youtube: ["YouTube"], playerfm: ["Player.Fm"], podcastindex: ["Podverse", "Fountain", "Truefans"] };
 /** Live on an app: we have the show's page there, or (a moved show) the app read the new feed in the last 14 days. */
 function liveOn(h: Hosted, dirs: Record<string, DirState>, key: string): boolean {
   if (dirs[key]?.state === "live" && dirs[key]?.url) return true;
@@ -567,7 +568,7 @@ const DIR_ICON: Record<string, { icon: IconType; color: string }> = {
   listennotes: { icon: ListenNotesMark, color: "#2D6CDF" },
 };
 
-function Directories({ h, ready, youtubeReady, onSaved, youtube }: { h: Hosted; ready: boolean; youtubeReady: boolean; onSaved: () => void; youtube?: React.ReactNode }) {
+function Directories({ h, ready, youtubeReady, onSaved }: { h: Hosted; ready: boolean; youtubeReady: boolean; onSaved: () => void }) {
   const { toast } = useToast();
   const s = h.show;
   const moved = !!s.importedFrom;
@@ -606,7 +607,8 @@ function Directories({ h, ready, youtubeReady, onSaved, youtube }: { h: Hosted; 
   const renderRow = (d: (typeof DIRS)[number]) => {
           const st = dirs[d.key];
           const live = isLive(d.key);
-          const isOpen = open === d.key || (st?.state === "submitted" && !live && open !== `-${d.key}`);
+          // YouTube's row shows only once they pick Audio only: its steps start open (UI/UX, 2 Dec, A).
+          const isOpen = open === d.key || ((st?.state === "submitted" || (d.key === "youtube" && !st?.state)) && !live && open !== `-${d.key}`);
           const toggle = () => setOpen(isOpen ? `-${d.key}` : d.key);
           // A moved show whose old feed forwards: the app follows on its own, so the row is its status only (Andrew,
           // 23 Nov). Listing it by hand is inside the row, for the rare app that never had it.
@@ -657,7 +659,7 @@ function Directories({ h, ready, youtubeReady, onSaved, youtube }: { h: Hosted; 
                   <ol className="list-decimal space-y-2 pl-5 text-foreground">{d.steps.map((x, i) => (
                     <li key={x}>
                       {x}
-                      {i === 0 && ready && <> <a href={d.url} target="_blank" rel="noreferrer" onClick={() => openSite(d)} className="inline-flex items-center gap-1 font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid={`hosting-dir-site-${d.key}`}>Open {d.name} <ExternalLink className="h-3 w-3" /></a></>}
+                      {i === 0 && ready && <> <a href={d.url} target="_blank" rel="noreferrer" onClick={() => openSite(d)} className="inline-flex items-center gap-1 font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid={`hosting-dir-site-${d.key}`}>Open {d.site ?? d.name} <ExternalLink className="h-3 w-3" /></a></>}
                       {/paste your feed/i.test(x) && <FeedCopy url={h.feedUrl} testId={`hosting-dir-feed-${d.key}`} />}
                     </li>
                   ))}</ol>
@@ -702,95 +704,125 @@ function Directories({ h, ready, youtubeReady, onSaved, youtube }: { h: Hosted; 
         {DIRS.filter((d) => d.key !== "youtube").map(renderRow)}
       </ul>
     </div>
-    {/* YouTube is two different places, one plain line each (Andrew, 23 Nov). Whether a video goes up is ticked in each episode's publish box. */}
-    <div className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="hosting-youtube-section">
-      <h2 className="text-base font-semibold">YouTube</h2>
-      <p className="text-sm text-muted-foreground">Two different places on YouTube.</p>
-      <ul className="mt-1 divide-y divide-border">
-        {renderRow({ ...DIRS.find((d) => d.key === "youtube")!, reach: "Your podcast as audio, in the YouTube Music app. Set up once." })}
-        <li className="flex flex-wrap items-center gap-3 py-3" data-testid="hosting-yt-channel">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-border"><SiYoutube className="h-5 w-5" style={{ color: "#FF0000" }} /></span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">Your YouTube channel</span>
-            <span className="block text-xs text-muted-foreground">Each episode with video, as a video. {youtubeReady ? "Ticked when you publish; untick it for one\u00a0episode." : "Connect your channel first."}</span>
-          </span>
-          {!youtubeReady && <a href="/host/dashboard/social" className="basis-full pl-12 text-left text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8] sm:basis-auto sm:pl-0" data-testid="hosting-yt-connect">Connect YouTube</a>}
-        </li>
-      </ul>
-      {h.episodes.some((e) => e.hasVideo) && youtube}
-    </div>
+    {/* YouTube is one choice (Andrew, 2 Dec: "Build A"). The videos we post and the feed in YouTube Studio both land on the
+        same channel, so doing both puts every episode there twice (Podcasting, 2 Dec). Picked once, here. */}
+    <YouTubeCard h={h} youtubeReady={youtubeReady} feedThere={isLive("youtube") || !!dirs.youtube?.state} onSaved={onSaved}
+      audioRow={<ul className="divide-y divide-border">{renderRow({ ...DIRS.find((d) => d.key === "youtube")!, reach: "Your show as audio, on YouTube and in YouTube Music. Set up once; new episodes go up on their own." })}</ul>} />
     </>
   );
 }
 
-/** Episodes to their YouTube channel as videos (Upload-Post; their channel is connected on the Social screen). */
-function YouTubeEpisodes({ h, ready, onDone, embedded = false }: { h: Hosted; ready: boolean; onDone: () => void; embedded?: boolean }) {
+/** "Post my videos" (youtubeMode "always") or "Audio only" ("audio", the feed in YouTube Studio); then only what that way needs. */
+function YouTubeCard({ h, youtubeReady, feedThere, onSaved, audioRow }: { h: Hosted; youtubeReady: boolean; /** The feed is (being) set up in YouTube Studio. */ feedThere: boolean; onSaved: () => void; audioRow: React.ReactNode }) {
+  const { toast } = useToast();
+  const s = h.show;
+  const saved = s.youtubeMode === "audio" ? "audio" : "video";
+  const [mode, setModeState] = useState<"video" | "audio">(saved);
+  useEffect(() => setModeState(saved), [s.id, saved]);
+  const setMode = async (m: "video" | "audio") => {
+    if (m === mode) return;
+    setModeState(m);
+    try { await apiRequest("PATCH", `/api/host/hosting/shows/${s.id}`, { youtubeMode: m === "audio" ? "audio" : "always" }); onSaved(); }
+    catch (e) { setModeState(saved); toast({ title: "Didn't save", description: (e as Error).message, variant: "destructive" }); }
+  };
+  const opt = (k: "video" | "audio", title: string, sub: string) => (
+    <button type="button" role="radio" aria-checked={mode === k} onClick={() => void setMode(k)} data-testid={`hosting-yt-pick-${k}`}
+      className={`flex min-w-0 flex-1 items-start gap-2.5 rounded-xl border p-3 text-left ${mode === k ? "border-[#053877] ring-1 ring-[#053877] dark:border-[#8fb5e8] dark:ring-[#8fb5e8]" : "border-border hover:border-[#053877]/40"}`}>
+      <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${mode === k ? "border-[#053877] bg-[#053877] dark:border-[#8fb5e8] dark:bg-[#8fb5e8]" : "border-[#98a2b3] bg-background"}`}>{mode === k && <span className="h-1.5 w-1.5 rounded-full bg-white dark:bg-[#0b1220]" />}</span>
+      <span className="min-w-0"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs text-muted-foreground [text-wrap:pretty]">{sub}</span></span>
+    </button>
+  );
+  return (
+    <div className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="hosting-youtube-section">
+      <div className="flex items-start gap-3 pb-3">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-border"><SiYoutube className="h-5 w-5" style={{ color: "#FF0000" }} /></span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-base font-semibold">YouTube</h2>
+          <p className="text-sm text-muted-foreground [text-wrap:pretty]">Pick one way. Doing both puts every episode on your channel&nbsp;twice.</p>
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 sm:flex-row" role="radiogroup" aria-label="How your show goes on YouTube">
+        {opt("video", "Post my videos", "We post each episode with video to your channel.")}
+        {opt("audio", "Audio only", "YouTube makes your show from your feed. Set up once.")}
+      </div>
+      {mode === "video" ? (
+        <div className="mt-3 border-t border-border pt-2" data-testid="hosting-yt-video">
+          {youtubeReady
+            ? <p className="py-1 text-xs text-muted-foreground [text-wrap:pretty]">They go to your YouTube channel{s.youtubePlaylistId ? <>, in your show's YouTube podcast. It shows in YouTube Music&nbsp;too.</> : <>, with their title, notes and&nbsp;picture.</>}</p>
+            : <p className="py-1 text-sm">Connect your YouTube channel first. <a href="/host/dashboard/social" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid="hosting-yt-connect">Connect&nbsp;YouTube</a></p>}
+          {feedThere && <p className="flex items-start gap-1.5 py-1 text-xs text-foreground [text-wrap:pretty]" data-testid="hosting-yt-twice"><AlertCircle className="mt-px h-3.5 w-3.5 shrink-0 text-[#b36b00] dark:text-[#F0A71F]" /><span>Your feed is set up in YouTube Studio too, so each episode can show twice. Remove that podcast in YouTube Studio, or pick Audio&nbsp;only.</span></p>}
+          {h.episodes.some((e) => e.hasVideo)
+            ? <YouTubeEpisodes h={h} ready={youtubeReady} onDone={onSaved} />
+            : <p className="py-1 text-sm text-muted-foreground [text-wrap:pretty]">Episodes made from a video (an MP4 you upload, or a Library recording) show here. This show's are audio only so&nbsp;far.</p>}
+        </div>
+      ) : (
+        <div className="mt-3 border-t border-border" data-testid="hosting-yt-audio">{audioRow}</div>
+      )}
+    </div>
+  );
+}
+
+/** "Dec 16 at 8:30 am". */
+const whenOf = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} at ${d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M$/i, (_, x: string) => ` ${x.toLowerCase()}m`)}`;
+};
+
+/** Their episodes with video on their channel: one plain status each, and at most one thing to press (Andrew, 2 Dec: "Build A").
+ *  No "Post again": it made a second copy (Podcasting, 2 Dec), and the server now refuses one with a 409. */
+function YouTubeEpisodes({ h, ready, onDone }: { h: Hosted; ready: boolean; onDone: () => void }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState<number | null>(null);
-  const s = h.show;
-  const videos = h.episodes.filter((e) => e.hasVideo);
-  const setShow = async (patch: Record<string, string>) => {
-    try { await apiRequest("PATCH", `/api/host/hosting/shows/${s.id}`, patch); onDone(); }
-    catch (err) { toast({ title: "Didn't save", description: (err as Error).message, variant: "destructive" }); }
-  };
-  const act = async (e: Ep, path: string, body: object, done?: string) => {
+  const always = h.show.youtubeMode === "always";
+  const send = async (e: Ep, method: "POST" | "PATCH", path: string, body: object, done?: { title: string; description?: string }) => {
     setBusy(e.id);
     try {
-      await apiRequest("POST", `/api/host/hosting/episodes/${e.id}/${path}`, body);
-      if (done) toast({ title: done, description: "It uploads in the next few minutes. Its status is on the Social screen." });
+      const r = await apiRequest(method, `/api/host/hosting/episodes/${e.id}${path}`, body);
+      const out = method === "PATCH" ? ((await r.json()) as { youtubeError?: string }) : {};
+      if (out.youtubeError) toast({ title: "Not posted", description: out.youtubeError, variant: "destructive" });
+      else if (done) toast(done);
       onDone();
     } catch (err) {
-      const msg = (err as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "");
-      toast({ title: /Social screen/.test(msg) ? "Connect YouTube first" : "Not posted", description: msg, variant: /Social screen/.test(msg) ? undefined : "destructive" });
+      const msg = (err as Error).message;
+      if ((err as { status?: number }).status === 409) { toast({ title: "Already on YouTube", description: msg }); onDone(); }
+      else toast({ title: /Social screen/.test(msg) ? "Connect YouTube first" : "Not posted", description: msg, variant: /Social screen/.test(msg) ? undefined : "destructive" });
     } finally { setBusy(null); }
   };
-  const sel = "h-9 rounded-md border border-input bg-background pl-2.5 text-sm";
   return (
-    <div className={embedded ? "mt-3 border-t border-border pt-3" : "rounded-2xl border border-border bg-card p-4 shadow-sm"} data-testid="hosting-youtube">
-      <h2 className="text-sm font-semibold">Your episodes with video</h2>
-      <p className="text-xs text-muted-foreground">Posted to your channel with their title, notes and picture. {ready ? "Your channel is connected on the " : "Connect your channel on the "}<a href="/host/dashboard/social" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">Social</a> screen.</p>
-      {/* Standalone only: embedded in Directories, the choice is the tick in each episode's publish box. */}
-      <div className={`mt-3 flex-wrap items-center gap-2 text-sm ${embedded ? "hidden" : "flex"}`}>
-        <span className="text-muted-foreground">When I publish an episode with video:</span>
-        <Select value={s.youtubeMode} onChange={(e) => void setShow({ youtubeMode: e.target.value })} className={sel} aria-label="When I publish" data-testid="hosting-yt-mode">
-          <option value="ask">Ask me each time</option>
-          <option value="always">Always post it to YouTube</option>
-        </Select>
-        <Select value={s.youtubePrivacy} onChange={(e) => void setShow({ youtubePrivacy: e.target.value })} className={sel} aria-label="Who can see it">
-          <option value="public">Public</option>
-          <option value="unlisted">Unlisted (only with the link)</option>
-        </Select>
-      </div>
-      {videos.length ? (
-        <ul className="mt-2 divide-y divide-border">
-          {videos.map((e) => {
-            let yt: { at?: string; state?: string; error?: string; via?: string } = {};
-            try { yt = e.youtube ? JSON.parse(e.youtube) : {}; } catch { yt = {}; }
-            const fromLibrary = yt.via === "library" || (!yt.state && !!e.ytLibrary);
-            const sent = yt.state === "sent" || (!yt.state && !!yt.at) || !!e.ytLibrary;
-            const skipped = yt.state === "skipped";
-            const status = sent ? `On YouTube since ${dateOf(yt.at ?? e.ytLibrary ?? "")}${fromLibrary ? ", posted from your Library" : ""}`
-              : skipped ? "Not for YouTube"
-              : e.youtubeWanted ? `Goes to YouTube when it's out (${dateOf(e.publishedAt)})`
-              : yt.state === "failed" ? `Didn't post: ${yt.error ?? "try again"}`
-              : "Not on YouTube";
-            return (
-              <li key={e.id} className="flex flex-wrap items-center gap-2 py-2.5">
-                <span className="min-w-[11rem] flex-1"><span className="block truncate text-sm font-medium">{e.title}</span><span className={`block text-xs ${yt.state === "failed" ? "text-destructive" : "text-muted-foreground"}`}>{status}</span></span>
-                {skipped ? (
-                  <Button size="sm" variant="ghost" onClick={() => void act(e, "youtube/skip", { skip: false })} disabled={busy != null} className="h-8 rounded-full">Undo</Button>
-                ) : (
-                  <>
-                    {!sent && <Button size="sm" variant="ghost" onClick={() => void act(e, "youtube/skip", { skip: true })} disabled={busy != null} className="h-8 rounded-full text-muted-foreground" data-testid={`hosting-yt-skip-${e.id}`}>Not this one</Button>}
-                    <Button size="sm" variant="outline" onClick={() => { if (sent && !window.confirm("It's already on YouTube. Post it a second time?")) return; void act(e, "youtube", sent ? { again: true } : {}, "On its way to YouTube"); }} disabled={busy != null || !ready} className="h-8 gap-1.5 rounded-full" data-testid={`hosting-yt-${e.id}`}>{busy === e.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />} {sent ? "Post again" : "Post now"}</Button>
-                  </>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      ) : <p className="mt-2 text-sm text-muted-foreground">Episodes made from a video (an MP4 you upload, or a Library recording) can go to YouTube too. This show's are audio only so far.</p>}
-    </div>
+    <ul className="divide-y divide-border" data-testid="hosting-youtube">
+      {h.episodes.filter((e) => e.hasVideo).map((e) => {
+        let yt: { at?: string; state?: string; error?: string } = {};
+        try { yt = e.youtube ? JSON.parse(e.youtube) : {}; } catch { yt = {}; }
+        const sent = yt.state === "sent" || (!yt.state && !!yt.at) || !!e.ytLibrary;
+        const out = e.status === "published" && Date.parse(e.publishedAt) <= Date.now();
+        const later = e.status === "published" && !out;
+        // Out: posted now. Scheduled: asked for, so it goes up at its time with the 15-minute run.
+        const post = () => void send(e, later ? "PATCH" : "POST", later ? "" : "/youtube", later ? { youtube: true } : {},
+          later ? { title: `Goes to YouTube ${whenOf(e.publishedAt)}` } : { title: "On its way to YouTube", description: "It uploads in the next few minutes." });
+        const skip = (on: boolean) => () => void send(e, "POST", "/youtube/skip", { skip: on });
+        let status: string;
+        let act: { label: string; run: () => void; quiet?: boolean; channel?: boolean; id: string } | { label: string; href: string } | null = null;
+        if (sent) { status = `On YouTube since ${dateOf(yt.at ?? e.ytLibrary ?? "")}`; if (e.ytUrl) act = { label: "Open", href: e.ytUrl }; }
+        else if (yt.state === "skipped") { status = "Kept off YouTube"; act = { label: "Undo", run: skip(false), quiet: true, id: "undo" }; }
+        else if (yt.state === "working") status = "Posting to YouTube now";
+        else if (e.youtubeWanted && later) { status = `Posts ${whenOf(e.publishedAt)}`; act = { label: "Don't post", run: skip(true), quiet: true, id: "skip" }; }
+        else if (e.youtubeWanted) status = "Posting to YouTube in the next few minutes";
+        else if (yt.state === "failed") { status = `Didn't post: ${yt.error || "try again"}`; act = { label: "Try again", run: post, channel: true, id: "post" }; }
+        else if (e.status !== "published") { status = always ? "Goes up when you publish it" : "Not out yet. Tick YouTube when you publish it."; if (always) act = { label: "Don't post", run: skip(true), quiet: true, id: "skip" }; }
+        else { status = "Not on YouTube"; act = { label: "Post it", run: post, channel: true, id: "post" }; }
+        return (
+          <li key={e.id} className="flex items-center gap-3 py-2.5" data-testid={`hosting-yt-row-${e.id}`}>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{e.title}</span>
+              <span className={`block text-xs ${yt.state === "failed" && !sent ? "text-destructive" : "text-muted-foreground"}`}>{status}</span>
+            </span>
+            {act && <span className="shrink-0">{"href" in act
+              ? <a href={act.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid={`hosting-yt-open-${e.id}`}>{act.label} <ExternalLink className="h-3.5 w-3.5" /></a>
+              : <Button size="sm" variant={act.quiet ? "ghost" : "outline"} onClick={act.run} disabled={busy != null || (!!act.channel && !ready)} className={`h-8 gap-1.5 rounded-lg ${act.quiet ? "-mr-3 text-muted-foreground" : ""}`} data-testid={`hosting-yt-${act.id}-${e.id}`}>{busy === e.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{act.label}</Button>}</span>}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -1360,7 +1392,8 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
   const [pct, setPct] = useState<number | null>(null);
   const fileIn = useRef<HTMLInputElement>(null);
   const ytState = (() => { try { return ep.youtube ? (JSON.parse(ep.youtube) as { state?: string }).state ?? "" : ""; } catch { return ""; } })();
-  const offerYt = ep.status === "draft" && !!ep.hasVideo && ytState !== "sent" && !ep.ytLibrary;
+  // "Audio only" on YouTube: no video tick (one way, Andrew 2 Dec).
+  const offerYt = ep.status === "draft" && !!ep.hasVideo && ytState !== "sent" && !ep.ytLibrary && show.youtubeMode !== "audio";
   // The YouTube tick starts from the show's saved choice (youtubeMode; a show that never chose stays unticked). Publishing
   // with it ticked makes it the show's choice; unticked leaves just this episode off. Who can see it is the show's too
   // (youtubePrivacy), changed here. Nothing changes for a show until they publish (Andrew, 23 Nov 2026: "Yes, build both").
