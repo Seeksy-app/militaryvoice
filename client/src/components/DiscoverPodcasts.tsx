@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useToast } from "@/hooks/use-toast";
 import { CreditsInfo } from "@/components/CreditsInfo";
+import { BrandMark, type Brand } from "@/components/BrandMark";
 
 export type PodShow = {
   kind: "show"; id: string; title: string; about: string; image: string; web: string; site: string; rss: string;
@@ -135,6 +136,10 @@ export function PodcastResults({ ask, isMember, onJoin, onOpen, saved, onSave }:
                           <span className="block truncate font-semibold hover:underline">{x.title}</span>
                           <span className="block truncate text-sm text-muted-foreground">{x.host || x.categories.join(" · ") || "Podcast"}</span>
                           <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            {/* Where to listen: the apps' own marks (Andrew, 2 Dec: "on their cards if they have Spotify and Apple"). */}
+                            {([["apple-podcasts", x.apple, "Apple Podcasts"], ["spotify", x.spotify, "Spotify"]] as [Brand, string, string][]).filter(([, u]) => /^https:\/\//.test(u ?? "")).map(([b, u, n]) => (
+                              <a key={b} href={u} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} title={`Listen on ${n}`} aria-label={`Listen on ${n}`} className="inline-flex" data-testid={`pod-listen-${b}`}><BrandMark brand={b} className="h-4 w-4" title={`Listen on ${n}`} /></a>
+                            ))}
                             {x.episodes != null && <span>{x.episodes.toLocaleString()} episodes</span>}
                             {x.latest && <span className={quiet(x.latest) ? "text-[#b45309]" : ""}>Last episode {ago(x.latest)}</span>}
                             {x.hasGuests && <span className="rounded-full bg-emerald-600/10 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400">Has guests</span>}
@@ -360,8 +365,8 @@ export function PodcastDrawer({ open, from, onGo, onClose, isMember, onJoin, sav
                   ) : <p className="text-sm text-muted-foreground">No email listed for this show. Try its website or socials below.</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {show.site && <LinkChip href={show.site}><Globe className="h-3.5 w-3.5" /> Website</LinkChip>}
-                    {show.apple && <LinkChip href={show.apple}>Apple Podcasts</LinkChip>}
-                    {show.spotify && <LinkChip href={show.spotify}>Spotify</LinkChip>}
+                    {show.apple && <LinkChip href={show.apple}><BrandMark brand="apple-podcasts" className="h-3.5 w-3.5" /> Apple Podcasts</LinkChip>}
+                    {show.spotify && <LinkChip href={show.spotify}><BrandMark brand="spotify" className="h-3.5 w-3.5" /> Spotify</LinkChip>}
                     {(show.socials ?? []).map((s) => <LinkChip key={s.platform} href={s.url}>{SOCIAL_NAME[s.platform] ?? s.platform}</LinkChip>)}
                     {show.rss && <LinkChip href={show.rss}><Rss className="h-3.5 w-3.5" /> RSS</LinkChip>}
                     {show.web && <LinkChip href={show.web}>Podchaser</LinkChip>}

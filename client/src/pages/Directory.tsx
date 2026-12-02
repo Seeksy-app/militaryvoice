@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SocialIconRow, parseSocialAccounts, formatFollowers } from "@/components/SocialIcons";
 import { apiRequest, resolveUploadUrl } from "@/lib/queryClient";
+import { BrandMark, type Brand } from "@/components/BrandMark";
 import { useToast } from "@/hooks/use-toast";
 import { SERVICE_BRANCHES } from "@shared/schema";
 
@@ -35,6 +36,20 @@ interface Card {
   socialLinks: string;
   socialAccounts: string;
   onLineup: string;
+  /** Where to listen, when the show is on Apple Podcasts or Spotify ("" or missing when not). */
+  appleUrl?: string;
+  spotifyUrl?: string;
+}
+
+/** The show's Apple Podcasts and Spotify pages, in that order (Andrew, 2 Dec: "on their cards if they have Spotify and Apple"). */
+function listenOn(c: Card): { brand: Brand; href: string; label: string }[] {
+  const ok = (u: string | undefined, host: RegExp) => (u && host.test(u.trim()) ? u.trim() : "");
+  const apple = ok(c.appleUrl, /^https:\/\/podcasts\.apple\.com\//);
+  const spotify = ok(c.spotifyUrl, /^https:\/\/open\.spotify\.com\//);
+  return [
+    ...(apple ? [{ brand: "apple-podcasts" as Brand, href: apple, label: "Apple Podcasts" }] : []),
+    ...(spotify ? [{ brand: "spotify" as Brand, href: spotify, label: "Spotify" }] : []),
+  ];
 }
 
 const HEADLINE = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
@@ -184,7 +199,15 @@ function DirectoryCard({ card: c, onOpen }: { card: Card; onOpen: () => void }) 
       {c.podcaster && <p className="mt-0.5 truncate text-sm text-muted-foreground">{c.hostName}</p>}
       {who(c) && <p className="mt-1 text-xs text-[#053877] dark:text-[#8ab4f8]">{who(c)}</p>}
       <div className="mt-auto flex flex-col items-center gap-2 pt-3">
-        <SocialIconRow accounts={accounts} size="sm" variant="filled" className="justify-center" />
+        {/* One row: the show's listening apps (their own marks, the same size), then the socials. */}
+        <div className="flex flex-wrap items-center justify-center gap-1.5">
+          {listenOn(c).map((l) => (
+            <a key={l.brand} href={l.href} target="_blank" rel="noopener noreferrer" title={`Listen on ${l.label}`} aria-label={`Listen on ${l.label}`} onClick={(e) => e.stopPropagation()} className="inline-flex h-6 w-6 items-center justify-center transition-transform hover:scale-110" data-testid={`card-listen-${l.brand}`}>
+              <BrandMark brand={l.brand} className="h-6 w-6" title={`Listen on ${l.label}`} />
+            </a>
+          ))}
+          <SocialIconRow accounts={accounts} size="sm" variant="filled" className="justify-center" />
+        </div>
         <div className="flex flex-wrap justify-center gap-1.5">
           {reach > 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/80">{formatFollowers(reach)} followers</span>}
           {c.onLineup && <span className="rounded-full bg-[#F0A71F]/15 px-2 py-0.5 text-[11px] font-semibold text-[#8a5a00] dark:text-[#F0A71F]">On {c.onLineup}</span>}
@@ -213,6 +236,7 @@ function CardDialog({ card: c, onClose, canInvite }: { card: Card | null; onClos
   });
   if (!c) return null;
   const accounts = parseSocialAccounts(c.socialAccounts);
+  const apps = listenOn(c);
   const listen = [
     c.rssUrl && { href: c.rssUrl, label: "Podcast feed", icon: Headphones },
     c.youtubeUrl && { href: c.youtubeUrl, label: "YouTube", icon: Youtube },
@@ -237,9 +261,9 @@ function CardDialog({ card: c, onClose, canInvite }: { card: Card | null; onClos
         )}
 
         {accounts.length > 0 && (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
             {accounts.map((a) => (
-              <a key={`${a.platform}-${a.username}`} href={a.url} target="_blank" rel="noreferrer" className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm hover:border-[#053877]/40">
+              <a key={`${a.platform}-${a.username}`} href={a.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-border px-3 py-2 text-sm hover:border-[#053877]/40">
                 <span className="flex min-w-0 items-center gap-2">
                   <SocialIconRow accounts={[a]} size="sm" variant="filled" />
                   <span className="truncate">{a.displayName || a.username}</span>
@@ -250,8 +274,13 @@ function CardDialog({ card: c, onClose, canInvite }: { card: Card | null; onClos
           </div>
         )}
 
-        {listen.length > 0 && (
+        {(apps.length > 0 || listen.length > 0) && (
           <div className="flex flex-wrap justify-center gap-2">
+            {apps.map((l) => (
+              <a key={l.brand} href={l.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm hover:border-[#053877]/40" data-testid={`dialog-listen-${l.brand}`}>
+                <BrandMark brand={l.brand} className="h-4 w-4" /> {l.label}
+              </a>
+            ))}
             {listen.map((l) => (
               <a key={l.label} href={l.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm hover:border-[#053877]/40">
                 <l.icon className="h-4 w-4 text-[#053877]" /> {l.label}
