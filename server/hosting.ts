@@ -469,6 +469,61 @@ async function showHistory(showId: number) {
   return { series, epDays, appDays };
 }
 
+/**
+ * A connected old host whose show now lives here: its feed forwards to ours (redirectOk). From then on that host's
+ * numbers aren't shown anywhere, and our own downloads stay (Andrew via PM, 2 Dec: Frank's Dashboard showed
+ * Buzzsprout's 1.0K beside our 33). Matched by the old feed's host, or the same show name. Without an email: everyone's.
+ * Podcast analytics still gets the row, marked forwarded, for "Bring in your Buzzsprout history".
+ */
+const OLD_HOSTS: Record<string, RegExp> = { buzzsprout: /buzzsprout\.com/i, podbean: /podbean\.com/i, transistor: /transistor\.fm/i };
+const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
+export async function forwardedSources(email?: string): Promise<(r: { email: string; source: string; showName: string }) => boolean> {
+  const moved = await db.select({ email: hostedShows.email, title: hostedShows.title, importedFrom: hostedShows.importedFrom }).from(hostedShows)
+    .where(and(eq(hostedShows.redirectOk, true), ne(hostedShows.importedFrom, ""), ...(email ? [sql`lower(${hostedShows.email}) = ${email.trim().toLowerCase()}`] : [])))
+    .catch((err) => { console.warn("Forwarded shows not read:", (err as Error).message); return []; });
+  return (r) => {
+    const host = OLD_HOSTS[r.source];
+    return !!host && moved.some((s) => s.email.toLowerCase() === r.email.trim().toLowerCase()
+      && (host.test(s.importedFrom) || (!!nameKey(s.title) && nameKey(s.title) === nameKey(r.showName))));
+  };
+}
+
+/** Has the old host started forwarding to us? Follow the old feed (up to 6 hops) and see where it ends; saves redirectOk. */
+async function checkForward(s: HostedShowRow) {
+  const norm = (u: string) => u.replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase();
+  const ours = norm(feedUrl(s.slug));
+  let at = s.importedFrom;
+  const hops: { url: string; status: number }[] = [];
+  let ok = false;
+  let tagged = false;
+  try {
+    for (let i = 0; i < 6; i++) {
+      if (!safeFeedUrl(at)) break;
+      const r = await fetch(at, { redirect: "manual", headers: { "User-Agent": "MilitaryVoices.ai redirect check" }, signal: AbortSignal.timeout(10_000) });
+      hops.push({ url: at, status: r.status });
+      const loc = r.headers.get("location");
+      if (r.status >= 300 && r.status < 400 && loc) {
+        at = new URL(loc, at).toString();
+        if (norm(at).replace(/\?.*$/, "") === ours) { ok = true; break; }
+        continue;
+      }
+      if (r.ok) { const m = (await r.text()).match(/<itunes:new-feed-url>\s*([^<\s]+)\s*<\/itunes:new-feed-url>/i); tagged = !!m && norm(m[1]) === ours; }
+      break;
+    }
+  } catch {
+    hops.push({ url: at, status: 0 });
+  }
+  const [out] = await db.update(hostedShows).set({ redirectOk: ok, redirectCheckedAt: now() }).where(eq(hostedShows.id, s.id)).returning();
+  return { ok, tagged, hops, show: out };
+}
+
+/** Their connected hosts' saved numbers, without a forwarded old host: what the media kit, SmartLink, Companion and the
+ *  Claude/ChatGPT connector show. Never a fresh fetch. */
+export async function connectedStats(email: string) {
+  const [rows, fwd] = await Promise.all([storage.listPodcastStats(email), forwardedSources(email)]);
+  return rows.filter((r) => !fwd(r));
+}
+
 /** The hosted show in the same shape as Buzzsprout's and the rest, for the Dashboard and Your analytics. */
 export async function hostedAsStats(email: string): Promise<{ source: "militaryvoices"; showName: string; status: string; error: string; fetchedAt: string; data: PodcastStatsData }[]> {
   await schemaIsReady();
@@ -2002,7 +2057,15 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     const showIds = (await db.selectDistinct({ id: hostedEpisodes.showId }).from(hostedEpisodes).where(eq(hostedEpisodes.status, "published"))).map((r) => r.id);
     let announced = 0;
     for (const id of showIds) if (await announceShow(id).catch(() => null)) announced++;
-    res.json({ sent, announced });
+    // A moved show whose old host isn't forwarding yet: checked again once a day by itself (a few per run), so the
+    // old host's numbers drop away the day it starts (2 Dec), without anyone pressing "Check". A show already
+    // forwarding is never re-checked here, so closing the old account later changes nothing.
+    const dayAgo = new Date(Date.now() - 86400000).toISOString();
+    const waiting = await db.select().from(hostedShows).where(and(ne(hostedShows.importedFrom, ""), eq(hostedShows.redirectOk, false), eq(hostedShows.archivedAt, ""),
+      sql`(${hostedShows.redirectCheckedAt} = '' or ${hostedShows.redirectCheckedAt} < ${dayAgo})`)).orderBy(hostedShows.redirectCheckedAt).limit(3).catch(() => []);
+    let forwarded = 0;
+    for (const s of waiting) if ((await checkForward(s).catch(() => null))?.ok) forwarded++;
+    res.json({ sent, announced, forwardChecked: waiting.length, forwarded });
   });
 
   // Confirm the owner email with a code, before it goes in the feed.
@@ -2120,31 +2183,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     const s = await ownShow(emailOf(req), Number(req.params.id));
     if (!s) return res.status(404).json({ message: "No such show." });
     if (!s.importedFrom) return res.status(400).json({ message: "This show started here: there's no old feed to forward." });
-    const ours = feedUrl(s.slug).replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase();
-    const norm = (u: string) => u.replace(/^https?:\/\//, "").replace(/\/+$/, "").toLowerCase();
-    let at = s.importedFrom;
-    const hops: { url: string; status: number }[] = [];
-    let ok = false;
-    let tagged = false;
-    try {
-      for (let i = 0; i < 6; i++) {
-        if (!safeFeedUrl(at)) break;
-        const r = await fetch(at, { redirect: "manual", headers: { "User-Agent": "MilitaryVoices.ai redirect check" }, signal: AbortSignal.timeout(10_000) });
-        hops.push({ url: at, status: r.status });
-        const loc = r.headers.get("location");
-        if (r.status >= 300 && r.status < 400 && loc) {
-          at = new URL(loc, at).toString();
-          if (norm(at).replace(/\?.*$/, "") === ours) { ok = true; break; }
-          continue;
-        }
-        if (r.ok) { const m = (await r.text()).match(/<itunes:new-feed-url>\s*([^<\s]+)\s*<\/itunes:new-feed-url>/i); tagged = !!m && norm(m[1]) === ours; }
-        break;
-      }
-    } catch (e) {
-      hops.push({ url: at, status: 0 });
-    }
-    const [out] = await db.update(hostedShows).set({ redirectOk: ok, redirectCheckedAt: now() }).where(eq(hostedShows.id, s.id)).returning();
-    res.json({ ok, tagged, hops, show: out });
+    res.json(await checkForward(s));
   });
 
   // Delete a show: its episodes go with it and its feed stops, so apps still reading it drop the show.

@@ -6,7 +6,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db, storage } from "../storage.js";
 import { events, hostedEpisodes, showTranscripts } from "../../shared/schema.js";
 import { ownerShows } from "../hostShows.js";
-import { hostedAsStats, listHostEpisodes } from "../hosting.js";
+import { hostedAsStats, connectedStats, listHostEpisodes } from "../hosting.js";
 import { passages } from "../askShow.js";
 import { boothBookings } from "../guestInvites.js";
 import { orgIdsOf } from "../orgs.js";
@@ -122,7 +122,7 @@ export const TOOLS: Tool[] = [
       if (from > to) throw new ToolError("from has to be on or before to.");
       // Stored numbers only: never the live refresh from another host, and never the saved API credentials.
       const ours = await hostedAsStats(email).catch(() => []);
-      const theirs = (await storage.listPodcastStats(email).catch(() => [])).map((r) => ({ source: r.source, showName: r.showName, status: r.status, fetchedAt: r.fetchedAt, data: json<Record<string, unknown>>(r.data, {}) }));
+      const theirs = (await connectedStats(email).catch(() => [])).map((r) => ({ source: r.source, showName: r.showName, status: r.status, fetchedAt: r.fetchedAt, data: json<Record<string, unknown>>(r.data, {}) }));
       const shows = [...ours.map((s) => ({ source: s.source, showName: s.showName, status: s.status, fetchedAt: s.fetchedAt, data: s.data as unknown as Record<string, unknown> })), ...theirs];
       const n = int(a.episodes, 20, 0, 100);
       return {

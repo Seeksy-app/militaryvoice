@@ -3,7 +3,7 @@ import { storage } from "./storage.js";
 import { requireHostSession, getSessionEmail } from "./session.js";
 import { seal, unseal } from "./secretBox.js";
 import type { PodcastStatsData, PodcastStatsRow } from "../shared/schema.js";
-import { hostedAsStats } from "./hosting.js";
+import { hostedAsStats, forwardedSources } from "./hosting.js";
 
 /**
  * A podcaster's listening numbers, from where the show is hosted or heard:
@@ -282,7 +282,9 @@ const parse = (s: string): PodcastStatsData | null => { try { return s ? (JSON.p
  * more shows to compare against.
  */
 async function benchmark(mine: PodcastStatsRow[]) {
-  const all = await storage.allPodcastStats();
+  // A forwarded old host isn't counted for anyone (forwardedSources).
+  const fwd = await forwardedSources();
+  const all = (await storage.allPodcastStats()).filter((r) => !fwd(r));
   const out: { unit: string; avg: number; percentile: number; peers: number }[] = [];
   for (const unit of ["downloads", "streams"] as const) {
     const m = mine.map((r) => parse(r.data)).filter((d): d is PodcastStatsData => !!d && d.unit === unit);
@@ -338,7 +340,9 @@ export function registerPodcastStats(app: Express) {
     rows = await Promise.all(rows.map((r) => (r.source !== "spotify" && (!r.fetchedAt || Date.now() - Date.parse(r.fetchedAt) > STALE_MS) ? refresh(r) : r)));
     // Hosted here: counted by us, always current, first in the list.
     const hosted = await hostedAsStats(email(req)).catch((err) => { console.warn("Hosted stats failed:", (err as Error).message); return []; });
-    res.json({ sources: [...hosted, ...rows.map(view)], benchmark: await benchmark(rows) });
+    // An old host that forwards its feed here is marked, and left out of the comparison (forwardedSources).
+    const fwd = await forwardedSources(email(req));
+    res.json({ sources: [...hosted, ...rows.map((r) => ({ ...view(r), ...(fwd(r) ? { forwarded: true } : {}) }))], benchmark: await benchmark(rows.filter((r) => !fwd(r))) });
   });
 
   // Every 5 minutes: each Buzzsprout connection whose year isn't all saved yet gets one backfill pass

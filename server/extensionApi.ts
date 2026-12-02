@@ -13,7 +13,7 @@ import type { NextFunction, Request, Response } from "express";
 import { getAdminEmail, getSessionEmail, requireHostSession } from "./session.js";
 import { boothBookings } from "./guestInvites.js";
 import { myDiscoveryPeek } from "./discovery.js";
-import { hostedAsStats } from "./hosting.js";
+import { hostedAsStats, connectedStats } from "./hosting.js";
 import { parseSocialAccounts } from "./uploadPost.js";
 import type { PodcastStatsData } from "../shared/schema.js";
 
@@ -54,7 +54,7 @@ async function nextShow(email: string, show: string) {
 async function downloads(email: string) {
   const sources: PodcastStatsData[] = [];
   for (const h of await hostedAsStats(email).catch(() => [])) sources.push(h.data);
-  for (const r of await storage.listPodcastStats(email).catch(() => [])) {
+  for (const r of await connectedStats(email).catch(() => [])) {
     try { const d = r.data ? (JSON.parse(r.data) as PodcastStatsData) : null; if (d && r.status === "ok") sources.push(d); } catch { /* unreadable */ }
   }
   const counted = sources.filter((d) => d.unit === "downloads" && d.series?.some((p) => p.date.length === 10));

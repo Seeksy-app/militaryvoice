@@ -11,7 +11,7 @@ import { parseSocialAccounts } from "./uploadPost.js";
 import { audienceFor } from "./discovery.js";
 import { buildShareCard } from "./shareCard.js";
 import Anthropic from "@anthropic-ai/sdk";
-import { readFeed, hostedAsStats, ownEpisodeArt } from "./hosting.js";
+import { readFeed, hostedAsStats, connectedStats, ownEpisodeArt } from "./hosting.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { noteFalRefused } from "./health.js";
 import { aiFor, knowledgeOf, syncKnowledge } from "./askShow.js";
@@ -163,7 +163,7 @@ function numbersOf(d: PodcastStatsData) {
 async function brandsOf(row: BioPageRow): Promise<BioBrandsPublic> {
   const [hosted, stats, profile, pod, audience] = await Promise.all([
     hostedAsStats(row.email).catch(() => []),
-    storage.listPodcastStats(row.email).catch(() => []),
+    connectedStats(row.email).catch(() => []),
     storage.getProfileByEmail(row.email).catch(() => undefined),
     podcastFor(row).catch(() => null),
     audienceFor(row.email).catch((err) => { console.warn("Kit audience failed:", (err as Error).message); return null; }),
@@ -254,7 +254,7 @@ async function familyPublicOf(row: BioPageRow, f: BioFamily): Promise<BioFamilyP
     storage.getProfileByEmail(row.email).catch(() => undefined),
     podcastFor(row).catch(() => null),
     hostedAsStats(row.email).catch(() => []),
-    storage.listPodcastStats(row.email).catch(() => []),
+    connectedStats(row.email).catch(() => []),
     uploadedVideo(f.video ?? ""),
     uploadedVideo(f.audio ?? ""),
   ]);
