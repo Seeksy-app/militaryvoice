@@ -156,7 +156,10 @@ function appOf(ua: string): string {
   if (/castro/.test(u)) return "Castro";
   if (/amazon|alexa|audible/.test(u)) return "Amazon Music";
   if (/iheart/.test(u)) return "iHeartRadio";
-  if (/youtube|google/.test(u)) return "Google / YouTube";
+  // YouTube on its own: Google's crawlers read feeds too, and counting them as YouTube lit "YouTube Music: Live" for
+  // shows YouTube never took in (Frank, 2 Dec). Older rows keep "Google / YouTube".
+  if (/youtube/.test(u)) return "YouTube";
+  if (/google/.test(u)) return "Google";
   if (/podbean|podcast republic|antennapod|player\.fm|goodpods|fountain|podverse|truefans/.test(u)) return (u.match(/podbean|podcast republic|antennapod|player\.fm|goodpods|fountain|podverse|truefans/)![0]).replace(/\b\w/g, (c) => c.toUpperCase());
   if (/mozilla|chrome|safari|firefox|edg\//.test(u)) return "Web browser";
   return "Other";
@@ -917,6 +920,10 @@ export async function setShowYouTubePlaylist(showId: number, playlistId: string)
     .returning({ id: hostedShows.id, slug: hostedShows.slug, youtubePlaylistId: hostedShows.youtubePlaylistId });
   return row ?? null;
 }
+
+/** Already on YouTube from here (posted, or found posted from the Library). */
+const onYouTube = (e: HostedEpisodeRow) => { try { return ["sent", "done"].includes((JSON.parse(e.youtube || "{}") as { state?: string }).state ?? ""); } catch { return false; } };
+const ALREADY_ON_YOUTUBE = "This episode is already on YouTube.";
 
 async function postEpisodeToYouTube(e: HostedEpisodeRow, show: HostedShowRow, privacyIn: string, again = false): Promise<string> {
   const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -1905,7 +1912,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       ...(publish ? { status: "published", publishedAt: at ?? (e.publishedAt || now()) } : b.status === "draft" ? { status: "draft" } : {}),
       ...(makeAudio ? { audioJob: "queued", audioJobAt: now(), audioError: "" } : {}),
       ...(!publish && at ? { publishedAt: at } : {}),
-      ...(typeof b.youtube === "boolean" ? { youtubeWanted: b.youtube && hasVideo(e) } : {}),
+      ...(typeof b.youtube === "boolean" ? { youtubeWanted: b.youtube && hasVideo(e) && !onYouTube(e) } : {}),
     }).where(eq(hostedEpisodes.id, e.id)).returning();
     // First episode out: the show goes to Listen Notes by itself.
     if (out.status === "published") { const job = listOnListenNotes(out.showId); try { waitUntil(job); } catch { /* not on Vercel */ } }
@@ -1928,8 +1935,14 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     const show = e ? await ownShow(email, e.showId) : null;
     if (!e || !show) return res.status(404).json({ message: "No such episode." });
     const privacy = ["public", "unlisted", "private"].includes(String(req.body?.privacy)) ? String(req.body.privacy) : show.youtubePrivacy;
+    // Already on YouTube: a second click or a stale page never uploads a duplicate (PM, 2 Dec). Hosts have no
+    // "Post again" any more; only an admin's { again: true } posts it a second time.
+    const again = req.body?.again === true && await storage.isAdminEmail(email).catch(() => false);
+    if (!again && onYouTube(e)) return res.status(409).json({ message: ALREADY_ON_YOUTUBE, youtube: e.youtube });
     try {
-      res.json({ ok: true, youtube: await postEpisodeToYouTube(e, show, privacy, req.body?.again === true) });
+      const youtube = await postEpisodeToYouTube(e, show, privacy, again);
+      if (!again && /"via":"library"/.test(youtube)) return res.status(409).json({ message: ALREADY_ON_YOUTUBE, youtube });
+      res.json({ ok: true, youtube });
     } catch (err) {
       res.status((err as { status?: number }).status ?? 502).json({ message: (err as Error).message });
     }
@@ -1965,6 +1978,8 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     let sent = 0;
     for (const e of due) {
       if (!e.publishedAt || Date.parse(e.publishedAt) > Date.now()) continue;
+      // Already up (a stale page armed it again): stand down, never a second upload.
+      if (onYouTube(e)) { await db.update(hostedEpisodes).set({ youtubeWanted: false }).where(eq(hostedEpisodes.id, e.id)); continue; }
       // Claimed first, so it can't go twice.
       const [mine] = await db.update(hostedEpisodes).set({ youtubeWanted: false }).where(and(eq(hostedEpisodes.id, e.id), eq(hostedEpisodes.youtubeWanted, true))).returning({ id: hostedEpisodes.id });
       if (!mine) continue;
