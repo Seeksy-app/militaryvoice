@@ -57,7 +57,9 @@ async function youtubeLink(e: typeof hostedEpisodes.$inferSelect): Promise<{ url
   return { url: "", why: "" };
 }
 
-async function youtubeUrl(e: typeof hostedEpisodes.$inferSelect, y: { state?: string; post?: number }): Promise<string> {
+/** The episode's YouTube video link ("" until there is one). ask=false reads only what's kept, never Upload-Post
+ *  (page loads; the hosting list refreshes a missing one in the background). */
+export async function youtubeUrl(e: typeof hostedEpisodes.$inferSelect, y: { state?: string; post?: number }, ask = true): Promise<string> {
   const ids = y.post ? [y.post] : [];
   const posts = ids.length ? await db.select().from(hostPosts).where(inArray(hostPosts.id, ids)) : [];
   if (!posts.length && e.recordingId) posts.push(...await db.select().from(hostPosts).where(and(eq(hostPosts.kind, "recording"), eq(hostPosts.refId, e.recordingId))));
@@ -67,6 +69,7 @@ async function youtubeUrl(e: typeof hostedEpisodes.$inferSelect, y: { state?: st
     const yt = rs.find((r) => r.platform === "youtube" && r.ok && /^https:\/\//.test(r.url));
     if (yt) return yt.url;
   }
+  if (!ask) return "";
   // A post's live link is otherwise only read from Upload-Post when its owner opens their Posts page (2 Dec: Frank's
   // #57 was up on YouTube but the email held). Ask Upload-Post here too and keep what it says, the same as that page does.
   for (const p of posts) {

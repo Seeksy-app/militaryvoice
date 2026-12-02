@@ -1316,6 +1316,14 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
       // The chips are a nicety: if the table isn't there yet (the first minute after a deploy), the list still loads.
       const ann = await announcedOf(s.id);
       const hitRows = await db.select().from(hostedFeedHits).where(eq(hostedFeedHits.showId, s.id)).catch(() => [] as { app: string; lastAt: string; seenUntil: string }[]);
+      // The YouTube video's link, for "Open" (UI/UX, A build, 2 Dec): what's kept; a missing one is asked of Upload-Post in
+      // the background (a few per load), so it's there on the next load.
+      const ytLib = new Map(await Promise.all(eps.map(async (e) => [e.id, await libraryYouTubeAt(e.recordingId)] as const)));
+      const { youtubeUrl } = await import("./episodeDayMail.js");
+      const yOf = (e: HostedEpisodeRow) => { try { return JSON.parse(e.youtube || "{}") as { state?: string; post?: number }; } catch { return {}; } };
+      const ytUrls = new Map(await Promise.all(eps.map(async (e) => [e.id, onYouTube(e) || ytLib.get(e.id) ? await youtubeUrl(e, yOf(e), false).catch(() => "") : ""] as const)));
+      const refresh = eps.filter((e) => (onYouTube(e) || ytLib.get(e.id)) && !ytUrls.get(e.id)).slice(0, 3);
+      if (refresh.length) { const job = Promise.all(refresh.map((e) => youtubeUrl(e, yOf(e)).catch(() => ""))); try { waitUntil(job); } catch { /* not on Vercel */ } }
       out.push({
         show: s,
         feedUrl: feedUrl(s.slug),
@@ -1324,7 +1332,7 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
         // The Production plan (we make their episodes): only then does "Send back to post-production" make sense.
         production: await hasProduction(s.email),
         // announcedAt: when we told the apps about it (WebSub, Podcast Index, Podping), "" if not yet.
-        episodes: await Promise.all(eps.map(async (e) => ({ ...e, announcedAt: ann?.episodes[String(e.id)] ?? "", delivery: deliveryOf(e, hitRows, listedApps), downloads: st.episodes.get(e.id) ?? 0, live: live(e), hasVideo: hasVideo(e), ytLibrary: await libraryYouTubeAt(e.recordingId), bookend: { wanted: planOf(s, e, spotRows).any, state: !planOf(s, e, spotRows).any ? "" : served(s, e, spotRows) ? "ready" : e.bookendJob === "failed" ? "failed" : "working" } }))),
+        episodes: await Promise.all(eps.map(async (e) => ({ ...e, announcedAt: ann?.episodes[String(e.id)] ?? "", delivery: deliveryOf(e, hitRows, listedApps), downloads: st.episodes.get(e.id) ?? 0, live: live(e), hasVideo: hasVideo(e), ytLibrary: ytLib.get(e.id) ?? "", ytUrl: ytUrls.get(e.id) ?? "", bookend: { wanted: planOf(s, e, spotRows).any, state: !planOf(s, e, spotRows).any ? "" : served(s, e, spotRows) ? "ready" : e.bookendJob === "failed" ? "failed" : "working" } }))),
         stats: { total: st.total, last30: st.series.reduce((a, d) => a + d.count, 0), series: st.series, apps: st.apps },
         // Apps that read this feed in the last 14 days: after a move, the proof each one followed.
         reading: Array.from(new Set(hitRows.filter((r) => Date.now() - Date.parse(r.lastAt) < 14 * 86400000).map((r) => r.app))),
@@ -1476,7 +1484,8 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       ...(typeof b.explicit === "boolean" ? { explicit: b.explicit } : {}),
       ...(typeof b.aiVoice === "boolean" ? { aiVoice: b.aiVoice } : {}),
       ...(typeof b.autoPublish === "boolean" ? { autoPublish: b.autoPublish } : {}),
-      ...(b.youtubeMode === "ask" || b.youtubeMode === "always" ? { youtubeMode: b.youtubeMode } : {}),
+      // "audio" (A build, 2 Dec): YouTube makes the show from the RSS feed and we post no videos (auto-post only acts on "always").
+      ...(["ask", "always", "audio"].includes(b.youtubeMode) ? { youtubeMode: b.youtubeMode } : {}),
       ...(["public", "unlisted", "private"].includes(b.youtubePrivacy) ? { youtubePrivacy: b.youtubePrivacy } : {}),
       ...(b.showType === "serial" || b.showType === "episodic" ? { showType: b.showType } : {}),
       ...(typeof b.language === "string" && /^[a-z]{2}(-[a-z]{2})?$/i.test(b.language) ? { language: b.language.toLowerCase() } : {}),
