@@ -346,18 +346,22 @@ async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<v
 async function pool(): Promise<{ brands: BrandAd[]; lastUpdated: string | null }> {
   const rows = await db.select().from(discoveryCache).where(sql`${discoveryCache.key} LIKE 'brandfit:meta:US:%' AND ${discoveryCache.createdAt} > ${new Date(Date.now() - 14 * DAY).toISOString()}`);
   const by = new Map<string, BrandAd>();
+  const adAt = new Map<string, string>();
   let lastUpdated: string | null = null;
-  for (const r of rows) {
-    let c: TermCache;
-    try { c = JSON.parse(r.payload) as TermCache; } catch { continue; }
+  // Newest search first, so an advertiser found by two searches shows the ad from the newest one, whatever order
+  // the rows come back in (PM, 3 Dec); on the same search time, the ad with an image.
+  const terms = rows.flatMap((r) => { try { return [JSON.parse(r.payload) as TermCache]; } catch { return []; } })
+    .sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")));
+  for (const c of terms) {
     if (!lastUpdated || c.at > lastUpdated) lastUpdated = c.at;
     for (const b of c.brands ?? []) {
       const had = by.get(b.id);
-      if (!had) { by.set(b.id, { ...b }); continue; }
+      if (!had) { by.set(b.id, { ...b }); adAt.set(b.id, c.at); continue; }
       had.blob = `${had.blob} ${b.blob}`.slice(0, 3000);
       had.adsRunning = Math.max(had.adsRunning, b.adsRunning);
       had.active = had.active || b.active;
-      if (!had.text && b.text) { had.text = b.text; had.imageUrl = b.imageUrl; had.adLibraryUrl = b.adLibraryUrl || had.adLibraryUrl; }
+      const better = b.text && (!had.text || (adAt.get(b.id) === c.at && !had.imageUrl && !!b.imageUrl));
+      if (better) { had.text = b.text; had.imageUrl = b.imageUrl; had.adLibraryUrl = b.adLibraryUrl || had.adLibraryUrl; adAt.set(b.id, c.at); }
       if (!had.website) had.website = b.website;
       if (!had.logoUrl) had.logoUrl = b.logoUrl;
       if (!had.facebookUrl) had.facebookUrl = b.facebookUrl;
