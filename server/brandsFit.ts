@@ -264,7 +264,9 @@ export function groupAds(ads: Record<string, any>[]): BrandAd[] {
  * whom. Only businesses (and nonprofits) with a real product or service are shown, and the fit is scored on
  * what they sell, not on the words of one ad.
  */
-export type Label = { kind: string; sells: string; for: string; real: boolean; national: boolean; at: string };
+export type Label = { kind: string; sells: string; for: string; real: boolean; national: boolean; niche?: boolean; known?: boolean; v?: number; at: string };
+/** Labels from before this are read again (v2, PM 3 Dec: "niche" for one-profession offers, "known" for well-known brands). */
+export const LABEL_V = 2;
 const SHOWN_KINDS = new Set(["business", "nonprofit"]);
 export const showable = (l: Label | undefined) => !!l && l.real && SHOWN_KINDS.has(l.kind);
 
@@ -272,7 +274,7 @@ async function storedLabels(ids: string[]): Promise<Map<string, Label>> {
   const out = new Map<string, Label>();
   for (let i = 0; i < ids.length; i += 500) {
     const rows = await db.select().from(discoveryCache).where(inArray(discoveryCache.key, ids.slice(i, i + 500).map(labelKey)));
-    for (const r of rows) { try { out.set(r.key.slice("brandfit:label:".length), JSON.parse(r.payload) as Label); } catch { /* skip */ } }
+    for (const r of rows) { try { const l = JSON.parse(r.payload) as Label; if ((l.v ?? 1) >= LABEL_V) out.set(r.key.slice("brandfit:label:".length), l); } catch { /* skip */ } }
   }
   return out;
 }
@@ -281,19 +283,30 @@ async function storedLabels(ids: string[]): Promise<Map<string, Label>> {
 export async function labelBrands(brands: BrandAd[]): Promise<Map<string, Label>> {
   const have = await storedLabels(brands.map((b) => b.id));
   const todo = brands.filter((b) => !have.has(b.id));
-  for (let i = 0; i < todo.length; i += 40) {
-    const batch = todo.slice(i, i + 40);
+  const batches: BrandAd[][] = [];
+  for (let i = 0; i < todo.length; i += 40) batches.push(todo.slice(i, i + 40));
+  // Three calls at a time, so a whole-pool re-read stays inside one admin request; each batch is kept as it lands.
+  let next = 0;
+  const worker = async () => { while (next < batches.length) await labelBatch(batches[next++], have); };
+  await Promise.all([worker(), worker(), worker()]);
+  return have;
+}
+
+async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<void> {
+  {
     const doc = batch.map((b, k) => `<advertiser id="A${k + 1}" page="${b.name.replace(/"/g, "'")}"${b.website ? ` site="${b.website}"` : ""}>\n${b.text.slice(0, 350)}\n</advertiser>`).join("\n");
     const out = await new Anthropic().messages.create({
       model: "claude-sonnet-5",
       max_tokens: 6000,
       system: `Each item is a Facebook page that runs ads, with one of its ads. Say what the page is and what it sells. Return JSON only:
-{"labels":[{"id":"A1","kind":"business","sells":"…","for":"…","real":true,"national":true}]}
+{"labels":[{"id":"A1","kind":"business","sells":"…","for":"…","real":true,"national":true,"niche":false,"known":false}]}
 - kind: "business" (a company or shop selling something), "nonprofit" (a charity or program offering a service), "person" (a page in a person's own name: coach, author, influencer, politician, even if they sell something), "group" (a community group, club, fan or meme page), "government", or "media" (books, novels, stories, films, news).
 - sells: what it sells or offers, in under 12 plain words ("CPAP machines and supplies", "personal injury lawyer", "fiction novels"). From the ad, not a guess.
 - for: who it's for, in under 8 words ("people with sleep apnea", "older adults", "veterans").
 - real: true only when it's a product or service a listener could buy or use. False for books and stories, causes, pages, events with nothing to buy.
-- national: true when it sells across the US or online; false for one local shop, clinic, office or town.`,
+- national: true when it sells across the US or online; false for one local shop, clinic, office or town.
+- niche: true when it's only for people in one job or trade (radiologists, dentists, realtors, nurses), not for the public.
+- known: true when it's a well-known brand most Americans would know by name (5.11 Tactical, USAA, Hims); false for small or new shops.`,
       messages: [{ role: "user", content: doc }],
     });
     const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
@@ -307,7 +320,7 @@ export async function labelBrands(brands: BrandAd[]): Promise<Map<string, Label>
       const label: Label = {
         kind: ["business", "nonprofit", "person", "group", "government", "media"].includes(kind) ? kind : "other",
         sells: String(l.sells ?? "").trim().slice(0, 120), for: String(l.for ?? "").trim().slice(0, 80),
-        real: l.real === true, national: l.national === true, at: now(),
+        real: l.real === true, national: l.national === true, niche: l.niche === true, known: l.known === true, v: LABEL_V, at: now(),
       };
       have.set(b.id, label);
       const payload = JSON.stringify(label);
@@ -316,12 +329,13 @@ export async function labelBrands(brands: BrandAd[]): Promise<Map<string, Label>
     }
     // One Claude left out isn't shown, and isn't asked about again on every visit.
     for (const b of batch) if (!have.has(b.id)) {
-      const label: Label = { kind: "other", sells: "", for: "", real: false, national: false, at: now() };
+      const label: Label = { kind: "other", sells: "", for: "", real: false, national: false, v: LABEL_V, at: now() };
       have.set(b.id, label);
-      await db.insert(discoveryCache).values({ key: labelKey(b.id), payload: JSON.stringify(label), createdAt: now() }).onConflictDoNothing();
+      const payload = JSON.stringify(label);
+      await db.insert(discoveryCache).values({ key: labelKey(b.id), payload, createdAt: now() })
+        .onConflictDoUpdate({ target: discoveryCache.key, set: { payload, createdAt: now() } });
     }
   }
-  return have;
 }
 
 /** Every advertiser any show's searches found in the last 14 days, one row each (ads from all its searches together). */
@@ -501,7 +515,7 @@ const STOP = new Set(["and", "the", "for", "with", "your", "you", "our", "of", "
 /** Words every ad to this audience uses: they say nothing about fit. */
 const GENERIC = new Set(["veteran", "military", "discount", "service", "servicemember", "family", "families", "hero", "america", "american", "usa", "thank", "thanks", "free", "sale", "deal", "offer", "save", "shop", "today", "help", "support", "community", "member", "honor", "proud", "owned", "first", "responder", "active", "duty", "spouse"].map((w) => w.replace(/s$/, "")));
 /** Medical, medicine, medic and paramedic are one word here, so "tactical medical gear" meets "combat medicine". Medication isn't. */
-const stem = (w: string) => (/^(para)?medic(s|al|ine)?$/.test(w) ? "medic" : w.length > 4 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w);
+const stem = (w: string) => (/^(para)?medic(s|al|ine)?$/.test(w) ? "medic" : /^(clothing|clothes|apparel)$/.test(w) ? "apparel" : w.length > 4 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w);
 const tokens = (s: string) => new Set(normWords(s).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map(stem).filter((w) => !GENERIC.has(w)));
 /** Words that only count beside a stronger one: "career certification training" isn't leadership training (PM, 3 Dec). */
 const WEAK = new Set(["training", "group", "program", "development", "network"].map(stem));
@@ -517,12 +531,15 @@ type Scored = { b: BrandAd; label: Label; score: number; fit: number; topics: To
  * isn't a real product or service are left out, and so is any fit under MIN_FIT: fewer than ten brands beat
  * weak ones. On a tie, a real budget (more ads) and a national brand rank above a one-office local ad.
  */
-export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, Label>): Scored[] {
+export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, Label>, audience = ""): Scored[] {
+  const listeners = tokens(audience);
   const maxEp = Math.max(1, ...topics.map((t) => t.episodes.length));
   const out: Scored[] = [];
   for (const b of brands) {
     const label = labels.get(b.id);
     if (!label || !showable(label)) continue;
+    // Sold to one profession (radiologists): only for a show whose listeners are that profession.
+    if (label.niche && !Array.from(tokens(label.for)).some((w) => listeners.has(w))) continue;
     const offer = tokens(`${label.sells} ${label.for}`);
     let topical = 0, fit = 0;
     const hit: { t: Topic; pts: number; named: boolean }[] = [];
@@ -541,11 +558,12 @@ export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, La
       topical += pts * (1 + t.episodes.length / maxEp);
     }
     if (fit < MIN_FIT) continue;
-    // Topic fit in steps of 5, so "a tie" is a near-equal fit; then budget and reach decide.
+    // Topic fit in steps of 5, so "a tie" is a near-equal fit; then a well-known brand (PM, 3 Dec: 5.11 Tactical over a
+    // one-ad shop), then budget and reach decide. "known" outweighs any ad count but not two steps of fit.
     // A single clinic or shop counts three quarters of its fit (PM, 3 Dec): a national brand with close to the same
     // fit always ranks above it, and locals stay on the list, lower down.
     const reach = label.national ? topical : topical * 0.75;
-    const score = Math.round(reach * 2) / 2 * 10 + (label.national ? 6 : 0) + Math.min(10, b.adsRunning) * 0.8 + (MILITARY.test(`${label.for} ${label.sells}`) ? 3 : 0) + (b.active ? 1 : 0);
+    const score = Math.round(reach * 2) / 2 * 10 + (label.national ? 6 : 0) + (label.known ? 9 : 0) + Math.min(10, b.adsRunning) * 0.8 + (MILITARY.test(`${label.for} ${label.sells}`) ? 3 : 0) + (b.active ? 1 : 0);
     hit.sort((x, y) => Number(y.named) - Number(x.named) || y.pts - x.pts || y.t.episodes.length - x.t.episodes.length);
     // The fit line names only topics whose own words match what they sell; a keyword-only match counts but isn't named.
     const named = hit.filter((h) => h.named).map((h) => h.t);
@@ -676,7 +694,7 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   const labels = opts.admin ? await labelBrands(p.brands) : await storedLabels(p.brands.map((b) => b.id));
   if (!opts.admin && labels.size < p.brands.length) await startLabel();
   const lastUpdated = p.lastUpdated;
-  const top = varied(score(t.topics, p.brands, labels), 10);
+  const top = varied(score(t.topics, p.brands, labels, t.audience), 10);
   if (!top.length) return { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const pitched = await getJson<Record<string, string>>(pitchedKey(email), {});
   const facts = await factsOf(email, profile?.rssUrl ?? "");
@@ -687,7 +705,7 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
       id: b.id, name: b.name, fit: fitReason(named), topics: ts.map((x) => x.name), adsRunning: b.adsRunning, active: b.active,
       ad: { text: b.text, imageUrl: b.imageUrl, adLibraryUrl: b.adLibraryUrl || b.pageUrl }, pageUrl: b.pageUrl, facebookUrl: b.facebookUrl, logoUrl: b.logoUrl, website: b.website,
       quote, pitchedAt: pitched[b.id] ?? null,
-      ...(opts.admin ? { offer: { kind: label.kind, sells: label.sells, for: label.for, national: label.national } } : {}),
+      ...(opts.admin ? { offer: { kind: label.kind, sells: label.sells, for: label.for, national: label.national, niche: !!label.niche, known: !!label.known } } : {}),
       pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: named.slice(0, 2).map((x) => x.name), quote, facts }),
     };
   });
