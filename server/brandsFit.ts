@@ -684,6 +684,20 @@ async function picksFor(email: string, t: Topics, shortlist: Scored[], admin: bo
   return { picks: saved?.picks ?? null };
 }
 
+/** Monday of next week (UTC), as "Monday, December 7". */
+export function nextMonday(d = new Date()): string {
+  const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  m.setUTCDate(m.getUTCDate() - ((m.getUTCDay() + 6) % 7) + 7);
+  return m.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
+}
+/** What a show waiting for its first searches is told: within a day, or next week when this week's searches are used up. */
+export async function waitMessage(s: Settings): Promise<string> {
+  if (!s.auto) return "We're looking for brands that fit your topics. Check back in a day or two.";
+  const used = Number((await storage.getSetting(weekKey())) || 0) || 0;
+  if (used >= s.weeklyCap) return `We look for new brands once a week, and this week's searches are used up. We'll look for yours next week, starting ${nextMonday()}.`;
+  return "We're looking for brands that fit your topics. Check back tomorrow.";
+}
+
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
 /** A topic inside a sentence: lower case, but acronyms keep their capitals ("civilian transition", "PTSD", "GI bill"). */
 export const topicWords = (s: string) => s.trim().split(/\s+/).map((w) => (/^[A-Z0-9&]{2,}s?$/.test(w) ? w : w.toLowerCase())).join(" ");
@@ -783,12 +797,14 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   const newTerms = terms.filter((x) => !cache.has(x));
   const adminExtra = opts.admin ? { newTerms } : {};
   const p = await pool();
-  if (!p.brands.length) return { ...base, ...adminExtra, state: "searching", message: "We're looking for brands that fit your topics. Check back in a day or two.", topics, brands: [] };
+  // A show whose own phrases aren't searched yet waits, and says when (PM, 3 Dec: the weekly cap can hold a show a week).
+  const waiting = newTerms.length ? { ...base, ...adminExtra, lastUpdated: p.lastUpdated, state: "searching", message: await waitMessage(s), topics, brands: [] } : null;
+  if (!p.brands.length) return waiting ?? { ...base, ...adminExtra, state: "searching", message: await waitMessage(s), topics, brands: [] };
   const labels = opts.admin ? await labelBrands(p.brands) : await storedLabels(p.brands.map((b) => b.id));
   if (!opts.admin && labels.size < p.brands.length) await startLabel();
   const lastUpdated = p.lastUpdated;
   const shortlist = score(t.topics, p.brands, labels).slice(0, SHORTLIST);
-  if (!shortlist.length) return { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
+  if (!shortlist.length) return waiting ?? { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const got = await picksFor(email, t, shortlist, !!opts.admin);
   if (!got.picks) return { ...base, ...adminExtra, lastUpdated, state: "reading", message: got.error ? `Brands couldn't be picked: ${got.error}` : "We're choosing the brands that fit your show best. This takes about a minute.", topics, brands: [] };
   // A saved pick can name a brand that has since left the pool or a topic the show no longer has: those are skipped.
@@ -800,7 +816,7 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   // The kind cap again, in code, in case the answer has four of one kind.
   const kept = new Set(varied(chosen, 10).map((x) => x.b.id));
   const top = chosen.filter((x) => kept.has(x.b.id));
-  if (!top.length) return { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
+  if (!top.length) return waiting ?? { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const pitched = await getJson<Record<string, string>>(pitchedKey(email), {});
   const facts = await factsOf(email, profile?.rssUrl ?? "");
   const brands = top.map(({ b, label, topics: ts, named, why }) => {
