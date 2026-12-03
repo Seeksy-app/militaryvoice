@@ -471,7 +471,8 @@ export async function run(opts: { only?: string; search: boolean; maxTopics?: nu
       }
     }
   }
-  if (out.left == null && opts.search) out.left = await accountLeft();
+  // Read after the last search, so the number is what's left now (it was the read before the last search: 346, not 344).
+  if (opts.search && (out.left == null || out.searched > 0)) out.left = await accountLeft();
   // What each new advertiser sells (Claude only; labels are kept, so each advertiser is read once).
   try { const p2 = await pool(); await labelBrands(p2.brands); } catch (err) { console.warn("Brands fit labels failed:", (err as Error).message); }
   await setJson(LAST_RUN, out);
@@ -551,6 +552,25 @@ export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, La
     out.push({ b, label, score, fit, topics: hit.map((h) => h.t), named: named.length ? named : [hit[0].t] });
   }
   return out.sort((a, b) => b.score - a.score || Number(b.label.national) - Number(a.label.national) || b.b.adsRunning - a.b.adsRunning || a.b.name.localeCompare(b.b.name));
+}
+
+/** Two brands are the same kind of product when most of what they sell is the same words ("tactical gear and apparel"). */
+function sameKind(a: Set<string>, b: Set<string>): boolean {
+  const both = Array.from(a).filter((w) => b.has(w)).length;
+  return both > 0 && both / new Set([...Array.from(a), ...Array.from(b)]).size > 0.5;
+}
+/** At most this many of one kind of product in a list (PM, 3 Dec: six tactical shops pushed out the PTSD and career brands). */
+export const PER_KIND = 3;
+/** The best `n`, keeping at most PER_KIND of any one kind; the rest move up in their place. */
+export function varied(scored: Scored[], n = 10): Scored[] {
+  const out: { s: Scored; kind: Set<string> }[] = [];
+  for (const s of scored) {
+    if (out.length >= n) break;
+    const kind = tokens(s.label.sells);
+    if (out.filter((o) => sameKind(o.kind, kind)).length >= PER_KIND) continue;
+    out.push({ s, kind });
+  }
+  return out.map((o) => o.s);
 }
 
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
@@ -656,7 +676,7 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   const labels = opts.admin ? await labelBrands(p.brands) : await storedLabels(p.brands.map((b) => b.id));
   if (!opts.admin && labels.size < p.brands.length) await startLabel();
   const lastUpdated = p.lastUpdated;
-  const top = score(t.topics, p.brands, labels).slice(0, 10);
+  const top = varied(score(t.topics, p.brands, labels), 10);
   if (!top.length) return { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const pitched = await getJson<Record<string, string>>(pitchedKey(email), {});
   const facts = await factsOf(email, profile?.rssUrl ?? "");
