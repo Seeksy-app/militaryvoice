@@ -499,15 +499,19 @@ const MILITARY = /\b(veteran|veterans|military|army|navy|marine|marines|air forc
 const STOP = new Set(["and", "the", "for", "with", "your", "you", "our", "of", "to", "in", "on", "a", "an", "life", "after", "how", "what", "about", "from", "who", "are", "new"]);
 /** Words every ad to this audience uses: they say nothing about fit. */
 const GENERIC = new Set(["veteran", "military", "discount", "service", "servicemember", "family", "families", "hero", "america", "american", "usa", "thank", "thanks", "free", "sale", "deal", "offer", "save", "shop", "today", "help", "support", "community", "member", "honor", "proud", "owned", "first", "responder", "active", "duty", "spouse"].map((w) => w.replace(/s$/, "")));
-const stem = (w: string) => (w.length > 4 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w);
+/** Medical, medicine, medic and paramedic are one word here, so "tactical medical gear" meets "combat medicine". */
+const stem = (w: string) => (/^(para)?medic/.test(w) ? "medic" : w.length > 4 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w);
 const tokens = (s: string) => new Set(normWords(s).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map(stem).filter((w) => !GENERIC.has(w)));
+/** Words that only count beside a stronger one: "career certification training" isn't leadership training (PM, 3 Dec). */
+const WEAK = new Set(["training", "group", "program", "development", "network"].map(stem));
 /** A brand shows only when its ad's own words match the show's topics this much. */
 export const MIN_FIT = 2;
 
 type Scored = { b: BrandAd; label: Label; score: number; fit: number; topics: Topic[]; named: Topic[] };
 /**
- * What each advertiser sells (its label, plus its page name) against every topic of the show: a word of the
- * topic's name counts 2, one of its keywords 1, each once. The words of a single ad don't count (a novel's
+ * What each advertiser sells (its label only, never its page name: "GBRS Group Gear" isn't a support group) against
+ * every topic of the show: a word of the topic's name counts 2, one of its keywords 1, each once. A topic needs at
+ * least one match that isn't a WEAK word. The words of a single ad don't count (a novel's
  * excerpt says "combat"), nor do words every ad to this audience uses. People, groups, books and anything that
  * isn't a real product or service are left out, and so is any fit under MIN_FIT: fewer than ten brands beat
  * weak ones. On a tie, a real budget (more ads) and a national brand rank above a one-office local ad.
@@ -518,12 +522,14 @@ export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, La
   for (const b of brands) {
     const label = labels.get(b.id);
     if (!label || !showable(label)) continue;
-    const offer = tokens(`${b.name} ${label.sells} ${label.for}`);
+    const offer = tokens(`${label.sells} ${label.for}`);
     let topical = 0, fit = 0;
     const hit: { t: Topic; pts: number; named: boolean }[] = [];
     for (const t of topics) {
       const nameW = tokens(t.name);
       const keyW = new Set(Array.from(tokens(`${(t.keywords ?? []).join(" ")} ${t.search}`)).filter((w) => !nameW.has(w)));
+      const matched = [...Array.from(nameW), ...Array.from(keyW)].filter((w) => offer.has(w));
+      if (!matched.some((w) => !WEAK.has(w))) continue;
       let pts = 0;
       for (const w of Array.from(nameW)) if (offer.has(w)) pts += 2;
       const named = pts > 0;
