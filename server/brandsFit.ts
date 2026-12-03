@@ -499,8 +499,8 @@ const MILITARY = /\b(veteran|veterans|military|army|navy|marine|marines|air forc
 const STOP = new Set(["and", "the", "for", "with", "your", "you", "our", "of", "to", "in", "on", "a", "an", "life", "after", "how", "what", "about", "from", "who", "are", "new"]);
 /** Words every ad to this audience uses: they say nothing about fit. */
 const GENERIC = new Set(["veteran", "military", "discount", "service", "servicemember", "family", "families", "hero", "america", "american", "usa", "thank", "thanks", "free", "sale", "deal", "offer", "save", "shop", "today", "help", "support", "community", "member", "honor", "proud", "owned", "first", "responder", "active", "duty", "spouse"].map((w) => w.replace(/s$/, "")));
-/** Medical, medicine, medic and paramedic are one word here, so "tactical medical gear" meets "combat medicine". */
-const stem = (w: string) => (/^(para)?medic/.test(w) ? "medic" : w.length > 4 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w);
+/** Medical, medicine, medic and paramedic are one word here, so "tactical medical gear" meets "combat medicine". Medication isn't. */
+const stem = (w: string) => (/^(para)?medic(s|al|ine)?$/.test(w) ? "medic" : w.length > 4 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w);
 const tokens = (s: string) => new Set(normWords(s).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map(stem).filter((w) => !GENERIC.has(w)));
 /** Words that only count beside a stronger one: "career certification training" isn't leadership training (PM, 3 Dec). */
 const WEAK = new Set(["training", "group", "program", "development", "network"].map(stem));
