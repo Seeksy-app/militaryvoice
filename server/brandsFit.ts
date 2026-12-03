@@ -25,7 +25,7 @@ const now = () => new Date().toISOString();
 const DAY = 24 * 3600_000;
 export const NEEDED = 3;
 const MAX_EPISODES = 8;
-const MAX_TERMS_PER_SHOW = 6;
+const MAX_TERMS_PER_SHOW = 8;
 export const FLOOR = 150;
 const SETTINGS = "brandfit:settings";
 const LAST_RUN = "brandfit:last-run";
@@ -34,6 +34,8 @@ const pitchedKey = (email: string) => `brandfit:pitched:${email}`;
 const buildingKey = (email: string) => `brandfit:building:${email}`;
 const feedKey = (email: string) => `brandfit:feed:${email}`;
 const termKey = (term: string) => `brandfit:meta:US:${term}`;
+const labelKey = (id: string) => `brandfit:label:${id}`;
+const LABELING = "brandfit:labeling";
 /** The week's search count, keyed by its Monday (UTC). */
 export function weekKey(d = new Date()): string {
   const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -77,7 +79,9 @@ async function doneTranscripts(email: string) {
     .where(and(sql`lower(${showTranscripts.email}) = ${email}`, eq(showTranscripts.status, "done")))
     .orderBy(desc(showTranscripts.publishedAt), desc(showTranscripts.id));
 }
-const sigOf = (rows: { id: number }[]) => rows.slice(0, MAX_EPISODES).map((r) => r.id).sort((a, b) => a - b).join(",");
+/** v2 (3 Dec): advertiser-shaped search phrases; topics read before it are read again once. */
+const SIG_V = "v2:";
+const sigOf = (rows: { id: number }[]) => SIG_V + rows.slice(0, MAX_EPISODES).map((r) => r.id).sort((a, b) => a - b).join(",");
 
 const textOf = (linesJson: string) => {
   try { return (JSON.parse(linesJson || "[]") as Line[]).map((l) => String(l?.[3] ?? "").trim()).filter(Boolean).join(" "); } catch { return ""; }
@@ -110,8 +114,8 @@ export async function buildTopics(email: string): Promise<Topics | null> {
     system: `You read a podcast's episode transcripts so we can find sponsors that fit the show. Return JSON only:
 {"audience":"…","topics":[{"name":"…","search":"…","keywords":["…"],"episodes":["E1"],"quotes":[{"ep":"E1","text":"…"}]}]}
 - audience: who listens, as a short noun phrase with no period, under 15 words (e.g. "veterans and military families starting a business").
-- topics: 4 to 8 subjects the show really talks about, the most covered first. name: 1 to 4 plain words. episodes: every episode id that talks about it.
-- search: 1 to 3 words a company would put in an ad to these listeners about this topic (a need or a product, like "sleep apnea" or "VA home loan"). Never a person's name or the show's name.
+- topics: 6 to 8 subjects the show really talks about, the most covered first. name: 1 to 4 plain words. episodes: every episode id that talks about it.
+- search: 2 to 4 words for what a company would SELL these listeners on this topic: a product, a service or a kind of business, the way it reads in an ad. Good: "veteran PTSD treatment", "veteran careers", "veteran owned", "VA home loan", "military history tours", "CPAP machines". Wrong: the subject itself or anything that finds books, stories or films ("combat stories", "military history", "military training"). Never a person's name or the show's name.
 - keywords: 4 to 10 single words a company's ad would use if its product really fits this topic (for sleep: "sleep", "insomnia", "mattress", "cpap", "nightmares"). Specific words only: never "veteran", "military", "discount", "service" or "family".
 - quotes: 0 to 2 per topic, copied word for word from the transcript of that episode, 8 to 30 words, something a sponsor would like to hear. No changes, no "…".`,
     messages: [{ role: "user", content: doc }],
@@ -142,7 +146,7 @@ export async function buildTopics(email: string): Promise<Topics | null> {
     const keywords = Array.from(new Set((Array.isArray(t?.keywords) ? t.keywords : []).map((k) => normWords(String(k))).filter((k) => k.length > 2 && !k.includes(" ") && !GENERIC.has(stem(k))))).slice(0, 12);
     topics.push({ name, search, keywords, episodes: eps, quotes });
   }
-  const result: Topics = { sig: sigOf(done), at: now(), audience: String(j.audience ?? "").trim().replace(/\.$/, "").slice(0, 140), topics: topics.slice(0, 8), episodes };
+  const result: Topics = { sig: sigOf(done), at: now(), audience: String(j.audience ?? "").trim().replace(/\.$/, "").slice(0, 140), topics: topics.slice(0, MAX_TERMS_PER_SHOW), episodes };
   await setJson(topicsKey(email), result);
   return result;
 }
@@ -219,6 +223,107 @@ export function groupAds(ads: Record<string, any>[]): BrandAd[] {
     by.set(id, b);
   }
   return Array.from(by.values());
+}
+
+// ---- What each advertiser sells (Claude, once per advertiser, shared by every show) ----------------
+
+/**
+ * PM, 3 Dec (first live run): people, groups and story ads came through on story words ("combat", "training"
+ * from a novel excerpt). So each advertiser is labelled once: what kind of page it is, what it sells and to
+ * whom. Only businesses (and nonprofits) with a real product or service are shown, and the fit is scored on
+ * what they sell, not on the words of one ad.
+ */
+export type Label = { kind: string; sells: string; for: string; real: boolean; national: boolean; at: string };
+const SHOWN_KINDS = new Set(["business", "nonprofit"]);
+export const showable = (l: Label | undefined) => !!l && l.real && SHOWN_KINDS.has(l.kind);
+
+async function storedLabels(ids: string[]): Promise<Map<string, Label>> {
+  const out = new Map<string, Label>();
+  for (let i = 0; i < ids.length; i += 500) {
+    const rows = await db.select().from(discoveryCache).where(inArray(discoveryCache.key, ids.slice(i, i + 500).map(labelKey)));
+    for (const r of rows) { try { out.set(r.key.slice("brandfit:label:".length), JSON.parse(r.payload) as Label); } catch { /* skip */ } }
+  }
+  return out;
+}
+
+/** Labels for these advertisers: stored ones as they are, the rest from Claude (40 to a call) and stored. */
+export async function labelBrands(brands: BrandAd[]): Promise<Map<string, Label>> {
+  const have = await storedLabels(brands.map((b) => b.id));
+  const todo = brands.filter((b) => !have.has(b.id));
+  for (let i = 0; i < todo.length; i += 40) {
+    const batch = todo.slice(i, i + 40);
+    const doc = batch.map((b, k) => `<advertiser id="A${k + 1}" page="${b.name.replace(/"/g, "'")}"${b.website ? ` site="${b.website}"` : ""}>\n${b.text.slice(0, 350)}\n</advertiser>`).join("\n");
+    const out = await new Anthropic().messages.create({
+      model: "claude-sonnet-5",
+      max_tokens: 6000,
+      system: `Each item is a Facebook page that runs ads, with one of its ads. Say what the page is and what it sells. Return JSON only:
+{"labels":[{"id":"A1","kind":"business","sells":"…","for":"…","real":true,"national":true}]}
+- kind: "business" (a company or shop selling something), "nonprofit" (a charity or program offering a service), "person" (a page in a person's own name: coach, author, influencer, politician, even if they sell something), "group" (a community group, club, fan or meme page), "government", or "media" (books, novels, stories, films, news).
+- sells: what it sells or offers, in under 12 plain words ("CPAP machines and supplies", "personal injury lawyer", "fiction novels"). From the ad, not a guess.
+- for: who it's for, in under 8 words ("people with sleep apnea", "older adults", "veterans").
+- real: true only when it's a product or service a listener could buy or use. False for books and stories, causes, pages, events with nothing to buy.
+- national: true when it sells across the US or online; false for one local shop, clinic, office or town.`,
+      messages: [{ role: "user", content: doc }],
+    });
+    const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
+    const m = raw.match(/\{[\s\S]*\}/);
+    let j: { labels?: unknown[] } = {};
+    try { j = m ? JSON.parse(m[0]) : {}; } catch { j = {}; }
+    for (const l of (Array.isArray(j.labels) ? j.labels : []) as Record<string, unknown>[]) {
+      const b = batch[Number(String(l?.id ?? "").replace(/^A/, "")) - 1];
+      if (!b) continue;
+      const kind = String(l.kind ?? "").toLowerCase();
+      const label: Label = {
+        kind: ["business", "nonprofit", "person", "group", "government", "media"].includes(kind) ? kind : "other",
+        sells: String(l.sells ?? "").trim().slice(0, 120), for: String(l.for ?? "").trim().slice(0, 80),
+        real: l.real === true, national: l.national === true, at: now(),
+      };
+      have.set(b.id, label);
+      const payload = JSON.stringify(label);
+      await db.insert(discoveryCache).values({ key: labelKey(b.id), payload, createdAt: now() })
+        .onConflictDoUpdate({ target: discoveryCache.key, set: { payload, createdAt: now() } });
+    }
+    // One Claude left out isn't shown, and isn't asked about again on every visit.
+    for (const b of batch) if (!have.has(b.id)) {
+      const label: Label = { kind: "other", sells: "", for: "", real: false, national: false, at: now() };
+      have.set(b.id, label);
+      await db.insert(discoveryCache).values({ key: labelKey(b.id), payload: JSON.stringify(label), createdAt: now() }).onConflictDoNothing();
+    }
+  }
+  return have;
+}
+
+/** Every advertiser any show's searches found in the last 14 days, one row each (ads from all its searches together). */
+async function pool(): Promise<{ brands: BrandAd[]; lastUpdated: string | null }> {
+  const rows = await db.select().from(discoveryCache).where(sql`${discoveryCache.key} LIKE 'brandfit:meta:US:%' AND ${discoveryCache.createdAt} > ${new Date(Date.now() - 14 * DAY).toISOString()}`);
+  const by = new Map<string, BrandAd>();
+  let lastUpdated: string | null = null;
+  for (const r of rows) {
+    let c: TermCache;
+    try { c = JSON.parse(r.payload) as TermCache; } catch { continue; }
+    if (!lastUpdated || c.at > lastUpdated) lastUpdated = c.at;
+    for (const b of c.brands ?? []) {
+      const had = by.get(b.id);
+      if (!had) { by.set(b.id, { ...b }); continue; }
+      had.blob = `${had.blob} ${b.blob}`.slice(0, 3000);
+      had.adsRunning = Math.max(had.adsRunning, b.adsRunning);
+      had.active = had.active || b.active;
+      if (!had.text && b.text) { had.text = b.text; had.imageUrl = b.imageUrl; had.adLibraryUrl = b.adLibraryUrl || had.adLibraryUrl; }
+      if (!had.website) had.website = b.website;
+      if (!had.logoUrl) had.logoUrl = b.logoUrl;
+      if (!had.facebookUrl) had.facebookUrl = b.facebookUrl;
+    }
+  }
+  return { brands: Array.from(by.values()), lastUpdated };
+}
+
+/** Label the pool's new advertisers in the background, once at a time. */
+async function startLabel(): Promise<void> {
+  const at = Date.parse((await storage.getSetting(LABELING)) || "") || 0;
+  if (Date.now() - at < 5 * 60_000) return;
+  await storage.setSetting(LABELING, now());
+  const work = pool().then((p) => labelBrands(p.brands)).catch((e) => console.warn("Brands fit labels failed:", (e as Error).message)).finally(() => storage.setSetting(LABELING, "").catch(() => undefined));
+  try { waitUntil(work); } catch { /* not on Vercel: it runs on */ }
 }
 
 /** Searches left on the SerpApi account (free call). null: couldn't tell, so nothing is searched. */
@@ -334,6 +439,8 @@ export async function run(opts: { only?: string; search: boolean; maxTopics?: nu
     }
   }
   if (out.left == null && opts.search) out.left = await accountLeft();
+  // What each new advertiser sells (Claude only; labels are kept, so each advertiser is read once).
+  try { const p2 = await pool(); await labelBrands(p2.brands); } catch (err) { console.warn("Brands fit labels failed:", (err as Error).message); }
   await setJson(LAST_RUN, out);
   return out;
 }
@@ -364,56 +471,50 @@ const tokens = (s: string) => new Set(normWords(s).split(" ").filter((w) => w.le
 /** A brand shows only when its ad's own words match the show's topics this much. */
 export const MIN_FIT = 2;
 
-type Scored = { b: BrandAd; score: number; fit: number; topics: Topic[] };
+type Scored = { b: BrandAd; label: Label; score: number; fit: number; topics: Topic[] };
 /**
- * Each advertiser's ad words against every topic of the show: a word of the topic's name counts 2, one of its
- * keywords 1, each counted once. The search phrase that found the ad counts for nothing (every ad it found has
- * it), nor do words every ad to this audience uses. Below MIN_FIT the brand is left out: fewer than ten
- * brands beat weak ones.
+ * What each advertiser sells (its label, plus its page name) against every topic of the show: a word of the
+ * topic's name counts 2, one of its keywords 1, each once. The words of a single ad don't count (a novel's
+ * excerpt says "combat"), nor do words every ad to this audience uses. People, groups, books and anything that
+ * isn't a real product or service are left out, and so is any fit under MIN_FIT: fewer than ten brands beat
+ * weak ones. On a tie, a real budget (more ads) and a national brand rank above a one-office local ad.
  */
-export function score(topics: Topic[], cache: Map<string, TermCache>): Scored[] {
+export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, Label>): Scored[] {
   const maxEp = Math.max(1, ...topics.map((t) => t.episodes.length));
-  const brands = new Map<string, BrandAd>();
-  // One advertiser found by two phrases: its ads from both are read together.
-  for (const t of topics.slice(0, MAX_TERMS_PER_SHOW)) for (const b of cache.get(t.search)?.brands ?? []) {
-    const had = brands.get(b.id);
-    if (!had) { brands.set(b.id, { ...b }); continue; }
-    had.blob = `${had.blob} ${b.blob}`.slice(0, 3000);
-    had.adsRunning = Math.max(had.adsRunning, b.adsRunning);
-    had.active = had.active || b.active;
-    if (!had.text && b.text) { had.text = b.text; had.imageUrl = b.imageUrl; had.adLibraryUrl = b.adLibraryUrl || had.adLibraryUrl; }
-    if (!had.website) had.website = b.website;
-    if (!had.logoUrl) had.logoUrl = b.logoUrl;
-  }
   const out: Scored[] = [];
-  for (const b of Array.from(brands.values())) {
-    const ad = tokens(`${b.name} ${b.blob}`);
-    let score = 0, fit = 0;
+  for (const b of brands) {
+    const label = labels.get(b.id);
+    if (!label || !showable(label)) continue;
+    const offer = tokens(`${b.name} ${label.sells} ${label.for}`);
+    let topical = 0, fit = 0;
     const hit: { t: Topic; pts: number }[] = [];
     for (const t of topics) {
       const nameW = tokens(t.name);
-      const keyW = new Set(Array.from(tokens((t.keywords ?? []).join(" "))).filter((w) => !nameW.has(w)));
+      const keyW = new Set(Array.from(tokens(`${(t.keywords ?? []).join(" ")} ${t.search}`)).filter((w) => !nameW.has(w)));
       let pts = 0;
-      for (const w of Array.from(nameW)) if (ad.has(w)) pts += 2;
-      for (const w of Array.from(keyW)) if (ad.has(w)) pts += 1;
+      for (const w of Array.from(nameW)) if (offer.has(w)) pts += 2;
+      for (const w of Array.from(keyW)) if (offer.has(w)) pts += 1;
       if (!pts) continue;
       hit.push({ t, pts });
       fit += pts;
-      score += pts * 10 * (1 + t.episodes.length / maxEp);
+      topical += pts * (1 + t.episodes.length / maxEp);
     }
     if (fit < MIN_FIT) continue;
-    score += Math.min(10, b.adsRunning) * 0.6 + (b.active ? 2 : 0) + (MILITARY.test(b.blob) ? 3 : 0);
-    out.push({ b, score, fit, topics: hit.sort((x, y) => y.pts - x.pts || y.t.episodes.length - x.t.episodes.length).map((h) => h.t) });
+    // Topic fit in steps of 5, so "a tie" is a near-equal fit; then budget and reach decide.
+    const score = Math.round(topical * 2) / 2 * 10 + (label.national ? 6 : 0) + Math.min(10, b.adsRunning) * 0.8 + (MILITARY.test(`${label.for} ${label.sells}`) ? 3 : 0) + (b.active ? 1 : 0);
+    out.push({ b, label, score, fit, topics: hit.sort((x, y) => y.pts - x.pts || y.t.episodes.length - x.t.episodes.length).map((h) => h.t) });
   }
-  return out.sort((a, b) => b.score - a.score || b.b.adsRunning - a.b.adsRunning || a.b.name.localeCompare(b.b.name));
+  return out.sort((a, b) => b.score - a.score || Number(b.label.national) - Number(a.label.national) || b.b.adsRunning - a.b.adsRunning || a.b.name.localeCompare(b.b.name));
 }
 
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
+/** A topic inside a sentence: lower case, but acronyms keep their capitals ("civilian transition", "PTSD", "GI bill"). */
+export const topicWords = (s: string) => s.trim().split(/\s+/).map((w) => (/^[A-Z0-9&]{2,}s?$/.test(w) ? w : w.toLowerCase())).join(" ");
 const andList = (xs: string[]) => (xs.length <= 1 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 export function fitReason(topics: Topic[]): string {
   const top = topics.slice(0, 2);
   const eps = new Set(top.flatMap((t) => t.episodes)).size;
-  return `You talk about ${andList(top.map((t) => lowerFirst(t.name)))} in ${eps} episode${eps === 1 ? "" : "s"}`;
+  return `You talk about ${andList(top.map((t) => topicWords(t.name)))} in ${eps} episode${eps === 1 ? "" : "s"}`;
 }
 
 export type Facts = { downloads30: number | null; episodes: number | null; cadence: string | null };
@@ -462,7 +563,7 @@ export function pitchFor(p: { brand: string; show: string; host: string; audienc
   const first = p.host.trim().split(/\s+/)[0] ?? "";
   const lines: string[] = [`Hi ${p.brand} team,`, ""];
   lines.push(`${first ? `My name is ${first}, and I host ${p.show}.` : `I host ${p.show}.`}${p.audience ? ` It's a podcast for ${lowerFirst(p.audience)}.` : ""}`, "");
-  lines.push(`I saw your ads on Facebook and Instagram. I think my listeners are the people you want to reach.${p.topics.length ? ` On the show, we talk about ${andList(p.topics.map(lowerFirst))}.` : ""}`);
+  lines.push(`I saw your ads on Facebook and Instagram. I think my listeners are the people you want to reach.${p.topics.length ? ` On the show, we talk about ${andList(p.topics.map(topicWords))}.` : ""}`);
   if (p.quote) lines.push("", `${p.quote.number ? `In episode ${p.quote.number}, "${p.quote.title}"` : `In "${p.quote.title}"`}, we said: "${p.quote.text}"`);
   const nums: string[] = [];
   if (p.facts.downloads30) nums.push(`${p.facts.downloads30.toLocaleString("en-US")} downloads in the last 30 days`);
@@ -477,7 +578,7 @@ export function pitchFor(p: { brand: string; show: string; host: string; audienc
 
 // ---- The payload ----------------------------------------------------------------------------------
 
-export async function payload(email: string, opts: { ignoreSwitch?: boolean } = {}) {
+export async function payload(email: string, opts: { ignoreSwitch?: boolean; admin?: boolean } = {}) {
   await schemaIsReady();
   const s = await settings();
   if (!opts.ignoreSwitch && !isOn(s, email)) return { on: false };
@@ -489,29 +590,38 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean } = 
   const base = { on: true, show: { title, artwork: show?.artwork || "" }, transcribed: st.done.length, needed: NEEDED, audience: st.topics?.audience ?? "", lastUpdated: null as string | null };
   const left = NEEDED - st.done.length;
   if (st.done.length < NEEDED) return { ...base, state: "transcripts", message: `We find brands from what you talk about on your show. ${left === NEEDED ? "Once 3 episodes are transcribed" : `${left} more episode${left === 1 ? "" : "s"} to transcribe`}, and we'll start.`, topics: [], brands: [] };
-  if (st.stale) await startBuild(email);
+  // Admin waits for the read (a check before customers see it); a page view reads in the background.
+  if (st.stale && opts.admin) st.topics = await buildTopics(email);
+  else if (st.stale) await startBuild(email);
   const t = st.topics;
   if (!t) return { ...base, state: "reading", message: "We're reading your episodes to find your topics. This takes about a minute.", topics: [], brands: [] };
   const ep = (key: string) => ({ key, number: t.episodes[key]?.number ?? null, title: t.episodes[key]?.title ?? "" });
   const topics = t.topics.map((x) => ({ name: x.name, count: x.episodes.length, episodes: x.episodes.map(ep), quotes: x.quotes.map((q) => ({ text: q.text, number: ep(q.key).number, title: ep(q.key).title })) }));
-  const cache = await cachedTerms(t.topics.slice(0, MAX_TERMS_PER_SHOW).map((x) => x.search));
-  if (!cache.size) return { ...base, state: "searching", message: "We're looking for brands that fit your topics. Check back in a day or two.", topics, brands: [] };
-  const lastUpdated = Array.from(cache.values()).map((c) => c.at).sort().pop() ?? null;
-  const top = score(t.topics, cache).slice(0, 10);
-  if (!top.length) return { ...base, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
+  const terms = t.topics.slice(0, MAX_TERMS_PER_SHOW).map((x) => x.search);
+  const cache = await cachedTerms(terms);
+  const newTerms = terms.filter((x) => !cache.has(x));
+  const adminExtra = opts.admin ? { newTerms } : {};
+  const p = await pool();
+  if (!p.brands.length) return { ...base, ...adminExtra, state: "searching", message: "We're looking for brands that fit your topics. Check back in a day or two.", topics, brands: [] };
+  const labels = opts.admin ? await labelBrands(p.brands) : await storedLabels(p.brands.map((b) => b.id));
+  if (!opts.admin && labels.size < p.brands.length) await startLabel();
+  const lastUpdated = p.lastUpdated;
+  const top = score(t.topics, p.brands, labels).slice(0, 10);
+  if (!top.length) return { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const pitched = await getJson<Record<string, string>>(pitchedKey(email), {});
   const facts = await factsOf(email, profile?.rssUrl ?? "");
-  const brands = top.map(({ b, topics: ts }) => {
+  const brands = top.map(({ b, label, topics: ts }) => {
     const q = ts.flatMap((x) => x.quotes)[0];
     const quote = q ? { text: q.text, number: ep(q.key).number, title: ep(q.key).title } : null;
     return {
       id: b.id, name: b.name, fit: fitReason(ts), topics: ts.map((x) => x.name), adsRunning: b.adsRunning, active: b.active,
       ad: { text: b.text, imageUrl: b.imageUrl, adLibraryUrl: b.adLibraryUrl || b.pageUrl }, pageUrl: b.pageUrl, facebookUrl: b.facebookUrl, logoUrl: b.logoUrl, website: b.website,
       quote, pitchedAt: pitched[b.id] ?? null,
+      ...(opts.admin ? { offer: { kind: label.kind, sells: label.sells, for: label.for, national: label.national } } : {}),
       pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: ts.slice(0, 2).map((x) => x.name), quote, facts }),
     };
   });
-  return { ...base, lastUpdated, state: "ready", message: "", topics, brands };
+  return { ...base, ...adminExtra, lastUpdated, state: "ready", message: "", topics, brands };
 }
 
 // ---- Routes ---------------------------------------------------------------------------------------
@@ -543,7 +653,7 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
     res.setHeader("Cache-Control", "no-store");
     const email = String(req.query.email ?? "").trim().toLowerCase();
     if (!email) return res.status(400).json({ message: "Which account (email)?" });
-    try { res.json({ ...(await payload(email, { ignoreSwitch: true })), settings: await settings() }); } catch (e) { fail(res, e); }
+    try { res.json({ ...(await payload(email, { ignoreSwitch: true, admin: true })), settings: await settings() }); } catch (e) { fail(res, e); }
   });
 
   app.get("/api/admin/brands-fit/plan", requireAdmin, platformOnly, async (req, res) => {
