@@ -332,27 +332,19 @@ const DEFS: Def[] = [
     },
   },
   {
-    key: "searchapi", name: "SearchApi", group: "Social and podcasts", powers: "Brand prospects from the ad libraries",
-    // The account call: says whether the key is taken, and how many searches are left this month.
+    key: "serpapi", name: "SerpApi", group: "Social and podcasts", powers: "Brand prospects (Meta's ad library) and Travel's flight fares",
+    // The account call is free (it uses no search): plan and searches left this month.
     run: async () => {
-      const names = ["SEARCHAPI_API_KEY", "SEARCH_API_KEY", "SEARCHAPI_KEY"];
+      const names = ["SERPAPI_API_KEY", "SERP_API_KEY", "SEARCHAPI_API_KEY", "SEARCH_API_KEY", "SEARCHAPI_KEY"];
       const used = names.find((n) => (process.env[n] ?? "").trim());
       const k = (env(...names) ?? "").trim().replace(/^["']|["']$/g, "");
-      if (!k) return { state: "off", detail: "Not set here (SEARCHAPI_API_KEY)" };
-      // Which variable it read and how long the key is (never the key): enough to spot a wrong name or a cut-off paste.
-      const which = `${used}, ${k.length} characters ending …${k.slice(-4)}${names.filter((n) => n !== used && (process.env[n] ?? "").trim()).length ? `; also set: ${names.filter((n) => n !== used && (process.env[n] ?? "").trim()).join(", ")}` : ""}`;
-      let res = await fetch("https://www.searchapi.io/api/v1/me", { headers: { Authorization: `Bearer ${k}` }, signal: AbortSignal.timeout(8000) });
-      let how = "header";
-      if (res.status === 401) { res = await fetch(`https://www.searchapi.io/api/v1/me?api_key=${encodeURIComponent(k)}`, { signal: AbortSignal.timeout(8000) }); how = "api_key"; }
-      const body = (await res.json().catch(() => ({}))) as { account?: { remaining_credits?: number; monthly_allowance?: number }; error?: string };
-      if (!res.ok) {
-        // Is it a SerpApi key instead (a different company, similar name, 64-character keys)?
-        const serp = await fetch(`https://serpapi.com/account.json?api_key=${encodeURIComponent(k)}`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
-        const sj = serp?.ok ? ((await serp.json().catch(() => ({}))) as { plan_name?: string; total_searches_left?: number; searches_per_month?: number }) : null;
-        if (sj) return { state: "off", detail: `Not in use: this is a SerpApi key, not SearchApi: SerpApi ${sj.plan_name ?? ""} plan, ${sj.total_searches_left ?? "?"} searches left. Say which service to use.` };
-        return { state: "down", detail: `${res.status}${res.status === 401 ? " (the key was refused)" : ""}: ${String(body.error ?? "").slice(0, 100)} [${which}; tried header and api_key; not a SerpApi key either]` };
-      }
-      return { state: "ok", detail: `${body.account?.remaining_credits ?? "?"} of ${body.account?.monthly_allowance ?? "?"} searches left this month${how === "api_key" ? " (key sent as api_key)" : ""}` };
+      if (!k) return { state: "off", detail: "Not set here (SERPAPI_API_KEY)" };
+      const res = await fetch(`https://serpapi.com/account.json?api_key=${encodeURIComponent(k)}`, { signal: AbortSignal.timeout(8000) });
+      const j = (await res.json().catch(() => ({}))) as { plan_name?: string; total_searches_left?: number; searches_per_month?: number; error?: string };
+      // Which variable it read and the key's length (never the key): enough to spot a wrong name or a cut-off paste.
+      if (!res.ok || j.error) return { state: "down", detail: `${res.status}${res.status === 401 ? " (the key was refused)" : ""}: ${String(j.error ?? "").slice(0, 100)} [${used}, ${k.length} characters]` };
+      const left = Number(j.total_searches_left);
+      return { state: Number.isFinite(left) && left <= 0 ? "down" : "ok", detail: `${String(j.plan_name || "SerpApi").replace(/\s*plan$/i, "")} plan: ${j.total_searches_left ?? "?"} searches left this month${j.searches_per_month ? ` of ${j.searches_per_month}` : ""}${used !== "SERPAPI_API_KEY" ? ` (key read from ${used})` : ""}` };
     },
   },
   { key: "parallel", name: "Parallel", group: "Social and podcasts", powers: "Sponsor finder research", run: keyOnly(["PARALLEL_API_KEY", "PARALLEL_AI_API_KEY", "PARALLELAI_API_KEY", "PARALLEL_KEY", "PARALLEL_WEB_API_KEY"], "no free status call") },

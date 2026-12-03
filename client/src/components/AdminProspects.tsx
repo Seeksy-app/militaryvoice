@@ -7,13 +7,13 @@ import { useToast } from "@/hooks/use-toast";
 import { Check, ExternalLink, Loader2, Plus, Search, Trash2 } from "lucide-react";
 
 // Brand prospects: who already advertises to the military community. Search
-// Meta's or LinkedIn's public ad library for a phrase, see the advertisers with
+// Meta's public ad library (through SerpApi; LinkedIn's isn't on it) for a phrase, see the advertisers with
 // how many ads they're running and one of them, and save the good ones to the
 // sales list. Each one gets a stage and a note.
 
 type Found = { name: string; source: "meta" | "linkedin"; ads: number; sample: string; link: string; website: string; active: boolean; saved: boolean };
 type Prospect = { id: number; name: string; source: string; query: string; website: string; link: string; adCount: number; sample: string; status: string; notes: string; createdAt: string };
-type Data = { ready: boolean; phrases: string[]; saved: Prospect[] };
+type Data = { ready: boolean; linkedin?: boolean; linkedinNote?: string; phrases: string[]; saved: Prospect[] };
 
 const STAGES: [string, string][] = [["new", "New"], ["contacted", "Contacted"], ["signed_up", "Signed up"], ["passed", "Passed"]];
 
@@ -28,8 +28,9 @@ export function AdminProspects() {
   const [lastQ, setLastQ] = useState("");
   const refresh = () => void qc.invalidateQueries({ queryKey: ["/api/admin/prospects"] });
 
+  const linkedinOff = source === "linkedin" && q.data?.linkedin === false;
   const search = async (text: string) => {
-    if (!text.trim()) return;
+    if (!text.trim() || linkedinOff) return;
     setBusy(true); setPhrase(text); setLastQ(text);
     try {
       setFound((await (await adminSend("POST", "/api/admin/prospects/search", { source, q: text })).json()) as Found[]);
@@ -56,7 +57,7 @@ export function AdminProspects() {
         <h3 className="text-lg font-semibold">Who advertises to the military community today</h3>
         <p className="mt-1 text-sm text-muted-foreground">Search the public ad libraries for a phrase. Every advertiser running those ads already has a budget for this audience.</p>
         {q.data && !q.data.ready && (
-          <p className="mt-3 rounded-lg bg-[#F0A71F]/15 px-3 py-2 text-sm text-[#8a5a00] dark:text-[#F0A71F]">Waiting for the SearchApi key: add SEARCHAPI_API_KEY in Vercel and this starts working. Saved prospects and adding by hand work now.</p>
+          <p className="mt-3 rounded-lg bg-[#F0A71F]/15 px-3 py-2 text-sm text-[#8a5a00] dark:text-[#F0A71F]">Waiting for the SerpApi key: add SERPAPI_API_KEY in Vercel and this starts working. Saved prospects and adding by hand work now.</p>
         )}
         <form className="mt-4 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); void search(phrase); }}>
           <div className="flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Which ad library">
@@ -67,8 +68,9 @@ export function AdminProspects() {
             ))}
           </div>
           <Input value={phrase} onChange={(e) => setPhrase(e.target.value)} placeholder="veteran discount" className="h-10 min-w-[200px] flex-1" data-testid="prospects-q" />
-          <Button type="submit" disabled={busy || !phrase.trim()} className="h-10 gap-1.5">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Search</Button>
+          <Button type="submit" disabled={busy || !phrase.trim() || linkedinOff} className="h-10 gap-1.5">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />} Search</Button>
         </form>
+        {linkedinOff && <p className="mt-2 text-sm text-muted-foreground">{q.data?.linkedinNote}</p>}
         <div className="mt-2 flex flex-wrap gap-1.5">
           {(q.data?.phrases ?? []).map((p) => (
             <button key={p} type="button" onClick={() => void search(p)} className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-[#053877]/40 hover:text-foreground">{p}</button>

@@ -1,6 +1,6 @@
 // Getting there (7 Oct 2026): for an in-person event, what flying in costs.
-// A visitor gives their home airport; we ask Google Flights (through SerpApi or
-// SearchApi, whichever key we hold) for round trips arriving the day before and
+// A visitor gives their home airport; we ask Google Flights (through SerpApi,
+// since 3 Dec 2026) for round trips arriving the day before and
 // leaving the day after, and show the going rate, whether today's prices are
 // low or high, and the cheapest few. Google only has public fares: military
 // fares and bag allowances are the airlines' own, linked beside it on the page.
@@ -12,8 +12,8 @@ import { discoveryCache } from "../shared/schema.js";
 const now = () => new Date().toISOString();
 const HOURS = 3600_000;
 const clean = (v?: string) => (v ?? "").trim().replace(/^["']|["']$/g, "");
-const serpKey = () => clean(process.env.SERPAPI_API_KEY || process.env.SERP_API_KEY);
-const searchKey = () => clean(process.env.SEARCHAPI_API_KEY || process.env.SEARCH_API_KEY || process.env.SEARCHAPI_KEY);
+// SERPAPI_API_KEY first; the SearchApi names still hold today's key, which is a SerpApi key.
+const serpKey = () => clean(process.env.SERPAPI_API_KEY || process.env.SERP_API_KEY || process.env.SEARCHAPI_API_KEY || process.env.SEARCH_API_KEY || process.env.SEARCHAPI_KEY);
 
 export type FareOption = { airline: string; price: number; stops: number; minutes: number; departs: string };
 export type Fares = {
@@ -57,19 +57,15 @@ function readFlights(body: Record<string, any>): Pick<Fares, "lowest" | "typical
 }
 
 async function askGoogleFlights(from: string, to: string, outbound: string, inbound: string): Promise<{ body: Record<string, any>; provider: string }> {
-  // SerpApi first (the key we hold today), then SearchApi; a key in the wrong slot still works.
-  const keys = Array.from(new Set([serpKey(), searchKey()].filter(Boolean)));
-  if (!keys.length) throw Object.assign(new Error("Fares aren't set up yet."), { status: 503 });
-  let last = "";
-  for (const k of keys) {
-    const serp = await fetch(`https://serpapi.com/search.json?${new URLSearchParams({ engine: "google_flights", departure_id: from, arrival_id: to, outbound_date: outbound, return_date: inbound, currency: "USD", hl: "en", gl: "us", api_key: k })}`, { signal: AbortSignal.timeout(40_000) }).catch(() => null);
-    if (serp?.ok) return { body: (await serp.json()) as Record<string, any>, provider: "serpapi" };
-    if (serp) last = `${serp.status}`;
-    const sa = await fetch(`https://www.searchapi.io/api/v1/search?${new URLSearchParams({ engine: "google_flights", departure_id: from, arrival_id: to, outbound_date: outbound, return_date: inbound, flight_type: "round_trip", currency: "USD" })}`, { headers: { Authorization: `Bearer ${k}` }, signal: AbortSignal.timeout(40_000) }).catch(() => null);
-    if (sa?.ok) return { body: (await sa.json()) as Record<string, any>, provider: "searchapi" };
-    if (sa) last = `${sa.status}`;
-  }
-  throw Object.assign(new Error(`Couldn't get fares right now${last ? ` (${last})` : ""}.`), { status: 502 });
+  const k = serpKey();
+  if (!k) throw Object.assign(new Error("Fares aren't set up yet."), { status: 503 });
+  // type 1 = round trip (SerpApi's default, said outright).
+  const serp = await fetch(`https://serpapi.com/search.json?${new URLSearchParams({ engine: "google_flights", type: "1", departure_id: from, arrival_id: to, outbound_date: outbound, return_date: inbound, currency: "USD", hl: "en", gl: "us", api_key: k })}`, { signal: AbortSignal.timeout(40_000) }).catch(() => null);
+  const body = serp ? ((await serp.json().catch(() => ({}))) as Record<string, any>) : {};
+  if (serp?.ok && typeof body.error !== "string") return { body, provider: "serpapi" };
+  // A route Google has no fares for comes back as an error with a 200: no options, not a failure.
+  if (serp?.ok && /hasn't returned any results|no results/i.test(String(body.error))) return { body: {}, provider: "serpapi" };
+  throw Object.assign(new Error(`Couldn't get fares right now${serp ? ` (${serp.status})` : ""}.`), { status: 502 });
 }
 
 /** Fares from one airport to the event's, cached half a day (each look-up is a paid search). */

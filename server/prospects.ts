@@ -1,6 +1,6 @@
 // Brand prospects (7 Oct 2026): who already advertises to the military
-// community. We search the public ad libraries (Meta's and LinkedIn's) through
-// SearchApi for words like "veteran discount" or "VA loan", group the ads by
+// community. We search Meta's public ad library (Facebook and Instagram) through
+// SerpApi for words like "veteran discount" or "VA loan", group the ads by
 // advertiser, and save the ones worth a call to a sales list. Those brands have
 // a budget for this audience already; we show them a better way to spend it.
 import type { Express, RequestHandler } from "express";
@@ -10,7 +10,12 @@ import { brandProspects, discoveryCache } from "../shared/schema.js";
 
 const now = () => new Date().toISOString();
 // Trimmed, and any quotes a copy-paste brought along taken off.
-const key = () => (process.env.SEARCHAPI_API_KEY || process.env.SEARCH_API_KEY || process.env.SEARCHAPI_KEY || "").trim().replace(/^["']|["']$/g, "");
+// SerpApi since 3 Dec 2026 (Andrew: "Use SerpApi"). SERPAPI_API_KEY first; the SearchApi names still hold today's key,
+// which is a SerpApi key.
+export const serpApiKey = () => (process.env.SERPAPI_API_KEY || process.env.SERP_API_KEY || process.env.SEARCHAPI_API_KEY || process.env.SEARCH_API_KEY || process.env.SEARCHAPI_KEY || "").trim().replace(/^["']|["']$/g, "");
+const key = serpApiKey;
+/** SerpApi has Meta's ad library but no LinkedIn one: LinkedIn searches say so instead of pretending. */
+export const LINKEDIN_OFF = "LinkedIn's ad library isn't on SerpApi, so we can't search it here. Facebook and Instagram work.";
 const DAY = 24 * 3600_000;
 
 export type Advertiser = { name: string; source: "meta" | "linkedin"; ads: number; sample: string; link: string; website: string; active: boolean };
@@ -19,45 +24,37 @@ const domainOf = (u: string) => {
   try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; }
 };
 
-async function searchApi(params: Record<string, string>): Promise<Record<string, unknown>> {
+/** One SerpApi search (one of the month's searches unless SerpApi answers from its own hour-long cache). */
+async function serpApi(params: Record<string, string>): Promise<Record<string, unknown>> {
   const k = key();
-  if (!k) throw Object.assign(new Error("Add SEARCHAPI_API_KEY in Vercel to search the ad libraries."), { status: 503 });
-  const url = `https://www.searchapi.io/api/v1/search?${new URLSearchParams(params)}`;
-  let res = await fetch(url, { headers: { Authorization: `Bearer ${k}` }, signal: AbortSignal.timeout(45_000) });
-  // Their docs take the key either way; if the header is refused, try it as api_key.
-  if (res.status === 401) res = await fetch(`${url}&api_key=${encodeURIComponent(k)}`, { signal: AbortSignal.timeout(45_000) });
+  if (!k) throw Object.assign(new Error("Add SERPAPI_API_KEY in Vercel to search the ad library."), { status: 503 });
+  const res = await fetch(`https://serpapi.com/search.json?${new URLSearchParams({ ...params, api_key: k })}`, { signal: AbortSignal.timeout(45_000) });
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw Object.assign(new Error(String((body as { error?: string }).error ?? `SearchApi said ${res.status}`)), { status: 502 });
+  // SerpApi says "no results" as an error with a 200; that's an empty list, not a failure.
+  if (res.ok && typeof body.error === "string" && /hasn't returned any results|no results/i.test(body.error)) return { ads: [] };
+  if (!res.ok || typeof body.error === "string") throw Object.assign(new Error(String(body.error ?? `SerpApi said ${res.status}`).slice(0, 200)), { status: 502 });
   return body;
 }
 
 /** Ads for a phrase, grouped by who's paying for them. Cached a day: the libraries don't move faster. */
 export async function findAdvertisers(source: "meta" | "linkedin", q: string, country = "US"): Promise<Advertiser[]> {
-  const cacheKey = `searchapi:${source}:${country}:${q.toLowerCase()}`;
+  if (source === "linkedin") throw Object.assign(new Error(LINKEDIN_OFF), { status: 501 });
+  const cacheKey = `serpapi:${source}:${country}:${q.toLowerCase()}`;
   const [hit] = await db.select().from(discoveryCache).where(eq(discoveryCache.key, cacheKey));
   if (hit && Date.now() - Date.parse(hit.createdAt) < DAY) return JSON.parse(hit.payload) as Advertiser[];
 
   const by = new Map<string, Advertiser>();
   if (source === "meta") {
-    const r = await searchApi({ engine: "meta_ad_library", q, country, active_status: "active", ad_type: "all", sort_by: "impressions_high_to_low" });
+    // SerpApi's fields are flat on each ad: page_name, page_id, is_active, body, link, cards[] (body, link).
+    const r = await serpApi({ engine: "meta_ad_library", q, country, active_status: "active", ad_type: "all", sort_by: "impressions_high_to_low" });
     for (const ad of (r.ads as Record<string, any>[] | undefined) ?? []) {
-      const name = String(ad.page_name || ad.snapshot?.page_name || "").trim();
+      const name = String(ad.page_name ?? "").trim();
       if (!name) continue;
-      const a = by.get(name) ?? { name, source, ads: 0, sample: "", link: ad.page_id ? `https://www.facebook.com/ads/library/?view_all_page_id=${ad.page_id}` : "", website: "", active: false };
+      const a = by.get(name) ?? { name, source, ads: 0, sample: "", link: ad.page_id ? `https://www.facebook.com/ads/library/?view_all_page_id=${encodeURIComponent(String(ad.page_id))}` : "", website: "", active: false };
       a.ads++;
       a.active = a.active || !!ad.is_active;
-      if (!a.sample) a.sample = String(ad.snapshot?.body?.text ?? ad.snapshot?.cards?.[0]?.body ?? "").slice(0, 300);
-      if (!a.website) a.website = domainOf(String(ad.snapshot?.link_url ?? ad.snapshot?.cards?.[0]?.link_url ?? ""));
-      by.set(name, a);
-    }
-  } else {
-    const r = await searchApi({ engine: "linkedin_ad_library", q, country, time_period: "last_30_days" });
-    for (const ad of (r.ads as Record<string, any>[] | undefined) ?? []) {
-      const name = String(ad.advertiser?.name ?? "").trim();
-      if (!name) continue;
-      const a = by.get(name) ?? { name, source, ads: 0, sample: "", link: String(ad.link ?? ""), website: "", active: true };
-      a.ads++;
-      if (!a.sample) a.sample = String(ad.content?.headline ?? "").slice(0, 300);
+      if (!a.sample) a.sample = String(ad.body || ad.cards?.[0]?.body || "").slice(0, 300);
+      if (!a.website) a.website = domainOf(String(ad.link || ad.cards?.[0]?.link || ""));
       by.set(name, a);
     }
   }
@@ -77,7 +74,7 @@ export function registerProspects(app: Express, requireAdmin: RequestHandler) {
   app.get("/api/admin/prospects", requireAdmin, platformOnly, async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
     await schemaIsReady();
-    res.json({ ready: !!key(), phrases: PROSPECT_PHRASES, saved: await db.select().from(brandProspects).orderBy(desc(brandProspects.id)) });
+    res.json({ ready: !!key(), linkedin: false, linkedinNote: LINKEDIN_OFF, phrases: PROSPECT_PHRASES, saved: await db.select().from(brandProspects).orderBy(desc(brandProspects.id)) });
   });
 
   app.post("/api/admin/prospects/search", requireAdmin, platformOnly, async (req, res) => {
