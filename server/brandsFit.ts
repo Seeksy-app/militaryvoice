@@ -70,7 +70,7 @@ const isOn = (s: Settings, email: string) => s.launch === "all" || (s.launch ===
 type Line = [number, number, string, string];
 /** keywords: words an ad about this topic would use; the ad's own words are matched against them (not the search phrase). */
 export type Topic = { name: string; search: string; keywords?: string[]; episodes: string[]; quotes: { key: string; text: string }[] };
-export type Topics = { sig: string; at: string; audience: string; topics: Topic[]; episodes: Record<string, { number: number | null; title: string }> };
+export type Topics = { sig: string; at: string; audience: string; audienceTried?: boolean; topics: Topic[]; episodes: Record<string, { number: number | null; title: string }> };
 
 /** The account's done transcripts, newest first (ids and titles only). */
 async function doneTranscripts(email: string) {
@@ -149,9 +149,37 @@ export async function buildTopics(email: string): Promise<Topics | null> {
     topics.push({ name, search, keywords, episodes: eps, quotes });
   }
   if (!topics.length) throw new Error(`no topics in the answer (${out.stop_reason}, ${raw.length} characters)`);
-  const result: Topics = { sig: sigOf(done), at: now(), audience: String(j.audience ?? "").trim().replace(/\.$/, "").slice(0, 140), topics: topics.slice(0, MAX_TERMS_PER_SHOW), episodes };
+  let audience = cleanAudience(j.audience);
+  if (!audience) audience = await audienceOnly(use.map((r) => r.title), topics.map((x) => x.name), use.slice(0, 2).map((r) => (text.get(r.id) ?? "").slice(0, 3000))).catch(() => "");
+  const result: Topics = { sig: sigOf(done), at: now(), audience, audienceTried: true, topics: topics.slice(0, MAX_TERMS_PER_SHOW), episodes };
   await setJson(topicsKey(email), result);
   return result;
+}
+
+const cleanAudience = (v: unknown) => String(v ?? "").trim().replace(/\.$/, "").slice(0, 140);
+
+/** The audience alone, when the topics answer left it out (PM, 3 Dec: the pitch's "It's a podcast for…" line). */
+async function audienceOnly(titles: string[], topicNames: string[], samples: string[]): Promise<string> {
+  const out = await new Anthropic().messages.create({
+    model: "claude-sonnet-5",
+    max_tokens: 200,
+    system: `Who listens to this podcast? Answer with JSON only: {"audience":"…"}, a short noun phrase with no period, under 15 words (e.g. "veterans and military families starting a business"). Only from what's given.`,
+    messages: [{ role: "user", content: `Episodes: ${titles.join("; ")}\nTopics: ${topicNames.join("; ")}\n\n${samples.join("\n[…]\n")}` }],
+  });
+  const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
+  try { return cleanAudience((JSON.parse((raw.match(/\{[\s\S]*\}/) ?? ["{}"])[0]) as { audience?: unknown }).audience); } catch { return ""; }
+}
+
+/** Topics read before the audience retry existed, with no audience: fill just that (the topics stay as they are). */
+async function fillAudience(email: string, t: Topics): Promise<Topics> {
+  if (t.audience || t.audienceTried) return t;
+  const keys = Object.keys(t.episodes);
+  const rows = keys.length ? await db.select({ id: showTranscripts.id, key: showTranscripts.episodeKey, lines: showTranscripts.lines }).from(showTranscripts)
+    .where(and(sql`lower(${showTranscripts.email}) = ${email}`, inArray(showTranscripts.episodeKey, keys.slice(0, 2)))) : [];
+  const audience = await audienceOnly(keys.map((k) => t.episodes[k].title), t.topics.map((x) => x.name), rows.map((r) => textOf(r.lines).slice(0, 3000))).catch(() => "");
+  const next = { ...t, audience, audienceTried: true };
+  await setJson(topicsKey(email), next);
+  return next;
 }
 
 /** Topics as stored, and whether a new transcript has landed since. */
@@ -402,7 +430,7 @@ export async function plan(only?: string): Promise<Plan> {
 export type RunResult = { at: string; accounts: number; topicsRead: number; searched: number; failed: number; fresh: number; skipped: number; capHit: boolean; stopped: string; left: number | null };
 
 /** Read topics where a transcript is new, then search what's due, inside the cap. Each phrase is tried once. */
-export async function run(opts: { only?: string; search: boolean; maxTopics?: number }): Promise<RunResult> {
+export async function run(opts: { only?: string; search: boolean; maxTopics?: number; terms?: string[] }): Promise<RunResult> {
   await schemaIsReady();
   const s = await settings();
   const emails = await runAccounts(s, opts.only);
@@ -410,10 +438,12 @@ export async function run(opts: { only?: string; search: boolean; maxTopics?: nu
   for (const e of emails) {
     if (topicsRead >= (opts.maxTopics ?? 4)) break;
     const st = await topicsState(e);
-    if (!st.stale) continue;
+    if (!st.stale) { if (st.topics) await fillAudience(e, st.topics).catch(() => undefined); continue; }
     try { if (await buildTopics(e)) topicsRead++; } catch (err) { console.warn("Brands fit topics failed:", e, (err as Error).message); }
   }
   const p = await planFor(emails, s);
+  // An admin run can name the phrases it may search (PM, 3 Dec: six of the seven new ones); the rest wait.
+  if (opts.terms) { const allow = new Set(opts.terms.map(normTerm)); p.due = p.due.filter((x) => allow.has(x)); }
   const out: RunResult = { at: now(), accounts: emails.length, topicsRead, searched: 0, failed: 0, fresh: p.fresh, skipped: 0, capHit: false, stopped: "", left: null };
   if (!opts.search) { out.skipped = p.due.length; out.stopped = p.due.length ? "searching is off" : ""; }
   else {
@@ -474,7 +504,7 @@ const tokens = (s: string) => new Set(normWords(s).split(" ").filter((w) => w.le
 /** A brand shows only when its ad's own words match the show's topics this much. */
 export const MIN_FIT = 2;
 
-type Scored = { b: BrandAd; label: Label; score: number; fit: number; topics: Topic[] };
+type Scored = { b: BrandAd; label: Label; score: number; fit: number; topics: Topic[]; named: Topic[] };
 /**
  * What each advertiser sells (its label, plus its page name) against every topic of the show: a word of the
  * topic's name counts 2, one of its keywords 1, each once. The words of a single ad don't count (a novel's
@@ -490,22 +520,29 @@ export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, La
     if (!label || !showable(label)) continue;
     const offer = tokens(`${b.name} ${label.sells} ${label.for}`);
     let topical = 0, fit = 0;
-    const hit: { t: Topic; pts: number }[] = [];
+    const hit: { t: Topic; pts: number; named: boolean }[] = [];
     for (const t of topics) {
       const nameW = tokens(t.name);
       const keyW = new Set(Array.from(tokens(`${(t.keywords ?? []).join(" ")} ${t.search}`)).filter((w) => !nameW.has(w)));
       let pts = 0;
       for (const w of Array.from(nameW)) if (offer.has(w)) pts += 2;
+      const named = pts > 0;
       for (const w of Array.from(keyW)) if (offer.has(w)) pts += 1;
       if (!pts) continue;
-      hit.push({ t, pts });
+      hit.push({ t, pts, named });
       fit += pts;
       topical += pts * (1 + t.episodes.length / maxEp);
     }
     if (fit < MIN_FIT) continue;
     // Topic fit in steps of 5, so "a tie" is a near-equal fit; then budget and reach decide.
-    const score = Math.round(topical * 2) / 2 * 10 + (label.national ? 6 : 0) + Math.min(10, b.adsRunning) * 0.8 + (MILITARY.test(`${label.for} ${label.sells}`) ? 3 : 0) + (b.active ? 1 : 0);
-    out.push({ b, label, score, fit, topics: hit.sort((x, y) => y.pts - x.pts || y.t.episodes.length - x.t.episodes.length).map((h) => h.t) });
+    // A single clinic or shop counts three quarters of its fit (PM, 3 Dec): a national brand with close to the same
+    // fit always ranks above it, and locals stay on the list, lower down.
+    const reach = label.national ? topical : topical * 0.75;
+    const score = Math.round(reach * 2) / 2 * 10 + (label.national ? 6 : 0) + Math.min(10, b.adsRunning) * 0.8 + (MILITARY.test(`${label.for} ${label.sells}`) ? 3 : 0) + (b.active ? 1 : 0);
+    hit.sort((x, y) => Number(y.named) - Number(x.named) || y.pts - x.pts || y.t.episodes.length - x.t.episodes.length);
+    // The fit line names only topics whose own words match what they sell; a keyword-only match counts but isn't named.
+    const named = hit.filter((h) => h.named).map((h) => h.t);
+    out.push({ b, label, score, fit, topics: hit.map((h) => h.t), named: named.length ? named : [hit[0].t] });
   }
   return out.sort((a, b) => b.score - a.score || Number(b.label.national) - Number(a.label.national) || b.b.adsRunning - a.b.adsRunning || a.b.name.localeCompare(b.b.name));
 }
@@ -598,7 +635,9 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
     try { st.topics = await buildTopics(email); } catch (e) { console.warn("Brands fit topics failed:", email, (e as Error).message); return { ...base, state: "reading", message: `Topics couldn't be read: ${(e as Error).message}`, topics: [], brands: [] }; }
   }
   else if (st.stale) await startBuild(email);
+  if (st.topics && opts.admin) st.topics = await fillAudience(email, st.topics);
   const t = st.topics;
+  if (t) base.audience = t.audience;
   if (!t) return { ...base, state: "reading", message: "We're reading your episodes to find your topics. This takes about a minute.", topics: [], brands: [] };
   const ep = (key: string) => ({ key, number: t.episodes[key]?.number ?? null, title: t.episodes[key]?.title ?? "" });
   const topics = t.topics.map((x) => ({ name: x.name, count: x.episodes.length, episodes: x.episodes.map(ep), quotes: x.quotes.map((q) => ({ text: q.text, number: ep(q.key).number, title: ep(q.key).title })) }));
@@ -615,15 +654,15 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   if (!top.length) return { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const pitched = await getJson<Record<string, string>>(pitchedKey(email), {});
   const facts = await factsOf(email, profile?.rssUrl ?? "");
-  const brands = top.map(({ b, label, topics: ts }) => {
-    const q = ts.flatMap((x) => x.quotes)[0];
+  const brands = top.map(({ b, label, topics: ts, named }) => {
+    const q = [...named, ...ts].flatMap((x) => x.quotes)[0];
     const quote = q ? { text: q.text, number: ep(q.key).number, title: ep(q.key).title } : null;
     return {
-      id: b.id, name: b.name, fit: fitReason(ts), topics: ts.map((x) => x.name), adsRunning: b.adsRunning, active: b.active,
+      id: b.id, name: b.name, fit: fitReason(named), topics: ts.map((x) => x.name), adsRunning: b.adsRunning, active: b.active,
       ad: { text: b.text, imageUrl: b.imageUrl, adLibraryUrl: b.adLibraryUrl || b.pageUrl }, pageUrl: b.pageUrl, facebookUrl: b.facebookUrl, logoUrl: b.logoUrl, website: b.website,
       quote, pitchedAt: pitched[b.id] ?? null,
       ...(opts.admin ? { offer: { kind: label.kind, sells: label.sells, for: label.for, national: label.national } } : {}),
-      pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: ts.slice(0, 2).map((x) => x.name), quote, facts }),
+      pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: named.slice(0, 2).map((x) => x.name), quote, facts }),
     };
   });
   return { ...base, ...adminExtra, lastUpdated, state: "ready", message: "", topics, brands };
@@ -668,7 +707,8 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
 
   app.post("/api/admin/brands-fit/run", requireAdmin, platformOnly, async (req, res) => {
     if (req.body?.go !== true) return res.status(400).json({ message: "Check GET /api/admin/brands-fit/plan first, then send { go: true }." });
-    try { res.json(await run({ only: String(req.body?.email ?? "").trim() || undefined, search: true })); } catch (e) { fail(res, e); }
+    const terms = Array.isArray(req.body?.terms) ? (req.body.terms as unknown[]).map((x) => String(x)).slice(0, 20) : undefined;
+    try { res.json(await run({ only: String(req.body?.email ?? "").trim() || undefined, search: true, terms })); } catch (e) { fail(res, e); }
   });
 
   app.put("/api/admin/brands-fit/settings", requireAdmin, platformOnly, async (req, res) => {
