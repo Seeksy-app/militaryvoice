@@ -1,6 +1,7 @@
 import { shrinkImage } from "@/lib/shrinkImage";
 import { GuestInvites } from "@/components/GuestInvites";
 import { SendRecording } from "@/components/SendRecording";
+import { BrandFit } from "@/components/BrandFit";
 import { Select } from "@/components/room/Select";
 import type { IconType } from "react-icons";
 import { SiApplepodcasts, SiCastbox, SiDeezer, SiIheartradio, SiPlayerfm, SiPocketcasts, SiPodcastindex, SiSpotify, SiYoutube, SiYoutubemusic } from "react-icons/si";
@@ -1961,6 +1962,7 @@ function SponsorsPanel({ h, onSaved, preset = null, onPresetUsed }: { h: Hosted;
         </div>
       ) : null}
       <p className="text-xs text-muted-foreground">One spot plays in each place at a time: the newest live one. Plays are counted from your feed, once per listener per episode per day.</p>
+      <BrandFit />
     </div>
   );
 }
