@@ -347,6 +347,11 @@ const DEFS: Def[] = [
       return { state: Number.isFinite(left) && left <= 0 ? "down" : "ok", detail: `${String(j.plan_name || "SerpApi").replace(/\s*plan$/i, "")} plan: ${j.total_searches_left ?? "?"} searches left this month${j.searches_per_month ? ` of ${j.searches_per_month}` : ""}${used !== "SERPAPI_API_KEY" ? ` (key read from ${used})` : ""}` };
     },
   },
+  {
+    // Brands that fit your show (brandsFit.ts): the last run, the week's searches against the cap, the switch. Never "down".
+    key: "brands-fit", db: true, name: "Brands that fit", group: "Social and podcasts", powers: "Sponsor matches from each show's topics (SerpApi searches, weekly cap)",
+    run: async () => (await import("./brandsFit.js")).healthLine(),
+  },
   { key: "parallel", name: "Parallel", group: "Social and podcasts", powers: "Sponsor finder research", run: keyOnly(["PARALLEL_API_KEY", "PARALLEL_AI_API_KEY", "PARALLELAI_API_KEY", "PARALLEL_KEY", "PARALLEL_WEB_API_KEY"], "no free status call") },
   // Money and safety
   {
