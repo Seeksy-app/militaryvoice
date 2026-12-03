@@ -7,7 +7,10 @@
 //    is searched once for all of them (SerpApi meta_ad_library, the same as Prospects), kept 7 days.
 //    Budget: a weekly cap (40 to start), and no search at all once the account has 150 or fewer left
 //    (account.json is free and read before every search). Never a retry, never a loop.
-// 3. Match: each advertiser is scored against the show's topics, and the top 10 carry a plain fit reason.
+// 3. Match: each advertiser is scored against the show's topics for a shortlist of 40 (cheap, words only), then
+//    Claude picks up to 10 from it, each with the show topic it fits (PM, 3 Dec: weights alone kept trading one
+//    wrong brand for another). Its answer is checked against the shortlist and the topics; on a failed call the
+//    last saved pick stays.
 // 4. A pitch the podcaster sends from their own email, built only from the show's real numbers.
 //
 // Behind a launch switch (brandfit:settings, off). Nothing here ever sends anything.
@@ -15,6 +18,7 @@ import type { Express, RequestHandler } from "express";
 import Anthropic from "@anthropic-ai/sdk";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { waitUntil } from "@vercel/functions";
+import { createHash } from "node:crypto";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { requireHostSession, getSessionEmail } from "./session.js";
 import { serpApiKey } from "./prospects.js";
@@ -36,6 +40,8 @@ const feedKey = (email: string) => `brandfit:feed:${email}`;
 const termKey = (term: string) => `brandfit:meta:US:${term}`;
 const labelKey = (id: string) => `brandfit:label:${id}`;
 const LABELING = "brandfit:labeling";
+const pickKey = (email: string) => `brandfit:pick:${email}`;
+const pickingKey = (email: string) => `brandfit:picking:${email}`;
 /** The week's search count, keyed by its Monday (UTC). */
 export function weekKey(d = new Date()): string {
   const m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
@@ -264,8 +270,8 @@ export function groupAds(ads: Record<string, any>[]): BrandAd[] {
  * whom. Only businesses (and nonprofits) with a real product or service are shown, and the fit is scored on
  * what they sell, not on the words of one ad.
  */
-export type Label = { kind: string; sells: string; for: string; real: boolean; national: boolean; niche?: boolean; known?: boolean; v?: number; at: string };
-/** Labels from before this are read again (v2, PM 3 Dec: "niche" for one-profession offers, "known" for well-known brands). */
+export type Label = { kind: string; sells: string; for: string; real: boolean; national: boolean; v?: number; at: string };
+/** Labels from before this are read again. */
 export const LABEL_V = 2;
 const SHOWN_KINDS = new Set(["business", "nonprofit"]);
 export const showable = (l: Label | undefined) => !!l && l.real && SHOWN_KINDS.has(l.kind);
@@ -299,14 +305,12 @@ async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<v
       model: "claude-sonnet-5",
       max_tokens: 6000,
       system: `Each item is a Facebook page that runs ads, with one of its ads. Say what the page is and what it sells. Return JSON only:
-{"labels":[{"id":"A1","kind":"business","sells":"…","for":"…","real":true,"national":true,"niche":false,"known":false}]}
+{"labels":[{"id":"A1","kind":"business","sells":"…","for":"…","real":true,"national":true}]}
 - kind: "business" (a company or shop selling something), "nonprofit" (a charity or program offering a service), "person" (a page in a person's own name: coach, author, influencer, politician, even if they sell something), "group" (a community group, club, fan or meme page), "government", or "media" (books, novels, stories, films, news).
 - sells: what it sells or offers, in under 12 plain words ("CPAP machines and supplies", "personal injury lawyer", "fiction novels"). From the ad, not a guess.
 - for: who it's for, in under 8 words ("people with sleep apnea", "older adults", "veterans").
 - real: true only when it's a product or service a listener could buy or use. False for books and stories, causes, pages, events with nothing to buy.
-- national: true when it sells across the US or online; false for one local shop, clinic, office or town.
-- niche: true when it's only for people in one job or trade (radiologists, dentists, realtors, nurses), not for the public.
-- known: true when it's a well-known brand most Americans would know by name (5.11 Tactical, USAA, Hims); false for small or new shops.`,
+- national: true when it sells across the US or online; false for one local shop, clinic, office or town.`,
       messages: [{ role: "user", content: doc }],
     });
     const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
@@ -320,7 +324,7 @@ async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<v
       const label: Label = {
         kind: ["business", "nonprofit", "person", "group", "government", "media"].includes(kind) ? kind : "other",
         sells: String(l.sells ?? "").trim().slice(0, 120), for: String(l.for ?? "").trim().slice(0, 80),
-        real: l.real === true, national: l.national === true, niche: l.niche === true, known: l.known === true, v: LABEL_V, at: now(),
+        real: l.real === true, national: l.national === true, v: LABEL_V, at: now(),
       };
       have.set(b.id, label);
       const payload = JSON.stringify(label);
@@ -517,8 +521,9 @@ const GENERIC = new Set(["veteran", "military", "discount", "service", "servicem
 /** Medical, medicine, medic and paramedic are one word here, so "tactical medical gear" meets "combat medicine". Medication isn't. */
 const stem = (w: string) => (/^(para)?medic(s|al|ine)?$/.test(w) ? "medic" : /^(clothing|clothes|apparel)$/.test(w) ? "apparel" : w.length > 4 ? w.replace(/(ies)$/, "y").replace(/(es|s)$/, "") : w);
 const tokens = (s: string) => new Set(normWords(s).split(" ").filter((w) => w.length > 2 && !STOP.has(w)).map(stem).filter((w) => !GENERIC.has(w)));
-/** Words that only count beside a stronger one: "career certification training" isn't leadership training (PM, 3 Dec). */
-const WEAK = new Set(["training", "group", "program", "development", "network"].map(stem));
+/** Words that only count beside a stronger one: "career certification training" isn't leadership training, and
+ * "women's loungewear" isn't women in service (PM, 3 Dec). */
+const WEAK = new Set(["training", "group", "program", "development", "network", "women", "men"].map(stem));
 /** A brand shows only when its ad's own words match the show's topics this much. */
 export const MIN_FIT = 2;
 
@@ -531,15 +536,12 @@ type Scored = { b: BrandAd; label: Label; score: number; fit: number; topics: To
  * isn't a real product or service are left out, and so is any fit under MIN_FIT: fewer than ten brands beat
  * weak ones. On a tie, a real budget (more ads) and a national brand rank above a one-office local ad.
  */
-export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, Label>, audience = ""): Scored[] {
-  const listeners = tokens(audience);
+export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, Label>): Scored[] {
   const maxEp = Math.max(1, ...topics.map((t) => t.episodes.length));
   const out: Scored[] = [];
   for (const b of brands) {
     const label = labels.get(b.id);
     if (!label || !showable(label)) continue;
-    // Sold to one profession (radiologists): only for a show whose listeners are that profession.
-    if (label.niche && !Array.from(tokens(label.for)).some((w) => listeners.has(w))) continue;
     const offer = tokens(`${label.sells} ${label.for}`);
     let topical = 0, fit = 0;
     const hit: { t: Topic; pts: number; named: boolean }[] = [];
@@ -558,12 +560,12 @@ export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, La
       topical += pts * (1 + t.episodes.length / maxEp);
     }
     if (fit < MIN_FIT) continue;
-    // Topic fit in steps of 5, so "a tie" is a near-equal fit; then a well-known brand (PM, 3 Dec: 5.11 Tactical over a
-    // one-ad shop), then budget and reach decide. "known" outweighs any ad count but not two steps of fit.
+    // Topic fit in steps of 5, so "a tie" is a near-equal fit; then budget and reach decide. This only orders the
+    // shortlist: Claude makes the final pick.
     // A single clinic or shop counts three quarters of its fit (PM, 3 Dec): a national brand with close to the same
     // fit always ranks above it, and locals stay on the list, lower down.
     const reach = label.national ? topical : topical * 0.75;
-    const score = Math.round(reach * 2) / 2 * 10 + (label.national ? 6 : 0) + (label.known ? 9 : 0) + Math.min(10, b.adsRunning) * 0.8 + (MILITARY.test(`${label.for} ${label.sells}`) ? 3 : 0) + (b.active ? 1 : 0);
+    const score = Math.round(reach * 2) / 2 * 10 + (label.national ? 6 : 0) + Math.min(10, b.adsRunning) * 0.8 + (MILITARY.test(`${label.for} ${label.sells}`) ? 3 : 0) + (b.active ? 1 : 0);
     hit.sort((x, y) => Number(y.named) - Number(x.named) || y.pts - x.pts || y.t.episodes.length - x.t.episodes.length);
     // The fit line names only topics whose own words match what they sell; a keyword-only match counts but isn't named.
     const named = hit.filter((h) => h.named).map((h) => h.t);
@@ -589,6 +591,93 @@ export function varied(scored: Scored[], n = 10): Scored[] {
     out.push({ s, kind });
   }
   return out.map((o) => o.s);
+}
+
+// ---- The final pick (Claude) ---------------------------------------------------------------------
+
+/** How many scored brands Claude chooses from. */
+export const SHORTLIST = 40;
+export type Pick = { id: string; topic: string; why: string };
+type Picks = { sig: string; at: string; picks: Pick[] };
+
+/** Changes when the show's topics or audience change, or the shortlist does (new searches, new labels). */
+export function pickSig(t: Topics, shortlist: Scored[]): string {
+  return createHash("sha256").update(JSON.stringify([
+    t.audience, t.topics.map((x) => [x.name, x.episodes.length]),
+    shortlist.map((x) => [x.b.id, x.label.sells, x.label.for, x.label.national, Math.min(10, x.b.adsRunning)]),
+  ])).digest("hex").slice(0, 24);
+}
+
+/** Claude's answer, checked: a known shortlist id, a topic that's really the show's (its exact name), no repeats. */
+export function checkPicks(raw: unknown, t: Topics, shortlist: Scored[]): Pick[] {
+  const list = Array.isArray((raw as { picks?: unknown })?.picks) ? ((raw as { picks: unknown[] }).picks) : [];
+  const names = new Map(t.topics.map((x) => [x.name.trim().toLowerCase(), x.name]));
+  const out: Pick[] = [];
+  for (const r of list as Record<string, unknown>[]) {
+    const s = shortlist[Number(String(r?.id ?? "").replace(/^C/i, "")) - 1];
+    const topic = names.get(String(r?.topic ?? "").trim().toLowerCase());
+    if (!s || !topic || out.some((o) => o.id === s.b.id)) continue;
+    out.push({ id: s.b.id, topic, why: String(r?.why ?? "").trim().slice(0, 200) });
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+const attr = (v: unknown) => String(v ?? "").replace(/[<>"]/g, "'");
+/** One Claude call: up to 10 brands from the shortlist, best first. Throws on a failed or cut-off answer. */
+export async function claudePick(t: Topics, shortlist: Scored[]): Promise<Pick[]> {
+  const doc = [
+    `<show audience="${attr(t.audience)}">`,
+    ...t.topics.map((x) => `<topic name="${attr(x.name)}" episodes="${x.episodes.length}" />`),
+    `</show>`,
+    ...shortlist.map((x, k) => `<brand id="C${k + 1}" name="${attr(x.b.name)}" sells="${attr(x.label.sells)}" for="${attr(x.label.for)}" national="${x.label.national ? "yes" : "no"}" ads="${x.b.adsRunning}" matches="${attr(x.named.map((n) => n.name).join("; "))}" />`),
+  ].join("\n");
+  const out = await new Anthropic().messages.create({
+    model: "claude-sonnet-5",
+    max_tokens: 3000,
+    system: `You choose sponsors for a podcast. You get the show's audience, its topics (with how many episodes cover each), and brands that advertise on Facebook. Choose up to 10 brands the show could pitch, best first. Return JSON only:
+{"picks":[{"id":"C1","topic":"…","why":"…"}]}
+- Only brands this show's listeners would plausibly buy from or use. Leave out offers made for another audience or one unrelated profession.
+- topic: the one show topic the brand fits best, copied exactly from the topic names given.
+- why: one short line on why it fits this show.
+- On a near-tie, a sponsor-sized or well-known brand ranks above a single local clinic or shop.
+- At most 3 brands that sell the same kind of product.
+- Fewer than 10 is fine. Never add a brand that isn't in the list.`,
+    messages: [{ role: "user", content: doc }],
+  });
+  if (out.stop_reason === "max_tokens") throw new Error("pick answer cut off");
+  const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
+  const m = raw.match(/\{[\s\S]*\}/);
+  let j: unknown = {};
+  try { j = m ? JSON.parse(m[0]) : {}; } catch { throw new Error("pick answer wasn't JSON"); }
+  return checkPicks(j, t, shortlist);
+}
+
+/**
+ * The saved pick when the shortlist hasn't changed; otherwise a new one (admin waits for it, a page view starts it
+ * in the background and shows the last saved pick). null: nothing saved and no new pick yet.
+ */
+async function picksFor(email: string, t: Topics, shortlist: Scored[], admin: boolean): Promise<{ picks: Pick[] | null; error?: string }> {
+  const saved = await getJson<Picks | null>(pickKey(email), null);
+  const sig = pickSig(t, shortlist);
+  if (saved && saved.sig === sig) return { picks: saved.picks };
+  const make = async () => {
+    const picks = await claudePick(t, shortlist);
+    const names = new Map(shortlist.map((x) => [x.b.id, x.b.name]));
+    console.log("Brands fit pick:", email, picks.map((x) => `${names.get(x.id)} (${x.topic}): ${x.why}`).join(" | "));
+    await setJson(pickKey(email), { sig, at: now(), picks } satisfies Picks);
+    return picks;
+  };
+  if (admin) {
+    try { return { picks: await make() }; } catch (e) { console.warn("Brands fit pick failed:", email, (e as Error).message); return { picks: saved?.picks ?? null, error: (e as Error).message }; }
+  }
+  const at = Date.parse((await storage.getSetting(pickingKey(email))) || "") || 0;
+  if (Date.now() - at > 5 * 60_000) {
+    await storage.setSetting(pickingKey(email), now());
+    const work = make().catch((e) => console.warn("Brands fit pick failed:", email, (e as Error).message)).finally(() => storage.setSetting(pickingKey(email), "").catch(() => undefined));
+    try { waitUntil(work); } catch { /* not on Vercel: it runs on */ }
+  }
+  return { picks: saved?.picks ?? null };
 }
 
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s[0].toLowerCase() + s.slice(1) : s);
@@ -694,18 +783,30 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   const labels = opts.admin ? await labelBrands(p.brands) : await storedLabels(p.brands.map((b) => b.id));
   if (!opts.admin && labels.size < p.brands.length) await startLabel();
   const lastUpdated = p.lastUpdated;
-  const top = varied(score(t.topics, p.brands, labels, t.audience), 10);
+  const shortlist = score(t.topics, p.brands, labels).slice(0, SHORTLIST);
+  if (!shortlist.length) return { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
+  const got = await picksFor(email, t, shortlist, !!opts.admin);
+  if (!got.picks) return { ...base, ...adminExtra, lastUpdated, state: "reading", message: got.error ? `Brands couldn't be picked: ${got.error}` : "We're choosing the brands that fit your show best. This takes about a minute.", topics, brands: [] };
+  // A saved pick can name a brand that has since left the pool or a topic the show no longer has: those are skipped.
+  const byId = new Map(p.brands.map((b) => [b.id, b]));
+  const chosen = got.picks.flatMap((x) => {
+    const b = byId.get(x.id), label = labels.get(x.id), topic = t.topics.find((y) => y.name === x.topic);
+    return b && label && showable(label) && topic ? [{ b, label, score: 0, fit: 0, topics: [topic], named: [topic], why: x.why }] : [];
+  });
+  // The kind cap again, in code, in case the answer has four of one kind.
+  const kept = new Set(varied(chosen, 10).map((x) => x.b.id));
+  const top = chosen.filter((x) => kept.has(x.b.id));
   if (!top.length) return { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const pitched = await getJson<Record<string, string>>(pitchedKey(email), {});
   const facts = await factsOf(email, profile?.rssUrl ?? "");
-  const brands = top.map(({ b, label, topics: ts, named }) => {
+  const brands = top.map(({ b, label, topics: ts, named, why }) => {
     const q = [...named, ...ts].flatMap((x) => x.quotes)[0];
     const quote = q ? { text: q.text, number: ep(q.key).number, title: ep(q.key).title } : null;
     return {
       id: b.id, name: b.name, fit: fitReason(named), topics: ts.map((x) => x.name), adsRunning: b.adsRunning, active: b.active,
       ad: { text: b.text, imageUrl: b.imageUrl, adLibraryUrl: b.adLibraryUrl || b.pageUrl }, pageUrl: b.pageUrl, facebookUrl: b.facebookUrl, logoUrl: b.logoUrl, website: b.website,
       quote, pitchedAt: pitched[b.id] ?? null,
-      ...(opts.admin ? { offer: { kind: label.kind, sells: label.sells, for: label.for, national: label.national, niche: !!label.niche, known: !!label.known } } : {}),
+      ...(opts.admin ? { offer: { kind: label.kind, sells: label.sells, for: label.for, national: label.national }, why } : {}),
       pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: named.slice(0, 2).map((x) => x.name), quote, facts }),
     };
   });
