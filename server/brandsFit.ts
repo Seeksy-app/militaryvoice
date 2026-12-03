@@ -110,7 +110,7 @@ export async function buildTopics(email: string): Promise<Topics | null> {
   const doc = use.map((r, i) => `<episode id="E${i + 1}" title="${r.title.replace(/"/g, "'")}">\n${sampleOf(text.get(r.id) ?? "")}\n</episode>`).join("\n\n");
   const out = await new Anthropic().messages.create({
     model: "claude-sonnet-5",
-    max_tokens: 3000,
+    max_tokens: 8000,
     system: `You read a podcast's episode transcripts so we can find sponsors that fit the show. Return JSON only:
 {"audience":"…","topics":[{"name":"…","search":"…","keywords":["…"],"episodes":["E1"],"quotes":[{"ep":"E1","text":"…"}]}]}
 - audience: who listens, as a short noun phrase with no period, under 15 words (e.g. "veterans and military families starting a business").
@@ -121,6 +121,8 @@ export async function buildTopics(email: string): Promise<Topics | null> {
     messages: [{ role: "user", content: doc }],
   });
   const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
+  // A cut-off answer is no answer: nothing is saved, and the next visit or run reads again.
+  if (out.stop_reason === "max_tokens") throw new Error(`topics answer cut off at ${raw.length} characters`);
   const m = raw.match(/\{[\s\S]*\}/);
   let j: { audience?: unknown; topics?: unknown[] } = {};
   try { j = m ? JSON.parse(m[0]) : {}; } catch { j = {}; }
@@ -146,6 +148,7 @@ export async function buildTopics(email: string): Promise<Topics | null> {
     const keywords = Array.from(new Set((Array.isArray(t?.keywords) ? t.keywords : []).map((k) => normWords(String(k))).filter((k) => k.length > 2 && !k.includes(" ") && !GENERIC.has(stem(k))))).slice(0, 12);
     topics.push({ name, search, keywords, episodes: eps, quotes });
   }
+  if (!topics.length) throw new Error(`no topics in the answer (${out.stop_reason}, ${raw.length} characters)`);
   const result: Topics = { sig: sigOf(done), at: now(), audience: String(j.audience ?? "").trim().replace(/\.$/, "").slice(0, 140), topics: topics.slice(0, MAX_TERMS_PER_SHOW), episodes };
   await setJson(topicsKey(email), result);
   return result;
@@ -155,7 +158,7 @@ export async function buildTopics(email: string): Promise<Topics | null> {
 async function topicsState(email: string) {
   const done = await doneTranscripts(email);
   const t = await getJson<Topics | null>(topicsKey(email), null);
-  return { done, topics: t, stale: done.length >= NEEDED && (!t || t.sig !== sigOf(done)) };
+  return { done, topics: t, stale: done.length >= NEEDED && (!t || t.sig !== sigOf(done) || !t.topics?.length) };
 }
 
 /** Start reading topics in the background, once (a claim keeps two visits from both paying for it). */
@@ -591,7 +594,9 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   const left = NEEDED - st.done.length;
   if (st.done.length < NEEDED) return { ...base, state: "transcripts", message: `We find brands from what you talk about on your show. ${left === NEEDED ? "Once 3 episodes are transcribed" : `${left} more episode${left === 1 ? "" : "s"} to transcribe`}, and we'll start.`, topics: [], brands: [] };
   // Admin waits for the read (a check before customers see it); a page view reads in the background.
-  if (st.stale && opts.admin) st.topics = await buildTopics(email);
+  if (st.stale && opts.admin) {
+    try { st.topics = await buildTopics(email); } catch (e) { console.warn("Brands fit topics failed:", email, (e as Error).message); return { ...base, state: "reading", message: `Topics couldn't be read: ${(e as Error).message}`, topics: [], brands: [] }; }
+  }
   else if (st.stale) await startBuild(email);
   const t = st.topics;
   if (!t) return { ...base, state: "reading", message: "We're reading your episodes to find your topics. This takes about a minute.", topics: [], brands: [] };
