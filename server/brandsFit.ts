@@ -581,7 +581,8 @@ export type RunResult = { at: string; accounts: number; topicsRead: number; sear
 /** Read topics where a transcript is new, then search what's due, inside the cap. Each phrase is tried once. */
 /**
  * oneOff: an admin's one-off limit for this run instead of the weekly cap (PM, 4 Dec: 50 for the long list's first
- * searches); the floor still stops it. page2: the second page of the named phrases whose first page gave a token.
+ * searches); the floor still stops it. page2: the second page of the named phrases whose first page gave a token,
+ * or, with one account and no phrases named, of that show's own phrases.
  */
 export async function run(opts: { only?: string; search: boolean; maxTopics?: number; terms?: string[]; oneOff?: number; page2?: boolean }): Promise<RunResult> {
   await schemaIsReady();
@@ -605,7 +606,10 @@ export async function run(opts: { only?: string; search: boolean; maxTopics?: nu
   if (opts.terms && !opts.page2) { const allow = new Set(opts.terms.map(normTerm)); p.due = p.due.filter((x) => allow.has(x)); }
   const page1 = new Map<string, TermCache>();
   if (opts.page2) {
-    const named = Array.from(new Set((opts.terms ?? []).map(normTerm)));
+    // No phrases named: the show's own (PM, 4 Dec: nothing shows them outside the server). Only those with a token search.
+    let src = opts.terms ?? [];
+    if (!src.length && opts.only) for (const e of emails) src = src.concat(showTerms(await getJson<Topics | null>(topicsKey(e), null), isWide(s, e)).map((x) => x.term));
+    const named = Array.from(new Set(src.map(normTerm)));
     const firsts = await cachedTerms(named);
     const seconds = await cachedTerms(named.map((x) => `${x}#p2`));
     p.due = named.filter((x) => !!firsts.get(x)?.next && !seconds.has(`${x}#p2`));
@@ -1184,7 +1188,7 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
     // oneOff: this run's own limit instead of the weekly cap (1 to 60; the floor still stops it). page2: needs terms.
     const oneOff = req.body?.oneOff == null ? undefined : Math.max(1, Math.min(60, Math.round(Number(req.body.oneOff)) || 0));
     const page2 = req.body?.page2 === true;
-    if (page2 && !terms?.length) return res.status(400).json({ message: "Name the phrases for a second page (terms)." });
+    if (page2 && !terms?.length && !String(req.body?.email ?? "").trim()) return res.status(400).json({ message: "A second page needs an account (email) or the phrases (terms)." });
     try { res.json(await run({ only: String(req.body?.email ?? "").trim() || undefined, search: true, terms, oneOff, page2 })); } catch (e) { fail(res, e); }
   });
 
