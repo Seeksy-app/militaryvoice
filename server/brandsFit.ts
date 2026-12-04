@@ -654,7 +654,21 @@ export type Pick = { id: string; topic: string; why: string };
  * week/weekIds: the list as it stood when this week's first new pick was made, so a week brings at most NEW_PER_WEEK
  * new brands however many times it's picked again. history: each brand's last pick (its topic), for pitched brands.
  */
-type Picks = { sig: string; at: string; picks: Pick[]; out?: string[]; week?: string; weekIds?: string[]; history?: Record<string, Pick> };
+type Picks = {
+  sig: string; at: string; picks: Pick[]; week?: string; weekIds?: string[]; history?: Record<string, Pick>;
+  /** Taken out under the health or VA-claims rules, per show (id → day, ET); kept until an admin undoes it (PM, 4 Dec). */
+  removed?: Record<string, string>;
+  /** Undone by an admin: never taken out again on this show. */
+  restored?: string[];
+  /** a74b68be's single-pick list, read once into removed. */
+  out?: string[];
+};
+const todayET = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+const removedOf = (p: Picks | null): Record<string, string> => {
+  const r = { ...(p?.removed ?? {}) };
+  for (const id of p?.out ?? []) r[id] ??= p!.at.slice(0, 10);
+  return r;
+};
 /** A steadier list (PM, 4 Dec): about this many new brands a week at most. */
 export const NEW_PER_WEEK = 3;
 
@@ -690,12 +704,12 @@ export function checkOut(raw: unknown, shortlist: Scored[]): string[] {
 
 const attr = (v: unknown) => String(v ?? "").replace(/[<>"]/g, "'");
 /** One Claude call: up to 10 brands from the shortlist, best first. Throws on a failed or cut-off answer. */
-export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?: Set<string>; pitched?: Set<string> } = {}): Promise<{ picks: Pick[]; out: string[] }> {
+export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?: Set<string>; pitched?: Set<string>; checked?: Set<string> } = {}): Promise<{ picks: Pick[]; out: string[] }> {
   const doc = [
     `<show audience="${attr(t.audience)}">`,
     ...t.topics.map((x) => `<topic name="${attr(x.name)}" episodes="${x.episodes.length}" />`),
     `</show>`,
-    ...shortlist.map((x, k) => `<brand id="C${k + 1}" name="${attr(x.b.name)}" sells="${attr(x.label.sells)}" for="${attr(x.label.for)}" national="${x.label.national ? "yes" : "no"}" ads="${x.b.adsRunning}" matches="${attr(x.named.map((n) => n.name).join("; "))}"${marks.last?.has(x.b.id) ? ' last="yes"' : ""}${marks.pitched?.has(x.b.id) ? ' pitched="yes"' : ""} />`),
+    ...shortlist.map((x, k) => `<brand id="C${k + 1}" name="${attr(x.b.name)}" sells="${attr(x.label.sells)}" for="${attr(x.label.for)}" national="${x.label.national ? "yes" : "no"}" ads="${x.b.adsRunning}" matches="${attr(x.named.map((n) => n.name).join("; "))}"${marks.last?.has(x.b.id) ? ' last="yes"' : ""}${marks.pitched?.has(x.b.id) ? ' pitched="yes"' : ""}${marks.checked?.has(x.b.id) ? ' checked="yes"' : ""} />`),
   ].join("\n");
   const out = await new Anthropic().messages.create({
     model: "claude-sonnet-5",
@@ -709,7 +723,7 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
 - At most 3 brands that sell the same kind of product.
 - Never pick a brand that charges veterans for help with VA disability claims or ratings. The VA limits who may charge for this help.
 - On health and PTSD topics, choose licensed treatment providers and established programs. Leave out unproven wellness offers.
-- The two rules above come first, even for brands marked last or pitched.
+- The two rules above come first, even for brands marked last or pitched. Brands marked checked="yes" were checked by our team and meet them.
 - Brands marked last="yes" are on the show's list now. Keep them unless a new brand is clearly better for this show. Add at most 3 brands that aren't marked last.
 - Keep brands marked pitched="yes": the podcaster has pitched them.
 - out: the ids of brands marked last="yes" that you leave out because of the first two rules. [] when none.
@@ -757,17 +771,24 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
   const history = { ...(saved?.history ?? {}) };
   for (const x of saved?.picks ?? []) history[x.id] ??= x;
   const sig = pickSig(t, shortlist);
-  const out = saved?.out ?? [];
+  const removed = removedOf(saved);
+  const restored = saved?.restored ?? [];
+  const out = Object.keys(removed);
   if (saved && saved.sig === sig) return { picks: saved.picks, out, history };
   const make = async () => {
     const last = saved?.picks ?? [];
     const lastIds = new Set(last.map((x) => x.id));
     const week = weekKey();
     const weekIds = saved?.week === week && saved.weekIds ? saved.weekIds : last.map((x) => x.id);
-    const candidates = [...shortlist, ...scored.slice(SHORTLIST).filter((x) => lastIds.has(x.b.id) || pitched.has(x.b.id))];
-    const raw = await claudePick(t, candidates, { last: lastIds, pitched });
+    // A brand taken out under the rules stays out of this show's picks until an admin undoes it.
+    const keepIds = new Set([...Array.from(lastIds), ...Array.from(pitched), ...restored]);
+    const candidates = [...shortlist, ...scored.slice(SHORTLIST).filter((x) => keepIds.has(x.b.id))].filter((x) => !removed[x.b.id]);
+    const raw = await claudePick(t, candidates, { last: lastIds, pitched, checked: new Set(restored) });
+    raw.out = raw.out.filter((id) => !restored.includes(id));
+    raw.picks = raw.picks.filter((x) => !raw.out.includes(x.id));
+    for (const id of raw.out) removed[id] ??= todayET();
     // A brand taken off under the health or VA-claims rules isn't put back to fill a slot the weekly cap empties.
-    const can = new Set(candidates.map((x) => x.b.id).filter((id) => !raw.out.includes(id)));
+    const can = new Set(candidates.map((x) => x.b.id).filter((id) => !removed[id]));
     const picks = steady(raw.picks, last, weekIds, can, new Set(t.topics.map((x) => x.name)));
     const names = new Map(candidates.map((x) => [x.b.id, x.b.name]));
     const fresh = picks.filter((x) => !weekIds.includes(x.id)).length;
@@ -775,8 +796,8 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
     for (const x of picks) history[x.id] = x;
     const keep = Object.fromEntries(Object.entries(history).slice(-100));
     // The first list is this week's starting point, so picks later this week are held to the cap too.
-    await setJson(pickKey(email), { sig, at: now(), picks, out: raw.out, week, weekIds: weekIds.length ? weekIds : picks.map((x) => x.id), history: keep } satisfies Picks);
-    return { picks, out: raw.out };
+    await setJson(pickKey(email), { sig, at: now(), picks, removed, restored, week, weekIds: weekIds.length ? weekIds : picks.map((x) => x.id), history: keep } satisfies Picks);
+    return { picks, out: Object.keys(removed) };
   };
   if (admin) {
     try { return { ...(await make()), history }; } catch (e) { console.warn("Brands fit pick failed:", email, (e as Error).message); return { picks: saved?.picks ?? null, out, history, error: (e as Error).message }; }
@@ -947,7 +968,31 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
       pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: named.slice(0, 2).map(topicPhrase), quote, facts }),
     };
   });
-  return { ...base, ...adminExtra, lastUpdated, state: "ready", message: "", topics, brands };
+  return { ...base, ...adminExtra, ...(opts.admin ? { takenOut: await takenOut(email, byId, labels) } : {}), lastUpdated, state: "ready", message: "", topics, brands };
+}
+
+/** Admin only: brands taken out of this show under the health or VA-claims rules, newest first, to check and undo. */
+async function takenOut(email: string, byId?: Map<string, BrandAd>, labels?: Map<string, Label>) {
+  const saved = await getJson<Picks | null>(pickKey(email), null);
+  const removed = removedOf(saved);
+  return Object.entries(removed).sort((a, b) => b[1].localeCompare(a[1])).map(([id, on]) => {
+    const b = byId?.get(id), l = labels?.get(id), h = saved?.history?.[id];
+    return { id, name: b?.name ?? id, sells: l?.sells ?? "", topic: h?.topic ?? "", on };
+  });
+}
+
+/** Undo a wrong removal: back on the list now (on its last topic), and never taken out again on this show. No Claude call. */
+async function undoTakenOut(email: string, id: string): Promise<boolean> {
+  const saved = await getJson<Picks | null>(pickKey(email), null);
+  if (!saved) return false;
+  const removed = removedOf(saved);
+  if (!removed[id]) return false;
+  delete removed[id];
+  const restored = Array.from(new Set([...(saved.restored ?? []), id]));
+  const h = saved.history?.[id];
+  const picks = h && !saved.picks.some((x) => x.id === id) ? [...saved.picks, h].slice(0, 10) : saved.picks;
+  await setJson(pickKey(email), { ...saved, out: undefined, removed, restored, picks } satisfies Picks);
+  return true;
 }
 
 // ---- Routes ---------------------------------------------------------------------------------------
@@ -991,6 +1036,18 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
     if (req.body?.go !== true) return res.status(400).json({ message: "Check GET /api/admin/brands-fit/plan first, then send { go: true }." });
     const terms = Array.isArray(req.body?.terms) ? (req.body.terms as unknown[]).map((x) => String(x)).slice(0, 20) : undefined;
     try { res.json(await run({ only: String(req.body?.email ?? "").trim() || undefined, search: true, terms })); } catch (e) { fail(res, e); }
+  });
+
+  /** Undo a wrong removal: { email, id }. Returns the show's taken-out list after the undo. */
+  app.post("/api/admin/brands-fit/taken-out/undo", requireAdmin, platformOnly, async (req, res) => {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    const id = String(req.body?.id ?? "").trim().slice(0, 80);
+    if (!email || !id) return res.status(400).json({ message: "Which account and brand?" });
+    try {
+      if (!(await undoTakenOut(email, id))) return res.status(404).json({ message: "That brand isn't taken out of this show." });
+      const p = await pool();
+      res.json({ id, takenOut: await takenOut(email, new Map(p.brands.map((b) => [b.id, b])), await storedLabels(p.brands.map((b) => b.id), 1)) });
+    } catch (e) { fail(res, e); }
   });
 
   app.put("/api/admin/brands-fit/settings", requireAdmin, platformOnly, async (req, res) => {
