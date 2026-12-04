@@ -654,13 +654,15 @@ export type Pick = { id: string; topic: string; why: string };
  * week/weekIds: the list as it stood when this week's first new pick was made, so a week brings at most NEW_PER_WEEK
  * new brands however many times it's picked again. history: each brand's last pick (its topic), for pitched brands.
  */
-type Picks = { sig: string; at: string; picks: Pick[]; week?: string; weekIds?: string[]; history?: Record<string, Pick> };
+type Picks = { sig: string; at: string; picks: Pick[]; out?: string[]; week?: string; weekIds?: string[]; history?: Record<string, Pick> };
 /** A steadier list (PM, 4 Dec): about this many new brands a week at most. */
 export const NEW_PER_WEEK = 3;
 
 /** Changes when the show's topics or audience change, or the shortlist does (new searches, new labels). */
+/** Bumped when the pick's rules change, so every show is picked again once (v2, 4 Dec: health rules before "keep last"). */
+const PICK_V = 2;
 export function pickSig(t: Topics, shortlist: Scored[]): string {
-  return createHash("sha256").update(JSON.stringify([
+  return createHash("sha256").update(JSON.stringify([PICK_V,
     t.audience, t.topics.map((x) => [x.name, x.episodes.length]),
     shortlist.map((x) => [x.b.id, x.label.sells, x.label.for, x.label.national, Math.min(10, x.b.adsRunning)]),
   ])).digest("hex").slice(0, 24);
@@ -680,10 +682,15 @@ export function checkPicks(raw: unknown, t: Topics, shortlist: Scored[]): Pick[]
   }
   return out;
 }
+/** Brands Claude took off the list under the health or VA-claims rules: never put back to fill a slot. */
+export function checkOut(raw: unknown, shortlist: Scored[]): string[] {
+  const list = Array.isArray((raw as { out?: unknown })?.out) ? ((raw as { out: unknown[] }).out) : [];
+  return list.map((r) => shortlist[Number(String(r ?? "").replace(/^C/i, "")) - 1]?.b.id).filter((x): x is string => !!x);
+}
 
 const attr = (v: unknown) => String(v ?? "").replace(/[<>"]/g, "'");
 /** One Claude call: up to 10 brands from the shortlist, best first. Throws on a failed or cut-off answer. */
-export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?: Set<string>; pitched?: Set<string> } = {}): Promise<Pick[]> {
+export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?: Set<string>; pitched?: Set<string> } = {}): Promise<{ picks: Pick[]; out: string[] }> {
   const doc = [
     `<show audience="${attr(t.audience)}">`,
     ...t.topics.map((x) => `<topic name="${attr(x.name)}" episodes="${x.episodes.length}" />`),
@@ -694,16 +701,18 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
     model: "claude-sonnet-5",
     max_tokens: 3000,
     system: `You choose sponsors for a podcast. You get the show's audience, its topics (with how many episodes cover each), and brands that advertise on Facebook. Choose up to 10 brands the show could pitch, best first. Return JSON only:
-{"picks":[{"id":"C1","topic":"…","why":"…"}]}
+{"picks":[{"id":"C1","topic":"…","why":"…"}],"out":["C7"]}
 - Only brands this show's listeners would plausibly buy from or use. Leave out offers made for another audience or one unrelated profession.
 - topic: the one show topic the brand fits best, copied exactly from the topic names given.
 - why: one short line on why it fits this show.
 - On a near-tie, a sponsor-sized or well-known brand ranks above a single local clinic or shop.
 - At most 3 brands that sell the same kind of product.
 - Never pick a brand that charges veterans for help with VA disability claims or ratings. The VA limits who may charge for this help.
-- On health and PTSD topics, prefer licensed treatment providers and established programs over unproven wellness offers.
+- On health and PTSD topics, choose licensed treatment providers and established programs. Leave out unproven wellness offers.
+- The two rules above come first, even for brands marked last or pitched.
 - Brands marked last="yes" are on the show's list now. Keep them unless a new brand is clearly better for this show. Add at most 3 brands that aren't marked last.
-- Always keep brands marked pitched="yes": the podcaster has pitched them.
+- Keep brands marked pitched="yes": the podcaster has pitched them.
+- out: the ids of brands marked last="yes" that you leave out because of the first two rules. [] when none.
 - Fewer than 10 is fine. Never add a brand that isn't in the list.`,
     messages: [{ role: "user", content: forClaude(doc) }],
   });
@@ -712,7 +721,7 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
   const m = raw.match(/\{[\s\S]*\}/);
   let j: unknown = {};
   try { j = m ? JSON.parse(m[0]) : {}; } catch { throw new Error("pick answer wasn't JSON"); }
-  return checkPicks(j, t, shortlist);
+  return { picks: checkPicks(j, t, shortlist), out: checkOut(j, shortlist) };
 }
 
 /**
@@ -742,13 +751,14 @@ export function steady(picks: Pick[], last: Pick[], weekIds: string[], can: Set<
  * in the background and shows the last saved pick). null: nothing saved and no new pick yet. Claude also sees the
  * brands on the list now (and pitched ones) when they've slipped below the shortlist, so it can keep them.
  */
-async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set<string>, admin: boolean): Promise<{ picks: Pick[] | null; history: Record<string, Pick>; error?: string }> {
+async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set<string>, admin: boolean): Promise<{ picks: Pick[] | null; out: string[]; history: Record<string, Pick>; error?: string }> {
   const shortlist = scored.slice(0, SHORTLIST);
   const saved = await getJson<Picks | null>(pickKey(email), null);
   const history = { ...(saved?.history ?? {}) };
   for (const x of saved?.picks ?? []) history[x.id] ??= x;
   const sig = pickSig(t, shortlist);
-  if (saved && saved.sig === sig) return { picks: saved.picks, history };
+  const out = saved?.out ?? [];
+  if (saved && saved.sig === sig) return { picks: saved.picks, out, history };
   const make = async () => {
     const last = saved?.picks ?? [];
     const lastIds = new Set(last.map((x) => x.id));
@@ -756,18 +766,20 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
     const weekIds = saved?.week === week && saved.weekIds ? saved.weekIds : last.map((x) => x.id);
     const candidates = [...shortlist, ...scored.slice(SHORTLIST).filter((x) => lastIds.has(x.b.id) || pitched.has(x.b.id))];
     const raw = await claudePick(t, candidates, { last: lastIds, pitched });
-    const picks = steady(raw, last, weekIds, new Set(candidates.map((x) => x.b.id)), new Set(t.topics.map((x) => x.name)));
+    // A brand taken off under the health or VA-claims rules isn't put back to fill a slot the weekly cap empties.
+    const can = new Set(candidates.map((x) => x.b.id).filter((id) => !raw.out.includes(id)));
+    const picks = steady(raw.picks, last, weekIds, can, new Set(t.topics.map((x) => x.name)));
     const names = new Map(candidates.map((x) => [x.b.id, x.b.name]));
     const fresh = picks.filter((x) => !weekIds.includes(x.id)).length;
-    console.log("Brands fit pick:", email, `${fresh} new this week;`, picks.map((x) => `${names.get(x.id)} (${x.topic}): ${x.why}`).join(" | "));
+    console.log("Brands fit pick:", email, `${fresh} new this week;`, raw.out.length ? `out under the rules: ${raw.out.map((id) => names.get(id)).join(", ")};` : "", picks.map((x) => `${names.get(x.id)} (${x.topic}): ${x.why}`).join(" | "));
     for (const x of picks) history[x.id] = x;
     const keep = Object.fromEntries(Object.entries(history).slice(-100));
     // The first list is this week's starting point, so picks later this week are held to the cap too.
-    await setJson(pickKey(email), { sig, at: now(), picks, week, weekIds: weekIds.length ? weekIds : picks.map((x) => x.id), history: keep } satisfies Picks);
-    return picks;
+    await setJson(pickKey(email), { sig, at: now(), picks, out: raw.out, week, weekIds: weekIds.length ? weekIds : picks.map((x) => x.id), history: keep } satisfies Picks);
+    return { picks, out: raw.out };
   };
   if (admin) {
-    try { return { picks: await make(), history }; } catch (e) { console.warn("Brands fit pick failed:", email, (e as Error).message); return { picks: saved?.picks ?? null, history, error: (e as Error).message }; }
+    try { return { ...(await make()), history }; } catch (e) { console.warn("Brands fit pick failed:", email, (e as Error).message); return { picks: saved?.picks ?? null, out, history, error: (e as Error).message }; }
   }
   const at = Date.parse((await storage.getSetting(pickingKey(email))) || "") || 0;
   if (Date.now() - at > 5 * 60_000) {
@@ -775,7 +787,7 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
     const work = make().catch((e) => console.warn("Brands fit pick failed:", email, (e as Error).message)).finally(() => storage.setSetting(pickingKey(email), "").catch(() => undefined));
     try { waitUntil(work); } catch { /* not on Vercel: it runs on */ }
   }
-  return { picks: saved?.picks ?? null, history };
+  return { picks: saved?.picks ?? null, out, history };
 }
 
 /** Monday of next week (UTC), as "Monday, December 7". */
@@ -907,8 +919,9 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   // A saved pick can name a brand that has since left the pool or a topic the show no longer has: those are skipped.
   const byId = new Map(p.brands.map((b) => [b.id, b]));
   // A brand the podcaster has pitched stays on their list while its ads still run (PM, 4 Dec), on the topic it was
-  // picked for (else its best match now). Never one that can't be shown, such as paid VA-claims help.
-  const pinned = new Set(Object.keys(pitched).filter((id) => { const b = byId.get(id); return !!b && b.active && showable(labels.get(id)); }));
+  // picked for (else its best match now). Never one that can't be shown, such as paid VA-claims help, nor one the
+  // pick took out under the health rules (PM, 4 Dec: those rules come first).
+  const pinned = new Set(Object.keys(pitched).filter((id) => { const b = byId.get(id); return !!b && b.active && showable(labels.get(id)) && !got.out.includes(id); }));
   const extra: Pick[] = Array.from(pinned).filter((id) => !got.picks!.some((x) => x.id === id)).map((id) => {
     const h = got.history[id], s = scored.find((x) => x.b.id === id);
     const topic = t.topics.find((y) => y.name === h?.topic) ?? s?.named[0] ?? t.topics[0];
