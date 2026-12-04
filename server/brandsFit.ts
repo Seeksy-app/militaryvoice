@@ -659,6 +659,8 @@ export type Pick = { id: string; topic: string; why: string };
  */
 type Picks = {
   sig: string; at: string; picks: Pick[]; week?: string; weekIds?: string[]; history?: Record<string, Pick>;
+  /** The week of the show's first pick: no cap that week, it's still settling (PM, 4 Dec: the cap is for week-to-week change). */
+  firstWeek?: string;
   /** Taken out under the health or VA-claims rules, per show (id → day, ET); kept until an admin undoes it (PM, 4 Dec). */
   removed?: Record<string, string>;
   /** Undone by an admin: never taken out again on this show. */
@@ -783,7 +785,9 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
     const last = saved?.picks ?? [];
     const lastIds = new Set(last.map((x) => x.id));
     const week = weekKey();
-    const weekIds = saved?.week === week && saved.weekIds ? saved.weekIds : last.map((x) => x.id);
+    // Picks saved before firstWeek existed were all made this week (the cap began 4 Dec), so theirs is their week.
+    const firstWeek = saved?.firstWeek ?? saved?.week ?? week;
+    const weekIds = firstWeek === week ? [] : saved?.week === week && saved.weekIds ? saved.weekIds : last.map((x) => x.id);
     // A brand taken out under the rules stays out of this show's picks until an admin undoes it.
     const keepIds = new Set([...Array.from(lastIds), ...Array.from(pitched), ...restored]);
     const candidates = [...shortlist, ...scored.slice(SHORTLIST).filter((x) => keepIds.has(x.b.id))].filter((x) => !removed[x.b.id]);
@@ -800,7 +804,7 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
     for (const x of picks) history[x.id] = x;
     const keep = Object.fromEntries(Object.entries(history).slice(-100));
     // The first list is this week's starting point, so picks later this week are held to the cap too.
-    await setJson(pickKey(email), { sig, at: now(), picks, removed, restored, week, weekIds: weekIds.length ? weekIds : picks.map((x) => x.id), history: keep } satisfies Picks);
+    await setJson(pickKey(email), { sig, at: now(), picks, removed, restored, week, firstWeek, weekIds: weekIds.length ? weekIds : picks.map((x) => x.id), history: keep } satisfies Picks);
     return { picks, out: Object.keys(removed) };
   };
   if (admin) {
