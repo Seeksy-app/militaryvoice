@@ -693,8 +693,8 @@ const removedOf = (p: Picks | null): Record<string, string> => {
 export const NEW_PER_WEEK = 3;
 
 /** Changes when the show's topics or audience change, or the shortlist does (new searches, new labels). */
-/** Bumped when the pick's rules change, so every show is picked again once (v2, 4 Dec: health rules before "keep last"; v3: "unproven" made concrete). */
-const PICK_V = 4;
+/** Bumped when the pick's rules change, so every show is picked again once (v2, 4 Dec: health rules before "keep last"; v3: "unproven" made concrete; v4: ketamine; v5: VSOs never charge, a recruiting trial is research). */
+const PICK_V = 5;
 export function pickSig(t: Topics, shortlist: Scored[]): string {
   return createHash("sha256").update(JSON.stringify([PICK_V,
     t.audience, t.topics.map((x) => [x.name, x.episodes.length]),
@@ -742,8 +742,8 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
 - why: one short line on why it fits this show.
 - On a near-tie, a sponsor-sized or well-known brand ranks above a single local clinic or shop.
 - At most 3 brands that sell the same kind of product.
-- Never pick a brand that charges for help with disability or benefits claims (VA, Social Security or other). Free referral help is fine.
-- On health and PTSD topics, choose licensed treatment providers and established programs. Never pick an unproven treatment: one offered for a condition it isn't approved or established for (e.g. hyperbaric oxygen for brain injury or PTSD), or an unproven wellness offer. A licensed, established treatment for the condition it's approved for (e.g. TMS for depression) is fine. Ketamine clinics are unproven on PTSD topics (off-label IV ketamine isn't approved for PTSD); a provider of FDA-approved esketamine is fine on a depression topic.
+- Never pick a brand that charges for help with disability or benefits claims (VA, Social Security or other). Free referral help is fine. A veterans' service organization (such as the VFW, DAV or American Legion) or a free claims referral never counts as charging.
+- On health and PTSD topics, choose licensed treatment providers and established programs. Never pick an unproven treatment: one offered for a condition it isn't approved or established for (e.g. hyperbaric oxygen for brain injury or PTSD), or an unproven wellness offer. A licensed, established treatment for the condition it's approved for (e.g. TMS for depression) is fine. Ketamine clinics are unproven on PTSD topics (off-label IV ketamine isn't approved for PTSD); a provider of FDA-approved esketamine is fine on a depression topic. A registered clinical trial recruiting participants is research, not an unproven treatment offer.
 - The two rules above come first, even for brands marked last or pitched. Brands marked checked="yes" were checked by our team and meet them.
 - Brands marked last="yes" are on the show's list now. Keep them unless a new brand is clearly better for this show. Add at most 3 brands that aren't marked last.
 - Keep brands marked pitched="yes": the podcaster has pitched them.
@@ -786,7 +786,7 @@ export function steady(picks: Pick[], last: Pick[], weekIds: string[], can: Set<
  * in the background and shows the last saved pick). null: nothing saved and no new pick yet. Claude also sees the
  * brands on the list now (and pitched ones) when they've slipped below the shortlist, so it can keep them.
  */
-async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set<string>, admin: boolean): Promise<{ picks: Pick[] | null; out: string[]; history: Record<string, Pick>; error?: string }> {
+async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set<string>, admin: boolean): Promise<{ picks: Pick[] | null; out: string[]; history: Record<string, Pick>; restored: string[]; error?: string }> {
   const shortlist = scored.slice(0, SHORTLIST);
   const saved = await getJson<Picks | null>(pickKey(email), null);
   const history = { ...(saved?.history ?? {}) };
@@ -795,7 +795,7 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
   const removed = removedOf(saved);
   const restored = saved?.restored ?? [];
   const out = Object.keys(removed);
-  if (saved && saved.sig === sig) return { picks: saved.picks, out, history };
+  if (saved && saved.sig === sig) return { picks: saved.picks, out, history, restored };
   const make = async () => {
     const last = saved?.picks ?? [];
     const lastIds = new Set(last.map((x) => x.id));
@@ -823,7 +823,7 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
     return { picks, out: Object.keys(removed) };
   };
   if (admin) {
-    try { return { ...(await make()), history }; } catch (e) { console.warn("Brands fit pick failed:", email, (e as Error).message); return { picks: saved?.picks ?? null, out, history, error: (e as Error).message }; }
+    try { return { ...(await make()), history, restored }; } catch (e) { console.warn("Brands fit pick failed:", email, (e as Error).message); return { picks: saved?.picks ?? null, out, history, restored, error: (e as Error).message }; }
   }
   const at = Date.parse((await storage.getSetting(pickingKey(email))) || "") || 0;
   if (Date.now() - at > 5 * 60_000) {
@@ -831,7 +831,7 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
     const work = make().catch((e) => console.warn("Brands fit pick failed:", email, (e as Error).message)).finally(() => storage.setSetting(pickingKey(email), "").catch(() => undefined));
     try { waitUntil(work); } catch { /* not on Vercel: it runs on */ }
   }
-  return { picks: saved?.picks ?? null, out, history };
+  return { picks: saved?.picks ?? null, out, history, restored };
 }
 
 /** Monday of next week (UTC), as "Monday, December 7". */
@@ -964,18 +964,19 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   const byId = new Map(p.brands.map((b) => [b.id, b]));
   // A brand the podcaster has pitched stays on their list while its ads still run (PM, 4 Dec), on the topic it was
   // picked for (else its best match now). Never one that can't be shown, such as paid VA-claims help, nor one the
-  // pick took out under the health rules (PM, 4 Dec: those rules come first).
-  const pinned = new Set(Object.keys(pitched).filter((id) => { const b = byId.get(id); return !!b && b.active && showable(labels.get(id)) && !got.out.includes(id); }));
+  // pick took out under the health rules (PM, 4 Dec: those rules come first). A brand an admin put back (undo) is
+  // pinned the same way, so it shows even when the list is full: the last brand that isn't pinned makes room.
+  const pinned = new Set([...Object.keys(pitched), ...got.restored].filter((id) => { const b = byId.get(id); return !!b && b.active && showable(labels.get(id)) && !got.out.includes(id); }));
   const extra: Pick[] = Array.from(pinned).filter((id) => !got.picks!.some((x) => x.id === id)).map((id) => {
     const h = got.history[id], s = scored.find((x) => x.b.id === id);
     const topic = t.topics.find((y) => y.name === h?.topic) ?? s?.named[0] ?? t.topics[0];
-    return { id, topic: topic.name, why: h?.why ?? "pitched" };
+    return { id, topic: topic.name, why: h?.why ?? (pitched[id] ? "pitched" : "put back by an admin") };
   });
   const chosen = [...got.picks, ...extra].flatMap((x) => {
     const b = byId.get(x.id), label = labels.get(x.id), topic = t.topics.find((y) => y.name === x.topic);
     return b && label && showable(label) && topic ? [{ b, label, score: 0, fit: 0, topics: [topic], named: [topic], why: x.why }] : [];
   });
-  // The kind cap again, in code, in case the answer has four of one kind. Pitched brands always stay.
+  // The kind cap again, in code, in case the answer has four of one kind. Pitched and put-back brands always stay.
   const kept = new Set(varied(chosen, 10, pinned).map((x) => x.b.id));
   const top = chosen.filter((x) => kept.has(x.b.id));
   if (!top.length) return waiting ?? { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
@@ -998,6 +999,7 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
 function hiddenFor(t: Topics, brands: BrandAd[], labels: Map<string, Label>) {
   return score(t.topics, brands, labels, { hidden: true }).slice(0, 30).map((x) => ({
     id: x.b.id, name: x.b.name, by: hiddenBy(x.label), kind: x.label.kind, sells: x.label.sells, topic: x.named[0]?.name ?? "",
+    ad: x.b.text.slice(0, 400), adLibraryUrl: x.b.adLibraryUrl || x.b.pageUrl,
   }));
 }
 
@@ -1020,7 +1022,17 @@ async function undoTakenOut(email: string, id: string): Promise<boolean> {
   delete removed[id];
   const restored = Array.from(new Set([...(saved.restored ?? []), id]));
   const h = saved.history?.[id];
-  const picks = h && !saved.picks.some((x) => x.id === id) ? [...saved.picks, h].slice(0, 10) : saved.picks;
+  // On a full list it takes the place of the last brand the podcaster hasn't pitched (the payload pins it too).
+  const pitched = await getJson<Record<string, string>>(pitchedKey(email), {});
+  let picks = saved.picks;
+  if (h && !picks.some((x) => x.id === id)) {
+    picks = [...picks];
+    if (picks.length >= 10) {
+      const at = picks.map((x, i) => ({ x, i })).reverse().find(({ x }) => !pitched[x.id] && !(saved.restored ?? []).includes(x.id))?.i;
+      picks.splice(at ?? picks.length - 1, 1);
+    }
+    picks.push(h);
+  }
   await setJson(pickKey(email), { ...saved, out: undefined, removed, restored, picks } satisfies Picks);
   return true;
 }
