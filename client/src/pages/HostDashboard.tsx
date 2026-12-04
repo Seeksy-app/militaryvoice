@@ -99,7 +99,8 @@ import { MyAnalytics } from "@/components/MyAnalytics";
 import { PodcastChips, PodcastListens, usePodcastSources, ListingChips, useListings } from "@/components/PodcastStats";
 import { ConnectedAccountsStrip } from "@/components/ConnectedAccountsStrip";
 import { HomeFiles } from "@/components/HomeFiles";
-import { PodcastHosting, OPEN_SHOW_KEY } from "@/components/PodcastHosting";
+import { PodcastHosting, OPEN_SHOW_KEY, OPEN_TAB_KEY } from "@/components/PodcastHosting";
+import { BRANDS_FIT_KEY, BRANDFIT_SCROLL_KEY, fetchBrandsFit, type BrandsFit } from "@/components/BrandFit";
 import { BioBuilder } from "@/components/BioBuilder";
 import { GetTheApp } from "@/components/GetTheApp";
 import { isPodcaster, pathOf } from "@shared/schema";
@@ -858,6 +859,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
     enabled: !!data,
     staleTime: 60_000,
   });
+  // Brands that fit your show: the Brands shortcut is offered only while its launch switch is on for this account.
+  const { data: brandsFit } = useQuery<BrandsFit>({ queryKey: BRANDS_FIT_KEY, queryFn: fetchBrandsFit, enabled: !!data, staleTime: 5 * 60_000, retry: false });
   const { data: recsMine } = useQuery<{ clipStatus?: string }[]>({
     queryKey: ["/api/host/recordings"],
     queryFn: async () => (await apiRequest("GET", "/api/host/recordings")).json(),
@@ -1752,6 +1755,15 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                       { key: "social-stats", art: "trend", title: "Social stats", hint: "How posts did", go: () => goTo("analytics") },
                       { key: "email", art: "mail", title: "Audience", hint: "Email your subscribers", go: () => goTo("fans") },
                       { key: "discovery", art: "compass", title: "Discovery", hint: "Guests, sponsors", go: () => goTo("discovery") },
+                      // Brands (Andrew, 4 Dec: "Add Brands to shortcuts"): Podcast Settings → Sponsors, at "Brands that fit your show".
+                      ...(path !== "planner" && brandsFit?.on ? [{ key: "brands", art: "handshake" as const, title: "Brands", hint: "Sponsors that fit your show", phoneHint: "Sponsors that fit", go: () => {
+                        const first = shows.find((x) => x.show?.id && !x.show.newFeedUrl)?.show?.id;
+                        try {
+                          if (first) { sessionStorage.setItem(OPEN_SHOW_KEY, String(first)); sessionStorage.setItem(OPEN_TAB_KEY, "sponsors"); }
+                          sessionStorage.setItem(BRANDFIT_SCROLL_KEY, "1");
+                        } catch { /* fine */ }
+                        goTo("podcast");
+                      } }] : []),
                       ...(path !== "planner" ? [{ key: "events", art: "party" as const, title: "Events", hint: "Yours and others", go: () => goTo("myevents") }] : []),
                       { key: "studio", art: "tv", title: "Studios", hint: "Record or go live", go: () => goTo("studio") },
                     ];

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,11 @@ export type BrandsFit = {
   state?: "transcripts" | "reading" | "searching" | "ready" | "none"; message?: string;
   brands?: FitBrand[]; lastUpdated?: string | null;
 };
-const KEY = ["/api/host/brands-fit"];
+export const BRANDS_FIT_KEY = ["/api/host/brands-fit"];
+const KEY = BRANDS_FIT_KEY;
+/** Set by the dashboard's Brands shortcut: once the section is on screen, scroll to it. */
+export const BRANDFIT_SCROLL_KEY = "mv:brandfit-scroll";
+export const fetchBrandsFit = async (): Promise<BrandsFit> => (await apiRequest("GET", "/api/host/brands-fit")).json();
 
 // "2026-12-03" or a full time → "Dec 3" (a bare date is read as that day, not UTC midnight).
 const day = (d: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T12:00:00` : d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -49,18 +53,29 @@ const WAIT: Record<"transcripts" | "reading" | "searching" | "none", [string, st
 
 export function BrandFit() {
   const q = useQuery<BrandsFit>({
-    queryKey: KEY, queryFn: async () => (await apiRequest("GET", "/api/host/brands-fit")).json(), staleTime: 5 * 60_000, retry: false,
+    queryKey: KEY, queryFn: fetchBrandsFit, staleTime: 5 * 60_000, retry: false,
     refetchInterval: (query) => (query.state.data?.state === "reading" ? 10_000 : false),
   });
   const [pitch, setPitch] = useState<FitBrand | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const d = q.data;
-  if (!d?.on || !d.state) return null;
+  const shown = !!(d?.on && d.state);
+  useEffect(() => {
+    if (!d) return;
+    let want = false;
+    try { want = !!sessionStorage.getItem(BRANDFIT_SCROLL_KEY); sessionStorage.removeItem(BRANDFIT_SCROLL_KEY); } catch { /* fine */ }
+    if (!want || !shown) return;
+    // A beat for the spots above to lay out, so the heading lands at the top.
+    const t = window.setTimeout(() => box.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+    return () => window.clearTimeout(t);
+  }, [d, shown]);
+  if (!shown || !d) return null;
   const brands = (d.brands ?? []).slice(0, 10);
   const ready = d.state === "ready" && brands.length > 0;
   const wait = ready ? null : d.state === "ready" ? "none" : d.state;
   const have = d.transcribed ?? 0, need = d.needed ?? 3;
   return (
-    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="brandfit">
+    <div ref={box} className="scroll-mt-20 rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="brandfit">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 className="text-sm font-semibold">Brands that fit your show</h2>
         {ready && <p className="text-xs text-muted-foreground">Updated weekly{d.lastUpdated ? ` · Last updated ${day(d.lastUpdated)}` : ""}</p>}

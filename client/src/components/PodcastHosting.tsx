@@ -102,6 +102,8 @@ const dateOf = (iso: string) => (iso ? new Date(iso).toLocaleDateString(undefine
 
 /** The dashboard's Episodes card leaves the one show with drafts here, so Podcast opens on its episodes. */
 export const OPEN_SHOW_KEY = "mv:podcast-open-show";
+/** ...and the tab to open it on (the Brands shortcut: Sponsors). */
+export const OPEN_TAB_KEY = "mv:podcast-open-tab";
 
 export function PodcastHosting() {
   const { toast } = useToast();
@@ -126,9 +128,11 @@ export function PodcastHosting() {
   // ...unless a link asks for a tab (?tab=directories, from Ask Alex's "Take me there").
   const [tab, setTab] = useState<PodTab>(() => {
     try {
-      const u = new URL(window.location.href); const want = u.searchParams.get("tab");
+      const u = new URL(window.location.href); let want = u.searchParams.get("tab");
+      const kept = sessionStorage.getItem(OPEN_TAB_KEY);
+      if (kept) { sessionStorage.removeItem(OPEN_TAB_KEY); want = kept; }
       if (!want) return "episodes";
-      u.searchParams.delete("tab"); window.history.replaceState(null, "", u.pathname + u.search);
+      if (u.searchParams.has("tab")) { u.searchParams.delete("tab"); window.history.replaceState(null, "", u.pathname + u.search); }
       return (["episodes", "publishing", "sponsors", "move", "directories", "details", "guests", "pitch", "invite"] as const).find((x) => x === want) ?? "episodes";
     } catch { return "episodes"; }
   });
