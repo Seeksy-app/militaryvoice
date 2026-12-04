@@ -1039,6 +1039,25 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
     try { res.json(await run({ only: String(req.body?.email ?? "").trim() || undefined, search: true, terms })); } catch (e) { fail(res, e); }
   });
 
+  /** Read only, no Claude, no search: every account the run covers, with where its topics and pick stand. */
+  app.get("/api/admin/brands-fit/shows", requireAdmin, platformOnly, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      const s = await settings();
+      const emails = s.launch === "off" ? await runAccounts({ ...s, launch: "all" }) : await runAccounts(s);
+      const shows = [];
+      for (const email of emails) {
+        const t = await getJson<Topics | null>(topicsKey(email), null);
+        const pk = await getJson<Picks | null>(pickKey(email), null);
+        shows.push({
+          email, topics: t?.topics?.length ?? 0, topicsAt: t?.at ?? null,
+          picks: pk?.picks?.length ?? 0, pickedAt: pk?.at ?? null, takenOut: Object.keys(removedOf(pk)).length,
+        });
+      }
+      res.json({ shows });
+    } catch (e) { fail(res, e); }
+  });
+
   /** Undo a wrong removal: { email, id }. Returns the show's taken-out list after the undo. */
   app.post("/api/admin/brands-fit/taken-out/undo", requireAdmin, platformOnly, async (req, res) => {
     const email = String(req.body?.email ?? "").trim().toLowerCase();
