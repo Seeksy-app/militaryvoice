@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, Loader2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { BrandMark } from "@/components/BrandMark";
@@ -173,7 +173,6 @@ export function ConnectYoutube({ row = false }: { row?: boolean } = {}) {
   });
   if (!data) return null;
   const connect = !!data.canConnect;
-  const pill = "flex items-center gap-1.5 rounded-full bg-[#d1fadf] px-3 py-1 text-[13px] font-bold text-[#067647]";
   const ghost = "h-8 rounded-full border border-[#d0d5dd] bg-white px-3.5 text-xs font-semibold hover:bg-[#f9fafb]";
   const channel = data.legacy?.channelTitle || "your channel";
   const line = data.saved
@@ -194,14 +193,12 @@ export function ConnectYoutube({ row = false }: { row?: boolean } = {}) {
         </div>
         {data.saved && !changing && (
           <div className="flex items-center gap-1.5">
-            <span className={pill}><Check className="h-3.5 w-3.5" /> Ready</span>
             <button type="button" onClick={() => setChanging(true)} className={ghost} data-testid="youtube-key-change">Change</button>
             <button type="button" onClick={() => remove.mutate()} disabled={remove.isPending} className="h-8 px-2 text-xs font-semibold text-[#667085] hover:text-[#b42318]" data-testid="youtube-key-remove">Remove</button>
           </div>
         )}
         {data.legacy && !changing && (
           <div className="flex items-center gap-1.5">
-            <span className={pill}><Check className="h-3.5 w-3.5" /> Connected</span>
             <button type="button" onClick={() => disconnect.mutate()} disabled={disconnect.isPending} className={ghost} data-testid="youtube-disconnect">Disconnect</button>
           </div>
         )}

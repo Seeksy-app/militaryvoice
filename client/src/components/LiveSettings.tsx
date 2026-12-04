@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { BrandMark, BrandGroup } from "@/components/BrandMark";
 import { ConnectYoutube } from "@/components/ConnectYoutube";
+import { LinkedinLiveRow } from "@/components/ConnectLinkedin";
 import { InfoTip } from "@/components/InfoTip";
 import { FacebookKeySteps } from "@/components/FacebookKeySteps";
 import { showGuide, type GuideStep } from "@/components/Guide";
@@ -340,6 +341,7 @@ export function LiveSettings() {
       <div className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
         <LivePageRow />
         <ConnectYoutube row />
+        <LinkedinLiveRow />
         <KeysRows />
       </div>
       <ShowLogoRow />

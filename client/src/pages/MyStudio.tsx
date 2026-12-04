@@ -37,6 +37,7 @@ import { AddDestinationSheet, DestinationBar, anyDestinationOn } from "@/compone
 import { CopyLinkButton } from "@/components/WatchLink";
 import { RoomStage } from "@/components/RoomStage";
 import { YoutubeKeyForm, useYoutubeKey, useYoutubeConnectResult, youtubeConnectHref } from "@/components/ConnectYoutube";
+import { GoLiveLinkedinRow, linkedinOn, useLinkedin, useLinkedinConnectResult } from "@/components/ConnectLinkedin";
 import { PrompterNews, PrompterOverlay, PrompterSwitch, ScriptsBar, usePrompter, useStudioNotes, type NotesSync } from "@/components/room/Teleprompter";
 import { pdfToPictures, useDeck } from "@/components/room/slides";
 import { NewVersionBar } from "@/components/NewVersionBar";
@@ -111,6 +112,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
   const { toast } = useToast();
   useInter();
   useYoutubeConnectResult();
+  useLinkedinConnectResult();
   const [conn, setConn] = useState<Conn | null>(null);
   const [setup, setSetup] = useState<Setup | null>(null);
   const [left, setLeft] = useState(false);
@@ -1575,6 +1577,16 @@ function Sheet({ onClose, width = 640, children, testId }: { onClose: () => void
 }
 
 /** Exported for the help article's picture of it (/help/youtube). */
+/** Go live's watch-page row on phones: "Copy link" as the line under the name, then "Copied". */
+function PhoneCopyLink({ url }: { url: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button type="button" onClick={() => void navigator.clipboard.writeText(url).then(() => { setDone(true); window.setTimeout(() => setDone(false), 2000); }).catch(() => {})} className="text-[13px] font-semibold text-[#053877] underline decoration-[#98a2b3] underline-offset-2 sm:hidden" data-testid="golive-page-copy-phone">
+      {done ? "Copied" : "Copy link"}
+    </button>
+  );
+}
+
 export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClose: () => void; onAdd: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -1584,6 +1596,9 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
   // Connect YouTube as the main way in (Andrew, 22 Nov: "Yes, build it"): admins while Google verifies the app.
   const canConnect = !!useYoutubeKey().data?.canConnect;
   const [pasting, setPasting] = useState(false);
+  // LinkedIn Live (4 Dec): its own row under YouTube while the account can use it; the live start includes it when ready and on.
+  const li = useLinkedin().data;
+  const liOn = linkedinOn(li);
   // "Also record to my Library" (Andrew, 22 Nov: "They may not want to go live. They just may want to record it"):
   // on by default, untick to stream only. Already recording: it stays on and can't be unticked here.
   const [alsoRecord, setAlsoRecord] = useState(true);
@@ -1597,7 +1612,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
   };
   const ytOn = studio.youtube && studio.youtubeOn;
   const pageOn = !!studio.livePage?.on;
-  const anyOn = pageOn || ytOn || studio.streams.some((s) => s.on);
+  const anyOn = pageOn || ytOn || liOn || studio.streams.some((s) => s.on);
   /** Their MilitaryVoices live page on or off: the same switch as Integrations → Live. */
   const togglePage = async () => {
     setBusy("patch"); setError("");
@@ -1629,31 +1644,34 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
         {studio.livePage?.url && (
           <div className={`flex items-center gap-3 rounded-2xl border p-4 sm:gap-4 ${pageOn ? "border-2 border-[#053877] bg-[#f5f8fd] p-[15px]" : "border-[#e4e7ec]"}`} data-testid="golive-page-row">
             <div className={`${icon} text-[13px] font-extrabold tracking-tight text-white`} style={{ background: NAVY }}>MV</div>
-            <div className="min-w-0 flex-1"><p className="font-semibold">Your watch page</p><p className="truncate text-[13px] text-[#475467]">{studio.livePage.url.replace(/^https?:\/\/(www\.)?/, "")}</p></div>
-            <CopyLinkButton url={studio.livePage.url} testId="golive-page-copy" />
-            <button type="button" onClick={() => void togglePage()} disabled={busy !== ""} aria-pressed={pageOn} className={`h-9 rounded-xl px-4 text-sm font-bold disabled:opacity-60 ${pageOn ? "text-white" : "border border-[#d0d5dd] bg-white text-[#344054]"}`} style={pageOn ? { background: NAVY } : undefined} data-testid="golive-page-toggle">{pageOn ? "Selected" : "Select"}</button>
+            {/* On phones the address would be cut to "militaryv…", so Copy link takes its line and the name stays whole (PM, 4 Dec). */}
+            <div className="min-w-0 flex-1"><p className="whitespace-nowrap font-semibold"><span className="hidden sm:inline">Your watch page</span><span className="sm:hidden">Watch page</span></p><p className="hidden truncate text-[13px] text-[#475467] sm:block">{studio.livePage.url.replace(/^https?:\/\/(www\.)?/, "")}</p><PhoneCopyLink url={studio.livePage.url} /></div>
+            <span className="hidden sm:block"><CopyLinkButton url={studio.livePage.url} testId="golive-page-copy" /></span>
+            <button type="button" onClick={() => void togglePage()} disabled={busy !== ""} aria-pressed={pageOn} className={`h-9 shrink-0 rounded-xl px-3 text-sm font-bold disabled:opacity-60 sm:px-4 ${pageOn ? "text-white" : "border border-[#d0d5dd] bg-white text-[#344054]"}`} style={pageOn ? { background: NAVY } : undefined} data-testid="golive-page-toggle">{pageOn ? "Selected" : "Select"}</button>
           </div>
         )}
         {/* YouTube by their own stream key (Andrew, 22 Nov: "Yes, one connection"); the old Google sign-in still works until they save one. */}
         <div className={`rounded-2xl border p-4 ${ytOn ? "border-2 border-[#053877] bg-[#f5f8fd] p-[15px]" : "border-[#e4e7ec]"}`} data-testid="golive-youtube-row">
           <div className="flex items-center gap-4">
             <div className={`${icon} bg-white ring-1 ring-black/10`}><BrandMark brand="youtube" className="h-6 w-6" /></div>
-            <div className="min-w-0 flex-1"><p className="font-semibold">YouTube</p><p className="truncate text-[13px] text-[#475467]">{studio.youtubeKey ? `Your stream key ${studio.youtubeKey}` : studio.youtube ? "Your channel · connected" : canConnect ? "Not connected yet" : "Paste your stream key once, then it's one press."}</p></div>
+            <div className="min-w-0 flex-1"><p className="font-semibold">YouTube</p><p className="truncate text-[13px] text-[#475467]">{studio.youtubeKey ? <><span className="sm:hidden">Stream key saved</span><span className="hidden sm:inline">Your stream key {studio.youtubeKey}</span></> : studio.youtube ? <><span className="sm:hidden">Connected</span><span className="hidden sm:inline">Your channel · connected</span></> : canConnect ? "Not connected yet" : "Paste your stream key once, then it's one press."}</p></div>
             {!studio.youtube && canConnect && !pasting && (
               <div className="flex shrink-0 flex-col items-end gap-1">
                 <a href={youtubeConnectHref("studio")} className="flex h-9 items-center rounded-xl px-4 text-sm font-bold text-white" style={{ background: NAVY }} data-testid="golive-youtube-connect">Connect YouTube</a>
                 <button type="button" onClick={() => setPasting(true)} className="text-[13px] font-semibold text-[#053877] underline decoration-[#98a2b3] underline-offset-2" data-testid="golive-youtube-paste">or paste a stream key</button>
               </div>
             )}
-            {studio.youtube && <button type="button" onClick={() => void patch({ youtubeOn: !studio.youtubeOn })} disabled={busy !== ""} aria-pressed={ytOn} className={`h-9 rounded-xl px-4 text-sm font-bold disabled:opacity-60 ${ytOn ? "text-white" : "border border-[#d0d5dd] bg-white"}`} style={ytOn ? { background: NAVY } : undefined} data-testid="golive-youtube">{ytOn ? "Selected" : "Select"}</button>}
+            {studio.youtube && <button type="button" onClick={() => void patch({ youtubeOn: !studio.youtubeOn })} disabled={busy !== ""} aria-pressed={ytOn} className={`h-9 shrink-0 rounded-xl px-3 text-sm font-bold disabled:opacity-60 sm:px-4 ${ytOn ? "text-white" : "border border-[#d0d5dd] bg-white"}`} style={ytOn ? { background: NAVY } : undefined} data-testid="golive-youtube">{ytOn ? "Selected" : "Select"}</button>}
           </div>
           {!studio.youtube && (!canConnect || pasting) && <div className="mt-3 pl-[60px]"><YoutubeKeyForm compact onSaved={() => { if (!studio.youtubeOn) void patch({ youtubeOn: true }); }} /></div>}
         </div>
+        <GoLiveLinkedinRow />
         <div className={`rounded-2xl border p-4 ${studio.streams.some((s) => s.on) ? "border-2 border-[#053877] bg-[#f5f8fd] p-[15px]" : "border-[#e4e7ec]"}`}>
-          <div className="flex items-center gap-4">
+          {/* On phones Add one drops under the name, as Connect does, so the name keeps to one or two lines (PM, 4 Dec). */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <div className={`${icon} bg-[#eef3fb] text-[#053877]`}><Plus className="h-5 w-5" /></div>
-            <div className="min-w-0 flex-1"><p className="font-semibold">Facebook, LinkedIn, Twitch and more</p><p className="text-[13px] text-[#475467]">With a stream key from that site.</p></div>
-            <button type="button" onClick={onAdd} className="h-9 rounded-xl border border-[#d0d5dd] bg-white px-4 text-sm font-semibold" data-testid="golive-add-key">Add one</button>
+            <div className="min-w-0 flex-1"><p className="font-semibold">{li?.can ? "Facebook, Twitch and more" : "Facebook, LinkedIn, Twitch and more"}</p><p className="text-[13px] text-[#475467]">With a stream key from that site.</p></div>
+            <div className="w-full pl-[60px] sm:w-auto sm:pl-0"><button type="button" onClick={onAdd} className="h-9 rounded-xl border border-[#d0d5dd] bg-white px-4 text-sm font-semibold" data-testid="golive-add-key">Add one</button></div>
           </div>
           {studio.streams.length > 0 && (
             <ul className="mt-3 space-y-1.5 pl-[60px]">
@@ -1668,7 +1686,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
         </div>
       </div>
       {studio.canRecord && (
-        <label className={`mt-4 flex items-start gap-3 rounded-2xl border p-4 ${recordToo ? "border-[#abefc6] bg-[#f6fef9]" : "border-[#e4e7ec]"} ${studio.recording ? "" : "cursor-pointer"}`} data-testid="golive-record-row">
+        <label className={`mt-4 flex items-start gap-3 rounded-2xl border p-4 border-[#e4e7ec] bg-white ${studio.recording ? "" : "cursor-pointer"}`} data-testid="golive-record-row">
           <input type="checkbox" checked={recordToo} disabled={!!studio.recording || busy !== ""} onChange={(e) => setAlsoRecord(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#067647]" data-testid="golive-also-record" />
           <span className="min-w-0">
             <span className="block font-semibold">Also record to my Library</span>
@@ -1679,6 +1697,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
       <label className="mt-5 block text-sm font-semibold" htmlFor="live-title">Title of your show</label>
       <input id="live-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} className="mt-1.5 h-12 w-full rounded-xl border border-[#d0d5dd] px-4 text-[15px] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" />
       {ytOn && studio.youtubeKey && <p className="mt-1.5 text-[13px] text-[#667085]" data-testid="golive-yt-title-note">On YouTube it goes live under your channel's default title, set in YouTube Studio.</p>}
+      {liOn && <p className="mt-1.5 text-[13px] text-[#667085]" data-testid="golive-li-note">LinkedIn ends a live video at 4 hours.</p>}
       {error && <p className="mt-3 text-sm font-medium text-[#b42318]">{error}</p>}
       <div className="mt-6 flex items-center justify-end gap-3">
         {!anyOn && <p className="mr-auto text-[13px] text-[#667085]">Pick your page, YouTube or a key to go live.</p>}
