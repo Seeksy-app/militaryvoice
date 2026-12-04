@@ -51,6 +51,14 @@ export function weekKey(d = new Date()): string {
 export const normTerm = (s: string) => s.toLowerCase().replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
 const normWords = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[^a-z0-9']+/g, " ").replace(/\s+/g, " ").trim();
 
+/**
+ * Text that's safe to send to Claude: no half emoji (a cut like slice(0, 350) can split one, and Anthropic refused the
+ * whole label batch on 4 Dec: "unexpected end of hex escape"), and no control characters but line breaks and tabs.
+ */
+export const forClaude = (s: string) => s
+  .replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+
 async function getJson<T>(key: string, blank: T): Promise<T> {
   try { const v = await storage.getSetting(key); return v ? (JSON.parse(v) as T) : blank; } catch { return blank; }
 }
@@ -124,7 +132,7 @@ export async function buildTopics(email: string): Promise<Topics | null> {
 - search: 2 to 4 words for what a company would SELL these listeners on this topic: a product, a service or a kind of business, the way it reads in an ad. Good: "veteran PTSD treatment", "veteran careers", "veteran owned", "VA home loan", "military history tours", "CPAP machines". Wrong: the subject itself or anything that finds books, stories or films ("combat stories", "military history", "military training"). Never a person's name or the show's name.
 - keywords: 4 to 10 single words a company's ad would use if its product really fits this topic (for sleep: "sleep", "insomnia", "mattress", "cpap", "nightmares"). Specific words only: never "veteran", "military", "discount", "service" or "family".
 - quotes: 0 to 2 per topic, copied word for word from the transcript of that episode, 8 to 30 words, something a sponsor would like to hear. No changes, no "…".`,
-    messages: [{ role: "user", content: doc }],
+    messages: [{ role: "user", content: forClaude(doc) }],
   });
   const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
   // A cut-off answer is no answer: nothing is saved, and the next visit or run reads again.
@@ -170,7 +178,7 @@ async function audienceOnly(titles: string[], topicNames: string[], samples: str
     model: "claude-sonnet-5",
     max_tokens: 200,
     system: `Who listens to this podcast? Answer with JSON only: {"audience":"…"}, a short noun phrase with no period, under 15 words (e.g. "veterans and military families starting a business"). Only from what's given.`,
-    messages: [{ role: "user", content: `Episodes: ${titles.join("; ")}\nTopics: ${topicNames.join("; ")}\n\n${samples.join("\n[…]\n")}` }],
+    messages: [{ role: "user", content: forClaude(`Episodes: ${titles.join("; ")}\nTopics: ${topicNames.join("; ")}\n\n${samples.join("\n[…]\n")}`) }],
   });
   const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
   try { return cleanAudience((JSON.parse((raw.match(/\{[\s\S]*\}/) ?? ["{}"])[0]) as { audience?: unknown }).audience); } catch { return ""; }
@@ -293,7 +301,13 @@ export async function labelBrands(brands: BrandAd[]): Promise<Map<string, Label>
   for (let i = 0; i < todo.length; i += 40) batches.push(todo.slice(i, i + 40));
   // Three calls at a time, so a whole-pool re-read stays inside one admin request; each batch is kept as it lands.
   let next = 0;
-  const worker = async () => { while (next < batches.length) await labelBatch(batches[next++], have); };
+  // A batch Claude refuses is logged and left unlabelled (tried again next time); the other batches still land.
+  const worker = async () => {
+    while (next < batches.length) {
+      const batch = batches[next++];
+      try { await labelBatch(batch, have); } catch (e) { console.warn("Brands fit labels failed:", batch.length, "advertisers,", (e as Error).message.slice(0, 200)); }
+    }
+  };
   await Promise.all([worker(), worker(), worker()]);
   return have;
 }
@@ -311,7 +325,7 @@ async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<v
 - for: who it's for, in under 8 words ("people with sleep apnea", "older adults", "veterans").
 - real: true only when it's a product or service a listener could buy or use. False for books and stories, causes, pages, events with nothing to buy.
 - national: true when it sells across the US or online; false for one local shop, clinic, office or town.`,
-      messages: [{ role: "user", content: doc }],
+      messages: [{ role: "user", content: forClaude(doc) }],
     });
     const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
     const m = raw.match(/\{[\s\S]*\}/);
@@ -647,7 +661,7 @@ export async function claudePick(t: Topics, shortlist: Scored[]): Promise<Pick[]
 - On a near-tie, a sponsor-sized or well-known brand ranks above a single local clinic or shop.
 - At most 3 brands that sell the same kind of product.
 - Fewer than 10 is fine. Never add a brand that isn't in the list.`,
-    messages: [{ role: "user", content: doc }],
+    messages: [{ role: "user", content: forClaude(doc) }],
   });
   if (out.stop_reason === "max_tokens") throw new Error("pick answer cut off");
   const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
