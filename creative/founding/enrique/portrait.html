@@ -1,0 +1,32 @@
+<!doctype html><!-- Makes portrait.jpg (1000x1000) from show-art.jpg. Chrome blocks reading pixels from a file:// image, so render it with show-art.jpg inlined as a data: URL. --><html><body style="margin:0;background:#000"><canvas id="c" width="1000" height="1000"></canvas>
+<script>
+// Square crop of his show-art photo, in the art's own 3000px space: x -260..1740, y 180..2180 (whole head with headroom, face near centre).
+const X0 = -260, Y0 = 180, W = 2000, k = 1000 / W;
+const img = new Image();
+img.onload = () => {
+  // The backdrop's own colour, from a clean patch between his ear and the show title.
+  const t = document.createElement("canvas"); t.width = 200; t.height = 200;
+  const tc = t.getContext("2d"); tc.drawImage(img, 1250, 950, 200, 200, 0, 0, 200, 200);
+  const d = tc.getImageData(0, 0, 200, 200).data; let r = 0, g = 0, b = 0;
+  for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+  const n = d.length / 4, bg = `rgb(${Math.round(r / n)},${Math.round(g / n)},${Math.round(b / n)})`;
+  // Left of the art's edge: the arm mirrored, fading in below his head, so the shoulder carries on with no seam.
+  const o = document.createElement("canvas"); o.width = 400; o.height = 3000;
+  const oc = o.getContext("2d"); oc.translate(400, 0); oc.scale(-1, 1); oc.drawImage(img, 0, 0, 400, 3000, 0, 0, 400, 3000);
+  oc.setTransform(1, 0, 0, 1, 0, 0); oc.globalCompositeOperation = "destination-in";
+  const fade = oc.createLinearGradient(0, 1340, 0, 1470); fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(1, "#000");
+  oc.fillStyle = fade; oc.fillRect(0, 0, 400, 3000);
+  const c = document.getElementById("c").getContext("2d");
+  c.fillStyle = bg; c.fillRect(0, 0, 1000, 1000);
+  c.save(); c.scale(k, k); c.translate(-X0, -Y0);
+  c.drawImage(img, 0, 0);
+  c.drawImage(o, -400, 0);
+  // The show title sits right of his head: cover it in the backdrop colour, soft-edged for the neon glow.
+  c.filter = "blur(14px)"; c.fillStyle = bg;
+  c.fillRect(1185, -100, 1000, 1060);
+  c.fillRect(1460, 900, 800, 360);
+  c.restore();
+  document.title = bg;
+};
+img.src = "show-art.jpg";
+</script></body></html>

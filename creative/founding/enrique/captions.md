@@ -24,7 +24,7 @@ Listen at militaryvoices.ai/dtlwpodcast
 #Leadership #CareerGrowth #VeteranPodcast
 
 ## Checks
-- Photos and show art are his own, from his SmartLink and his podcast feed.
+- Photos and show art are his own, from his podcast feed artwork. The circle photo is cut from it (portrait.jpg, made by portrait.html), because his SmartLink photo cuts off the top of his head.
 - "Every Monday" comes from his feed: episodes went out Mon 16, 23 and 30 Nov.
 - His show art says "award-winning". That's his own claim, and we don't repeat it in the text.
 - No Andrew name, no VFW, no audience numbers, no pastels or pills.
