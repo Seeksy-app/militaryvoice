@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Loader2, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,12 +25,18 @@ export type BrandsFit = {
   on: boolean; show?: { title: string; artwork: string }; transcribed?: number; needed?: number;
   state?: "transcripts" | "reading" | "searching" | "ready" | "none"; message?: string;
   brands?: FitBrand[]; lastUpdated?: string | null;
+  // Paging (Engineering, 4 Dec): brands is the slice [offset, offset+limit); more = offset+limit < total.
+  total?: number; offset?: number; limit?: number; more?: boolean;
 };
 export const BRANDS_FIT_KEY = ["/api/host/brands-fit"];
 const KEY = BRANDS_FIT_KEY;
 /** Set by the dashboard's Brands shortcut: once the section is on screen, scroll to it. */
 export const BRANDFIT_SCROLL_KEY = "mv:brandfit-scroll";
 export const fetchBrandsFit = async (): Promise<BrandsFit> => (await apiRequest("GET", "/api/host/brands-fit")).json();
+// The first 10 come from the shared query above; each "Show more" asks for the next PAGE. The pages sit
+// under the same key prefix, so the invalidate after a pitch refreshes every page on screen.
+const FIRST = 10, PAGE = 20;
+const fetchPage = async (offset: number): Promise<BrandsFit> => (await apiRequest("GET", `/api/host/brands-fit?offset=${offset}&limit=${PAGE}`)).json();
 
 // "2026-12-03" or a full time → "Dec 3" (a bare date is read as that day, not UTC midnight).
 const day = (d: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T12:00:00` : d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -57,6 +63,9 @@ export function BrandFit() {
     refetchInterval: (query) => (query.state.data?.state === "reading" ? 10_000 : false),
   });
   const [pitch, setPitch] = useState<FitBrand | null>(null);
+  const [pages, setPages] = useState(0);
+  const offsets = Array.from({ length: pages }, (_, i) => FIRST + i * PAGE);
+  const more = useQueries({ queries: offsets.map((o) => ({ queryKey: [...KEY, "page", o], queryFn: () => fetchPage(o), staleTime: 5 * 60_000, retry: false })) });
   const box = useRef<HTMLDivElement>(null);
   const d = q.data;
   const shown = !!(d?.on && d.state);
@@ -70,7 +79,13 @@ export function BrandFit() {
     return () => window.clearTimeout(t);
   }, [d, shown]);
   if (!shown || !d) return null;
-  const brands = (d.brands ?? []).slice(0, 10);
+  // Pitched and restored brands always come back, so the same brand can sit in two slices: keep the first.
+  const seen = new Set<string>();
+  const brands = [d.brands ?? [], ...more.map((m) => m.data?.brands ?? [])].flat().filter((b) => !seen.has(b.id) && !!seen.add(b.id));
+  const last = pages ? more[pages - 1] : null;
+  const loading = !!last?.isFetching && !last.data;
+  const hasMore = last ? (last.isError ? true : !!last.data?.more) : !!d.more;
+  const total = Math.max(d.total ?? 0, brands.length);
   const ready = d.state === "ready" && brands.length > 0;
   const wait = ready ? null : d.state === "ready" ? "none" : d.state;
   const have = d.transcribed ?? 0, need = d.needed ?? 3;
@@ -93,9 +108,25 @@ export function BrandFit() {
           )}
         </div>
       ) : (
-        <ul className="mt-2 divide-y divide-border">
-          {brands.map((b) => <BrandRow key={b.id} b={b} onPitch={() => setPitch(b)} />)}
-        </ul>
+        <>
+          <ul className="mt-2 divide-y divide-border">
+            {brands.map((b) => <BrandRow key={b.id} b={b} onPitch={() => setPitch(b)} />)}
+          </ul>
+          {hasMore && (
+            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3.5" data-testid="brandfit-more-row">
+              <p className="text-xs tabular-nums text-muted-foreground">{last?.isError ? "Couldn't load more brands. Try again." : `${brands.length} of ${total} brands`}</p>
+              <Button
+                variant="outline"
+                disabled={loading}
+                onClick={() => (last?.isError ? void last.refetch() : setPages((n) => n + 1))}
+                className="h-8 gap-1.5 rounded-lg px-3 lg:h-9 lg:px-4"
+                data-testid="brandfit-more"
+              >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}{last?.isError ? "Try again" : "Show more"}
+              </Button>
+            </div>
+          )}
+        </>
       )}
       <PitchDialog key={pitch?.id ?? ""} b={pitch} onClose={() => setPitch(null)} />
     </div>
