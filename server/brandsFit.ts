@@ -7,7 +7,7 @@
 //    is searched once for all of them (SerpApi meta_ad_library, the same as Prospects), kept 7 days.
 //    Budget: a weekly cap (40 to start), and no search at all once the account has 150 or fewer left
 //    (account.json is free and read before every search). Never a retry, never a loop.
-// 3. Match: each advertiser (labelled once by Claude; paid VA-claims help is never shown) is scored against the show's topics for a shortlist of 40 (cheap, words only), then
+// 3. Match: each advertiser (labelled once by Claude; paid claims help and lead-gen pages are never shown) is scored against the show's topics for a shortlist of 40 (cheap, words only), then
 //    Claude picks up to 10 from it, each with the show topic it fits (PM, 3 Dec: weights alone kept trading one
 //    wrong brand for another). Its answer is checked against the shortlist and the topics; on a failed call the
 //    last saved pick stays. The list is steady: at most 3 new brands a week, and a pitched brand stays while it advertises.
@@ -304,14 +304,16 @@ export function groupAds(ads: Record<string, any>[]): BrandAd[] {
  * what they sell, not on the words of one ad.
  */
 /**
- * claims: it charges veterans for help with VA disability claims or ratings (PM, 4 Dec). The VA limits who may charge
- * for this, and "claim shark" companies hurt our audience: never shown, whatever the pick says.
+ * claims: it charges for help with disability or benefits claims, VA, Social Security or other (PM, 4 Dec). The VA limits who may charge
+ * for this, and "claim shark" companies hurt our audience: never shown, whatever the pick says. Free referral help is fine.
+ * leadgen: a page that collects contact details to pass on, or "benefit information" with no real product of its own:
+ * never shown either.
  */
-export type Label = { kind: string; sells: string; for: string; real: boolean; national: boolean; claims?: boolean; v?: number; at: string };
-/** Labels from before this are read again (v3, 4 Dec: the claims flag). */
-export const LABEL_V = 3;
+export type Label = { kind: string; sells: string; for: string; real: boolean; national: boolean; claims?: boolean; leadgen?: boolean; v?: number; at: string };
+/** Labels from before this are read again (v3, 4 Dec: the claims flag; v4: claims widened, leadgen). */
+export const LABEL_V = 4;
 const SHOWN_KINDS = new Set(["business", "nonprofit"]);
-export const showable = (l: Label | undefined) => !!l && l.real && !l.claims && SHOWN_KINDS.has(l.kind);
+export const showable = (l: Label | undefined) => !!l && l.real && !l.claims && !l.leadgen && SHOWN_KINDS.has(l.kind);
 
 /** Stored labels; minV 1 also gives older ones, so a page keeps its list while the pool is read again. */
 async function storedLabels(ids: string[], minV = LABEL_V): Promise<Map<string, Label>> {
@@ -349,13 +351,14 @@ async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<v
       model: "claude-sonnet-5",
       max_tokens: 6000,
       system: `Each item is a Facebook page that runs ads, with one of its ads. Say what the page is and what it sells. Return JSON only:
-{"labels":[{"id":"A1","kind":"business","sells":"…","for":"…","real":true,"national":true,"claims":false}]}
+{"labels":[{"id":"A1","kind":"business","sells":"…","for":"…","real":true,"national":true,"claims":false,"leadgen":false}]}
 - kind: "business" (a company or shop selling something), "nonprofit" (a charity or program offering a service), "person" (a page in a person's own name: coach, author, influencer, politician, even if they sell something), "group" (a community group, club, fan or meme page), "government", or "media" (books, novels, stories, films, news).
 - sells: what it sells or offers, in under 12 plain words ("CPAP machines and supplies", "personal injury lawyer", "fiction novels"). From the ad, not a guess.
 - for: who it's for, in under 8 words ("people with sleep apnea", "older adults", "veterans").
 - real: true only when it's a product or service a listener could buy or use. False for books and stories, causes, pages, events with nothing to buy.
 - national: true when it sells across the US or online; false for one local shop, clinic, office or town.
-- claims: true when it charges veterans for help with VA disability claims, ratings or appeals (a claims consultant, coach or "claim shark"). False when the help is free, and for everything else.`,
+- claims: true when it charges for help with any disability or benefits claim, rating or appeal: VA, Social Security or other (a claims consultant, coach, law firm or "claim shark"). False when the help is free (a free referral service, a veterans' organization), and for everything else.
+- leadgen: true when the page collects people's contact details to pass on to others, or gives "benefit information" with no real product or service of its own. False for a company selling its own product or service.`,
       messages: [{ role: "user", content: forClaude(doc) }],
     });
     const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
@@ -369,7 +372,7 @@ async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<v
       const label: Label = {
         kind: ["business", "nonprofit", "person", "group", "government", "media"].includes(kind) ? kind : "other",
         sells: String(l.sells ?? "").trim().slice(0, 120), for: String(l.for ?? "").trim().slice(0, 80),
-        real: l.real === true, national: l.national === true, claims: l.claims === true, v: LABEL_V, at: now(),
+        real: l.real === true, national: l.national === true, claims: l.claims === true, leadgen: l.leadgen === true, v: LABEL_V, at: now(),
       };
       have.set(b.id, label);
       const payload = JSON.stringify(label);
@@ -673,8 +676,8 @@ const removedOf = (p: Picks | null): Record<string, string> => {
 export const NEW_PER_WEEK = 3;
 
 /** Changes when the show's topics or audience change, or the shortlist does (new searches, new labels). */
-/** Bumped when the pick's rules change, so every show is picked again once (v2, 4 Dec: health rules before "keep last"). */
-const PICK_V = 2;
+/** Bumped when the pick's rules change, so every show is picked again once (v2, 4 Dec: health rules before "keep last"; v3: "unproven" made concrete). */
+const PICK_V = 3;
 export function pickSig(t: Topics, shortlist: Scored[]): string {
   return createHash("sha256").update(JSON.stringify([PICK_V,
     t.audience, t.topics.map((x) => [x.name, x.episodes.length]),
@@ -696,7 +699,7 @@ export function checkPicks(raw: unknown, t: Topics, shortlist: Scored[]): Pick[]
   }
   return out;
 }
-/** Brands Claude took off the list under the health or VA-claims rules: never put back to fill a slot. */
+/** Brands Claude took off the list under the health or claims rules: never put back to fill a slot. */
 export function checkOut(raw: unknown, shortlist: Scored[]): string[] {
   const list = Array.isArray((raw as { out?: unknown })?.out) ? ((raw as { out: unknown[] }).out) : [];
   return list.map((r) => shortlist[Number(String(r ?? "").replace(/^C/i, "")) - 1]?.b.id).filter((x): x is string => !!x);
@@ -722,12 +725,12 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
 - why: one short line on why it fits this show.
 - On a near-tie, a sponsor-sized or well-known brand ranks above a single local clinic or shop.
 - At most 3 brands that sell the same kind of product.
-- Never pick a brand that charges veterans for help with VA disability claims or ratings. The VA limits who may charge for this help.
-- On health and PTSD topics, choose licensed treatment providers and established programs. Leave out unproven wellness offers.
+- Never pick a brand that charges for help with disability or benefits claims (VA, Social Security or other). Free referral help is fine.
+- On health and PTSD topics, choose licensed treatment providers and established programs. Never pick an unproven treatment: one offered for a condition it isn't approved or established for (e.g. hyperbaric oxygen for brain injury or PTSD), or an unproven wellness offer. A licensed, established treatment for the condition it's approved for (e.g. TMS for depression) is fine.
 - The two rules above come first, even for brands marked last or pitched. Brands marked checked="yes" were checked by our team and meet them.
 - Brands marked last="yes" are on the show's list now. Keep them unless a new brand is clearly better for this show. Add at most 3 brands that aren't marked last.
 - Keep brands marked pitched="yes": the podcaster has pitched them.
-- out: the ids of brands marked last="yes" that you leave out because of the first two rules. [] when none.
+- out: the ids of every brand you leave out because of the first two rules, whether or not it's marked last. [] when none.
 - Fewer than 10 is fine. Never add a brand that isn't in the list.`,
     messages: [{ role: "user", content: forClaude(doc) }],
   });
