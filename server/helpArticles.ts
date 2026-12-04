@@ -303,25 +303,34 @@ Open my Podcast screen
 === MILITARYVOICES.AI PLATFORM · www.militaryvoices.ai/help/youtube ===
 All help Help · Going out live
 Your show on your own YouTube, too
-Your Radio slot and your studio shows air on MilitaryVoices.ai either way. Paste your YouTube stream key once and they go out live on your channel as well, at the same time. Two minutes, start to finish.
-1 Copy your stream key
+Your studio shows and your Radio slot air on MilitaryVoices.ai either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two minutes.
+1 Connect your channel
+Open your studio and press Go live. Next to YouTube, press Connect YouTube. Sign in with the Google account that owns your channel.
+You only do this once. After that, YouTube is in your Go live window, ready to turn on.
+Open Studios
+2 Get past Google's warning
+Next, Google may show a screen that says "Google hasn't verified this app." That's expected. Google is still reviewing our app, and it shows this screen until the review is done. We only use your channel to start your live video and end it when you stop. Three presses get you through.
+a Press Advanced.
+b Press Go to Military Voice (unsafe). "Unsafe" is the word Google uses for every app it hasn't finished reviewing.
+c Press Continue. You're back in your studio, and YouTube says connected.
+3 No Connect button? Use a stream key
+Some accounts don't have Connect YouTube yet. You can still go live on your channel by pasting your stream key once.
 Open YouTube Studio with the account that owns your channel.
 Press Create, then Go live, then the Stream tab.
 Copy the stream key (the default one, not a new one).
-Turn on Auto-start, so the stream goes live on your channel by itself when we start sending.
-Keep the key to yourself: anyone with it can stream to your channel.
-2 Paste it once
-In your dashboard, open Integrations, find YouTube Live, paste the key and press Save key. You can also paste it in your studio's Go live window. It's the same key in both places, so you only do this once.
+Turn on Auto-start, so your channel goes live by itself when we start sending.
+Paste the key in your studio's Go live window, or in your dashboard under Integrations → YouTube Live, and press Save key. It's the same key in both places.
+Keep the key to yourself. Anyone who has it can stream to your channel.
 Open Integrations
-After that: in your studio, press Go live and pick YouTube. On the Radio, your channel goes live while your segment is on air and stops when it's over.
-3 The title on YouTube
-With a stream key, YouTube uses your channel's default title and description for the live video. Set them in YouTube Studio under Go live → Stream → Edit. You can rename the video afterwards, as with any upload.
-4 Before the day
-Live streaming has to be switched on for your channel. YouTube asks for a verified phone number and takes up to 24 hours the first time you enable it, so do it ahead of time, not on the day. In YouTube Studio: Create → Go live.
-Facebook, LinkedIn or another site? In the studio's Go live, press Add a key and paste that site's streaming key the same way.
+4 The title on YouTube
+With a stream key, YouTube uses your channel's default title and description for the live video. Set them in YouTube Studio under Go live → Stream → Edit. You can rename the video afterwards, like any upload.
+5 Before the day
+Live streaming has to be turned on for your channel. YouTube asks for a phone number and can take up to 24 hours the first time, so do it a day ahead. In YouTube Studio: Create → Go live.
+On the Radio, your channel goes live while your segment is on air and stops when it's over.
+Facebook, LinkedIn or another site? In the studio's Go live, press Add one and paste that site's stream key the same way.
 Something not working? Ask Alex, or reply to any email from us.
 Ready? It takes about two minutes.
-Add my stream key
+Connect my YouTube
 
 === MILITARYVOICES.AI PLATFORM · www.militaryvoices.ai/help/facebook ===
 All help Help · Going out live
