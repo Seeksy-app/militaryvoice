@@ -713,7 +713,8 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
   ].join("\n");
   const out = await new Anthropic().messages.create({
     model: "claude-sonnet-5",
-    max_tokens: 3000,
+    // 3000 cut the answer off on 4 Dec (Andrew's 40+ candidates, both re-picks): room to spare now.
+    max_tokens: 12000,
     system: `You choose sponsors for a podcast. You get the show's audience, its topics (with how many episodes cover each), and brands that advertise on Facebook. Choose up to 10 brands the show could pitch, best first. Return JSON only:
 {"picks":[{"id":"C1","topic":"…","why":"…"}],"out":["C7"]}
 - Only brands this show's listeners would plausibly buy from or use. Leave out offers made for another audience or one unrelated profession.
@@ -730,7 +731,7 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
 - Fewer than 10 is fine. Never add a brand that isn't in the list.`,
     messages: [{ role: "user", content: forClaude(doc) }],
   });
-  if (out.stop_reason === "max_tokens") throw new Error("pick answer cut off");
+  if (out.stop_reason === "max_tokens") throw new Error(`pick answer cut off (${out.usage?.output_tokens ?? "?"} tokens)`);
   const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
   const m = raw.match(/\{[\s\S]*\}/);
   let j: unknown = {};
@@ -968,7 +969,7 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
       pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: named.slice(0, 2).map(topicPhrase), quote, facts }),
     };
   });
-  return { ...base, ...adminExtra, ...(opts.admin ? { takenOut: await takenOut(email, byId, labels) } : {}), lastUpdated, state: "ready", message: "", topics, brands };
+  return { ...base, ...adminExtra, ...(opts.admin ? { takenOut: await takenOut(email, byId, labels), pickError: got.error ?? null } : {}), lastUpdated, state: "ready", message: "", topics, brands };
 }
 
 /** Admin only: brands taken out of this show under the health or VA-claims rules, newest first, to check and undo. */
