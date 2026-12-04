@@ -1,0 +1,82 @@
+<!doctype html>
+<!--
+  Creatives for Enrique Acosta Gonzalez (Developing The Leader Within Podcast), 4 Dec 2026, DRAFT for Andrew to see first.
+  Nothing posts or sends from here. Photo = his SmartLink avatar; show art = his podcast artwork. Same look as Frank's
+  Founding Member welcome (creative/black-friday/frank/).
+  Render: enrique.html?kind=founding|show|weekly&size=square (1080×1080) | vertical (1080×1920).
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,800;1,900&display=swap" rel="stylesheet" />
+<link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000741; }
+  .f { position: relative; overflow: hidden; color: #fff; font-family: "General Sans", Inter, sans-serif;
+    background: radial-gradient(55% 45% at 50% 34%, rgba(240,167,31,.30), rgba(240,167,31,0) 70%), radial-gradient(90% 70% at 0% 0%, rgba(40,60,190,.55), transparent 70%), linear-gradient(180deg, #030b52, #000741); }
+  .f::before { content: ""; position: absolute; inset: -20%; transform: rotate(-12deg); background: repeating-linear-gradient(180deg, rgba(200,32,46,.10) 0 26px, rgba(255,255,255,.03) 26px 52px); -webkit-mask: linear-gradient(90deg, #000, transparent 55%); mask: linear-gradient(90deg, #000, transparent 55%); }
+  .sparks { position: absolute; inset: 0; background-image: radial-gradient(2px 2px at 12% 18%, #ffe9a8, transparent), radial-gradient(2px 2px at 82% 12%, #fff, transparent), radial-gradient(2.5px 2.5px at 90% 52%, #fff3c4, transparent), radial-gradient(1.5px 1.5px at 8% 64%, #ffe9a8, transparent), radial-gradient(2px 2px at 70% 30%, #fff, transparent); }
+  .logo { position: absolute; z-index: 3; width: 170px; left: 56px; top: 48px; }
+  .stack { position: absolute; z-index: 3; left: 64px; right: 64px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .ph { position: relative; flex: none; border-radius: 50%; padding: 10px; background: linear-gradient(160deg, #fff1bf, #f5b836 40%, #a86a12 70%, #ffd66b); box-shadow: 0 0 60px rgba(240,167,31,.45), 0 30px 60px rgba(0,0,0,.5); }
+  .ph > div { width: 100%; height: 100%; border-radius: 50%; background: url(avatar.jpg) center 30% / 118% auto no-repeat; border: 6px solid #000741; }
+  .art { flex: none; border-radius: 18px; padding: 8px; background: linear-gradient(160deg, #fff1bf, #f5b836 40%, #a86a12 70%, #ffd66b); box-shadow: 0 0 60px rgba(240,167,31,.4), 0 30px 60px rgba(0,0,0,.5); }
+  .art img { display: block; width: 100%; height: 100%; border-radius: 12px; }
+  .coin { position: absolute; transform: rotate(-8deg); filter: drop-shadow(0 18px 30px rgba(0,0,0,.6)) drop-shadow(0 0 30px rgba(240,167,31,.45)); }
+  .kick { display: inline-block; padding: 6px 16px; border: 2px solid #F0A71F; border-radius: 6px; transform: skewX(-10deg); color: #FFE08A; font: 900 italic 26px/1 "Barlow Condensed", sans-serif; letter-spacing: .2em; text-transform: uppercase; background: rgba(0,7,65,.6); }
+  .kick span { display: inline-block; transform: skewX(10deg); }
+  h1 { font: 900 italic 1em/.92 "Barlow Condensed", sans-serif; text-transform: uppercase; background: linear-gradient(180deg, #fffbe6 0%, #ffe08a 30%, #f5b836 50%, #b9761a 64%, #ffd66b 82%, #fff1bf 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 #6b3d05) drop-shadow(0 8px 18px rgba(0,0,0,.5)); text-wrap: balance; }
+  .name { font-weight: 700; letter-spacing: -.01em; line-height: 1.05; text-wrap: balance; }
+  .show { color: rgba(255,255,255,.88); line-height: 1.3; text-wrap: balance; }
+  .show b { color: #FFE08A; font-weight: 600; }
+  .btn { display: inline-flex; align-items: center; background: #F0A71F; color: #000741; font-weight: 700; border-radius: 10px; padding: .55em 1.1em; }
+  .foot { position: absolute; z-index: 3; left: 56px; right: 56px; bottom: 44px; display: flex; align-items: center; justify-content: space-between; }
+  .url { font-weight: 600; letter-spacing: .14em; text-transform: uppercase; font-size: 26px; }
+  .vo { width: 96px; height: 96px; background: #fff; border-radius: 50%; display: grid; place-items: center; overflow: hidden; } .vo img { width: 86%; }
+  [data-k] { display: none !important; }
+  .founding [data-k~="founding"], .showk [data-k~="show"], .weekly [data-k~="weekly"] { display: revert !important; }
+  .founding .ph, .weekly .ph, .showk .art { display: block !important; }
+  .showk .btn, .weekly .btn { display: inline-flex !important; }
+</style>
+</head>
+<body>
+<div id="f" class="f">
+  <div class="sparks"></div>
+  <img class="logo" src="../../../client/public/logo-lockup-dark.png" alt="MilitaryVoices.ai" />
+  <div class="stack" id="stack">
+    <div class="ph" data-k="founding weekly" id="ph"><div></div><img class="coin" id="coin" data-k="founding" src="../../black-friday/badge-coin.png" alt="Founding Member 2026 challenge coin" /></div>
+    <div class="art" data-k="show" id="art"><img src="show-art.jpg" alt="Developing The Leader Within Podcast with Enrique Acosta Gonzalez" /></div>
+    <div class="kick" data-k="founding" id="kick1"><span>★ Founding Member 2026 ★</span></div>
+    <div class="kick" data-k="weekly" id="kick3"><span>Developing The Leader Within</span></div>
+    <h1 data-k="founding" id="h1a">Welcome to the founding group</h1>
+    <h1 data-k="show" id="h1b">Lead. Inspire. Transform.</h1>
+    <h1 data-k="weekly" id="h1c">A new episode every Monday</h1>
+    <p class="name" data-k="founding" id="name1">Enrique Acosta Gonzalez</p>
+    <p class="show" data-k="founding" id="show1">Navy veteran and host of <b>Developing The Leader Within Podcast</b></p>
+    <p class="show" data-k="show" id="show2">Leadership and career growth with Navy veteran <b>Enrique Acosta Gonzalez</b></p>
+    <p class="show" data-k="weekly" id="show3">Leadership and career growth with Navy veteran <b>Enrique Acosta Gonzalez</b></p>
+    <span class="btn" data-k="show weekly" id="btn">Listen at militaryvoices.ai/dtlwpodcast</span>
+  </div>
+  <div class="foot"><span class="url">militaryvoices.ai</span><span class="vo"><img src="../../../client/public/veteran-owned.png" alt="Veteran-Owned Business" /></span></div>
+</div>
+<script>
+  const q = new URLSearchParams(location.search);
+  const kind = q.get("kind") || "founding", V = q.get("size") === "vertical";
+  const f = document.getElementById("f"), s = document.getElementById("stack");
+  f.classList.add(kind === "show" ? "showk" : kind);
+  f.style.width = "1080px"; f.style.height = V ? "1920px" : "1080px";
+  const set = (id, css) => Object.assign(document.getElementById(id).style, css);
+  const ph = V ? 640 : 400;
+  s.style.top = V ? "200px" : "130px"; s.style.gap = V ? "34px" : "16px";
+  if (V) { s.style.bottom = "170px"; s.style.justifyContent = "center"; }
+  set("ph", { width: ph + "px", height: ph + "px", marginBottom: V ? "26px" : "8px" });
+  set("coin", { width: (V ? 290 : 190) + "px", right: (V ? -100 : -80) + "px", bottom: (V ? -40 : -24) + "px" });
+  set("art", { width: (V ? 700 : 430) + "px", height: (V ? 700 : 430) + "px", marginBottom: V ? "20px" : "4px" });
+  for (const id of ["h1a", "h1b", "h1c"]) set(id, { fontSize: (V ? 132 : 88) + "px" });
+  set("name1", { fontSize: (V ? 64 : 44) + "px" });
+  for (const id of ["show1", "show2", "show3"]) set(id, { fontSize: (V ? 36 : 27) + "px", maxWidth: "900px" });
+  set("btn", { fontSize: (V ? 38 : 27) + "px", marginTop: V ? "20px" : "4px" });
+</script>
+</body>
+</html>
