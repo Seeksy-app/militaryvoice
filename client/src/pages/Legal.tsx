@@ -8,7 +8,7 @@ import { NavBar } from "@/components/NavBar";
 // also the only reason to write them.
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
-const UPDATED = "25 November 2026";
+const UPDATED = "4 December 2026";
 const CONTACT = "hello@militaryvoices.ai";
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
@@ -103,7 +103,7 @@ export function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section heading="If you connect your YouTube channel">
+      <Section heading="If you connect your YouTube channel" id="youtube">
         <p>
           Connecting is optional and exists for one purpose: so your live shows go out on your own channel, when you
           press Go live in your studio and when your booked Radio or event slot comes up. When you connect, we store a
@@ -185,6 +185,32 @@ export function PrivacyPolicy() {
         <p>
           Step-by-step instructions for adding, using and removing the app are at{" "}
           <Link href="/help/zoom" className="text-primary hover:underline">militaryvoices.ai/help/zoom</Link>.
+        </p>
+      </Section>
+
+      {/* Google's verification reviewer reads this (4 Dec 2026). Say only what the code does. */}
+      <Section heading="How we protect your data" id="security">
+        <p>
+          Everything between your browser and our site is sent over HTTPS, which encrypts it on the way. So is
+          everything between our servers and Google, YouTube and Zoom.
+        </p>
+        <p>
+          When you connect YouTube or Zoom, we get tokens that let us act for you. We encrypt those tokens with
+          AES-256-GCM before we save them, and our database is also encrypted on disk. Stream keys you save are
+          encrypted the same way.
+        </p>
+        <p>
+          Your tokens stay on our servers. We never send them to your browser, and we never write them to our logs.
+          Only the people on our team who need your data to run the service, or to help you when you ask, can reach it.
+        </p>
+        <p>
+          We don't sell Google user data. We follow Google's Limited Use rules, as we explain in the{" "}
+          <a className="text-primary hover:underline" href="#youtube">YouTube section</a> above.
+        </p>
+        <p>
+          When you disconnect YouTube or Zoom, we delete your tokens right away. You can also ask us to delete them,
+          or your whole account, by writing to{" "}
+          <a className="text-primary hover:underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
         </p>
       </Section>
 

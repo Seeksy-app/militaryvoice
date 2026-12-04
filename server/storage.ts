@@ -56,6 +56,11 @@ import { REVIEW_EMAIL } from "../shared/review.js";
 
 /** Zoom tokens are sealed in the database and opened on the way out. */
 const openZoom = (r: ZoomConnectionRow): ZoomConnectionRow => ({ ...r, accessToken: unseal(r.accessToken), refreshToken: unseal(r.refreshToken) });
+/**
+ * YouTube's Google tokens too (4 Dec 2026, for Google's verification: "data protection mechanisms for sensitive data").
+ * Rows written before this are plain text and open as they are; reseal: true writes them back sealed.
+ */
+const openYoutube = (r: YoutubeAccountRow): YoutubeAccountRow => ({ ...r, accessToken: unseal(r.accessToken), refreshToken: unseal(r.refreshToken) });
 function sealZoom<T extends { accessToken?: string; refreshToken?: string }>(v: T): T {
   const out = { ...v };
   if (out.accessToken !== undefined) out.accessToken = seal(out.accessToken);
@@ -865,6 +870,7 @@ export interface IStorage {
   listYoutubeAccounts(): Promise<YoutubeAccountRow[]>;
   getYoutubeAccount(email: string): Promise<YoutubeAccountRow | undefined>;
   upsertYoutubeAccount(email: string, v: Partial<YoutubeAccountRow> & { refreshToken: string }): Promise<YoutubeAccountRow>;
+  resealYoutubeTokens(go: boolean): Promise<{ rows: number; plain: number; sealed: number; failed: number }>;
   deleteYoutubeAccount(email: string): Promise<void>;
   updateStudio(id: number, patch: Partial<StudioRow>): Promise<StudioRow | undefined>;
   listStudioParticipants(studioId: number): Promise<StudioParticipantRow[]>;
@@ -1908,13 +1914,34 @@ class DatabaseStorage implements IStorage {
   /** Every host who has connected a channel, for the readiness view. */
   async listYoutubeAccounts(): Promise<YoutubeAccountRow[]> {
     await ready();
-    return db.select().from(youtubeAccounts).orderBy(youtubeAccounts.createdAt);
+    return (await db.select().from(youtubeAccounts).orderBy(youtubeAccounts.createdAt)).map(openYoutube);
+  }
+
+  /**
+   * One-time: seal the tokens still stored as plain text. go: false only counts.
+   * A row is written only when its sealed value opens back to the same text, so nothing can disconnect.
+   */
+  async resealYoutubeTokens(go: boolean): Promise<{ rows: number; plain: number; sealed: number; failed: number }> {
+    await ready();
+    const out = { rows: 0, plain: 0, sealed: 0, failed: 0 };
+    for (const r of await db.select().from(youtubeAccounts)) {
+      out.rows++;
+      const isPlain = (v: string) => !!v && !v.startsWith("enc:v1:");
+      if (!isPlain(r.refreshToken) && !isPlain(r.accessToken)) continue;
+      out.plain++;
+      if (!go) continue;
+      const refreshToken = seal(r.refreshToken), accessToken = seal(r.accessToken);
+      if (unseal(refreshToken) !== r.refreshToken || unseal(accessToken) !== r.accessToken) { out.failed++; continue; }
+      await db.update(youtubeAccounts).set({ refreshToken, accessToken }).where(eq(youtubeAccounts.id, r.id));
+      out.sealed++;
+    }
+    return out;
   }
 
   async getYoutubeAccount(email: string): Promise<YoutubeAccountRow | undefined> {
     await ready();
     const [row] = await db.select().from(youtubeAccounts).where(eq(youtubeAccounts.email, email.toLowerCase().trim()));
-    return row;
+    return row && openYoutube(row);
   }
 
   async upsertYoutubeAccount(
@@ -1924,19 +1951,20 @@ class DatabaseStorage implements IStorage {
     await ready();
     const key = email.toLowerCase().trim();
     const existing = await this.getYoutubeAccount(key);
+    const sealed = sealZoom(v);
     if (existing) {
       const [row] = await db
         .update(youtubeAccounts)
-        .set({ ...v, email: key })
+        .set({ ...sealed, email: key })
         .where(eq(youtubeAccounts.id, existing.id))
         .returning();
-      return row;
+      return openYoutube(row);
     }
     const [row] = await db
       .insert(youtubeAccounts)
-      .values({ ...v, email: key, createdAt: new Date().toISOString() })
+      .values({ ...sealed, email: key, createdAt: new Date().toISOString() })
       .returning();
-    return row;
+    return openYoutube(row);
   }
 
   async deleteYoutubeAccount(email: string): Promise<void> {

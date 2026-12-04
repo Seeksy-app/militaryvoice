@@ -108,6 +108,10 @@ export function registerYoutubeKey(app: Express, requireHostSession: RequestHand
       await storage.setSetting(CONNECT_LIST, JSON.stringify(emails));
       res.json({ accounts: await listView() });
     });
+    /** One-time (4 Dec 2026): seal the YouTube tokens saved before sealing. { go: true } writes; without it, only counts. */
+    app.post("/api/admin/youtube/reseal", requireAdmin, platformOnly, async (req, res) => {
+      res.json(await storage.resealYoutubeTokens(req.body?.go === true));
+    });
   }
   app.delete("/api/host/youtube-key", requireHostSession, async (req, res) => {
     const email = me(req);
