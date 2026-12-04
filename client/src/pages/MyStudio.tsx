@@ -1574,7 +1574,8 @@ function Sheet({ onClose, width = 640, children, testId }: { onClose: () => void
   );
 }
 
-function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClose: () => void; onAdd: () => void }) {
+/** Exported for the help article's picture of it (/help/youtube). */
+export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClose: () => void; onAdd: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const [title, setTitle] = useState(`${studio.name} · ${today()}`);

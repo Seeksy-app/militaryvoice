@@ -87,10 +87,10 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "youtube",
   },
   {
-    title: "Send your slot to your own YouTube",
-    summary: "Connect your channel once and your segment streams there too, live. A 45-second video and the steps.",
+    title: "Your show on your own YouTube, too",
+    summary: "Connect your channel once in your studio's Go live, and your live shows go out there too. The steps, with pictures.",
     href: "/help/youtube",
-    keywords: "youtube connect channel stream live integrations google verified advanced continue scope broadcast",
+    keywords: "youtube connect channel stream live studio go live integrations stream key google verified advanced continue scope broadcast",
     audience: "podcasters",
     category: "youtube",
   },
