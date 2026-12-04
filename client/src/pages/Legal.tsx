@@ -188,14 +188,36 @@ export function PrivacyPolicy() {
         </p>
       </Section>
 
+      <Section heading="If you connect LinkedIn" id="linkedin">
+        <p>
+          Connecting is optional and exists for one purpose: so you can go live on your LinkedIn profile, or on a
+          company Page you run, when you press Go live in your studio.
+        </p>
+        <p>
+          <strong className="text-foreground">What we store.</strong> A LinkedIn access token, your LinkedIn member ID
+          or the Page's ID, and the name of your profile or Page. If you connect a Page, we read the list of Pages you
+          run so you can pick one. Nothing else.
+        </p>
+        <p>
+          <strong className="text-foreground">What we do with it.</strong> Each time you go live, we set up a LinkedIn
+          Live event, send your show to it, post the live video on your profile or Page, and end the event when you
+          stop. We don't read your feed, messages, connections or followers, and we never post anything else.
+        </p>
+        <p>
+          <strong className="text-foreground">How long we keep it.</strong> LinkedIn's token lasts 60 days. Press
+          Disconnect and we ask LinkedIn to cancel it and delete it from our side at once. You can also remove our app
+          in your LinkedIn settings.
+        </p>
+      </Section>
+
       {/* Google's verification reviewer reads this (4 Dec 2026). Say only what the code does. */}
       <Section heading="How we protect your data" id="security">
         <p>
           Everything between your browser and our site is sent over HTTPS, which encrypts it on the way. So is
-          everything between our servers and Google, YouTube and Zoom.
+          everything between our servers and Google, YouTube, Zoom and LinkedIn.
         </p>
         <p>
-          When you connect YouTube or Zoom, we get tokens that let us act for you. We encrypt those tokens with
+          When you connect YouTube, Zoom or LinkedIn, we get tokens that let us act for you. We encrypt those tokens with
           AES-256-GCM before we save them, and our database is also encrypted on disk. Stream keys you save are
           encrypted the same way.
         </p>
@@ -208,7 +230,7 @@ export function PrivacyPolicy() {
           <a className="text-primary hover:underline" href="#youtube">YouTube section</a> above.
         </p>
         <p>
-          When you disconnect YouTube or Zoom, we delete your tokens right away. You can also ask us to delete them,
+          When you disconnect YouTube, Zoom or LinkedIn, we delete your tokens right away. You can also ask us to delete them,
           or your whole account, by writing to{" "}
           <a className="text-primary hover:underline" href={`mailto:${CONTACT}`}>{CONTACT}</a>.
         </p>

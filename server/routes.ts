@@ -232,6 +232,7 @@ import { registerCreatorTravel } from "./creatorTravel.js";
 import { registerCreatorHotels } from "./creatorHotels.js";
 import { isCompPlan, nextCreditsAt, registerPostifyCredits } from "./postifyCredits.js";
 import { getYoutubeKey, registerYoutubeKey, setYoutubeKey, YOUTUBE_OAUTH, YOUTUBE_RTMP } from "./youtubeKey.js";
+import { linkedinHealth, registerLinkedin } from "./linkedin.js";
 import { registerLivePage } from "./livePage.js";
 import { registerShowLogo, cornerLogoOf, showCoverOf } from "./showLogo.js";
 import { registerShortcuts } from "./shortcuts.js";
@@ -7545,6 +7546,8 @@ export function registerRoutes(app: Express): void {
   registerCreatorHotels(app, requireHostSession);
   registerPostifyCredits(app, requireHostSession, requireAdmin);
   registerYoutubeKey(app, requireHostSession, requireAdmin);
+  registerLinkedin(app, requireHostSession, requireAdmin);
+  addHealthCheck({ key: "linkedin-live", db: true, name: "LinkedIn Live", group: "Social and podcasts", powers: "Studios going live on a connected LinkedIn profile or Page", run: linkedinHealth });
   registerLivePage(app, requireHostSession);
   registerShowLogo(app, requireHostSession);
   registerShortcuts(app, requireHostSession);

@@ -6,6 +6,9 @@ import {
   IngressInput,
   EncodedFileType,
   EncodingOptionsPreset,
+  EncodingOptions,
+  AudioCodec,
+  VideoCodec,
   WebhookReceiver,
 } from "livekit-server-sdk";
 import type { EncodedFileOutput, StreamOutput } from "livekit-server-sdk";
@@ -218,14 +221,28 @@ export async function startBroadcast(
   room: string,
   targets: BroadcastTarget[],
   templateBaseUrl?: string,
+  opts: { linkedin?: boolean } = {},
 ): Promise<string> {
   const stream: StreamOutput | undefined = targets.length
-    ? ({ protocol: 1 /* RTMP */, urls: targets.map((t) => t.url) } as StreamOutput)
+    ? ({ protocol: 1 /* RTMP, rtmps:// included */, urls: targets.map((t) => t.url) } as StreamOutput)
     : undefined;
   // 1080p for the broadcast: partners pulling our feed (LiveOne/PodcastOne)
-  // and YouTube both take it, and the default was 720p.
-  const info = await egress().startRoomCompositeEgress(room, { stream }, { ...compositeOptions(templateBaseUrl), encodingOptions: EncodingOptionsPreset.H264_1080P_30 });
+  // and YouTube both take it, and the default was 720p. With LinkedIn among the
+  // targets, LinkedIn's own rules instead (see linkedinEncoding).
+  const info = await egress().startRoomCompositeEgress(room, { stream }, { ...compositeOptions(templateBaseUrl), encodingOptions: opts.linkedin ? linkedinEncoding() : EncodingOptionsPreset.H264_1080P_30 });
   return info.egressId;
+}
+
+/**
+ * LinkedIn Live's ingest rules (4 Dec 2026): H.264 and AAC, 1080p30 at most, video 6 Mbps at most, audio 128 kbps at
+ * 48 kHz, a keyframe every 2 seconds. The preset matches on size and bitrate but streams a keyframe every 4 s and audio at
+ * 44.1 kHz (LiveKit's defaults), so a broadcast with LinkedIn in it says each one. YouTube takes the same settings.
+ */
+export function linkedinEncoding(): EncodingOptions {
+  return new EncodingOptions({
+    width: 1920, height: 1080, framerate: 30, videoCodec: VideoCodec.H264_MAIN, videoBitrate: 4500,
+    audioCodec: AudioCodec.AAC, audioBitrate: 128, audioFrequency: 48000, keyFrameInterval: 2,
+  });
 }
 
 /**

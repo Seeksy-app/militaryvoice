@@ -7,7 +7,8 @@ import type { Express, Request, RequestHandler } from "express";
 import crypto from "node:crypto";
 import { eq, ne, or } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
-import { getSessionEmail } from "./session.js";
+import { getAdminEmail, getSessionEmail } from "./session.js";
+import { linkedinAfterStart, linkedinStop, linkedinTarget } from "./linkedin.js";
 import { isLiveKitConfigured, isRecordingConfigured, publicLiveKitUrl, startBroadcast, startSegmentRecording, stopEgressById, studioToken, runningEgressIds, rooms } from "./livekit.js";
 import { sendStudioLeftLiveEmail } from "./email.js";
 import { ensureRecordingsBucket } from "./recordingStorage.js";
@@ -415,16 +416,21 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
             watchUrl = b.watchUrl;
           }
         }
+        // LinkedIn (4 Dec 2026): one more address in the same egress, when they've connected it and left it on.
+        const linked = await linkedinTarget(email, getAdminEmail(req));
+        if (linked) targets.push({ url: linked.url });
         const page = await livePageOn(email) && !!(await liveHandleOf(email));
         if (!targets.length && !page) return res.status(400).json({ message: "Add your YouTube stream key or another streaming key first." });
         // Only their MilitaryVoices page: viewers watch the room itself, so there's nothing to start.
-        const egressId = targets.length ? await startBroadcast(room(s), targets as never, await roomTemplateUrl(s.id)) : PAGE_ONLY;
+        const egressId = targets.length ? await startBroadcast(room(s), targets as never, await roomTemplateUrl(s.id), { linkedin: !!linked }) : PAGE_ONLY;
+        if (linked) linkedinAfterStart(email, String(req.body?.title ?? "").trim() || (await studioTitle(email, s.id, s.name)));
         [s] = await db.update(personalStudios).set({ liveEgressId: egressId, liveSince: now(), liveWatchUrl: watchUrl }).where(eq(personalStudios.id, s.id)).returning();
         await syncStudioMeter(s);
         // The studio they're in shows Live on the Studios page (28 Nov). Never holds up or fails going live.
         void markStudioStatus(s.id, "live").catch((e) => console.warn("[studios] live:", (e as Error).message));
       } else if (!on && s.liveEgressId) {
         if (s.liveEgressId !== PAGE_ONLY) await stopEgressById(s.liveEgressId).catch(() => {});
+        linkedinStop(email);
         [s] = await db.update(personalStudios).set({ liveEgressId: "", liveSince: "", liveWatchUrl: "" }).where(eq(personalStudios.id, s.id)).returning();
         await syncStudioMeter(s);
       }
