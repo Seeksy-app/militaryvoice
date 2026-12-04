@@ -41,16 +41,29 @@ export function cleanYoutubeKey(raw: unknown): string | null {
   return /^[A-Za-z0-9_-]{12,80}$/.test(v) ? v : null;
 }
 
-/** Whether this person sees Connect YouTube: everyone once Google approves (YOUTUBE_CONNECT=1), admins until then. */
+/**
+ * Named accounts that see Connect YouTube before Google approves the app (Andrew, 4 Dec, for Enrique: "You just connect
+ * YouTube through their API"). Everyone else keeps the stream key. Each one counts toward the unverified app's 100 users.
+ */
+const CONNECT_LIST = "youtube:connect-list";
+export async function connectList(): Promise<string[]> {
+  try {
+    const v = JSON.parse((await storage.getSetting(CONNECT_LIST)) || "[]") as unknown;
+    return Array.isArray(v) ? v.map((e) => String(e).trim().toLowerCase()).filter((e) => e.includes("@")) : [];
+  } catch { return []; }
+}
+
+/** Whether this person sees Connect YouTube: everyone once Google approves (YOUTUBE_CONNECT=1); until then admins and the named list. */
 export async function canConnectYoutube(email: string, adminEmail?: string | null): Promise<boolean> {
   if (!YOUTUBE_OAUTH || !isYoutubeConfigured() || !email) return false;
   if (process.env.YOUTUBE_CONNECT === "1") return true;
+  if ((await connectList()).includes(email.trim().toLowerCase())) return true;
   // An admin signed in to a house account (OCS Blog) or viewing as someone counts too: Andrew, 22 Nov.
   for (const e of [email, adminEmail ?? ""]) if (e && (await storage.isAdminEmail(e).catch(() => false))) return true;
   return false;
 }
 
-export function registerYoutubeKey(app: Express, requireHostSession: RequestHandler): void {
+export function registerYoutubeKey(app: Express, requireHostSession: RequestHandler, requireAdmin?: RequestHandler): void {
   const me = (req: Parameters<RequestHandler>[0]) => (getSessionEmail(req) ?? "").toLowerCase().trim();
   const status = async (email: string, req?: Parameters<RequestHandler>[0]) => {
     const key = await getYoutubeKey(email);
@@ -76,6 +89,26 @@ export function registerYoutubeKey(app: Express, requireHostSession: RequestHand
     await setYoutubeKey(email, key);
     res.json(await status(email, req));
   });
+  if (requireAdmin) {
+    const platformOnly: RequestHandler = (req, res, next) =>
+      (req as { studioHost?: unknown }).studioHost || (req as { eventAdmin?: unknown }).eventAdmin ? res.status(403).json({ message: "Admins only." }) : next();
+    // Each listed account, with whether a saved stream key would win over Connect and whether it's connected.
+    const listView = async () => Promise.all((await connectList()).map(async (email) => {
+      const acct = await storage.getYoutubeAccount(email).catch(() => undefined);
+      return { email, keySaved: !!(await getYoutubeKey(email)), connected: !!acct?.channelId, channelTitle: acct?.channelTitle ?? "" };
+    }));
+    app.get("/api/admin/youtube/connect-list", requireAdmin, platformOnly, async (_req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ accounts: await listView() });
+    });
+    /** { emails: [...] } replaces the list. */
+    app.put("/api/admin/youtube/connect-list", requireAdmin, platformOnly, async (req, res) => {
+      if (!Array.isArray(req.body?.emails)) return res.status(400).json({ message: "Send { emails: [...] }." });
+      const emails = Array.from(new Set((req.body.emails as unknown[]).map((e) => String(e).trim().toLowerCase()).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))).slice(0, 100);
+      await storage.setSetting(CONNECT_LIST, JSON.stringify(emails));
+      res.json({ accounts: await listView() });
+    });
+  }
   app.delete("/api/host/youtube-key", requireHostSession, async (req, res) => {
     const email = me(req);
     await setYoutubeKey(email, "");

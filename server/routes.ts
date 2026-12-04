@@ -7544,7 +7544,7 @@ export function registerRoutes(app: Express): void {
   registerCreatorTravel(app, requireHostSession, requireAdmin);
   registerCreatorHotels(app, requireHostSession);
   registerPostifyCredits(app, requireHostSession, requireAdmin);
-  registerYoutubeKey(app, requireHostSession);
+  registerYoutubeKey(app, requireHostSession, requireAdmin);
   registerLivePage(app, requireHostSession);
   registerShowLogo(app, requireHostSession);
   registerShortcuts(app, requireHostSession);
