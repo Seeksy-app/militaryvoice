@@ -12,6 +12,9 @@
 //    wrong brand for another). Its answer is checked against the shortlist and the topics; on a failed call the
 //    last saved pick stays. The list is steady: at most 3 new brands a week, and a pitched brand stays while it advertises.
 // 4. A pitch the podcaster sends from their own email, built only from the show's real numbers.
+// 5. The long list (Andrew, 4 Dec: "We need more brands… Maybe 100"): accounts in settings.wide get about 20
+//    search phrases (Claude writes the extras), up to 100 brands picked 50 candidates to a call, 15 of a kind,
+//    30 new a week, paged 10 at a time (GET ?offset=&limit=). Every other show keeps its 10.
 //
 // Behind a launch switch (brandfit:settings, off). Nothing here ever sends anything.
 import type { Express, RequestHandler } from "express";
@@ -66,8 +69,8 @@ const setJson = (key: string, v: unknown) => storage.setSetting(key, JSON.string
 
 // ---- Settings and the launch switch --------------------------------------------------------------
 
-export type Settings = { launch: "off" | "list" | "all"; emails: string[]; weeklyCap: number; auto: boolean };
-const DEFAULTS: Settings = { launch: "off", emails: [], weeklyCap: 40, auto: false };
+export type Settings = { launch: "off" | "list" | "all"; emails: string[]; weeklyCap: number; auto: boolean; wide: string[] };
+const DEFAULTS: Settings = { launch: "off", emails: [], weeklyCap: 40, auto: false, wide: [] };
 export async function settings(): Promise<Settings> {
   const s = await getJson<Partial<Settings>>(SETTINGS, {});
   return {
@@ -75,17 +78,25 @@ export async function settings(): Promise<Settings> {
     emails: Array.isArray(s.emails) ? s.emails.map((e) => String(e).trim().toLowerCase()).filter(Boolean) : [],
     weeklyCap: Number.isFinite(Number(s.weeklyCap)) ? Math.max(0, Math.min(200, Math.round(Number(s.weeklyCap)))) : DEFAULTS.weeklyCap,
     auto: s.auto === true,
+    wide: Array.isArray(s.wide) ? s.wide.map((e) => String(e).trim().toLowerCase()).filter(Boolean) : [],
   };
 }
 const isOn = (s: Settings, email: string) => s.launch === "all" || (s.launch === "list" && s.emails.includes(email));
+/**
+ * The long list (Andrew, 4 Dec): about 20 search phrases a show, up to 100 brands. Extra phrases are searched every 28
+ * days and their brands kept 35; the pick reads 50 candidates to a call and keeps up to 40 from each.
+ */
+export const WIDE = { size: 100, terms: 20, perKind: 15, newPerWeek: 30, shortlist: 200, batch: 50, perBatch: 40, keepDays: 35, refreshDays: 28 };
+const isWide = (s: Settings, email: string) => s.wide.includes(email);
 
 // ---- Topics ---------------------------------------------------------------------------------------
 
 type Line = [number, number, string, string];
 /** keywords: words an ad about this topic would use; the ad's own words are matched against them (not the search phrase). */
 /** phrase: the name as it reads mid-sentence, proper nouns kept ("Navajo heritage", "sleep and PTSD"; PM, 4 Dec). */
-export type Topic = { name: string; phrase?: string; search: string; keywords?: string[]; episodes: string[]; quotes: { key: string; text: string }[] };
-export type Topics = { sig: string; at: string; audience: string; audienceTried?: boolean; phrasesTried?: boolean; topics: Topic[]; episodes: Record<string, { number: number | null; title: string }> };
+/** more: the long list's extra search phrases for this topic (Claude, once per topics read). */
+export type Topic = { name: string; phrase?: string; search: string; more?: string[]; keywords?: string[]; episodes: string[]; quotes: { key: string; text: string }[] };
+export type Topics = { sig: string; at: string; audience: string; audienceTried?: boolean; phrasesTried?: boolean; moreTried?: boolean; topics: Topic[]; episodes: Record<string, { number: number | null; title: string }> };
 
 /** The account's done transcripts, newest first (ids and titles only). */
 async function doneTranscripts(email: string) {
@@ -221,6 +232,54 @@ export async function fillPhrases(email: string, t: Topics): Promise<Topics> {
   return next;
 }
 
+/**
+ * The long list's extra phrases (Claude only, no search): about 12 more across the topics, each a different kind of
+ * product from the topic's own phrase, and more ad words per topic so what they find can match. Once per topics read.
+ */
+export async function fillMore(email: string, t: Topics): Promise<Topics> {
+  if (t.moreTried || !t.topics.length) return t;
+  const out = await new Anthropic().messages.create({
+    model: "claude-sonnet-5",
+    max_tokens: 3000,
+    system: `You find more sponsors for a podcast. You get its audience and topics, each with the search phrase and ad words already used. Give more for each topic. Return JSON only:
+{"topics":[{"name":"…","searches":["…"],"keywords":["…"]}]}
+- name: copied exactly from the topic names given.
+- searches: 12 phrases in all across the topics, more for topics with more episodes, at most 3 for one topic. Each is 2 to 4 words for what a company would SELL these listeners on this topic: a product, a service or a kind of business, the way it reads in an ad. Each a different kind of product from the phrase already used and from each other. Good: "veteran PTSD treatment", "CPAP machines", "VA home loan", "veteran owned coffee". Wrong: the subject itself or anything that finds books, stories or films. Never a person's name or the show's name.
+- keywords: 4 to 8 more single words a company's ad would use if its product really fits this topic. Specific words only: never "veteran", "military", "discount", "service" or "family".`,
+    messages: [{ role: "user", content: forClaude(`<show audience="${attr(t.audience)}">\n${t.topics.map((x) => `<topic name="${attr(x.name)}" episodes="${x.episodes.length}" search="${attr(x.search)}" keywords="${attr((x.keywords ?? []).join(", "))}" />`).join("\n")}\n</show>`) }],
+  });
+  if (out.stop_reason === "max_tokens") throw new Error("more phrases answer cut off");
+  const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
+  let list: Record<string, unknown>[] = [];
+  try { const j = JSON.parse((raw.match(/\{[\s\S]*\}/) ?? ["{}"])[0]) as { topics?: unknown }; list = Array.isArray(j.topics) ? (j.topics as Record<string, unknown>[]) : []; } catch { list = []; }
+  const by = new Map(list.map((r) => [String(r?.name ?? "").trim().toLowerCase(), r]));
+  const seen = new Set(t.topics.map((x) => x.search));
+  const topics = t.topics.map((x) => {
+    const r = by.get(x.name.trim().toLowerCase());
+    const more: string[] = [];
+    for (const v of Array.isArray(r?.searches) ? r.searches : []) {
+      const term = normTerm(String(v));
+      if (term.split(" ").length < 2 || seen.has(term) || more.length >= 3) continue;
+      seen.add(term);
+      more.push(term);
+    }
+    const kw = (Array.isArray(r?.keywords) ? r.keywords : []).map((k) => normWords(String(k))).filter((k) => k.length > 2 && !k.includes(" ") && !GENERIC.has(stem(k)));
+    return { ...x, more, keywords: Array.from(new Set([...(x.keywords ?? []), ...kw])).slice(0, 20) };
+  });
+  const next: Topics = { ...t, moreTried: true, topics };
+  await setJson(topicsKey(email), next);
+  return next;
+}
+
+/** The show's search phrases: each topic's own (searched weekly), then, on the long list, the extras. */
+function showTerms(t: Topics | null, wide: boolean): { term: string; main: boolean; weight: number }[] {
+  const out = (t?.topics ?? []).slice(0, MAX_TERMS_PER_SHOW).map((x) => ({ term: x.search, main: true, weight: x.episodes.length }));
+  if (wide) for (const x of t?.topics ?? []) for (const term of x.more ?? []) {
+    if (out.length < WIDE.terms && !out.some((o) => o.term === term)) out.push({ term, main: false, weight: x.episodes.length });
+  }
+  return out;
+}
+
 /** Topics as stored, and whether a new transcript has landed since. */
 async function topicsState(email: string) {
   const done = await doneTranscripts(email);
@@ -244,7 +303,8 @@ export type BrandAd = {
   id: string; name: string; adsRunning: number; active: boolean; text: string; imageUrl: string | null; adLibraryUrl: string;
   pageUrl: string; facebookUrl: string; logoUrl: string | null; website: string; blob: string;
 };
-type TermCache = { term: string; at: string; brands: BrandAd[] };
+/** keep: days its brands stay in the pool (14 unless said; 35 for the long list's extras). ads/next: page 1's count and SerpApi's next-page token. */
+type TermCache = { term: string; at: string; brands: BrandAd[]; keep?: number; ads?: number; next?: string };
 
 const domainOf = (u: string) => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return ""; } };
 const NOT_SITES = /(^|\.)(facebook|fb|instagram|messenger|whatsapp|linktr|bit|tinyurl|google|youtube|amazon|shopify|myshopify|wixsite|squarespace|lnk|l\.facebook)\./;
@@ -406,13 +466,14 @@ async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<v
 
 /** Every advertiser any show's searches found in the last 14 days, one row each (ads from all its searches together). */
 async function pool(): Promise<{ brands: BrandAd[]; lastUpdated: string | null }> {
-  const rows = await db.select().from(discoveryCache).where(sql`${discoveryCache.key} LIKE 'brandfit:meta:US:%' AND ${discoveryCache.createdAt} > ${new Date(Date.now() - 14 * DAY).toISOString()}`);
+  const rows = await db.select().from(discoveryCache).where(sql`${discoveryCache.key} LIKE 'brandfit:meta:US:%' AND ${discoveryCache.createdAt} > ${new Date(Date.now() - WIDE.keepDays * DAY).toISOString()}`);
   const by = new Map<string, BrandAd>();
   const adAt = new Map<string, string>();
   let lastUpdated: string | null = null;
   // Newest search first, so an advertiser found by two searches shows the ad from the newest one, whatever order
   // the rows come back in (PM, 3 Dec); on the same search time, the ad with an image.
   const terms = rows.flatMap((r) => { try { return [JSON.parse(r.payload) as TermCache]; } catch { return []; } })
+    .filter((c) => Date.now() - Date.parse(c.at) < (c.keep ?? 14) * DAY)
     .sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? "")));
   for (const c of terms) {
     if (!lastUpdated || c.at > lastUpdated) lastUpdated = c.at;
@@ -453,14 +514,16 @@ export async function accountLeft(): Promise<number | null> {
   } catch { return null; }
 }
 
-/** One search, one page (up to 30 ads). Throws on anything but results or "no results". */
-async function searchTerm(term: string): Promise<BrandAd[]> {
-  const params = new URLSearchParams({ engine: "meta_ad_library", q: term, country: "US", active_status: "active", ad_type: "all", sort_by: "impressions_high_to_low", api_key: serpApiKey() });
+/** One search, one page (up to 30 ads); with a token, the next page. Throws on anything but results or "no results". */
+async function searchTerm(term: string, token?: string): Promise<{ brands: BrandAd[]; ads: number; next: string }> {
+  const params = new URLSearchParams({ engine: "meta_ad_library", q: term, country: "US", active_status: "active", ad_type: "all", sort_by: "impressions_high_to_low", ...(token ? { next_page_token: token } : {}), api_key: serpApiKey() });
   const res = await fetch(`https://serpapi.com/search.json?${params}`, { signal: AbortSignal.timeout(45_000) });
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (res.ok && typeof body.error === "string" && /hasn't returned any results|no results/i.test(body.error)) return [];
+  if (res.ok && typeof body.error === "string" && /hasn't returned any results|no results/i.test(body.error)) return { brands: [], ads: 0, next: "" };
   if (!res.ok || typeof body.error === "string") throw Object.assign(new Error(String(body.error ?? `SerpApi said ${res.status}`).slice(0, 200)), { status: res.status });
-  return groupAds((body.ads as Record<string, any>[] | undefined) ?? []);
+  const ads = (body.ads as Record<string, any>[] | undefined) ?? [];
+  const pg = (body.serpapi_pagination ?? body.pagination ?? {}) as Record<string, unknown>;
+  return { brands: groupAds(ads), ads: ads.length, next: typeof pg.next_page_token === "string" ? pg.next_page_token : "" };
 }
 
 async function cachedTerms(terms: string[]): Promise<Map<string, TermCache>> {
@@ -484,22 +547,24 @@ export type Plan = { accounts: number; terms: number; fresh: number; toSearch: n
 
 /** Which phrases need a search: new ones, then the oldest past 7 days. Phrases more shows share go first. */
 async function planFor(emails: string[], s: Settings) {
-  const use = new Map<string, { shows: number; weight: number }>();
+  const use = new Map<string, { shows: number; weight: number; main: boolean }>();
   for (const e of emails) {
     const t = await getJson<Topics | null>(topicsKey(e), null);
-    for (const tp of (t?.topics ?? []).slice(0, MAX_TERMS_PER_SHOW)) {
-      const u = use.get(tp.search) ?? { shows: 0, weight: 0 };
-      u.shows++; u.weight = Math.max(u.weight, tp.episodes.length);
-      use.set(tp.search, u);
+    for (const x of showTerms(t, isWide(s, e))) {
+      const u = use.get(x.term) ?? { shows: 0, weight: 0, main: false };
+      u.shows++; u.weight = Math.max(u.weight, x.weight); u.main = u.main || x.main;
+      use.set(x.term, u);
     }
   }
   const cache = await cachedTerms(Array.from(use.keys()));
+  // A topic's own phrase is searched again after 7 days; the long list's extras after 28.
   const due = Array.from(use.entries())
-    .filter(([term]) => { const c = cache.get(term); return !c || Date.now() - Date.parse(c.at) >= 7 * DAY; })
+    .filter(([term, u]) => { const c = cache.get(term); return !c || Date.now() - Date.parse(c.at) >= (u.main ? 7 : WIDE.refreshDays) * DAY; })
     .sort((a, b) => Number(!!cache.get(a[0])) - Number(!!cache.get(b[0])) || b[1].shows - a[1].shows || b[1].weight - a[1].weight)
     .map(([term]) => term);
   const usedThisWeek = Number((await storage.getSetting(weekKey())) || 0) || 0;
-  return { terms: use.size, fresh: use.size - due.length, due, usedThisWeek, room: Math.max(0, s.weeklyCap - usedThisWeek) };
+  const main = new Set(Array.from(use.entries()).filter(([, u]) => u.main).map(([term]) => term));
+  return { terms: use.size, fresh: use.size - due.length, due, main, usedThisWeek, room: Math.max(0, s.weeklyCap - usedThisWeek) };
 }
 
 export async function plan(only?: string): Promise<Plan> {
@@ -511,10 +576,14 @@ export async function plan(only?: string): Promise<Plan> {
   return { accounts: emails.length, terms: p.terms, fresh: p.fresh, toSearch: p.due.length, weeklyCap: s.weeklyCap, usedThisWeek: p.usedThisWeek, accountLeft: left, floor: FLOOR, wouldSearch: Math.min(p.due.length, p.room, byFloor), list: p.due };
 }
 
-export type RunResult = { at: string; accounts: number; topicsRead: number; searched: number; failed: number; fresh: number; skipped: number; capHit: boolean; stopped: string; left: number | null };
+export type RunResult = { at: string; accounts: number; topicsRead: number; searched: number; failed: number; fresh: number; skipped: number; capHit: boolean; stopped: string; left: number | null; nextPages?: number };
 
 /** Read topics where a transcript is new, then search what's due, inside the cap. Each phrase is tried once. */
-export async function run(opts: { only?: string; search: boolean; maxTopics?: number; terms?: string[] }): Promise<RunResult> {
+/**
+ * oneOff: an admin's one-off limit for this run instead of the weekly cap (PM, 4 Dec: 50 for the long list's first
+ * searches); the floor still stops it. page2: the second page of the named phrases whose first page gave a token.
+ */
+export async function run(opts: { only?: string; search: boolean; maxTopics?: number; terms?: string[]; oneOff?: number; page2?: boolean }): Promise<RunResult> {
   await schemaIsReady();
   const s = await settings();
   const emails = await runAccounts(s, opts.only);
@@ -525,16 +594,30 @@ export async function run(opts: { only?: string; search: boolean; maxTopics?: nu
     if (topicsRead >= (opts.maxTopics ?? 4)) continue;
     try { if (await buildTopics(e)) topicsRead++; } catch (err) { console.warn("Brands fit topics failed:", e, (err as Error).message); }
   }
+  // The long list's extra phrases (Claude only), before the plan counts them.
+  for (const e of emails) {
+    if (!isWide(s, e)) continue;
+    const t = await getJson<Topics | null>(topicsKey(e), null);
+    if (t && !t.moreTried) await fillMore(e, t).catch((err) => console.warn("Brands fit more phrases failed:", e, (err as Error).message));
+  }
   const p = await planFor(emails, s);
   // An admin run can name the phrases it may search (PM, 3 Dec: six of the seven new ones); the rest wait.
-  if (opts.terms) { const allow = new Set(opts.terms.map(normTerm)); p.due = p.due.filter((x) => allow.has(x)); }
-  const out: RunResult = { at: now(), accounts: emails.length, topicsRead, searched: 0, failed: 0, fresh: p.fresh, skipped: 0, capHit: false, stopped: "", left: null };
+  if (opts.terms && !opts.page2) { const allow = new Set(opts.terms.map(normTerm)); p.due = p.due.filter((x) => allow.has(x)); }
+  const page1 = new Map<string, TermCache>();
+  if (opts.page2) {
+    const named = Array.from(new Set((opts.terms ?? []).map(normTerm)));
+    const firsts = await cachedTerms(named);
+    const seconds = await cachedTerms(named.map((x) => `${x}#p2`));
+    p.due = named.filter((x) => !!firsts.get(x)?.next && !seconds.has(`${x}#p2`));
+    for (const x of p.due) page1.set(x, firsts.get(x)!);
+  }
+  const out: RunResult = { at: now(), accounts: emails.length, topicsRead, searched: 0, failed: 0, fresh: p.fresh, skipped: 0, capHit: false, stopped: "", left: null, nextPages: 0 };
   if (!opts.search) { out.skipped = p.due.length; out.stopped = p.due.length ? "searching is off" : ""; }
   else {
     let used = p.usedThisWeek;
     for (let i = 0; i < p.due.length; i++) {
       const term = p.due[i];
-      if (used >= s.weeklyCap) { out.capHit = true; out.skipped = p.due.length - i; out.stopped = `weekly cap (${s.weeklyCap})`; break; }
+      if (opts.oneOff != null ? out.searched + out.failed >= opts.oneOff : used >= s.weeklyCap) { out.capHit = true; out.skipped = p.due.length - i; out.stopped = opts.oneOff != null ? `one-off cap (${opts.oneOff})` : `weekly cap (${s.weeklyCap})`; break; }
       const left = await accountLeft();
       out.left = left;
       if (left == null) { out.skipped = p.due.length - i; out.stopped = "couldn't read searches left"; break; }
@@ -542,9 +625,11 @@ export async function run(opts: { only?: string; search: boolean; maxTopics?: nu
       used++;
       await storage.setSetting(weekKey(), String(used));
       try {
-        const brands = await searchTerm(term);
-        const payload = JSON.stringify({ term, at: now(), brands } satisfies TermCache);
-        await db.insert(discoveryCache).values({ key: termKey(term), payload, createdAt: now() })
+        const r = await searchTerm(term, page1.get(term)?.next);
+        const key = opts.page2 ? `${term}#p2` : term;
+        if (!opts.page2 && r.next) out.nextPages!++;
+        const payload = JSON.stringify({ term: key, at: now(), brands: r.brands, ads: r.ads, ...(opts.page2 ? {} : { next: r.next }), ...(p.main.has(term) ? {} : { keep: WIDE.keepDays }) } satisfies TermCache);
+        await db.insert(discoveryCache).values({ key: termKey(key), payload, createdAt: now() })
           .onConflictDoUpdate({ target: discoveryCache.key, set: { payload, createdAt: now() } });
         out.searched++;
       } catch (err) {
@@ -649,14 +734,14 @@ function sameKind(a: Set<string>, b: Set<string>): boolean {
 /** At most this many of one kind of product in a list (PM, 3 Dec: six tactical shops pushed out the PTSD and career brands). */
 export const PER_KIND = 3;
 /** The best `n`, keeping at most PER_KIND of any one kind; the rest move up in their place. Brands in `keep` always stay. */
-export function varied(scored: Scored[], n = 10, keep: Set<string> = new Set()): Scored[] {
+export function varied(scored: Scored[], n = 10, keep: Set<string> = new Set(), perKind = PER_KIND): Scored[] {
   const out: { s: Scored; kind: Set<string> }[] = [];
   let room = n - scored.filter((s) => keep.has(s.b.id)).length;
   for (const s of scored) {
     const kind = tokens(s.label.sells);
     if (keep.has(s.b.id)) { out.push({ s, kind }); continue; }
     if (room <= 0) continue;
-    if (out.filter((o) => sameKind(o.kind, kind)).length >= PER_KIND) continue;
+    if (out.filter((o) => sameKind(o.kind, kind)).length >= perKind) continue;
     out.push({ s, kind });
     room--;
   }
@@ -695,15 +780,15 @@ export const NEW_PER_WEEK = 3;
 /** Changes when the show's topics or audience change, or the shortlist does (new searches, new labels). */
 /** Bumped when the pick's rules change, so every show is picked again once (v2, 4 Dec: health rules before "keep last"; v3: "unproven" made concrete; v4: ketamine; v5: VSOs never charge, a recruiting trial is research). */
 const PICK_V = 5;
-export function pickSig(t: Topics, shortlist: Scored[]): string {
-  return createHash("sha256").update(JSON.stringify([PICK_V,
+export function pickSig(t: Topics, shortlist: Scored[], wide = false): string {
+  return createHash("sha256").update(JSON.stringify([PICK_V, ...(wide ? ["wide", WIDE.size] : []),
     t.audience, t.topics.map((x) => [x.name, x.episodes.length]),
     shortlist.map((x) => [x.b.id, x.label.sells, x.label.for, x.label.national, Math.min(10, x.b.adsRunning)]),
   ])).digest("hex").slice(0, 24);
 }
 
 /** Claude's answer, checked: a known shortlist id, a topic that's really the show's (its exact name), no repeats. */
-export function checkPicks(raw: unknown, t: Topics, shortlist: Scored[]): Pick[] {
+export function checkPicks(raw: unknown, t: Topics, shortlist: Scored[], max = 10): Pick[] {
   const list = Array.isArray((raw as { picks?: unknown })?.picks) ? ((raw as { picks: unknown[] }).picks) : [];
   const names = new Map(t.topics.map((x) => [x.name.trim().toLowerCase(), x.name]));
   const out: Pick[] = [];
@@ -712,7 +797,7 @@ export function checkPicks(raw: unknown, t: Topics, shortlist: Scored[]): Pick[]
     const topic = names.get(String(r?.topic ?? "").trim().toLowerCase());
     if (!s || !topic || out.some((o) => o.id === s.b.id)) continue;
     out.push({ id: s.b.id, topic, why: String(r?.why ?? "").trim().slice(0, 200) });
-    if (out.length >= 10) break;
+    if (out.length >= max) break;
   }
   return out;
 }
@@ -723,8 +808,9 @@ export function checkOut(raw: unknown, shortlist: Scored[]): string[] {
 }
 
 const attr = (v: unknown) => String(v ?? "").replace(/[<>"]/g, "'");
-/** One Claude call: up to 10 brands from the shortlist, best first. Throws on a failed or cut-off answer. */
-export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?: Set<string>; pitched?: Set<string>; checked?: Set<string> } = {}): Promise<{ picks: Pick[]; out: string[] }> {
+/** One Claude call: up to `max` brands (10) from the shortlist, best first. Throws on a failed or cut-off answer. */
+export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?: Set<string>; pitched?: Set<string>; checked?: Set<string> } = {}, o: { max?: number; perKind?: number; newPerWeek?: number } = {}): Promise<{ picks: Pick[]; out: string[] }> {
+  const max = o.max ?? 10, perKind = o.perKind ?? PER_KIND, newPerWeek = o.newPerWeek ?? NEW_PER_WEEK;
   const doc = [
     `<show audience="${attr(t.audience)}">`,
     ...t.topics.map((x) => `<topic name="${attr(x.name)}" episodes="${x.episodes.length}" />`),
@@ -735,20 +821,20 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
     model: "claude-sonnet-5",
     // 3000 cut the answer off on 4 Dec (Andrew's 40+ candidates, both re-picks): room to spare now.
     max_tokens: 12000,
-    system: `You choose sponsors for a podcast. You get the show's audience, its topics (with how many episodes cover each), and brands that advertise on Facebook. Choose up to 10 brands the show could pitch, best first. Return JSON only:
+    system: `You choose sponsors for a podcast. You get the show's audience, its topics (with how many episodes cover each), and brands that advertise on Facebook. Choose up to ${max} brands the show could pitch, best first. Return JSON only:
 {"picks":[{"id":"C1","topic":"…","why":"…"}],"out":["C7"]}
 - Only brands this show's listeners would plausibly buy from or use. Leave out offers made for another audience or one unrelated profession.
 - topic: the one show topic the brand fits best, copied exactly from the topic names given.
 - why: one short line on why it fits this show.
 - On a near-tie, a sponsor-sized or well-known brand ranks above a single local clinic or shop.
-- At most 3 brands that sell the same kind of product.
+- At most ${perKind} brands that sell the same kind of product.
 - Never pick a brand that charges for help with disability or benefits claims (VA, Social Security or other). Free referral help is fine. A veterans' service organization (such as the VFW, DAV or American Legion) or a free claims referral never counts as charging.
 - On health and PTSD topics, choose licensed treatment providers and established programs. Never pick an unproven treatment: one offered for a condition it isn't approved or established for (e.g. hyperbaric oxygen for brain injury or PTSD), or an unproven wellness offer. A licensed, established treatment for the condition it's approved for (e.g. TMS for depression) is fine. Ketamine clinics are unproven on PTSD topics (off-label IV ketamine isn't approved for PTSD); a provider of FDA-approved esketamine is fine on a depression topic. A registered clinical trial recruiting participants is research, not an unproven treatment offer.
 - The two rules above come first, even for brands marked last or pitched. Brands marked checked="yes" were checked by our team and meet them.
-- Brands marked last="yes" are on the show's list now. Keep them unless a new brand is clearly better for this show. Add at most 3 brands that aren't marked last.
+- Brands marked last="yes" are on the show's list now. Keep them unless a new brand is clearly better for this show. Add at most ${newPerWeek} brands that aren't marked last.
 - Keep brands marked pitched="yes": the podcaster has pitched them.
 - out: the ids of every brand you leave out because of the first two rules, whether or not it's marked last. [] when none.
-- Fewer than 10 is fine. Never add a brand that isn't in the list.`,
+- Fewer than ${max} is fine. Never add a brand that isn't in the list.`,
     messages: [{ role: "user", content: forClaude(doc) }],
   });
   if (out.stop_reason === "max_tokens") throw new Error(`pick answer cut off (${out.usage?.output_tokens ?? "?"} tokens)`);
@@ -756,20 +842,30 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
   const m = raw.match(/\{[\s\S]*\}/);
   let j: unknown = {};
   try { j = m ? JSON.parse(m[0]) : {}; } catch { throw new Error("pick answer wasn't JSON"); }
-  return { picks: checkPicks(j, t, shortlist), out: checkOut(j, shortlist) };
+  return { picks: checkPicks(j, t, shortlist, max), out: checkOut(j, shortlist) };
+}
+
+/** The long list: the candidates in score order, 50 to a call (side by side), up to 40 from each; one failure fails the pick. */
+async function pickInBatches(t: Topics, candidates: Scored[], marks: { last?: Set<string>; pitched?: Set<string>; checked?: Set<string> }): Promise<{ picks: Pick[]; out: string[] }> {
+  const chunks: Scored[][] = [];
+  for (let i = 0; i < candidates.length; i += WIDE.batch) chunks.push(candidates.slice(i, i + WIDE.batch));
+  const got = await Promise.all(chunks.map((c) => claudePick(t, c, marks, { max: WIDE.perBatch, perKind: WIDE.perKind, newPerWeek: WIDE.newPerWeek })));
+  const picks: Pick[] = [];
+  for (const g of got) for (const x of g.picks) if (!picks.some((p) => p.id === x.id)) picks.push(x);
+  return { picks, out: Array.from(new Set(got.flatMap((g) => g.out))) };
 }
 
 /**
  * A steadier list (PM, 4 Dec): no more than NEW_PER_WEEK brands that weren't on the list at the week's start; a slot
  * the cap empties goes back to a brand from the last list that can still be shown. weekIds empty: the first pick, no cap.
  */
-export function steady(picks: Pick[], last: Pick[], weekIds: string[], can: Set<string>, topicNames: Set<string>): Pick[] {
-  if (!weekIds.length) return picks.slice(0, 10);
+export function steady(picks: Pick[], last: Pick[], weekIds: string[], can: Set<string>, topicNames: Set<string>, max = 10, newPerWeek = NEW_PER_WEEK): Pick[] {
+  if (!weekIds.length) return picks.slice(0, max);
   const before = new Set(weekIds);
   const out: Pick[] = [];
   let fresh = 0, dropped = 0;
   for (const p of picks) {
-    if (!before.has(p.id)) { if (fresh >= NEW_PER_WEEK) { dropped++; continue; } fresh++; }
+    if (!before.has(p.id)) { if (fresh >= newPerWeek) { dropped++; continue; } fresh++; }
     out.push(p);
   }
   for (const p of last) {
@@ -778,7 +874,7 @@ export function steady(picks: Pick[], last: Pick[], weekIds: string[], can: Set<
     out.push(p);
     dropped--;
   }
-  return out.slice(0, 10);
+  return out.slice(0, max);
 }
 
 /**
@@ -786,12 +882,12 @@ export function steady(picks: Pick[], last: Pick[], weekIds: string[], can: Set<
  * in the background and shows the last saved pick). null: nothing saved and no new pick yet. Claude also sees the
  * brands on the list now (and pitched ones) when they've slipped below the shortlist, so it can keep them.
  */
-async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set<string>, admin: boolean): Promise<{ picks: Pick[] | null; out: string[]; history: Record<string, Pick>; restored: string[]; error?: string }> {
-  const shortlist = scored.slice(0, SHORTLIST);
+async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set<string>, admin: boolean, wide = false): Promise<{ picks: Pick[] | null; out: string[]; history: Record<string, Pick>; restored: string[]; error?: string }> {
+  const shortlist = scored.slice(0, wide ? WIDE.shortlist : SHORTLIST);
   const saved = await getJson<Picks | null>(pickKey(email), null);
   const history = { ...(saved?.history ?? {}) };
   for (const x of saved?.picks ?? []) history[x.id] ??= x;
-  const sig = pickSig(t, shortlist);
+  const sig = pickSig(t, shortlist, wide);
   const removed = removedOf(saved);
   const restored = saved?.restored ?? [];
   const out = Object.keys(removed);
@@ -806,18 +902,19 @@ async function picksFor(email: string, t: Topics, scored: Scored[], pitched: Set
     // A brand taken out under the rules stays out of this show's picks until an admin undoes it.
     const keepIds = new Set([...Array.from(lastIds), ...Array.from(pitched), ...restored]);
     const candidates = [...shortlist, ...scored.slice(SHORTLIST).filter((x) => keepIds.has(x.b.id))].filter((x) => !removed[x.b.id]);
-    const raw = await claudePick(t, candidates, { last: lastIds, pitched, checked: new Set(restored) });
+    const marks = { last: lastIds, pitched, checked: new Set(restored) };
+    const raw = wide ? await pickInBatches(t, candidates, marks) : await claudePick(t, candidates, marks);
     raw.out = raw.out.filter((id) => !restored.includes(id));
     raw.picks = raw.picks.filter((x) => !raw.out.includes(x.id));
     for (const id of raw.out) removed[id] ??= todayET();
     // A brand taken off under the health or VA-claims rules isn't put back to fill a slot the weekly cap empties.
     const can = new Set(candidates.map((x) => x.b.id).filter((id) => !removed[id]));
-    const picks = steady(raw.picks, last, weekIds, can, new Set(t.topics.map((x) => x.name)));
+    const picks = steady(raw.picks, last, weekIds, can, new Set(t.topics.map((x) => x.name)), wide ? WIDE.size : 10, wide ? WIDE.newPerWeek : NEW_PER_WEEK);
     const names = new Map(candidates.map((x) => [x.b.id, x.b.name]));
     const fresh = picks.filter((x) => !weekIds.includes(x.id)).length;
     console.log("Brands fit pick:", email, `${fresh} new this week;`, raw.out.length ? `out under the rules: ${raw.out.map((id) => names.get(id)).join(", ")};` : "", picks.map((x) => `${names.get(x.id)} (${x.topic}): ${x.why}`).join(" | "));
     for (const x of picks) history[x.id] = x;
-    const keep = Object.fromEntries(Object.entries(history).slice(-100));
+    const keep = Object.fromEntries(Object.entries(history).slice(-300));
     // The first list is this week's starting point, so picks later this week are held to the cap too.
     await setJson(pickKey(email), { sig, at: now(), picks, removed, restored, week, firstWeek, weekIds: weekIds.length ? weekIds : picks.map((x) => x.id), history: keep } satisfies Picks);
     return { picks, out: Object.keys(removed) };
@@ -921,7 +1018,8 @@ export function pitchFor(p: { brand: string; show: string; host: string; audienc
 
 // ---- The payload ----------------------------------------------------------------------------------
 
-export async function payload(email: string, opts: { ignoreSwitch?: boolean; admin?: boolean } = {}) {
+/** offset/limit: the page of the list (10 from the top unless said; the long list's "Show 10 more"). */
+export async function payload(email: string, opts: { ignoreSwitch?: boolean; admin?: boolean; offset?: number; limit?: number } = {}) {
   await schemaIsReady();
   const s = await settings();
   if (!opts.ignoreSwitch && !isOn(s, email)) return { on: false };
@@ -958,7 +1056,8 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   const scored = score(t.topics, p.brands, labels);
   if (!scored.length) return waiting ?? { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const pitched = await getJson<Record<string, string>>(pitchedKey(email), {});
-  const got = await picksFor(email, t, scored, new Set(Object.keys(pitched)), !!opts.admin);
+  const wide = isWide(s, email);
+  const got = await picksFor(email, t, scored, new Set(Object.keys(pitched)), !!opts.admin, wide);
   if (!got.picks) return { ...base, ...adminExtra, lastUpdated, state: "reading", message: got.error ? `Brands couldn't be picked: ${got.error}` : "We're choosing the brands that fit your show best. This takes about a minute.", topics, brands: [] };
   // A saved pick can name a brand that has since left the pool or a topic the show no longer has: those are skipped.
   const byId = new Map(p.brands.map((b) => [b.id, b]));
@@ -977,11 +1076,12 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
     return b && label && showable(label) && topic ? [{ b, label, score: 0, fit: 0, topics: [topic], named: [topic], why: x.why }] : [];
   });
   // The kind cap again, in code, in case the answer has four of one kind. Pitched and put-back brands always stay.
-  const kept = new Set(varied(chosen, 10, pinned).map((x) => x.b.id));
+  const kept = new Set(varied(chosen, wide ? WIDE.size : 10, pinned, wide ? WIDE.perKind : PER_KIND).map((x) => x.b.id));
   const top = chosen.filter((x) => kept.has(x.b.id));
+  const offset = Math.max(0, opts.offset ?? 0), limit = Math.max(1, opts.limit ?? 10);
   if (!top.length) return waiting ?? { ...base, ...adminExtra, lastUpdated, state: "none", message: "We didn't find brands advertising on your topics yet. We look again every week.", topics, brands: [] };
   const facts = await factsOf(email, profile?.rssUrl ?? "");
-  const brands = top.map(({ b, label, topics: ts, named, why }) => {
+  const brands = top.slice(offset, offset + limit).map(({ b, label, topics: ts, named, why }) => {
     const q = [...named, ...ts].flatMap((x) => x.quotes)[0];
     const quote = q ? { text: q.text, number: ep(q.key).number, title: ep(q.key).title } : null;
     return {
@@ -992,7 +1092,9 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
       pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: named.slice(0, 2).map(topicPhrase), quote, facts }),
     };
   });
-  return { ...base, ...adminExtra, ...(opts.admin ? { takenOut: await takenOut(email, byId, labels), hidden: hiddenFor(t, p.brands, labels), pickError: got.error ?? null } : {}), lastUpdated, state: "ready", message: "", topics, brands };
+  // candidates: brands that match this show's topics and could be shown (not taken out), for the admin view.
+  const admin = opts.admin ? { wide, candidates: scored.filter((x) => !got.out.includes(x.b.id)).length, takenOut: await takenOut(email, byId, labels), hidden: hiddenFor(t, p.brands, labels), pickError: got.error ?? null } : {};
+  return { ...base, ...adminExtra, ...admin, lastUpdated, state: "ready", message: "", topics, brands, total: top.length, offset, limit, more: offset + limit < top.length };
 }
 
 /** Admin only: brands that match this show's topics but a label flag hides, best fit first, to check the flags. */
@@ -1045,9 +1147,11 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
     (req as { studioHost?: unknown }).studioHost || (req as { eventAdmin?: unknown }).eventAdmin ? res.status(403).json({ message: "Admins only." }) : next();
   const fail = (res: Parameters<RequestHandler>[1], e: unknown) => { console.warn("Brands fit:", (e as Error).message); res.status(500).json({ message: "Couldn't load brands just now." }); };
 
+  const num = (v: unknown, d: number, max: number) => { const n = Math.floor(Number(v)); return v != null && v !== "" && Number.isFinite(n) && n >= 0 ? Math.min(n, max) : d; };
+
   app.get("/api/host/brands-fit", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    try { res.json(await payload(me(req))); } catch (e) { fail(res, e); }
+    try { res.json(await payload(me(req), { offset: num(req.query.offset, 0, 1000), limit: Math.max(1, num(req.query.limit, 10, 100)) })); } catch (e) { fail(res, e); }
   });
 
   app.post("/api/host/brands-fit/pitched", requireHostSession, async (req, res) => {
@@ -1066,7 +1170,7 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
     res.setHeader("Cache-Control", "no-store");
     const email = String(req.query.email ?? "").trim().toLowerCase();
     if (!email) return res.status(400).json({ message: "Which account (email)?" });
-    try { res.json({ ...(await payload(email, { ignoreSwitch: true, admin: true })), settings: await settings() }); } catch (e) { fail(res, e); }
+    try { res.json({ ...(await payload(email, { ignoreSwitch: true, admin: true, offset: num(req.query.offset, 0, 1000), limit: Math.max(1, num(req.query.limit, WIDE.size, WIDE.size)) })), settings: await settings() }); } catch (e) { fail(res, e); }
   });
 
   app.get("/api/admin/brands-fit/plan", requireAdmin, platformOnly, async (req, res) => {
@@ -1076,8 +1180,12 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
 
   app.post("/api/admin/brands-fit/run", requireAdmin, platformOnly, async (req, res) => {
     if (req.body?.go !== true) return res.status(400).json({ message: "Check GET /api/admin/brands-fit/plan first, then send { go: true }." });
-    const terms = Array.isArray(req.body?.terms) ? (req.body.terms as unknown[]).map((x) => String(x)).slice(0, 20) : undefined;
-    try { res.json(await run({ only: String(req.body?.email ?? "").trim() || undefined, search: true, terms })); } catch (e) { fail(res, e); }
+    const terms = Array.isArray(req.body?.terms) ? (req.body.terms as unknown[]).map((x) => String(x)).slice(0, 40) : undefined;
+    // oneOff: this run's own limit instead of the weekly cap (1 to 60; the floor still stops it). page2: needs terms.
+    const oneOff = req.body?.oneOff == null ? undefined : Math.max(1, Math.min(60, Math.round(Number(req.body.oneOff)) || 0));
+    const page2 = req.body?.page2 === true;
+    if (page2 && !terms?.length) return res.status(400).json({ message: "Name the phrases for a second page (terms)." });
+    try { res.json(await run({ only: String(req.body?.email ?? "").trim() || undefined, search: true, terms, oneOff, page2 })); } catch (e) { fail(res, e); }
   });
 
   /** Read only, no Claude, no search: every account the run covers, with where its topics and pick stand. */
@@ -1135,6 +1243,7 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
       emails: Array.isArray(b.emails) ? b.emails.map((e: unknown) => String(e).trim().toLowerCase()).filter((e: string) => /@/.test(e)).slice(0, 200) : cur.emails,
       weeklyCap: Number.isFinite(Number(b.weeklyCap)) ? Math.max(0, Math.min(200, Math.round(Number(b.weeklyCap)))) : cur.weeklyCap,
       auto: typeof b.auto === "boolean" ? b.auto : cur.auto,
+      wide: Array.isArray(b.wide) ? b.wide.map((e: unknown) => String(e).trim().toLowerCase()).filter((e: string) => /@/.test(e)).slice(0, 20) : cur.wide,
     };
     await setJson(SETTINGS, next);
     res.json(next);
