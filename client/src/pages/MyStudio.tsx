@@ -357,9 +357,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
               <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#eaecf0]" aria-hidden>
                 <div className="h-full rounded-full bg-[#12b76a] transition-[width] duration-75" style={{ width: `${Math.round(level * 100)}%` }} />
               </div>
-              {!mic || problem ? <span className="rounded-full bg-[#f2f4f7] px-3 py-1 text-[13px] font-semibold text-[#475467]">{mic ? "No sound yet" : "Your mic is off"}</span>
-                : heard ? <span className="flex items-center gap-1 rounded-full bg-[#d1fadf] px-3 py-1 text-[13px] font-semibold text-[#067647]" data-testid="mic-working"><Check className="h-3.5 w-3.5" /> Mic is working</span>
-                  : <span className="rounded-full bg-[#f2f4f7] px-3 py-1 text-[13px] font-semibold text-[#475467]">Say something to test it</span>}
+              <MicStatus mic={mic} problem={problem} heard={heard} />
             </div>
             {(cams.length > 1 || mics.length > 1 || (cam && !problem)) && <div className="mt-2.5 flex flex-wrap items-center gap-2 px-1 sm:mt-3">
               {cams.length > 1 && <Select wrap="min-w-[7.5rem] flex-1" aria-label="Camera" className={select} value={camId ?? ""} onChange={(e) => setCamId(e.target.value || undefined)}><option value="">Camera: default</option>{cams.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || "Camera"}</option>)}</Select>}
@@ -1577,6 +1575,13 @@ function Sheet({ onClose, width = 640, children, testId }: { onClose: () => void
 }
 
 /** Exported for the help article's picture of it (/help/youtube). */
+/** The mic check's word beside the level bar: plain text, green with a check once we hear them (no pills, PM 4 Dec). */
+export function MicStatus({ mic, problem, heard }: { mic: boolean; problem?: string | null; heard: boolean }) {
+  if (!mic || problem) return <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-[#475467]">{mic ? "No sound yet" : "Your mic is off"}</span>;
+  if (heard) return <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[13px] font-bold text-[#067647]" data-testid="mic-working"><Check className="h-4 w-4" aria-hidden /> Mic is working</span>;
+  return <span className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-[#475467]">Say something to test it</span>;
+}
+
 /** Go live's watch-page row on phones: "Copy link" as the line under the name, then "Copied". */
 function PhoneCopyLink({ url }: { url: string }) {
   const [done, setDone] = useState(false);

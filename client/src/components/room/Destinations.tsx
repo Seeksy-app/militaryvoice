@@ -152,7 +152,13 @@ function Dialog({ onClose, children, testId }: { onClose: () => void; children: 
 }
 
 const tile = "flex min-h-[76px] items-center gap-3 rounded-2xl px-3.5 py-3 text-left";
-const tag = <span className="whitespace-nowrap rounded-full bg-[#f2f4f7] px-2 py-1 text-[11px] font-bold text-[#475467]">Stream key</span>;
+const tag = <span className="whitespace-nowrap text-xs font-semibold text-[#667085]">Stream key</span>;
+// On or off as a real switch, not a tinted pill (Andrew, 29 Nov: no pastels, no pills; PM, 4 Dec).
+const Switch = ({ on }: { on: boolean }) => (
+  <span className={`relative inline-flex h-6 w-10 shrink-0 items-center rounded-full transition-colors ${on ? "bg-[#053877]" : "bg-[#d0d5dd]"}`} data-on={on} aria-hidden>
+    <span className={`absolute h-5 w-5 rounded-full bg-white shadow-sm transition-transform ${on ? "translate-x-[18px]" : "translate-x-0.5"}`} />
+  </span>
+);
 // The brand's tile keeps black marks (X) black on white in dark mode too.
 const mark = (b: Brand | null) => (b ? <BrandMark brand={b} tile className="h-5 w-5" tileClassName="h-10 w-10 rounded-full" title="" /> : (
   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white"><Radio className="h-5 w-5 text-[#344054]" aria-hidden /></span>
@@ -174,7 +180,7 @@ function Grid({ studio, onPick }: { studio: DestStudio; onPick: (s: KeySite | "y
   const { busy, patch, page } = useDestActions();
   const pageOn = !!studio.livePage?.on;
   const ytOn = studio.youtube && studio.youtubeOn;
-  const onTag = (on: boolean) => <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${on ? "bg-[#d1fadf] text-[#067647]" : "bg-[#f2f4f7] text-[#475467]"}`}>{on ? "On" : "Off"}</span>;
+  const onTag = (on: boolean) => <><Switch on={on} /><span className="sr-only">{on ? "On" : "Off"}</span></>;
   return (
     <>
       <h2 className="pr-12 text-[22px] font-extrabold tracking-tight [text-wrap:balance]">Where should your show go?</h2>
@@ -212,7 +218,7 @@ function Grid({ studio, onPick }: { studio: DestStudio; onPick: (s: KeySite | "y
               <li key={x.id} className="flex items-center gap-3 px-3.5 py-2.5">
                 {mark(brandOf(x.name))}
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold">{x.name}</span>
-                <button type="button" onClick={() => void patch(x.id, { toggleStream: x.id })} disabled={busy !== ""} aria-pressed={x.on} className="disabled:opacity-60">{onTag(x.on)}</button>
+                <button type="button" onClick={() => void patch(x.id, { toggleStream: x.id })} disabled={busy !== ""} aria-pressed={x.on} aria-label={`${x.name} ${x.on ? "on" : "off"}`} className="flex disabled:opacity-60">{onTag(x.on)}</button>
                 <button type="button" onClick={() => { if (window.confirm(`Remove ${x.name}? You'd paste its key again to add it back.`)) void patch(x.id, { removeStream: x.id }); }} className="text-xs font-semibold text-[#667085] hover:text-[#b42318]">Remove</button>
               </li>
             ))}
