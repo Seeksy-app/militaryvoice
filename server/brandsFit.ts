@@ -310,10 +310,24 @@ export function groupAds(ads: Record<string, any>[]): BrandAd[] {
  * never shown either.
  */
 export type Label = { kind: string; sells: string; for: string; real: boolean; national: boolean; claims?: boolean; leadgen?: boolean; v?: number; at: string };
-/** Labels from before this are read again (v3, 4 Dec: the claims flag; v4: claims widened, leadgen). */
-export const LABEL_V = 4;
+/** Labels from before this are read again (v3, 4 Dec: the claims flag; v4: claims widened, leadgen; v5: both made narrower). */
+export const LABEL_V = 5;
 const SHOWN_KINDS = new Set(["business", "nonprofit"]);
 export const showable = (l: Label | undefined) => !!l && l.real && !l.claims && !l.leadgen && SHOWN_KINDS.has(l.kind);
+/** Why a label hides a brand ("" when it doesn't). */
+export const hiddenBy = (l: Label) => (l.claims ? "claims" : l.leadgen ? "leadgen" : !l.real ? "not real" : !SHOWN_KINDS.has(l.kind) ? l.kind : "");
+
+/** An admin's correction of a label flag, kept when labels are read again (PM, 4 Dec). */
+type Override = { claims?: false; leadgen?: false; at: string };
+const OVERRIDES = "brandfit:label-overrides";
+async function withOverrides(m: Map<string, Label>): Promise<Map<string, Label>> {
+  const o = await getJson<Record<string, Override>>(OVERRIDES, {});
+  for (const [id, x] of Object.entries(o)) {
+    const l = m.get(id);
+    if (l) m.set(id, { ...l, ...(x.claims === false ? { claims: false } : {}), ...(x.leadgen === false ? { leadgen: false } : {}) });
+  }
+  return m;
+}
 
 /** Stored labels; minV 1 also gives older ones, so a page keeps its list while the pool is read again. */
 async function storedLabels(ids: string[], minV = LABEL_V): Promise<Map<string, Label>> {
@@ -322,7 +336,7 @@ async function storedLabels(ids: string[], minV = LABEL_V): Promise<Map<string, 
     const rows = await db.select().from(discoveryCache).where(inArray(discoveryCache.key, ids.slice(i, i + 500).map(labelKey)));
     for (const r of rows) { try { const l = JSON.parse(r.payload) as Label; if ((l.v ?? 1) >= minV) out.set(r.key.slice("brandfit:label:".length), l); } catch { /* skip */ } }
   }
-  return out;
+  return withOverrides(out);
 }
 
 /** Labels for these advertisers: stored ones as they are, the rest from Claude (40 to a call) and stored. */
@@ -341,7 +355,7 @@ export async function labelBrands(brands: BrandAd[]): Promise<Map<string, Label>
     }
   };
   await Promise.all([worker(), worker(), worker()]);
-  return have;
+  return withOverrides(have);
 }
 
 async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<void> {
@@ -357,8 +371,8 @@ async function labelBatch(batch: BrandAd[], have: Map<string, Label>): Promise<v
 - for: who it's for, in under 8 words ("people with sleep apnea", "older adults", "veterans").
 - real: true only when it's a product or service a listener could buy or use. False for books and stories, causes, pages, events with nothing to buy.
 - national: true when it sells across the US or online; false for one local shop, clinic, office or town.
-- claims: true when it charges for help with any disability or benefits claim, rating or appeal: VA, Social Security or other (a claims consultant, coach, law firm or "claim shark"). False when the help is free (a free referral service, a veterans' organization), and for everything else.
-- leadgen: true when the page collects people's contact details to pass on to others, or gives "benefit information" with no real product or service of its own. False for a company selling its own product or service.`,
+- claims: true only when this brand itself charges a fee for doing claim work on any disability or benefits claim, rating or appeal: VA, Social Security or other (a claims consultant, coach, law firm or "claim shark"). Never true for a veterans' service organization (VFW, DAV, American Legion), a free referral service or a nonprofit's free help.
+- leadgen: true only when the page collects people's contact details to pass on to others, or gives "benefit information" with no real product or service of its own. Never true for a nonprofit offering its own free service, a research study recruiting participants, or a company selling its own product or service.`,
       messages: [{ role: "user", content: forClaude(doc) }],
     });
     const raw = out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("");
@@ -588,12 +602,13 @@ type Scored = { b: BrandAd; label: Label; score: number; fit: number; topics: To
  * isn't a real product or service are left out, and so is any fit under MIN_FIT: fewer than ten brands beat
  * weak ones. On a tie, a real budget (more ads) and a national brand rank above a one-office local ad.
  */
-export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, Label>): Scored[] {
+export function score(topics: Topic[], brands: BrandAd[], labels: Map<string, Label>, opts: { hidden?: boolean } = {}): Scored[] {
   const maxEp = Math.max(1, ...topics.map((t) => t.episodes.length));
   const out: Scored[] = [];
   for (const b of brands) {
     const label = labels.get(b.id);
-    if (!label || !showable(label)) continue;
+    // hidden: only the brands a label hides, scored the same way (the admin view's check on the flags).
+    if (!label || (opts.hidden ? showable(label) || !label.real && label.kind === "other" && !label.sells : !showable(label))) continue;
     const offer = tokens(`${label.sells} ${label.for}`);
     let topical = 0, fit = 0;
     const hit: { t: Topic; pts: number; named: boolean }[] = [];
@@ -679,7 +694,7 @@ export const NEW_PER_WEEK = 3;
 
 /** Changes when the show's topics or audience change, or the shortlist does (new searches, new labels). */
 /** Bumped when the pick's rules change, so every show is picked again once (v2, 4 Dec: health rules before "keep last"; v3: "unproven" made concrete). */
-const PICK_V = 3;
+const PICK_V = 4;
 export function pickSig(t: Topics, shortlist: Scored[]): string {
   return createHash("sha256").update(JSON.stringify([PICK_V,
     t.audience, t.topics.map((x) => [x.name, x.episodes.length]),
@@ -728,7 +743,7 @@ export async function claudePick(t: Topics, shortlist: Scored[], marks: { last?:
 - On a near-tie, a sponsor-sized or well-known brand ranks above a single local clinic or shop.
 - At most 3 brands that sell the same kind of product.
 - Never pick a brand that charges for help with disability or benefits claims (VA, Social Security or other). Free referral help is fine.
-- On health and PTSD topics, choose licensed treatment providers and established programs. Never pick an unproven treatment: one offered for a condition it isn't approved or established for (e.g. hyperbaric oxygen for brain injury or PTSD), or an unproven wellness offer. A licensed, established treatment for the condition it's approved for (e.g. TMS for depression) is fine.
+- On health and PTSD topics, choose licensed treatment providers and established programs. Never pick an unproven treatment: one offered for a condition it isn't approved or established for (e.g. hyperbaric oxygen for brain injury or PTSD), or an unproven wellness offer. A licensed, established treatment for the condition it's approved for (e.g. TMS for depression) is fine. Ketamine clinics are unproven on PTSD topics (off-label IV ketamine isn't approved for PTSD); a provider of FDA-approved esketamine is fine on a depression topic.
 - The two rules above come first, even for brands marked last or pitched. Brands marked checked="yes" were checked by our team and meet them.
 - Brands marked last="yes" are on the show's list now. Keep them unless a new brand is clearly better for this show. Add at most 3 brands that aren't marked last.
 - Keep brands marked pitched="yes": the podcaster has pitched them.
@@ -976,7 +991,14 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
       pitch: pitchFor({ brand: b.name, show: title, host: profile?.hostName ?? "", audience: t.audience, topics: named.slice(0, 2).map(topicPhrase), quote, facts }),
     };
   });
-  return { ...base, ...adminExtra, ...(opts.admin ? { takenOut: await takenOut(email, byId, labels), pickError: got.error ?? null } : {}), lastUpdated, state: "ready", message: "", topics, brands };
+  return { ...base, ...adminExtra, ...(opts.admin ? { takenOut: await takenOut(email, byId, labels), hidden: hiddenFor(t, p.brands, labels), pickError: got.error ?? null } : {}), lastUpdated, state: "ready", message: "", topics, brands };
+}
+
+/** Admin only: brands that match this show's topics but a label flag hides, best fit first, to check the flags. */
+function hiddenFor(t: Topics, brands: BrandAd[], labels: Map<string, Label>) {
+  return score(t.topics, brands, labels, { hidden: true }).slice(0, 30).map((x) => ({
+    id: x.b.id, name: x.b.name, by: hiddenBy(x.label), kind: x.label.kind, sells: x.label.sells, topic: x.named[0]?.name ?? "",
+  }));
 }
 
 /** Admin only: brands taken out of this show under the health or VA-claims rules, newest first, to check and undo. */
@@ -1062,6 +1084,22 @@ export function registerBrandsFit(app: Express, requireAdmin: RequestHandler) {
         });
       }
       res.json({ shows });
+    } catch (e) { fail(res, e); }
+  });
+
+  /** Correct a label flag: { id, claims?: false, leadgen?: false } sets it, { id, clear: true } removes the correction. */
+  app.post("/api/admin/brands-fit/label", requireAdmin, platformOnly, async (req, res) => {
+    const id = String(req.body?.id ?? "").trim().slice(0, 80);
+    if (!/^(fb:\d+|name:[a-z0-9-]+)$/.test(id)) return res.status(400).json({ message: "Which brand?" });
+    try {
+      const o = await getJson<Record<string, Override>>(OVERRIDES, {});
+      if (req.body?.clear === true) delete o[id];
+      else {
+        if (req.body?.claims !== false && req.body?.leadgen !== false) return res.status(400).json({ message: "Send claims: false or leadgen: false." });
+        o[id] = { ...(o[id] ?? {}), ...(req.body?.claims === false ? { claims: false as const } : {}), ...(req.body?.leadgen === false ? { leadgen: false as const } : {}), at: now() };
+      }
+      await setJson(OVERRIDES, o);
+      res.json({ id, override: o[id] ?? null });
     } catch (e) { fail(res, e); }
   });
 
