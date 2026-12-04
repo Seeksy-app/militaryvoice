@@ -8659,6 +8659,14 @@ export function registerRoutes(app: Express): void {
     res.json(row);
   });
 
+  // Admin: an episode's private preview link (4 Dec 2026), to send before it goes live. Nothing is sent or changed here.
+  app.get("/api/admin/hosted-episodes/:id/preview-link", requireAdmin, async (req, res) => {
+    if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
+    const out = await (await import("./hosting.js")).episodePreviewLink(Number(req.params.id));
+    if (!out) return res.status(404).json({ message: "No such episode." });
+    res.json(out);
+  });
+
   // Admin: an older uploaded episode picture kept under the -own- name, so listener pages still show it (27 Nov 2026).
   app.post("/api/admin/hosted-episodes/:id/keep-art", requireAdmin, async (req, res) => {
     if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });

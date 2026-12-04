@@ -902,6 +902,53 @@ async function videoKeyOf(e: HostedEpisodeRow, owner: string): Promise<string> {
   }
   return "";
 }
+// ---- Preview link (PM, 4 Dec 2026: Frank was promised a link to preview #60 before it publishes) ----------------------
+// A signed, unguessable page for one episode: cover, title, plain notes, the audio (?preview=1, never a download) and the
+// video YouTube will get. Never in the feed or on the site, noindex, and it stops working once the episode is live.
+const previewSig = (id: number) => crypto.createHmac("sha256", `${process.env.SESSION_SECRET ?? "mv"}:episode-preview`).update(String(id)).digest("base64url").slice(0, 24);
+const previewSigOk = (id: number, sig: string) => { const want = Buffer.from(previewSig(id)); const got = Buffer.from(sig); return got.length === want.length && crypto.timingSafeEqual(got, want); };
+/** The preview link for an episode, or null when there's no such episode. */
+export async function episodePreviewLink(id: number): Promise<{ url: string; live: boolean; publishedAt: string } | null> {
+  const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
+  return e ? { url: `${ORIGIN}/preview/${e.id}?sig=${previewSig(e.id)}`, live: live(e), publishedAt: e.publishedAt } : null;
+}
+const goesLive = (iso: string) => {
+  if (!iso || Number.isNaN(Date.parse(iso))) return "";
+  const d = new Date(iso);
+  const day = d.toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", month: "long", day: "numeric" });
+  const time = d.toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).replace(":00", "").replace("AM", "am").replace("PM", "pm");
+  return `${day} at ${time} Eastern`;
+};
+async function episodePreviewPage(id: number, sig: string): Promise<{ status: number; html: string }> {
+  const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><title>${esc(title)}</title><style>
+:root{--ink:#0f172a;--muted:#475569;--line:#e2e8f0;--brand:#053877;--bg:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 16px 48px}h1{font-size:24px;line-height:1.25;margin:0 0 6px;text-wrap:balance}h2{font-size:15px;margin:28px 0 8px}
+.top{display:flex;gap:16px;align-items:flex-start}.top img{width:112px;height:112px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}
+.show{color:var(--muted);font-size:14px;margin:0 0 4px}.when{margin:8px 0 0;font-size:14px;color:var(--ink)}.note{margin:16px 0 0;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--brand);border-radius:8px;font-size:14px;color:var(--muted)}
+audio,video{width:100%;display:block;margin-top:8px}video{border-radius:10px;background:#000}.notes{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}a{color:var(--brand)}
+@media (max-width:480px){.top img{width:88px;height:88px}h1{font-size:21px}}
+</style></head><body><main>${body}<footer>A private preview from MilitaryVoices.ai. Please don't share this link.</footer></main></body></html>`;
+  const [e] = Number.isSafeInteger(id) && id > 0 ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
+  if (!e || !sig || !previewSigOk(e.id, sig)) return { status: 404, html: page("Not found", `<h1>This preview link isn't valid</h1><p class="show">Reply to our email and we'll send a new one.</p>`) };
+  const [s] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
+  if (!s) return { status: 404, html: page("Not found", `<h1>This preview link isn't valid</h1>`) };
+  if (live(e)) return { status: 410, html: page(e.title, `<h1>${esc(e.title)} is out now</h1><p class="show">The preview has ended. <a href="${ORIGIN}/podcast/${esc(s.slug)}">Listen to it on the show's page</a>.</p>`) };
+  const art = e.artworkUrl || s.artworkUrl;
+  const notes = [(e.notesFormat === "html" ? notesText(e.description) : e.description).replace(/<[^>]+>/g, "").trim(), footerText(s, e)].filter(Boolean).join("\n\n");
+  const hasAudio = !!(e.audioKey || e.audioUrl);
+  const key = await videoKeyOf(e, s.email).catch(() => "");
+  const video = key ? await signedRecordingUrl(key, 6 * 3600).catch(() => "") : "";
+  const when = e.status === "published" ? goesLive(e.publishedAt) : "";
+  const body = `<div class="top">${art ? `<img src="${esc(art)}" alt="">` : ""}<div><p class="show">${esc(s.title)}${e.episodeNumber ? ` · Episode ${e.episodeNumber}` : ""}</p><h1>${esc(e.title)}</h1>${when ? `<p class="when">Goes live ${esc(when)}</p>` : ""}</div></div>
+<p class="note">This is how your episode will look and sound. Nothing is public yet.</p>
+${video ? `<h2>Video (YouTube)</h2><video controls preload="metadata" playsinline src="${esc(video)}"${art ? ` poster="${esc(art)}"` : ""}></video>` : ""}
+${hasAudio ? `<h2>Audio (Apple Podcasts, Spotify and the rest)</h2><audio controls preload="none" src="${ORIGIN}/e/${e.id}.mp3?preview=1"></audio>` : `<p class="show">The audio is still being made. Check back soon.</p>`}
+${notes ? `<h2>Show notes</h2><div class="notes">${esc(notes)}</div>` : ""}`;
+  return { status: 200, html: page(`Preview: ${e.title}`, body) };
+}
+
 /** When the Library already sent this recording to YouTube (Library → Post), so the podcast doesn't send it twice. */
 export async function libraryYouTubeAt(recordingId: number | null): Promise<string> {
   if (!recordingId) return "";
@@ -1333,6 +1380,15 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
   });
 
   // The audio: count it, then send the app to the file.
+  // The private preview page of an episode before it goes live (episodePreviewPage).
+  app.get("/preview/:id", async (req, res) => {
+    const out = await episodePreviewPage(Number(req.params.id), String(req.query.sig ?? "")).catch((err) => { console.warn("Preview page failed:", (err as Error).message); return { status: 502, html: "<!doctype html><title>Try again</title><p>The preview didn't open. Try again in a moment.</p>" }; });
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.status(out.status).type("html").send(out.html);
+  });
+
   app.get("/e/:file", async (req, res) => {
     const id = Number(String(req.params.file).match(/^\d+/)?.[0]);
     const [e] = Number.isInteger(id) ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
