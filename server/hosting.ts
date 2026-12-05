@@ -894,8 +894,27 @@ export async function claimEpisodeVideo(): Promise<{ id: number; title: string; 
   return { id: r.id, title: r.title, durationSec: r.duration_sec, audioUrl, artUrl };
 }
 
-/** The video behind an episode, if it has one: the MP4 they uploaded, or its Library recording. */
+/**
+ * The episode's finished video with its intro and outro on it (5 Dec 2026, Andrew on the #60 preview: "When I play the YT
+ * it doesn't have the intro/outro - please add"): a title card over the intro and outro audio either side of the video,
+ * under the podcast's own finished audio. Kept as a setting, so no new column; "" or none: the plain video as before.
+ */
+const finishedVideoSetting = (id: number) => `episode-video:${id}`;
+export async function setEpisodeVideo(id: number, key: string): Promise<{ episodeId: number; videoKey: string }> {
+  const fail = (status: number, message: string) => Object.assign(new Error(message), { status });
+  if (key && !/^show-assets\/[\w.-]+\.mp4$/.test(key)) throw fail(400, "That isn't an MP4 in show-assets/.");
+  const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
+  if (!e) throw fail(404, "No such episode.");
+  // Already on YouTube: a new file wouldn't reach it, and a second upload would be a second video with a new link.
+  if (onYouTube(e)) throw fail(409, ALREADY_ON_YOUTUBE);
+  await storage.setSetting(finishedVideoSetting(e.id), key);
+  return { episodeId: e.id, videoKey: key };
+}
+
+/** The video behind an episode, if it has one: its finished video (intro and outro on), the MP4 they uploaded, or its Library recording. */
 async function videoKeyOf(e: HostedEpisodeRow, owner: string): Promise<string> {
+  const finished = await storage.getSetting(finishedVideoSetting(e.id)).catch(() => null);
+  if (finished) return finished;
   if (e.mime.startsWith("video/") && e.audioKey) return e.audioKey;
   if (e.recordingId) {
     const rec = await storage.getRecording(e.recordingId);

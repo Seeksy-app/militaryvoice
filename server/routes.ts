@@ -8666,6 +8666,14 @@ export function registerRoutes(app: Express): void {
     catch (err) { res.status((err as { status?: number }).status ?? 500).json({ message: (err as Error).message }); }
   });
 
+  // Admin: an episode's finished video, intro and outro on (5 Dec 2026). Body { key: "show-assets/….mp4" } ("" clears).
+  // It's what the preview page plays and what goes to YouTube; refused once the episode is on YouTube.
+  app.put("/api/admin/hosted-episodes/:id/video", requireAdmin, async (req, res) => {
+    if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
+    try { res.json(await (await import("./hosting.js")).setEpisodeVideo(Number(req.params.id), String(req.body?.key ?? "").trim())); }
+    catch (err) { res.status((err as { status?: number }).status ?? 500).json({ message: (err as Error).message }); }
+  });
+
   // Admin: an episode's private preview link (4 Dec 2026), to send before it goes live. Nothing is sent or changed here.
   app.get("/api/admin/hosted-episodes/:id/preview-link", requireAdmin, async (req, res) => {
     if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
