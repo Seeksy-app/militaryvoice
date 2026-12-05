@@ -19,7 +19,8 @@ import { radioFeeds, type EventRow, type RadioFeedRow, type SignupRow } from "..
  * Nothing about switching changes: the clock still decides, the host still
  * ends their show from the booth, and a feed that drops during a show leaves
  * the program's "joining in a moment" card rather than cutting anywhere.
- * Radio's own broadcast recording is what puts the show in their Library.
+ * Radio's own recording of the show (dxBroadcast.ts, per live booking) is what
+ * puts it in their Library.
  */
 
 /** The booth opens an hour before the slot and stays open ten minutes after (as in booth.ts). */

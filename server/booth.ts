@@ -295,7 +295,12 @@ export function registerBooth(app: Express): void {
       let recording = false;
       if (isLiveKitConfigured() && now >= dayStart - 3600_000 && now < dayEnd) {
         try { inRoom = (await rooms().listParticipants(roomName(studio.id))).map((p) => ({ name: p.name || p.identity, signupId: Number((p.attributes as Record<string, string> | undefined)?.signupId) || 0 })); } catch { /* the room is not up */ }
-        try { recording = studio.recordingEgressId ? await egressIsActive(studio.recordingEgressId) : false; } catch { /* unknown */ }
+        // Radio records each live show on its own (dxBroadcast.ts, dx:rec:<signupId>), not the whole day.
+        for (const b of list) {
+          let r: { egressId?: string; done?: string } = {};
+          try { r = JSON.parse((await storage.getSetting(`dx:rec:${b.id}`)) ?? "{}"); } catch { r = {}; }
+          if (r.egressId && !r.done) { try { recording = await egressIsActive(r.egressId); } catch { /* unknown */ } if (recording) break; }
+        }
       }
       const rows: Array<Record<string, unknown>> = [];
       for (let k = 0; k < slots; k++) {

@@ -1,7 +1,15 @@
 // MilitaryVoices Radio runs itself: every minute this starts each day's
-// broadcast a few minutes before 7 am ET, records it, renews the stream before
-// LiveKit's 12-hour cap, and stops it after 10 pm. What goes out is the
-// program page (/dx/program), which follows the clock. No producer needed.
+// broadcast a few minutes before 7 am ET, renews the stream before LiveKit's
+// 12-hour cap, and stops it after 10 pm. What goes out is the program page
+// (/dx/program), which follows the clock. No producer needed.
+//
+// Recording is per live show, not the whole day (PM for Andrew, 5 Dec 2026: the
+// all-day file was most of November's LiveKit overage). A live booking's file
+// starts just before its on-air time once someone from the booking is in the
+// room, and stops just after it ends (or after the host leaves). Encores, open
+// time, replays and cards are never recorded. State per booking is
+// site_settings "dx:rec:<signupId>": {egressId, startedAt, restartAt, done}.
+// The host's Library copy is still cut from that file by radioLibrary.ts.
 //
 // Where it streams: the day's own house destinations (Admin → Studio on that
 // event), plus those of the event named in site_settings
@@ -19,7 +27,7 @@ const LEAD_MS = 3 * 60_000;
 /** Before LiveKit's 12-hour stream cap: at 11 hours (6 pm on a 7 am start, a slot boundary, so the change lands on an intro card). */
 const RENEW_MS = 11 * 3600_000;
 
-type Air = { started?: string; egressAt?: string; done?: string; error?: string; recRestartAt?: string };
+type Air = { started?: string; egressAt?: string; done?: string; error?: string };
 const readAir = async (id: number): Promise<Air> => { try { return JSON.parse((await storage.getSetting(`dx:air:${id}`)) ?? "{}") as Air; } catch { return {}; } };
 const writeAir = (id: number, a: Air) => storage.setSetting(`dx:air:${id}`, JSON.stringify(a));
 
@@ -41,7 +49,7 @@ async function houseTargets(eventId: number): Promise<BroadcastTarget[]> {
   return out;
 }
 
-/** Put a day on air now: the room, the stream to its destinations, the recording. */
+/** Put a day on air now: the room and the stream to its destinations. Each live show records itself (recordShows). */
 export async function startDay(id: number, origin: string): Promise<string> {
   const ev = await storage.getEventById(id);
   if (!ev) throw new Error("No such day.");
@@ -55,24 +63,21 @@ export async function startDay(id: number, origin: string): Promise<string> {
   const targets = await houseTargets(id);
   let broadcastEgressId = "";
   if (targets.length) broadcastEgressId = await startBroadcast(room, targets, programUrl(origin));
-  let recordingEgressId = "";
-  if (isRecordingConfigured()) {
-    await ensureRecordingsBucket();
-    const filepath = `event-${id}/dx-${new Date().toISOString().replace(/[:.]/g, "-")}.mp4`;
-    recordingEgressId = await startSegmentRecording(room, filepath, programUrl(origin));
-    await storage.createRecording({ eventId: id, studioId: studio.id, signupId: null, email: "", title: ev.name, egressId: recordingEgressId, filepath });
-  }
-  await storage.updateStudio(studio.id, { broadcastEgressId, recordingEgressId, status: "Live" });
+  await storage.updateStudio(studio.id, { broadcastEgressId, recordingEgressId: "", status: "Live" });
   await writeAir(id, { started: new Date().toISOString(), egressAt: broadcastEgressId ? new Date().toISOString() : "" });
-  return `${ev.name}: on air (${targets.map((t) => t.label).join(", ") || "no destinations, recording only"})`;
+  return `${ev.name}: on air (${targets.map((t) => t.label).join(", ") || "no destinations"})`;
 }
 
-/** Take a day off air: the stream and the recording stop. */
+/** Take a day off air: the stream stops, and any show still recording. */
 export async function stopDay(id: number): Promise<string> {
   const ev = await storage.getEventById(id);
   const studio = await storage.getOrCreateStudio(id);
   if (studio.broadcastEgressId) await stopEgressById(studio.broadcastEgressId).catch(() => {});
   if (studio.recordingEgressId) await stopEgressById(studio.recordingEgressId).catch(() => {});
+  for (const s of await storage.listSignups(id)) {
+    const r = await readRec(s.id);
+    if (r.egressId && !r.done) { await stopEgressById(r.egressId).catch(() => {}); await writeRec(s.id, { ...r, done: new Date().toISOString() }); }
+  }
   const retiring = await storage.getSetting(`retire_egress:${studio.id}`);
   if (retiring) { await stopEgressById(retiring).catch(() => {}); await storage.setSetting(`retire_egress:${studio.id}`, ""); }
   await storage.updateStudio(studio.id, { broadcastEgressId: "", recordingEgressId: "", status: "Offline" });
@@ -83,6 +88,91 @@ export async function stopDay(id: number): Promise<string> {
 }
 
 export { readAir };
+
+/** A show's recording starts this long before its on-air time: two cron passes, so one always lands before the intro. */
+const REC_LEAD_MS = 150_000;
+/** And stops this long after it ends (or after the host leaves), so the outro is in the file. */
+const REC_TAIL_MS = 30_000;
+type Rec = { egressId?: string; startedAt?: string; restartAt?: string; done?: string; skipped?: string };
+const recKey = (signupId: number) => `dx:rec:${signupId}`;
+const readRec = async (signupId: number): Promise<Rec> => { try { return JSON.parse((await storage.getSetting(recKey(signupId))) ?? "{}") as Rec; } catch { return {}; } };
+const writeRec = (signupId: number, r: Rec) => storage.setSetting(recKey(signupId), JSON.stringify(r));
+const etTime = (t: number) => new Date(t).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
+
+type Lk = {
+  present: (room: string) => Promise<Set<string> | null>;
+  start: (room: string, filepath: string, url: string) => Promise<string>;
+  stop: (egressId: string) => Promise<void>;
+  active: (egressId: string) => Promise<boolean>;
+};
+const liveKit: Lk = {
+  present: async (room) => {
+    try { const out = new Set<string>(); for (const p of await rooms().listParticipants(room)) { const sid = p.attributes?.signupId; if (sid) out.add(String(sid)); } return out; } catch { return null; }
+  },
+  start: async (room, filepath, url) => { await ensureRecordingsBucket(); return startSegmentRecording(room, filepath, url); },
+  stop: async (egressId) => { await stopEgressById(egressId).catch(() => {}); },
+  active: (egressId) => egressIsActive(egressId).catch(() => true), // LiveKit unreachable is not evidence it stopped
+};
+
+/**
+ * Record each live show on its own. Prerecorded (encore) bookings are never recorded, and a booking no one came to gets no
+ * file: its recording starts only once someone from the booking is in the room (if LiveKit can't say who is, from on-air time,
+ * so a show is never lost to that). It stops at the end of the show, or when the host has left. If a show's file dies
+ * mid-show, a "(continued)" file starts, at most once in five minutes.
+ */
+export async function recordShows(
+  ev: NonNullable<Awaited<ReturnType<typeof storage.getEventById>>>,
+  studioId: number,
+  room: string,
+  origin: string,
+  now: number,
+  lk: Lk = liveKit,
+): Promise<string[]> {
+  const did: string[] = [];
+  if (!isRecordingConfigured()) return did;
+  const shows = (await storage.listSignups(ev.id)).filter((s) => s.status !== "cancelled" && s.showFormat !== "prerecorded");
+  let present: Set<string> | null | undefined;
+  for (const s of shows) {
+    const t = bookingTimes(ev, s);
+    if (now < t.onAirStart - REC_LEAD_MS) continue;
+    const r = await readRec(s.id);
+    if (r.done) continue;
+    const endedRaw = await storage.getSetting(`dx:ended:${s.id}`);
+    const ended = endedRaw ? Date.parse(endedRaw) : NaN;
+    const stopAt = Math.min(t.onAirEnd, Number.isFinite(ended) ? ended : Infinity) + REC_TAIL_MS;
+    const filepath = (tag: string) => `event-${ev.id}/show-${s.id}-${new Date(now).toISOString().replace(/[:.]/g, "-")}${tag}.mp4`;
+    if (!r.egressId) {
+      // Over before anyone came (or ended early before we began): nothing to keep.
+      if (now >= stopAt || Number.isFinite(ended)) { await writeRec(s.id, { ...r, done: new Date(now).toISOString(), skipped: Number.isFinite(ended) ? "no one came" : "never started" }); continue; }
+      if (present === undefined) present = await lk.present(room);
+      const here = present ? present.has(String(s.id)) : now >= t.onAirStart;
+      if (!here) continue;
+      const fp = filepath("");
+      const egressId = await lk.start(room, fp, programUrl(origin));
+      await storage.createRecording({ eventId: ev.id, studioId, signupId: s.id, email: "", title: s.podcastName || ev.name, egressId, filepath: fp });
+      await writeRec(s.id, { egressId, startedAt: new Date(now).toISOString() });
+      did.push(`${s.podcastName}: recording`);
+      continue;
+    }
+    if (now >= stopAt) {
+      await lk.stop(r.egressId);
+      await writeRec(s.id, { ...r, done: new Date(now).toISOString() });
+      did.push(`${s.podcastName}: recording stopped`);
+      continue;
+    }
+    // Still on: a file that died mid-show gets a "(continued)" one (one in the first three minutes is still starting up).
+    const since = Date.parse(r.restartAt || r.startedAt || "");
+    if (Number.isFinite(since) && now - since < (r.restartAt ? 5 * 60_000 : 3 * 60_000)) continue;
+    if (await lk.active(r.egressId)) continue;
+    const fp = filepath("-continued");
+    const egressId = await lk.start(room, fp, programUrl(origin));
+    await storage.createRecording({ eventId: ev.id, studioId, signupId: s.id, email: "", title: `${s.podcastName || ev.name} (continued)`, egressId, filepath: fp });
+    await writeRec(s.id, { ...r, egressId, restartAt: new Date(now).toISOString() });
+    await slackNote(`:movie_camera: The recording of ${s.podcastName} on ${ev.name} had stopped, so a new one started at ${etTime(now)} ET.`);
+    did.push(`${s.podcastName}: recording had stopped, started again`);
+  }
+  return did;
+}
 
 /** One pass over the week. Returns what it did, for the cron's log. */
 /**
@@ -145,25 +235,9 @@ export async function runDxBroadcast(origin: string): Promise<string[]> {
         did.push(`${ev.name}: stream renewed`);
         continue;
       }
-      // The day's recording must never be left stopped: on 16 Nov it ended by itself at 11:34 am ET and nothing started another,
-      // so the afternoon and evening shows were never recorded. If it isn't running, start the next file (at most once in 5 minutes).
-      if (air.started && !air.done && now < end && isRecordingConfigured() && (!air.recRestartAt || now - Date.parse(air.recRestartAt) > 5 * 60_000)) {
-        const rid = studio.recordingEgressId;
-        // A recording that started in the last few minutes is still starting up, not stopped.
-        const cur = rid ? (await storage.listUnfinishedRecordings()).find((r) => r.egressId === rid) : undefined;
-        const young = !!cur && now - Date.parse(cur.startedAt) < 3 * 60_000;
-        const alive = young || (rid ? await egressIsActive(rid).catch(() => true) : false); // LiveKit unreachable is not evidence it stopped
-        if (!alive) {
-          const filepath = `event-${id}/${new Date().toISOString().replace(/[:.]/g, "-")}-continued.mp4`;
-          const egressId = await startSegmentRecording(room, filepath, programUrl(origin));
-          await storage.createRecording({ eventId: id, studioId: studio.id, signupId: null, email: "", title: `${ev.name} (continued)`, egressId, filepath });
-          await storage.updateStudio(studio.id, { recordingEgressId: egressId });
-          await writeAir(id, { ...air, recRestartAt: new Date().toISOString() });
-          await slackNote(`:movie_camera: The recording of ${ev.name} had stopped, so a new one started at ${new Date().toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET.`);
-          did.push(`${ev.name}: recording had stopped, started again`);
-        }
-      }
       if (air.started && !air.done && now < end) did.push(...(await watchHosts(ev, room, now)));
+      // Each live show's own recording (after watchHosts, so a host who just left stops theirs this pass).
+      if (air.started && !air.done) did.push(...(await recordShows(ev, studio.id, room, origin, now)));
       // Stop: a minute after 10 pm, once the last outro has played.
       if (air.started && !air.done && now > end + 60_000) did.push(await stopDay(id));
     } catch (err) {

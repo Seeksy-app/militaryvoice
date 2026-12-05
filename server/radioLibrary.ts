@@ -1,6 +1,7 @@
 // MilitaryVoices Radio shows into the host's own Library (18 Nov 2026).
 //
-// The station records the whole day. Once a live booking has ended and one finished recording covers all of it, the worker cuts
+// The station records each live show (dx:rec, since 5 Dec 2026; the whole day before that). Once a live booking has ended and one
+// finished recording covers all of it (or, for a host who came late, the booking's own file holds part of it), the worker cuts
 // that show out (720p, without the red LIVE badge, read straight from storage so nothing big is downloaded) and it becomes a
 // recording in the host's Library, with the same "your episode is in your Library" email a Zoom recording gets.
 //
@@ -33,13 +34,13 @@ export async function claimRadioShowCut(): Promise<RadioCutJob | null> {
     const ev = await storage.getEventById(eventId);
     if (!ev) continue;
     const signups = (await storage.listSignups(eventId)).filter((x) => x.status !== "cancelled" && x.showFormat !== "prerecorded" && x.id !== 60 && x.email);
-    let recs: { id: number; url: string; startMs: number; durMs: number; status: string }[] | null = null;
+    let recs: { id: number; url: string; startMs: number; durMs: number; status: string; signupId: number | null }[] | null = null;
     for (const s of signups.sort((a, b) => a.slotIndex - b.slotIndex)) {
       const state = ((await storage.getSetting(stateKey(s.id))) ?? "").trim();
       const t = bookingTimes(ev, s);
       const endedRaw = await storage.getSetting(`dx:ended:${s.id}`);
       const ended = endedRaw ? Date.parse(endedRaw) : 0;
-      const showStart = t.onAirStart, showEnd = ended && ended < t.onAirEnd ? ended : t.onAirEnd;
+      let showStart = t.onAirStart, showEnd = ended && ended < t.onAirEnd ? ended : t.onAirEnd;
       if (state.startsWith("done:") || state === "missed") continue;
       if (state.startsWith("running:") && state.slice(8) > stale) continue;
       const fails = state.startsWith("failed:") ? Number(state.slice(7)) : 0;
@@ -49,7 +50,13 @@ export async function claimRadioShowCut(): Promise<RadioCutJob | null> {
       // A booking nobody came to (the station moved on in a few minutes) has no show to keep.
       if (showEnd - showStart < 5 * 60_000) { await storage.setSetting(stateKey(s.id), "missed"); continue; }
       if (!recs) recs = await listDayRecordings(eventId);
-      const rec = recs.find((r) => r.status === "Ready" && r.url && showStart >= r.startMs && showEnd <= r.startMs + r.durMs);
+      let rec = recs.find((r) => r.status === "Ready" && r.url && showStart >= r.startMs && showEnd <= r.startMs + r.durMs);
+      if (!rec) {
+        // The booking's own file that holds the most of it (a host who came late starts their file late): cut what it has.
+        const overlap = (r: { startMs: number; durMs: number }) => Math.min(showEnd, r.startMs + r.durMs) - Math.max(showStart, r.startMs);
+        const own = recs.filter((r) => r.signupId === s.id && r.status === "Ready" && r.url && overlap(r) >= 5 * 60_000).sort((a, b) => overlap(b) - overlap(a))[0];
+        if (own) { showStart = Math.max(showStart, own.startMs); showEnd = Math.min(showEnd, own.startMs + own.durMs); rec = own; }
+      }
       if (!rec) {
         // Recordings still running may yet cover it; one that finished without covering it never will.
         const open = recs.some((r) => r.status === "Recording");
@@ -72,8 +79,8 @@ export async function claimRadioShowCut(): Promise<RadioCutJob | null> {
 async function listDayRecordings(eventId: number) {
   const { db } = await import("./storage.js");
   const { sql } = await import("drizzle-orm");
-  const r = (await db.execute(sql`select id, url, started_at, duration_sec, status from recordings where event_id = ${eventId} and status in ('Ready', 'Recording') order by id`)) as unknown as { id: number; url: string; started_at: string; duration_sec: number; status: string }[];
-  return r.map((x) => ({ id: x.id, url: x.url, startMs: Date.parse(x.started_at), durMs: (x.duration_sec || 0) * 1000, status: x.status }));
+  const r = (await db.execute(sql`select id, url, started_at, duration_sec, status, signup_id from recordings where event_id = ${eventId} and status in ('Ready', 'Recording') order by id`)) as unknown as { id: number; url: string; started_at: string; duration_sec: number; status: string; signup_id: number | null }[];
+  return r.map((x) => ({ id: x.id, url: x.url, startMs: Date.parse(x.started_at), durMs: (x.duration_sec || 0) * 1000, status: x.status, signupId: x.signup_id == null ? null : Number(x.signup_id) }));
 }
 
 export function registerRadioLibrary(app: Express, requireAgent: RequestHandler): void {
