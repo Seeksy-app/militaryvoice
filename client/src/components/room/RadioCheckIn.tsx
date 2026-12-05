@@ -1,0 +1,178 @@
+// The Radio's check-in (Andrew, 5 Dec: "add for the radio studio, the scanning of the podcaster's background, framing,...
+// Make suggestions. Just like we do in the their studio"; "Build it with extras"). The Studio's camera check on the Radio's
+// navy: the 3-second scan, one plain tip or "You look great", the framing guide and Blur my background, plus the mic level
+// and plain words when a camera or mic won't start. All of it works in the browser and sends nothing, and none of it ever
+// stops anyone going on air. It replaces LiveKit's PreJoin, so it hands back the same choices.
+import { memo, useEffect, useRef, useState } from "react";
+import { LocalVideoTrack } from "livekit-client";
+import type { LocalUserChoices } from "@livekit/components-react";
+import { Check, ChevronDown, Loader2, Mic, MicOff, Radio, Video, VideoOff } from "lucide-react";
+import { TIP_TEXT, useLookCheck, type LookTip } from "@/components/room/lookCheck";
+import { blurNote, readBlur, saveBlur, useBlur } from "@/components/room/blur";
+import { FRAMING_TIPS, FramingGuide, MicStatus, ScanSweep, mediaProblem } from "@/components/room/CheckIn";
+import { useHideHelpOnPhone } from "@/lib/helpPlacement";
+
+/** A mic or camera button: the left part turns it on or off, the arrow picks which one (a plain list underneath). */
+function DeviceButton({ on, onToggle, kind, devices, value, onPick }: { on: boolean; onToggle: () => void; kind: "mic" | "cam"; devices: MediaDeviceInfo[]; value?: string; onPick: (id?: string) => void }) {
+  const mic = kind === "mic";
+  const name = mic ? "Microphone" : "Camera";
+  const Icon = mic ? (on ? Mic : MicOff) : (on ? Video : VideoOff);
+  return (
+    <div className={`flex h-10 items-stretch overflow-hidden rounded-lg ${on ? "bg-white/10" : "bg-[#d92d20]"}`}>
+      <button type="button" onClick={onToggle} aria-pressed={on} aria-label={`${name} ${on ? "on" : "off"}`} title={on ? `Turn ${name.toLowerCase()} off` : `Turn ${name.toLowerCase()} on`} className="flex items-center gap-2 px-3 text-[14px] font-semibold hover:bg-white/10" data-testid={`radio-${kind}`}>
+        <Icon className="h-5 w-5" aria-hidden /><span className="hidden sm:inline">{name}</span>
+      </button>
+      {devices.length > 0 && (
+        <label className="relative flex items-center border-l border-white/15 px-2 hover:bg-white/10">
+          <ChevronDown className="h-4 w-4" aria-hidden />
+          <select aria-label={`Pick a ${name.toLowerCase()}`} value={value ?? ""} onChange={(e) => onPick(e.target.value || undefined)} className="absolute inset-0 cursor-pointer opacity-0">
+            <option value="">{mic ? "Mic: default" : "Camera: default"}</option>
+            {devices.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || name}</option>)}
+          </select>
+        </label>
+      )}
+    </div>
+  );
+}
+
+/**
+ * `onJoin` resolves false when going in didn't work (the page says why); the camera and mic come back on for another go.
+ * Memoised: the booth page re-renders twice a second for its clock.
+ */
+export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { username: string; onJoin: (c: LocalUserChoices) => Promise<boolean> }) {
+  const [name, setName] = useState(username);
+  const [mic, setMic] = useState(true);
+  const [cam, setCam] = useState(true);
+  const [micId, setMicId] = useState<string>();
+  const [camId, setCamId] = useState<string>();
+  const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [level, setLevel] = useState(0);
+  const [heard, setHeard] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [again, setAgain] = useState(0);
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  // The preview's camera as a LiveKit track, so the same blur as on air runs on it.
+  const [preview, setPreview] = useState<LocalVideoTrack | null>(null);
+  const [blur, setBlurState] = useState(readBlur);
+  const setBlur = (on: boolean) => { setBlurState(on); saveBlur(on); };
+  const blurState = useBlur(preview, blur, () => setBlur(false));
+  // On a phone the Ask Alex bubble would sit on Enter Radio (PM, 5 Dec), so it stays off at phone width here.
+  useHideHelpOnPhone();
+  useEffect(() => { if (username && !name) setName(username); }, [username]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The preview: their camera and mic, with a live level so they can see the mic works.
+  useEffect(() => {
+    let stop = false, raf = 0;
+    let ctx: AudioContext | null = null;
+    let cam0: LocalVideoTrack | null = null;
+    setLevel(0);
+    if (!mic && !cam) { stream.current = null; return; }
+    navigator.mediaDevices?.getUserMedia({ video: cam ? (camId ? { deviceId: { exact: camId } } : true) : false, audio: mic ? (micId ? { deviceId: { exact: micId } } : true) : false })
+      .then(async (s) => {
+        if (stop) { s.getTracks().forEach((t) => t.stop()); return; }
+        stream.current = s;
+        setProblem("");
+        const vt = s.getVideoTracks()[0];
+        if (vt) {
+          cam0 = new LocalVideoTrack(vt, undefined, true);
+          if (video.current) cam0.attach(video.current);
+          setPreview(cam0);
+        }
+        setDevices(await navigator.mediaDevices.enumerateDevices());
+        if (mic && s.getAudioTracks().length) {
+          ctx = new AudioContext();
+          const an = ctx.createAnalyser();
+          an.fftSize = 512;
+          ctx.createMediaStreamSource(s).connect(an);
+          const buf = new Uint8Array(an.fftSize);
+          const tick = () => {
+            an.getByteTimeDomainData(buf);
+            let sum = 0;
+            for (let i = 0; i < buf.length; i++) sum += ((buf[i] - 128) / 128) ** 2;
+            const l = Math.min(1, Math.sqrt(sum / buf.length) * 4);
+            setLevel(l);
+            if (l > 0.12) setHeard(true);
+            raf = requestAnimationFrame(tick);
+          };
+          tick();
+        }
+      })
+      .catch((e: Error) => { if (!stop) setProblem(mediaProblem(e)); });
+    return () => {
+      stop = true; cancelAnimationFrame(raf); void ctx?.close();
+      const t = cam0;
+      setPreview(null);
+      if (t) void t.stopProcessor().catch(() => {}).finally(() => t.detach());
+      stream.current?.getTracks().forEach((x) => x.stop()); stream.current = null;
+    };
+  }, [mic, cam, micId, camId, again]);
+
+  const cams = devices.filter((d) => d.kind === "videoinput" && d.deviceId);
+  const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "communications");
+  const enter = async () => {
+    if (!name.trim()) { setError("Your name, please."); return; }
+    setBusy(true); setError("");
+    // Hand the camera and mic over to the show.
+    stream.current?.getTracks().forEach((t) => t.stop());
+    const ok = await onJoin({ username: name.trim(), videoEnabled: cam, audioEnabled: mic, videoDeviceId: camId ?? "", audioDeviceId: micId ?? "" });
+    if (!ok) { setBusy(false); setAgain((n) => n + 1); }
+  };
+
+  // Look your best: a 3-second scan, then one honest tip. It scans again for a new camera.
+  const look = useLookCheck(video, cam && !problem && !!preview, camId ?? "");
+  const scanning = look.status === "scanning";
+  const framed = look.status === "ok" && !FRAMING_TIPS.includes(look.tip as LookTip);
+  const note = blurNote(blurState);
+
+  return (
+    <div className="w-full max-w-xl" data-testid="booth-prejoin">
+      <div className="relative aspect-video overflow-hidden rounded-xl bg-[#0b1f4a]">
+        <video ref={video} autoPlay muted playsInline className={`h-full w-full -scale-x-100 object-cover ${cam && !problem ? "" : "invisible"}`} />
+        {cam && !problem && !scanning && <FramingGuide framed={framed} />}
+        {cam && !problem && scanning && <ScanSweep />}
+        {(!cam || problem) && <div className="absolute inset-0 flex items-center justify-center text-white/60"><VideoOff className="h-12 w-12" aria-hidden /></div>}
+      </div>
+      <div className="mt-3 flex items-center gap-3 px-1">
+        <Mic className="h-5 w-5 shrink-0 text-white/75" aria-hidden />
+        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15" aria-hidden>
+          <div className="h-full rounded-full bg-[#12b76a] transition-[width] duration-75" style={{ width: `${Math.round(level * 100)}%` }} />
+        </div>
+        <MicStatus mic={mic} problem={problem} heard={heard} dark />
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <DeviceButton kind="mic" on={mic} onToggle={() => setMic(!mic)} devices={mics} value={micId} onPick={setMicId} />
+        <DeviceButton kind="cam" on={cam} onToggle={() => setCam(!cam)} devices={cams} value={camId} onPick={setCamId} />
+        {cam && !problem && (
+          <label className="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2.5 rounded-lg bg-white/10 px-3 text-[13px] font-semibold sm:ml-auto sm:w-auto" data-testid="blur-switch">
+            <span className="flex items-center gap-2">{blurState === "starting" && blur ? <Loader2 className="h-3.5 w-3.5 animate-spin text-white/70" aria-hidden /> : null}Blur my background</span>
+            <button type="button" role="switch" aria-checked={blur} aria-label="Blur my background" onClick={() => setBlur(!blur)} className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${blur ? "bg-[#F0A71F]" : "bg-white/30"}`}>
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow-sm transition-all ${blur ? "left-[18px]" : "left-0.5"}`} />
+            </button>
+          </label>
+        )}
+      </div>
+      {note && <p className="mt-2 px-1 text-[13px] text-white/65" data-testid="blur-note">{note}</p>}
+      {problem && <p className="mt-3 px-1 text-sm font-semibold text-[#fda29b]" data-testid="radio-device-problem">{problem}</p>}
+      {look.status === "ok" && (look.tip ? (
+        <p className="mt-3.5 flex items-start gap-2.5 text-[15px] font-semibold [text-wrap:balance]" data-testid="look-tip" data-tip={look.tip}>
+          <span className="mt-px flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#F79009] text-[13px] font-bold text-white" aria-hidden>!</span>{TIP_TEXT[look.tip]}
+        </p>
+      ) : (
+        <p className="mt-3.5 flex items-center gap-2.5 text-[15px] font-semibold" data-testid="look-great">
+          <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#12b76a]" aria-hidden><Check className="h-3.5 w-3.5" /></span>You look great. Good light, good framing.
+        </p>
+      ))}
+      <div className="mt-4">
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Your name" placeholder="Your name" className="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-[15px] text-white outline-none placeholder:text-white/45 focus:border-white/40" data-testid="radio-name" />
+        <button type="button" onClick={() => void enter()} disabled={busy} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-white text-[16px] font-bold text-[#000741] hover:bg-white/90 disabled:opacity-70" data-testid="radio-enter">
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Radio className="h-5 w-5" aria-hidden />} Enter Radio
+        </button>
+        {look.status === "ok" && look.tip && <p className="mt-2 text-center text-[13px] text-white/60">The tip is only a suggestion. You can go on any time.</p>}
+        {error && <p className="mt-3 text-center text-sm font-semibold text-[#fda29b]">{error}</p>}
+      </div>
+    </div>
+  );
+});

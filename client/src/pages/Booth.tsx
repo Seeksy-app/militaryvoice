@@ -1,11 +1,13 @@
 import "@livekit/components-styles";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, PreJoin, RoomAudioRenderer, useLocalParticipant, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
-import { RoomEvent, Track, type RemoteParticipant } from "livekit-client";
+import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, RoomAudioRenderer, useLocalParticipant, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
+import { LocalVideoTrack, RoomEvent, Track, type RemoteParticipant } from "livekit-client";
 import { Check, CircleAlert, Clapperboard, Copy, Loader2, LogIn, Mic, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
 import { apiRequest, getQueryFn } from "@/lib/queryClient";
 import { RadioStreamIn } from "@/components/RadioStreamIn";
+import { RadioCheckIn } from "@/components/room/RadioCheckIn";
+import { readBlur, saveBlur, useBlur } from "@/components/room/blur";
 import { durationOf, uploadToStorage } from "@/lib/upload";
 
 // MilitaryVoices Radio booth: one booking's own simple studio. Check the
@@ -383,13 +385,15 @@ function AutoWatch({ onJoin }: { onJoin: (c: LocalUserChoices) => void }) {
 }
 
 /**
- * The camera and mic check. Memoised on purpose: the booth page re-renders every half second for its clock, and a
- * pre-join that got fresh props each time restarted its camera preview, so the picture blinked on and off.
+ * Blur my background on air (PM, 5 Dec): the choice made on the check-in runs on the camera as it's sent, so the station,
+ * the recording and the replay all get it. If this computer can't keep up, it comes off and the plain camera carries on.
  */
-const PreJoinBox = memo(function PreJoinBox({ username, onJoin, onError }: { username: string; onJoin: (c: LocalUserChoices) => void; onError: (e: Error) => void }) {
-  const defaults = useMemo(() => ({ username }), [username]);
-  return <PreJoin defaults={defaults} persistUserChoices={false} joinLabel="Enter Radio" userLabel="Your name" onSubmit={onJoin} onError={onError} />;
-});
+function RadioBlur() {
+  const { cameraTrack } = useLocalParticipant();
+  const [on, setOn] = useState(readBlur);
+  useBlur(cameraTrack?.track instanceof LocalVideoTrack ? cameraTrack.track : null, on, () => { setOn(false); saveBlur(false); });
+  return null;
+}
 
 export default function Booth({ id }: { id: string }) {
   const g = useMemo(() => new URLSearchParams(window.location.search).get("g") ?? "", []);
@@ -412,11 +416,11 @@ export default function Booth({ id }: { id: string }) {
       const r = await apiRequest("POST", `/api/booth/${id}/token`, { name: c.username, g: g || undefined, watch: watchParam || undefined });
       setChoices(c);
       setConn(await r.json());
-    } catch (e) { setError(say(e)); }
+      return true;
+    } catch (e) { setError(say(e)); return false; }
   }, [id, g, watchParam]);
   const onDisconnected = useCallback(() => setLeft(true), []);
   const onJoin = useCallback((c: LocalUserChoices) => { void join(c); }, [join]);
-  const onPreJoinError = useCallback((e: Error) => setError(/permission/i.test(e.message) ? "Allow your camera and microphone for this site (the icon in the address bar), then reload." : e.message), []);
   const videoOpt = useMemo(() => (choices?.videoEnabled ? { deviceId: choices.videoDeviceId } : false), [choices]);
   const audioOpt = useMemo(() => (choices?.audioEnabled ? { deviceId: choices.audioDeviceId } : false), [choices]);
 
@@ -486,9 +490,7 @@ export default function Booth({ id }: { id: string }) {
         ) : watchParam && d.role === "admin" ? (
           <AutoWatch onJoin={onJoin} />
         ) : (
-          <div className="w-full max-w-xl" data-testid="booth-prejoin">
-            <PreJoinBox username={d.role === "host" ? d.host : ""} onJoin={onJoin} onError={onPreJoinError} />
-          </div>
+          <RadioCheckIn username={d.role === "host" ? d.host : ""} onJoin={join} />
         )}
         {!watchParam && (d.role === "host" || d.role === "admin") && <RadioStreamIn id={id} />}
         {error && <p className="max-w-md text-center text-sm text-red-300">{error}</p>}
@@ -519,6 +521,7 @@ export default function Booth({ id }: { id: string }) {
           <div className="min-h-0 flex-1"><BookingStage signupId={d.signupId} /></div>
         </div>
       </div>
+      {!watching && <RadioBlur />}
       <ControlBar controls={watching ? WATCH_CONTROLS : CONTROLS} />
     </LiveKitRoom>
   );
