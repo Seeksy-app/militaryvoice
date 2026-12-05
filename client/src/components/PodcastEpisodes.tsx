@@ -13,7 +13,13 @@ export type PodEpisode = {
   art: string; kind: "video" | "audio"; recordingId: number | null; making: boolean; videoFailed: boolean;
   /** The Library folder it's filed in; 0 for none. */
   folderId: number;
+  /** Its number in the show (as the Episodes list shows it); null for a serial show or one without. */
+  episodeNumber?: number | null;
 };
+
+/** "57. Title", as the show's Episodes list has it (5 Dec 2026). */
+export const numbered = (e: Pick<PodEpisode, "title" | "episodeNumber">) => (e.episodeNumber != null ? `${e.episodeNumber}. ${e.title}` : e.title);
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 
 const clock = (s: number) => { const m = Math.floor(s / 60); const r = Math.round(s % 60); return `${m}:${String(r).padStart(2, "0")}`; };
 
@@ -86,7 +92,7 @@ export function PodcastEpisodeGrid({ onPick, used, testid = "podcast-episodes", 
         const working = e.making || busy === e.id;
         return (
           <li key={e.id} {...(filing ? dragToFolder(lib, { kind: "episode", id: e.id }) : {})} className="flex min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-card text-left" data-testid={`${testid}-${e.id}`}>
-            <button type="button" disabled={working || e.kind === "audio"} onClick={() => void pick(e)} className="relative block aspect-video bg-[#050d26] disabled:cursor-default" aria-label={`Open ${e.title}`}>
+            <button type="button" disabled={working || e.kind === "audio"} onClick={() => void pick(e)} className="relative block aspect-video bg-[#050d26] disabled:cursor-default" aria-label={`Open ${numbered(e)}`}>
               {e.art ? <img src={e.art} alt="" className="h-full w-full object-cover" loading="lazy" /> : <span className="flex h-full w-full items-center justify-center text-white/60"><Mic className="h-8 w-8" /></span>}
               <span className={`absolute left-2 top-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${e.kind === "video" ? "bg-[#053877] text-white" : "bg-white/90 text-[#000741]"}`}>
                 {e.kind === "video" ? <Video className="h-3 w-3" /> : <Headphones className="h-3 w-3" />}{e.kind === "video" ? "Video" : "Audio only"}
@@ -97,8 +103,9 @@ export function PodcastEpisodeGrid({ onPick, used, testid = "podcast-episodes", 
             {tag && <span className="px-2 pt-1.5 text-[10px] font-bold uppercase tracking-wide text-[#8a5a00]">{tag}</span>}
             <div className="flex items-start gap-2 p-2.5">
               <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-xs font-semibold leading-snug" title={e.title}>{e.title}</p>
-                <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">{e.publishedAt ? new Date(e.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</p>
+                <p className="line-clamp-2 text-xs font-semibold leading-snug" title={numbered(e)}>{numbered(e)}</p>
+                {/* A scheduled one says so in plain words, so they can tell what's out from what's on its way. */}
+                <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">{e.publishedAt ? (Date.parse(e.publishedAt) > Date.now() ? `Scheduled · ${dayOf(e.publishedAt)}` : dayOf(e.publishedAt)) : ""}</p>
               </div>
               {e.kind === "audio" && (
                 <button type="button" disabled={working} onClick={() => void makeVideo(e)} className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold hover:border-[#053877]/50 disabled:opacity-60" data-testid={`${testid}-make-${e.id}`}>

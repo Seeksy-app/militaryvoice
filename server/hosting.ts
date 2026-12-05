@@ -573,6 +573,7 @@ export async function listHostEpisodes(email: string): Promise<Array<Record<stri
         id: e.id, showId: sh.id, show: sh.title, title: e.title, publishedAt: e.publishedAt, status: e.status, durationSec: e.durationSec,
         art: e.artworkUrl || sh.artworkUrl, kind: ownRec || videoFile || made ? "video" : "audio", recordingId: ownRec?.id ?? made?.id ?? null,
         making: e.videoJob === "queued" || e.videoJob === "running", videoFailed: e.videoJob === "failed", folderId: e.folderId,
+        episodeNumber: e.episodeNumber,
       });
     }
   }
@@ -1236,6 +1237,21 @@ export async function useRecordingForDraft(id: number, recordingId: number, opts
   // Ask my show learns it again from the new audio.
   await db.delete(showTranscripts).where(and(eq(showTranscripts.email, show.email), eq(showTranscripts.episodeKey, `hosted:${e.id}`))).catch(() => undefined);
   return { episodeId: e.id, from: e.recordingId, to: rec.id, durationSec: Math.round(rec.durationSec || 0) };
+}
+
+/**
+ * Admin (5 Dec 2026): an episode's own intro (a teaser about it, as Bounce Back's 57–59 have), from an audio file already
+ * in show-assets/; "" goes back to the show's intro. The worker makes the finished episode again, since the intro is part
+ * of what it's made from. Refuses a published episode that is already out.
+ */
+export async function setEpisodeIntro(id: number, key: string): Promise<{ episodeId: number; introKey: string }> {
+  const fail = (status: number, message: string) => Object.assign(new Error(message), { status });
+  if (key && !/^show-assets\/[\w.-]+\.(mp3|m4a|wav)$/.test(key)) throw fail(400, "That isn't an audio file in show-assets/.");
+  const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
+  if (!e) throw fail(404, "No such episode.");
+  if (e.status === "published" && e.publishedAt && Date.parse(e.publishedAt) <= Date.now()) throw fail(409, "That episode is already out.");
+  await db.update(hostedEpisodes).set({ introKey: key, bookendJob: "", bookendJobAt: "" }).where(eq(hostedEpisodes.id, e.id));
+  return { episodeId: e.id, introKey: key };
 }
 
 /**
