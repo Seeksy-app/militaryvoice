@@ -1274,6 +1274,29 @@ export async function setEpisodeIntro(id: number, key: string): Promise<{ episod
 }
 
 /**
+ * Admin (5 Dec 2026): an episode's own audio swapped for an edit of it (a trim the team made, e.g. Bounce Back #60 without
+ * its opening "Here we go."; Andrew: "Trim, then send"), from an MP3 already in show-assets/. A scheduled or draft episode
+ * stays as it is otherwise; the worker makes the finished episode again, Ask my show learns it again, and a finished video
+ * made from the old audio is cleared (it would no longer match). Refuses an episode that is already out.
+ */
+export async function setEpisodeAudio(id: number, key: string, durationSec: number, sizeBytes: number): Promise<{ episodeId: number; audioKey: string; durationSec: number }> {
+  const fail = (status: number, message: string) => Object.assign(new Error(message), { status });
+  if (!/^show-assets\/[\w.-]+\.mp3$/.test(key)) throw fail(400, "That isn't an MP3 in show-assets/.");
+  if (!(durationSec > 0) || !(sizeBytes > 0)) throw fail(400, "Send the file's length and size too.");
+  const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
+  if (!e) throw fail(404, "No such episode.");
+  if (e.status === "published" && e.publishedAt && Date.parse(e.publishedAt) <= Date.now()) throw fail(409, "That episode is already out.");
+  const [show] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
+  await db.update(hostedEpisodes).set({
+    audioKey: key, audioUrl: "", mime: "audio/mpeg", sizeBytes: Math.round(sizeBytes), durationSec: Math.round(durationSec),
+    audioJob: "", audioError: "", bookendJob: "", bookendJobAt: "",
+  }).where(eq(hostedEpisodes.id, e.id));
+  await storage.setSetting(finishedVideoSetting(e.id), "");
+  if (show) await db.delete(showTranscripts).where(and(eq(showTranscripts.email, show.email), eq(showTranscripts.episodeKey, `hosted:${e.id}`))).catch(() => undefined);
+  return { episodeId: e.id, audioKey: key, durationSec: Math.round(durationSec) };
+}
+
+/**
  * Admin: an older picture the podcaster uploaded themselves (…episode-<id>-<time>.jpg, from before -own-), saved again
  * under the -own- name so listener pages keep showing it. The same image; refuses frames (-still-) and anything else.
  */
