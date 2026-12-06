@@ -8668,6 +8668,33 @@ export function registerRoutes(app: Express): void {
 
   // Admin: an episode's own audio swapped for the team's edit of it (5 Dec 2026). Body { key: "show-assets/….mp3",
   // durationSec, sizeBytes }. The finished episode is made again; refused once the episode is out.
+  // Admin: a clip re-cut by the team (6 Dec 2026; Andrew on Frank's #60 clips: "center her", "Needs cropped", "three of
+  // her and three of him"). Body { startSec, endSec, title, caption, transcript, url, verticalUrl, squareUrl, subtitlesUrl }:
+  // new times, words and files for one clip, rendered by us with the clipper's own look. Nothing is charged; the clip keeps
+  // its owner, recording and folder.
+  app.put("/api/admin/clips/:id", requireAdmin, async (req, res) => {
+    if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
+    const clip = await storage.getClip(Number(req.params.id));
+    if (!clip) return res.status(404).json({ message: "No such clip." });
+    if (clip.editStatus === "running" || clip.editStatus === "queued") return res.status(409).json({ message: "The clipper is working on that clip. Try again in a minute." });
+    const b = req.body ?? {};
+    const file = (u: unknown) => typeof u === "string" && /^https:\/\/\S+$/.test(u);
+    const startSec = Math.floor(Number(b.startSec)), endSec = Math.ceil(Number(b.endSec));
+    const title = String(b.title ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
+    if (!(startSec >= 0) || !(endSec - startSec >= 5) || endSec - startSec > 180) return res.status(400).json({ message: "Times must be 5 seconds to 3 minutes apart." });
+    if (!title) return res.status(400).json({ message: "Give the clip a title." });
+    if (!file(b.url) || !file(b.verticalUrl) || !file(b.squareUrl)) return res.status(400).json({ message: "Send all three shapes." });
+    const row = await storage.updateClip(clip.id, {
+      startSec, endSec, title, editTitle: title,
+      caption: String(b.caption ?? "").trim().slice(0, 2000) || clip.caption,
+      transcript: String(b.transcript ?? "").trim().slice(0, 20000) || clip.transcript,
+      url: b.url, verticalUrl: b.verticalUrl, squareUrl: b.squareUrl,
+      subtitlesUrl: file(b.subtitlesUrl) ? b.subtitlesUrl : clip.subtitlesUrl,
+      editStatus: "", editError: "", editShapes: "",
+    });
+    res.json(row);
+  });
+
   app.put("/api/admin/hosted-episodes/:id/audio", requireAdmin, async (req, res) => {
     if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
     try { res.json(await (await import("./hosting.js")).setEpisodeAudio(Number(req.params.id), String(req.body?.key ?? "").trim(), Number(req.body?.durationSec), Number(req.body?.sizeBytes))); }
