@@ -1648,6 +1648,8 @@ export function registerRoutes(app: Express): void {
         const mail = sendImportReadyEmail({ to: finished.email, recordingId: finished.id, title: finished.title, startedAt: finished.startedAt, durationSec: o.durationSec ?? finished.durationSec ?? 0, provider: "studio" }).catch((err) => { console.error("Library email failed:", (err as Error).message); return false; });
         try { waitUntil(mail); } catch { /* not on Vercel */ }
       }
+      // Missed callback or not, a Production account's own-studio recording goes to post-production (PM, 7 Dec).
+      if (finished?.id) await packageOwnStudio(finished.id);
       return "Ready";
     }
     await storage.finishRecording(egressId, { status: "Failed", error: o?.error || "Egress ended without a completion callback; reconciled from LiveKit." });
@@ -8555,6 +8557,26 @@ export function registerRoutes(app: Express): void {
   }
 
   /**
+   * Their own studio, or a show they streamed in: on a Production package account it goes to post-production by itself,
+   * like a Zoom recording (Andrew, 24 Nov 2026: "Yes, build it", after Riccoh's show went through by hand). Not a test,
+   * not under two minutes; into the show the studio is named for. From LiveKit's callback, and from the reconcile sweep
+   * (cron and Admin recheck) when that callback went missing (7 Dec 2026). startPackage runs once per recording.
+   */
+  async function packageOwnStudio(recId: number): Promise<void> {
+    const run = (async () => {
+      const rec = await storage.getRecording(recId);
+      if (!rec || rec.status !== "Ready" || !/^(personal|streams)\//.test(rec.url) || (rec.durationSec ?? 0) < 120) return;
+      if (await streamInSkipsClips({ id: rec.id, durationSec: rec.durationSec ?? 0 }).catch(() => false)) return;
+      const owner = rec.email.trim().toLowerCase();
+      const found = rec.url.startsWith("personal/") ? await db.execute(sql`select name from personal_studios where owner_email = ${owner} limit 1`) : [];
+      const studioName = String((((found as { rows?: { name?: string }[] }).rows ?? (found as { name?: string }[]))[0]?.name) ?? "");
+      await startPackage(rec, [studioName, rec.title]);
+    })().catch((err) => console.error("Package start failed:", (err as Error).message));
+    try { waitUntil(run); } catch { /* not on Vercel */ }
+    await run;
+  }
+
+  /**
    * A new recording on a package account (from Zoom, or their own studio since 24 Nov 2026): clips now, the guest card as
    * soon as there is a guest. `names` say which of their shows it's for (the studio's name; see startEpisodeFromRecording).
    */
@@ -8566,6 +8588,8 @@ export function registerRoutes(app: Express): void {
     const lim = ADDONS.production;
     let used: { id: number; at: string }[] = [];
     try { used = JSON.parse((await storage.getSetting(`pkgused:${email}`)) || "[]"); } catch { used = []; }
+    // Once per recording: LiveKit's callback and the reconcile sweep can both see the same one finish.
+    if (used.some((u) => u.id === rec.id)) return;
     const weekAgo = Date.now() - 7 * 24 * 3600_000;
     const thisWeek = used.filter((u) => Date.parse(u.at) > weekAgo && u.id !== rec.id);
     const tooLong = rec.durationSec > (lim.maxMinutes + 5) * 60;
@@ -10562,18 +10586,7 @@ export function registerRoutes(app: Express): void {
       if (ok && finished?.id && agentToken() && !skips) {
         await storage.setClipStatus(finished.id, "queued", "");
       }
-      // Their own studio, or a show they streamed in: on a Production package account it goes to post-production by itself,
-      // like a Zoom recording (Andrew, 24 Nov 2026: "Yes, build it", after Riccoh's show went through by hand). Not a test,
-      // not under two minutes; into the show the studio is named for.
-      const rec = ok && finished?.id && !skips ? await storage.getRecording(finished.id) : undefined;
-      if (rec && /^(personal|streams)\//.test(rec.url) && (rec.durationSec ?? 0) >= 120) {
-        const owner = rec.email.trim().toLowerCase();
-        const found = rec.url.startsWith("personal/") ? await db.execute(sql`select name from personal_studios where owner_email = ${owner} limit 1`) : [];
-        const studioName = String((((found as { rows?: { name?: string }[] }).rows ?? (found as { name?: string }[]))[0]?.name) ?? "");
-        const pkg = startPackage(rec, [studioName, rec.title]).catch((err) => console.error("Package start failed:", (err as Error).message));
-        try { waitUntil(pkg); } catch { /* not on Vercel */ }
-        await pkg;
-      }
+      if (ok && finished?.id && !skips) await packageOwnStudio(finished.id);
     } catch (err) {
       console.error("Couldn't record the end of egress", info.egressId, err);
     }
