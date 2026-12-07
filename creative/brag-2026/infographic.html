@@ -1,0 +1,129 @@
+<!doctype html>
+<!--
+  2026 infographic, DRAFT for Andrew (Social, 7 Dec 2026). Nothing posts from here.
+  infographic.html?size=square (1080×1080) | portrait (1080×1350).
+  Same rules as reel.html: no Andrew name, no VFW, Radio is never "the Marathon", PodcastOne band with no counts,
+  no Veteran-Owned seal, no "Built in 90 days", small numbers left out, "our first show sponsor" (not named).
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet" />
+<link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000741; }
+  #f { position: relative; width: 1080px; overflow: hidden; color: #fff; font-family: "General Sans", Inter, sans-serif;
+    display: flex; flex-direction: column; padding: 52px 56px 44px; gap: 30px;
+    background: radial-gradient(60% 40% at 50% 30%, rgba(240,167,31,.16), rgba(240,167,31,0) 70%), radial-gradient(90% 70% at 0% 0%, rgba(40,60,190,.5), transparent 70%), linear-gradient(180deg, #030b52, #000741); }
+  .top { display: flex; align-items: center; justify-content: space-between; }
+  .top img { height: 64px; }
+  .top .yr { font: 900 italic 30px/1 "Barlow Condensed", sans-serif; letter-spacing: .2em; color: #F0A71F; text-transform: uppercase; }
+  h1 { font: 800 italic 72px/.92 "Barlow Condensed", sans-serif; text-transform: uppercase; text-wrap: balance; }
+  h1 span { color: #F0A71F; }
+  .gold { background: linear-gradient(180deg, #fffbe6 0%, #ffe08a 30%, #f5b836 52%, #b9761a 66%, #ffd66b 84%, #fff1bf 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 0 #6b3d05) drop-shadow(0 4px 8px rgba(0,0,0,.45)); }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { border-radius: 16px; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); padding: 20px 24px 22px; display: flex; flex-direction: column; gap: 8px; }
+  .card .n { font: 900 italic 92px/.9 "Barlow Condensed", sans-serif; letter-spacing: -.01em; }
+  .card .l { font-size: 21px; font-weight: 600; line-height: 1.25; text-wrap: balance; color: rgba(255,255,255,.92); }
+  .card .l small { display: block; font-size: 16px; font-weight: 500; color: rgba(255,255,255,.62); margin-top: 3px; }
+  .sec { font: 800 italic 20px/1 "Barlow Condensed", sans-serif; letter-spacing: .22em; text-transform: uppercase; color: #F0A71F; margin-bottom: 14px; }
+  /* Timeline: a line with gold dots, date above, label below. */
+  .tl { position: relative; display: grid; grid-template-columns: repeat(9, 1fr); }
+  .tl::before { content: ""; position: absolute; left: 4%; right: 4%; top: 30px; height: 2px; background: linear-gradient(90deg, rgba(240,167,31,.2), #F0A71F 15%, #F0A71F 85%, rgba(240,167,31,.2)); }
+  .tl > div { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 0 3px; }
+  .tl .d { font: 800 17px/1 "Barlow Condensed", sans-serif; letter-spacing: .04em; color: #FFE08A; text-transform: uppercase; height: 18px; white-space: nowrap; }
+  .tl .dot { width: 14px; height: 14px; border-radius: 50%; background: #F0A71F; box-shadow: 0 0 0 4px #000741, 0 0 0 5px rgba(240,167,31,.5); position: relative; z-index: 1; }
+  .tl .t { font-size: 14.5px; font-weight: 600; line-height: 1.2; text-wrap: balance; color: rgba(255,255,255,.9); }
+  .tl .now .dot { background: #fff; }
+  .row2 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .row2 > div { border-left: 3px solid #F0A71F; padding: 2px 0 2px 12px; }
+  .row2 .n { font: 900 italic 44px/1 "Barlow Condensed", sans-serif; color: #fff; }
+  .row2 .l { font-size: 14.5px; font-weight: 500; line-height: 1.2; color: rgba(255,255,255,.72); text-wrap: balance; margin-top: 4px; }
+  .band { display: flex; align-items: center; gap: 22px; padding: 16px 24px; border-radius: 16px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.1); }
+  .band img.p1 { height: 46px; }
+  .band .x { color: #F0A71F; font: 800 30px/1 "Barlow Condensed", sans-serif; }
+  .band .c { margin-left: auto; text-align: right; font: 800 italic 30px/1 "Barlow Condensed", sans-serif; text-transform: uppercase; }
+  .band .c small { display: block; font: 500 15px/1.3 "General Sans", sans-serif; text-transform: none; color: rgba(255,255,255,.65); margin-top: 5px; }
+  .foot { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 30px; }
+  .foot q { display: block; font: 800 italic 28px/1.05 "Barlow Condensed", sans-serif; quotes: "“" "”"; text-wrap: balance; max-width: 560px; }
+  .foot q + div { font-size: 15px; font-weight: 600; color: #FFE08A; margin-top: 8px; }
+  .foot .url { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 24px; color: #F0A71F; white-space: nowrap; }
+
+  /* Square: tighter so the footer fits. */
+  .square { gap: 20px; padding: 44px 52px 40px; }
+  .square .top img { height: 56px; }
+  .square h1 { font-size: 62px; }
+  .square .card { padding: 16px 22px 18px; gap: 6px; }
+  .square .card .n { font-size: 78px; }
+  .square .card .l { font-size: 19px; }
+  .square .card .l small { font-size: 15px; }
+  .square .sec { margin-bottom: 10px; }
+  .square .row2 .n { font-size: 38px; }
+  .square .band { padding: 12px 22px; }
+  .square .band img.p1 { height: 40px; }
+  .square .band .c { font-size: 26px; }
+
+  /* Portrait: more room, so bigger hero numbers and the timeline in two rows. */
+  .portrait { gap: 34px; padding-top: 60px; }
+  .portrait h1 { font-size: 84px; }
+  .portrait .card { padding: 24px 26px 26px; }
+  .portrait .card .n { font-size: 112px; }
+  .portrait .card .l { font-size: 23px; }
+  .portrait .tl { grid-template-columns: repeat(5, 1fr); row-gap: 26px; }
+  .portrait .tl::before { display: none; }
+  .portrait .tl > div { position: relative; }
+  .portrait .tl > div::before { content: ""; position: absolute; top: 30px; left: 0; right: 0; height: 2px; background: #F0A71F; z-index: 0; }
+  .portrait .tl > div:first-child::before, .portrait .tl > div:nth-child(6)::before { left: 50%; }
+  .portrait .tl > div:nth-child(5)::before, .portrait .tl > div:last-child::before { right: 50%; }
+  .portrait .tl .t { font-size: 16px; }
+  .portrait .tl .d { font-size: 19px; }
+</style>
+</head>
+<body>
+<div id="f"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const portrait = q.get("size") === "portrait";
+const A = "../../client/public/";
+const f = document.getElementById("f");
+f.className = portrait ? "portrait" : "square";
+f.style.height = (portrait ? 1350 : 1080) + "px";
+const hero = [
+  ["2,534", "Updates shipped", "Since our first build in September"],
+  ["32", "Podcasts live in one day", "The Podcast Marathon, 16 hours, Oct 5"],
+  ["75", "Hours of Radio in one week", "MilitaryVoices Radio, Nov 16–20"],
+  ["307", "Clips made with Pōstify", "Plus 5,065 ums and uhs cut"],
+];
+const tl = [
+  ["Sep 22", "Our first show sponsor"],
+  ["Sep 23", "MilitaryVoices.ai"],
+  ["Sep 28", "Podcast hosting and SmartLink"],
+  ["Oct 2", "Zoom app approved"],
+  ["Oct 5", "The Podcast Marathon"],
+  ["Nov 16–20", "MilitaryVoices Radio"],
+  ["Nov 21", "The creator Studio"],
+  ["Nov 30", "Live captions on air"],
+  ["Dec 7–18", "Radio is back", true],
+];
+const row2 = [
+  ["222", "Hours of shows in our Library"],
+  ["51", "Podcaster accounts"],
+  ["39", "Creators in the Directory"],
+  ["13", "Shows we host"],
+  ["1,823", "False starts cut by Pōstify"],
+];
+f.innerHTML = `
+  <div class="top"><img src="${A}logo-lockup-dark.png" alt="MilitaryVoices.ai" /><div class="yr">Year in review</div></div>
+  <h1><span>2026</span> at MilitaryVoices.ai</h1>
+  <div class="hero">${hero.map(([n, l, s]) => `<div class="card"><div class="n gold">${n}</div><div class="l">${l}<small>${s}</small></div></div>`).join("")}</div>
+  <div><div class="sec">How the year went</div>
+    <div class="tl">${tl.map(([d, t, now]) => `<div class="${now ? "now" : ""}"><div class="d">${d}</div><div class="dot"></div><div class="t">${t}</div></div>`).join("")}</div></div>
+  <div class="row2">${row2.map(([n, l]) => `<div><div class="n">${n}</div><div class="l">${l}</div></div>`).join("")}</div>
+  <div class="band"><img class="p1" src="${A}logo-lockup-dark.png" alt="MilitaryVoices.ai" /><span class="x">×</span><img class="p1" src="assets/podcastone.png" alt="PodcastOne" />
+    <div class="c">Live, then on demand all year<small>The Podcast Marathon streams on PodcastOne</small></div></div>
+  <div class="foot"><div><q>Every veteran has a story that someone out there needs to hear.</q><div>Colonel Riccoh Player, USMC (Ret.)</div></div><div class="url">militaryvoices.ai</div></div>`;
+</script>
+</body>
+</html>

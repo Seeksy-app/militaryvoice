@@ -1,0 +1,106 @@
+<!doctype html>
+<!--
+  2026 brag reel, DRAFT for Andrew (Social, 7 Dec 2026). Nothing posts from here.
+  One still per scene: reel.html?scene=1..9&fmt=v (1080×1920) | h (1920×1080). make-reel.mjs cuts them (render-stills.sh makes the PNGs) to Alex's lines.
+  Numbers and sources: brag-2026-step1.md in the shared notes. No Andrew name, no VFW, "Radio" for the Radio weeks,
+  PodcastOne as the relationship only (no counts beside it), no Veteran-Owned seal, no pills, no pastels.
+-->
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,700;0,800;1,800;1,900&display=swap" rel="stylesheet" />
+<link href="https://api.fontshare.com/v2/css?f[]=general-sans@400,500,600,700&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000741; }
+  #f { position: relative; overflow: hidden; color: #fff; font-family: "General Sans", Inter, sans-serif; font-size: calc(var(--k) * 10px);
+    background: radial-gradient(60% 50% at 50% 38%, rgba(240,167,31,.20), rgba(240,167,31,0) 70%), radial-gradient(90% 70% at 0% 0%, rgba(40,60,190,.5), transparent 70%), linear-gradient(180deg, #030b52, #000741); }
+  .bgphoto { position: absolute; inset: 0; background-size: cover; background-position: center 70%; opacity: .55; }
+  .bgphoto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,7,65,.55), rgba(0,7,65,.92) 70%); }
+  .logo { position: absolute; z-index: 3; width: 10em; left: 4.4em; top: 4em; }
+  .stage { position: absolute; z-index: 2; left: 6em; right: 6em; top: 0; bottom: var(--capH); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2.2em; }
+  .kick { color: #F0A71F; font: 800 italic 2.6em/1 "Barlow Condensed", sans-serif; letter-spacing: .22em; text-transform: uppercase; text-wrap: balance; }
+  .big { font: 900 italic 15em/.86 "Barlow Condensed", sans-serif; letter-spacing: -.01em;
+    background: linear-gradient(180deg, #fffbe6 0%, #ffe08a 30%, #f5b836 52%, #b9761a 66%, #ffd66b 84%, #fff1bf 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 .03em 0 #6b3d05) drop-shadow(0 .06em .14em rgba(0,0,0,.5)); }
+  .head { font: 800 italic 6.4em/.95 "Barlow Condensed", sans-serif; text-transform: uppercase; text-wrap: balance; }
+  .sub { font-size: 3.1em; font-weight: 500; color: rgba(255,255,255,.86); line-height: 1.3; text-wrap: balance; max-width: 18em; }
+  .sub b { color: #FFE08A; font-weight: 600; }
+  .rows { display: flex; flex-direction: column; gap: 1.4em; align-items: stretch; width: 100%; max-width: 46em; }
+  .row { display: flex; align-items: center; gap: 1.4em; padding: 1.3em 1.8em; border-radius: .9em; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); text-align: left; }
+  .row .ic { width: 4.6em; height: 4.6em; flex: none; border-radius: .9em; background: #fff; display: grid; place-items: center; }
+  .row .ic img { width: 66%; height: 66%; object-fit: contain; }
+  .row .ic.gold { background: #F0A71F; }
+  .row .t { font-size: 3em; font-weight: 600; line-height: 1.15; }
+  .row .t small { display: block; font-size: .62em; font-weight: 500; color: rgba(255,255,255,.7); margin-top: .2em; }
+  .pair { display: flex; gap: 4em; align-items: flex-end; justify-content: center; }
+  .pair > div { display: flex; flex-direction: column; align-items: center; gap: .6em; }
+  .pair .big { font-size: 12em; }
+  .pair .lbl { white-space: nowrap; font-size: 2.8em; font-weight: 600; color: rgba(255,255,255,.88); text-wrap: balance; max-width: 9em; }
+  .partners { display: flex; align-items: center; gap: 3em; }
+  .partners img { height: 11em; width: auto; }
+  .partners .x { color: #F0A71F; font: 800 6em/1 "Barlow Condensed", sans-serif; }
+  .quote { font: 800 italic 6.2em/1.02 "Barlow Condensed", sans-serif; text-wrap: balance; max-width: 13em; }
+  .who { font-size: 2.6em; font-weight: 600; color: #FFE08A; }
+  .url { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 4em; color: #F0A71F; }
+  .credit { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--capH) + .5em); text-align: center; font-size: 1.5em; color: rgba(255,255,255,.55); }
+  .cap { position: absolute; z-index: 4; left: 5em; right: 5em; bottom: 0; height: var(--capH); display: flex; align-items: center; justify-content: center; }
+  .cap p { font-size: 2.4em; font-weight: 600; line-height: 1.3; text-align: center; text-wrap: balance; background: rgba(0,4,40,.72); padding: .45em .9em; border-radius: .4em; max-width: 24em; }
+  /* Wide frames: the same column, two columns where a scene has a photo or a pair. */
+  .h .stage { left: 10em; right: 10em; gap: 1.8em; }
+  .h .big { font-size: 13em; }
+  .h .rows { max-width: 64em; flex-direction: row; }
+  .h .row { flex: 1; flex-direction: column; text-align: center; padding: 1.8em 1.4em; }
+  .h .row .t { text-wrap: balance; }
+  .h .cap p { max-width: 40em; }
+</style>
+</head>
+<body>
+<div id="f"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const scene = Number(q.get("scene") || 1), H = q.get("fmt") === "h";
+const W = H ? 1920 : 1080, Ht = H ? 1080 : 1920, k = H ? 1.6 : 1.8;
+const f = document.getElementById("f");
+f.className = H ? "h" : "v";
+Object.assign(f.style, { width: W + "px", height: Ht + "px" });
+f.style.setProperty("--k", k);
+f.style.setProperty("--capH", (H ? 12 : 19) + "em");
+const A = "../../client/public/";
+const cap = [
+  "This is MilitaryVoices.ai, 2026.",
+  "This year, we built a home for military and veteran podcasters, with more than 2,500 updates since September.",
+  "Your own page. Your own podcast feed. And Pōstify, to clean your episodes and cut your clips.",
+  "On October 5, 32 podcasts went live in one 16-hour Podcast Marathon.",
+  "Pōstify made more than 300 clips and took out over 5,000 ums and uhs.",
+  "With PodcastOne, the Marathon streamed live, then on demand all year.",
+  "Then we launched MilitaryVoices Radio: 75 hours on air in one week.",
+  "A full studio in your browser. Live captions. And Zoom, built right in.",
+  "Every veteran has a story. Come tell yours at MilitaryVoices.ai.",
+];
+const S = {
+  1: `<img src="${A}logo-lockup-dark.png" style="width:${H ? 30 : 40}em" alt="MilitaryVoices.ai" /><div class="big" style="font-size:${H ? 16 : 20}em">2026</div>`,
+  2: `<div class="kick">This year</div><div class="big">2,534</div><div class="head">Updates since September</div><div class="sub">A home for <b>military and veteran podcasters</b></div>`,
+  3: `<div class="kick">Everything in one place</div><div class="rows">
+        <div class="row"><span class="ic gold"><svg viewBox="0 0 24 24" fill="none" stroke="#000741" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:62%;height:62%"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><span class="t">SmartLink<small>Your own page, free</small></span></div>
+        <div class="row"><span class="ic"><img src="${A}brands/apple-podcasts.svg" alt="" /></span><span class="t">Podcast hosting<small>Your own feed, on Apple and Spotify</small></span></div>
+        <div class="row"><span class="ic gold"><svg viewBox="0 0 24 24" fill="none" stroke="#000741" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:62%;height:62%"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg></span><span class="t">Pōstify<small>Clean episodes and clips</small></span></div></div>`,
+  4: `<div class="kick">October 5</div><div class="pair"><div><div class="big">32</div><div class="lbl">podcasts</div></div><div><div class="big">16</div><div class="lbl">hours live</div></div></div><div class="head">The Podcast Marathon</div>`,
+  5: `<div class="kick">Pōstify</div><div class="pair"><div><div class="big">307</div><div class="lbl">clips made</div></div><div><div class="big">5,065</div><div class="lbl">ums and uhs cut</div></div></div>`,
+  6: `<div class="kick">Partnership</div><div class="partners"><img src="${A}logo-lockup-dark.png" alt="MilitaryVoices.ai" /><span class="x">×</span><img src="ASSET/podcastone.png" alt="PodcastOne" /></div><div class="head">Live, then on demand all year</div>`,
+  7: `<div class="kick">MilitaryVoices Radio</div><div class="big">75</div><div class="head">Hours on air in one week</div><div class="sub">Nov 16–20, <b>7am to 10pm ET</b></div>`,
+  8: `<div class="kick">Built for creators</div><div class="rows">
+        <div class="row"><span class="ic"><img src="${A}brands/youtube.svg" alt="" /></span><span class="t">A full studio<small>Record and go live on YouTube</small></span></div>
+        <div class="row"><span class="ic gold"><svg viewBox="0 0 24 24" fill="none" stroke="#000741" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:62%;height:62%"><rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></svg></span><span class="t">Live captions<small>On air, as you speak</small></span></div>
+        <div class="row"><span class="ic"><img src="${A}brands/zoom.svg" alt="" /></span><span class="t">Zoom, built in<small>Recordings come straight in</small></span></div></div>`,
+  9: `<div class="quote">“Every veteran has a story that someone out there needs to hear.”</div><div class="who">Colonel Riccoh Player, USMC (Ret.)</div><div class="url">militaryvoices.ai</div>`,
+};
+const ASSET = q.get("asset") || "assets";
+f.innerHTML = `${scene === 4 ? `<div class="bgphoto" style="background-image:url(${ASSET}/marathon-cover.jpg)"></div>` : ""}
+  ${scene !== 1 && scene !== 6 ? `<img class="logo" src="${A}logo-lockup-dark.png" alt="MilitaryVoices.ai" />` : ""}
+  <div class="stage">${S[scene].replaceAll("ASSET", ASSET)}</div>
+  ${scene === 9 ? `<div class="credit">Music: Hope On Repeat by HoliznaCC0 (CC BY 4.0)</div>` : ""}
+  <div class="cap"><p>${cap[scene - 1]}</p></div>`;
+</script>
+</body>
+</html>
