@@ -9017,6 +9017,8 @@ export function registerRoutes(app: Express): void {
     const next = req.body?.requeue ? { ...e, status: "queued", error: undefined } : { ...e, status: "failed", error: String(req.body?.error ?? "").slice(0, 300) };
     await storage.setEpisodeEdit(rec.id, JSON.stringify({ ...next, at: new Date().toISOString() }));
     res.json({ ok: true });
+    // A voiced edit that failed holds its episode off YouTube (never the plain cut instead): the team hears now.
+    if (!req.body?.requeue && e.voiced) await slackNote(`:warning: The intro and outro for "${rec.title || rec.id}" (Library #${rec.id}) couldn't be made: ${String(req.body?.error ?? "no reason given").slice(0, 200)}. Its episode stays off YouTube until they are. Re-run it from Admin (guest card edit), or set the episode's video by hand.`).catch(() => undefined);
   });
 
   // Recommended edits: the worker listens to the episode and says where it

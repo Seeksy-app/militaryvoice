@@ -1011,8 +1011,11 @@ export function bookendedIds(rows: (typeof recordings.$inferSelect)[]): number[]
   }
   return out;
 }
-/** Its voiced edit (the show's card with the intro and outro read in) is queued or being made. */
-const voicedEditPending = (family: (typeof recordings.$inferSelect)[]) => family.some((r) => { try { const e = JSON.parse(r.episodeEdit || "{}") as { status?: string; voiced?: unknown }; return !!e.voiced && (e.status === "queued" || e.status === "running"); } catch { return false; } });
+/**
+ * Its voiced edit (the show's card with the intro and outro read in) is queued, being made, or failed. A failed one
+ * still holds YouTube (the team is told on Slack and re-runs it), so the plain cut never goes up in its place.
+ */
+const voicedEditPending = (family: (typeof recordings.$inferSelect)[]) => family.some((r) => { try { const e = JSON.parse(r.episodeEdit || "{}") as { status?: string; voiced?: unknown }; return !!e.voiced && ["queued", "running", "failed"].includes(e.status ?? ""); } catch { return false; } });
 const settingOn = async (key: string) => { try { return !!(JSON.parse((await storage.getSetting(key)) || "{}") as { on?: boolean }).on; } catch { return false; } };
 /** A Production account whose show has its own voiced intro and outro (Riccoh's Warriors' Voice): its video carries them. */
 export async function voicedProduction(email: string): Promise<boolean> {
