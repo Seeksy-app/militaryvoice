@@ -1735,11 +1735,14 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                     const eps = shows.flatMap((x) => x.episodes ?? []);
                     const waiting = eps.filter((e) => e.status === "draft").length;
                     const showTitle = shows.find((x) => x.show?.title)?.show?.title || showName;
+                    // Someone with a show we host is a podcaster for these tiles, whatever their sign-up interests say (PM, 7 Dec:
+                    // Riccoh runs events too, so he came in as a planner and lost Podcast, Episodes and Brands). Interests never change.
+                    const planner = path === "planner";
+                    const podcasting = !planner || shows.length > 0;
                     const catalog: Shortcut[] = [
-                      path === "planner"
-                        ? { key: "myevents", art: "calendar", title: "My events", hint: "Create and run", go: () => goTo("myevents") }
-                        : { key: "podcast", art: "headphone", title: "Podcast", hint: hosted && showTitle ? showTitle : "Host it free", go: () => goTo("podcast") },
-                      ...(path !== "planner" ? [{ key: "episode", art: "mic" as const, title: "Episodes", hint: waiting ? `${waiting} to publish` : eps.length ? "All published" : "Add an episode", badge: waiting || undefined, go: () => {
+                      ...(planner ? [{ key: "myevents", art: "calendar" as const, title: "My events", hint: "Create and run", go: () => goTo("myevents") }] : []),
+                      ...(podcasting ? [{ key: "podcast", art: "headphone" as const, title: "Podcast", hint: hosted && showTitle ? showTitle : "Host it free", go: () => goTo("podcast") }] : []),
+                      ...(podcasting ? [{ key: "episode", art: "mic" as const, title: "Episodes", hint: waiting ? `${waiting} to publish` : eps.length ? "All published" : "Add an episode", badge: waiting || undefined, go: () => {
                         // One show with drafts: open it on its episodes. More than one: Your shows, where each card says how many (Andrew, 24 Nov).
                         const withDrafts = shows.filter((x) => (x.episodes ?? []).some((e) => e.status === "draft"));
                         if (withDrafts.length === 1 && withDrafts[0].show?.id) { try { sessionStorage.setItem(OPEN_SHOW_KEY, String(withDrafts[0].show.id)); } catch { /* fine */ } }
@@ -1756,7 +1759,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                       { key: "email", art: "mail", title: "Audience", hint: "Email your subscribers", go: () => goTo("fans") },
                       { key: "discovery", art: "compass", title: "Discovery", hint: "Guests, sponsors", go: () => goTo("discovery") },
                       // Brands (Andrew, 4 Dec: "Add Brands to shortcuts"): Podcast Settings → Sponsors, at "Brands that fit your show".
-                      ...(path !== "planner" && brandsFit?.on ? [{ key: "brands", art: "handshake" as const, title: "Brands", hint: "Sponsors that fit your show", phoneHint: "Sponsors that fit", go: () => {
+                      ...(podcasting && brandsFit?.on ? [{ key: "brands", art: "handshake" as const, title: "Brands", hint: "Sponsors that fit your show", phoneHint: "Sponsors that fit", go: () => {
                         const first = shows.find((x) => x.show?.id && !x.show.newFeedUrl)?.show?.id;
                         try {
                           if (first) { sessionStorage.setItem(OPEN_SHOW_KEY, String(first)); sessionStorage.setItem(OPEN_TAB_KEY, "sponsors"); }
@@ -1764,13 +1767,13 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                         } catch { /* fine */ }
                         goTo("podcast");
                       } }] : []),
-                      ...(path !== "planner" ? [{ key: "events", art: "party" as const, title: "Events", hint: "Yours and others", go: () => goTo("myevents") }] : []),
+                      ...(!planner ? [{ key: "events", art: "party" as const, title: "Events", hint: "Yours and others", go: () => goTo("myevents") }] : []),
                       { key: "studio", art: "tv", title: "Studios", hint: "Record or go live", go: () => goTo("studio") },
                     ];
                     const next: Shortcut | null = step ? { key: `todo-${step.key}`, art: "sparkles", title: step.label, tag: step.tag, hint: "Your next step", go: () => goToStep(step) } : null;
                     return (
                       <>
-                      <Shortcuts catalog={catalog} defaults={path === "planner" ? ["myevents", "live", "clips", "page"] : ["podcast", "episode", "live", "clips", "page"]} next={next} pinned={yourDiscovery} />
+                      <Shortcuts catalog={catalog} defaults={[...(planner ? ["myevents"] : []), ...(podcasting ? ["podcast", "episode"] : []), "live", "clips", "page", ...(podcasting && brandsFit?.on ? ["brands"] : [])]} next={next} pinned={yourDiscovery} />
                       <YourDiscoverySheet open={myDiscOpen} onOpenChange={setMyDiscOpen} free={discoverMe?.free} onFind={() => { setMyDiscOpen(false); goTo("discovery"); }} onConnect={() => { setMyDiscOpen(false); goTo("integrations"); }} />
                       {/* Go live: our room, or their own software with our stream key. Both land in the Library. */}
                       {liveOpen && (
