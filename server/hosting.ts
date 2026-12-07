@@ -917,6 +917,13 @@ async function videoKeyOf(e: HostedEpisodeRow, owner: string): Promise<string> {
   if (finished) return finished;
   if (e.mime.startsWith("video/") && e.audioKey) return e.audioKey;
   if (e.recordingId) {
+    // A voiced Production show: the copy with the intro and outro, when the episode was published before it was made
+    // (a draft is moved onto it by itself). An episode with its own intro set by hand keeps its own recording.
+    if (!e.introKey && await voicedProduction(owner)) {
+      const family = await recordingFamily(e.recordingId);
+      const copy = bookendedCopyOf(family);
+      if (copy && copy.id !== e.recordingId && copy.email.trim().toLowerCase() === owner.trim().toLowerCase()) return copy.url;
+    }
     const rec = await storage.getRecording(e.recordingId);
     if (rec && rec.status === "Ready" && rec.url && rec.email.trim().toLowerCase() === owner.trim().toLowerCase()) return rec.url;
   }
@@ -969,17 +976,74 @@ ${notes ? `<h2>Show notes</h2><div class="notes">${esc(notes)}</div>` : ""}`;
   return { status: 200, html: page(`Preview: ${e.title}`, body) };
 }
 
-/** When the Library already sent this recording to YouTube (Library → Post), so the podcast doesn't send it twice. */
+// ---- One recording, many files (PM for Andrew, 7 Dec 2026) -----------------------------------------------------------
+// A session's original, its cleaned-up copy (egress CLEAN_<id>) and every edited copy (CLEAN_EDIT_<id>_…) are one
+// episode. Riccoh's #30 went to YouTube from the Library as the clean cut (475) and again from his podcast as the
+// edited one (494): checking only the same recording id missed it. These look at the whole family.
+const parentOf = (egressId: string | null | undefined) => { const m = /^CLEAN_EDIT_(\d+)_/.exec(egressId ?? "") ?? /^CLEAN_(\d+)$/.exec(egressId ?? ""); return m ? Number(m[1]) : null; };
+/** Every recording that is the same episode as this one (itself included); [] when it doesn't exist. */
+export async function recordingFamily(recordingId: number): Promise<(typeof recordings.$inferSelect)[]> {
+  const first = await storage.getRecording(recordingId).catch(() => undefined);
+  if (!first) return [];
+  const all = await storage.listRecordingsByEmail(first.email);
+  const byId = new Map(all.map((r) => [r.id, r] as const));
+  byId.set(first.id, first);
+  let root = first;
+  for (let i = 0; i < 6; i++) { const p = parentOf(root.egressId); const up = p ? byId.get(p) : undefined; if (!up) break; root = up; }
+  const ids = new Set([root.id]);
+  for (let grew = true; grew;) { grew = false; for (const r of Array.from(byId.values())) { const p = parentOf(r.egressId); if (p && ids.has(p) && !ids.has(r.id)) { ids.add(r.id); grew = true; } } }
+  return Array.from(ids).map((id) => byId.get(id)!).filter(Boolean);
+}
+const familyIds = async (recordingId: number) => { const f = await recordingFamily(recordingId); return f.length ? f.map((r) => r.id) : [recordingId]; };
+/** The edited copy made with an intro and outro in it (the latest), from any recording in the family; null if none yet. */
+export function bookendedCopyOf(family: (typeof recordings.$inferSelect)[]): (typeof recordings.$inferSelect) | null {
+  const ids = new Set(bookendedIds(family));
+  return family.filter((r) => ids.has(r.id) && r.status === "Ready" && r.url).sort((a, b) => b.id - a.id)[0] ?? null;
+}
+/** Ids of the edited copies whose edit put an intro and outro on them (each source's latest finished edit). */
+export function bookendedIds(rows: (typeof recordings.$inferSelect)[]): number[] {
+  const out: number[] = [];
+  for (const r of rows) {
+    try {
+      const e = JSON.parse(r.episodeEdit || "{}") as { status?: string; resultId?: number; voiced?: unknown; introKey?: string; outroKey?: string };
+      if (e.status === "done" && e.resultId && (e.voiced || e.introKey || e.outroKey)) out.push(e.resultId);
+    } catch { /* no edit */ }
+  }
+  return out;
+}
+/** Its voiced edit (the show's card with the intro and outro read in) is queued or being made. */
+const voicedEditPending = (family: (typeof recordings.$inferSelect)[]) => family.some((r) => { try { const e = JSON.parse(r.episodeEdit || "{}") as { status?: string; voiced?: unknown }; return !!e.voiced && (e.status === "queued" || e.status === "running"); } catch { return false; } });
+const settingOn = async (key: string) => { try { return !!(JSON.parse((await storage.getSetting(key)) || "{}") as { on?: boolean }).on; } catch { return false; } };
+/** A Production account whose show has its own voiced intro and outro (Riccoh's Warriors' Voice): its video carries them. */
+export async function voicedProduction(email: string): Promise<boolean> {
+  const e = email.trim().toLowerCase();
+  return (await settingOn(`package:${e}`)) && (await settingOn(`voiced:${e}`));
+}
+/**
+ * The Library is about to send this recording to YouTube. On a voiced Production account the video with the intro and
+ * outro goes instead of the plain cut: { use } is that copy, { wait } says it isn't made yet. Anyone else: as it is.
+ */
+export async function libraryVideoFor(recordingId: number): Promise<{ use?: typeof recordings.$inferSelect; wait?: boolean }> {
+  const family = await recordingFamily(recordingId);
+  const me = family.find((r) => r.id === recordingId);
+  if (!me || !(await voicedProduction(me.email))) return {};
+  const copy = bookendedCopyOf(family);
+  if (copy) return copy.id === recordingId ? {} : { use: copy };
+  return voicedEditPending(family) ? { wait: true } : {};
+}
+
+/** When the Library already sent this recording (or another file of the same episode) to YouTube, so the podcast doesn't send it twice. */
 export async function libraryYouTubeAt(recordingId: number | null): Promise<string> {
   if (!recordingId) return "";
+  const ids = await familyIds(recordingId);
   const [p] = await db.select({ createdAt: hostPosts.createdAt, scheduledAt: hostPosts.scheduledAt }).from(hostPosts)
-    .where(and(eq(hostPosts.kind, "recording"), eq(hostPosts.refId, recordingId), sql`${hostPosts.platforms} like '%youtube%'`, sql`${hostPosts.status} in ('sent','sending','scheduled','queued')`))
+    .where(and(eq(hostPosts.kind, "recording"), inArray(hostPosts.refId, ids), sql`${hostPosts.platforms} like '%youtube%'`, sql`${hostPosts.status} in ('sent','sending','scheduled','queued')`))
     .orderBy(desc(hostPosts.id)).limit(1);
   return p ? p.scheduledAt || p.createdAt : "";
 }
-/** When their podcast already sent this recording to YouTube (null: it hasn't), so the Library doesn't send it twice. */
+/** When their podcast already sent this recording (or another file of the same episode) to YouTube (null: it hasn't), so the Library doesn't send it twice. */
 export async function podcastYouTubeAt(recordingId: number): Promise<string | null> {
-  const eps = await db.select({ youtube: hostedEpisodes.youtube }).from(hostedEpisodes).where(eq(hostedEpisodes.recordingId, recordingId));
+  const eps = await db.select({ youtube: hostedEpisodes.youtube }).from(hostedEpisodes).where(inArray(hostedEpisodes.recordingId, await familyIds(recordingId)));
   for (const x of eps) {
     try { const y = JSON.parse(x.youtube || "{}") as { state?: string; at?: string; via?: string }; if (y.state === "sent" && y.via !== "library") return y.at ?? ""; } catch { /* not posted */ }
   }
@@ -1046,6 +1110,21 @@ export async function setShowYouTubePlaylist(showId: number, playlistId: string)
 /** Already on YouTube from here (posted, or found posted from the Library). */
 const onYouTube = (e: HostedEpisodeRow) => { try { return ["sent", "done"].includes((JSON.parse(e.youtube || "{}") as { state?: string }).state ?? ""); } catch { return false; } };
 const ALREADY_ON_YOUTUBE = "This episode is already on YouTube.";
+const WAITING_FOR_BOOKENDS = "It goes to YouTube when its intro and outro are ready.";
+/**
+ * A voiced Production show's episode whose video with the intro and outro is still to come (PM for Andrew, 7 Dec 2026:
+ * "Post to YouTube only after the bookended video exists"): its edit is queued or running, or it waits for its guest.
+ * Not when a video was set by hand, or the episode is already the copy with them in.
+ */
+async function videoBookendsPending(e: HostedEpisodeRow, show: HostedShowRow): Promise<boolean> {
+  if (!e.recordingId || !(await voicedProduction(show.email))) return false;
+  if (await storage.getSetting(finishedVideoSetting(e.id)).catch(() => null)) return false;
+  const family = await recordingFamily(e.recordingId);
+  if (bookendedIds(family).includes(e.recordingId) || bookendedCopyOf(family)) return false;
+  if (voicedEditPending(family)) return true;
+  for (const r of family) if (await storage.getSetting(`pkgwait:${r.id}`).catch(() => null)) return true;
+  return false;
+}
 
 async function postEpisodeToYouTube(e: HostedEpisodeRow, show: HostedShowRow, privacyIn: string, again = false): Promise<string> {
   const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -1055,6 +1134,11 @@ async function postEpisodeToYouTube(e: HostedEpisodeRow, show: HostedShowRow, pr
     const yt = JSON.stringify({ state: "sent", at: fromLibrary, via: "library" });
     await db.update(hostedEpisodes).set({ youtube: yt, youtubeWanted: false }).where(eq(hostedEpisodes.id, e.id));
     return yt;
+  }
+  // The video with the intro and outro isn't made yet: it goes when it is (the 15-minute run), never the plain cut first.
+  if (!again && await videoBookendsPending(e, show)) {
+    await db.update(hostedEpisodes).set({ youtubeWanted: true }).where(eq(hostedEpisodes.id, e.id));
+    throw fail(WAITING_FOR_BOOKENDS, 202);
   }
   if (!isUploadPostConfigured()) throw fail("Posting to YouTube isn't switched on yet.", 503);
   const key = await videoKeyOf(e, show.email);
@@ -1271,6 +1355,30 @@ export async function useRecordingForDraft(id: number, recordingId: number, opts
   // Ask my show learns it again from the new audio.
   await db.delete(showTranscripts).where(and(eq(showTranscripts.email, show.email), eq(showTranscripts.episodeKey, `hosted:${e.id}`))).catch(() => undefined);
   return { episodeId: e.id, from: e.recordingId, to: rec.id, durationSec: Math.round(rec.durationSec || 0) };
+}
+
+/**
+ * An edit of a Production recording is done (PM for Andrew, 7 Dec 2026: "when the episode hits the library - we add
+ * intro/outro and postify it"). With the show's voiced intro and outro in it, its draft episode moves onto the edited
+ * copy by itself: the MP3 is made again from it (the show's own bookends are not added on top: they're already in), and
+ * its YouTube video and /preview are that copy. Left alone: anything published, a video or intro set by hand, an
+ * episode already on that copy. Without them (no voiced card for the show) nothing moves: "no-card" for the team.
+ */
+export async function episodesTakeEdit(sourceId: number, copyId: number, voiced: boolean): Promise<{ moved: number[]; left: number[]; noCard: number[] }> {
+  const out = { moved: [] as number[], left: [] as number[], noCard: [] as number[] };
+  const family = await recordingFamily(sourceId);
+  const ids = family.map((r) => r.id).filter((id) => id !== copyId);
+  if (!ids.length) return out;
+  const eps = await db.select().from(hostedEpisodes).where(inArray(hostedEpisodes.recordingId, ids));
+  for (const e of eps) {
+    const [show] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
+    if (!show || !(await settingOn(`package:${show.email.trim().toLowerCase()}`))) continue;
+    if (!voiced || !(await voicedProduction(show.email))) { out.noCard.push(e.id); continue; }
+    const handVideo = await storage.getSetting(finishedVideoSetting(e.id)).catch(() => null);
+    if (e.status !== "draft" || handVideo || e.introKey) { out.left.push(e.id); continue; }
+    await useRecordingForDraft(e.id, copyId).then(() => out.moved.push(e.id), () => out.left.push(e.id));
+  }
+  return out;
 }
 
 /**
@@ -2117,6 +2225,8 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       try { if (show) return res.json({ ...out, youtubeWanted: false, youtube: await postEpisodeToYouTube(out, show, show.youtubePrivacy) }); }
       catch (err) {
         // Another request already has it (sending or sent): this save just reports the episode as it now stands.
+        // Its video with the intro and outro is still being made: it goes up by itself when it is.
+        if ((err as { status?: number }).status === 202) return res.json({ ...out, youtubeWanted: true });
         if ((err as { status?: number }).status === 409) { const [now2] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, out.id)).limit(1); return res.json(now2 ?? out); }
         return res.json({ ...out, youtubeError: (err as Error).message });
       }
@@ -2183,7 +2293,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       const [show] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
       if (!show) continue;
       try { await postEpisodeToYouTube(e, show, show.youtubePrivacy); sent++; }
-      catch (err) { if ((err as { status?: number }).status === 409) continue; await db.update(hostedEpisodes).set({ youtube: JSON.stringify({ state: "failed", at: now(), error: (err as Error).message }) }).where(eq(hostedEpisodes.id, e.id)); }
+      catch (err) { if ([202, 409].includes((err as { status?: number }).status ?? 0)) continue; await db.update(hostedEpisodes).set({ youtube: JSON.stringify({ state: "failed", at: now(), error: (err as Error).message }) }).where(eq(hostedEpisodes.id, e.id)); }
     }
     // Every show with an episode that went live since we last told the apps (a scheduled one whose time came,
     // or one we missed): tell them now. Only shows with something new make any request.

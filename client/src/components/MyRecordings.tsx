@@ -10,7 +10,7 @@ import { PostDialog } from "@/components/PostDialog";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { DEFAULT_CLIP_OPTIONS, parseClipOptions, type RecordingRow } from "@shared/schema";
 import { RecordingCaptionsDialog } from "@/components/captions/LiveCaptions";
-import { CalendarClock, Captions as CaptionsIcon, Check, Download, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Share2, Sparkles, Trash2, Upload, Video, Wand2, X, Send } from "lucide-react";
+import { CalendarClock, Captions as CaptionsIcon, Check, Download, Film, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Share2, Sparkles, Trash2, Upload, Video, Wand2, X, Send } from "lucide-react";
 import { PodcastEpisodeGrid, usePodcastEpisodes } from "@/components/PodcastEpisodes";
 import { MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
 import { seesTwoPeople } from "@/components/LayoutPicker";
@@ -338,6 +338,11 @@ export function MyRecordings({
                     {(working(main) || working(r)) ? (
                       <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white" data-testid={`working-${main.id}`}>
                         <Loader2 className="h-3 w-3 animate-spin" /> {working(main) || working(r)}
+                      </span>
+                    ) : (r as RecordingRow & { withBookends?: boolean }).withBookends ? (
+                      // The copy with the intro and outro in it: the one that goes to YouTube (PM for Andrew, 7 Dec 2026).
+                      <span className="pointer-events-none absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-[#053877] px-2 py-0.5 text-[10px] font-bold text-white shadow-sm" data-testid={`bookended-${r.id}`}>
+                        <Film className="h-3 w-3" /> Intro &amp; outro
                       </span>
                     ) : versions.length > 0 && (
                       // The proud moment on each card (Andrew, 26 Nov: "celebrate more about the post-edit"): small, not a button.

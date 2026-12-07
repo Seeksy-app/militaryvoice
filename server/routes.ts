@@ -206,7 +206,7 @@ import { registerSponsorFinder } from "./sponsorFinder.js";
 import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
-import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt } from "./hosting.js";
+import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds } from "./hosting.js";
 import { decideAdvance } from "../shared/showClock.js";
 import type { StageThanks } from "../shared/stageMeta.js";
 import { registerBioPage, registerBioAgent, claimLivingSqueeze, subscribersFor, publishedBioUrl } from "./bioPage.js";
@@ -3612,10 +3612,13 @@ export function registerRoutes(app: Express): void {
     noStore(res);
     const email = getSessionEmail(req) ?? "";
     // One taken out of their Library (an event session the event keeps) isn't shown to them.
-    const list = (await storage.listRecordingsByEmail(email)).filter((r) => !r.libraryHidden);
+    const all = await storage.listRecordingsByEmail(email);
+    const list = all.filter((r) => !r.libraryHidden);
     // Live captions saved with it (Library ⋯ → Captions).
     const captioned = await captionedRecordingIds(list.map((r) => r.id));
-    res.json(list.map((r) => ({ ...r, hasCaptions: captioned.has(r.id) })));
+    // Made with an intro and outro (an edit with the show's card or a guest card): the card says so (7 Dec 2026).
+    const bookended = new Set(bookendedIds(all));
+    res.json(list.map((r) => ({ ...r, hasCaptions: captioned.has(r.id), withBookends: bookended.has(r.id) })));
   });
 
   /** Library folders: the podcaster's own, for sorting episodes. */
@@ -4254,8 +4257,16 @@ export function registerRoutes(app: Express): void {
       // enough that the link is useless afterwards.
       const when = scheduleFrom(req.body);
       if (when === "past") return res.status(400).json({ message: "Pick a time in the future." });
+      // A voiced Production show (PM for Andrew, 7 Dec 2026): YouTube gets the copy with the intro and outro, whichever
+      // card they schedule from, and never the plain cut while that copy is still being made.
+      let file = row;
+      if (platforms.includes("youtube") && req.body?.again !== true) {
+        const lv = await libraryVideoFor(row.id);
+        if (lv.wait) return res.status(409).json({ message: "Its intro and outro are still being made. It takes about 15 minutes: schedule it once the copy marked Intro & outro is in your Library." });
+        if (lv.use) file = lv.use;
+      }
       // Six hours is enough for posting now; a scheduled post is fetched then, so the link has to last.
-      const videoUrl = await signedRecordingUrl(row.url, when || req.body?.queue === true ? 7 * 24 * 3600 : 21_600);
+      const videoUrl = await signedRecordingUrl(file.url, when || req.body?.queue === true ? 7 * 24 * 3600 : 21_600);
       const title = String(req.body?.title ?? row.title ?? "").trim() || row.title || "My session";
       const description = String(req.body?.description ?? "").trim();
       const youtube = await youtubeFrom(req.body);
@@ -4269,7 +4280,8 @@ export function registerRoutes(app: Express): void {
         email, kind: "recording", refId: row.id, shape: "", title, description, platforms, when: when || "", queue: req.body?.queue === true,
         // Its live captions go up with it as YouTube's CC track (Upload-Post adds it after the upload).
         publish: async (x) => {
-          const track = platforms.includes("youtube") ? await youtubeCaptionTrack(row.id, row.url) : undefined;
+          // The live captions' times belong to the recording they came from: none on the copy with the intro and outro.
+          const track = platforms.includes("youtube") && file.id === row.id ? await youtubeCaptionTrack(row.id, row.url) : undefined;
           return publishVideo({ username, platforms, videoUrl, title, description: description || undefined, scheduledDate: x.scheduledDate, timezone: x.scheduledDate ? String(req.body?.timezone ?? "") || undefined : undefined, youtube: track ? { ...(youtube ?? {}), ...track } : youtube, thumbnailUrl, addToQueue: x.addToQueue, externalId: x.externalId });
         },
       });
@@ -4306,12 +4318,19 @@ export function registerRoutes(app: Express): void {
     const description = String(req.body?.description ?? "").trim().slice(0, 3000);
     if (req.body?.dryRun === true) return res.json({ dryRun: true, email, username, platforms, when: when || "now", title, description, durationSec: row.durationSec });
     try {
-      const videoUrl = await signedRecordingUrl(row.url, 7 * 24 * 3600);
+      // The same as their own Post: a voiced Production show's YouTube gets the copy with the intro and outro (7 Dec).
+      let file = row;
+      if (platforms.includes("youtube") && req.body?.again !== true) {
+        const lv = await libraryVideoFor(row.id);
+        if (lv.wait) return res.status(409).json({ message: "Its intro and outro are still being made. Try again once its edit is done." });
+        if (lv.use) file = lv.use;
+      }
+      const videoUrl = await signedRecordingUrl(file.url, 7 * 24 * 3600);
       const thumbnailUrl = await thumbnailFrom(req.body);
       const out = await publishAndRecord({
         email, kind: "recording", refId: row.id, shape: "", title, description, platforms, when: when || "", queue: false,
         publish: async (x) => {
-          const track = platforms.includes("youtube") ? await youtubeCaptionTrack(row.id, row.url) : undefined;
+          const track = platforms.includes("youtube") && file.id === row.id ? await youtubeCaptionTrack(row.id, row.url) : undefined;
           return publishVideo({ username, platforms, videoUrl, title, description: description || undefined, scheduledDate: x.scheduledDate, addToQueue: false, externalId: x.externalId, thumbnailUrl, youtube: track });
         },
       });
@@ -8978,6 +8997,12 @@ export function registerRoutes(app: Express): void {
     const introText = typeof req.body?.introText === "string" ? req.body.introText.slice(0, 600) : "";
     if (introText && e.voiced) e.voiced = { ...e.voiced, introText };
     await storage.setEpisodeEdit(rec.id, JSON.stringify({ ...e, status: "done", resultId: copy.id, error: undefined, at: new Date().toISOString() }));
+    // A Production episode moves onto this copy when it carries the show's voiced intro and outro (7 Dec 2026).
+    try {
+      const took = await episodesTakeEdit(rec.id, copy.id, !!e.voiced);
+      if (took.moved.length) console.log(`Edit ${rec.id} → ${copy.id}: episode ${took.moved.join(", ")} now uses it`);
+      if (took.noCard.length) await slackNote(`:frame_with_picture: The edited copy of "${rec.title || rec.id}" (Library #${copy.id}) is ready, but the show has no voiced intro and outro set up, so episode ${took.noCard.join(", ")} stays on the plain recording and its YouTube video has no intro or outro. Set up the show's card in Admin, or set the video by hand.`).catch(() => undefined);
+    } catch (err) { console.error("Episode onto edited copy failed:", (err as Error).message); }
     res.json({ id: copy.id });
     if (rec.email && !e.quiet) pushAfter(rec.email, { title: "Your edited episode is ready", body: `${rec.title || "Your episode"} (edited) is in your Library.`, url: "/host/dashboard/recordings", tag: `edit-${rec.id}` });
   });
