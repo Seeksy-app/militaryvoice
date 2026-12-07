@@ -4294,6 +4294,26 @@ export function registerRoutes(app: Express): void {
   });
 
   /**
+   * Admin (PM, 7 Dec 2026): one platform of a sent post was taken down there (Riccoh's old #30 videos, deleted from
+   * YouTube): its result says removed, with no link, so Social and the YouTube numbers stop pointing at a dead video.
+   * The post's other platforms stay as they are. Nothing is sent to the platform; this only records what was done.
+   */
+  app.patch("/api/admin/host-posts/:id/removed", requireAdmin, async (req, res) => {
+    if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
+    const post = await storage.getHostPost(Number(req.params.id));
+    if (!post) return res.status(404).json({ message: "No such post." });
+    const platform = String(req.body?.platform ?? "").toLowerCase().trim();
+    if (!/^[a-z_]{2,20}$/.test(platform) || !post.platforms.split(",").includes(platform)) return res.status(400).json({ message: "That post didn't go to that platform." });
+    let rs: PostResult[] = [];
+    try { rs = post.results ? JSON.parse(post.results) : []; } catch { rs = []; }
+    const at = new Date().toISOString();
+    const next: PostResult[] = [...rs.filter((r) => r.platform !== platform), { platform, ok: false, removed: true, url: "", error: `Removed from ${platform === "youtube" ? "YouTube" : platform}`, at }];
+    // Its status stays as it was ("sent": it did go out); the result says what happened after.
+    await storage.updateHostPost(post.id, { results: JSON.stringify(next) });
+    res.json({ id: post.id, results: next, status: post.status });
+  });
+
+  /**
    * Admin: post a podcaster's whole recording to their own connected accounts for them (Frank, 22 Nov 2026: Andrew
    * asked us to put his full 19-minute talk on LinkedIn at the same time as YouTube). Same path as their own Post,
    * so the row shows in their schedule. dryRun: true says what would go, and posts nothing.

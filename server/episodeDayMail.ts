@@ -74,6 +74,8 @@ export async function youtubeUrl(e: typeof hostedEpisodes.$inferSelect, y: { sta
   // #57 was up on YouTube but the email held). Ask Upload-Post here too and keep what it says, the same as that page does.
   for (const p of posts) {
     if (!p.requestId || p.status !== "sent" || !p.platforms.includes("youtube")) continue;
+    // Taken down from YouTube by us: its old link isn't read back.
+    try { if ((JSON.parse(p.results || "[]") as PostResult[]).some((r) => r.platform === "youtube" && r.removed)) continue; } catch { /* none kept */ }
     try {
       const { history } = await (await import("./uploadPost.js")).postHistory(`hp-${p.id}`);
       if (!history.length) continue;

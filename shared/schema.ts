@@ -2918,7 +2918,8 @@ export const hostPosts = pgTable("host_posts", {
   metricsAt: text("metrics_at").notNull().default(""),
 }, (t) => [index("host_posts_email_idx").on(t.email)]);
 /** How one post did on one platform: live, with its link, or why not. */
-export interface PostResult { platform: string; ok: boolean; url: string; error: string; at: string; inbox?: boolean }
+/** One platform's outcome for a post. removed: it went up and was taken down later (e.g. deleted from YouTube, 7 Dec 2026). */
+export interface PostResult { platform: string; ok: boolean; url: string; error: string; at: string; inbox?: boolean; removed?: boolean }
 /** One post's numbers on each platform it went to. */
 export type PostMetrics = Record<string, { views?: number; likes?: number; comments?: number; shares?: number; saves?: number; reach?: number; error?: string }>;
 export type HostPostRow = typeof hostPosts.$inferSelect;

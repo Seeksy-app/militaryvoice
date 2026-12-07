@@ -53,8 +53,10 @@ async function refreshPost(p: HostPostRow): Promise<void> {
       if (pl === "youtube" && v.success && v.post_url && /^https:\/\//.test(v.post_url)) url = v.post_url;
     }
     const patch: Partial<HostPostRow> = { metrics: JSON.stringify(m), metricsAt: new Date().toISOString() };
-    // The link, when the post didn't keep one yet (it's only written when the owner opens Posts).
-    if (url && !keptUrl(p)) patch.results = JSON.stringify([...json<PostResult[]>(p.results, []).filter((r) => r.platform !== "youtube"), { platform: "youtube", ok: true, url, error: "", at: patch.metricsAt! }]);
+    // The link, when the post didn't keep one yet (it's only written when the owner opens Posts). Never one we marked
+    // removed: Upload-Post can still report a deleted video's old link.
+    const removed = json<PostResult[]>(p.results, []).some((r) => r.platform === "youtube" && r.removed);
+    if (url && !keptUrl(p) && !removed) patch.results = JSON.stringify([...json<PostResult[]>(p.results, []).filter((r) => r.platform !== "youtube"), { platform: "youtube", ok: true, url, error: "", at: patch.metricsAt! }]);
     await storage.updateHostPost(p.id, patch);
     Object.assign(p, patch);
   } catch (err) {
@@ -106,7 +108,7 @@ export async function youtubeTab(email: string): Promise<YouTubeTab> {
 
   // Fresh enough numbers: at most 6 asked per load, oldest first; page views never fan out further.
   const now = Date.now();
-  const stale = posts.filter((p) => p.status === "sent" && (!p.metricsAt || now - Date.parse(p.metricsAt) > SIX_HOURS))
+  const stale = posts.filter((p) => p.status === "sent" && !json<PostResult[]>(p.results, []).some((r) => r.platform === "youtube" && r.removed) && (!p.metricsAt || now - Date.parse(p.metricsAt) > SIX_HOURS))
     .sort((a, b) => (a.metricsAt || "").localeCompare(b.metricsAt || "")).slice(0, 6);
   if (isUploadPostConfigured()) await Promise.all(stale.map(refreshPost));
 

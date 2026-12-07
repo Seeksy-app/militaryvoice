@@ -381,6 +381,8 @@ function Outcomes({ p }: { p: Post }) {
         const cls = "inline-flex h-6 w-6 items-center justify-center rounded-full border";
         const badge = "inline-flex h-6 w-6 items-center justify-center rounded-full text-white ring-1 ring-white/25";
         if (r?.ok && r.url) return <a key={pl} href={r.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={`See it on ${platformLabel(pl)}`} style={{ background: platformBackground(pl) }} className={`${badge} transition-transform hover:scale-110`}><PlatformIcon platform={pl} className="h-3 w-3" /></a>;
+        // Taken down there after it went out (7 Dec 2026): plain and muted, no link to a video that's gone.
+        if (r?.removed) return <span key={pl} title={`${platformLabel(pl)}: removed`} className={`${cls} border-border text-muted-foreground opacity-60`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
         if (r && !r.ok) return <span key={pl} title={`${platformLabel(pl)}: ${r.error || "didn't go out"}`} className={`${cls} border-red-400 text-red-600`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
         return <span key={pl} title={r?.inbox ? `${platformLabel(pl)}: in your drafts, publish it from the app` : platformLabel(pl)} style={{ background: platformBackground(pl) }} className={`${badge} opacity-70`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
       })}
@@ -617,12 +619,13 @@ function PostDetail({ p, onClose, onMove, onCancel, busy }: { p: Post | null; on
                       <div key={pl} className="text-xs">
                         <p className="flex items-center gap-2">
                           <PlatformIcon platform={pl} className="h-3.5 w-3.5" /> {platformLabel(pl)}
-                          {r?.ok && r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 font-semibold text-emerald-600 hover:underline dark:text-emerald-400">Live <ExternalLink className="h-3 w-3" /></a>
+                          {r?.removed ? <span className="ml-auto text-muted-foreground">Removed</span>
+                            : r?.ok && r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 font-semibold text-emerald-600 hover:underline dark:text-emerald-400">Live <ExternalLink className="h-3 w-3" /></a>
                             : r && !r.ok ? <span className="ml-auto font-semibold text-destructive">Didn't post</span>
                             : r?.inbox ? <span className="ml-auto text-amber-600">In drafts</span>
                             : <span className="ml-auto text-muted-foreground">{waiting ? "Waiting" : "Checking…"}</span>}
                         </p>
-                        {r && !r.ok && <p className="mt-0.5 break-words pl-5 text-destructive/90">{plainError(pl, r.error)}</p>}
+                        {r && !r.ok && !r.removed && <p className="mt-0.5 break-words pl-5 text-destructive/90">{plainError(pl, r.error)}</p>}
                       </div>
                     );
                   })}
