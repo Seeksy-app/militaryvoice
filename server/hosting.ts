@@ -1065,7 +1065,21 @@ async function postEpisodeToYouTube(e: HostedEpisodeRow, show: HostedShowRow, pr
   const plain = (e.notesFormat === "html" ? notesText(e.description) : e.description).replace(/<[^>]+>/g, " ").replace(/\s+\n/g, "\n").trim();
   // The show's footer (episode line, sign-off, contact details) goes on YouTube too, the same as in the feed (23 Nov).
   const description = [plain, footerText(show, e), `Listen wherever you get podcasts: ${ORIGIN}/podcast/${show.slug}`].filter(Boolean).join("\n\n").slice(0, 4900);
-  const post = await storage.addHostPost({ email: show.email, kind: "episode", refId: e.id, shape: "", title: e.title, description, platforms: "youtube", scheduledAt: "", status: "sending", error: "", jobId: "", requestId: "", results: "", mediaKey: "", metrics: "", metricsAt: "" });
+  // Claimed first, in one conditional update, so two requests at once (a second Publish click while the first was
+  // still uploading) can't both post it: Riccoh's #30 went to YouTube twice that way (7 Dec 2026). A claim left by a
+  // crashed upload lapses after 15 minutes. An admin's "again" skips the claim on purpose.
+  if (!again) {
+    const claim = JSON.stringify({ state: "working", at: now() });
+    const lapsed = `{"state":"working","at":"${new Date(Date.now() - 15 * 60_000).toISOString()}`;
+    const yt = sql`coalesce(${hostedEpisodes.youtube}, '')`;
+    const [mine] = await db.update(hostedEpisodes).set({ youtube: claim, youtubeWanted: false })
+      .where(and(eq(hostedEpisodes.id, e.id), sql`${yt} not like '%"state":"sent"%'`, sql`${yt} not like '%"state":"done"%'`,
+        sql`(${yt} not like '%"state":"working"%' or ${yt} < ${lapsed})`))
+      .returning({ id: hostedEpisodes.id });
+    if (!mine) throw fail(ALREADY_ON_YOUTUBE, 409);
+  }
+  const release = () => (again ? Promise.resolve() : db.update(hostedEpisodes).set({ youtube: e.youtube ?? "" }).where(eq(hostedEpisodes.id, e.id)).then(() => undefined));
+  const post = await storage.addHostPost({ email: show.email, kind: "episode", refId: e.id, shape: "", title: e.title, description, platforms: "youtube", scheduledAt: "", status: "sending", error: "", jobId: "", requestId: "", results: "", mediaKey: "", metrics: "", metricsAt: "" }).catch(async (err) => { await release().catch(() => undefined); throw err; });
   try {
     const videoUrl = await signedRecordingUrl(key, 21_600);
     // Live captions as a CC track, only when the episode is the recording's own file (a bookended or edited one has none).
@@ -1081,6 +1095,7 @@ async function postEpisodeToYouTube(e: HostedEpisodeRow, show: HostedShowRow, pr
     return yt;
   } catch (err) {
     await storage.deleteHostPost(post.id);
+    await release().catch(() => undefined);
     const msg = (err as Error).message;
     console.error("Episode to YouTube failed:", msg);
     throw fail(/not connected|no .*account|youtube.*(missing|not found)/i.test(msg) ? "Connect your YouTube channel on the Social screen first." : "YouTube didn't take it just now. Try again in a few minutes.", 502);
@@ -2100,7 +2115,11 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     if (out.youtubeWanted && out.status === "published" && Date.parse(out.publishedAt) <= Date.now()) {
       const show = await ownShow(emailOf(req), out.showId);
       try { if (show) return res.json({ ...out, youtubeWanted: false, youtube: await postEpisodeToYouTube(out, show, show.youtubePrivacy) }); }
-      catch (err) { return res.json({ ...out, youtubeError: (err as Error).message }); }
+      catch (err) {
+        // Another request already has it (sending or sent): this save just reports the episode as it now stands.
+        if ((err as { status?: number }).status === 409) { const [now2] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, out.id)).limit(1); return res.json(now2 ?? out); }
+        return res.json({ ...out, youtubeError: (err as Error).message });
+      }
     }
     res.json(out);
   });
@@ -2164,7 +2183,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       const [show] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
       if (!show) continue;
       try { await postEpisodeToYouTube(e, show, show.youtubePrivacy); sent++; }
-      catch (err) { await db.update(hostedEpisodes).set({ youtube: JSON.stringify({ state: "failed", at: now(), error: (err as Error).message }) }).where(eq(hostedEpisodes.id, e.id)); }
+      catch (err) { if ((err as { status?: number }).status === 409) continue; await db.update(hostedEpisodes).set({ youtube: JSON.stringify({ state: "failed", at: now(), error: (err as Error).message }) }).where(eq(hostedEpisodes.id, e.id)); }
     }
     // Every show with an episode that went live since we last told the apps (a scheduled one whose time came,
     // or one we missed): tell them now. Only shows with something new make any request.

@@ -1421,7 +1421,12 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
   const bookendsOn = (v.bookends ?? "") === "on" || ((v.bookends ?? "") !== "off" && !!show.bookendsSince && ep.createdAt >= show.bookendsSince);
   const bookendState = (ep as Ep & { bookend?: { state?: string } }).bookend?.state ?? "";
   const label = "block text-xs font-semibold text-muted-foreground";
+  // One save at a time: publishing can take a few seconds (it uploads to YouTube), and a second click while it did
+  // sent it twice (Riccoh's #30, 7 Dec 2026).
+  const [saving, setSaving] = useState(false);
   const save = async (status?: "published" | "draft") => {
+    if (saving) return;
+    setSaving(true);
     try {
       const body: Record<string, unknown> = { ...f };
       if (status) body.status = status;
@@ -1446,6 +1451,8 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
         : { title: status === "published" ? (when === "later" && at ? "Scheduled" : "Published") : status === "draft" ? "Unpublished" : "Saved", description: status === "published" ? "It's in your feed. The apps pick it up within the hour." : undefined });
     } catch (e) {
       toast({ title: "Couldn't save", description: (e as Error).message.replace(/^\d+:\s*/, ""), variant: "destructive" });
+    } finally {
+      setSaving(false);
     }
   };
   const mover = useMoveEpisode(onMoved);
@@ -1655,7 +1662,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
                   <p className="rounded-xl bg-[#053877]/[0.06] px-3 py-2.5 text-xs text-foreground/80">Your original recording is in your Library. We're editing this one: intro and outro, clean-up, the notes. When it's done it becomes a <b>Final draft</b> and you can publish it.</p>
                   <Button onClick={() => void setStage("final")} disabled={!hasAudio || !!ep.audioJob} className="w-full bg-[#F0A71F] text-[#3a2600] hover:bg-[#d9941a]" data-testid="episode-mark-final">Mark as final draft</Button>
                   {!hasAudio && !ep.audioJob && <p className="text-xs text-muted-foreground">Add the audio first.</p>}
-                  <Button variant="outline" onClick={() => void save()} disabled={!dirty} className="w-full">Save changes</Button>
+                  <Button variant="outline" onClick={() => void save()} disabled={!dirty || saving} className="w-full">Save changes</Button>
                 </>
               )}
               {ep.status === "draft" && stage !== "post" && (
@@ -1685,16 +1692,16 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
                     </ul>
                     {offerYt && youtubeReady && !ytOn && <p className="mt-2 text-[11px] text-muted-foreground">Tick YouTube to post this one there&nbsp;too.</p>}
                   </div>
-                  <Button onClick={() => void save("published")} disabled={!v.title.trim() || (!!at && Date.parse(at) < Date.now() - 60_000) || (!hasAudio && !ep.audioJob && !ep.recordingId)} className="w-full gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="hosting-publish"><Send className="h-4 w-4" /> {when === "later" ? "Schedule it" : "Publish now"}</Button>
+                  <Button onClick={() => void save("published")} disabled={saving || !v.title.trim() || (!!at && Date.parse(at) < Date.now() - 60_000) || (!hasAudio && !ep.audioJob && !ep.recordingId)} className="w-full gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="hosting-publish">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {saving ? (when === "later" ? "Scheduling…" : "Publishing…") : when === "later" ? "Schedule it" : "Publish now"}</Button>
                   {!hasAudio && !ep.audioJob && !ep.recordingId && <p className="text-xs text-muted-foreground">Add the audio first, then you can publish.</p>}
-                  <Button variant="outline" onClick={() => void save()} disabled={!dirty} className="w-full">Save draft</Button>
+                  <Button variant="outline" onClick={() => void save()} disabled={!dirty || saving} className="w-full">Save draft</Button>
                   {production && <button type="button" onClick={() => void setStage("post")} className="w-full text-center text-xs font-semibold text-muted-foreground hover:text-foreground" data-testid="episode-back-to-post">Send back to post-production</button>}
                 </>
               )}
               {ep.status !== "draft" && (
                 <>
-                  <Button onClick={() => void save()} disabled={!dirty} className="w-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="episode-save">Save changes</Button>
-                  <Button variant="outline" onClick={() => void save("draft")} className="w-full">Unpublish</Button>
+                  <Button onClick={() => void save()} disabled={!dirty || saving} className="w-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="episode-save">Save changes</Button>
+                  <Button variant="outline" onClick={() => void save("draft")} disabled={saving} className="w-full">Unpublish</Button>
                 </>
               )}
             </div>
