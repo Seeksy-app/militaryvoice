@@ -5,6 +5,9 @@
 /** The approved Warriors' Voice line (27 Nov 2026), used when a show has no words of its own. */
 export const DEFAULT_INTRO = "Welcome to {show}. Today, {first name} sits down with {guest}, to talk about {topic}. So here's your host, {full name}.";
 
+/** The same line for a solo episode, with no guest (7 Dec 2026, Riccoh's #31). */
+export const DEFAULT_SOLO_INTRO = "Welcome to {show}. Today, {first name} shares {topic}. So here's your host, {full name}.";
+
 /** The fill-ins, as the Add row names them. {guest} and {topic} are written for each episode from the conversation. */
 export const INTRO_FILLS = [
   { token: "{show}", label: "show name" },

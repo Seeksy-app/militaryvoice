@@ -61,8 +61,9 @@ export interface StyledCardInput {
   logo?: Buffer;
   hostName: string;
   hostPhoto: Buffer;
-  guestName: string;
-  guestPhoto: Buffer;
+  /** No guest (a solo episode, 7 Dec 2026): the host alone, in the middle. */
+  guestName?: string;
+  guestPhoto?: Buffer;
   footerLeft?: string;
 }
 
@@ -85,7 +86,8 @@ async function ringed(src: Buffer, r: number, ring: number): Promise<Buffer> {
 export async function renderStyledCard(i: StyledCardInput): Promise<Buffer> {
   const { w, h } = GUEST_CARD;
   const R = 190, ring = 5, cy = 285;
-  const lx = 330, rx = 950;
+  const solo = !i.guestPhoto || !i.guestName?.trim();
+  const lx = solo ? Math.round(w / 2) : 330, rx = 950;
   const nameY = cy + R + 34 + 32;
   const ruleY = cy + R + 100;
   const name = (n: string, cx: number) => {
@@ -97,14 +99,14 @@ export async function renderStyledCard(i: StyledCardInput): Promise<Buffer> {
   const shadow = (cx: number) => `<circle cx="${cx}" cy="${cy + 14}" r="${R}" fill="#000" fill-opacity="0.65" filter="url(#s)"/>`;
   const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <defs><filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter></defs>
-  ${shadow(lx)}${shadow(rx)}
-  ${name(i.hostName, lx)}${rule(lx)}${name(i.guestName, rx)}${rule(rx)}${foot}
+  ${shadow(lx)}${solo ? "" : shadow(rx)}
+  ${name(i.hostName, lx)}${rule(lx)}${solo ? "" : `${name(i.guestName!, rx)}${rule(rx)}`}${foot}
 </svg>`);
-  const [host, guest] = await Promise.all([ringed(i.hostPhoto, R, ring), ringed(i.guestPhoto, R, ring)]);
+  const [host, guest] = await Promise.all([ringed(i.hostPhoto, R, ring), solo ? null : ringed(i.guestPhoto!, R, ring)]);
   const layers: OverlayOptions[] = [
     { input: svg, left: 0, top: 0 },
     { input: host, left: lx - R - ring, top: cy - R - ring },
-    { input: guest, left: rx - R - ring, top: cy - R - ring },
+    ...(guest ? [{ input: guest, left: rx - R - ring, top: cy - R - ring }] : []),
   ];
   if (i.logo) {
     const m = await sharp(i.logo).metadata();

@@ -24,8 +24,10 @@ export interface VoicedBookends {
   hostFull: string;
   /** Spelled for the voice (e.g. Riccoh → Reeko); the written line keeps the real spelling. */
   say?: Record<string, string>;
-  /** This episode's guest, as the card shows it. */
+  /** This episode's guest, as the card shows it. "" for a solo episode (7 Dec 2026): the solo line, with no guest. */
   guestName: string;
+  /** No guest was known: check the episode has none before writing the solo line, and stop if it has one. */
+  soloCheck?: boolean;
   /** Use these words for the intro instead of writing one. */
   introText?: string;
   /** The podcaster's own pattern for the intro (DEFAULT_INTRO when not set), and this episode's title for {title}. */
@@ -78,6 +80,8 @@ async function lufsOf(file: string): Promise<number> {
  * and {topic} (what they talk about, written from the episode). With no pattern of their own, the show's approved one.
  */
 export const DEFAULT_INTRO = "Welcome to {show}. Today, {first name} sits down with {guest}, to talk about {topic}. So here's your host, {full name}.";
+/** The same line for a solo episode (copy of shared/introLine.ts DEFAULT_SOLO_INTRO). */
+export const DEFAULT_SOLO_INTRO = "Welcome to {show}. Today, {first name} shares {topic}. So here's your host, {full name}.";
 
 /** The pattern with every fill-in but {guest} and {topic} filled. */
 export function fillIntro(template: string, v: { show: string; host: string; hostFull: string; title?: string }, guest?: string, topic?: string): string {
@@ -88,9 +92,12 @@ export function fillIntro(template: string, v: { show: string; host: string; hos
 /** The intro's words: the show's pattern, with the guest and the topic written from the episode itself. */
 export async function writeIntroLine(v: VoicedBookends, lines: TranscriptLine[]): Promise<string> {
   if (v.introText?.trim()) return v.introText.trim();
-  const template = v.introTemplate?.trim() || DEFAULT_INTRO;
+  const solo = !v.guestName?.trim();
+  // A solo episode has no guest to name: the show's own words only when they don't name one.
+  const own = v.introTemplate?.trim();
+  const template = solo ? (own && !/\{guest\}/i.test(own) ? own : DEFAULT_SOLO_INTRO) : own || DEFAULT_INTRO;
   const wants = (k: string) => template.toLowerCase().includes(`{${k}}`);
-  if (!wants("guest") && !wants("topic")) return fillIntro(template, v);
+  if (!wants("guest") && !wants("topic") && !v.soloCheck) return fillIntro(template, v);
   const key = (process.env.ANTHROPIC_API_KEY || "").trim();
   if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
   // The first twenty minutes say who the guest is and what they came to talk about.
@@ -105,7 +112,14 @@ export async function writeIntroLine(v: VoicedBookends, lines: TranscriptLine[])
     tools: [{
       name: "intro",
       description: "The two pieces that go into the show's spoken intro.",
-      input_schema: {
+      input_schema: solo ? {
+        type: "object",
+        properties: {
+          has_guest: { type: "boolean", description: `True if anyone besides ${v.hostFull} is interviewed or takes part as a guest of the show. Clips the host plays, or callers' names he mentions, don't count.` },
+          topic: { type: "string", description: `What ${v.host} shares, as said aloud after "${v.host} shares": one line, at most about 25 words, concrete (the tips, the story, the mission), plain words, no hype. For example "simple ways for military families to handle holiday season stress".` },
+        },
+        required: ["has_guest", "topic"],
+      } : {
         type: "object",
         properties: {
           guest: { type: "string", description: `Who the guest is, as said aloud in the line: their rank or role as the episode states it, then their name exactly as "${v.guestName}". For example "retired Green Beret Lieutenant Colonel Scott Mann". Only what the episode itself says; no guesses.` },
@@ -116,11 +130,14 @@ export async function writeIntroLine(v: VoicedBookends, lines: TranscriptLine[])
     }],
     messages: [{
       role: "user",
-      content: `This is the start of an episode of the podcast "${v.show}", hosted by ${v.hostFull}. The guest is ${v.guestName}.\n\nThe show's intro is read aloud like this: "${shape}"\n\nFill in <guest> and <topic> from the transcript.\n\nTranscript:\n${text}`,
+      content: solo
+        ? `This is the start of an episode of the podcast "${v.show}", hosted by ${v.hostFull}, with no guest named for it.\n\nThe show's intro is read aloud like this: "${shape}"\n\nSay whether the episode has a guest, and fill in <topic> from the transcript.\n\nTranscript:\n${text}`
+        : `This is the start of an episode of the podcast "${v.show}", hosted by ${v.hostFull}. The guest is ${v.guestName}.\n\nThe show's intro is read aloud like this: "${shape}"\n\nFill in <guest> and <topic> from the transcript.\n\nTranscript:\n${text}`,
     }],
   });
   const t = res.content.find((c) => c.type === "tool_use");
-  const out = (t && t.type === "tool_use" ? t.input : {}) as { guest?: string; topic?: string };
+  const out = (t && t.type === "tool_use" ? t.input : {}) as { guest?: string; topic?: string; has_guest?: boolean };
+  if (solo && v.soloCheck && out.has_guest !== false) throw new Error("this episode has a guest: add the guest's name and photo, then make the edit again");
   const guest = String(out.guest ?? "").trim().replace(/[.,]+$/, "") || v.guestName;
   const topic = String(out.topic ?? "").trim().replace(/[.]+$/, "");
   if (wants("topic") && !topic) throw new Error("the intro came back without a topic");

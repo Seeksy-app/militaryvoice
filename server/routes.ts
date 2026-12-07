@@ -7853,7 +7853,7 @@ export function registerRoutes(app: Express): void {
                 focus: !!e.focus,
                 trimStart: e.trimStart, trimEnd: e.trimEnd, cuts: e.cuts ?? [], introUrl: await sign(e.introKey), outroUrl: await sign(e.outroKey), introTransition: e.introTransition ?? "fade", outroTransition: e.outroTransition ?? "fade", gain: e.gain,
                 cardSec: e.cardSec, cardMusicUrl: e.cardMusicKey ? await sign((await storage.getMusic(e.cardMusicKey))?.url) : "",
-                ...(e.voiced ? { voiced: { ...e.voiced.preset, guestName: e.voiced.guestName, introText: e.voiced.introText, title: ed.title, bedUrl: await sign(e.voiced.preset.bedKey), outroAudioUrl: e.voiced.preset.outroAudioKey ? await sign(e.voiced.preset.outroAudioKey) : undefined } } : {}),
+                ...(e.voiced ? { voiced: { ...e.voiced.preset, guestName: e.voiced.guestName, introText: e.voiced.introText, soloCheck: e.voiced.soloCheck || undefined, title: ed.title, bedUrl: await sign(e.voiced.preset.bedKey), outroAudioUrl: e.voiced.preset.outroAudioKey ? await sign(e.voiced.preset.outroAudioKey) : undefined } } : {}),
                 // Music under parts of it: each track's file, signed, with where it goes in the episode.
                 music: (await Promise.all((e.music ?? []).map(async (m) => { const t = await storage.getMusic(m.key); const url = t?.url ? await sign(t.url) : ""; return url ? { url, from: m.from, to: m.to, level: m.level } : null; }))).filter(Boolean),
               },
@@ -8520,7 +8520,9 @@ export function registerRoutes(app: Express): void {
   const packageOn = async (email: string) => { try { return !!(JSON.parse((await storage.getSetting(`package:${email.trim().toLowerCase()}`)) ?? "{}") as { on?: boolean }).on; } catch { return false; } };
 
   /** The guest card for this recording, made and queued as the edit's intro and outro. */
-  async function attachGuest(rec: { id: number; email: string; clean: string; url: string }, guestName: string, guestPhoto: Buffer, source: EpisodeEdit["source"] = "original", quiet = false): Promise<void> {
+  // guestName "" and no photo: a solo episode (7 Dec 2026), only for a show with its voiced intro; `introText` the exact words,
+  // `soloCheck` when no guest was known (the worker checks the episode has none, and the recording keeps waiting for one).
+  async function attachGuest(rec: { id: number; email: string; clean: string; url: string }, guestName: string, guestPhoto: Buffer | undefined, source: EpisodeEdit["source"] = "original", quiet = false, opts: { introText?: string; soloCheck?: boolean } = {}): Promise<void> {
     const email = rec.email.trim().toLowerCase();
     const profile = await storage.getProfileByEmail(email);
     if (!profile?.photoUrl) throw new Error("Add your own photo to your profile first: it goes on the left of the card.");
@@ -8528,23 +8530,26 @@ export function registerRoutes(app: Express): void {
     // A show with its own voiced intro and outro (27 Nov 2026, Riccoh's Warriors' Voice): its own card, and the worker writes
     // and reads the intro for this guest over the show's music. Lands as a private Library copy they can change in Edit episode.
     const preset = await voicedPreset(email);
+    const solo = !guestName.trim() || !guestPhoto;
+    if (solo && !preset?.on) throw new Error("A solo episode needs the show's voiced intro; add the guest's name and photo instead.");
     if (preset?.on) {
       const get = async (k?: string) => (k ? Buffer.from(await (await fetch(await signedRecordingUrl(k, 600))).arrayBuffer()) : undefined);
       const [background, logo] = await Promise.all([get(preset.cardBgKey), get(preset.logoKey)]);
-      const card = await renderStyledCard({ background: background!, logo, hostName: preset.hostFull || profile.hostName || "Host", hostPhoto, guestName, guestPhoto, footerLeft: preset.footerLeft });
+      const card = await renderStyledCard({ background: background!, logo, hostName: preset.hostFull || profile.hostName || "Host", hostPhoto, ...(solo ? {} : { guestName, guestPhoto }), footerLeft: preset.footerLeft });
       const vkey = `show-assets/vc-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.png`;
       await putRecordingObject(vkey, card, "image/png");
       const ve: EpisodeEdit = {
         source, trimStart: 0, trimEnd: 0,
-        introKey: vkey, introName: `Voiced intro: ${guestName}`, outroKey: preset.outroAudioKey ? vkey : undefined, outroName: preset.outroAudioKey ? `Voiced outro` : undefined,
-        voiced: { preset, guestName }, quiet: quiet || undefined, status: "queued", at: new Date().toISOString(),
+        introKey: vkey, introName: solo ? "Voiced intro (solo)" : `Voiced intro: ${guestName}`, outroKey: preset.outroAudioKey ? vkey : undefined, outroName: preset.outroAudioKey ? `Voiced outro` : undefined,
+        voiced: { preset, guestName: solo ? "" : guestName, ...(opts.introText?.trim() ? { introText: opts.introText.trim() } : {}), ...(opts.soloCheck ? { soloCheck: true } : {}) },
+        quiet: quiet || undefined, status: "queued", at: new Date().toISOString(),
       };
       await storage.setEpisodeEdit(rec.id, JSON.stringify(ve));
-      await storage.setSetting(`pkgwait:${rec.id}`, "");
+      if (!opts.soloCheck) await storage.setSetting(`pkgwait:${rec.id}`, "");
       return;
     }
     const gc = await guestCardSettings(email);
-    const png = await renderGuestCard({ hostName: profile.hostName || "Host", hostPhoto, guestName, guestPhoto, footerLeft: gc.footerLeft, footerRight: gc.footerRight });
+    const png = await renderGuestCard({ hostName: profile.hostName || "Host", hostPhoto, guestName, guestPhoto: guestPhoto!, footerLeft: gc.footerLeft, footerRight: gc.footerRight });
     const key = `show-assets/gc-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.png`;
     await putRecordingObject(key, png, "image/png");
     const e: EpisodeEdit = {
@@ -8625,6 +8630,13 @@ export function registerRoutes(app: Express): void {
     await storage.setSetting(`pkgwait:${rec.id}`, new Date().toISOString());
     const vp = await voicedPreset(email);
     if (vp?.on && !vp.askGuestByEmail) {
+      // No guest known: maybe a solo episode (7 Dec 2026, Riccoh's #31). The worker checks; with a guest in it, the edit stops
+      // and asks for them, and the recording keeps waiting (a next guest set later still starts it).
+      const solo = await attachGuest(rec, "", undefined, "original", false, { soloCheck: true }).then(() => true, (err) => { console.error("Solo intro failed:", (err as Error).message); return false; });
+      if (solo) {
+        await slackNote(`:microphone: Library #${rec.id} ("${rec.title || rec.id}") had no guest named (no answered invite, no next guest), so it's making a solo voiced intro. If the episode has a guest, the edit stops and asks for them: add the guest in Admin. No email was sent.`).catch(() => undefined);
+        return;
+      }
       await slackNote(`:microphone: ${email}'s new recording "${rec.title || rec.id}" (Library #${rec.id}) is ready for its voiced intro, but no guest was found (no answered invite, no next guest). Add the guest in Admin, or ask the host. No email was sent.`).catch(() => undefined);
       return;
     }
@@ -8649,7 +8661,9 @@ export function registerRoutes(app: Express): void {
     // An episode already waiting for its guest starts now.
     // From Zoom or their studio (or a show they streamed in): whichever is waiting for its guest.
     let waiting: Awaited<ReturnType<typeof storage.listRecordingsByEmail>>[number] | undefined;
-    for (const r of (await storage.listRecordingsByEmail(email)).filter((r) => r.status === "Ready" && !r.episodeEdit && (r.egressId.startsWith("ZOOM_") || /^(personal|streams)\//.test(r.url)))) {
+    // No edit yet, or a solo check that found a guest (7 Dec 2026).
+    const open = (ee: string) => { if (!ee) return true; try { const x = JSON.parse(ee) as EpisodeEdit; return !!x.voiced?.soloCheck && x.status === "failed"; } catch { return false; } };
+    for (const r of (await storage.listRecordingsByEmail(email)).filter((r) => r.status === "Ready" && open(r.episodeEdit ?? "") && (r.egressId.startsWith("ZOOM_") || /^(personal|streams)\//.test(r.url)))) {
       if (await storage.getSetting(`pkgwait:${r.id}`)) { waiting = r; break; }
     }
     if (waiting) {
@@ -8671,9 +8685,12 @@ export function registerRoutes(app: Express): void {
     let prev: EpisodeEdit | null = null;
     try { prev = rec.episodeEdit ? JSON.parse(rec.episodeEdit) : null; } catch { prev = null; }
     if (prev && (prev.status === "queued" || prev.status === "running")) return res.status(409).json({ message: "An edit of this episode is already being made." });
-    const guestName = String(req.body?.guestName ?? "").trim().slice(0, 60);
+    // { solo: true, introText? } (7 Dec 2026): a solo episode, the host's card alone; introText the exact words, else the worker writes them.
+    const solo = req.body?.solo === true;
+    const introText = typeof req.body?.introText === "string" ? req.body.introText.trim().slice(0, 600) : "";
+    const guestName = solo ? "" : String(req.body?.guestName ?? "").trim().slice(0, 60);
     const m = /^data:image\/(?:jpeg|png|webp);base64,(.+)$/i.exec(String(req.body?.photo ?? ""));
-    if (!guestName || !m) return res.status(400).json({ message: "Add the guest's name and photo." });
+    if (!solo && (!guestName || !m)) return res.status(400).json({ message: "Add the guest's name and photo." });
     const source: EpisodeEdit["source"] = req.body?.source === "clean" ? "clean" : "original";
     if (source === "clean") {
       let clean: CleanResult | null = null;
@@ -8681,7 +8698,7 @@ export function registerRoutes(app: Express): void {
       if (clean?.status !== "done" || !clean?.videoKey) return res.status(409).json({ message: "The clean episode isn't ready yet." });
     }
     try {
-      await attachGuest(rec, guestName, Buffer.from(m[1], "base64"), source, true); // for review: no push to the owner
+      await attachGuest(rec, guestName, solo || !m ? undefined : Buffer.from(m[1], "base64"), source, true, { introText }); // for review: no push to the owner
     } catch (err) {
       return res.status(409).json({ message: (err as Error).message });
     }

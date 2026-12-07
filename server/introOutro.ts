@@ -46,7 +46,8 @@ async function lastVoiced(email: string, p: VoicedPreset): Promise<{ cardKey?: s
   for (const r of recs) {
     let e: EpisodeEdit | null = null;
     try { e = r.episodeEdit ? (JSON.parse(r.episodeEdit) as EpisodeEdit) : null; } catch { e = null; }
-    if (!e?.voiced || e.status !== "done" || !e.introKey || !/\.png$/i.test(e.introKey)) continue;
+    // A solo episode's card has no guest to show, and its words no guest to hear: the sample uses a guest episode.
+    if (!e?.voiced || !e.voiced.guestName?.trim() || e.status !== "done" || !e.introKey || !/\.png$/i.test(e.introKey)) continue;
     if (!best || e.at > best.e.at) best = { e, title: r.title };
   }
   if (!best) return {};
