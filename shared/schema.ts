@@ -1871,11 +1871,16 @@ export interface VoicedPreset {
   hostFull: string;
   /** Spelled for the voice: { "Riccoh": "Reeko" }. */
   say?: Record<string, string>;
+  /** The podcaster's own words for the intro, with {show} {first name} {full name} {title} {guest} {topic} (agent DEFAULT_INTRO when unset). */
+  introTemplate?: string;
   /** show-assets keys: the long music bed, the fixed outro audio, the card background and the logo. */
   bedKey: string;
   outroAudioKey?: string;
   cardBgKey: string;
   logoKey?: string;
+  /** What the podcaster called the music and the outro when they uploaded them (Settings → Intro & outro). */
+  bedName?: string;
+  outroName?: string;
   footerLeft?: string;
   voiceLufs: number;
   leadDb: number;

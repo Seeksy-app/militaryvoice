@@ -207,6 +207,7 @@ import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds } from "./hosting.js";
+import { registerIntroOutro } from "./introOutro.js";
 import { decideAdvance } from "../shared/showClock.js";
 import type { StageThanks } from "../shared/stageMeta.js";
 import { registerBioPage, registerBioAgent, claimLivingSqueeze, subscribersFor, publishedBioUrl } from "./bioPage.js";
@@ -7557,6 +7558,7 @@ export function registerRoutes(app: Express): void {
   registerSponsorFinder(app, requireAdmin);
   registerPodcastStats(app);
   registerHosting(app, requireAgent);
+  registerIntroOutro(app);
   registerRadioLibrary(app, requireAgent);
   registerMediaCheck(app, requireAgent);
   registerBioAgent(app, requireAgent);
@@ -7849,7 +7851,7 @@ export function registerRoutes(app: Express): void {
                 focus: !!e.focus,
                 trimStart: e.trimStart, trimEnd: e.trimEnd, cuts: e.cuts ?? [], introUrl: await sign(e.introKey), outroUrl: await sign(e.outroKey), introTransition: e.introTransition ?? "fade", outroTransition: e.outroTransition ?? "fade", gain: e.gain,
                 cardSec: e.cardSec, cardMusicUrl: e.cardMusicKey ? await sign((await storage.getMusic(e.cardMusicKey))?.url) : "",
-                ...(e.voiced ? { voiced: { ...e.voiced.preset, guestName: e.voiced.guestName, introText: e.voiced.introText, bedUrl: await sign(e.voiced.preset.bedKey), outroAudioUrl: e.voiced.preset.outroAudioKey ? await sign(e.voiced.preset.outroAudioKey) : undefined } } : {}),
+                ...(e.voiced ? { voiced: { ...e.voiced.preset, guestName: e.voiced.guestName, introText: e.voiced.introText, title: ed.title, bedUrl: await sign(e.voiced.preset.bedKey), outroAudioUrl: e.voiced.preset.outroAudioKey ? await sign(e.voiced.preset.outroAudioKey) : undefined } } : {}),
                 // Music under parts of it: each track's file, signed, with where it goes in the episode.
                 music: (await Promise.all((e.music ?? []).map(async (m) => { const t = await storage.getMusic(m.key); const url = t?.url ? await sign(t.url) : ""; return url ? { url, from: m.from, to: m.to, level: m.level } : null; }))).filter(Boolean),
               },

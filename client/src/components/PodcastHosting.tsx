@@ -9,6 +9,7 @@ import { PhotoCropDialog } from "@/components/PhotoCropDialog";
 import { FaAmazon } from "react-icons/fa";
 import { BrandMark } from "@/components/BrandMark";
 import { PodcastSetup, type SetupNext } from "@/components/PodcastSetup";
+import { IntroOutroPanel } from "@/components/IntroOutroPanel";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -133,7 +134,7 @@ export function PodcastHosting() {
       if (kept) { sessionStorage.removeItem(OPEN_TAB_KEY); want = kept; }
       if (!want) return "episodes";
       if (u.searchParams.has("tab")) { u.searchParams.delete("tab"); window.history.replaceState(null, "", u.pathname + u.search); }
-      return (["episodes", "publishing", "sponsors", "move", "directories", "details", "guests", "pitch", "invite"] as const).find((x) => x === want) ?? "episodes";
+      return (["episodes", "publishing", "intro", "sponsors", "move", "directories", "details", "guests", "pitch", "invite"] as const).find((x) => x === want) ?? "episodes";
     } catch { return "episodes"; }
   });
   const go = (t: PodTab) => setTab(t);
@@ -330,7 +331,7 @@ export function PodcastHosting() {
       </DialogContent>
     </Dialog>
   );
-  const inSettings = tab === "publishing" || tab === "details" || tab === "sponsors" || tab === "move";
+  const inSettings = tab === "publishing" || tab === "details" || tab === "intro" || tab === "sponsors" || tab === "move";
   const tabBtn = (t: PodTab, label: string) => (
     <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => go(t)} className={`border-b-2 px-1 pb-2.5 text-sm font-semibold transition-colors ${tab === t ? "border-[#053877] text-foreground dark:border-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`hosting-tab-${t}`}>{label}</button>
   );
@@ -460,11 +461,12 @@ export function PodcastHosting() {
       {/* Settings in plain words, one tab each (Andrew, 23 Nov: "Yes, build it"). */}
       {inSettings && (
         <div className="-mt-1 flex gap-5 overflow-x-auto whitespace-nowrap border-b border-border [scrollbar-width:none]" role="tablist" data-testid="hosting-settings-nav">
-          {([["publishing", "Publishing"], ["details", "Show details"], ["sponsors", "Sponsors"], ["move", "Redirect"]] as const).map(([k, l]) => (
+          {([["publishing", "Publishing"], ["details", "Show details"], ["intro", "Intro & outro"], ["sponsors", "Sponsors"], ["move", "Redirect"]] as const).map(([k, l]) => (
             <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => go(k)} className={`border-b-2 px-0.5 pb-2 text-sm font-medium transition-colors ${tab === k ? "border-[#053877] font-semibold text-[#053877] dark:border-[#8fb5e8] dark:text-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`hosting-settings-${k}`}>{l}</button>
           ))}
         </div>
       )}
+      {tab === "intro" && <IntroOutroPanel />}
       {tab === "publishing" && <PublishingPanel key={s.id} h={h} youtubeReady={!!q.data?.youtubeReady} onSaved={refresh} />}
       {tab === "move" && <><MoveHost show={s} feedUrl={h.feedUrl} onSaved={refresh} /><DeleteShow show={s} onDeleted={() => { setOpenId(null); refresh(); }} /></>}
       {tab === "sponsors" && <SponsorsPanel key={`${s.id}-${spotFor ?? 0}`} h={h} onSaved={refresh} preset={spotFor} onPresetUsed={() => setSpotFor(null)} />}
@@ -507,7 +509,7 @@ export function PodcastHosting() {
   );
 }
 
-type PodTab = "episodes" | "publishing" | "sponsors" | "move" | "directories" | "details" | "guests" | "pitch" | "invite";
+type PodTab = "episodes" | "publishing" | "intro" | "sponsors" | "move" | "directories" | "details" | "guests" | "pitch" | "invite";
 type DirState = { state: "" | "submitted" | "live" | "rejected"; url: string; at?: string };
 const parseDirs = (raw: string | null | undefined): Record<string, DirState> => { try { const v = raw ? JSON.parse(raw) : {}; return v && typeof v === "object" ? v : {}; } catch { return {}; } };
 

@@ -28,6 +28,9 @@ export interface VoicedBookends {
   guestName: string;
   /** Use these words for the intro instead of writing one. */
   introText?: string;
+  /** The podcaster's own pattern for the intro (DEFAULT_INTRO when not set), and this episode's title for {title}. */
+  introTemplate?: string;
+  title?: string;
   /** The show's music, long enough to sit under any intro (looped on the beat ahead of time), signed. */
   bedUrl: string;
   /** The show's fixed outro audio (music and voice already mixed), signed. */
@@ -69,15 +72,32 @@ async function lufsOf(file: string): Promise<number> {
   return v;
 }
 
+/**
+ * The intro's words in the podcaster's own pattern (Podcast → Settings → Intro & outro, 7 Dec 2026). Fill-ins:
+ * {show}, {first name}, {full name}, {title} (the episode's title), {guest} (who the guest is, written from the episode)
+ * and {topic} (what they talk about, written from the episode). With no pattern of their own, the show's approved one.
+ */
+export const DEFAULT_INTRO = "Welcome to {show}. Today, {first name} sits down with {guest}, to talk about {topic}. So here's your host, {full name}.";
+
+/** The pattern with every fill-in but {guest} and {topic} filled. */
+export function fillIntro(template: string, v: { show: string; host: string; hostFull: string; title?: string }, guest?: string, topic?: string): string {
+  const val: Record<string, string | undefined> = { show: v.show, "first name": v.host, "full name": v.hostFull, title: v.title, guest, topic };
+  return template.replace(/\{(show|first name|full name|title|guest|topic)\}/gi, (m, k: string) => val[k.toLowerCase()] ?? m).replace(/\s+/g, " ").trim();
+}
+
 /** The intro's words: the show's pattern, with the guest and the topic written from the episode itself. */
 export async function writeIntroLine(v: VoicedBookends, lines: TranscriptLine[]): Promise<string> {
   if (v.introText?.trim()) return v.introText.trim();
+  const template = v.introTemplate?.trim() || DEFAULT_INTRO;
+  const wants = (k: string) => template.toLowerCase().includes(`{${k}}`);
+  if (!wants("guest") && !wants("topic")) return fillIntro(template, v);
   const key = (process.env.ANTHROPIC_API_KEY || "").trim();
   if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
   // The first twenty minutes say who the guest is and what they came to talk about.
   const text = lines.filter((l) => l.startSec < 20 * 60).map((l) => `${l.speaker}: ${l.text}`).join("\n").slice(0, 40_000);
   if (text.length < 200) throw new Error("not enough transcript to write the intro");
   const client = new Anthropic({ apiKey: key, timeout: 90_000, maxRetries: 1 });
+  const shape = fillIntro(template, v, "<guest>", "<topic>");
   const res = await client.messages.create({
     model: process.env.INTRO_MODEL || "claude-opus-5",
     max_tokens: 600,
@@ -88,23 +108,23 @@ export async function writeIntroLine(v: VoicedBookends, lines: TranscriptLine[])
       input_schema: {
         type: "object",
         properties: {
-          guest: { type: "string", description: `Who the guest is, as said aloud after "sits down with": their rank or role as the episode states it, then their name exactly as "${v.guestName}". For example "retired Green Beret Lieutenant Colonel Scott Mann". Only what the episode itself says; no guesses.` },
-          topic: { type: "string", description: `What they talk about, as said aloud after "to talk about": one line, at most about 30 words, concrete (the story, the book, the mission), plain words, no hype.` },
+          guest: { type: "string", description: `Who the guest is, as said aloud in the line: their rank or role as the episode states it, then their name exactly as "${v.guestName}". For example "retired Green Beret Lieutenant Colonel Scott Mann". Only what the episode itself says; no guesses.` },
+          topic: { type: "string", description: `What they talk about, as said aloud in the line: one line, at most about 30 words, concrete (the story, the book, the mission), plain words, no hype.` },
         },
         required: ["guest", "topic"],
       },
     }],
     messages: [{
       role: "user",
-      content: `This is the start of an episode of the podcast "${v.show}", hosted by ${v.hostFull}. The guest is ${v.guestName}.\n\nThe show's intro is read aloud like this: "Welcome to ${v.show}. Today, ${v.host} sits down with <guest>, to talk about <topic>. So here's your host, ${v.hostFull}."\n\nFill in <guest> and <topic> from the transcript.\n\nTranscript:\n${text}`,
+      content: `This is the start of an episode of the podcast "${v.show}", hosted by ${v.hostFull}. The guest is ${v.guestName}.\n\nThe show's intro is read aloud like this: "${shape}"\n\nFill in <guest> and <topic> from the transcript.\n\nTranscript:\n${text}`,
     }],
   });
   const t = res.content.find((c) => c.type === "tool_use");
   const out = (t && t.type === "tool_use" ? t.input : {}) as { guest?: string; topic?: string };
   const guest = String(out.guest ?? "").trim().replace(/[.,]+$/, "") || v.guestName;
   const topic = String(out.topic ?? "").trim().replace(/[.]+$/, "");
-  if (!topic) throw new Error("the intro came back without a topic");
-  return `Welcome to ${v.show}. Today, ${v.host} sits down with ${guest}, to talk about ${topic}. So here's your host, ${v.hostFull}.`;
+  if (wants("topic") && !topic) throw new Error("the intro came back without a topic");
+  return fillIntro(template, v, guest, topic);
 }
 
 /** The words as the voice should say them (names spelled for pronunciation). */
