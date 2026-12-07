@@ -1306,6 +1306,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
           <div className="contents">
           <HostNav
             path={path}
+            hostsShow={(hostingMine?.shows?.length ?? 0) > 0}
             opportunities={newOpps}
             discoveryLocked={discoveryLocked}
             verifiedLocked={verifiedLocked}

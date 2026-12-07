@@ -67,6 +67,7 @@ export function HostNav({
   credits,
   create,
   path = "podcaster",
+  hostsShow = false,
 }: {
   /** + Create, at the top of the column: wraps the trigger in the Dashboard's Create menu. */
   create?: (trigger: React.ReactElement) => ReactNode;
@@ -94,6 +95,8 @@ export function HostNav({
   proOpen?: boolean;
   /** Which of the three paths they came in on: an event planner's events lead. */
   path?: "podcaster" | "creator" | "planner" | "brand";
+  /** They have a show we host: a planner with one gets the podcaster's Travel and events count too (PM, 7 Dec: Riccoh). */
+  hostsShow?: boolean;
   /** Brands' requests waiting for an answer, shown on Opportunities. */
   opportunities?: number;
   /** On the free plan as a creator: Discovery and Verified creators show Upgrade. */
@@ -115,6 +118,11 @@ export function HostNav({
   const guideName = useGuideName();
   const helpHint = guideName === "Alex" ? "Search the help articles, or ask Alex, our assistant" : `Search the help articles, or ask ${guideName}, your AI guide`;
   const brand = path === "brand";
+  // Someone with a show we host is a podcaster for the menu, whatever their sign-up interests say (PM, 7 Dec: Riccoh came
+  // in as a planner and lost Travel). A planner keeps My events at the top, which is the same screen as Events, so it carries
+  // the events count rather than a second link. Interests never change.
+  const planner = path === "planner";
+  const podcasting = !planner || hostsShow;
   // A brand's menu (7 Oct): finding creators and its team, none of the making-content tools.
   const brandGroups: { title: string; items: Item[] }[] = [
     {
@@ -166,7 +174,7 @@ export function HostNav({
     // An event planner's own events lead their column; everyone else can run one too.
     ...(path === "planner"
       ? [{ title: "Your events", items: [
-          { key: "myevents" as const, label: "My events", hint: "Create your event, send it to us to approve, then share it and run it from the studio", icon: CalendarDays },
+          { key: "myevents" as const, label: "My events", hint: "Create your event, send it to us to approve, then share it and run it from the studio", icon: CalendarDays, badge: (hostsShow && eventsCount) || undefined },
           { key: "organization" as const, label: "Organization", hint: "Your organizer account and your team: everyone on it can run your events", icon: Building2 },
         ] }]
       : []),
@@ -195,7 +203,7 @@ export function HostNav({
         ...(consoleOn ? [{ key: "pro" as const, feature: "studio", label: "Studio console", hint: "The producer console for Radio and events: scenes, run of show and lower thirds", icon: SlidersHorizontal }] : []),
         ...(path !== "planner" ? [{ key: "myevents" as const, label: "Events", hint: "The events you're in, and your own: create one, build your page and lineup, and run it from our studio", icon: CalendarDays, badge: eventsCount || undefined }] : []),
         // Travel (Andrew, 26 Nov: "ok. build it"): conferences and speaking trips sit beside Events.
-        ...(path !== "planner" ? [{ key: "travel" as const, label: "Travel", hint: "Flights for a trip with your military or veteran perk on each one, and we call the airlines whose military fare is phone-only", icon: Plane }] : []),
+        ...(podcasting ? [{ key: "travel" as const, label: "Travel", hint: "Flights for a trip with your military or veteran perk on each one, and we call the airlines whose military fare is phone-only", icon: Plane }] : []),
       ],
     },
     {
@@ -346,7 +354,7 @@ export function HostNav({
         screen={screen}
         onGo={onGo}
         pathFor={pathFor}
-        more={[...groups.flatMap((g) => g.items).map((it) => { const page = pageHref(it); return page ? { ...it, href: page } : it; }).flatMap((it) => (it.key === "myevents" && path !== "planner" ? (eventsCount ? [it, greenRoomItem] : [it]) : [it]))].filter((it) => !it.soon && (it.href || !PHONE_TABS.some((t) => t.key === it.key)))}
+        more={[...groups.flatMap((g) => g.items).map((it) => { const page = pageHref(it); return page ? { ...it, href: page } : it; }).flatMap((it) => (it.key === "myevents" && podcasting ? (eventsCount ? [it, greenRoomItem] : [it]) : [it]))].filter((it) => !it.soon && (it.href || !PHONE_TABS.some((t) => t.key === it.key)))}
         badge={eventsCount}
         proOpen={proOpen}
       />
