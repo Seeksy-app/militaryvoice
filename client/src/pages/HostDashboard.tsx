@@ -853,7 +853,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
     enabled: !!data,
     staleTime: 60_000,
   });
-  const { data: hostingMine } = useQuery<{ shows?: { show?: { id?: number; title?: string; newFeedUrl?: string; archivedAt?: string | null }; episodes?: { status?: string }[] }[] }>({
+  const { data: hostingMine } = useQuery<{ shows?: { show?: { id?: number; title?: string; newFeedUrl?: string; archivedAt?: string | null }; episodes?: { status?: string; publishedAt?: string | null }[] }[] }>({
     queryKey: ["/api/host/hosting"],
     queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(),
     enabled: !!data,
@@ -1735,10 +1735,15 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                     const shows = hostingMine?.shows ?? [];
                     const eps = shows.flatMap((x) => x.episodes ?? []);
                     const waiting = eps.filter((e) => e.status === "draft").length;
-                    // Their main show: the one with the most episodes, the newest on a tie, never one that moved away or is
-                    // archived (PM, 8 Dec: the lowest id opened Riccoh's Devil Dawg, 8 episodes, not Warriors' Voice, 29).
-                    const main = shows.filter((x) => x.show?.id && !x.show.newFeedUrl && !x.show.archivedAt)
-                      .sort((a, b) => (b.episodes?.length ?? 0) - (a.episodes?.length ?? 0) || (b.show?.id ?? 0) - (a.show?.id ?? 0))[0]?.show;
+                    // Their main show (PM, 8 Dec: the lowest id opened Riccoh's Devil Dawg, 8 episodes, not Warriors' Voice, 29),
+                    // by the server's mainShowOf rule (server/mainShow.ts), so this tile and the Brands title name one show: shows
+                    // in use first (archived and moved-away ones behind, in one step), then the most episodes of any status, then the
+                    // latest newest dated episode (none dated goes last), then the higher id. All archived or moved: still one.
+                    const newest = (x: (typeof shows)[number]) => Math.max(0, ...(x.episodes ?? []).map((e) => Date.parse(e.publishedAt ?? "") || 0));
+                    const aside = (x: (typeof shows)[number]) => Number(!!x.show?.archivedAt || !!x.show?.newFeedUrl);
+                    const main = shows.filter((x) => x.show?.id)
+                      .sort((a, b) => aside(a) - aside(b) || (b.episodes?.length ?? 0) - (a.episodes?.length ?? 0)
+                        || newest(b) - newest(a) || (b.show?.id ?? 0) - (a.show?.id ?? 0))[0]?.show;
                     const showTitle = main?.title || shows.find((x) => x.show?.title)?.show?.title || showName;
                     // Someone with a show we host is a podcaster for these tiles, whatever their sign-up interests say (PM, 7 Dec:
                     // Riccoh runs events too, so he came in as a planner and lost Podcast, Episodes and Brands). Interests never change.
