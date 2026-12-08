@@ -39,14 +39,25 @@ const QK = ["/api/host/shortcuts"];
 /** Three rows of five on a computer (Andrew, 24 Nov: "two rows, and the ability to create a third"). */
 const TILES_MAX = 15;
 
-/** `pinned`: Your Discovery, always first and never one of the 14. */
-export function Shortcuts({ catalog, defaults, next, pinned }: { catalog: Shortcut[]; defaults: string[]; next?: Shortcut | null; pinned?: Shortcut | null }) {
+/**
+ * `pinned`: Your Discovery, always first and never one of the 14.
+ * `offer`: new shortcuts a saved list hasn't got yet (PM, 8 Dec: Brands never reached anyone who had arranged their
+ * tiles). Each shows at the end while there's room, until they arrange the row (then it's saved like any other) or
+ * remove it: a removed one is remembered as "no-<key>" in their list, which no tile has, so it never comes back.
+ */
+export function Shortcuts({ catalog, defaults, next, pinned, offer = [] }: { catalog: Shortcut[]; defaults: string[]; next?: Shortcut | null; pinned?: Shortcut | null; offer?: string[] }) {
   const { toast } = useToast();
   const { data } = useQuery<Saved>({ queryKey: QK, retry: false, staleTime: 60_000 });
   const max = Math.min(data?.max ?? 14, TILES_MAX - (pinned ? 1 : 0));
   const readOnly = data?.readOnly ?? false;
   const byKey = new Map(catalog.map((c) => [c.key, c]));
-  const saved = (data?.keys ?? defaults).filter((k) => byKey.has(k));
+  // Keys in their list with no tile right now: the "no-" marks, and pages not on for them at the moment (Brands before
+  // its answer is in). Saving keeps them, so arranging the row never drops one.
+  const hidden = (data?.keys ?? []).filter((k) => !byKey.has(k));
+  const declined = new Set(hidden.filter((k) => k.startsWith("no-")).map((k) => k.slice(3)));
+  const base = (data?.keys ?? defaults).filter((k) => byKey.has(k));
+  const offered = data?.keys ? offer.filter((k) => byKey.has(k) && !base.includes(k) && !declined.has(k)) : [];
+  const saved = base.concat(offered.slice(0, Math.max(0, max - base.length)));
   const [preview, setPreviewState] = useState<string[] | null>(null);
   const previewRef = useRef<string[] | null>(null);
   const setPreview = (p: string[] | null) => { previewRef.current = p; setPreviewState(p); };
@@ -68,7 +79,13 @@ export function Shortcuts({ catalog, defaults, next, pinned }: { catalog: Shortc
     },
     onSuccess: (d) => queryClient.setQueryData(QK, d),
   });
-  const commit = (keys: string[]) => { if (keys.join() !== saved.join()) save.mutate(keys); };
+  const commit = (keys: string[]) => {
+    if (keys.join() === saved.join()) return;
+    const removed = offer.filter((k) => saved.includes(k) && !keys.includes(k)).map((k) => `no-${k}`);
+    const back = new Set(keys.filter((k) => offer.includes(k)).map((k) => `no-${k}`));
+    // Their tiles first, so a full list drops a mark before it drops a tile.
+    save.mutate(Array.from(new Set([...keys, ...removed, ...hidden.filter((k) => !back.has(k))])).slice(0, data?.max ?? 14));
+  };
 
   // ── Dragging ────────────────────────────────────────────────────────────────
   // Mouse: drag any card at any time (it starts after a few pixels, so a click is still a click).

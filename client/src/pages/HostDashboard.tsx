@@ -853,7 +853,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
     enabled: !!data,
     staleTime: 60_000,
   });
-  const { data: hostingMine } = useQuery<{ shows?: { show?: { id?: number; title?: string; newFeedUrl?: string }; episodes?: { status?: string }[] }[] }>({
+  const { data: hostingMine } = useQuery<{ shows?: { show?: { id?: number; title?: string; newFeedUrl?: string; archivedAt?: string | null }; episodes?: { status?: string }[] }[] }>({
     queryKey: ["/api/host/hosting"],
     queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(),
     enabled: !!data,
@@ -1735,7 +1735,11 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                     const shows = hostingMine?.shows ?? [];
                     const eps = shows.flatMap((x) => x.episodes ?? []);
                     const waiting = eps.filter((e) => e.status === "draft").length;
-                    const showTitle = shows.find((x) => x.show?.title)?.show?.title || showName;
+                    // Their main show: the one with the most episodes, the newest on a tie, never one that moved away or is
+                    // archived (PM, 8 Dec: the lowest id opened Riccoh's Devil Dawg, 8 episodes, not Warriors' Voice, 29).
+                    const main = shows.filter((x) => x.show?.id && !x.show.newFeedUrl && !x.show.archivedAt)
+                      .sort((a, b) => (b.episodes?.length ?? 0) - (a.episodes?.length ?? 0) || (b.show?.id ?? 0) - (a.show?.id ?? 0))[0]?.show;
+                    const showTitle = main?.title || shows.find((x) => x.show?.title)?.show?.title || showName;
                     // Someone with a show we host is a podcaster for these tiles, whatever their sign-up interests say (PM, 7 Dec:
                     // Riccoh runs events too, so he came in as a planner and lost Podcast, Episodes and Brands). Interests never change.
                     const planner = path === "planner";
@@ -1761,7 +1765,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                       { key: "discovery", art: "compass", title: "Discovery", hint: "Guests, sponsors", go: () => goTo("discovery") },
                       // Brands (Andrew, 4 Dec: "Add Brands to shortcuts"): Podcast Settings → Sponsors, at "Brands that fit your show".
                       ...(podcasting && brandsFit?.on ? [{ key: "brands", art: "handshake" as const, title: "Brands", hint: "Sponsors that fit your show", phoneHint: "Sponsors that fit", go: () => {
-                        const first = shows.find((x) => x.show?.id && !x.show.newFeedUrl)?.show?.id;
+                        const first = main?.id;
                         try {
                           if (first) { sessionStorage.setItem(OPEN_SHOW_KEY, String(first)); sessionStorage.setItem(OPEN_TAB_KEY, "sponsors"); }
                           sessionStorage.setItem(BRANDFIT_SCROLL_KEY, "1");
@@ -1774,7 +1778,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                     const next: Shortcut | null = step ? { key: `todo-${step.key}`, art: "sparkles", title: step.label, tag: step.tag, hint: "Your next step", go: () => goToStep(step) } : null;
                     return (
                       <>
-                      <Shortcuts catalog={catalog} defaults={[...(planner ? ["myevents"] : []), ...(podcasting ? ["podcast", "episode"] : []), "live", "clips", "page", ...(podcasting && brandsFit?.on ? ["brands"] : [])]} next={next} pinned={yourDiscovery} />
+                      <Shortcuts catalog={catalog} offer={["brands"]} defaults={[...(planner ? ["myevents"] : []), ...(podcasting ? ["podcast", "episode"] : []), "live", "clips", "page", ...(podcasting && brandsFit?.on ? ["brands"] : [])]} next={next} pinned={yourDiscovery} />
                       <YourDiscoverySheet open={myDiscOpen} onOpenChange={setMyDiscOpen} free={discoverMe?.free} onFind={() => { setMyDiscOpen(false); goTo("discovery"); }} onConnect={() => { setMyDiscOpen(false); goTo("integrations"); }} />
                       {/* Go live: our room, or their own software with our stream key. Both land in the Library. */}
                       {liveOpen && (
