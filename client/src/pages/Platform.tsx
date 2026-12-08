@@ -83,8 +83,10 @@ const AUDIENCES = [
 function PitchHero() {
   const { data: a } = useAudienceSnapshot();
   const shows = a?.showsTotal ?? 32;
-  const following = a?.followers ? `${Math.floor(a.followers / 1000).toLocaleString("en-US")},000+` : "234,000+";
-  const channels = a?.channels ?? 56;
+  // Until a reach snapshot is in, no number (PM, 8 Dec: the old 234,000+ counted every podcaster; the public reach is
+  // opted-in podcasters only now). Same as the Sponsor page: a dash, "being counted".
+  const following = a?.followers ? (a.followers >= 1000 ? `${Math.floor(a.followers / 1000).toLocaleString("en-US")},000+` : a.followers.toLocaleString("en-US")) : "—";
+  const followingNote = a?.followers ? `combined following across ${a.channels} channels` : "combined following, being counted";
   const episodes = a?.catalogue?.episodes ? a.catalogue.episodes.toLocaleString("en-US") : "4,491";
   const since = a?.catalogue?.sinceYear ?? 2016;
   const words = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
@@ -118,7 +120,7 @@ function PitchHero() {
             <div className="flex items-baseline gap-3 sm:block">
               <dt className="sr-only">Combined following</dt>
               <dd className="text-4xl font-bold tabular-nums lg:text-5xl" style={HEADLINE_FONT}>{following}</dd>
-              <dd className="text-balance text-sm leading-snug text-white/70 sm:mt-1 sm:max-w-[12rem]">combined following across {channels} channels</dd>
+              <dd className="text-balance text-sm leading-snug text-white/70 sm:mt-1 sm:max-w-[12rem]">{followingNote}</dd>
             </div>
             <div className="flex items-baseline gap-3 sm:block">
               <dt className="sr-only">Episodes</dt>
