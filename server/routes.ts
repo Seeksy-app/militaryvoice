@@ -88,7 +88,7 @@ import { registerDxBroadcast } from "./dxBroadcast.js";
 import { dxEventIds } from "./digitalExperience.js";
 import { isConfigured as isInfluencersConfigured, credits, enrichHandle } from "./influencers.js";
 import { deriveSocialAccounts } from "../shared/socialLinks.js";
-import { buildAudienceSnapshot, readAudienceSnapshot, saveAudienceSnapshot, AUDIENCE_WINDOW_DAYS } from "./audience.js";
+import { buildAudienceSnapshot, readAudienceSnapshot, readPublicAudienceSnapshot, saveAudienceSnapshot, AUDIENCE_WINDOW_DAYS } from "./audience.js";
 import { fromError } from "zod-validation-error";
 import { z } from "zod";
 import {
@@ -10657,7 +10657,8 @@ export function registerRoutes(app: Express): void {
   // What the lineup's own channels reach, for the sponsor pages. Public reads
   // a stored snapshot; only an admin pays for the upstream calls that make one.
   app.get("/api/audience/summary", async (_req, res) => {
-    const snap = await readAudienceSnapshot();
+    // Opted-in podcasters only (Social, 8 Dec): a snapshot built before that counted everyone and is not shown.
+    const snap = await readPublicAudienceSnapshot();
     if (!snap) {
       noStore(res);
       res.json(null);

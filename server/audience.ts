@@ -89,6 +89,12 @@ export interface AudienceSnapshot {
   measuredFollowers?: number;
   measuredChannels?: number;
   measuredShows?: number;
+  /**
+   * Set on every snapshot built since 8 Dec 2026: only podcasters who opted in (shareAudienceStats) are counted, as the
+   * Privacy page promises ("a combined total across the shows that opted in"). The public read refuses a snapshot
+   * without it, since an older one counted everyone.
+   */
+  optedInOnly?: boolean;
   catalogue?: Catalogue;
   byPlatform: PlatformTotal[];
   /** Accounts whose numbers failed a sanity check and were left out. */
@@ -332,7 +338,10 @@ export async function buildAudienceSnapshot(eventId?: number): Promise<AudienceS
   if (!isUploadPostConfigured()) return empty;
 
   const profiles = await storage.listAllProfiles();
-  const counted = profiles.filter((p) => p.uploadPostUsername.trim() !== "");
+  // Only the podcasters who opted in to sharing (Privacy: "a combined total across the shows that opted in"). Someone
+  // with no profile never opted in, so their influencers.club figures stay out too.
+  const optedIn = new Set(profiles.filter((p) => p.shareAudienceStats).map((p) => p.email.trim().toLowerCase()));
+  const counted = profiles.filter((p) => p.uploadPostUsername.trim() !== "" && optedIn.has(p.email.trim().toLowerCase()));
 
   // "N of M shows" only means something against a real lineup.
   if (eventId) {
@@ -456,6 +465,7 @@ export async function buildAudienceSnapshot(eventId?: number): Promise<AudienceS
   for (const m of await storage.listSocialMetrics()) {
     if (m.error || m.followers <= 0 || m.followers > MAX_FOLLOWERS) continue;
     const key = m.email.trim().toLowerCase();
+    if (!optedIn.has(key)) continue;
     // Never double-count a platform Upload-Post already answered for.
     if (countedByEmail.get(key)?.has(m.platform)) continue;
     (countedByEmail.get(key) ?? countedByEmail.set(key, new Set()).get(key)!).add(m.platform);
@@ -482,6 +492,7 @@ export async function buildAudienceSnapshot(eventId?: number): Promise<AudienceS
     measuredFollowers,
     measuredChannels,
     measuredShows: measuredShowKeys.size,
+    optedInOnly: true,
     catalogue: empty.catalogue,
     dropped,
     unavailable,
@@ -498,6 +509,12 @@ export async function readAudienceSnapshot(): Promise<AudienceSnapshot | null> {
   } catch {
     return null;
   }
+}
+
+/** The snapshot the public pages may show: one counting only podcasters who opted in, else none. */
+export async function readPublicAudienceSnapshot(): Promise<AudienceSnapshot | null> {
+  const snap = await readAudienceSnapshot();
+  return snap?.optedInOnly ? snap : null;
 }
 
 export async function saveAudienceSnapshot(snap: AudienceSnapshot): Promise<void> {
