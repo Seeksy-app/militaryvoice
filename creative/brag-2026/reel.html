@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
-  2026 brag reel, DRAFT for Andrew (Social, 7 Dec 2026). Nothing posts from here.
-  One still per scene: reel.html?scene=1..9&fmt=v (1080×1920) | h (1920×1080). make-reel.mjs cuts them (render-stills.sh makes the PNGs) to Alex's lines.
+  2026 brag reel v2, the podcasters' year, DRAFT (Social, 8 Dec 2026; v1 was 7 Dec). Nothing posts from here.
+  One still per scene: reel.html?scene=1..10&fmt=v (1080×1920) | h (1920×1080). make-reel.mjs cuts them (render-stills.sh makes the PNGs) to Alex's lines.
   Numbers and sources: brag-2026-step1.md in the shared notes. No Andrew name, no VFW, "Radio" for the Radio weeks,
   PodcastOne as the relationship only (no counts beside it), no Veteran-Owned seal, no pills, no pastels.
 -->
@@ -44,6 +44,12 @@
   .who { font-size: 2.6em; font-weight: 600; color: #FFE08A; }
   .url { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; font-size: 4em; color: #F0A71F; }
   .credit { position: absolute; z-index: 3; left: 0; right: 0; bottom: calc(var(--capH) + .5em); text-align: center; font-size: 1.5em; color: rgba(255,255,255,.55); }
+  .note { font-size: 1.9em; color: rgba(255,255,255,.72); padding: 0 3em; text-wrap: balance; }
+  .branches { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .6em 1em; font: 800 italic 3.6em/1 "Barlow Condensed", sans-serif; text-transform: uppercase; color: #FFE08A; max-width: 14em; }
+  .branches i { width: .3em; height: .3em; border-radius: 50%; background: #F0A71F; }
+  .v .branches { display: grid; grid-template-columns: auto auto; justify-items: center; gap: .5em 1.6em; max-width: none; }
+  .v .branches i { display: none; }
+  .h .branches { max-width: none; }
   .cap { position: absolute; z-index: 4; left: 5em; right: 5em; bottom: 0; height: var(--capH); display: flex; align-items: center; justify-content: center; }
   .cap p { font-size: 2.4em; font-weight: 600; line-height: 1.3; text-align: center; text-wrap: balance; background: rgba(0,4,40,.72); padding: .45em .9em; border-radius: .4em; max-width: 24em; }
   /* Wide frames: the same column, two columns where a scene has a photo or a pair. */
@@ -68,38 +74,35 @@ f.style.setProperty("--k", k);
 f.style.setProperty("--capH", (H ? 12 : 19) + "em");
 const A = "../../client/public/";
 const cap = [
-  "This is MilitaryVoices.ai, 2026.",
-  "This year, we built a home for military and veteran podcasters, with more than 2,500 updates since September.",
-  "Your own page. Your own podcast feed. And Pōstify, to clean your episodes and cut your clips.",
-  "On October 5, 32 podcasts went live in one 16-hour Podcast Marathon.",
-  "Pōstify made more than 300 clips and took out over 5,000 ums and uhs.",
-  "With PodcastOne, the Marathon streamed live, then on demand all year.",
-  "Then we launched MilitaryVoices Radio: 75 hours on air in one week.",
-  "A full studio in your browser. Live captions. And Zoom, built right in.",
+  "2026. The year of our podcasters.",
+  "More than 30 military and veteran podcasters, from the Army, the Marine Corps, the Navy and the Air Force.",
+  "On October 5, 30 of them went live, back to back, in one <span style=\"white-space:nowrap\">16-hour</span> Podcast Marathon.",
+  "With PodcastOne, their shows streamed live, then on demand all year.",
+  "Then they took to the air on MilitaryVoices Radio: 23 live segments in one week.",
+  "This year alone, they put out more than 700 new episodes.",
+  "Over 4,000 episodes in all, some going back to 2016.",
+  "And more than 160,000 followers across their shows.",
+  "Nearly 300 clips from their episodes, out on their own channels.",
   "Every veteran has a story. Come tell yours at MilitaryVoices.ai.",
 ];
 const S = {
-  1: `<img src="${A}logo-lockup-dark.png" style="width:${H ? 30 : 40}em" alt="MilitaryVoices.ai" /><div class="big" style="font-size:${H ? 16 : 20}em">2026</div>`,
-  2: `<div class="kick">This year</div><div class="big">2,534</div><div class="head">Updates since September</div><div class="sub">A home for <b>military and veteran podcasters</b></div>`,
-  3: `<div class="kick">Everything in one place</div><div class="rows">
-        <div class="row"><span class="ic gold"><svg viewBox="0 0 24 24" fill="none" stroke="#000741" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:62%;height:62%"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><span class="t">SmartLink<small>Your own page, free</small></span></div>
-        <div class="row"><span class="ic"><img src="${A}brands/apple-podcasts.svg" alt="" /></span><span class="t">Podcast hosting<small>Your own feed, on Apple and Spotify</small></span></div>
-        <div class="row"><span class="ic gold"><svg viewBox="0 0 24 24" fill="none" stroke="#000741" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:62%;height:62%"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg></span><span class="t">Pōstify<small>Clean episodes and clips</small></span></div></div>`,
-  4: `<div class="kick">October 5</div><div class="pair"><div><div class="big">32</div><div class="lbl">podcasts</div></div><div><div class="big">16</div><div class="lbl">hours live</div></div></div><div class="head">The Podcast Marathon</div>`,
-  5: `<div class="kick">Pōstify</div><div class="pair"><div><div class="big">307</div><div class="lbl">clips made</div></div><div><div class="big">5,065</div><div class="lbl">ums and uhs cut</div></div></div>`,
-  6: `<div class="kick">Partnership</div><div class="partners"><img src="${A}logo-lockup-dark.png" alt="MilitaryVoices.ai" /><span class="x">×</span><img src="ASSET/podcastone.png" alt="PodcastOne" /></div><div class="head">Live, then on demand all year</div>`,
-  7: `<div class="kick">MilitaryVoices Radio</div><div class="big">75</div><div class="head">Hours on air in one week</div><div class="sub">Nov 16–20, <b>7am to 10pm ET</b></div>`,
-  8: `<div class="kick">Built for creators</div><div class="rows">
-        <div class="row"><span class="ic"><img src="${A}brands/youtube.svg" alt="" /></span><span class="t">A full studio<small>Record and go live on YouTube</small></span></div>
-        <div class="row"><span class="ic gold"><svg viewBox="0 0 24 24" fill="none" stroke="#000741" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:62%;height:62%"><rect width="18" height="14" x="3" y="5" rx="2" ry="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></svg></span><span class="t">Live captions<small>On air, as you speak</small></span></div>
-        <div class="row"><span class="ic"><img src="${A}brands/zoom.svg" alt="" /></span><span class="t">Zoom, built in<small>Recordings come straight in</small></span></div></div>`,
-  9: `<div class="quote">“Every veteran has a story that someone out there needs to hear.”</div><div class="who">Colonel Riccoh Player, USMC (Ret.)</div><div class="url">militaryvoices.ai</div>`,
+  1: `<img src="${A}logo-lockup-dark.png" style="width:${H ? 26 : 36}em" alt="MilitaryVoices.ai" /><div class="big" style="font-size:${H ? 15 : 19}em">2026</div><div class="head">The year of our podcasters</div>`,
+  2: `<div class="kick">Who they are</div><div class="big">30+</div><div class="head">Military and veteran podcasters</div><div class="branches"><span>Army</span><i></i><span>Marine Corps</span><i></i><span>Navy</span><i></i><span>Air Force</span></div>`,
+  3: `<div class="kick">October 5</div><div class="pair"><div><div class="big">30</div><div class="lbl">podcasts</div></div><div><div class="big">16</div><div class="lbl">hours live</div></div></div><div class="head">The Podcast Marathon</div>`,
+  4: `<div class="kick">Partnership</div><div class="partners"><img src="${A}logo-lockup-dark.png" alt="MilitaryVoices.ai" /><span class="x">×</span><img src="ASSET/podcastone.png" alt="PodcastOne" /></div><div class="head">Live, then on demand all year</div>`,
+  5: `<div class="kick">MilitaryVoices Radio</div><div class="big">23</div><div class="head">Live segments in one week</div><div class="sub">Nov 16–20, <b>7am to 10pm ET</b></div>`,
+  6: `<div class="kick">This year alone</div><div class="big">727</div><div class="head">New episodes in 2026</div><div class="sub">About <b>640 hours</b>, from their own feeds</div>`,
+  7: `<div class="kick">Their body of work</div><div class="big">4,240</div><div class="head">Episodes since 2016</div>`,
+  8: `<div class="kick">Their reach</div><div class="big">160,000+</div><div class="head">Combined followers</div>`,
+  9: `<div class="kick">Their clips</div><div class="big">286</div><div class="head">Clips from their episodes</div><div class="sub">Out on <b>their own channels</b></div>`,
+  10: `<div class="quote">“Every veteran has a story that someone out there needs to hear.”</div><div class="who">Colonel Riccoh Player, USMC (Ret.)</div><div class="url">militaryvoices.ai</div>`,
 };
 const ASSET = q.get("asset") || "assets";
-f.innerHTML = `${scene === 4 ? `<div class="bgphoto" style="background-image:url(${ASSET}/marathon-cover.jpg)"></div>` : ""}
-  ${scene !== 1 && scene !== 6 ? `<img class="logo" src="${A}logo-lockup-dark.png" alt="MilitaryVoices.ai" />` : ""}
+f.innerHTML = `${scene === 3 ? `<div class="bgphoto" style="background-image:url(${ASSET}/marathon-cover.jpg)"></div>` : ""}
+  ${scene !== 1 && scene !== 4 ? `<img class="logo" src="${A}logo-lockup-dark.png" alt="MilitaryVoices.ai" />` : ""}
   <div class="stage">${S[scene].replaceAll("ASSET", ASSET)}</div>
-  ${scene === 9 ? `<div class="credit">Music: Hope On Repeat by HoliznaCC0 (CC BY 4.0)</div>` : ""}
+  ${scene === 8 ? `<div class="credit note">Combined following of the Marathon shows that share their figures. A total, not distinct people.</div>` : ""}
+  ${scene === 10 ? `<div class="credit">Music: Hope On Repeat by HoliznaCC0 (CC BY 4.0)</div>` : ""}
   <div class="cap"><p>${cap[scene - 1]}</p></div>`;
 </script>
 </body>
