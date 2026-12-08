@@ -26,7 +26,8 @@ import { db, storage, schemaIsReady } from "./storage.js";
 import { requireHostSession, getSessionEmail } from "./session.js";
 import { serpApiKey } from "./prospects.js";
 import { hostedAsStats, forwardedSources, readFeed } from "./hosting.js";
-import { discoveryCache, hostedEpisodes, hostedShows, showTranscripts } from "../shared/schema.js";
+import { discoveryCache, hostedEpisodes, showTranscripts } from "../shared/schema.js";
+import { mainShowOf } from "./mainShow.js";
 
 const now = () => new Date().toISOString();
 const DAY = 24 * 3600_000;
@@ -1028,8 +1029,9 @@ export async function payload(email: string, opts: { ignoreSwitch?: boolean; adm
   const s = await settings();
   if (!opts.ignoreSwitch && !isOn(s, email)) return { on: false };
   const profile = await storage.getProfileByEmail(email);
-  const [show] = await db.select({ title: hostedShows.title, artwork: hostedShows.artworkUrl }).from(hostedShows)
-    .where(sql`lower(${hostedShows.email}) = ${email}`).orderBy(hostedShows.archivedAt, hostedShows.id).limit(1);
+  // The account's main show (PM, 8 Dec: the first show by id gave Riccoh's Devil Dawg, not Warriors' Voice).
+  const main = await mainShowOf(email);
+  const show = main ? { title: main.title, artwork: main.artworkUrl } : undefined;
   const title = show?.title?.trim() || profile?.podcastName?.trim() || "your show";
   const st = await topicsState(email);
   const base = { on: true, show: { title, artwork: show?.artwork || "" }, transcribed: st.done.length, needed: NEEDED, audience: st.topics?.audience ?? "", lastUpdated: null as string | null };
