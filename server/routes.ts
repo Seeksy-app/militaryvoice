@@ -176,6 +176,7 @@ import { registerBookingTemplates } from "./bookingTemplates.js";
 import { orgMemberEmails, registerOrgs } from "./orgs.js";
 import { registerProspects } from "./prospects.js";
 import { registerBrandsFit } from "./brandsFit.js";
+import { registerMainShow } from "./mainShow.js";
 import { registerTravel } from "./travel.js";
 import { registerShowFinder } from "./showFinder.js";
 import { registerRequests } from "./requests.js";
@@ -7634,6 +7635,7 @@ export function registerRoutes(app: Express): void {
   registerOrgs(app, requireHostSession, requireAdmin);
   registerProspects(app, requireAdmin);
   registerBrandsFit(app, requireAdmin);
+  registerMainShow(app, requireAdmin);
   registerTravel(app);
   registerShowFinder(app, requireHostSession);
   registerRequests(app, requireHostSession, requireAdmin);

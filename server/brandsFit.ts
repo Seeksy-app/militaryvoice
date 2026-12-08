@@ -101,11 +101,19 @@ export type Topics = { sig: string; at: string; audience: string; audienceTried?
 
 /** The account's done transcripts, newest first (ids and titles only). */
 async function doneTranscripts(email: string) {
+  // An account hosting more than one show is read from its main show only (PM, 8 Dec: Riccoh's topics could come from
+  // Devil Dawg). An account with one show, or none (a feed), is read as before, so its topics aren't read again.
+  const shows = Number(one(await db.execute(sql`SELECT count(*) AS n FROM hosted_shows WHERE lower(email) = ${email}`))?.n ?? 0);
+  const main = shows > 1 ? await mainShowOf(email) : null;
   return db.select({ id: showTranscripts.id, key: showTranscripts.episodeKey, title: showTranscripts.title, publishedAt: showTranscripts.publishedAt })
     .from(showTranscripts)
-    .where(and(sql`lower(${showTranscripts.email}) = ${email}`, eq(showTranscripts.status, "done")))
+    .where(and(
+      sql`lower(${showTranscripts.email}) = ${email}`, eq(showTranscripts.status, "done"),
+      main ? sql`${showTranscripts.episodeKey} IN (SELECT 'hosted:' || he.id FROM hosted_episodes he WHERE he.show_id = ${main.id})` : sql`TRUE`,
+    ))
     .orderBy(desc(showTranscripts.publishedAt), desc(showTranscripts.id));
 }
+const one = (r: unknown) => ((Array.isArray(r) ? r : (r as { rows?: unknown[] })?.rows ?? []) as Record<string, unknown>[])[0];
 /** v2 (3 Dec): advertiser-shaped search phrases; topics read before it are read again once. */
 const SIG_V = "v2:";
 const sigOf = (rows: { id: number }[]) => SIG_V + rows.slice(0, MAX_EPISODES).map((r) => r.id).sort((a, b) => a - b).join(",");
