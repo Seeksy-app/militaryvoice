@@ -18,7 +18,7 @@ const SHARE: Record<string, { title: string; description: string; image: string;
     title: "26.2 miles of military podcasts — National Military Podcast Day, October 5",
     description: "Thirty-two military and veteran shows, back to back, in one broadcast day, hosted by Emmy winner Riccoh Player (USMC, Retired).",
     image: `${ORIGIN}/og-podcast-one-pitch.jpg?v=4`,
-    alt: "26.2 miles of military podcasts: 32 shows, 234,000+ combined following, hosted by Riccoh Player",
+    alt: "26.2 miles of military podcasts: 32 shows, hosted by Riccoh Player",
   },
   // Founding Members 2026: the Black Friday offer. Reached from the counted /go/bf links, which redirect here.
   "/black-friday": {
