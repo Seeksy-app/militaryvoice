@@ -1361,7 +1361,7 @@ export function registerRoutes(app: Express): void {
         minutesAway: 30,
         watchUrl: `${PUBLIC_ORIGIN}/watch`,
         cardUrl: `${PUBLIC_ORIGIN}/agenda?slot=5`,
-        youtubeUrl: "https://www.youtube.com/@MilitaryVoice",
+        youtubeUrl: "", // not ours: the channel at that handle is someone else's (Social, 9 Dec)
       });
     } else {
       const featured = await storage.getFeaturedEvent();
