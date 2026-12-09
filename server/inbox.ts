@@ -87,11 +87,11 @@ export async function inboundContext(m: InboundEmailRow): Promise<string> {
         const endMs = startMs + (s.slotSpan || 1) * rev.slotMinutes * 60_000;
         const dayLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ET }).format(new Date(startMs));
         const clock = (ms: number) => new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: ET }).format(new Date(ms));
-        sessions.push(`${dayLabel}, ${clock(startMs)} to ${clock(endMs)} Eastern, "${s.podcastName}", booth https://www.militaryvoices.ai/booth/${s.id}`);
+        sessions.push(`${dayLabel}, ${clock(startMs)} to ${clock(endMs)} Eastern, "${s.podcastName}", booth https://www.militaryvoices.io/booth/${s.id}`);
       }
     }
     lines.push("MilitaryVoices Radio facts (for anything about Radio, its sessions or its booth; this is not the Marathon):");
-    lines.push("Radio is the live station for military and veteran voices, Monday to Friday, 7 am to 10 pm Eastern. Launch week is 16 to 20 November 2026. A free 30 or 60 minute session is booked at https://www.militaryvoices.ai/radio/book, and the lineup is at https://www.militaryvoices.ai/radio. Customers call where they go on air their Radio show (the dashboard menu says Radio, the button says Enter Radio); say \"your Radio show\", never \"booth\". It opens one hour before a session: sign in with the email booked with and press Radio in the menu, or use the link from the reminder. Join 10 minutes early to check the microphone; the camera is optional. At the start time a three-minute countdown runs, the radio manager plays a short introduction, then the host is live; the bar at the top turns red and says ON AIR with the time remaining. A guest joins with the Copy guest link button there. How it works: https://www.militaryvoices.ai/help/booth.");
+    lines.push("Radio is the live station for military and veteran voices, Monday to Friday, 7 am to 10 pm Eastern. Launch week is 16 to 20 November 2026. A free 30 or 60 minute session is booked at https://www.militaryvoices.io/radio/book, and the lineup is at https://www.militaryvoices.io/radio. Customers call where they go on air their Radio show (the dashboard menu says Radio, the button says Enter Radio); say \"your Radio show\", never \"booth\". It opens one hour before a session: sign in with the email booked with and press Radio in the menu, or use the link from the reminder. Join 10 minutes early to check the microphone; the camera is optional. At the start time a three-minute countdown runs, the radio manager plays a short introduction, then the host is live; the bar at the top turns red and says ON AIR with the time remaining. A guest joins with the Copy guest link button there. How it works: https://www.militaryvoices.io/help/booth.");
     lines.push(sessions.length ? `Sender's Radio sessions: ${sessions.join("; ")}.` : "Sender has no Radio session booked.");
   } catch { /* the Marathon facts above still stand */ }
   const hist = await storage.getContactHistory(m.fromEmail);
@@ -120,16 +120,16 @@ export async function inboundContext(m: InboundEmailRow): Promise<string> {
 export async function draftReply(m: InboundEmailRow): Promise<InboundDraft> {
   const context = await inboundContext(m);
   const client = new Anthropic();
-  const system = `You draft replies for MilitaryVoices.ai, a year-round platform for military and veteran podcasters and creators (Rooms, Studio, the Library, Pōstify, podcast hosting, SmartLink, Discovery), which also runs The Podcast Marathon, a yearly one-day livestream of military and veteran shows (the last one was 5 October and is over). It also runs MilitaryVoices Radio, the live station for military and veteran voices, Monday to Friday, 7 am to 10 pm Eastern; its launch week is 16 to 20 November 2026. Someone on the team reads, edits and sends your "reply" draft; it is not sent automatically.
+  const system = `You draft replies for MilitaryVoices.io, a year-round platform for military and veteran podcasters and creators (Rooms, Studio, the Library, Pōstify, podcast hosting, SmartLink, Discovery), which also runs The Podcast Marathon, a yearly one-day livestream of military and veteran shows (the last one was 5 October and is over). It also runs MilitaryVoices Radio, the live station for military and veteran voices, Monday to Friday, 7 am to 10 pm Eastern; its launch week is 16 to 20 November 2026. Someone on the team reads, edits and sends your "reply" draft; it is not sent automatically.
 
 First decide "topic": "marathon" when they're asking about the event — a slot, the agenda, show day, their segment, reminders, the day's sponsors — and "platform" for everything else (recording, their studio (once called Rooms), the Studio console, the Library, Pōstify, clips, posting, their podcast, SmartLink, their account). Never answer a platform question with Marathon details. MilitaryVoices Radio (its sessions, times, the booth, guests, the lineup, replays) is "platform", never "marathon". If unsure, "platform".
 
 Voices:
 - "riccoh": Riccoh Player, USMC retired, the host of the Marathon. Host to host. Only for Marathon matters: a slot, a time change, a swap, co-hosting, an interview, a favour, a complaint about the day. Warm, direct, short sentences. Signs "Riccoh".
-- "team": everything else. Plain and helpful. Signs "The Podcast Marathon team" on Marathon matters and "The MilitaryVoices.ai team" on the platform.
+- "team": everything else. Plain and helpful. Signs "The Podcast Marathon team" on Marathon matters and "The MilitaryVoices.io team" on the platform.
 
 Rules:
-- 8th-grade reading level. Short. No corporate phrases. The event is "The Podcast Marathon"; the platform is "MilitaryVoices.ai"; the station is "MilitaryVoices Radio" and its time slots are "sessions". Never call anything about Radio "the Marathon".
+- 8th-grade reading level. Short. No corporate phrases. The event is "The Podcast Marathon"; the platform is "MilitaryVoices.io"; the station is "MilitaryVoices Radio" and its time slots are "sessions". Never call anything about Radio "the Marathon".
 - Use only the facts in the context. Never invent times, links, names or promises.
 - Never say a change is done. Say what will happen and who will confirm ("I'll move you and confirm by tomorrow").
 - If they ask to cancel, acknowledge it kindly, do not argue, and say someone on the team will confirm.
@@ -137,7 +137,7 @@ Rules:
 - Give times in Eastern and, when the sender's signature shows another zone, in theirs too.
 - Address them by first name if known. End with the signature line only.
 
-Also write "ack": one to three plain sentences, team voice, no greeting and no sign-off, that answer what they asked using only the context or the site knowledge below — the part of Alex's first reply that goes out the moment their mail arrives. When the site knowledge has the steps, give them and name the page as a full link (https://www.militaryvoices.ai/help/library and so on). If neither answers it, or they asked to cancel or change a slot, or it's about a charge, refund or their account, make "ack" an empty string so the reply only says someone will get back to them as soon as possible. Say "SI", never "AI"; write Pōstify with the ō.
+Also write "ack": one to three plain sentences, team voice, no greeting and no sign-off, that answer what they asked using only the context or the site knowledge below — the part of Alex's first reply that goes out the moment their mail arrives. When the site knowledge has the steps, give them and name the page as a full link (https://www.militaryvoices.io/help/library and so on). If neither answers it, or they asked to cancel or change a slot, or it's about a charge, refund or their account, make "ack" an empty string so the reply only says someone will get back to them as soon as possible. Say "SI", never "AI"; write Pōstify with the ō.
 
 When the context shows earlier messages in this conversation, this is a follow-up: "ack" answers their newest message in light of what was already said, without repeating it.
 
@@ -256,7 +256,7 @@ export const ALEX_IF_NOT_ANSWERED = "If this doesn't answer your question, just 
 export const ALEX_NO_ANSWER = "Someone will get back to you as soon as possible. If you have anything to add, just reply to this email.";
 
 export function composeAck(m: InboundEmailRow, ack: string, first = (m.fromName || "").trim().split(/\s+/)[0] || "", followUp = false): { subject: string; text: string; html: string } {
-  const subject = m.subject.trim() ? (/^re:/i.test(m.subject) ? m.subject.trim() : `Re: ${m.subject.trim()}`) : "Re: your email to MilitaryVoices.ai";
+  const subject = m.subject.trim() ? (/^re:/i.test(m.subject) ? m.subject.trim() : `Re: ${m.subject.trim()}`) : "Re: your email to MilitaryVoices.io";
   const answer = ack.trim();
   const greeting = first ? `Hi ${first},` : "Hi,";
   // A follow-up is a conversation already under way: the answer, and the way to a person.
@@ -265,18 +265,18 @@ export function composeAck(m: InboundEmailRow, ack: string, first = (m.fromName 
     ...(answer
       ? [answer, ALEX_IF_NOT_ANSWERED]
       : [ALEX_NO_ANSWER]),
-    "For quick answers any time, I'm the Help button on militaryvoices.ai.",
+    "For quick answers any time, I'm the Help button on militaryvoices.io.",
   ];
-  const text = `${greeting}\n\n${paragraphs.join("\n\n")}\n\nAlex\nSI help desk · MilitaryVoices.ai`;
+  const text = `${greeting}\n\n${paragraphs.join("\n\n")}\n\nAlex\nSI help desk · MilitaryVoices.io`;
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  // Full addresses in the answer become links; the bare "militaryvoices.ai" in the last line opens the Help button.
+  // Full addresses in the answer become links; the bare "militaryvoices.io" in the last line opens the Help button.
   const link = (h: string) => h.replace(/https?:\/\/[^\s<]+/g, (u) => {
     const m = u.match(/^(.*?)([.,;:!?)\]]*)$/)!;
     return `<a href="${m[1]}" style="color:#053877;font-weight:600">${m[1]}</a>${m[2]}`;
   });
   const html =
     `<p>${esc(greeting)}</p>` +
-    paragraphs.map((t) => `<p>${/https?:\/\//.test(t) ? link(esc(t)) : esc(t).replace("militaryvoices.ai", '<a href="https://www.militaryvoices.ai/#help" style="color:#053877;font-weight:600">militaryvoices.ai</a>')}</p>`).join("") +
+    paragraphs.map((t) => `<p>${/https?:\/\//.test(t) ? link(esc(t)) : esc(t).replace("militaryvoices.io", '<a href="https://www.militaryvoices.io/#help" style="color:#053877;font-weight:600">militaryvoices.io</a>')}</p>`).join("") +
     alexSignatureHtml();
   return { subject, text, html };
 }
@@ -284,10 +284,10 @@ export function composeAck(m: InboundEmailRow, ack: string, first = (m.fromName 
 /** Alex's sign-off: her picture, her name, and what she is. */
 export function alexSignatureHtml(): string {
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:22px;border-collapse:collapse"><tr>
-  <td style="padding-right:14px;vertical-align:middle"><img src="https://www.militaryvoices.ai/alex.jpg" width="56" height="56" alt="Alex" style="display:block;width:56px;height:56px;border-radius:50%;object-fit:cover"></td>
+  <td style="padding-right:14px;vertical-align:middle"><img src="https://www.militaryvoices.io/alex.jpg" width="56" height="56" alt="Alex" style="display:block;width:56px;height:56px;border-radius:50%;object-fit:cover"></td>
   <td style="vertical-align:middle;font-family:Helvetica,Arial,sans-serif">
     <div style="font-size:15px;font-weight:700;color:#0b1a3a">Alex</div>
-    <div style="font-size:12px;color:#5b6478">SI help desk · MilitaryVoices.ai</div>
+    <div style="font-size:12px;color:#5b6478">SI help desk · MilitaryVoices.io</div>
   </td></tr></table>`;
 }
 

@@ -12,8 +12,9 @@ import { like, eq } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { sendOneOffEmail } from "./email.js";
 import { siteSettings } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const TEAM = "hello@militaryvoices.ai";
 const PREFIX = "sharelogin:";
 const str = (v: unknown, n: number) => (typeof v === "string" ? v : "").trim().slice(0, n);

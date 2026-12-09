@@ -121,7 +121,7 @@ export function AdminProspects() {
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">Inviting one? Send them to militaryvoices.ai/for-brands?ref=prospects so their sign-up shows where it came from.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Inviting one? Send them to militaryvoices.io/for-brands?ref=prospects so their sign-up shows where it came from.</p>
       </section>
     </div>
   );

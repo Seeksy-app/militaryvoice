@@ -16,8 +16,9 @@ import type { MediaCheck } from "../../shared/mediaCheck.js";
 import { signedRecordingUpload, signedRecordingUrl } from "../recordingStorage.js";
 import { mediaCheckOf, onMediaCheckDone, startMediaCheck } from "../mediaCheck.js";
 import { audit, now, requireProductionRole, type LiveReq } from "./access.js";
+import { SITE_ORIGIN } from "../origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const MAX_BYTES = 2 * 1024 ** 3;
 const IMAGE = /\.(png|jpe?g|webp|gif)$/i;
 const tagOf = (productionId: number) => `live:${productionId}`;

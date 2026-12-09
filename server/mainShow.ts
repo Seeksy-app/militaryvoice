@@ -45,10 +45,10 @@ export function registerMainShow(app: Express, requireAdmin: RequestHandler): vo
     const byEmail = new Map<string, Record<string, unknown>[]>();
     for (const s of shows) byEmail.set(String(s.email), [...(byEmail.get(String(s.email)) ?? []), s]);
     const accounts = [];
-    for (const [email, list] of byEmail) {
+    for (const [email, list] of Array.from(byEmail.entries())) {
       const page = rowsOf(await db.execute(sql`SELECT theme FROM bio_pages WHERE lower(email) = ${email} LIMIT 1`))[0];
       const source = parseTheme((page?.theme as string) ?? "").podcast?.source ?? "";
-      const named = source.startsWith("show:") ? list.find((s) => Number(s.id) === Number(source.slice(5))) : undefined;
+      const named = source.startsWith("show:") ? list.find((s: Record<string, unknown>) => Number(s.id) === Number(source.slice(5))) : undefined;
       const today = source === "rss" ? null : named ?? list[0];
       const main = await mainShowOf(email);
       accounts.push({
@@ -56,7 +56,7 @@ export function registerMainShow(app: Express, requireAdmin: RequestHandler): vo
         today: today ? { id: Number(today.id), title: today.title } : null,
         main: main ? { id: main.id, title: main.title } : null,
         changes: !named && source !== "rss" && !!main && Number(today?.id) !== main.id,
-        shows: list.map((s) => ({ id: Number(s.id), title: s.title, episodes: Number(s.episodes), archived: !!s.archived })),
+        shows: list.map((s: Record<string, unknown>) => ({ id: Number(s.id), title: s.title, episodes: Number(s.episodes), archived: !!s.archived })),
       });
     }
     res.json({ accounts });

@@ -12,7 +12,7 @@ import { BarChart3 } from "lucide-react";
  */
 export default function HelpStats() {
   useEffect(() => {
-    document.title = "Bring your podcast stats in — MilitaryVoices.ai help";
+    document.title = "Bring your podcast stats in — MilitaryVoices.io help";
   }, []);
 
   return (

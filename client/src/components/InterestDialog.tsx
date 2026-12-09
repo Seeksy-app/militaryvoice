@@ -75,7 +75,7 @@ export function InterestDialog({
           </DialogTitle>
           <DialogDescription>
             {intent === "register"
-              ? "A few details and we'll come back with what running it on MilitaryVoices.ai would look like."
+              ? "A few details and we'll come back with what running it on MilitaryVoices.io would look like."
               : "We're onboarding organizations in small groups. Tell us who you are and we'll be in touch."}
           </DialogDescription>
         </DialogHeader>

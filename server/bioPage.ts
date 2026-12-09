@@ -18,14 +18,15 @@ import { aiFor, knowledgeOf, syncKnowledge } from "./askShow.js";
 import { bioPages, bioEvents, bioSubscribers, listenerQuestions, hostedShows, hostedEpisodes, watchPages, type BioPageRow } from "../shared/schema.js";
 import { DEFAULT_PODCAST, parseTheme, parseSections, parseSocials, parseBrands, parseFamily, type BioFamily, type BioFamilyPublic, handleOk, TEMPLATES, type BioPublic, type BioSection, type BioSocial, type BioTheme, type BioBrands, type BioBrandsPublic, type BioViewMedia, type BioLayout, BRANDS_SECTIONS, FAMILY_SECTIONS, INTRO_VOICES } from "../shared/bio.js";
 import type { PodcastStatsData } from "../shared/schema.js";
+import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 
 /**
- * The bio page: militaryvoices.ai/<handle>. The podcast top and centre (the
+ * The bio page: militaryvoices.io/<handle>. The podcast top and centre (the
  * show hosted here, or read from its feed), their links and socials, and a
  * box for a listener's question that lands in the podcaster's inbox.
  */
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 const emailOf = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 // An admin looking at someone else's account ("View as"). A SmartLink made then starts switched off,
@@ -99,9 +100,9 @@ export async function podcastFor(row: BioPageRow): Promise<BioPublic["podcast"]>
       .filter((e) => e.status === "published" && e.publishedAt && Date.parse(e.publishedAt) <= Date.now() && (e.audioKey || e.audioUrl));
     if (eps.length) {
       return {
-        title: show.title, artworkUrl: show.artworkUrl, feedUrl: `${ORIGIN}/feed/${show.slug}`, pageUrl: `${ORIGIN}/podcast/${show.slug}`,
+        title: show.title, artworkUrl: show.artworkUrl, feedUrl: `${FEED_ORIGIN}/feed/${show.slug}`, pageUrl: `${ORIGIN}/podcast/${show.slug}`,
         appleUrl: show.appleUrl, spotifyUrl: show.spotifyUrl, episodeCount: eps.length,
-        episodes: eps.slice(0, 12).map((e) => ({ id: String(e.id), title: e.title, publishedAt: e.publishedAt, durationSec: e.durationSec, audio: `${ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? (e.mime.startsWith("video") ? "mp4" : "m4a") : "mp3"}`, notes: "", artworkUrl: ownEpisodeArt(e) || show.artworkUrl })),
+        episodes: eps.slice(0, 12).map((e) => ({ id: String(e.id), title: e.title, publishedAt: e.publishedAt, durationSec: e.durationSec, audio: `${FEED_ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? (e.mime.startsWith("video") ? "mp4" : "m4a") : "mp3"}`, notes: "", artworkUrl: ownEpisodeArt(e) || show.artworkUrl })),
       };
     }
   }
@@ -525,7 +526,7 @@ export function registerBioPage(app: Express) {
       stats: Object.fromEntries(counts.map((c) => [c.kind, c.n])),
       questions: questions.map(({ token: _t, ...q }) => q),
       knowledge: await knowledgeOf(row.email),
-      // A paid plan (Pōstify): what switches off the MilitaryVoices.ai bar.
+      // A paid plan (Pōstify): what switches off the MilitaryVoices.io bar.
       pro: await isPaid(row.email),
     });
   });
@@ -539,7 +540,7 @@ export function registerBioPage(app: Express) {
       if (!handleOk(h)) return res.status(400).json({ message: "3 to 30 letters, numbers, dots, dashes or underscores, and not a word the site already uses." });
       const [taken] = await db.select({ id: bioPages.id }).from(bioPages).where(eq(bioPages.handle, h)).limit(1);
       const [watch] = await db.select({ email: watchPages.email }).from(watchPages).where(eq(watchPages.handle, h)).limit(1);
-      if ((taken && taken.id !== row.id) || (watch && watch.email.toLowerCase() !== row.email.toLowerCase())) return res.status(409).json({ message: `militaryvoices.ai/${h} is taken. Try another.` });
+      if ((taken && taken.id !== row.id) || (watch && watch.email.toLowerCase() !== row.email.toLowerCase())) return res.status(409).json({ message: `militaryvoices.io/${h} is taken. Try another.` });
       patch.handle = h;
     }
     if (typeof b.displayName === "string") patch.displayName = b.displayName.slice(0, 80);
@@ -567,7 +568,7 @@ export function registerBioPage(app: Express) {
     if (ours(b.heroUrl, "hero")) patch.heroUrl = b.heroUrl;
     if (b.theme) {
       const t = cleanTheme(b.theme, parseTheme(row.theme));
-      // The MilitaryVoices.ai bar comes off with a paid plan only.
+      // The MilitaryVoices.io bar comes off with a paid plan only.
       if (t.branding === false && !(await isPaid(row.email))) t.branding = true;
       patch.theme = JSON.stringify(t);
     }
@@ -1052,7 +1053,7 @@ export function registerBioPage(app: Express) {
       whenLabel: pod ? "Listen now" : "Visit my page",
       photoUrl: photo,
       eyebrow: pod ? "Podcast" : "Military voices",
-      footer: `militaryvoices.ai/${row.handle}`,
+      footer: `militaryvoices.io/${row.handle}`,
     }, "wide");
     res.setHeader("Content-Type", "image/jpeg");
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
@@ -1075,7 +1076,7 @@ export function registerBioPage(app: Express) {
     const img = `${origin}/og/bio/${row.handle}.jpg?v=${encodeURIComponent((row.updatedAt || row.createdAt).slice(0, 16))}`;
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
-    res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${esc(title)}</title><meta name="description" content="${esc(desc)}" /><meta property="og:type" content="profile" /><meta property="og:site_name" content="MilitaryVoices.ai" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(desc)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(desc)}" /><meta name="twitter:image" content="${img}" /><link rel="canonical" href="${url}" /></head><body><h1>${esc(title)}</h1><p>${esc(desc)}</p></body></html>`);
+    res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${esc(title)}</title><meta name="description" content="${esc(desc)}" /><meta property="og:type" content="profile" /><meta property="og:site_name" content="MilitaryVoices.io" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(desc)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(desc)}" /><meta name="twitter:image" content="${img}" /><link rel="canonical" href="${url}" /></head><body><h1>${esc(title)}</h1><p>${esc(desc)}</p></body></html>`);
   });
 
   app.get("/:handle", async (req, res, next) => {
@@ -1089,12 +1090,12 @@ export function registerBioPage(app: Express) {
       // Not a page of ours (/faq, /events…): the app's own index.html, with its usual tags.
       const html = await fetch(`${origin}/index.html`).then((r) => r.text()).catch(() => "");
       res.setHeader("Content-Type", "text/html; charset=utf-8");
-      return res.end(html || "<!doctype html><title>MilitaryVoices.ai</title>");
+      return res.end(html || "<!doctype html><title>MilitaryVoices.io</title>");
     }
     const pod = await podcastFor(row).catch(() => null);
     const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const title = row.displayName || row.handle;
-    const desc = (row.bio || (pod ? `Listen to ${pod.title}: the latest episodes, and ask the show a question.` : `${title} on MilitaryVoices.ai.`)).replace(/\s+/g, " ").replace(/\*\*|__|\*/g, "").slice(0, 280);
+    const desc = (row.bio || (pod ? `Listen to ${pod.title}: the latest episodes, and ask the show a question.` : `${title} on MilitaryVoices.io.`)).replace(/\s+/g, " ").replace(/\*\*|__|\*/g, "").slice(0, 280);
     const url = `${origin}/${row.handle}`;
     const img = `${origin}/og/bio/${row.handle}.jpg?v=${encodeURIComponent((row.updatedAt || row.createdAt).slice(0, 16))}`;
     res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -1105,7 +1106,7 @@ export function registerBioPage(app: Express) {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}" />
 <meta property="og:type" content="profile" />
-<meta property="og:site_name" content="MilitaryVoices.ai" />
+<meta property="og:site_name" content="MilitaryVoices.io" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(desc)}" />
 <meta property="og:url" content="${url}" />

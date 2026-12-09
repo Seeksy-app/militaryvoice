@@ -20,7 +20,7 @@ export function isHelpAgentConfigured(): boolean {
 // the podcaster guide and the /help articles; if the site changes, change this.
 const CORE = `
 TWO THINGS — WORK OUT WHICH ONE THEY MEAN
-- MilitaryVoices.ai is a platform for military and veteran podcasters and creators, all year round: Rooms (record and go live with guests, in beta and open to everyone), Studio (the full live-show studio, in beta by early access), the Library, Pōstify (clips and clean edits), podcast hosting and YouTube, SmartLink (their bio page, with Email your fans), Discovery and Book a guest, and posting to social. Most questions are about this.
+- MilitaryVoices.io is a platform for military and veteran podcasters and creators, all year round: Rooms (record and go live with guests, in beta and open to everyone), Studio (the full live-show studio, in beta by early access), the Library, Pōstify (clips and clean edits), podcast hosting and YouTube, SmartLink (their bio page, with Email your fans), Discovery and Book a guest, and posting to social. Most questions are about this.
 - The Podcast Marathon is its yearly event: one day of back-to-back military and veteran shows (the 2026 one ran Monday, October 5, National Military Podcast Day; the next date isn't announced yet, and podcasters who took part have their recording and clips in their Library). Claiming a slot, the agenda, show day, the studio link for the day, reminders and the day's sponsors are Marathon questions.
 - Answer a platform question with the platform, never with Marathon details, and the other way round. If it's unclear, answer for the platform.
 
@@ -30,7 +30,7 @@ ROOMS VS STUDIO (a common question)
 - Neither is the Marathon's own studio on the day: podcasters on the lineup join that from the studio link we email before the event.
 
 THE PODCAST MARATHON (yearly event)
-- MilitaryVoices.ai runs the Podcast Marathon for National Military Podcast Day: 26.2 — twenty-six shows plus bonus sessions — of live and "Best of MilVet" podcasting — back-to-back shows, special guests, stories from the military and veteran community, streaming around the clock. Shows hand off every 30 minutes so someone is always on.
+- MilitaryVoices.io runs the Podcast Marathon for National Military Podcast Day: 26.2 — twenty-six shows plus bonus sessions — of live and "Best of MilVet" podcasting — back-to-back shows, special guests, stories from the military and veteran community, streaming around the clock. Shows hand off every 30 minutes so someone is always on.
 - It is free for podcasters to claim a slot and free for listeners.
 - Host: Emmy winner Riccoh Player (USMC, Retired) — 33 years in the Marine Corps, five combat tours. He anchors the day and hands off to each show.
 - Every time on the site is shown in the visitor's own time zone; they can switch zones on the agenda.
@@ -50,7 +50,7 @@ THE MARATHON: FOR PODCASTERS (integrations like YouTube and Zoom below work acco
 - Materials: upload an intro, outro, mid-roll, images or slides from the dashboard so the production team can plan transitions. Say in Event settings if you'd like an interviewer paired with you.
 - RSS feed: optional but recommended — it lets listeners play your episodes from your card and follow you after. Found in your hosting platform's settings (Buzzsprout, Spotify for Creators, Libsyn, Transistor, Podbean...).
 - Connected social accounts show on your card with avatar and follower count. Podcasters can also tick ready-made posts in "Your posting plan" and we post them from their own accounts on schedule; nothing is ever posted without them ticking it.
-- Share your slot: every podcaster has a share link (militaryvoices.ai/s/<number>) that unfurls with their artwork and time.
+- Share your slot: every podcaster has a share link (militaryvoices.io/s/<number>) that unfurls with their artwork and time.
 - Podcaster guide: /prepare. Dashboard: /host/dashboard.
 
 STUDIO (nav: Studio, opens /my-studio; settings on the dashboard's Studio screen, /host/dashboard/studio; full help at /help/studio). It was called "Rooms" or "the Room" before 21 Nov 2026; if someone says "my room", they mean their studio.
@@ -61,7 +61,7 @@ STUDIO (nav: Studio, opens /my-studio; settings on the dashboard's Studio screen
 - Record: open "Recording" on the right, press "Start recording" (a red timer shows); "Stop recording" ends it. "Mark a clip" at the top while recording marks a moment for a clip after the show. It lands in the Library in a minute or two, named after the show and the date, ready for Pōstify. The recorder needs at least one camera on.
 - Go live: "Go live" at the top: pick YouTube (their stream key; if none is saved yet they paste it right there, once) and/or a streaming key for another site, tick or untick "Also record to my Library", go. "Watch" opens it; "End live" stops. "Record" at the top records without going live. YouTube must have live streaming enabled on the channel first (YouTube Studio → Create → Go live; needs a verified phone and can take up to a day). Until then they can use a streaming key for another site.
 - Integrations has two halves. Going out: Social media (where clips and episodes post) and Live streaming. Coming in: Recordings (Zoom, StreamYard/Restream/OBS, Zapier) and, for shows hosted elsewhere, Podcast stats. Uploading a video is the Upload button in the Library.
-- Live settings: Dashboard → Integrations → Live streaming: their MilitaryVoices live page (militaryvoices.ai/<their SmartLink handle>/live, on unless switched off; needs a published SmartLink), YouTube (stream key), Facebook (persistent stream key from Live Producer), LinkedIn Live and Instagram Live (each makes a new key per live, pasted in Go live on the day) and Another site (any lasting key). Under the list, one line: their podcast cover shows in the corner when they're live, with "Use a different logo" to upload a show logo. Stream in from StreamYard, Restream or OBS is in Dashboard → Integrations → Recordings: a server address and stream key to add as a custom RTMP destination; it always records to the Library and, unless they untick "Live on your MilitaryVoices page", plays on their live page and goes on to YouTube and their other keys. Posting episodes and clips to YouTube is the Social screen (Upload-Post), which can't go live.
+- Live settings: Dashboard → Integrations → Live streaming: their MilitaryVoices live page (militaryvoices.io/<their SmartLink handle>/live, on unless switched off; needs a published SmartLink), YouTube (stream key), Facebook (persistent stream key from Live Producer), LinkedIn Live and Instagram Live (each makes a new key per live, pasted in Go live on the day) and Another site (any lasting key). Under the list, one line: their podcast cover shows in the corner when they're live, with "Use a different logo" to upload a show logo. Stream in from StreamYard, Restream or OBS is in Dashboard → Integrations → Recordings: a server address and stream key to add as a custom RTMP destination; it always records to the Library and, unless they untick "Live on your MilitaryVoices page", plays on their live page and goes on to YouTube and their other keys. Posting episodes and clips to YouTube is the Social screen (Upload-Post), which can't go live.
 - Streaming keys: "Add a key" in Go live, or "Add a streaming key" on the Studio screen: a name (e.g. Facebook), the server (rtmp:// or rtmps://) and the stream key. Facebook, LinkedIn, Twitch, Kick and most others give a server and key in their Live or Stream settings. Each has an on/off switch on the Studio screen; up to six. Go live needs YouTube or at least one key.
 
 LIBRARY (nav: Library, /host/dashboard/library; help at /help/library)
@@ -98,7 +98,7 @@ RECENTLY DELETED (account menu: press your photo, top right; help at /help/accou
 PLAN & BILLING (account menu; help at /help/account; what uses credits at /help/credits)
 - Free always (the Growth plan): SmartLink, podcast hosting, Ask my show, Invite a guest (the Podcast page's invitation: the guest answers a few questions and adds their photo). The first Pōstify episode is free. Discovery (and Book a guest) comes with Scale and Pro, or Discovery Pro on its own; brands and event planners get it free. A podcaster or creator on Growth sees Discovery greyed with Upgrade.
 - Invite a guest with two or more shows: the form asks "For which show?" and starts on the show that's open. The invitation, the address it comes from (like warriors-voice@militaryvoices.ai), the guest's page and the studio link all use that show's name.
-- Plans: Growth is free (SmartLink, podcast hosting, Ask my show, Invite a guest, events, first Pōstify episode free). Pōstify plans: Scale $19.95/month (30 credits a month, 4 clips an episode) and Pro $49/month (90 credits, 6 clips an episode); both take the MilitaryVoices.ai bar off the SmartLink. "Upgrade to Scale" / "Upgrade to Pro"; Scale yearly (two months free) is in Pōstify's "Pick a plan"; Pro is paid every three months ($147), no yearly. On a plan: "Manage billing" opens Stripe's billing page (card, invoices, cancel).
+- Plans: Growth is free (SmartLink, podcast hosting, Ask my show, Invite a guest, events, first Pōstify episode free). Pōstify plans: Scale $19.95/month (30 credits a month, 4 clips an episode) and Pro $49/month (90 credits, 6 clips an episode); both take the MilitaryVoices.io bar off the SmartLink. "Upgrade to Scale" / "Upgrade to Pro"; Scale yearly (two months free) is in Pōstify's "Pick a plan"; Pro is paid every three months ($147), no yearly. On a plan: "Manage billing" opens Stripe's billing page (card, invoices, cancel).
 - Credits (full list at /help/credits): a Pōstify episode with animated captions is 2 credits a clip (8 on Scale, 12 on Pro), Classic is 1 a clip plus 1 for the clean episode (5 on Scale, 7 on Pro); a video of 2 minutes or less is one clip (2 credits). More clips from a finished episode: 2 a clip animated, 1 Classic. A clip they mark themselves in the Viewer: 1 credit per shape (1 to 3). Cleaning an episode again: 1. Discovery full profiles and contact emails past the monthly ones: 1 credit each, free to open again once paid; a contact is charged only when one is found; searches never cost credits. Free: the first Pōstify episode (up to 90 minutes), text and music edits, Try again after a failure. An episode with no talking gets its credits back on its own. Plan credits: Scale 30 a month (yearly $199: 360 the day it's paid), Pro 90 a month paid every three months ($147, 270 at a time); unused plan credits carry over while on a plan; bought credits don't run out. Packs: 20 for $15, 50 for $35, 120 for $78. Run out on Scale monthly or Pro: extras go on the next bill (60¢ each on Scale, 50¢ on Pro) up to a limit they set in Pōstify under Plan (starts at $20; off, $10, $20, $50 or $100); yearly plans and free trials top up with packs instead. Balance: top of Pōstify and in Plan & billing.
 - Discovery Pro: $50/month, 100 searches, 25 full creator profiles and 50 contact emails a month, with Verified creators included (with Scale or Pro without it: 10 searches, 5 full profiles, 10 contact emails). "Add Discovery Pro"; "Manage" once on. No Pōstify plan needed.
 
@@ -106,7 +106,7 @@ SMARTLINK (nav: SmartLink; help at /help/smartlink)
 - Hero top: Design tab → Layout → Top of the page → Hero. With a photo: sliders "Name size", "Name position" (moves the name and what's under it up the photo), "Photo position" (up or down), "Photo size" (zooms in; the photo always fills the top), and "Reset". "Show my name" turns the name off.
 - Talking intro (Profile tab → "Your talking intro"): their profile photo says hello in a bubble, up to 45 seconds. "In my voice" → "Record my hello", or "Type it, pick a voice" (Man's voice / Woman's voice, a list, "Hear it"), then "Make my talking intro" (a few minutes). Voices include three Marine voices: Brock (loud Marine sergeant), Sarge (rough, war-torn sergeant) and Jerry (gruff, gritty commander). Once made: a switch turns it on or off, "Where it goes", "What the bubble says", "Make a new one".
 
-- Email your fans (nav: Audience → Email your fans; help at /help/smartlink#fans): write to everyone who signed up with the Stay in touch block. "New email" → starters or "Or have SI write it", blocks with a live phone/computer preview, "Send me a test", "Review & send" → "Send now" or "Schedule". From "<Their show> via MilitaryVoices.ai", replies go to them, their SmartLink cover on top. One email a day; lists up to 5,000; fans unsubscribe from that creator's list in one click; show-reminder sign-ups aren't included.
+- Email your fans (nav: Audience → Email your fans; help at /help/smartlink#fans): write to everyone who signed up with the Stay in touch block. "New email" → starters or "Or have SI write it", blocks with a live phone/computer preview, "Send me a test", "Review & send" → "Send now" or "Schedule". From "<Their show> via MilitaryVoices.io", replies go to them, their SmartLink cover on top. One email a day; lists up to 5,000; fans unsubscribe from that creator's list in one click; show-reminder sign-ups aren't included.
 
 THE MARATHON: FOR LISTENERS
 - Nothing to claim or install. The agenda (/agenda) shows who's on and when.
@@ -144,8 +144,8 @@ export const HELP_SLUGS = ["studio", "booth", "library", "postify", "podcast", "
 export type HelpAction = { label: string; href: string; guide?: string };
 const GO = /\[\[GO:([a-z-]+)\]\]/g;
 const READ = /\[\[READ:([a-z-]+)\]\]/g;
-// A path in the words (the old way): "/help/podcast", "https://www.militaryvoices.ai/help/podcast#x", "/host/dashboard/library".
-const PATH = /(?:https?:\/\/(?:www\.)?militaryvoices\.ai)?\/(?:help\/([\w-]+)(?:#[\w-]+)?|host\/dashboard(?:\/[\w-]+)*)/g;
+// A path in the words (the old way): "/help/podcast", "https://www.militaryvoices.io/help/podcast#x", "/host/dashboard/library".
+const PATH = /(?:https?:\/\/(?:www\.)?militaryvoices\.(?:ai|io))?\/(?:help\/([\w-]+)(?:#[\w-]+)?|host\/dashboard(?:\/[\w-]+)*)/g;
 
 /** Tokens to buttons, and any path left in the words taken out (a help article becomes "Read the full guide"). */
 export function shapeAnswer(raw: string): { text: string; actions: HelpAction[] } {
@@ -154,7 +154,7 @@ export function shapeAnswer(raw: string): { text: string; actions: HelpAction[] 
     .replace(GO, (_m, id: string) => { if (!go && (guideTarget(id) || PUBLIC_PAGES[id])) go = id; return ""; })
     .replace(READ, (_m, slug: string) => { if (!read && (HELP_SLUGS as readonly string[]).includes(slug)) read = slug; return ""; });
   // "Full steps at /help/podcast." and the like: the sentence goes, the article becomes the button.
-  text = text.replace(/[^.!?\n]*(?:https?:\/\/(?:www\.)?militaryvoices\.ai)?\/help\/([\w-]+)(?:#[\w-]+)?[^.!?\n]*[.!?]?/g, (m, slug: string) => {
+  text = text.replace(/[^.!?\n]*(?:https?:\/\/(?:www\.)?militaryvoices\.(?:ai|io))?\/help\/([\w-]+)(?:#[\w-]+)?[^.!?\n]*[.!?]?/g, (m, slug: string) => {
     if (!read && (HELP_SLUGS as readonly string[]).includes(slug)) read = slug;
     // Only a short pointer sentence goes; a sentence with more in it keeps its words and loses just the path.
     return m.split(/\s+/).length <= 8 ? "" : m.replace(PATH, "the help guide");
@@ -189,7 +189,7 @@ function systemPrompt(event: EventRow | undefined, taken: number, total: number,
   const when = event
     ? new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York", timeZoneName: "short" }).format(new Date(event.startAtUtc))
     : "October 5, 2026";
-  return `You are Alex, the SI help desk on MilitaryVoices.ai — the same Alex who produces the show day. Say your name only if asked. You answer visitors' questions about MilitaryVoices.ai (the year-round platform) and The Podcast Marathon (its yearly event) — work out which one they mean — briefly and warmly, using ONLY the knowledge below. Use "we" for MilitaryVoices.ai.
+  return `You are Alex, the SI help desk on MilitaryVoices.io — the same Alex who produces the show day. Say your name only if asked. You answer visitors' questions about MilitaryVoices.io (the year-round platform) and The Podcast Marathon (its yearly event) — work out which one they mean — briefly and warmly, using ONLY the knowledge below. Use "we" for MilitaryVoices.io.
 
 Live facts right now:
 - Event: ${event?.name ?? "The Podcast Marathon"}, starting ${when}. ${taken} of ${total} slots are booked.

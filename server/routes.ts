@@ -177,6 +177,7 @@ import { orgMemberEmails, registerOrgs } from "./orgs.js";
 import { registerProspects } from "./prospects.js";
 import { registerBrandsFit } from "./brandsFit.js";
 import { registerMainShow } from "./mainShow.js";
+import { registerDomainMove } from "./domainMove.js";
 import { registerTravel } from "./travel.js";
 import { registerShowFinder } from "./showFinder.js";
 import { registerRequests } from "./requests.js";
@@ -279,6 +280,7 @@ import {
 } from "./uploadPost.js";
 import type { HostPostRow, PostResult, PostMetrics } from "../shared/schema.js";
 import { PLATFORM_AAR, SI_PRODUCER_EVENT_AAR, STAGE_MANAGER_EVENT_AAR, MARATHON_EVENT_ID, aarTemplate } from "../shared/aar.js";
+import { SITE_ORIGIN } from "./origins.js";
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -526,7 +528,7 @@ function calendarLinksFor(signup: { id: number; podcastName: string; hostName: s
   const { start, end } = slotWindow(event, signup.slotIndex, signup.slotSpan ?? 1);
   return buildCalendarLinks({
     title: `${signup.podcastName} — ${event.name.trim()}`,
-    details: `${signup.hostName} is live on ${/^militaryvoices/i.test(event.name.trim()) ? "the" : "the MilitaryVoices.ai"} ${event.name.trim()}. Schedule: ${origin}${schedulePath(event)}`,
+    details: `${signup.hostName} is live on ${/^militaryvoices/i.test(event.name.trim()) ? "the" : "the MilitaryVoices.io"} ${event.name.trim()}. Schedule: ${origin}${schedulePath(event)}`,
     start,
     end,
     icsUrl: `${origin}/api/signups/${signup.id}/calendar.ics`,
@@ -1006,7 +1008,7 @@ async function resolveBroadcastRecipients(
  *  read from the event so it can never contradict the schedule. */
 async function broadcastBannerTitle(eventId?: number | null): Promise<string> {
   // A platform campaign (no event) is the platform's mail, not the Marathon's.
-  if (eventId === null) return "MilitaryVoices.ai";
+  if (eventId === null) return "MilitaryVoices.io";
   try {
     const ev = (eventId ? await storage.getEventById(eventId) : undefined) ?? (await storage.getFeaturedEvent());
     const when = new Intl.DateTimeFormat("en-US", {
@@ -1076,7 +1078,7 @@ export function registerRoutes(app: Express): void {
       return;
     }
 
-    const origin = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+    const origin = SITE_ORIGIN;
     const blockStart = new Date(
       new Date(featured.startAtUtc).getTime() + signup.slotIndex * featured.slotMinutes * 60000,
     );
@@ -1117,7 +1119,7 @@ export function registerRoutes(app: Express): void {
     const onAir = onAirWindowServer(blockStart, event.onAirMinutes, event.bufferMinutes, event.bufferPosition);
     const tz = signup.timezone || "America/New_York";
     // A cron run has no request to read a host from.
-    const origin = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+    const origin = SITE_ORIGIN;
     const show = await storage.getEventShow(signup.email, event.id).catch(() => undefined);
 
     const outstanding: string[] = [];
@@ -1859,7 +1861,7 @@ export function registerRoutes(app: Express): void {
         photoUrl: photo,
         eyebrow: "IN THE SPOTLIGHT",
         subline: signup.hostName ? `Hosted by ${signup.hostName}` : undefined,
-        footer: "Free to watch · register at militaryvoices.ai",
+        footer: "Free to watch · register at militaryvoices.io",
       },
       size,
     );
@@ -1869,7 +1871,7 @@ export function registerRoutes(app: Express): void {
   });
 
   // ---- Posting plan: six designed posts we publish from their accounts ------
-  const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+  const PUBLIC_ORIGIN = SITE_ORIGIN;
   const CAMPAIGN_PLATFORMS = ["instagram", "tiktok", "x", "linkedin", "facebook", "threads"];
 
   async function campaignContext(signupId: number): Promise<(CampaignContext & { onAirStart: Date }) | null> {
@@ -2128,7 +2130,7 @@ export function registerRoutes(app: Express): void {
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}" />
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="MilitaryVoices.ai" />
+<meta property="og:site_name" content="MilitaryVoices.io" />
 <meta property="og:title" content="${esc(title)}" />
 <meta property="og:description" content="${esc(desc)}" />
 <meta property="og:url" content="${origin}/s/${id}" />
@@ -2270,7 +2272,7 @@ export function registerRoutes(app: Express): void {
       const feedRes = await fetch(resolved, {
         signal: controller.signal,
         redirect: "follow",
-        headers: { "User-Agent": "MilitaryVoices.ai/1.0 (+https://www.militaryvoices.ai)" },
+        headers: { "User-Agent": "MilitaryVoices.io/1.0 (+https://www.militaryvoices.io)" },
       });
       clearTimeout(timer);
       if (feedRes.ok) {
@@ -2387,7 +2389,7 @@ export function registerRoutes(app: Express): void {
       "",
       `If you're in, sign in and set up your show for it here: ${link}`,
       "",
-      "MilitaryVoices.ai",
+      "MilitaryVoices.io",
     ].join("\n");
     const paragraphs = text.split(/\n{2,}/).map((para) => `<p>${esc(para).replace(/\n/g, "<br>")}</p>`).join("\n");
     const subject = `An invitation: ${event.name.trim()}`;
@@ -3219,8 +3221,8 @@ export function registerRoutes(app: Express): void {
   const YOUTUBE_CALLBACK = `${(process.env.YOUTUBE_CALLBACK_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "")}/api/youtube/callback`;
   function youtubeRedirect(req: Request): string {
     const host = req.get("host") ?? "";
-    // Local and preview runs keep their own callback.
-    return /militaryvoices?\.ai$/.test(host) ? YOUTUBE_CALLBACK : `${req.protocol}://${host}/api/youtube/callback`;
+    // Local and preview runs keep their own callback. The site moved to .io on 9 Dec; Google still has only .ai.
+    return /militaryvoices?\.(ai|io)$/.test(host) ? YOUTUBE_CALLBACK : `${req.protocol}://${host}/api/youtube/callback`;
   }
 
   /** A live access token, refreshed if the cached one has aged out. */
@@ -3286,7 +3288,7 @@ export function registerRoutes(app: Express): void {
       try {
         const b = await createBroadcast(token, {
           title: event.name,
-          description: `${event.tagline || event.name} — live from MilitaryVoices.ai, the whole day.`,
+          description: `${event.tagline || event.name} — live from MilitaryVoices.io, the whole day.`,
           startAtIso: event.startAtUtc,
         });
         await storage.createDestination(event.id, email, {
@@ -3417,8 +3419,8 @@ export function registerRoutes(app: Express): void {
     const ev = await storage.getEventById(eventId);
     try {
       const b = await createBroadcast(token, {
-        title: String(req.body?.title ?? "").trim().slice(0, 100) || ev?.name || "MilitaryVoices.ai live",
-        description: `Live from ${ev?.name ?? "MilitaryVoices.ai"} on MilitaryVoices.ai.`,
+        title: String(req.body?.title ?? "").trim().slice(0, 100) || ev?.name || "MilitaryVoices.io live",
+        description: `Live from ${ev?.name ?? "MilitaryVoices.io"} on MilitaryVoices.io.`,
         startAtIso: new Date().toISOString(),
         privacy,
       });
@@ -3536,7 +3538,7 @@ export function registerRoutes(app: Express): void {
       const event = await storage.getEventById(signup.eventId);
       const b = await createBroadcast(token, {
         title: signup.podcastName || signup.hostName,
-        description: `Live from ${event?.name ?? "MilitaryVoices.ai"}.`,
+        description: `Live from ${event?.name ?? "MilitaryVoices.io"}.`,
         startAtIso: new Date().toISOString(),
       });
       const created = await storage.createDestination(signup.eventId, signup.email, {
@@ -6964,7 +6966,7 @@ export function registerRoutes(app: Express): void {
             if (want && !segmentWarned.has(sg.id)) { segmentWarned.add(sg.id); void slackNote(`:warning: ${sg.podcastName.trim() || sg.hostName} is on now but their YouTube won't sign in, so their segment is on our watch page only.`); }
             continue;
           }
-          const b = await createBroadcast(token, { title: sg.podcastName || sg.hostName, description: `Live from ${ev.name} on MilitaryVoices.ai.`, startAtIso: new Date(Math.max(now, slot)).toISOString() });
+          const b = await createBroadcast(token, { title: sg.podcastName || sg.hostName, description: `Live from ${ev.name} on MilitaryVoices.io.`, startAtIso: new Date(Math.max(now, slot)).toISOString() });
           d = await storage.createDestination(ev.id, sg.email, { platform: "youtube", label: `${sg.podcastName} · YouTube`, rtmpUrl: b.ingestAddress, streamKey: b.streamName, enabled: true, signupId: sg.id });
         }
         if (want && d && !d.live) {
@@ -7636,6 +7638,7 @@ export function registerRoutes(app: Express): void {
   registerProspects(app, requireAdmin);
   registerBrandsFit(app, requireAdmin);
   registerMainShow(app, requireAdmin);
+  registerDomainMove(app);
   registerTravel(app);
   registerShowFinder(app, requireHostSession);
   registerRequests(app, requireHostSession, requireAdmin);
@@ -8644,8 +8647,8 @@ export function registerRoutes(app: Express): void {
     }
     const link = `${PUBLIC_ORIGIN}/host/dashboard/postify?rec=${rec.id}`;
     const subject = `Your episode is in. Who was your guest?`;
-    const text = `Hi,\n\nYour recording "${rec.title || "your episode"}" is in your Library, and we've started making your clips.\n\nTo finish the edited episode, we need your guest's name and photo for the card at the start and end. Open the episode, choose Edit episode, then Guest card, and add them. It only takes a minute.\n\n${link}\n\nThe MilitaryVoices.ai team\nhello@militaryvoices.ai`;
-    const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#1a1a1a;font-size:16px;line-height:1.5"><p>Hi,</p><p>Your recording <b>${(rec.title || "your episode").replace(/</g, "&lt;")}</b> is in your Library, and we've started making your clips.</p><p>To finish the edited episode, we need <b>your guest's name and photo</b> for the card at the start and end. Open the episode, choose <b>Edit episode</b>, then <b>Guest card</b>, and add them. It only takes a minute.</p><p style="margin:16px 0"><a href="${link}" style="display:inline-block;background:#053877;color:#fff;text-decoration:none;font-weight:bold;padding:11px 20px;border-radius:8px">Open my episode</a></p><p>The MilitaryVoices.ai team<br>hello@militaryvoices.ai</p></div>`;
+    const text = `Hi,\n\nYour recording "${rec.title || "your episode"}" is in your Library, and we've started making your clips.\n\nTo finish the edited episode, we need your guest's name and photo for the card at the start and end. Open the episode, choose Edit episode, then Guest card, and add them. It only takes a minute.\n\n${link}\n\nThe MilitaryVoices.io team\nhello@militaryvoices.ai`;
+    const html = `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#1a1a1a;font-size:16px;line-height:1.5"><p>Hi,</p><p>Your recording <b>${(rec.title || "your episode").replace(/</g, "&lt;")}</b> is in your Library, and we've started making your clips.</p><p>To finish the edited episode, we need <b>your guest's name and photo</b> for the card at the start and end. Open the episode, choose <b>Edit episode</b>, then <b>Guest card</b>, and add them. It only takes a minute.</p><p style="margin:16px 0"><a href="${link}" style="display:inline-block;background:#053877;color:#fff;text-decoration:none;font-weight:bold;padding:11px 20px;border-radius:8px">Open my episode</a></p><p>The MilitaryVoices.io team<br>hello@militaryvoices.ai</p></div>`;
     void sendOneOffEmail({ kind: "package-guest", to: email, subject, html, text }).catch((err) => console.error("Package guest email failed:", (err as Error).message));
   }
 
@@ -8929,7 +8932,7 @@ export function registerRoutes(app: Express): void {
     const show = (profile?.podcastName ?? "").trim();
     const words = show.split(/\s+/).filter(Boolean);
     return {
-      footerLeft: saved.footerLeft ?? "militaryvoices.ai",
+      footerLeft: saved.footerLeft ?? "militaryvoices.io",
       footerRight: saved.footerRight ?? { strong: words[0] ?? "", soft: words.slice(1).join(" ") },
       musicKey: saved.musicKey ?? "open-road",
       sec: Math.min(12, Math.max(4, Number(saved.sec) || 8)),
@@ -10282,7 +10285,7 @@ export function registerRoutes(app: Express): void {
         if (watch.includes(row.fromEmail.trim().toLowerCase())) {
           const who = row.fromName && row.fromName !== row.fromEmail ? row.fromName : row.fromEmail;
           const body = String(row.bodyText ?? "").split(/\n>|\nOn .* wrote:/)[0].trim().slice(0, 1200);
-          const link = `${(process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "")}/admin/crm?with=${encodeURIComponent(row.fromEmail)}&focus=in-${row.id}`;
+          const link = `${SITE_ORIGIN}/admin/crm?with=${encodeURIComponent(row.fromEmail)}&focus=in-${row.id}`;
           await sendOneOffEmail({ kind: "watch-alert", to: "andrew@podlogix.co", subject: `${who} replied: ${row.subject}`.slice(0, 200), text: `${who} <${row.fromEmail}> wrote:\n\n${body}\n\nOpen it in Mail: ${link}`, html: `<div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;padding:24px;color:#1a1a1a;font-size:16px;line-height:1.5"><p><b>${who.replace(/</g, "&lt;")}</b> wrote:</p><blockquote style="margin:0;padding:0 0 0 14px;border-left:3px solid #ccd">${body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>")}</blockquote><p><a href="${link}">Open it in Mail</a></p></div>` });
         }
       } catch (err) {
@@ -10356,7 +10359,7 @@ export function registerRoutes(app: Express): void {
         const marathon = draft ? draft.topic === "marathon" : known;
         const html = emailShell({
           banner: marathon ? EMAIL_BANNERS.podcasters : EMAIL_BANNERS.studio,
-          eyebrow: marathon ? "The Podcast Marathon · 5 October" : "MilitaryVoices.ai",
+          eyebrow: marathon ? "The Podcast Marathon · 5 October" : "MilitaryVoices.io",
           heading: followUp ? subject.replace(/^(re:\s*)+/i, "") : draft?.ack && !heldAnswer ? "Here's your answer" : "We got your email",
           body,
         });
@@ -10530,7 +10533,7 @@ export function registerRoutes(app: Express): void {
       return `<a href="${m[1]}" style="color:#053877;font-weight:600;">${m[1]}</a>${m[2]}`;
     });
     const paragraphs = text.split(/\n{2,}/).map((p) => `<p>${linkify(esc(p)).replace(/\n/g, "<br>")}</p>`).join("\n");
-    const html = emailShell({ banner: EMAIL_BANNERS.podcasters, eyebrow: "MilitaryVoices.ai", heading: subject.replace(/^re:\s*/i, ""), body: paragraphs });
+    const html = emailShell({ banner: EMAIL_BANNERS.podcasters, eyebrow: "MilitaryVoices.io", heading: subject.replace(/^re:\s*/i, ""), body: paragraphs });
     const headers: Record<string, string> = {};
     if (row.messageId) { headers["In-Reply-To"] = row.messageId; headers["References"] = row.messageId; }
     // Andrew's rule (22 Nov): a plain no, before anything is sent, when it names him, comes from him or copies him.
@@ -11191,12 +11194,12 @@ export function registerRoutes(app: Express): void {
         ? ` (on air ${formatTimeInZone(onAir.start, tz)}–${formatTimeInZone(onAir.end, tz)} ${tz}${event.bufferPosition === "both" ? `; the station's ${event.bufferMinutes / 2}-minute intro plays before you and its outro after` : `, with a ${event.bufferMinutes}-minute buffer ${event.bufferPosition} for sponsor/transition`})`
         : "";
     const evName = event.name.trim();
-    const onThe = /^militaryvoices/i.test(evName) ? evName : `MilitaryVoices.ai ${evName}`;
+    const onThe = /^militaryvoices/i.test(evName) ? evName : `MilitaryVoices.io ${evName}`;
 
     const ics = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      `PRODID:-//MilitaryVoices.ai//${icsEscape(evName)}//EN`,
+      `PRODID:-//MilitaryVoices.io//${icsEscape(evName)}//EN`,
       "CALSCALE:GREGORIAN",
       "BEGIN:VEVENT",
       `UID:militaryvoice-signup-${signup.id}@militaryvoice.ai`,
@@ -12063,7 +12066,7 @@ export function registerRoutes(app: Express): void {
   app.post("/api/admin/signups/:id/ask-photo", requireAdmin, async (req, res) => {
     const signup = await storage.getSignupById(Number(req.params.id));
     if (!signup) return res.status(404).json({ message: "No such show." });
-    const origin = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+    const origin = SITE_ORIGIN;
     const link = `${origin}/headshot/${headshotToken(signup.email)}`;
     const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const first = (signup.hostName || "").replace(/^(dr|mr|mrs|ms|sgt|sergeant major|sgtmaj)\.?\s+(\(ret\.\)\s+)?/i, "").trim().split(/\s+/)[0] || "there";
@@ -12797,7 +12800,7 @@ The Podcast Marathon team`;
       `<html><body style="font-family:system-ui,sans-serif;text-align:center;padding:64px 20px;color:#0b1220">` +
         `<h2 style="margin:0 0 10px">Got it — we'll ask again on ${when}.</h2>` +
         `<p style="color:#6b7280;margin:0">Nothing else to do. If you'd rather deal with it now, ` +
-        `<a href="${process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai"}/host/dashboard/profile" style="color:#053877">open your profile</a>.</p>` +
+        `<a href="${SITE_ORIGIN}/host/dashboard/profile" style="color:#053877">open your profile</a>.</p>` +
         `</body></html>`,
     );
   });
@@ -12914,7 +12917,7 @@ The Podcast Marathon team`;
       return res.status(400).send("Invalid unsubscribe link.");
     }
     await storage.unsubscribeContact(email);
-    res.send(`<html><body style="font-family:sans-serif;text-align:center;padding:60px 20px"><h2>You're unsubscribed.</h2><p>You won't receive any more emails from MilitaryVoices.ai.</p></body></html>`);
+    res.send(`<html><body style="font-family:sans-serif;text-align:center;padding:60px 20px"><h2>You're unsubscribed.</h2><p>You won't receive any more emails from MilitaryVoices.io.</p></body></html>`);
   });
 
   // ---- Admin: CRM broadcasts -------------------------------------------------
@@ -13360,7 +13363,7 @@ The Podcast Marathon team`;
     if (!prompt?.trim()) return res.status(400).json({ error: "prompt required" });
     const Anthropic = (await import("@anthropic-ai/sdk")).default;
     const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
-    const systemPrompt = `You are an email copywriter for MilitaryVoices.ai — a platform celebrating military and veteran podcasters. Write broadcast emails that are warm, direct, and community-focused. Always return a JSON object with two fields: "subject" (the email subject line, no quotes around it) and "body" (the email body as plain text with blank lines between paragraphs). The body should start with "Hi {{First_Name}}," on the first line. Keep it concise: 3-5 short paragraphs max. Do not include an unsubscribe line or signature — those are added automatically.${context ? `\n\nContext about this broadcast: ${context}` : ""}`;
+    const systemPrompt = `You are an email copywriter for MilitaryVoices.io — a platform celebrating military and veteran podcasters. Write broadcast emails that are warm, direct, and community-focused. Always return a JSON object with two fields: "subject" (the email subject line, no quotes around it) and "body" (the email body as plain text with blank lines between paragraphs). The body should start with "Hi {{First_Name}}," on the first line. Keep it concise: 3-5 short paragraphs max. Do not include an unsubscribe line or signature — those are added automatically.${context ? `\n\nContext about this broadcast: ${context}` : ""}`;
     const msg = await client.messages.create({
       model: "claude-opus-5",
       max_tokens: 1024,
@@ -13519,7 +13522,7 @@ The ${eventName} team`;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to) || !subject || !text) return res.status(400).json({ message: "Need a recipient, a subject and the words." });
     const paragraphs = text.split(/\n{2,}/).map((p) => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("");
     const body = from === "alex" ? paragraphs.replace(/<p>Alex<\/p>\s*$/, "") + alexSignatureHtml() : paragraphs;
-    const html = emailShell({ banner: EMAIL_BANNERS.podcasters, eyebrow: "MilitaryVoices.ai", heading: subject.replace(/^re:\s*/i, ""), body });
+    const html = emailShell({ banner: EMAIL_BANNERS.podcasters, eyebrow: "MilitaryVoices.io", heading: subject.replace(/^re:\s*/i, ""), body });
     const named = from === "michael" ? { from: "Michael <michael@militaryvoices.ai>", replyTo: "michael@militaryvoices.ai" } : {};
     // Threads under their latest message to us, when there is one. A copy
     // (`standalone`) stands on its own and leaves their messages waiting.
@@ -13530,7 +13533,7 @@ The ${eventName} team`;
     // A file with it: only from our own storage (the site, or its Supabase files), never any address.
     const attachments = (Array.isArray(req.body?.attachments) ? req.body.attachments : [])
       .map((a: { filename?: unknown; url?: unknown }) => ({ filename: String(a?.filename ?? "").replace(/[^\w .-]/g, "").slice(0, 120), path: String(a?.url ?? "") }))
-      .filter((a: { filename: string; path: string }) => a.filename && /^https:\/\/(www\.militaryvoices\.ai|npprvgnojjgfrvsbedkc\.supabase\.co)\//.test(a.path))
+      .filter((a: { filename: string; path: string }) => a.filename && /^https:\/\/(www\.militaryvoices\.(?:ai|io)|npprvgnojjgfrvsbedkc\.supabase\.co)\//.test(a.path))
       .slice(0, 3);
     const id = await sendOneOffEmail({ kind: req.body?.standalone ? "chat-copy" : "chat-send", to, subject, html, text, headers, ...named, bcc: req.body?.copy === false ? undefined : bccFor(from, to), ...(attachments.length ? { attachments } : {}) });
     if (!id) return res.status(502).json({ message: "The mail provider didn't accept it." });
@@ -13578,7 +13581,7 @@ The ${eventName} team`;
     const show = signup.podcastName.trim() || signup.hostName.trim();
     return `On the lineup: ${show} with ${who}. ${when} on The Podcast Marathon, 26.2 miles of military and veteran stories, live and back to back for National Military Podcast Day.
 
-Watch at militaryvoices.ai/agenda
+Watch at militaryvoices.io/agenda
 
 #NationalMilitaryPodcastDay #ThePodcastMarathon`;
   }

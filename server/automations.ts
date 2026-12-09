@@ -15,7 +15,7 @@ import {
   type AutomationRow, type AutomationStepRow,
 } from "../shared/schema.js";
 
-const SITE = "https://www.militaryvoices.ai";
+const SITE = "https://www.militaryvoices.io";
 const HOUSE = new Set(["hello@militaryvoice.ai", "hello@militaryvoices.ai"]);
 const now = () => new Date().toISOString();
 const inHours = (h: number, from = Date.now()) => new Date(from + Math.max(0, h) * 3600_000).toISOString();
@@ -39,27 +39,27 @@ export const RECIPES: Record<string, { name: string; trigger: string; steps: Ste
     steps: [
       {
         delayHours: 0, banner: "welcome",
-        subject: "Welcome to MilitaryVoices.ai, {{First_Name}}",
+        subject: "Welcome to MilitaryVoices.io, {{First_Name}}",
         preheader: "Here's what you can do first, and it's all free",
-        bodyText: "Hi {{First_Name}},\n\nWelcome aboard. MilitaryVoices.ai is built for military and veteran creators, and everything below is free.\n\n- **Your SmartLink:** one link for your bio, with your podcast, videos and a way to collect emails\n- **Podcast hosting:** your show, your feed, every directory\n- **Discovery:** find guests to book, and shows to be a guest on\n\n[[Open my dashboard]](https://www.militaryvoices.ai/host/dashboard)\n\nReply to this email if you get stuck. A real person reads every one.",
+        bodyText: "Hi {{First_Name}},\n\nWelcome aboard. MilitaryVoices.io is built for military and veteran creators, and everything below is free.\n\n- **Your SmartLink:** one link for your bio, with your podcast, videos and a way to collect emails\n- **Podcast hosting:** your show, your feed, every directory\n- **Discovery:** find guests to book, and shows to be a guest on\n\n[[Open my dashboard]](https://www.militaryvoices.io/host/dashboard)\n\nReply to this email if you get stuck. A real person reads every one.",
       },
       {
         delayHours: 48, banner: "podcasters",
         subject: "Your SmartLink in five minutes",
         preheader: "One link for your bio that does the work for you",
-        bodyText: "Hi {{First_Name}},\n\nYour SmartLink is the one link to put in every bio. It shows your latest episode, your videos and your socials, and it collects emails from the people who want more.\n\n[[Make my SmartLink]](https://www.militaryvoices.ai/host/dashboard/page)\n\n> Tip: add a Stay in touch block. Every sign-up is someone you can reach without an algorithm in the way.",
+        bodyText: "Hi {{First_Name}},\n\nYour SmartLink is the one link to put in every bio. It shows your latest episode, your videos and your socials, and it collects emails from the people who want more.\n\n[[Make my SmartLink]](https://www.militaryvoices.io/host/dashboard/page)\n\n> Tip: add a Stay in touch block. Every sign-up is someone you can reach without an algorithm in the way.",
       },
       {
         delayHours: 72, banner: "mic",
         subject: "Host your podcast free, on every app",
         preheader: "Bring your show over in a few minutes, and nothing breaks",
-        bodyText: "Hi {{First_Name}},\n\nWe host podcasts for free: your feed, your episodes and your listing on Apple, Spotify and the rest.\n\nAlready hosted somewhere else? Paste your feed and we copy your episodes across. Your listeners won't notice a thing.\n\n[[Set up my podcast]](https://www.militaryvoices.ai/host/dashboard/podcast)",
+        bodyText: "Hi {{First_Name}},\n\nWe host podcasts for free: your feed, your episodes and your listing on Apple, Spotify and the rest.\n\nAlready hosted somewhere else? Paste your feed and we copy your episodes across. Your listeners won't notice a thing.\n\n[[Set up my podcast]](https://www.militaryvoices.io/host/dashboard/podcast)",
       },
       {
         delayHours: 96, banner: "board",
         subject: "One episode, a week of posts",
         preheader: "Pōstify cuts the clips and writes the captions for you",
-        bodyText: "Hi {{First_Name}},\n\nPōstify turns one episode into short clips with captions for YouTube, Instagram, TikTok and LinkedIn, and can post them for you.\n\nYour first episode is on us.\n\n[[Try Pōstify]](https://www.militaryvoices.ai/host/dashboard/postify)",
+        bodyText: "Hi {{First_Name}},\n\nPōstify turns one episode into short clips with captions for YouTube, Instagram, TikTok and LinkedIn, and can post them for you.\n\nYour first episode is on us.\n\n[[Try Pōstify]](https://www.militaryvoices.io/host/dashboard/postify)",
       },
     ],
   },
@@ -71,13 +71,13 @@ export const RECIPES: Record<string, { name: string; trigger: string; steps: Ste
         delayHours: 1, banner: "podcasters",
         subject: "Your SmartLink is live. Three places to put it",
         preheader: "Instagram, YouTube and your email signature",
-        bodyText: "Hi {{First_Name}},\n\nNice work, your SmartLink is up. It only works if people see it, so put it in these three places today:\n\n1. Your Instagram and TikTok bio\n2. The description of every YouTube video\n3. Your email signature\n\n[[Open my SmartLink]](https://www.militaryvoices.ai/host/dashboard/page)",
+        bodyText: "Hi {{First_Name}},\n\nNice work, your SmartLink is up. It only works if people see it, so put it in these three places today:\n\n1. Your Instagram and TikTok bio\n2. The description of every YouTube video\n3. Your email signature\n\n[[Open my SmartLink]](https://www.militaryvoices.io/host/dashboard/page)",
       },
       {
         delayHours: 72, banner: "conversation",
         subject: "Turn visitors into a list you own",
         preheader: "Add a Stay in touch block in one click",
-        bodyText: "Hi {{First_Name}},\n\nMost people who visit your SmartLink will never come back on their own. A Stay in touch block asks for their first name and email, so you can tell them when the next episode is out.\n\n[[Add Stay in touch]](https://www.militaryvoices.ai/host/dashboard/page)",
+        bodyText: "Hi {{First_Name}},\n\nMost people who visit your SmartLink will never come back on their own. A Stay in touch block asks for their first name and email, so you can tell them when the next episode is out.\n\n[[Add Stay in touch]](https://www.militaryvoices.io/host/dashboard/page)",
       },
     ],
   },
@@ -91,7 +91,7 @@ export const RECIPES: Record<string, { name: string; trigger: string; steps: Ste
         delayHours: 0, banner: "welcome",
         subject: "Two fields and you're in",
         preheader: "Your name, and what you're here for. Your photo can wait",
-        bodyText: "Hi there,\n\nYou started a free MilitaryVoices.ai account yesterday but didn't quite get in. It's two fields: your name, and what you're here for. Your photo can wait.\n\nOnce you're in, the free Growth plan gives you a SmartLink for your bio, podcast hosting on every app, and your first episode of Pōstify clips free.\n\n[[Finish setting up]](https://www.militaryvoices.ai/host/dashboard)\n\nIf something stopped you, reply and tell us. A real person reads every one.",
+        bodyText: "Hi there,\n\nYou started a free MilitaryVoices.io account yesterday but didn't quite get in. It's two fields: your name, and what you're here for. Your photo can wait.\n\nOnce you're in, the free Growth plan gives you a SmartLink for your bio, podcast hosting on every app, and your first episode of Pōstify clips free.\n\n[[Finish setting up]](https://www.militaryvoices.io/host/dashboard)\n\nIf something stopped you, reply and tell us. A real person reads every one.",
       },
     ],
   },
@@ -103,7 +103,7 @@ export const RECIPES: Record<string, { name: string; trigger: string; steps: Ste
         delayHours: 0, banner: "conversation",
         subject: "How to find your next guest",
         preheader: "Search by topic and see who's booked most",
-        bodyText: "Hi {{First_Name}},\n\nWelcome to Discovery. Two things most people do first:\n\n- **Book a guest:** search a topic and see who's been on the most shows\n- **Be a guest:** find shows that take guests, and have SI write your pitch\n\n[[Open Discovery]](https://www.militaryvoices.ai/host/dashboard/discovery)",
+        bodyText: "Hi {{First_Name}},\n\nWelcome to Discovery. Two things most people do first:\n\n- **Book a guest:** search a topic and see who's been on the most shows\n- **Be a guest:** find shows that take guests, and have SI write your pitch\n\n[[Open Discovery]](https://www.militaryvoices.io/host/dashboard/discovery)",
       },
     ],
   },

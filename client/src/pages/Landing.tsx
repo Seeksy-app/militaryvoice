@@ -814,7 +814,7 @@ export default function Landing({ slug }: Props) {
                     onAir={{ start: onAirStart, end: onAirEnd }}
                     zone={zone}
                     now={now}
-                    shareText={`I'm tuning in to ${signup.hostName} on ${signup.podcastName} — ${formatDateInZone(onAirStart, zone)}, ${formatTimeInZone(onAirStart, zone)}, during the MilitaryVoices.ai Podcast Marathon! ${typeof window !== "undefined" ? window.location.origin + agendaHref : ""}`}
+                    shareText={`I'm tuning in to ${signup.hostName} on ${signup.podcastName} — ${formatDateInZone(onAirStart, zone)}, ${formatTimeInZone(onAirStart, zone)}, during the MilitaryVoices.io Podcast Marathon! ${typeof window !== "undefined" ? window.location.origin + agendaHref : ""}`}
                     onSelect={(sg) => setSelectedPodcaster({ signup: sg, start: onAirStart, end: onAirEnd })}
                   />
                 </motion.div>
@@ -972,7 +972,7 @@ export default function Landing({ slug }: Props) {
         zone={zone}
         shareText={
           selectedPodcaster
-            ? `I'm tuning in to ${selectedPodcaster.signup.hostName} on ${selectedPodcaster.signup.podcastName} during the MilitaryVoices.ai Podcast Marathon! ${
+            ? `I'm tuning in to ${selectedPodcaster.signup.hostName} on ${selectedPodcaster.signup.podcastName} during the MilitaryVoices.io Podcast Marathon! ${
                 typeof window !== "undefined" ? window.location.href : ""
               }`
             : undefined

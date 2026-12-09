@@ -15,6 +15,7 @@ import { signedRecordingUrl } from "./recordingStorage.js";
 import { publicHttpsAddress } from "./publicUrl.js";
 import { mediaChecks, type MediaCheckRow } from "../shared/schema.js";
 import { MEDIA_REFUSED, type MediaCheck, type MediaCheckReport, type MediaCheckStatus } from "../shared/mediaCheck.js";
+import { SITE_ORIGIN } from "./origins.js";
 
 const STALE_MS = 30 * 60_000;
 const MAX_ATTEMPTS = 3;
@@ -27,7 +28,7 @@ export function onMediaCheckDone(fn: DoneFn): void {
   if (!listeners.includes(fn)) listeners.push(fn);
 }
 
-const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const PUBLIC_ORIGIN = SITE_ORIGIN;
 const KEY_OK = /^[\w./-]{1,300}$/;
 
 /**

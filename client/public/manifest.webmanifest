@@ -1,6 +1,6 @@
 {
   "id": "/host",
-  "name": "MilitaryVoices.ai",
+  "name": "MilitaryVoices.io",
   "short_name": "MilitaryVoices",
   "description": "Your show, your clips and your audience: the platform for military voices.",
   "start_url": "/host/dashboard?source=app",

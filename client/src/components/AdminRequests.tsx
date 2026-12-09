@@ -18,7 +18,7 @@ export function AdminRequests() {
     <div className="space-y-5" data-testid="admin-requests">
       <label className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
         <Switch checked={!!q.data?.emailsOn} onCheckedChange={(v) => void setEmails(v)} className="mt-0.5" />
-        <span className="text-sm"><span className="block font-semibold">Email creators when a brand sends them a request</span><span className="text-muted-foreground">"[Brand] sent you a request on MilitaryVoices.ai", with a link to their Opportunities. Off: they only see it on their dashboard.</span></span>
+        <span className="text-sm"><span className="block font-semibold">Email creators when a brand sends them a request</span><span className="text-muted-foreground">"[Brand] sent you a request on MilitaryVoices.io", with a link to their Opportunities. Off: they only see it on their dashboard.</span></span>
       </label>
       {rows.length === 0 ? <p className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">No requests yet.</p> : (
         <ul className="space-y-3">

@@ -7,7 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { adminGet, adminSend } from "@/lib/adminApi";
 
 /**
- * Track R, Packet R-B (Andrew OK'd the mockup, 26 Nov): the events MilitaryVoices.ai runs (Radio, the Marathon studio,
+ * Track R, Packet R-B (Andrew OK'd the mockup, 26 Nov): the events MilitaryVoices.io runs (Radio, the Marathon studio,
  * each LIVE production), picked from the admin top bar and listed in Admin → MV events. Member events and personal
  * studios never appear here. The Marathon is one MV event, not the template, so a new MV event starts blank.
  *
@@ -164,7 +164,7 @@ export function MvEventsList({ onOpen, startCreating = false }: { onOpen: (id: n
     <div className="flex flex-col gap-3" data-testid="mv-events">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="text-2xl font-bold tracking-tight">MV events</h2>
-        <span className="text-sm text-muted-foreground">Events MilitaryVoices.ai runs, each with its own studio.</span>
+        <span className="text-sm text-muted-foreground">Events MilitaryVoices.io runs, each with its own studio.</span>
         {CREATE_ON && !creating && <Button size="sm" className="ml-auto gap-1.5" onClick={() => setCreating(true)} data-testid="mv-new"><Plus className="h-3.5 w-3.5" /> New MV event</Button>}
       </div>
       {creating && <NewMvEvent onDone={(id) => { setCreating(false); if (id) onOpen(id); }} />}

@@ -182,7 +182,7 @@ export function HostNav({
       title: path === "planner" ? "Your profile" : path === "creator" ? "Your content" : "Your show",
       items: [
         { key: "dashboard", label: "Dashboard", hint: "Your home base: your events, your audience and what to do next", icon: LayoutDashboard },
-        { key: "page", label: "SmartLink", hint: "Your SmartLink at militaryvoices.ai/you: your podcast, links, messages from listeners, and a media kit for brands", icon: Globe },
+        { key: "page", label: "SmartLink", hint: "Your SmartLink at militaryvoices.io/you: your podcast, links, messages from listeners, and a media kit for brands", icon: Globe },
         ...(nextBooth ? [{ key: "dashboard" as const, label: "Radio", hint: "Your MilitaryVoices Radio show: it opens an hour before your time", icon: Radio, href: `/booth/${nextBooth.id}`, status: boothStatus }] : []),
         ...(cohostHours > 0 ? [{ key: "cohost" as const, label: "Co-host dashboard", hint: `The ${cohostHours} ${cohostHours === 1 ? "hour" : "hours"} you're co-hosting at the desk, and who's on with you`, icon: Mic2 }] : []),
         { key: "podcast", label: "Podcast", hint: "Host your show: your RSS feed for Apple and Spotify, episodes, and downloads sponsors trust", icon: Podcast },

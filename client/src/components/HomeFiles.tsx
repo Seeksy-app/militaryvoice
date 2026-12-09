@@ -50,7 +50,7 @@ export function HomeFiles({ goTo, handle }: { goTo: (s: Screen) => void; handle:
       ? [{ key: "show-new", icon: icon(Headphones), name: "Your podcast", detail: "Host it free, or bring it over", when: "", action: "Start", go: () => goTo("podcast") }]
       : []),
     handle
-      ? { key: "smartlink", icon: icon(Globe), name: `SmartLink · militaryvoices.ai/${handle}`, detail: "One link for every bio", when: "", action: "Copy", go: () => void navigator.clipboard.writeText(`https://www.militaryvoices.ai/${handle}`).then(() => toast({ title: "Link copied" })) }
+      ? { key: "smartlink", icon: icon(Globe), name: `SmartLink · militaryvoices.io/${handle}`, detail: "One link for every bio", when: "", action: "Copy", go: () => void navigator.clipboard.writeText(`https://www.militaryvoices.io/${handle}`).then(() => toast({ title: "Link copied" })) }
       : { key: "smartlink", icon: icon(Globe), name: "SmartLink", detail: "One link for every bio", when: "", action: "Make it", go: () => goTo("page") },
   ];
   // His own episodes; our how-to videos live in their own Library row (lib/howTo.ts).

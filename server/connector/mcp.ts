@@ -5,6 +5,7 @@ import type { Express, Request, Response } from "express";
 import { callerFor } from "./oauth.js";
 import { ORIGIN, connectorOpen, connectorOpenTo, logCall, onScaleOrPro, overLimit } from "./store.js";
 import { TOOLS, ToolError } from "./tools.js";
+import { OWN_ORIGINS } from "../origins.js";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 const INSTRUCTIONS =
@@ -15,7 +16,7 @@ const reply = (id: Rpc["id"], result: unknown) => ({ jsonrpc: "2.0", id: id ?? n
 const fail = (id: Rpc["id"], code: number, message: string) => ({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 
 /** Server-side callers send no Origin; a browser page that isn't one of these can't drive the connector. */
-const ORIGINS = new Set([ORIGIN, "https://claude.ai", "https://claude.com", "https://chatgpt.com"]);
+const ORIGINS = new Set([ORIGIN, ...Array.from(OWN_ORIGINS), "https://claude.ai", "https://claude.com", "https://chatgpt.com"]);
 const originOk = (o: string | undefined) => !o || ORIGINS.has(o) || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o);
 
 function unauthorized(res: Response, why = "") {
@@ -55,7 +56,7 @@ async function handle(m: Rpc, caller: { email: string; grantId: number }, origin
       const t0 = Date.now();
       const say = (text: string, isError = false) => reply(id, { content: [{ type: "text", text }], isError });
       // Checked on every call, not just at sign-in: a plan that lapsed or a switch turned off stops here.
-      if (!(await onScaleOrPro(caller.email)).ok) return say("This needs a MilitaryVoices Scale or Pro plan. See plans at https://www.militaryvoices.ai/pricing.", true);
+      if (!(await onScaleOrPro(caller.email)).ok) return say("This needs a MilitaryVoices Scale or Pro plan. See plans at https://www.militaryvoices.io/pricing.", true);
       const limited = await overLimit(caller.email, name);
       if (limited) return say(limited, true);
       try {

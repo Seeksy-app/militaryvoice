@@ -7,8 +7,9 @@ import type { Express, RequestHandler, Request } from "express";
 import { storage } from "./storage.js";
 import { slackNote } from "./slack.js";
 import { findShows } from "./showFinder.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const meOf = (req: Request) => String((req as unknown as { hostEmail?: string }).hostEmail ?? "").trim().toLowerCase();
 const key = (email: string) => `podcast_intake:${email}`;
 
@@ -18,7 +19,7 @@ const HOSTS: [RegExp, string][] = [
   [/captivate\./, "Captivate"], [/transistor\./, "Transistor"], [/podbean\./, "Podbean"], [/rss\.com/, "RSS.com"],
   [/megaphone\./, "Megaphone"], [/simplecast\./, "Simplecast"], [/podomatic\./, "Podomatic"], [/spreaker\./, "Spreaker"],
   [/blubrry\./, "Blubrry"], [/redcircle\./, "RedCircle"], [/acast\./, "Acast"], [/omny\.fm|omnystudio/, "Omny"], [/soundcloud\./, "SoundCloud"],
-  [/militaryvoices\.ai/, "MilitaryVoices"],
+  [/militaryvoices\.(ai|io)/, "MilitaryVoices"],
 ];
 export function hostOfFeed(rss: string): string {
   const u = rss.toLowerCase();

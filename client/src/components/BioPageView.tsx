@@ -166,9 +166,9 @@ export function BioPageView({ data, preview = false, onEvent, onAsk, onAskAi, on
       {/* Our mark: a small bar at the foot of the page (it doesn't float, so it never sits on the chat or the intro). A paid plan can switch it off. */}
       {(t.branding ?? true) ? (
         <div className="mt-auto flex justify-center px-4 pb-14 pt-12 sm:pb-0" data-testid="bio-branding-bar">
-          <a href={preview ? undefined : "https://www.militaryvoices.ai/?ref=smartlink"} target="_blank" rel="noopener" onClick={() => ev("click", "MilitaryVoices.ai bar")} className="inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-xs font-semibold shadow-lg backdrop-blur-md" style={{ background: dark ? "rgba(22,26,40,0.88)" : "rgba(255,255,255,0.92)", color: ink, border: `1px solid ${line}` }}>
+          <a href={preview ? undefined : "https://www.militaryvoices.io/?ref=smartlink"} target="_blank" rel="noopener" onClick={() => ev("click", "MilitaryVoices.io bar")} className="inline-flex items-center gap-2 rounded-full py-1.5 pl-1.5 pr-3.5 text-xs font-semibold shadow-lg backdrop-blur-md" style={{ background: dark ? "rgba(22,26,40,0.88)" : "rgba(255,255,255,0.92)", color: ink, border: `1px solid ${line}` }}>
             <img src="/favicon.png" alt="" className="h-5 w-5 rounded-full" />
-            MilitaryVoices.ai
+            MilitaryVoices.io
             <span style={{ color: sub }}>·</span>
             <span style={{ color: accent }}>Make yours free</span>
           </a>

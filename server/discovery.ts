@@ -1046,7 +1046,7 @@ export function registerDiscoveryRoutes(app: Express): void {
       await db.insert(discoveryIntros).values({ requester: email, signupId, profileId, kind, note: String(req.body?.note ?? "").slice(0, 500), createdAt: new Date().toISOString() });
       // Someone has to make the introduction: tell the team.
       const org = (await orgsOf(email)).find((o) => o.kind !== "organizer");
-      await slackNote(`:handshake: ${org ? `${org.name} (${email})` : email} asked for an introduction to ${who || "a creator"} (${kind}).`, { label: "Open Discovery intros", url: "https://www.militaryvoices.ai/admin/discovery" }).catch(() => {});
+      await slackNote(`:handshake: ${org ? `${org.name} (${email})` : email} asked for an introduction to ${who || "a creator"} (${kind}).`, { label: "Open Discovery intros", url: "https://www.militaryvoices.io/admin/discovery" }).catch(() => {});
       return { ok: true };
     }),
   );

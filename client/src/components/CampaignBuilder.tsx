@@ -94,7 +94,7 @@ const blank = (type: BlockType): Block =>
   type === "text" ? { id: nid(), type, text: "" }
   : type === "heading" ? { id: nid(), type, text: "" }
   : type === "image" ? { id: nid(), type, src: "", alt: "" }
-  : type === "button" ? { id: nid(), type, label: "", href: "https://www.militaryvoices.ai" }
+  : type === "button" ? { id: nid(), type, label: "", href: "https://www.militaryvoices.io" }
   : type === "quote" ? { id: nid(), type, text: "" }
   : { id: nid(), type: "divider" };
 
@@ -112,12 +112,12 @@ const STARTERS: { key: string; label: string; blurb: string; subject: string; pr
   {
     key: "announce", label: "Announcement", blurb: "A headline, a few lines and one button.",
     subject: "", preheader: "",
-    body: "## Big news\n\nHi {{First_Name}},\n\nTell them what's happening and why it matters to them.\n\n[[Find out more]](https://www.militaryvoices.ai)",
+    body: "## Big news\n\nHi {{First_Name}},\n\nTell them what's happening and why it matters to them.\n\n[[Find out more]](https://www.militaryvoices.io)",
   },
   {
     key: "newsletter", label: "Newsletter", blurb: "A picture and two stories, each with a link.",
     subject: "", preheader: "",
-    body: "## This month at MilitaryVoices\n\nHi {{First_Name}},\n\nA line or two to open.\n\n---\n\n## First story\n\nWhat happened, in a few sentences.\n\n[[Read more]](https://www.militaryvoices.ai)\n\n---\n\n## Second story\n\nAnother few sentences.\n\n> One thing worth remembering from this month.",
+    body: "## This month at MilitaryVoices\n\nHi {{First_Name}},\n\nA line or two to open.\n\n---\n\n## First story\n\nWhat happened, in a few sentences.\n\n[[Read more]](https://www.militaryvoices.io)\n\n---\n\n## Second story\n\nAnother few sentences.\n\n> One thing worth remembering from this month.",
   },
 ];
 
@@ -227,7 +227,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
   const drag = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
 
-  const senderName = creator ? `${creator.showName} via MilitaryVoices.ai` : sender.startsWith("member:") ? `${teamMembers.find((m) => `member:${m.id}` === sender)?.name ?? "Team"} | MilitaryVoices.ai` : "MilitaryVoices.ai";
+  const senderName = creator ? `${creator.showName} via MilitaryVoices.io` : sender.startsWith("member:") ? `${teamMembers.find((m) => `member:${m.id}` === sender)?.name ?? "Team"} | MilitaryVoices.io` : "MilitaryVoices.io";
   const segLabel = creator ? "Your SmartLink subscribers" : segment.startsWith("tag:") ? `Tagged “${segment.slice(4)}”` : segmentOptions.find((o) => o.value === segment)?.label ?? segment;
   const count = audience.data?.count;
 
@@ -319,7 +319,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
             <div className={`grid gap-3 ${step ? "" : "sm:grid-cols-2"}`}>
               {creator && <>
                 <div><span className="mb-1 block text-xs font-medium text-muted-foreground">To</span><p className="flex h-10 items-center gap-1.5 rounded-md border border-input bg-muted/40 px-3 text-sm"><Users className="h-4 w-4 text-muted-foreground" />Your SmartLink subscribers ({creator.audience})</p></div>
-                <div><span className="mb-1 block text-xs font-medium text-muted-foreground">From</span><p className="flex h-10 items-center truncate rounded-md border border-input bg-muted/40 px-3 text-sm">{creator.showName} via MilitaryVoices.ai</p><span className="mt-1 block text-xs text-muted-foreground">Replies come to you.</span></div>
+                <div><span className="mb-1 block text-xs font-medium text-muted-foreground">From</span><p className="flex h-10 items-center truncate rounded-md border border-input bg-muted/40 px-3 text-sm">{creator.showName} via MilitaryVoices.io</p><span className="mt-1 block text-xs text-muted-foreground">Replies come to you.</span></div>
               </>}
               {!step && !creator && <label className="block">
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">To</span>
@@ -345,7 +345,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
                 <Select value={sender} onValueChange={setSender}>
                   <SelectTrigger data-testid="builder-from"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="team">MilitaryVoices.ai Team</SelectItem>
+                    <SelectItem value="team">MilitaryVoices.io Team</SelectItem>
                     {teamMembers.map((m) => <SelectItem key={m.id} value={`member:${m.id}`}>{m.name} ({m.title})</SelectItem>)}
                   </SelectContent>
                 </Select>

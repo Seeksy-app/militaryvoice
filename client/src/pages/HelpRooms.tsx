@@ -11,7 +11,7 @@ import { Video } from "lucide-react";
  */
 export default function HelpRooms() {
   useEffect(() => {
-    document.title = "Your studio — MilitaryVoices.ai help";
+    document.title = "Your studio — MilitaryVoices.io help";
   }, []);
 
   return (

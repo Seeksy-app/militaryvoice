@@ -434,7 +434,7 @@ function ensurePortalConfig(): Promise<string> {
     const found = (list.data ?? []).find((c: any) => c.metadata?.app === "postify");
     if (found) return String(found.id);
     const c = await stripe("POST", "/billing_portal/configurations", flat({
-      business_profile: { headline: "Pōstify by MilitaryVoices.ai" },
+      business_profile: { headline: "Pōstify by MilitaryVoices.io" },
       features: {
         invoice_history: { enabled: true },
         payment_method_update: { enabled: true },

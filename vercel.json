@@ -219,7 +219,7 @@
     { "source": "/room/join/:token", "destination": "/my-studio/join/:token", "statusCode": 301 },
     { "source": "/help/rooms", "destination": "/help/studio", "statusCode": 301 },
     {
-      "source": "/((?!api/|s/|og/|go/).*)",
+      "source": "/((?:feed|e)/.*)",
       "has": [
         {
           "type": "host",
@@ -230,6 +230,17 @@
       "permanent": true
     },
     {
+      "source": "/((?!api/|s/|og/|go/|feed/|e/).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?militaryvoice\\.ai"
+        }
+      ],
+      "destination": "https://www.militaryvoices.io/$1",
+      "permanent": true
+    },
+    {
       "source": "/((?!robots\\.txt$|sitemap\\.xml$).+)",
       "has": [
         {
@@ -237,8 +248,49 @@
           "value": "(www\\.)?militarycreatoreconomy\\.com"
         }
       ],
-      "destination": "https://www.militaryvoices.ai/$1",
+      "destination": "https://www.militaryvoices.io/$1",
       "permanent": false
+    },
+    {
+      "source": "/((?!api/|assets/|s/|og/|go/|m/|feed/|e/|mcp$|oauth/|\\.well-known/|sw\\.js$|manifest\\.webmanifest$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?militaryvoices\\.ai"
+        },
+        {
+          "type": "cookie",
+          "key": "mv_host_session"
+        }
+      ],
+      "destination": "/api/move/carry?to=/$1",
+      "permanent": false
+    },
+    {
+      "source": "/((?!api/|assets/|s/|og/|go/|m/|feed/|e/|mcp$|oauth/|\\.well-known/|sw\\.js$|manifest\\.webmanifest$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?militaryvoices\\.ai"
+        },
+        {
+          "type": "cookie",
+          "key": "mv_admin_session"
+        }
+      ],
+      "destination": "/api/move/carry?to=/$1",
+      "permanent": false
+    },
+    {
+      "source": "/((?!api/|assets/|s/|og/|go/|m/|feed/|e/|mcp$|oauth/|\\.well-known/|sw\\.js$|manifest\\.webmanifest$).*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "(www\\.)?militaryvoices\\.ai"
+        }
+      ],
+      "destination": "https://www.militaryvoices.io/$1",
+      "permanent": true
     }
   ],
   "headers": [

@@ -20,9 +20,9 @@ import { FlipView, FLIP_CSS } from "./CreatorEditionFlip";
  * product screens show sample shows, people and figures. The five full-page ads are Andrew's own artwork.
  */
 
-const START_URL = "https://www.militaryvoices.ai/host/dashboard?start";
-const AWARD_URL = "https://www.militaryvoices.ai/s/36";
-const PRICING_URL = "https://www.militaryvoices.ai/pricing";
+const START_URL = "https://www.militaryvoices.io/host/dashboard?start";
+const AWARD_URL = "https://www.militaryvoices.io/s/36";
+const PRICING_URL = "https://www.militaryvoices.io/pricing";
 const IMG = (n: string) => `/edition/${n}`;
 
 // The back cover's sound wave: one gold line across the page, quiet at the edges and loud in the middle.
@@ -778,7 +778,7 @@ export default function CreatorEdition() {
 
   useEffect(() => {
     const prev = document.title;
-    document.title = "Military Voices · Creator Edition · MilitaryVoices.ai";
+    document.title = "Military Voices · Creator Edition · MilitaryVoices.io";
     // Unlisted for now (Andrew, 28 Nov: "private link"): keep it out of search.
     const robots = document.createElement("meta");
     robots.name = "robots";
@@ -817,7 +817,7 @@ export default function CreatorEdition() {
       <style>{CSS + FLIP_CSS}</style>
       <header className="ce-bar">
         <a href="/" className="t" style={{ color: "inherit", textDecoration: "none" }}>
-          <img src="/logo-wave.png" alt="" /><b>MilitaryVoices.ai</b><span>Military Voices · Creator Edition</span>
+          <img src="/logo-wave.png" alt="" /><b>MilitaryVoices.io</b><span>Military Voices · Creator Edition</span>
         </a>
         <div className="a">
           <button type="button" className="ce-btn" onClick={toggleFlip} data-testid="creator-edition-view">{flip ? "Scroll view" : "Flip view"}</button>
@@ -836,7 +836,7 @@ export default function CreatorEdition() {
             <img className="cut" src={IMG("cover-cut.webp")} alt="" />
             <div className="shade2" />
             <div className="top">
-              <div className="brand"><img src="/logo-wave.png" alt="" /><b>MilitaryVoices<span>.ai</span></b></div>
+              <div className="brand"><img src="/logo-wave.png" alt="" /><b>MilitaryVoices<span>.io</span></b></div>
               <div>Issue 01 · Winter 2026</div>
             </div>
             <div className="issue">Creator <span className="nw">Edition</span></div>
@@ -850,7 +850,7 @@ export default function CreatorEdition() {
               <h1>Share your <em className="nw">story.</em></h1>
               <p>A studio, a producer, a home for your podcast and one link that ties it all together. Here is everything you get, and how to start today, free.</p>
             </div>
-            <div className="foot"><span>Made for military-connected creators</span><b>militaryvoices.ai</b></div>
+            <div className="foot"><span>Made for military-connected creators</span><b>militaryvoices.io</b></div>
           </section>
         </Frame>
 
@@ -889,9 +889,9 @@ export default function CreatorEdition() {
             </nav>
             <div className="mh">
               <div><h4>The photographs</h4><p>Most are illustrative, and the people in them were created for this issue. Riccoh, the Marathon hosts and our award winner are real.</p></div>
-              <div><h4>The screens</h4><p>Real MilitaryVoices.ai pages, pictured with sample shows, people and figures.</p></div>
-              <div><h4>Say hello</h4><p>hello@militaryvoices.ai · militaryvoices.ai</p></div>
-              <p className="copy">© 2026 OHIOWA Management Group LLC, the company behind MilitaryVoices.ai. All rights reserved. Apple Podcasts, Spotify, Amazon Music, Audible, iHeartRadio, YouTube, Zoom, StreamYard, OBS, Instagram, TikTok, X, LinkedIn, Facebook, Threads, Twitch and Buzzsprout are trademarks of their owners.</p>
+              <div><h4>The screens</h4><p>Real MilitaryVoices.io pages, pictured with sample shows, people and figures.</p></div>
+              <div><h4>Say hello</h4><p>hello@militaryvoices.ai · militaryvoices.io</p></div>
+              <p className="copy">© 2026 OHIOWA Management Group LLC, the company behind MilitaryVoices.io. All rights reserved. Apple Podcasts, Spotify, Amazon Music, Audible, iHeartRadio, YouTube, Zoom, StreamYard, OBS, Instagram, TikTok, X, LinkedIn, Facebook, Threads, Twitch and Buzzsprout are trademarks of their owners.</p>
             </div>
             <Folio n={2} name="Contents" side="l" />
           </section>
@@ -907,9 +907,9 @@ export default function CreatorEdition() {
             <div className="body">
               <p>For thirty-three years I wore the uniform of the United States Marine Corps, and when I took it off I kept the mission: telling the stories of the people I served with. That road led me to documentary film, a 2019 Emmy, and, over the past three years, deep into podcasting, TV management, and content distribution.</p>
               <p>In that time I've watched AI change what one creator can do. A veteran with a laptop and a story can now record, edit, transcribe, clip and publish work that used to need a full production crew, and reach listeners far beyond their own circle.</p>
-              <p>But too many military and veteran creators still lose hours to the friction in between: one tool to record, another to edit, another to host, another to post, and a bill for each. MilitaryVoices.ai brings it all into one place built for our community: a studio to record and go live, hosting and distribution, clips and posts for every channel, and an audience that wants to hear our stories. You bring the story. We'll help you get it heard.</p>
+              <p>But too many military and veteran creators still lose hours to the friction in between: one tool to record, another to edit, another to host, another to post, and a bill for each. MilitaryVoices.io brings it all into one place built for our community: a studio to record and go live, hosting and distribution, clips and posts for every channel, and an audience that wants to hear our stories. You bring the story. We'll help you get it heard.</p>
             </div>
-            <div className="sign rl-sign">Colonel Riccoh Player, <span className="nw">USMC (Ret.)</span><small>Founding &amp; Operating Partner, <span className="nw">MilitaryVoices.ai</span></small></div>
+            <div className="sign rl-sign">Colonel Riccoh Player, <span className="nw">USMC (Ret.)</span><small>Founding &amp; Operating Partner, <span className="nw">MilitaryVoices.io</span></small></div>
             <Folio n={3} name="A letter from Riccoh" side="r" />
           </section>
         </Frame>
@@ -919,14 +919,14 @@ export default function CreatorEdition() {
           <section className="pg pad dark dash-l" id="p4">
             <div className="kicker">Your dashboard</div>
             <h2 className="hd m">Your whole show, on <em>one screen.</em></h2>
-            <Browser url="militaryvoices.ai/host/dashboard" src={IMG("ui-dashboard.jpg")} className="dshot" />
+            <Browser url="militaryvoices.io/host/dashboard" src={IMG("ui-dashboard.jpg")} className="dshot" />
             <div className="dfade" />
             <Folio n={4} name="Your dashboard" side="l" />
           </section>
           <section className="pg pad dark dash-r">
             <p className="deck">Sign in and it's all here: the accounts you've connected, shortcuts to what you use most, and every show, recording, clip and post you've made. Ask Alex from the box at the top.</p>
             <p className="cap">Your dashboard, pictured with a sample show.</p>
-            <Browser url="militaryvoices.ai/host/dashboard" src={IMG("ui-dashboard.jpg")} className="dshot" />
+            <Browser url="militaryvoices.io/host/dashboard" src={IMG("ui-dashboard.jpg")} className="dshot" />
             <div className="dfade" />
             <Folio n={5} name="Your dashboard" side="r" />
           </section>
@@ -944,7 +944,7 @@ export default function CreatorEdition() {
             <div className="kicker">SmartLink</div>
             <h2 className="hd" style={{ fontSize: 74 }}>Everything you make, behind one <em>shareable link.</em></h2>
             <p className="deck">Put it in every bio and say it at the end of every episode. It holds your show, your links and your latest episodes, and gives every listener a way to reach you.</p>
-            <div className="urlrow"><div className="url">militaryvoices.ai/<span>yourshow</span></div><span className="tag">Free on every plan</span></div>
+            <div className="urlrow"><div className="url">militaryvoices.io/<span>yourshow</span></div><span className="tag">Free on every plan</span></div>
             <div className="sl-body">
               <div className="phones">
                 <div className="dev d1"><div className="island" /><img src={IMG("ui-sl-top.jpg")} alt="" /></div>
@@ -967,7 +967,7 @@ export default function CreatorEdition() {
             <div className="kicker">Your show's website</div>
             <h2 className="hd">Your show gets its own <em>website.</em></h2>
             <p className="deck">Every SmartLink comes with a free website for your podcast. It builds itself from your feed, and every episode gets a page of its own.</p>
-            <div className="urlrow"><div className="url">militaryvoices.ai/yourshow/<span>show</span></div><span className="tag">Free with SmartLink</span></div>
+            <div className="urlrow"><div className="url">militaryvoices.io/yourshow/<span>show</span></div><span className="tag">Free with SmartLink</span></div>
             <div className="feat" style={{ marginTop: 34 }}>
               <div><h4>A page for every episode</h4><p>Notes on every page, with the transcript and clips when you have them.</p></div>
               <div><h4>One player, page to page</h4><p>Listeners press play and keep listening as they move around your site.</p></div>
@@ -978,7 +978,7 @@ export default function CreatorEdition() {
           </section>
           {/* Andrew, 29 Nov: a white page here, so the dark site screenshot stands apart from page 8. */}
           <section className="pg white site-right">
-            <Browser url="militaryvoices.ai/thelongwatch/show" src={IMG("ui-site.jpg")} />
+            <Browser url="militaryvoices.io/thelongwatch/show" src={IMG("ui-site.jpg")} />
             <p className="cap" style={{ marginTop: 14 }}>A show website, pictured with a sample show.</p>
             <p className="big">Built from what you already have: <em>your SmartLink, your feed, your clips and your transcripts.</em></p>
             <Folio n={9} name="Your show's website" side="r" />
@@ -990,7 +990,7 @@ export default function CreatorEdition() {
           <section className="pg pad" id="p10">
             <div className="kicker">My Studio</div>
             <h2 className="hd xl">Your guest is <em>one link</em> away.</h2>
-            <p className="deck">My Studio is your own online studio, built into MilitaryVoices.ai, to record or go live. There's no app to install and no account to make: send one link and your guest joins you, right in their browser.</p>
+            <p className="deck">My Studio is your own online studio, built into MilitaryVoices.io, to record or go live. There's no app to install and no account to make: send one link and your guest joins you, right in their browser.</p>
             <div className="steps" style={{ marginTop: 36 }}>
               <div><h4>Press Invite guests</h4><p>Your studio copies its link. Send it by text or email.</p></div>
               <div><h4>They open it</h4><p>They check their camera and mic, type their name and press Join.</p></div>
@@ -1002,7 +1002,7 @@ export default function CreatorEdition() {
           </section>
           {/* Andrew, 29 Nov: the guest photo behind the screenshot is gone; the studio itself leads the page. */}
           <section className="pg dark st-right">
-            <Browser url="militaryvoices.ai/my-studio" src={IMG("ui-studio.jpg")} />
+            <Browser url="militaryvoices.io/my-studio" src={IMG("ui-studio.jpg")} />
             <p className="cap phcap">My Studio pictured with sample guests.</p>
             <div className="inside">
               <h3>Also inside My Studio</h3>
@@ -1026,7 +1026,7 @@ export default function CreatorEdition() {
           <section className="pg night alex-l" id="p12">
             <div className="kicker">Meet Alex</div>
             <h2 className="hd l">Your SI <em>producer.</em></h2>
-            <p className="deck" style={{ maxWidth: 560 }}>Alex is the superintelligence, or SI, built into MilitaryVoices.ai. Alex runs our live shows, so you can think about your guest, not the clock.</p>
+            <p className="deck" style={{ maxWidth: 560 }}>Alex is the superintelligence, or SI, built into MilitaryVoices.io. Alex runs our live shows, so you can think about your guest, not the clock.</p>
             <div className="por"><img src="/mag/alex-portrait.jpg" alt="Alex, the MilitaryVoices SI producer" /></div>
             <div className="side">
               <div><h4>On the air with you</h4><p>On MilitaryVoices Radio and at our events, Alex introduces you and keeps the hand-offs moving.</p></div>
@@ -1052,7 +1052,7 @@ export default function CreatorEdition() {
         {/* 14–15 · Ads */}
         <Frame w={1632} label="Pages 14 and 15: advertisements">
           <Ad src="ad-yvb-served.jpg" alt="YourVABenefits: you served, you earned it" id="p14" />
-          <Ad src="ad-zoom.jpg" alt="Connect Zoom to MilitaryVoices.ai" />
+          <Ad src="ad-zoom.jpg" alt="Connect Zoom to MilitaryVoices.io" />
         </Frame>
 
         {/* 16–17 · However you record */}
@@ -1088,7 +1088,7 @@ export default function CreatorEdition() {
             <div className="kicker">Pōstify</div>
             <h2 className="hd l">One episode. Every <em>shape.</em></h2>
             <p className="deck">Here it is on a made-up show: a 38-minute video interview with an Army veteran. Pōstify cleans it, picks the moments and cuts the clips on its <span className="nw">own.</span></p>
-            <Browser url="militaryvoices.ai/postify" src={IMG("ex-editor.jpg")} className="ex-ed" />
+            <Browser url="militaryvoices.io/postify" src={IMG("ex-editor.jpg")} className="ex-ed" />
             <p className="cap" style={{ marginTop: 14 }}>The episode in Pōstify, with the ums, false starts and dead air marked and taken out. Your original stays as it was. A sample screen: the show, the people and the numbers are made <span className="nw">up.</span></p>
             <Folio n={18} name="Pōstify" side="l" />
           </section>
@@ -1166,15 +1166,15 @@ export default function CreatorEdition() {
             <div className="kicker">Discovery</div>
             <h2 className="hd">Find your next guest, partner or <em>sponsor.</em></h2>
             <p className="deck">Search in plain English. Every profile shows real reach, audience quality and brand history, so you know who is really listening before you reach out.</p>
-            <Browser url="militaryvoices.ai/discover" src={IMG("ui-discover-hero.jpg")} style={{ marginTop: 40 }} />
-            <p className="cap" style={{ marginTop: 14 }}>militaryvoices.ai/discover, pictured with a sample creator.</p>
+            <Browser url="militaryvoices.io/discover" src={IMG("ui-discover-hero.jpg")} style={{ marginTop: 40 }} />
+            <p className="cap" style={{ marginTop: 14 }}>militaryvoices.io/discover, pictured with a sample creator.</p>
             <Folio n={26} name="Discovery" side="l" />
           </section>
           <section className="pg pad">
             <div className="kicker">For creators</div>
             <h2 className="hd s">Ask like you'd ask a <em>friend.</em></h2>
             <p className="deck">"Army veterans in outdoors and hunting" comes back as a ranked list, with the real numbers behind each name.</p>
-            <Browser url="militaryvoices.ai/discover" src={IMG("ui-discovery.jpg")} className="bleed-r" style={{ marginTop: 30 }} />
+            <Browser url="militaryvoices.io/discover" src={IMG("ui-discovery.jpg")} className="bleed-r" style={{ marginTop: 30 }} />
             <p className="cap" style={{ marginTop: 12 }}>Sample profiles and figures, for illustration.</p>
             <div className="ruled c2" style={{ marginTop: "auto" }}>
               <div><h4>Book a guest</h4><p>Find people who've been guests on other podcasts in your field.</p></div>
@@ -1194,7 +1194,7 @@ export default function CreatorEdition() {
             <div className="kicker">Your own numbers</div>
             <h2 className="hd l">Your numbers, in your <em>hands.</em></h2>
             <p className="deck">Brands ask creators for proof. Here you can open your own full profile, the same one a brand sees: your real reach, and who is really listening.</p>
-            <Browser url="militaryvoices.ai/discover" src={IMG("ui-bw-signals.jpg")} className="bw-shot" />
+            <Browser url="militaryvoices.io/discover" src={IMG("ui-bw-signals.jpg")} className="bw-shot" />
             <p className="cap bw-cap">Brittinie Wick, an Air Force veteran and host of Women Serve Too, as Discovery shows her. Real figures, November 2026.</p>
             <Folio n={28} name="Your own numbers" side="l" />
           </section>
@@ -1282,7 +1282,7 @@ export default function CreatorEdition() {
             <p className="citation">Rather than announcing a comeback, she shared the lessons behind her silence. Her willingness to reflect openly, and to connect her personal reckoning to a broader conversation about belonging in the veteran community, made this segment stand out.</p>
             <div className="qr">
               <div className="code" dangerouslySetInnerHTML={{ __html: qrAward }} />
-              <div><h4>Hear <span className="nw">her segment</span></h4><p>Scan, or go to <b>militaryvoices.ai/s/36</b></p></div>
+              <div><h4>Hear <span className="nw">her segment</span></h4><p>Scan, or go to <b>militaryvoices.io/s/36</b></p></div>
             </div>
             <Folio n={33} name="Award" side="r" />
           </section>
@@ -1294,7 +1294,7 @@ export default function CreatorEdition() {
             <div className="kicker">The keepsake magazine</div>
             <h2 className="hd m">VOICES of the <em>Military.</em></h2>
             <p className="deck">Every show from the Podcast Marathon in one keepsake edition, with a player for each episode. Free to read.</p>
-            <div className="urlrow"><div className="url">militaryvoices.ai/<span>magazine</span></div></div>
+            <div className="urlrow"><div className="url">militaryvoices.io/<span>magazine</span></div></div>
             <img className="kp-cover" src="/home/voices-cover.jpg" alt="The cover of VOICES of the Military" />
             <Folio n={34} name="The keepsake" side="l" />
           </section>
@@ -1333,10 +1333,10 @@ export default function CreatorEdition() {
               <div><strong>60<small>minutes</small></strong><p>54 of them live, for a longer conversation.</p></div>
             </div>
             <div className="steps" style={{ marginTop: 30 }}>
-              <div><h4>Pick a slot</h4><p>See the next dates and open slots at militaryvoices.ai/radio/book.</p></div>
+              <div><h4>Pick a slot</h4><p>See the next dates and open slots at militaryvoices.io/radio/book.</p></div>
               <div><h4>Send your guests their link</h4><p>They join from their browser, with nothing to install.</p></div>
               <div><h4>Alex checks everyone in</h4><p>Camera and mic, before anyone goes on.</p></div>
-              <div><h4>You're on the air</h4><p>Listeners tune in at militaryvoices.ai/radio.</p></div>
+              <div><h4>You're on the air</h4><p>Listeners tune in at militaryvoices.io/radio.</p></div>
             </div>
             {/* Andrew, 29 Nov: say much more about the station itself. */}
             <div className="ruled c3" style={{ marginTop: 30 }}>
@@ -1344,7 +1344,7 @@ export default function CreatorEdition() {
               <div><h4>Live or recorded</h4><p>Go on live, or send a recorded episode to play in your slot, with Alex's intro and outro.</p></div>
               <div><h4>Never dead air</h4><p>When no one is booked, replays from the Podcast Marathon fill the time.</p></div>
             </div>
-            <div className="onair" style={{ marginTop: "auto" }}><i />Free during the beta · Share it: militaryvoices.ai/radio</div>
+            <div className="onair" style={{ marginTop: "auto" }}><i />Free during the beta · Share it: militaryvoices.io/radio</div>
             <Folio n={37} name="Radio" side="r" />
           </section>
         </Frame>
@@ -1367,7 +1367,7 @@ export default function CreatorEdition() {
             <p className="ft-pull">Speed is the machine's job. Judgment stays with the person whose name is on the show.</p>
             <div className="ft-body">
               <p>Every podcast that sounds effortless has someone behind it doing the unglamorous work. Somebody books the guest and sends the link. Somebody checks the mic before the red light goes on, keeps an eye on the clock, writes the notes afterward and turns an hour of talk into something people will find. On a network show, that somebody is a producer. On most military and veteran shows, it's the host, after a full day of everything else.</p>
-              <p>That's the work MilitaryVoices.ai hands to Alex, our SI producer. On MilitaryVoices Radio, Alex checks every guest's camera and mic before they go on, introduces the show and keeps the hand-offs moving. The clock never cuts anyone off: the show moves on when the host is done.</p>
+              <p>That's the work MilitaryVoices.io hands to Alex, our SI producer. On MilitaryVoices Radio, Alex checks every guest's camera and mic before they go on, introduces the show and keeps the hand-offs moving. The clock never cuts anyone off: the show moves on when the host is done.</p>
               <p>Then the recording stops, and the second shift starts. Pōstify writes the transcript, finds the moments that stand on their own and cuts them into captioned clips in three shapes. It cleans the ums, false starts and dead air out of a copy of the episode. Your show's website gets a page for it, with the notes, the transcript and the clips.</p>
               <p>What SI doesn't do is publish without asking. Clips wait in Pōstify until you've looked at them, and nothing goes to your social accounts without your say.</p>
               <p>And when it's late and you can't find a setting, Ask Alex sits at the top of your dashboard. Type what you want to do, and the answer comes back in plain words.</p>
@@ -1390,7 +1390,7 @@ export default function CreatorEdition() {
             <div className="ft-body" style={{ marginTop: 26 }}>
               <p>For most of podcasting's history, an episode had one shape: an audio file in a feed. You uploaded it, shared a link and hoped. The people who might have loved it scrolled past, because an hour of audio asks a lot of a stranger on a phone.</p>
               <p>Clips changed that. A short moment with good captions asks for almost nothing, and it travels where the full episode never would. The catch was the work: someone had to find the moment, cut it, caption it word by word and resize it for every platform.</p>
-              <p>On MilitaryVoices.ai, the recording can come from My Studio, from Zoom, from StreamYard, OBS or Restream, or from the podcast host you already use. Pōstify finds the strongest moments and cuts them vertical, square and wide, with word-by-word captions and music from our library if you want it. It makes a clean copy of the episode as MP3 and MP4, and never touches your original.</p>
+              <p>On MilitaryVoices.io, the recording can come from My Studio, from Zoom, from StreamYard, OBS or Restream, or from the podcast host you already use. Pōstify finds the strongest moments and cuts them vertical, square and wide, with word-by-word captions and music from our library if you want it. It makes a clean copy of the episode as MP3 and MP4, and never touches your original.</p>
               <p>Then the episode goes out in every shape at once. The feed carries it to Apple Podcasts, Spotify and the other apps. Your show's website gives it a page, ready for search engines. The Social desk posts or schedules the clips, and on your SmartLink, Ask my show answers listeners' questions from your own episodes.</p>
               <p className="end">The story doesn't change. It just gets more ways in.</p>
             </div>
@@ -1429,7 +1429,7 @@ export default function CreatorEdition() {
             <div className="ft-body">
               <p>Ask a podcaster what's hardest and it's rarely the talking. It's the email to a guest who never answers, the sponsor who wants numbers you don't have, and the sense that the right listeners are out there, just not here.</p>
               <p>Most of that has been guesswork. A big following can be mostly bots, or people who stopped paying attention years ago. And the creators who would make perfect guests are spread across five platforms, under handles you'd never think to search.</p>
-              <p>Discovery on MilitaryVoices.ai turns the guessing into a search. It draws on more than 800 million creator profiles. You ask in plain English, SI comes back with a ranked list, and every profile shows real reach, audience quality and the brands a creator has worked with.</p>
+              <p>Discovery on MilitaryVoices.io turns the guessing into a search. It draws on more than 800 million creator profiles. You ask in plain English, SI comes back with a ranked list, and every profile shows real reach, audience quality and the brands a creator has worked with.</p>
               <p>For a host, that means finding guests who've already been on podcasts in your field, or the shows that take guests like you. For a sponsor, it means seeing how much of a following is real before spending a dollar, then finding more creators with an audience like it.</p>
               <p>Then the other half: being found. Every show we host is listed in the MilitaryVoices directory. Your show's website puts every episode where search engines can find it, with a Be a guest form for the next interview.</p>
               <p className="end">The noise isn't going anywhere. Now there's a way through it.</p>
@@ -1449,13 +1449,13 @@ export default function CreatorEdition() {
             <div className="kicker">Start today</div>
             <h2 className="hd m">Three steps to your first <em>show.</em></h2>
             <div className="big-steps">
-              <div><h4>Make your free account</h4><p>Go to militaryvoices.ai and press Start free. We email you a code to sign in, so there's no password to remember.</p></div>
-              <div><h4>Set up your SmartLink</h4><p>Add your photo, your show and your links. Your link is live at militaryvoices.ai/yourname.</p></div>
+              <div><h4>Make your free account</h4><p>Go to militaryvoices.io and press Start free. We email you a code to sign in, so there's no password to remember.</p></div>
+              <div><h4>Set up your SmartLink</h4><p>Add your photo, your show and your links. Your link is live at militaryvoices.io/yourname.</p></div>
               <div><h4>Open My Studio and invite your guest</h4><p>My Studio is your online studio, built in. Press Invite guests, send the link, and press record.</p></div>
             </div>
             <div className="qr">
               {qrSvg}
-              <div><h4>Scan to start free</h4><p>Or go to <b>militaryvoices.ai</b> and press Start free.</p></div>
+              <div><h4>Scan to start free</h4><p>Or go to <b>militaryvoices.io</b> and press Start free.</p></div>
             </div>
             <Folio n={45} name="Start today" side="r" />
           </section>
@@ -1494,7 +1494,7 @@ export default function CreatorEdition() {
             </div>
             <div className="qr lv-cta">
               <div className="code" dangerouslySetInnerHTML={{ __html: qrPricing }} />
-              <div><h4>Let's talk.</h4><p>Go to <b>militaryvoices.ai/pricing</b> and press Contact us, or write to <b>hello@militaryvoices.ai</b>.</p></div>
+              <div><h4>Let's talk.</h4><p>Go to <b>militaryvoices.io/pricing</b> and press Contact us, or write to <b>hello@militaryvoices.ai</b>.</p></div>
             </div>
             <Folio n={47} name="Military Voices LIVE" side="r" />
           </section>
@@ -1567,16 +1567,16 @@ export default function CreatorEdition() {
         <Frame w={816} keep label="Back cover">
           <section className="pg cover bk2">
             <div className="top">
-              <div className="brand"><img src="/logo-wave.png" alt="" /><b>MilitaryVoices<span>.ai</span></b></div>
+              <div className="brand"><img src="/logo-wave.png" alt="" /><b>MilitaryVoices<span>.io</span></b></div>
               <div>Military Voices · Creator Edition</div>
             </div>
             <h2>Be <em>heard.</em></h2>
             <svg className="wave" viewBox="0 0 816 200" preserveAspectRatio="none" aria-hidden="true"><path d={WAVE_D} fill="none" stroke="#F0A71F" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" /></svg>
             <div className="sub">
-              <p>The studio, the SI producer and the audience for military and veteran creators.<span>Start free at <b>militaryvoices.ai</b></span></p>
+              <p>The studio, the SI producer and the audience for military and veteran creators.<span>Start free at <b>militaryvoices.io</b></span></p>
               <div className="tile"><div dangerouslySetInnerHTML={{ __html: qr }} /><small>Scan to start</small></div>
             </div>
-            <div className="foot"><span>Made for military-connected creators</span><span>militaryvoices.ai</span></div>
+            <div className="foot"><span>Made for military-connected creators</span><span>militaryvoices.io</span></div>
           </section>
         </Frame>
       </main>

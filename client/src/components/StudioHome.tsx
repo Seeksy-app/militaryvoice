@@ -220,7 +220,7 @@ function WhereLive({ s }: { s: Studio }) {
         <div className={card}>
           {s.livePage?.url && (
             <Place mark={<Mark brand="mv" />}
-              name="MilitaryVoices.ai" line={`Your live page: ${bare(s.livePage.url)}`} on={!!s.livePage.on} disabled={lock} onToggle={() => void page(!s.livePage!.on)} testId="studio-dest-page" />
+              name="MilitaryVoices.io" line={`Your live page: ${bare(s.livePage.url)}`} on={!!s.livePage.on} disabled={lock} onToggle={() => void page(!s.livePage!.on)} testId="studio-dest-page" />
           )}
           {s.youtube && (
             <Place mark={<Mark brand="youtube" />} name="YouTube" line={s.youtubeKey ? `Stream key ${s.youtubeKey}` : "Your channel · connected"}

@@ -11,7 +11,7 @@ import { Library } from "lucide-react";
  */
 export default function HelpLibrary() {
   useEffect(() => {
-    document.title = "Your Library — MilitaryVoices.ai help";
+    document.title = "Your Library — MilitaryVoices.io help";
   }, []);
 
   return (

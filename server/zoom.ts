@@ -8,6 +8,7 @@ import { signedRecordingUpload } from "./recordingStorage.js";
 import { sendImportReadyEmail } from "./email.js";
 import { sendToEditors } from "./editorSend.js";
 import { slackNote } from "./slack.js";
+import { CALLBACK_ORIGIN } from "./origins.js";
 
 /**
  * Zoom, connected per podcaster (OAuth, a Zoom Marketplace app). Their cloud
@@ -24,7 +25,10 @@ const id = () => process.env.ZOOM_CLIENT_ID || "";
 const secret = () => process.env.ZOOM_CLIENT_SECRET || "";
 export const zoomReady = () => Boolean(id() && secret());
 const origin = (req: Request) => (process.env.PUBLIC_ORIGIN || `${req.protocol}://${req.get("host")}`).replace(/\/+$/, "");
-const redirectUri = (req: Request) => `${origin(req)}/api/zoom/callback`;
+/** The Zoom app's registered return address stays on militaryvoices.ai after the site moved to .io (origins.ts).
+ *  Local and preview runs keep their own host. */
+const redirectUri = (req: Request) =>
+  /militaryvoices?\.(ai|io)$/.test(req.get("host") ?? "") ? `${CALLBACK_ORIGIN}/api/zoom/callback` : `${origin(req)}/api/zoom/callback`;
 const basic = () => `Basic ${Buffer.from(`${id()}:${secret()}`).toString("base64")}`;
 
 /** The OAuth state: who started it and when, signed, so the callback can't be replayed for someone else. */

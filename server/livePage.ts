@@ -1,5 +1,5 @@
 // Your MilitaryVoices live page (Andrew, 22 Nov 2026: "Going live on their MilitaryVoices web page. They would toggle that
-// on"; the one-place Live settings mockup OK'd: "Yes, build it"). militaryvoices.ai/<handle>/live plays whatever the
+// on"; the one-place Live settings mockup OK'd: "Yes, build it"). militaryvoices.io/<handle>/live plays whatever the
 // podcaster has live right now: their studio's show (pressing Go live) or a stream they send in from StreamYard,
 // Restream or OBS. Viewers join the LiveKit room hidden and subscribe-only, so the page costs nothing until someone
 // watches, and the studio picture is the same one the recorder films.
@@ -14,8 +14,9 @@ import { isLiveKitConfigured, publicLiveKitUrl } from "./livekit.js";
 import { roomLookKey } from "./roomKit.js";
 import { bioPages, personalStudios, streamKeys, watchPages, type BioPageRow } from "../shared/schema.js";
 import { ownHlsBase, ownWatchOn, watchIdKey } from "./streamIn.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const norm = (e: string) => e.trim().toLowerCase();
 
 /** The live page is on unless they switched it off. */

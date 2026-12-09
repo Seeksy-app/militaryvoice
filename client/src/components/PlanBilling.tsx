@@ -81,7 +81,7 @@ export function PlanBilling() {
                   <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{p.credits} credits a month for clips and clean episodes</li>
                   <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{p.clipsPerEpisode} clips an episode</li>
                   <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{hoursWord(STUDIO_HOURS[p.key])} a month to record or go live</li>
-                  <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />Take the MilitaryVoices.ai bar off your SmartLink</li>
+                  <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />Take the MilitaryVoices.io bar off your SmartLink</li>
                 </ul>
                 <Button onClick={() => void go(p.key, () => startPlanCheckout(p.key))} disabled={busy !== null} className="mt-4 gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid={`billing-upgrade-${p.key}`}>
                   {spin(p.key) || <Sparkles className="h-4 w-4" />} Upgrade to {p.name}

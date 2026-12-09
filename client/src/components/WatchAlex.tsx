@@ -7,7 +7,7 @@ const NUDGES = [
   "Hope you're enjoying the show! Give us a thumbs up 👍",
   "Today is National Military Podcast Day. Thank you for being here.",
   "Got a question about today's lineup? Ask me right here.",
-  "Know someone who'd love this? Share militaryvoices.ai/watch",
+  "Know someone who'd love this? Share militaryvoices.io/watch",
   "Every show today is a veteran, a service member or a military family, in their own words.",
 ];
 

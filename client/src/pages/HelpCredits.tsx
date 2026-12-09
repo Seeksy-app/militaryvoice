@@ -14,7 +14,7 @@ import { ADDONS, CREDIT_PACKS, DEFAULT_OVERAGE_CAP_CENTS, FREE_DISCOVERY, OVERAG
  */
 export default function HelpCredits() {
   useEffect(() => {
-    document.title = "What uses credits — MilitaryVoices.ai help";
+    document.title = "What uses credits — MilitaryVoices.io help";
   }, []);
   const scale = PLANS.creator, pro = PLANS.pro, disc = ADDONS.discovery;
   const anim = (n: number) => episodeCredits({ captions: "animated" }, n);

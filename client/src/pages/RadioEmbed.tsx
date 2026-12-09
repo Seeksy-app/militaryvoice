@@ -8,8 +8,8 @@ export default function RadioEmbed() {
   return (
     <div className="flex min-h-screen flex-col justify-center bg-[#000741] p-2 text-white">
       <Player />
-      <a href="https://www.militaryvoices.ai/radio" target="_blank" rel="noreferrer" className="mt-2 text-center text-xs font-semibold text-white/80 hover:text-white">
-        MilitaryVoices Radio · Live From Anywhere · militaryvoices.ai/radio
+      <a href="https://www.militaryvoices.io/radio" target="_blank" rel="noreferrer" className="mt-2 text-center text-xs font-semibold text-white/80 hover:text-white">
+        MilitaryVoices Radio · Live From Anywhere · militaryvoices.io/radio
       </a>
     </div>
   );

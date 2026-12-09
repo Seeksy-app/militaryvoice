@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useInstall } from "@/lib/pwa";
 
-const APP_URL = "https://www.militaryvoices.ai/host/dashboard?source=app";
+const APP_URL = "https://www.militaryvoices.io/host/dashboard?source=app";
 
 /**
  * "Get the app": one tap where the browser can install it (Chrome, Edge,
@@ -137,7 +137,7 @@ export function AppInstallCard() {
     <div className="min-w-0">
       <p className="mb-2 text-sm font-semibold">iPhone and iPad</p>
       <ol className="space-y-2 text-sm">
-        <Step n={1}>Open <b>militaryvoices.ai</b> in <b>Safari</b>.</Step>
+        <Step n={1}>Open <b>militaryvoices.io</b> in <b>Safari</b>.</Step>
         <Step n={2}>Tap <b>Share</b> <Share className="inline h-4 w-4 align-[-3px]" />.</Step>
         <Step n={3}>Tap <b>Add to Home Screen</b> <SquarePlus className="inline h-4 w-4 align-[-3px]" />, then <b>Add</b>.</Step>
       </ol>
@@ -147,7 +147,7 @@ export function AppInstallCard() {
     <div className="min-w-0">
       <p className="mb-2 text-sm font-semibold">Android</p>
       <ol className="space-y-2 text-sm">
-        <Step n={1}>Open <b>militaryvoices.ai</b> in <b>Chrome</b>.</Step>
+        <Step n={1}>Open <b>militaryvoices.io</b> in <b>Chrome</b>.</Step>
         <Step n={2}>Tap the menu <MoreVertical className="inline h-4 w-4 align-[-3px]" />.</Step>
         <Step n={3}>Tap <b>Install app</b>, then <b>Install</b>.</Step>
       </ol>

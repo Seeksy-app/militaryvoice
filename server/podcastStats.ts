@@ -20,7 +20,7 @@ import { hostedAsStats, forwardedSources } from "./hosting.js";
  *
  * All three are boiled down to PodcastStatsData, so the screen shows one shape.
  */
-const UA = "MilitaryVoices.ai (hello@militaryvoices.ai)";
+const UA = "MilitaryVoices.io (hello@militaryvoices.ai)";
 const STALE_MS = 12 * 3600 * 1000;
 const day = (d: Date) => d.toISOString().slice(0, 10);
 

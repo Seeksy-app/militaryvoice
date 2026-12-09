@@ -10,8 +10,9 @@ import { bioPages, bioSubscribers, broadcastEvents, contactNotes, contacts, even
 import { PLANS } from "../shared/tokens.js";
 import { PATH_LABEL } from "../shared/crm.js";
 import { toE164 } from "./sms.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 const clip = (t: string, n: number) => { const s = (t || "").replace(/\s+/g, " ").trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
 const parseTags = (raw: string | null | undefined): string[] => { try { const v = JSON.parse(raw || "[]"); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };

@@ -1,5 +1,5 @@
 // Creators email their fans: the people who signed up on their SmartLink (Stay in touch).
-// The same block editor as the team's campaigns; sent from "<Show> via MilitaryVoices.ai",
+// The same block editor as the team's campaigns; sent from "<Show> via MilitaryVoices.io",
 // replies to the creator, an unsubscribe from their list only. Sending works through the list
 // a batch a minute (a cron), so a big list can't flood the mail service or our reputation.
 import type { Express, Request, RequestHandler } from "express";
@@ -12,8 +12,9 @@ import { getSessionEmail } from "./session.js";
 import { renderCreatorEmail, sendCreatorEmail } from "./email.js";
 import { uploadShowAsset } from "./photoStorage.js";
 import { bioPages, bioSubscribers, broadcastEvents, creatorCampaigns, creatorCampaignSends, type CreatorCampaignRow } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 /** A fair ceiling while it's new: a list this size is a creator, not a spammer. */

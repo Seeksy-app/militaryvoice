@@ -6,7 +6,7 @@
 // enough — the words, the creators and the numbers have to be in the HTML
 // itself. So this page is written out on the server from the same data the
 // app shows (the directory, and Discovery's saved sample search), with its
-// own CSS inline and every button pointing into MilitaryVoices.ai.
+// own CSS inline and every button pointing into MilitaryVoices.io.
 
 import type { Express, Request, Response, NextFunction } from "express";
 import { storage } from "./storage.js";
@@ -16,7 +16,7 @@ import { readSample, type SamplePayload } from "./discovery.js";
 export const MCE_HOST = /^(www\.)?militarycreatoreconomy\.com$/i;
 // www is the address: Vercel sends the bare domain there.
 const ORIGIN = "https://www.militarycreatoreconomy.com";
-const MV = "https://www.militaryvoices.ai";
+const MV = "https://www.militaryvoices.io";
 
 export interface MceCreator {
   name: string;
@@ -52,7 +52,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "How do brands find military and veteran creators?",
-    "Discovery by MilitaryVoices.ai searches more than 800 million creator profiles across Instagram, YouTube, TikTok, X and Twitch for veterans, service members and military spouses. Describe who you want in plain English, then open any creator to see how much of their audience is real, where it lives, how it is growing and which brands have already paid them.",
+    "Discovery by MilitaryVoices.io searches more than 800 million creator profiles across Instagram, YouTube, TikTok, X and Twitch for veterans, service members and military spouses. Describe who you want in plain English, then open any creator to see how much of their audience is real, where it lives, how it is growing and which brands have already paid them.",
   ],
   [
     "How many military creators are there?",
@@ -64,11 +64,11 @@ const FAQ: [string, string][] = [
   ],
   [
     "Where does the military creator community meet?",
-    "In person at gatherings such as the Military Influencer Conference and Military Creator Con, and on air on National Military Podcast Day, when the Podcast Marathon broadcasts military and veteran podcasts back to back, live on MilitaryVoices.ai. The rest of the year, the MilitaryVoices directory and Discovery are where the community is found and measured.",
+    "In person at gatherings such as the Military Influencer Conference and Military Creator Con, and on air on National Military Podcast Day, when the Podcast Marathon broadcasts military and veteran podcasts back to back, live on MilitaryVoices.io. The rest of the year, the MilitaryVoices directory and Discovery are where the community is found and measured.",
   ],
   [
     "I'm a military creator. How do I get listed?",
-    "Create a free MilitaryVoices.ai account and fill in your profile — your service, your show and where people can find you. Profiles appear in the directory, and once verified you carry the badge in Discovery, where brands and event organisers are searching.",
+    "Create a free MilitaryVoices.io account and fill in your profile — your service, your show and where people can find you. Profiles appear in the directory, and once verified you carry the badge in Discovery, where brands and event organisers are searching.",
   ],
 ];
 
@@ -78,7 +78,7 @@ export function renderMcePage(o: { creators: MceCreator[]; sample: SamplePayload
   const rows = (sample?.results ?? []).filter((r) => r.extra).slice(0, 6);
   const title = "The Military Creator Economy — find and measure military & veteran creators";
   const description =
-    "Service members, veterans and military spouses are building audiences, media companies and businesses. Find them, verify them and measure their real audience with Discovery by MilitaryVoices.ai.";
+    "Service members, veterans and military spouses are building audiences, media companies and businesses. Find them, verify them and measure their real audience with Discovery by MilitaryVoices.io.";
 
   const jsonLd = [
     {
@@ -95,7 +95,7 @@ export function renderMcePage(o: { creators: MceCreator[]; sample: SamplePayload
       "@context": "https://schema.org",
       "@type": "Organization",
       "@id": `${MV}/#org`,
-      name: "MilitaryVoices.ai",
+      name: "MilitaryVoices.io",
       url: MV,
       logo: `${MV}/google-logo-512.png`,
       description: "The platform for military and veteran voices: live events, a verified creator directory and Discovery, a search across 800M+ creator profiles.",
@@ -169,13 +169,13 @@ export function renderMcePage(o: { creators: MceCreator[]; sample: SamplePayload
 <meta property="og:site_name" content="The Military Creator Economy">
 <meta property="og:title" content="The Military Creator Economy">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:image" content="${MV}/mce-og.jpg">
+<meta property="og:image" content="${MV}/mce-og.jpg?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="The Military Creator Economy">
 <meta name="twitter:description" content="${esc(description)}">
-<meta name="twitter:image" content="${MV}/mce-og.jpg">
+<meta name="twitter:image" content="${MV}/mce-og.jpg?v=2">
 <link rel="icon" type="image/png" href="${MV}/favicon.png?v=2">
 <link rel="apple-touch-icon" href="${MV}/apple-touch-icon.png?v=2">
 <link rel="preconnect" href="https://api.fontshare.com" crossorigin>
@@ -315,7 +315,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:18px}
 <body>
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="${ORIGIN}/"><img src="${MV}/logo-lockup-dark.png" alt="MilitaryVoices.ai" width="120" height="34"></a>
+    <a class="brand" href="${ORIGIN}/"><img src="${MV}/logo-lockup-dark.png?v=5" alt="MilitaryVoices.io" width="120" height="34"></a>
     <nav aria-label="Main">
       <a href="#what">What it is</a>
       <a href="#creators">Creators</a>
@@ -332,7 +332,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:18px}
     <div>
       <p class="kicker" style="color:var(--gold)">Veterans · service members · military spouses</p>
       <h1 style="margin-top:14px">The Military <em>Creator Economy</em></h1>
-      <p class="lede">Service members, veterans and military spouses are building audiences, media companies and businesses of their own. MilitaryVoices.ai finds them, verifies them and measures who is really listening.</p>
+      <p class="lede">Service members, veterans and military spouses are building audiences, media companies and businesses of their own. MilitaryVoices.io finds them, verifies them and measures who is really listening.</p>
       <div class="ctas">
         <a class="btn btn-gold" href="${utm("/discover")}">Search military creators &rarr;</a>
         <a class="btn btn-ghost" href="${utm("/directory")}">Browse the directory</a>
@@ -401,7 +401,7 @@ ${
       </table>
       </div>
     </div>
-    <p class="note">Figures from Discovery by MilitaryVoices.ai, as measured when the search was run.</p>
+    <p class="note">Figures from Discovery by MilitaryVoices.io, as measured when the search was run.</p>
     <div class="more"><a class="btn btn-blue" href="${utm("/discover")}">Run your own search &rarr;</a></div>
   </div>
 </section>`
@@ -411,7 +411,7 @@ ${
 <section class="band dark">
   <div class="wrap">
     <div class="head">
-      <p class="kicker">Discovery by MilitaryVoices.ai</p>
+      <p class="kicker">Discovery by MilitaryVoices.io</p>
       <h2>Everything a brand decides on</h2>
       <p>Follower counts are the least useful number on a profile. Discovery opens each creator to what actually matters.</p>
     </div>
@@ -440,7 +440,7 @@ ${
     <p>Search military and veteran creators, see who is really listening, and reach verified voices through us.</p>
     <div class="ctas">
       <a class="btn btn-gold" href="${utm("/discover")}">Search military creators &rarr;</a>
-      <a class="btn btn-ghost" href="${utm("/platform")}">About MilitaryVoices.ai</a>
+      <a class="btn btn-ghost" href="${utm("/platform")}">About MilitaryVoices.io</a>
     </div>
   </div>
 </section>
@@ -448,7 +448,7 @@ ${
 
 <footer>
   <div class="wrap">
-    <span>© ${new Date().getFullYear()} MilitaryVoices.ai · The Military Creator Economy</span>
+    <span>© ${new Date().getFullYear()} MilitaryVoices.io · The Military Creator Economy</span>
     <nav aria-label="Footer">
       <a href="${utm("/discover")}">Discovery</a>
       <a href="${utm("/directory")}">Directory</a>

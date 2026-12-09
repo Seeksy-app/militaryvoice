@@ -400,7 +400,7 @@ function picksPrompt(airline: string, picks: CallPick[]) {
 function callPrompt(airline: string, f: CallFlight, webPrice: number | null) {
   const trip = tripOf(f);
   const greeting = `Hi, I'm an automated assistant calling on behalf of a traveler who's an active-duty U.S. service member. I'm not booking today, just asking about a fare. Is this the right place to ask about military fares?`;
-  const prompt = `You are an automated phone assistant for MilitaryVoices.ai. You are calling ${airline} reservations on behalf of one traveler, an active-duty U.S. service member traveling for personal reasons (a conference or speaking trip, not on orders). Your one job is to learn whether ${airline} has a military fare on one exact itinerary, and what it costs.
+  const prompt = `You are an automated phone assistant for MilitaryVoices.io. You are calling ${airline} reservations on behalf of one traveler, an active-duty U.S. service member traveling for personal reasons (a conference or speaking trip, not on orders). Your one job is to learn whether ${airline} has a military fare on one exact itinerary, and what it costs.
 
 The itinerary, one adult, ${f.cabin || "economy"}: ${trip}.${webPrice ? ` The public web price is $${webPrice.toFixed(2)} total.` : ""}
 
@@ -777,7 +777,7 @@ export function registerCreatorTravel(app: Express, requireHostSession: RequestH
               agent: {
                 language: "en",
                 first_message: "Hi, I'm an automated assistant calling on behalf of a traveler. I'm not booking today, just asking about a fare.",
-                prompt: { prompt: "You are an automated phone assistant for MilitaryVoices.ai asking an airline about one fare. Each call brings its own instructions. Never give any personal detail, and never book, pay or agree to anything." },
+                prompt: { prompt: "You are an automated phone assistant for MilitaryVoices.io asking an airline about one fare. Each call brings its own instructions. Never give any personal detail, and never book, pay or agree to anything." },
               },
               conversation: { max_duration_seconds: 1500 },
             },

@@ -17,6 +17,7 @@ import { waitUntil } from "@vercel/functions";
 import { db, storage } from "./storage.js";
 import { seal, unseal } from "./secretBox.js";
 import { getAdminEmail, getSessionEmail } from "./session.js";
+import { CALLBACK_ORIGIN } from "./origins.js";
 
 const clean = (v?: string) => (v ?? "").trim().replace(/^["']|["']$/g, "");
 const clientId = () => clean(process.env.LINKEDIN_CLIENT_ID);
@@ -25,12 +26,12 @@ export const isLinkedinConfigured = () => !!clientId() && !!clientSecret();
 
 const API = "https://api.linkedin.com/v2";
 const OAUTH = "https://www.linkedin.com/oauth/v2";
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
-/** The one registered on the app's Auth tab (4 Dec 2026). Local and preview runs keep their own. */
-export const LINKEDIN_CALLBACK = `${ORIGIN}/api/linkedin/callback`;
+/** The one registered on the app's Auth tab (4 Dec 2026), on militaryvoices.ai even after the site moved to .io
+ *  (origins.ts). Local and preview runs keep their own. */
+export const LINKEDIN_CALLBACK = `${CALLBACK_ORIGIN}/api/linkedin/callback`;
 const callbackFor = (req: Request) => {
   const host = req.get("host") ?? "";
-  return /militaryvoices?\.ai$/.test(host) ? LINKEDIN_CALLBACK : `${req.protocol}://${host}/api/linkedin/callback`;
+  return /militaryvoices?\.(ai|io)$/.test(host) ? LINKEDIN_CALLBACK : `${req.protocol}://${host}/api/linkedin/callback`;
 };
 const DAY = 86_400_000;
 const now = () => new Date().toISOString();
@@ -263,7 +264,7 @@ export function linkedinAfterStart(email: string, title: string): void {
       await sleep(timing.pollMs);
     }
     if (status !== "AVAILABLE") { console.warn("[linkedin] the stream never showed as live:", email, status || "no status"); return; }
-    const text = `${title.trim() || "Live now"}\n\nLive on MilitaryVoices.ai`.slice(0, 2900);
+    const text = `${title.trim() || "Live now"}\n\nLive on MilitaryVoices.io`.slice(0, 2900);
     const post = await postLive(a.accessToken, a.urn, a.liveAsset, text);
     await setFields(email, { livePost: post || "posted" });
   })().catch((e) => console.warn("[linkedin] post failed:", email, (e as Error).message)));

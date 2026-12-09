@@ -4,8 +4,10 @@
 import crypto from "node:crypto";
 import { sql } from "drizzle-orm";
 import { db, storage } from "../storage.js";
+import { CALLBACK_ORIGIN } from "../origins.js";
 
-export const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+/** The issuer and the connector address saved in Claude and ChatGPT: they stay on militaryvoices.ai (origins.ts). */
+export const ORIGIN = CALLBACK_ORIGIN;
 /** The connector's address, the one the creator pastes into Claude or ChatGPT. */
 export const RESOURCE = `${ORIGIN}/mcp`;
 

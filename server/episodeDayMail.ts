@@ -1,10 +1,11 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { hostedEpisodes, hostedFeedHits, hostedShows, hostPosts, type PostResult } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
 /**
  * The episode-day email (27 Nov 2026, first for Frank's Bounce Back): the morning an episode goes out, its links and its
- * clips, from MilitaryVoices.ai <hello@> as the team (outbox sender "riccoh" = default from, Riccoh blind-copied).
+ * clips, from MilitaryVoices.io <hello@> as the team (outbox sender "riccoh" = default from, Riccoh blind-copied).
  * Queued in the outbox with kind "episode-day:<episodeId>" and filled in at send time, so every link is a real one.
  * If any link isn't live yet (the episode, Apple or Spotify not showing it, no clips), it is held,
  * never sent with a gap: the outbox tries again every 5 minutes until 11:45 am ET, then marks it "held" with the
@@ -13,7 +14,7 @@ import { hostedEpisodes, hostedFeedHits, hostedShows, hostPosts, type PostResult
  * the YouTube line out.
  */
 export const EPISODE_DAY_KIND = "episode-day:";
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 
 /**
  * When a link isn't live yet at send time (PM, 27 Nov): try again in 5 minutes, and send the moment everything resolves,
@@ -141,11 +142,11 @@ export async function episodeDayMail(episodeId: number, nowIso = new Date().toIS
     "Your clips and creatives",
     ...lines.map((l) => `- ${l.title} (${l.len}): ${l.url}`),
     "",
-    "Each link downloads the file, ready to post. The same clips are waiting for you in Pōstify, in your account, to review and publish to your channels whenever you like: https://www.militaryvoices.ai/host/dashboard/postify. If you'd rather we post them for you, just reply and we'll take care of it.",
+    "Each link downloads the file, ready to post. The same clips are waiting for you in Pōstify, in your account, to review and publish to your channels whenever you like: https://www.militaryvoices.io/host/dashboard/postify. If you'd rather we post them for you, just reply and we'll take care of it.",
     "",
     "Reply to this email if you'd like anything changed.",
     "",
-    "The MilitaryVoices.ai team",
+    "The MilitaryVoices.io team",
   ].join("\n");
   // Plain, as text: the html part is the same words with the links clickable, nothing more.
   const link = (u: string) => `<a href="${esc(u)}">${esc(u)}</a>`;
@@ -153,7 +154,7 @@ export async function episodeDayMail(episodeId: number, nowIso = new Date().toIS
     + `<p>Hi ${esc(first)},</p><p>${esc(`${num}"${e.title}", is live this morning. Here is everything you need to share it.`)}</p>`
     + `<p>Listen and share<br>- Your show page: ${link(mv)}<br>- Apple Podcasts: ${link(apple.url)}<br>- Spotify: ${link(spotify.url)}${youtube ? `<br>- YouTube: ${link(youtube)}` : ""}</p>`
     + `<p>Your clips and creatives<br>${lines.map((l) => `- ${esc(l.title)} (${l.len}): ${link(l.url)}`).join("<br>")}</p>`
-    + `<p>Each link downloads the file, ready to post. The same clips are waiting for you in Pōstify, in your account, to review and publish to your channels whenever you like: ${link("https://www.militaryvoices.ai/host/dashboard/postify")}. If you'd rather we post them for you, just reply and we'll take care of it.</p>`
-    + `<p>Reply to this email if you'd like anything changed.</p><p>The MilitaryVoices.ai team</p></div>`;
+    + `<p>Each link downloads the file, ready to post. The same clips are waiting for you in Pōstify, in your account, to review and publish to your channels whenever you like: ${link("https://www.militaryvoices.io/host/dashboard/postify")}. If you'd rather we post them for you, just reply and we'll take care of it.</p>`
+    + `<p>Reply to this email if you'd like anything changed.</p><p>The MilitaryVoices.io team</p></div>`;
   return { ok: true, subject, text, html };
 }

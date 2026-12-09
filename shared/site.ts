@@ -1,4 +1,4 @@
-// The free podcast website at militaryvoices.ai/<handle>/show (12 Oct 2026).
+// The free podcast website at militaryvoices.io/<handle>/show (12 Oct 2026).
 
 export interface SiteEpisode {
   /** h<hosted episode id> or r<8 hex of the feed guid>. */

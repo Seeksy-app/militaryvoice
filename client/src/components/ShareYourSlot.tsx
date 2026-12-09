@@ -58,12 +58,12 @@ export function ShareYourSlot({
   podcastName: string;
   whenLabel: string;
 }) {
-  const origin = typeof window === "undefined" ? "https://www.militaryvoices.ai" : window.location.origin;
+  const origin = typeof window === "undefined" ? "https://www.militaryvoices.io" : window.location.origin;
   const url = `${origin}/s/${signupId}`;
 
   const caption =
     `I'm live on National Military Podcast Day.\n\n` +
-    `${podcastName} — ${whenLabel}, as part of the Podcast Marathon on MilitaryVoices.ai.\n\n` +
+    `${podcastName} — ${whenLabel}, as part of the Podcast Marathon on MilitaryVoices.io.\n\n` +
     `Set a reminder and tune in: ${url}`;
 
   const targets = [
@@ -147,7 +147,7 @@ export function ShareYourSlot({
                 loading="lazy"
               />
               <span className="flex items-center justify-between gap-2 bg-card px-3 py-2 text-xs text-muted-foreground">
-                militaryvoices.ai
+                militaryvoices.io
                 <ExternalLink className="h-3 w-3" />
               </span>
             </a>

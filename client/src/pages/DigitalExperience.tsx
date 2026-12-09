@@ -325,7 +325,7 @@ export default function DigitalExperience() {
               Your show, live on <span className="text-[#000741] dark:text-[#F0A71F]">MilitaryVoices <span className="underline decoration-[#FAB713] decoration-[length:0.09em] underline-offset-[0.12em] [text-decoration-skip-ink:none] dark:no-underline" data-testid="dx-radio-word">Radio</span></span>
             </h1>
             <p className="mt-5 max-w-xl text-xl font-bold leading-snug [text-wrap:pretty] sm:text-2xl">The live station for military and veteran voices, weekdays 7&nbsp;am&nbsp;– 10&nbsp;pm&nbsp;ET.</p>
-            <p className="mt-3 max-w-xl text-base text-[#475467] [text-wrap:pretty] dark:text-white/80 sm:text-lg sm:leading-snug">Book a 30- or 60-minute slot and go live on LiveOne, YouTube and MilitaryVoices.ai. Our AI producer opens and closes your show. You just talk.</p>
+            <p className="mt-3 max-w-xl text-base text-[#475467] [text-wrap:pretty] dark:text-white/80 sm:text-lg sm:leading-snug">Book a 30- or 60-minute slot and go live on LiveOne, YouTube and MilitaryVoices.io. Our AI producer opens and closes your show. You just talk.</p>
             <div className="mt-7 flex flex-wrap items-center gap-4">
               <a href="#pick-a-time" className="inline-flex h-12 items-center rounded-full bg-[#F0A71F] px-7 text-base font-bold text-[#1a1200] hover:bg-[#f5b94a]" data-testid="dx-pick-cta">Book my slot ↓</a>
               <a href="/radio" className="text-sm font-semibold text-[#475467] underline underline-offset-4 hover:text-[#000741] dark:text-white/85 dark:hover:text-white" data-testid="dx-listen">Listen live →</a>

@@ -9,7 +9,7 @@ import { GuestAnswers, useGuestInvite } from "@/pages/GuestInvite";
 import { CalIcon, HostFace, SelectBox, dateLabel, dayIn, field, link, navyBtn, quietBtn, timeIn, zoneName, zoneOptions } from "@/components/booking/bookingUi";
 
 /**
- * A creator's booking page, militaryvoices.ai/<handle>/book (Andrew approved the mockup, 29 Nov: "they all look good,
+ * A creator's booking page, militaryvoices.io/<handle>/book (Andrew approved the mockup, 29 Nov: "they all look good,
  * A everywhere"): who you're meeting on the left, the month and that day's times on the right, then name and email.
  * /<handle>/book/b/<token> is the guest's own booking: the confirmation, and where they move or cancel it.
  * ?invite=<token> (29 Nov): the guest came from the host's invitation, which has one call to action, Pick a time (Andrew: "if
@@ -33,7 +33,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen bg-[#f5f6f8] px-4 py-6 text-foreground dark:bg-background sm:px-8 sm:py-12">
       {children}
-      <p className="mt-8 text-center text-[12.5px] text-muted-foreground">Booking by <a href="/" className="font-semibold hover:underline">MilitaryVoices.ai</a></p>
+      <p className="mt-8 text-center text-[12.5px] text-muted-foreground">Booking by <a href="/" className="font-semibold hover:underline">MilitaryVoices.io</a></p>
     </div>
   );
 }
@@ -204,7 +204,7 @@ export default function BookPage({ handle }: { handle: string }) {
   const qc = useQueryClient();
   // The server says whether the token is this host's invite (d.invite); anyone else's books as a plain booking.
   const invite = useMemo(inviteParam, []);
-  useEffect(() => { document.title = "Book a time · MilitaryVoices.ai"; }, []);
+  useEffect(() => { document.title = "Book a time · MilitaryVoices.io"; }, []);
   return (
     <Shell>
       {pick ? (
@@ -233,7 +233,7 @@ export function BookingManage({ handle, token }: { handle: string; token: string
   const q = b?.questions && !b.questions.done ? b.questions : null;
   const inv = useGuestInvite(q?.token ?? null);
   const [answered, setAnswered] = useState(false);
-  useEffect(() => { document.title = "Your booking · MilitaryVoices.ai"; }, []);
+  useEffect(() => { document.title = "Your booking · MilitaryVoices.io"; }, []);
 
   if (error) return <Shell><Plain title="We couldn't find that booking" body="The link may be wrong. Check the email we sent you." ><a href={`/${handle}/book`} className={`mt-4 inline-block text-sm ${link}`}>Book a new time</a></Plain></Shell>;
   if (!b || (q && inv.isLoading)) return <Shell><div className="mx-auto w-full max-w-[560px] rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">Loading your booking…</div></Shell>;

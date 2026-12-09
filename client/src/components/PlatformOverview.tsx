@@ -74,7 +74,7 @@ export function PlatformOverview() {
   return (
     <div className="max-w-6xl space-y-6" data-testid="platform-overview">
       <div>
-        <h2 className="text-2xl font-bold tracking-tight">MilitaryVoices.ai</h2>
+        <h2 className="text-2xl font-bold tracking-tight">MilitaryVoices.io</h2>
         <p className="mt-1 text-sm text-muted-foreground">Who's waiting on you, and the week in numbers.</p>
       </div>
 

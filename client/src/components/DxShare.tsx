@@ -119,7 +119,7 @@ export async function draw(b: DxShareBooking, shape: "square" | "story"): Promis
   x.fillStyle = "#fff"; x.font = font(700, shape === "square" ? 28 : 40);
   x.fillText("Listen or watch live at", cx, H - (shape === "square" ? 128 : 262));
   x.fillStyle = "#F0A71F"; x.font = font(900, shape === "square" ? 34 : 48);
-  x.fillText("militaryvoices.ai/radio", cx, H - (shape === "square" ? 82 : 196));
+  x.fillText("militaryvoices.io/radio", cx, H - (shape === "square" ? 82 : 196));
   x.fillStyle = "rgba(255,255,255,0.65)"; x.font = font(700, shape === "square" ? 22 : 30);
   x.fillText("Live From Anywhere · M–F 7 am – 10 pm ET", cx, H - (shape === "square" ? 36 : 90));
   try { return c.toDataURL("image/png"); } catch { return ""; }

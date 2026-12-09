@@ -7,8 +7,9 @@
 // file. An item missing any of them stays hidden, even if it's listed here.
 import type { Express, RequestHandler } from "express";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 
 export interface LibrarySource {
   /** Where it came from, e.g. "Freesound" or "Free Music Archive". */

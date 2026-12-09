@@ -28,7 +28,7 @@ export function ConnectedApps() {
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(0);
   if (!data?.open) return null;
-  const link = data.link ?? "https://www.militaryvoices.ai/mcp";
+  const link = data.link ?? "https://www.militaryvoices.io/mcp";
   const copy = async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 1600); } catch { /* the link is on screen to select */ } };
   const disconnect = async (id: number) => {
     setBusy(id);

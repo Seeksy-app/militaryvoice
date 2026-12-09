@@ -6,8 +6,9 @@ import { siteSettings } from "../shared/schema.js";
 import { db, storage } from "./storage.js";
 import { setNotice } from "./notices.js";
 import { sendOneOffEmail } from "./email.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const SITE = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const SITE = SITE_ORIGIN;
 
 /**
  * Accounts that never get the alert: Andrew's own and the test ones (OCS, the Veteran Benefits
@@ -44,7 +45,7 @@ export function outOfCreditsEmail(first: string): { subject: string; text: strin
       `1. Add a credit pack: ${creditsLink("packs")}`,
       `2. Move up a plan for more credits every month: ${creditsLink("plans")}`,
       "",
-      "The MilitaryVoices.ai team",
+      "The MilitaryVoices.io team",
     ].join("\n"),
   };
 }

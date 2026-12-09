@@ -303,7 +303,7 @@ function OneDirectory({ slug, onBack }: { slug: string; onBack: () => void }) {
             </div>
           )}
           <p className="text-xs text-muted-foreground">
-            {all ? "Public: on the Member Directory at militaryvoices.ai/directory; members can switch it themselves on their Profile. Featured: shown first." : "Public: shown on this directory's page. Featured: shown first. Hidden members stay in the directory, just not on the page."}
+            {all ? "Public: on the Member Directory at militaryvoices.io/directory; members can switch it themselves on their Profile. Featured: shown first." : "Public: shown on this directory's page. Featured: shown first. Hidden members stay in the directory, just not on the page."}
           </p>
         </>
       )}

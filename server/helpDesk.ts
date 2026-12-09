@@ -12,8 +12,9 @@ import { getSessionEmail } from "./session.js";
 import { slackNote } from "./slack.js";
 import { onTextReply, sendSms, toE164 } from "./sms.js";
 import { helpQuestions, inboundEmails, podcasterProfiles, type HelpQuestionRow } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 export const WAIT_MS = 5 * 60_000;
 const PHONE_SETTING = "help-desk:phone";

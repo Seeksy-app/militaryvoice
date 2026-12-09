@@ -1,5 +1,5 @@
 /*
- * The MilitaryVoices.ai app's service worker.
+ * The MilitaryVoices.io app's service worker.
  *
  * What it keeps: the app itself (the hashed /assets/ files, which never change
  * once built), icons and images, and a page for when there's no connection.
@@ -90,9 +90,9 @@ self.addEventListener("fetch", (event) => {
  */
 self.addEventListener("push", (event) => {
   let msg = {};
-  try { msg = event.data ? event.data.json() : {}; } catch { msg = { title: "MilitaryVoices.ai", body: event.data ? event.data.text() : "" }; }
+  try { msg = event.data ? event.data.json() : {}; } catch { msg = { title: "MilitaryVoices.io", body: event.data ? event.data.text() : "" }; }
   event.waitUntil(
-    self.registration.showNotification(msg.title || "MilitaryVoices.ai", {
+    self.registration.showNotification(msg.title || "MilitaryVoices.io", {
       body: msg.body || "",
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",

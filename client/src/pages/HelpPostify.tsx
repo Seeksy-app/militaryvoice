@@ -12,7 +12,7 @@ import { Wand2 } from "lucide-react";
  */
 export default function HelpPostify() {
   useEffect(() => {
-    document.title = "Edit episodes and clips in Pōstify — MilitaryVoices.ai help";
+    document.title = "Edit episodes and clips in Pōstify — MilitaryVoices.io help";
   }, []);
 
   return (

@@ -30,7 +30,7 @@ export default function PromoDiscovery() {
 
         {/* left: who we are and what it does */}
         <div className="absolute left-[110px] top-1/2 w-[860px] -translate-y-1/2">
-          <img src="/logo-lockup-dark.png?v=4" alt="MilitaryVoices.ai" className="h-[118px] w-auto" />
+          <img src="/logo-lockup-dark.png?v=5" alt="MilitaryVoices.io" className="h-[118px] w-auto" />
           <div className="mt-12 inline-flex items-center gap-2 rounded-full border-2 border-[#F0A71F]/70 px-5 py-2 text-[22px] font-semibold uppercase tracking-[0.12em] text-[#F0A71F]">
             <Sparkles className="h-6 w-6" /> New · MilitaryVoices Discovery
           </div>
@@ -55,9 +55,9 @@ export default function PromoDiscovery() {
           </div>
           <div className={`absolute inset-0 flex items-center justify-center transition-all duration-700 ${phase === "qr" ? "opacity-100" : "scale-95 opacity-0"}`}>
             <div className="w-[560px] rounded-[40px] bg-white p-10 text-center text-[#04102b] shadow-[0_50px_120px_-30px_rgba(0,0,0,0.8)]">
-              <img src="/creative/discovery-qr.png" alt="QR code to militaryvoices.ai/discover" className="mx-auto h-[440px] w-[440px] [image-rendering:pixelated]" />
+              <img src="/creative/discovery-qr.png" alt="QR code to militaryvoices.io/discover" className="mx-auto h-[440px] w-[440px] [image-rendering:pixelated]" />
               <div className="mt-6 text-[44px] font-semibold tracking-tight">Scan to try it free</div>
-              <div className="mt-1 text-[30px] text-[#04102b]/60">militaryvoices.ai/discover</div>
+              <div className="mt-1 text-[30px] text-[#04102b]/60">militaryvoices.io/discover</div>
             </div>
           </div>
         </div>

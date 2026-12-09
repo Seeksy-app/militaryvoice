@@ -1,5 +1,6 @@
 import { mailGuard } from "./mailGuard.js";
 import { guestWhere, otherLinkCopy } from "../shared/guestWhere.js";
+import { SITE_ORIGIN } from "./origins.js";
 // Confirmation emails via Resend. Works two ways:
 //  - Vercel/production: set RESEND_API_KEY to a real Resend API key. Requests hit
 //    api.resend.com directly with the standard `Authorization: Bearer` header.
@@ -10,7 +11,7 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_BASE = process.env.CUSTOM_CRED_API_RESEND_COM_URL || "https://api.resend.com";
 const RESEND_PROXY_TOKEN = process.env.CUSTOM_CRED_API_RESEND_COM_TOKEN;
 
-const FROM_ADDRESS = "MilitaryVoices.ai <hello@militaryvoices.ai>";
+const FROM_ADDRESS = "MilitaryVoices.io <hello@militaryvoices.ai>";
 /**
  * Bulk mail (broadcasts, automations, fan campaigns, the magazine) goes out
  * from news.militaryvoices.ai, so a newsletter's spam reports can never touch
@@ -19,7 +20,7 @@ const FROM_ADDRESS = "MilitaryVoices.ai <hello@militaryvoices.ai>";
  */
 export const BULK_ADDRESS = "hello@news.militaryvoices.ai";
 export const REPLY_ADDRESS = "hello@militaryvoices.ai";
-const SITE = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const SITE = SITE_ORIGIN;
 
 /** Header images live in /public/email; one per mood so emails can rotate. */
 export const EMAIL_BANNERS = {
@@ -76,7 +77,7 @@ export function emailShell(o: {
              the wave in half. A plain <img> has none of those problems: it
              always shows the whole thing, at every width, in every client. -->
         <tr><td style="padding:0;background:#053877;font-size:0;line-height:0;" bgcolor="#053877">
-          <img src="${o.banner}" width="700" alt="${escapeHtml(o.bannerAlt ?? "MilitaryVoices.ai")}"
+          <img src="${o.banner}" width="700" alt="${escapeHtml(o.bannerAlt ?? "MilitaryVoices.io")}"
                style="display:block;width:100%;max-width:700px;height:auto;border:0;">
         </td></tr>
         <!-- The brand bar: what this email is on the left, the mark on the
@@ -90,7 +91,7 @@ export function emailShell(o: {
               </td>
               <td align="right" valign="middle" style="font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;white-space:nowrap;padding-left:18px;">
                 <img src="${SITE}/logo-wave.png" width="58" height="17" alt="" style="display:block;border:0;margin:0 0 5px auto;">
-                <p style="margin:0;color:#ffffff;font-size:10px;font-weight:700;letter-spacing:0.10em;text-transform:uppercase;opacity:0.85;">MilitaryVoices.ai</p>
+                <p style="margin:0;color:#ffffff;font-size:10px;font-weight:700;letter-spacing:0.10em;text-transform:uppercase;opacity:0.85;">MilitaryVoices.io</p>
               </td>
             </tr>
           </table>
@@ -104,7 +105,7 @@ export function emailShell(o: {
         <tr><td style="padding:16px 32px 28px;color:#6b7280;font-size:13px;line-height:1.6;">${o.footerNote ?? "Questions? Reply to this email and a human will read it."}</td></tr>
         <tr><td style="background:#053877;padding:20px 32px;">
           <img src="${SITE}/logo-wave.png" width="54" alt="" style="display:block;border:0;margin:0 0 8px;">
-          <p style="margin:0;color:#ffffff;font-size:14px;font-weight:700;">MilitaryVoices.ai</p>
+          <p style="margin:0;color:#ffffff;font-size:14px;font-weight:700;">MilitaryVoices.io</p>
           <p style="margin:2px 0 0;color:#c8d8ee;font-size:12px;line-height:1.6;">The platform for military and veteran creators ·
             <a href="${SITE}/host/dashboard" style="color:#F0A71F;text-decoration:none;">Your dashboard</a> ·
             <a href="${SITE}/events" style="color:#F0A71F;text-decoration:none;">Events</a></p>
@@ -175,7 +176,7 @@ export const RADIO_RECORDED_COPY = {
   confirmation: (maxMinutes: number) => `You picked a recorded episode. Upload it in your Radio booth by 30 minutes before your time. It can run up to ${maxMinutes} minutes. We'll check it and show "Ready to air" there once it's set.`,
   status: { ready: "Ready to air", none: "not uploaded yet", checking: "being checked", refused: "can't air" } as const,
   finalLine: (status: string) => `Your episode: ${status}. Uploads close 30 minutes before your time.`,
-  onAirReady: (airs: string) => `Your episode airs at ${airs}. Nothing to do: you can listen live at militaryvoices.ai/radio.`,
+  onAirReady: (airs: string) => `Your episode airs at ${airs}. Nothing to do: you can listen live at militaryvoices.io/radio.`,
   onAirMissing: (closes: string) => `Your episode isn't ready to air yet. Upload it by ${closes}, or go live instead from the same page.`,
 };
 export type RadioRecordedState = keyof typeof RADIO_RECORDED_COPY.status;
@@ -382,15 +383,15 @@ export async function sendStudioLeftLiveEmail(v: { to: string; studioName: strin
     subject,
     html: emailShell({
       banner: EMAIL_BANNERS.studio,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: escapeHtml(v.studioName || "Your studio"),
       heading: subject,
       body: `<p style="margin:0 0 14px;">${lead}${more ? ` ${more}` : ""}</p>`,
       ...(v.recorded ? { cta: { href: libraryUrl, label: "Open your Library" } } : {}),
-      secondary: `<p style="margin:18px 0 0;color:#374151;font-size:16px;">The MilitaryVoices.ai team</p>`,
+      secondary: `<p style="margin:18px 0 0;color:#374151;font-size:16px;">The MilitaryVoices.io team</p>`,
       footerNote: `You're getting this because you ${v.live ? "went live" : "recorded"} from your MilitaryVoices studio.`,
     }),
-    text: `${subject}\n\n${lead}${more ? ` ${more}` : ""}\n${v.recorded ? `\nOpen your Library: ${libraryUrl}\n` : ""}\nThe MilitaryVoices.ai team\n\nYou're getting this because you ${v.live ? "went live" : "recorded"} from your MilitaryVoices studio.\n`,
+    text: `${subject}\n\n${lead}${more ? ` ${more}` : ""}\n${v.recorded ? `\nOpen your Library: ${libraryUrl}\n` : ""}\nThe MilitaryVoices.io team\n\nYou're getting this because you ${v.live ? "went live" : "recorded"} from your MilitaryVoices studio.\n`,
   });
 }
 
@@ -466,13 +467,13 @@ export async function sendLoginCodeEmail(input: LoginCodeEmailInput): Promise<bo
     subject: `Your sign-in code: ${input.code}`,
     html: emailShell({
       banner: input.context === "dx" ? `${SITE}/dx/email.jpg` : input.context === "bf" ? `${SITE}/bf/email.jpg` : EMAIL_BANNERS.signin,
-      bannerAlt: input.context === "dx" ? "MilitaryVoices Radio" : input.context === "bf" ? "Black Friday Special: Founding Members 2026, 30 days free" : "MilitaryVoices.ai",
+      bannerAlt: input.context === "dx" ? "MilitaryVoices Radio" : input.context === "bf" ? "Black Friday Special: Founding Members 2026, 30 days free" : "MilitaryVoices.io",
       eyebrow: input.context === "dx" ? "MilitaryVoices Radio · sign-in" : input.context === "bf" ? "Founding Members 2026 · sign-in" : "Sign-in",
       heading: "Your sign-in code",
       body: `<p style="margin:0 0 16px;">Enter this code on the sign-in page. It expires in 15 minutes.</p>${codeBlock}<p style="margin:0;color:#9ca3af;font-size:13px;">If you didn't request this, you can ignore this email.</p>`,
       footerNote: "One-time code — expires in 15 minutes.",
     }),
-    text: `Your MilitaryVoices.ai sign-in code: ${input.code}\n\nThis code expires in 15 minutes. If you didn't request this, you can ignore this email.\n`,
+    text: `Your MilitaryVoices.io sign-in code: ${input.code}\n\nThis code expires in 15 minutes. If you didn't request this, you can ignore this email.\n`,
   });
 }
 
@@ -487,7 +488,7 @@ export async function sendListenerQuestionEmail(input: { to: string; show: strin
     subject: `${who} sent you a message`,
     html: emailShell({
       banner: EMAIL_BANNERS.podcasters,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: "From your SmartLink",
       heading: `${escapeHtml(who)} sent you a message`,
       body: `${input.episode ? `<p style="margin:0 0 10px;color:#6b7280;font-size:13px;">About: ${escapeHtml(input.episode)}</p>` : ""}${quote}<p style="margin:0 0 16px;">${reply}</p><p style="margin:0;"><a href="${input.dashboardUrl}" style="display:inline-block;background:#053877;color:#ffffff;font-weight:600;text-decoration:none;padding:10px 18px;border-radius:999px;">Reply</a></p>`,
@@ -505,7 +506,7 @@ export async function sendListenerReplyEmail(input: { to: string; show: string; 
     subject: `${input.show} replied to you`,
     html: emailShell({
       banner: EMAIL_BANNERS.podcasters,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: "A reply",
       heading: `${escapeHtml(input.show)} replied to you`,
       body: `<p style="margin:0 0 6px;color:#6b7280;font-size:13px;">You asked:</p>${bubble(input.question, true)}<p style="margin:0 0 6px;color:#6b7280;font-size:13px;">${escapeHtml(input.show)}:</p>${bubble(input.reply, false)}<p style="margin:8px 0 0;"><a href="${input.pageUrl}" style="display:inline-block;background:#053877;color:#ffffff;font-weight:600;text-decoration:none;padding:10px 18px;border-radius:999px;">Open the conversation</a></p>`,
@@ -531,11 +532,11 @@ export async function sendGuestInviteEmail(input: { to: string; guestName: strin
     subject: `${who} invited you on ${input.show || "their show"} at ${input.eventName}`,
     html: emailShell({
       banner: EMAIL_BANNERS.studio,
-      bannerAlt: "MilitaryVoices.ai studio",
+      bannerAlt: "MilitaryVoices.io studio",
       eyebrow: "You're a guest",
       heading: `Hi ${escapeHtml(first)}, you're on ${escapeHtml(input.show || "the show")}`,
       body: `<p style="margin:0 0 10px;">${escapeHtml(who)} invited you to join them live at <b>${escapeHtml(input.eventName)}</b>.</p>${input.whenLabel ? `<p style="margin:0 0 4px;"><b>When:</b> ${escapeHtml(input.whenLabel)}</p>` : ""}${btn}<p style="margin:0;color:#6b7280;font-size:13px;">It's yours: no account, no password. Please don't share it.</p>${tips}`,
-      footerNote: `Sent because ${escapeHtml(who)} added you as a guest on MilitaryVoices.ai.`,
+      footerNote: `Sent because ${escapeHtml(who)} added you as a guest on MilitaryVoices.io.`,
     }),
     text: `Hi ${first},\n\n${who} invited you to join them live on ${input.show || "their show"} at ${input.eventName}.${input.whenLabel ? `\nWhen: ${input.whenLabel}` : ""}\n\nYour link to the green room (no account needed, please don't share it):\n${input.link}\n\nOpen it on a laptop with Chrome or Edge 10 minutes before. Headphones help.\n`,
   }).then((id) => Boolean(id));
@@ -553,13 +554,13 @@ export async function sendPodcastOwnerCodeEmail(input: { to: string; code: strin
     subject: `Confirm your podcast email: ${input.code}`,
     html: emailShell({
       banner: EMAIL_BANNERS.welcome,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: "Podcast hosting",
       heading: "Confirm your podcast email",
       body: `<p style="margin:0 0 16px;">Enter this code on the Podcast page to put this address in the feed for <strong>${escapeHtml(input.show)}</strong>. Apple Podcasts and Spotify send their own confirmation to it when you submit the show. It expires in 30 minutes.</p>${codeBlock}<p style="margin:0;color:#9ca3af;font-size:13px;">If you didn't ask for this, you can ignore this email.</p>`,
       footerNote: "One-time code, expires in 30 minutes.",
     }),
-    text: `Your MilitaryVoices.ai podcast email code: ${input.code}\n\nEnter it on the Podcast page to use this address in the feed for ${input.show}. It expires in 30 minutes. If you didn't ask for this, you can ignore this email.\n`,
+    text: `Your MilitaryVoices.io podcast email code: ${input.code}\n\nEnter it on the Podcast page to use this address in the feed for ${input.show}. It expires in 30 minutes. If you didn't ask for this, you can ignore this email.\n`,
   });
 }
 
@@ -634,7 +635,7 @@ export async function sendSponsorThanksEmail(input: {
 
   const html = `
   <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;">
-    <p style="margin:0 0 4px;color:#053877;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">MilitaryVoices.ai</p>
+    <p style="margin:0 0 4px;color:#053877;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">MilitaryVoices.io</p>
     <h1 style="margin:0 0 16px;color:#111827;font-size:20px;font-weight:700;">Thanks, ${escapeHtml(first)} — we've got it.</h1>
     <p style="margin:0;color:#374151;font-size:15px;line-height:1.65;">26.2 miles of military and veteran stories, going out back to back on National Military Podcast Day. Your name sits with it.</p>
     ${pay}
@@ -660,7 +661,7 @@ export async function sendSponsorInquiryEmail(input: {
     value ? `<tr><td style="padding:4px 12px 4px 0;color:#6b7280;font-size:13px;">${escapeHtml(label)}</td><td style="padding:4px 0;color:#111827;font-size:14px;">${escapeHtml(value)}</td></tr>` : "";
   const html = `
   <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;">
-    <p style="margin:0 0 4px;color:#053877;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">MilitaryVoices.ai</p>
+    <p style="margin:0 0 4px;color:#053877;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">MilitaryVoices.io</p>
     <h1 style="margin:0 0 16px;color:#111827;font-size:20px;font-weight:700;">New sponsor inquiry</h1>
     <table style="border-collapse:collapse;">
       ${row("Name", input.name)}${row("Company", input.company)}${row("Email", input.email)}${row("Phone", input.phone)}
@@ -700,7 +701,7 @@ export async function sendPlatformInterestEmail(v: PlatformInterestInput): Promi
       ];
   const html = `
   <div style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;max-width:520px;margin:0 auto;padding:32px 24px;">
-    <p style="margin:0 0 4px;color:#053877;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">MilitaryVoices.ai platform</p>
+    <p style="margin:0 0 4px;color:#053877;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;">MilitaryVoices.io platform</p>
     <h1 style="margin:0 0 20px;color:#111827;font-size:20px;font-weight:700;">${escapeHtml(heading)}</h1>
     <table style="width:100%;border-collapse:collapse;font-size:14px;">
       ${rows
@@ -742,7 +743,7 @@ function nudgeShell(opts: { eyebrow: string; heading: string; body: string; cta?
     heading: opts.heading,
     body: opts.body,
     cta: opts.cta,
-    footerNote: "You're getting this because you hold a slot on MilitaryVoices.ai. Reply to this email and a human will read it.",
+    footerNote: "You're getting this because you hold a slot on MilitaryVoices.io. Reply to this email and a human will read it.",
   });
 }
 
@@ -1064,7 +1065,7 @@ export async function sendHelpRequestAlert(v: {
         <p style="margin:0 0 6px;font-weight:700;">Their question</p>
         <p style="margin:0 0 16px;padding:12px 16px;background:#fff7e6;border:1px solid #f0a71f;border-radius:12px;">${escapeHtml(v.question)}</p>
         ${lines ? `<p style="margin:0 0 6px;font-weight:700;">What the assistant and they said first</p><div style="padding:12px 16px;background:#f3f4f6;border-radius:12px;font-size:14px;color:#374151;">${lines}</div>` : ""}`,
-      cta: { href: `mailto:${v.email}?subject=${encodeURIComponent("Re: your question on MilitaryVoices.ai")}`, label: "Reply to them" },
+      cta: { href: `mailto:${v.email}?subject=${encodeURIComponent("Re: your question on MilitaryVoices.io")}`, label: "Reply to them" },
       footerNote: "Hit reply on this email and it goes straight to them.",
     }),
     text: `${v.name || "A visitor"} (${v.email}) asked to talk to a person.\nPage: ${v.page}\n\nQuestion:\n${v.question}\n\nTranscript:\n${v.transcript}\n\nReply to this email to answer them.`,
@@ -1153,7 +1154,7 @@ export async function sendImportReadyEmail(v: ImportReadyInput): Promise<boolean
   const integrationsUrl = stream ? `${SITE}/stream-in` : `${SITE}/host/dashboard/integrations`;
   const subject = zoom ? "Your Zoom recording is in your Library" : stream ? "Your live stream is in your Library" : radio ? "Your Radio show is in your Library" : studio ? "Your latest episode is in your Library" : "Your recording is in your Library";
   const footer = stream
-    ? { lead: "You're getting this because you streamed in to MilitaryVoices.ai.", link: "Your stream key and hours" }
+    ? { lead: "You're getting this because you streamed in to MilitaryVoices.io.", link: "Your stream key and hours" }
     : radio
     ? { lead: "You're getting this because you were on MilitaryVoices Radio.", link: "Your Library" }
     : studio
@@ -1167,7 +1168,7 @@ export async function sendImportReadyEmail(v: ImportReadyInput): Promise<boolean
     subject,
     html: emailShell({
       banner: EMAIL_BANNERS.studio,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: "Library",
       heading: subject,
       body: `
@@ -1178,10 +1179,10 @@ export async function sendImportReadyEmail(v: ImportReadyInput): Promise<boolean
         </div>`,
       cta: { href: libraryUrl, label: "Open your Library" },
       secondary: `<p style="margin:0;font-size:14px;"><a href="${postifyUrl}" style="color:#053877;font-weight:600;">Make clips and a clean episode with Pōstify</a></p>
-        <p style="margin:18px 0 0;color:#374151;font-size:16px;">The MilitaryVoices.ai team</p>`,
+        <p style="margin:18px 0 0;color:#374151;font-size:16px;">The MilitaryVoices.io team</p>`,
       footerNote: `${escapeHtml(footer.lead)} <a href="${integrationsUrl}" style="color:#6b7280;">${escapeHtml(footer.link)}</a>.`,
     }),
-    text: `${subject}\n\n${title}${facts.length ? `\n${facts.join(" · ")}` : ""}\n\nOpen your Library: ${libraryUrl}\nMake clips and a clean episode with Pōstify: ${postifyUrl}\n\nThe MilitaryVoices.ai team\n\n${footer.lead} ${footer.link}: ${integrationsUrl}\n`,
+    text: `${subject}\n\n${title}${facts.length ? `\n${facts.join(" · ")}` : ""}\n\nOpen your Library: ${libraryUrl}\nMake clips and a clean episode with Pōstify: ${postifyUrl}\n\nThe MilitaryVoices.io team\n\n${footer.lead} ${footer.link}: ${integrationsUrl}\n`,
   });
 }
 
@@ -1205,7 +1206,7 @@ export async function sendEditorRecordingEmail(v: { to: string; hostName: string
     subject,
     html: emailShell({
       banner: EMAIL_BANNERS.studio,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: "New recording",
       heading: `${who} has a new recording for you`,
       body: `
@@ -1216,7 +1217,7 @@ export async function sendEditorRecordingEmail(v: { to: string; hostName: string
         </div>`,
       cta: { href: v.link, label: "Download the recording" },
       secondary: `<p style="margin:0;font-size:14px;color:#6b7280;">The link works for ${v.days} days. Reply to this email to reach ${escapeHtml(who)}.</p>`,
-      footerNote: `Sent for ${escapeHtml(who)} by MilitaryVoices.ai. They can stop these in their Zoom settings.`,
+      footerNote: `Sent for ${escapeHtml(who)} by MilitaryVoices.io. They can stop these in their Zoom settings.`,
     }),
     text: `${who} has a new recording for you\n\n${title}${facts.length ? `\n${facts.join(" · ")}` : ""}\n\nDownload it (the link works for ${v.days} days): ${v.link}\n\nReply to this email to reach ${who}.\n`,
   });
@@ -1374,7 +1375,7 @@ const RICO_SIGNATURE = `
     </td>
     <td style="vertical-align:top;">
       <p style="margin:0;color:#0b1220;font-size:14px;font-weight:700;line-height:1.4;">Riccoh Player</p>
-      <p style="margin:2px 0 0;color:#053877;font-size:12px;">Host · MilitaryVoices.ai</p>
+      <p style="margin:2px 0 0;color:#053877;font-size:12px;">Host · MilitaryVoices.io</p>
     </td>
   </tr>
 </table>`;
@@ -1434,23 +1435,23 @@ export function renderBroadcastEmail(opts: BroadcastEmailOptions): { subject: st
   const bodyHtml = `${textToHtml(resolvedBodyText)}${isRico ? RICO_SIGNATURE : memberSignature}`;
   const bannerUrl = BROADCAST_BANNERS[opts.banner ?? "welcome"] ?? BROADCAST_BANNERS.welcome;
   // The platform's mail, not one event's: an event's broadcast names itself in bannerTitle.
-  const eyebrow = opts.bannerTitle?.trim() || "MilitaryVoices.ai";
-  const fromName = member ? `${member.name} | MilitaryVoices.ai` : isRico ? "Riccoh Player | MilitaryVoices.ai" : "MilitaryVoices.ai";
+  const eyebrow = opts.bannerTitle?.trim() || "MilitaryVoices.io";
+  const fromName = member ? `${member.name} | MilitaryVoices.io` : isRico ? "Riccoh Player | MilitaryVoices.io" : "MilitaryVoices.io";
 
   return {
     subject: resolvedSubject,
     fromName,
     html: emailShell({
       banner: bannerUrl,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow,
       heading: "",
       body: bodyHtml,
-      // No standing "Visit MilitaryVoices.ai" button (7 Oct): each email carries its own, and two yellow buttons competed.
+      // No standing "Visit MilitaryVoices.io" button (7 Oct): each email carries its own, and two yellow buttons competed.
       footerNote: `Questions? Reply to this email. · <a href="${opts.unsubscribeUrl}" style="color:#6b7280;">Unsubscribe</a>`,
       preheader: (opts.preheader ?? "").replace(/\{\{First_Name\}\}/gi, resolvedName),
     }),
-    text: `${resolvedBodyText}${member ? `\n\n— ${member.name}\n${member.title}, MilitaryVoices.ai` : isRico ? "\n\n— Riccoh Player\nHost, MilitaryVoices.ai" : ""}\n\n---\nVisit: ${SITE}\nUnsubscribe: ${opts.unsubscribeUrl}`,
+    text: `${resolvedBodyText}${member ? `\n\n— ${member.name}\n${member.title}, MilitaryVoices.io` : isRico ? "\n\n— Riccoh Player\nHost, MilitaryVoices.io" : ""}\n\n---\nVisit: ${SITE}\nUnsubscribe: ${opts.unsubscribeUrl}`,
   };
 }
 
@@ -1476,7 +1477,7 @@ export interface BroadcastEmailOptions {
 /**
  * A creator's email to their own fans (SmartLink Stay in touch sign-ups): their show on the
  * header, their words, their SmartLink as the button, and an unsubscribe from their list only.
- * From "<Show> via MilitaryVoices.ai" on our address; replies go to the creator.
+ * From "<Show> via MilitaryVoices.io" on our address; replies go to the creator.
  */
 export function renderCreatorEmail(o: { showName: string; banner?: string; firstName: string; subject: string; preheader?: string; bodyText: string; pageUrl: string; unsubscribeUrl: string }) {
   const name = o.firstName.trim() || "there";
@@ -1500,7 +1501,7 @@ export function renderCreatorEmail(o: { showName: string; banner?: string; first
 
 export async function sendCreatorEmail(o: Parameters<typeof renderCreatorEmail>[0] & { to: string; replyTo: string; campaignId: number }): Promise<string | null> {
   const r = renderCreatorEmail(o);
-  const from = `${o.showName.replace(/[<>"]/g, "").slice(0, 60)} via MilitaryVoices.ai <${BULK_ADDRESS}>`;
+  const from = `${o.showName.replace(/[<>"]/g, "").slice(0, 60)} via MilitaryVoices.io <${BULK_ADDRESS}>`;
   return sendRawEmail({ kind: `creator-campaign:${o.campaignId}`, to: o.to, from, replyTo: o.replyTo, subject: r.subject, html: r.html, text: r.text, headers: { "List-Unsubscribe": `<${o.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
 }
 
@@ -1521,17 +1522,17 @@ export async function sendOrgInviteEmail(input: { to: string; orgName: string; k
   const who = input.inviter || "A teammate";
   return sendRawEmail({ kind: "sendOrgInviteEmail",
     to: input.to,
-    subject: `${who} added you to ${input.orgName} on MilitaryVoices.ai`,
+    subject: `${who} added you to ${input.orgName} on MilitaryVoices.io`,
     html: emailShell({
       banner: EMAIL_BANNERS.welcome,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: "You're invited",
       heading: `Join ${escapeHtml(input.orgName)}`,
-      body: `<p style="margin:0 0 10px;">${escapeHtml(who)} added you to the team at <b>${escapeHtml(input.orgName)}</b>${input.kind ? ` (${escapeHtml(input.kind.toLowerCase())})` : ""} on MilitaryVoices.ai.</p><p style="margin:0 0 4px;">Sign in with this email address and press Join. If you don't have an account yet, signing in makes one: no password, just a code we email you.</p>`,
+      body: `<p style="margin:0 0 10px;">${escapeHtml(who)} added you to the team at <b>${escapeHtml(input.orgName)}</b>${input.kind ? ` (${escapeHtml(input.kind.toLowerCase())})` : ""} on MilitaryVoices.io.</p><p style="margin:0 0 4px;">Sign in with this email address and press Join. If you don't have an account yet, signing in makes one: no password, just a code we email you.</p>`,
       cta: { href: input.link, label: "Sign in and join" },
       footerNote: `Sent because ${escapeHtml(who)} added this address to ${escapeHtml(input.orgName)}. Not expecting it? Ignore it and nothing happens.`,
     }),
-    text: `${who} added you to the team at ${input.orgName} on MilitaryVoices.ai.\n\nSign in with this email address and press Join (no password, just a code we email you):\n${input.link}\n\nNot expecting it? Ignore it and nothing happens.\n`,
+    text: `${who} added you to the team at ${input.orgName} on MilitaryVoices.io.\n\nSign in with this email address and press Join (no password, just a code we email you):\n${input.link}\n\nNot expecting it? Ignore it and nothing happens.\n`,
   }).then((id) => Boolean(id));
 }
 
@@ -1540,22 +1541,22 @@ export async function sendOpportunityEmail(input: { to: string; name: string; br
   const first = input.name.trim().split(/\s+/)[0] || "there";
   return sendRawEmail({ kind: "sendOpportunityEmail",
     to: input.to,
-    subject: `${input.brand} sent you a request on MilitaryVoices.ai`,
+    subject: `${input.brand} sent you a request on MilitaryVoices.io`,
     html: emailShell({
       banner: EMAIL_BANNERS.conversation,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: "A new opportunity",
       heading: `${escapeHtml(input.brand)} wants to work with you`,
       body: `<p style="margin:0 0 10px;">Hi ${escapeHtml(first)},</p><p style="margin:0 0 10px;"><b>${escapeHtml(input.brand)}</b> sent you a request: <b>${escapeHtml(input.title)}</b> (${escapeHtml(input.kind.toLowerCase())}).</p><p style="margin:0 0 4px;">Read it, and say you're interested (with your rate) or pass. Your email and number stay private until you both want to connect.</p>`,
       cta: { href: input.link, label: "See the request" },
-      footerNote: "Sent because you chose to let brands find you on MilitaryVoices.ai. Turn that off any time in Profile.",
+      footerNote: "Sent because you chose to let brands find you on MilitaryVoices.io. Turn that off any time in Profile.",
     }),
-    text: `Hi ${first},\n\n${input.brand} sent you a request on MilitaryVoices.ai: ${input.title} (${input.kind.toLowerCase()}).\n\nRead it, and say you're interested (with your rate) or pass. Your email and number stay private until you both want to connect.\n\n${input.link}\n`,
+    text: `Hi ${first},\n\n${input.brand} sent you a request on MilitaryVoices.io: ${input.title} (${input.kind.toLowerCase()}).\n\nRead it, and say you're interested (with your rate) or pass. Your email and number stay private until you both want to connect.\n\n${input.link}\n`,
   }).then((id) => Boolean(id));
 }
 
 /**
- * A podcaster invites a guest to their interview (17 Nov 2026): from us on the host's behalf, "Frank Zaccari via MilitaryVoices.ai",
+ * A podcaster invites a guest to their interview (17 Nov 2026): from us on the host's behalf, "Frank Zaccari via MilitaryVoices.io",
  * with the host's own address as the reply-to, so the guest writes back to the host. The link is the guest's private questionnaire.
  */
 export async function sendInterviewInvite(input: { fromLocal?: string; to: string; guestName: string; hostName: string; hostEmail: string; show: string; whenText: string; zoomLink: string; linkLater?: boolean; note: string; link: string; where?: string; bookingUrl?: string }): Promise<boolean> {
@@ -1594,16 +1595,16 @@ export async function sendInterviewInvite(input: { fromLocal?: string; to: strin
     : "";
   const bookText = book ? `\n\nPick a time that suits you on ${who}'s calendar:\n${book}\n${after}` : "";
   return sendRawEmail({
-    kind: "interview-invite", to: input.to, from: `${who} via MilitaryVoices.ai <${input.fromLocal && /^[a-z0-9-]{3,30}$/.test(input.fromLocal) ? input.fromLocal : "hello"}@militaryvoices.ai>`, replyTo: input.hostEmail,
+    kind: "interview-invite", to: input.to, from: `${who} via MilitaryVoices.io <${input.fromLocal && /^[a-z0-9-]{3,30}$/.test(input.fromLocal) ? input.fromLocal : "hello"}@militaryvoices.ai>`, replyTo: input.hostEmail,
     subject: `${who} invites you to be a guest on ${input.show || "their podcast"}`,
     html: emailShell({
-      banner: EMAIL_BANNERS.conversation, bannerAlt: "MilitaryVoices.ai",
+      banner: EMAIL_BANNERS.conversation, bannerAlt: "MilitaryVoices.io",
       eyebrow: "You're invited", heading: `Hi ${escapeHtml(first)}, you're invited to ${escapeHtml(input.show || "the podcast")}`,
       body: `<p style="margin:0 0 10px;">${escapeHtml(who)} would like you as a guest.</p>${book ? `${bookHtml}${details ? `<div style="margin-top:14px;">${details}</div>` : ""}` : `${details}<p style="margin:12px 0 0;">To get ready, please answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>`}`,
       cta: book ? undefined : { href: input.link, label: "Answer a few questions" },
-      footerNote: `Sent for ${escapeHtml(who)} through MilitaryVoices.ai. Reply to this email to reach them.`,
+      footerNote: `Sent for ${escapeHtml(who)} through MilitaryVoices.io. Reply to this email to reach them.`,
     }),
-    text: `Hi ${first},\n\n${who} would like you as a guest on ${input.show || "their podcast"}.${bookText}${book ? "\n" : ""}${input.whenText ? `\nWhen: ${input.whenText}` : ""}${other ? otherText : input.zoomLink ? `\n${ours ? "Your link to join" : "Zoom"}: ${input.zoomLink}` : later ? `\nZoom: ${later}` : ""}${input.note ? `\n\n${input.note}` : ""}${book ? "" : `\n\nTo get ready, please answer a few quick questions and add the photo you'd like shown with your name (about five minutes):\n${input.link}`}\n\nReply to this email to reach ${who}.\n\nSent for ${who} through MilitaryVoices.ai`,
+    text: `Hi ${first},\n\n${who} would like you as a guest on ${input.show || "their podcast"}.${bookText}${book ? "\n" : ""}${input.whenText ? `\nWhen: ${input.whenText}` : ""}${other ? otherText : input.zoomLink ? `\n${ours ? "Your link to join" : "Zoom"}: ${input.zoomLink}` : later ? `\nZoom: ${later}` : ""}${input.note ? `\n\n${input.note}` : ""}${book ? "" : `\n\nTo get ready, please answer a few quick questions and add the photo you'd like shown with your name (about five minutes):\n${input.link}`}\n\nReply to this email to reach ${who}.\n\nSent for ${who} through MilitaryVoices.io`,
   }).then((id) => Boolean(id));
 }
 
@@ -1613,7 +1614,7 @@ export async function sendInterviewAnswered(input: { to: string; guestName: stri
     kind: "interview-answered", to: input.to,
     subject: `${input.guestName} answered your interview questions`,
     html: emailShell({
-      banner: EMAIL_BANNERS.conversation, bannerAlt: "MilitaryVoices.ai",
+      banner: EMAIL_BANNERS.conversation, bannerAlt: "MilitaryVoices.io",
       eyebrow: "Guest ready", heading: `${escapeHtml(input.guestName)} is ready`,
       body: `<p style="margin:0 0 10px;">Their answers and photo are in, ready for your interview and for the guest card on your episode.</p><div style="background:#f5f7fb;border-radius:10px;padding:14px 16px;white-space:pre-line;font-size:14px;">${escapeHtml(input.summary)}</div>`,
       cta: { href: input.link, label: "See their answers" },
@@ -1667,14 +1668,14 @@ export async function sendRecordingReminderEmail(v: { to: string; kind: "before"
     subject: copy.subject,
     html: emailShell({
       banner: EMAIL_BANNERS.studio,
-      bannerAlt: "MilitaryVoices.ai",
+      bannerAlt: "MilitaryVoices.io",
       eyebrow: "Recording",
       heading: copy.heading,
       body: copy.body,
       cta: copy.cta,
-      secondary: `<p style="margin:18px 0 0;color:#374151;font-size:16px;">The MilitaryVoices.ai team</p>`,
-      footerNote: `You're getting this because you invited a guest to an interview through MilitaryVoices.ai.`,
+      secondary: `<p style="margin:18px 0 0;color:#374151;font-size:16px;">The MilitaryVoices.io team</p>`,
+      footerNote: `You're getting this because you invited a guest to an interview through MilitaryVoices.io.`,
     }),
-    text: `${copy.text}\nThe MilitaryVoices.ai team\n`,
+    text: `${copy.text}\nThe MilitaryVoices.io team\n`,
   });
 }

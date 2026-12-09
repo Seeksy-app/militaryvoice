@@ -14,7 +14,7 @@ export function NotificationsMenuItem() {
       onSelect={(e) => {
         e.preventDefault();
         if (push.state === "needs-app") return toast({ title: "Add the app first", description: "On iPhone and iPad, notifications work in the app: Share, then Add to Home Screen. Open it from there and turn them on." });
-        if (push.state === "blocked") return toast({ title: "Notifications are blocked", description: "Allow them for militaryvoices.ai in your browser's site settings, then try again." });
+        if (push.state === "blocked") return toast({ title: "Notifications are blocked", description: "Allow them for militaryvoices.io in your browser's site settings, then try again." });
         void (on ? push.disable() : push.enable().then((ok) => ok && toast({ title: "Notifications are on", description: "We'll tell you when your clips and episodes are ready." })));
       }}
       className="gap-2"

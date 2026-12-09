@@ -5,7 +5,7 @@ import { useBioFont } from "@/lib/bioFont";
 import { FAMILY_SECTIONS, arrange, bioPalette, videoEmbed, type BioFamilyPublic, type FamilySectionId } from "@shared/bio";
 
 /**
- * The Family view (militaryvoices.ai/<handle>/family/<key>): a private page for
+ * The Family view (militaryvoices.io/<handle>/family/<key>): a private page for
  * the people closest to them. Their note, a voice message and a video from
  * them, the moments along the way, photos, and a way to leave a note. No
  * podcast, no stats for brands, no sponsor talk.

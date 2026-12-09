@@ -30,7 +30,7 @@ const STUDIO_HOURS = { growth: 2, creator: 4, pro: 10 } as const;
 
 const GROWTH: Feature[] = [
   { t: `${STUDIO_HOURS.growth} hours of Studio production a month`, tip: "Record, stream or go live from your browser, with your logo, scenes and guests." },
-  { t: "SmartLink for every bio", tip: "Your page at militaryvoices.ai/you: your show, your links, your latest episodes and a way for listeners to reach you." },
+  { t: "SmartLink for every bio", tip: "Your page at militaryvoices.io/you: your show, your links, your latest episodes and a way for listeners to reach you." },
   { t: "Free podcast hosting", tip: "We host your show and its feed, and list it in the MilitaryVoices directory." },
   { t: "Publish to Apple, Spotify and every podcast app", tip: "One feed reaches Apple Podcasts, Spotify, Amazon Music, YouTube Music and the rest. We walk you through each one." },
   { t: "Ask my show, on your SmartLink", tip: "Listeners type a question on your SmartLink and get an answer from your own episodes." },

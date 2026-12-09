@@ -16,7 +16,7 @@ const when = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short
 /**
  * Email your fans: the people who signed up on your SmartLink. Write it with the same
  * blocks and live preview as any email here; it goes from "<Your show> via
- * MilitaryVoices.ai", replies come to you, and each fan can unsubscribe from your list.
+ * MilitaryVoices.io", replies come to you, and each fan can unsubscribe from your list.
  */
 export function FanEmails() {
   const { toast } = useToast();
@@ -53,7 +53,7 @@ export function FanEmails() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Email your fans</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Write to everyone who signed up on your SmartLink. It comes from {d.showName} via MilitaryVoices.ai, and replies come to you.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Write to everyone who signed up on your SmartLink. It comes from {d.showName} via MilitaryVoices.io, and replies come to you.</p>
         </div>
         {d.audience > 0 && <Button onClick={() => setOpen("new")} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="fans-new"><Plus className="h-4 w-4" /> New email</Button>}
       </div>

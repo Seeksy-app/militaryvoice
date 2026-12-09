@@ -1,5 +1,5 @@
 // The booking page (29 Nov 2026, Andrew approved the mockup: "they all look good, A everywhere").
-// A creator's own Calendly-style page at militaryvoices.ai/<handle>/book: guests and sponsors pick a time the creator
+// A creator's own Calendly-style page at militaryvoices.io/<handle>/book: guests and sponsors pick a time the creator
 // is free, both get the invite with the Studio link, and reminders go a day and an hour before.
 //
 // The creator's calendar comes in as a read-only address (Google's "Secret address in iCal format", an Outlook ICS

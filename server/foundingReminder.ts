@@ -12,8 +12,9 @@ import { db, storage } from "./storage.js";
 import { emailShell, EMAIL_BANNERS, sendOneOffEmail } from "./email.js";
 import { postifySubscriptions } from "../shared/schema.js";
 import { FOUNDING, PLANS } from "../shared/tokens.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const DAYS_BEFORE = 7;
 
 const longDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
@@ -27,7 +28,7 @@ export function foundingReminderEmail(endsAt: string, planKey: string = FOUNDING
   const billing = `${ORIGIN}/host/dashboard/billing`;
   const subject = `Your 30 free days of ${plan.name} end on ${date}`;
   const lines = [
-    `Thank you for being a Founding Member of MilitaryVoices.ai.`,
+    `Thank you for being a Founding Member of MilitaryVoices.io.`,
     pro
       ? `Your 30 free days of ${plan.name} end on ${date}. After that, ${plan.name} is ${price} on the card you added, with ${plan.credits * 3} credits each time.`
       : `Your 30 free days of ${plan.name} end on ${date}. After that, ${plan.name} is ${price} on the card you added, with ${plan.credits} credits every month.`,
@@ -35,15 +36,15 @@ export function foundingReminderEmail(endsAt: string, planKey: string = FOUNDING
   ];
   const html = emailShell({
     banner: EMAIL_BANNERS.podcasters,
-    bannerAlt: "MilitaryVoices.ai",
+    bannerAlt: "MilitaryVoices.io",
     eyebrow: "Founding Members 2026",
     heading: `Your free days end on ${date}`,
     body: lines.map((l) => `<p style="margin:0 0 16px;">${l}</p>`).join(""),
     cta: { href: billing, label: "Open Plan & billing" },
-    secondary: `<p style="margin:16px 0 0;">Questions? Just reply. I'm here.<br>Alex, MilitaryVoices.ai</p>`,
+    secondary: `<p style="margin:16px 0 0;">Questions? Just reply. I'm here.<br>Alex, MilitaryVoices.io</p>`,
     preheader: `Then ${price}. Change or cancel any time in Plan & billing.`,
   });
-  const text = [...lines.flatMap((l) => [l, ""]), `Plan & billing: ${billing}`, "", "Questions? Just reply. I'm here.", "Alex, MilitaryVoices.ai"].join("\n");
+  const text = [...lines.flatMap((l) => [l, ""]), `Plan & billing: ${billing}`, "", "Questions? Just reply. I'm here.", "Alex, MilitaryVoices.io"].join("\n");
   return { subject, html, text };
 }
 

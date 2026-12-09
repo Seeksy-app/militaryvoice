@@ -50,7 +50,7 @@ import { Select } from "@/components/room/Select";
 const DASHBOARD = "/host/dashboard";
 /** The Studios page: where the owner lands on leaving a studio. */
 const STUDIOS = "/host/dashboard/studio";
-const Logo = ({ className }: { className: string }) => <img src="/logo-lockup.png?v=4" alt="MilitaryVoices.ai" className={`w-auto ${className}`} />;
+const Logo = ({ className }: { className: string }) => <img src="/logo-lockup.png?v=5" alt="MilitaryVoices.io" className={`w-auto ${className}`} />;
 
 /**
  * Your room (phase 1 of the Restream-style studio, 20 Nov 2026). Set up first:
@@ -155,7 +155,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
             <p className="max-w-md text-[#475467]">{removed ? "You're no longer in the studio or the show. If that was a mistake, ask the host." : "You've left the studio. You can close this tab."}</p>
             <div className="flex flex-wrap justify-center gap-3">
               {!removed && <button type="button" onClick={() => { setLeft(false); setConn(null); }} className="h-11 rounded-xl border border-[#d0d5dd] bg-white px-5 font-semibold" data-testid="left-rejoin">Join again</button>}
-              <a href="/" className="flex h-11 items-center rounded-xl px-5 font-semibold text-white" style={{ background: NAVY }}>Go to MilitaryVoices.ai</a>
+              <a href="/" className="flex h-11 items-center rounded-xl px-5 font-semibold text-white" style={{ background: NAVY }}>Go to MilitaryVoices.io</a>
             </div>
           </>
         )}
@@ -311,7 +311,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
   return (
     <div className="min-h-screen bg-[#f3f4f7] text-[#101828]" data-testid="my-studio-setup" style={{ fontFamily: INTER }}>
       <header className="flex h-14 items-center gap-4 border-b border-[#e4e7ec] bg-white px-4 lg:h-16 lg:px-5">
-        {owner ? <a href={DASHBOARD} aria-label="MilitaryVoices.ai, back to your dashboard"><Logo className="h-9 lg:h-10" /></a> : <Logo className="h-9 lg:h-10" />}
+        {owner ? <a href={DASHBOARD} aria-label="MilitaryVoices.io, back to your dashboard"><Logo className="h-9 lg:h-10" /></a> : <Logo className="h-9 lg:h-10" />}
         {owner && <a href="/host/dashboard/studio" className="ml-auto flex items-center gap-1.5 text-sm font-semibold text-[#475467] hover:text-[#101828]"><ArrowLeft className="h-4 w-4" /> Back to your dashboard</a>}
       </header>
       {blocked ? (
@@ -612,7 +612,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
       {owner && <StudioHoursBar busy={!!(rec || live)} />}
       {/* Top bar */}
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[#e4e7ec] bg-white px-4 lg:gap-3.5 lg:px-5" data-testid="my-studio-bar">
-        <button type="button" onClick={exit} className="hidden shrink-0 sm:block" aria-label={owner ? "MilitaryVoices.ai, leave to your Studios" : "MilitaryVoices.ai, exit the studio"}><Logo className="h-[38px]" /></button>
+        <button type="button" onClick={exit} className="hidden shrink-0 sm:block" aria-label={owner ? "MilitaryVoices.io, leave to your Studios" : "MilitaryVoices.io, exit the studio"}><Logo className="h-[38px]" /></button>
         <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />
         <button type="button" onClick={exit} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-[13px] font-semibold text-[#344054] hover:bg-[#f9fafb]" data-testid="my-studio-exit">
           <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Exit studio</span>

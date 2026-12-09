@@ -208,7 +208,7 @@ export const ROOM_LAYOUT_TO_STAGE: Record<RoomLayoutKey, string> = {
 const COLORS: Record<string, string> = { blue: "#0a3a8f", dark: "#101828", light: "#e8eef7" };
 const CORNERS: Record<string, string> = { tl: "top-left", tr: "top-right", bl: "bottom-left", br: "bottom-right" };
 
-export const DEFAULT_LOGO = "/logo-lockup-dark.png";
+export const DEFAULT_LOGO = "/logo-lockup-dark.png?v=5";
 
 /** The owner's show logo for the corner (server/showLogo.ts cornerLogoOf), sent with the room's look. */
 export type RoomCorner = { url: string; plate: string };

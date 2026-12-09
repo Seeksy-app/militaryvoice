@@ -113,8 +113,8 @@ function useRadioApp() {
 
 function ShareStation({ showId }: { showId: number }) {
   const [done, setDone] = useState<"" | "link" | "embed">("");
-  const url = `https://www.militaryvoices.ai/radio${showId ? `?show=${showId}` : ""}`;
-  const snippet = `<iframe src="https://www.militaryvoices.ai/radio/embed" width="560" height="340" style="border:0;max-width:100%" allow="autoplay" title="MilitaryVoices Radio"></iframe>`;
+  const url = `https://www.militaryvoices.io/radio${showId ? `?show=${showId}` : ""}`;
+  const snippet = `<iframe src="https://www.militaryvoices.io/radio/embed" width="560" height="340" style="border:0;max-width:100%" allow="autoplay" title="MilitaryVoices Radio"></iframe>`;
   const copy = async (text: string, what: "link" | "embed") => {
     try { await navigator.clipboard.writeText(text); } catch { /* the address is on the screen to copy by hand */ }
     setDone(what);

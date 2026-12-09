@@ -5,7 +5,7 @@ import NotFound from "@/pages/not-found";
 import { SmartLinkLive } from "@/components/SmartLinkLive";
 import { bioPalette, type BioPublic } from "@shared/bio";
 
-/** militaryvoices.ai/<handle>: a podcaster's page, as the builder previews it. */
+/** militaryvoices.io/<handle>: a podcaster's page, as the builder previews it. */
 export default function BioPublicPage({ handle }: { handle: string }) {
   const h = handle.toLowerCase();
   const q = useQuery<BioPublic | null>({
@@ -16,7 +16,7 @@ export default function BioPublicPage({ handle }: { handle: string }) {
   const event = (kind: string, label = "") => { void fetch(`/api/public/bio/${encodeURIComponent(h)}/event`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, label }), keepalive: true }).catch(() => {}); };
   useEffect(() => {
     if (!q.data) return;
-    document.title = `${q.data.displayName || q.data.handle} · MilitaryVoices.ai`;
+    document.title = `${q.data.displayName || q.data.handle} · MilitaryVoices.io`;
     event("view");
     // An episode shared from here opens at it.
     const id = window.location.hash.slice(1);

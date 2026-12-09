@@ -447,7 +447,7 @@ function ActualCosts({ eventId = 0, eventName, scope = "event", starting = START
       </h3>
       <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
         {scope === "platform"
-          ? "The plans and services that keep MilitaryVoices.ai running, whatever the events. Many bills are shared with other work, so each has the share that's ours; the full bill is beside it. Each event's own costs are under that event's Finances. Red lines are bills we know about but haven't read yet."
+          ? "The plans and services that keep MilitaryVoices.io running, whatever the events. Many bills are shared with other work, so each has the share that's ours; the full bill is beside it. Each event's own costs are under that event's Finances. Red lines are bills we know about but haven't read yet."
           : "Only this event's own costs: usage on the day and what was bought for it, like the award. The platform's monthly plans are in the platform admin, under Finances. Change any amount or mark it actual once the bill is in; red lines are bills we know about but haven't read yet."}
       </p>
       <div className="mt-4 overflow-hidden rounded-2xl border border-border bg-card">

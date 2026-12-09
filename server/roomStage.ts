@@ -19,8 +19,9 @@ import { isLiveKitConfigured, publicLiveKitUrl, rooms } from "./livekit.js";
 import { personalStudios, roomAssets, type PersonalStudioRow } from "../shared/schema.js";
 import { studioTitle } from "./hostShows.js";
 import { clipOf, ROOM_CARD_SLOTS, type RoomCardSlot, type RoomLook, type RoomLive } from "../shared/roomLook.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 /** Studio v3 (scene types, ready-made cards, sounds and music through the player bot). Off until all three teams are in. */
 export const STUDIO_V3 = process.env.STUDIO_V3 === "1";
 /**

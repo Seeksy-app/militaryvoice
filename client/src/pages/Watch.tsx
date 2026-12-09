@@ -115,7 +115,7 @@ export default function Watch({ slug }: { slug?: string }) {
   const ownCaptions = streaming && meta.captionsWatch !== false && meta.captionsBurn !== true;
 
   useEffect(() => {
-    document.title = `Watch — ${data?.eventName ?? "MilitaryVoices.ai"}`;
+    document.title = `Watch — ${data?.eventName ?? "MilitaryVoices.io"}`;
   }, [data?.eventName]);
 
   return (

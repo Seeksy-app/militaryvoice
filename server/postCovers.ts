@@ -8,9 +8,10 @@
 // recordings, audio, video or any other key; the random prefix keeps a cover unguessable, as the signed link was.
 import type { Express } from "express";
 import { signedRecordingUrl } from "./recordingStorage.js";
+import { SITE_ORIGIN } from "./origins.js";
 
 const COVER_FILE = /^\d{13}-[0-9a-f]{12}-[\w.-]{1,120}\.(?:jpe?g|png|webp)$/i;
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 
 /** The file part of a cover key, or "" when the key isn't a post cover. */
 function coverFile(key: string): string {

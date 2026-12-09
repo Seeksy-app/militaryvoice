@@ -20,7 +20,7 @@ export default function HelpYoutube() {
       <HelpArticle
         eyebrow="Help · Going out live"
         title="Your show on your own YouTube, too"
-        lead={<>Your studio shows and your Radio slot air on MilitaryVoices.ai either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two&nbsp;minutes.</>}
+        lead={<>Your studio shows and your Radio slot air on MilitaryVoices.io either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two&nbsp;minutes.</>}
         toc={[["#connect", "Connect your channel"], ["#verified", "Get past Google's warning"], ["#key", "No Connect button? Use a stream key"], ["#title", "The title on YouTube"], ["#before", "Before the day"]]}
       >
         <Section n={1} id="connect" title="Connect your channel">

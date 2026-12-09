@@ -7,7 +7,7 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { useToast } from "@/hooks/use-toast";
 import { adminGet, adminSend } from "@/lib/adminApi";
 
-const LINKS = { studio: "https://www.militaryvoices.ai/studio/control", admin: "https://www.militaryvoices.ai/admin" };
+const LINKS = { studio: "https://www.militaryvoices.io/studio/control", admin: "https://www.militaryvoices.io/admin" };
 const KIND = {
   studio: { endpoint: "/api/admin/studio-hosts", icon: MonitorPlay, title: "Studio hosts", empty: "No studio hosts yet.", testid: "studio-hosts",
     blurb: "This event's studio console: switch scenes, roll video, bring people on, go live. Nothing else in admin, and no other event. They sign in with their own email at the link." },

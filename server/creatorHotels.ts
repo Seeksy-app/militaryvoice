@@ -298,7 +298,7 @@ function callPrompt(c: TravelCallRow, stay: CallStay, target: CallTarget) {
   const place = target.who === "property" ? `the ${stay.name}` : `${target.name} central reservations, about the ${stay.name}${stay.address ? ` at ${stay.address}` : ""}`;
   const party = `${stay.adults} adult${stay.adults > 1 ? "s" : ""}${stay.rooms > 1 ? `, ${stay.rooms} rooms` : ", one room"}`;
   const greeting = `Hi, I'm an automated assistant calling on behalf of a traveler who's ${who}. I'm not booking today, just asking about a rate. Is this the right place to ask about a military rate?`;
-  const prompt = `You are an automated phone assistant for MilitaryVoices.ai. You are calling ${place} on behalf of one traveler, ${who}, traveling for personal reasons (a conference or speaking trip). Your one job is to learn whether the hotel has a military rate for one exact stay, and what it costs.
+  const prompt = `You are an automated phone assistant for MilitaryVoices.io. You are calling ${place} on behalf of one traveler, ${who}, traveling for personal reasons (a conference or speaking trip). Your one job is to learn whether the hotel has a military rate for one exact stay, and what it costs.
 
 The stay: the ${stay.name}, checking in ${spokenDate(stay.checkIn)} and checking out ${spokenDate(stay.checkOut)} (${stay.nights} night${stay.nights > 1 ? "s" : ""}), ${party}, a standard room.${stay.pricePerNight ? ` The lowest price online is $${stay.pricePerNight.toFixed(0)} a night before taxes.` : ""}
 

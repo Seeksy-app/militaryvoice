@@ -12,7 +12,7 @@ import { ADDONS, FREE_DISCOVERY } from "@shared/tokens";
  */
 export default function HelpGuests() {
   useEffect(() => {
-    document.title = "Book a guest, or be one — MilitaryVoices.ai help";
+    document.title = "Book a guest, or be one — MilitaryVoices.io help";
   }, []);
 
   return (

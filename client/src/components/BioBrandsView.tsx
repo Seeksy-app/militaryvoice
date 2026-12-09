@@ -8,7 +8,7 @@ import { BRANDS_SECTIONS, DEFAULT_BRANDS, arrange, bioPalette, videoEmbed, type 
 import type { SocialPlatform } from "@shared/schema";
 
 /**
- * The Brands view (militaryvoices.ai/<handle>/brands): a media kit. The
+ * The Brands view (militaryvoices.io/<handle>/brands): a media kit. The
  * numbers are ours (downloads we count or read from their host, followers
  * from their connected accounts, page views), never typed in; the words and
  * the brands they've worked with are theirs. One way to act: Sponsor this show.
@@ -264,7 +264,7 @@ export function BioBrandsView({ data, preview = false, onSponsor, listenUrl }: {
 
       <div className="mx-auto flex max-w-[560px] flex-col gap-4 px-4 pt-5">
         {order.map((id) => parts[id] ? <Fragment key={id}>{parts[id]}</Fragment> : null)}
-        <p className="mt-2 text-center text-xs" style={{ color: sub }}><a href={preview ? undefined : "https://www.militaryvoices.ai"} className="hover:underline">Media kit by MilitaryVoices.ai</a></p>
+        <p className="mt-2 text-center text-xs" style={{ color: sub }}><a href={preview ? undefined : "https://www.militaryvoices.io"} className="hover:underline">Media kit by MilitaryVoices.io</a></p>
       </div>
     </div>
   );

@@ -14,7 +14,7 @@ export function SmsConsent({ what = "show-day texts about events you're taking p
   const full = (
     <div className="space-y-2" data-testid="sms-consent-full">
       <p>
-        By adding your mobile number, you agree to receive automated text messages from MilitaryVoices.ai: {what}. Consent
+        By adding your mobile number, you agree to receive automated text messages from MilitaryVoices.io: {what}. Consent
         is not a condition of any purchase. Message frequency varies. Message and data rates may apply. Reply STOP to
         opt out, HELP for help.
       </p>
@@ -27,7 +27,7 @@ export function SmsConsent({ what = "show-day texts about events you're taking p
   );
   return (
     <p className={`text-[11px] leading-snug text-muted-foreground ${className}`} data-testid="sms-consent">
-      By adding your mobile, you agree to automated texts from MilitaryVoices.ai. Rates may apply. Reply STOP to <span className="whitespace-nowrap">opt out.</span>{" "}
+      By adding your mobile, you agree to automated texts from MilitaryVoices.io. Rates may apply. Reply STOP to <span className="whitespace-nowrap">opt out.</span>{" "}
       <InfoTip label="Texting terms and conditions" tip={full} testId="sms-consent-terms" className="rounded align-baseline">
         <span className="underline underline-offset-2">Terms and Conditions</span>
       </InfoTip>

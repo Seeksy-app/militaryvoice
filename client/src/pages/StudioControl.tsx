@@ -19,7 +19,7 @@ type Access = { access: boolean; needsPlan?: boolean; signedIn?: boolean; role?:
 export default function StudioControl() {
   const [, navigate] = useLocation();
   useEffect(() => {
-    document.title = "Studio — MilitaryVoices.ai";
+    document.title = "Studio — MilitaryVoices.io";
   }, []);
   // Under /api/host so signing in on this page refetches it.
   const access = useQuery<Access>({

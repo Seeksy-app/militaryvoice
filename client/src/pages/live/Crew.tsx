@@ -11,7 +11,7 @@ const NEW = "new";
  * until Andrew approves the invite text and invites are switched on. Kit and Signal come with phase 3.
  */
 const GROUPS: { side: Side; title: string }[] = [
-  { side: "mv", title: "MilitaryVoices.ai" },
+  { side: "mv", title: "MilitaryVoices.io" },
   { side: "crew", title: "Crew" },
   { side: "client", title: "Client" },
 ];
@@ -21,7 +21,7 @@ export default function Crew() {
   const [tab, setTab] = useState<"crew" | "kit" | "signal">("crew");
   const members = useMembers(current?.id ?? null);
   if (!current) return <p style={{ color: C.muted }}>Pick or create a production first.</p>;
-  // Alex stays listed when she's off, so MV can put her back. She leads the MilitaryVoices.ai group.
+  // Alex stays listed when she's off, so MV can put her back. She leads the MilitaryVoices.io group.
   const rows = (members.data ?? []).filter((m) => m.status !== "removed" || m.ai).sort((a, b) => Number(!!b.ai) - Number(!!a.ai));
   const assignable = rolesFor(current);
   // Crew see only their own vendor's people; MV see everyone, grouped.

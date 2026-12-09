@@ -12,7 +12,7 @@ import { INTRO_VOICES } from "@shared/bio";
  */
 export default function HelpSmartlink() {
   useEffect(() => {
-    document.title = "Your SmartLink — MilitaryVoices.ai help";
+    document.title = "Your SmartLink — MilitaryVoices.io help";
   }, []);
   const marines = INTRO_VOICES.filter((v) => ["Brock", "Sarge", "Jerry"].includes(v.id));
 
@@ -22,7 +22,7 @@ export default function HelpSmartlink() {
       <HelpArticle
         eyebrow="Help · SmartLink"
         title="Your SmartLink: the top of your page and your talking intro"
-        lead={<>Your SmartLink is your page at militaryvoices.ai/you: your podcast, your links, and a way for listeners to reach you. It's free. Press <strong>SmartLink</strong> in the menu to edit it; the phone beside the editor shows your changes as you make them.</>}
+        lead={<>Your SmartLink is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press <strong>SmartLink</strong> in the menu to edit it; the phone beside the editor shows your changes as you make them.</>}
         toc={[["#hero", "The Hero top"], ["#intro", "Your talking intro"], ["#voices", "Picking a voice"], ["#fans", "Email your fans"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="hero" title="The Hero top">
@@ -64,7 +64,7 @@ export default function HelpSmartlink() {
           <HelpStep k="b">Press <strong>New email</strong>. Start from a personal note, an announcement or a newsletter, or press <strong>Or have SI write it</strong> and say what it's about.</HelpStep>
           <HelpStep k="c">Add blocks (text, heading, picture, button, callout, divider) and watch the email on the right, on a phone or a computer. Press <strong>Send me a test</strong> to see it in your own inbox.</HelpStep>
           <HelpStep k="d">Press <strong>Review &amp; send</strong>, then <strong>Send now</strong> or <strong>Schedule</strong>.</HelpStep>
-          <HelpNote>It comes from <strong>Your show via MilitaryVoices.ai</strong>, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.</HelpNote>
+          <HelpNote>It comes from <strong>Your show via MilitaryVoices.io</strong>, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.</HelpNote>
         </HelpSection>
 
         <HelpContact n={5} />

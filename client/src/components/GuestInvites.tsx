@@ -142,7 +142,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
     onSuccess: (sent: { id?: number }) => {
       if (!briefHere && briefOn && sent?.id && canLookUp(f.guestName, f.guestEmail, f.linkedin) && allowance.data?.left !== 0) afterSend.mutate({ guestName: f.guestName.trim(), guestEmail: f.guestEmail.trim(), linkedin: f.linkedin.trim(), showId: pickedShow, inviteId: sent.id });
       setBrief(null); setBriefErr("");
-      setF({ guestName: "", guestEmail: "", linkedin: "", when: "", zoomLink: "", note: "" }); setQuestions([]); setNoteOpen(false); setQsOpen(false); setWhere(""); setNeedWhere(false); setLinkLater(false); setNeedLink(false); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); toast({ title: "Invitation sent", description: "They'll get an email from you through MilitaryVoices.ai, and you'll hear when they answer." });
+      setF({ guestName: "", guestEmail: "", linkedin: "", when: "", zoomLink: "", note: "" }); setQuestions([]); setNoteOpen(false); setQsOpen(false); setWhere(""); setNeedWhere(false); setLinkLater(false); setNeedLink(false); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); toast({ title: "Invitation sent", description: "They'll get an email from you through MilitaryVoices.io, and you'll hear when they answer." });
     },
     onError: (e) => toast({ title: "Couldn't send that", description: say(e), variant: "destructive" }),
   });
@@ -405,7 +405,7 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
   const url = (u: string) => <span className="break-all text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">{u}</span>;
   return (
     <div className="mt-4 rounded-xl border border-border bg-[#fbfcfe] p-4 text-[13px] leading-relaxed dark:bg-white/5" data-testid="invite-preview">
-      <p className="border-b border-border pb-2 text-xs text-muted-foreground"><b className="text-foreground">{who} via MilitaryVoices.ai</b> · {who} invites you to be a guest on {show || "their podcast"}</p>
+      <p className="border-b border-border pb-2 text-xs text-muted-foreground"><b className="text-foreground">{who} via MilitaryVoices.io</b> · {who} invites you to be a guest on {show || "their podcast"}</p>
       <p className="mt-2.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#B9770E]">You're invited</p>
       <p className="mt-0.5 text-[15px] font-bold [text-wrap:balance]">Hi {first}, you're invited to {show || "the podcast"}</p>
       <p className="mt-1.5">{who} would like you as a guest.</p>
@@ -438,7 +438,7 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
         <p className="mt-2.5">To get ready, please answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>
         <span className="mt-2.5 inline-block rounded-full bg-[#053877] px-3.5 py-1.5 text-xs font-semibold text-white">Answer a few questions</span>
       </>}
-      <p className="mt-3 text-[11px] text-muted-foreground">Sent for {who} through MilitaryVoices.ai. Reply to this email to reach them.</p>
+      <p className="mt-3 text-[11px] text-muted-foreground">Sent for {who} through MilitaryVoices.io. Reply to this email to reach them.</p>
     </div>
   );
 }

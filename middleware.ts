@@ -12,41 +12,41 @@ import { rewrite, next } from "@vercel/functions";
 
 export const config = { matcher: ["/", "/podcast-one-pitch", "/black-friday", "/about-us", "/military-travel-benefits", "/creator-edition"] };
 
-const ORIGIN = "https://www.militaryvoices.ai";
+const ORIGIN = "https://www.militaryvoices.io";
 const SHARE: Record<string, { title: string; description: string; image: string; alt: string }> = {
   "/podcast-one-pitch": {
     title: "26.2 miles of military podcasts — National Military Podcast Day, October 5",
     description: "Thirty-two military and veteran shows, back to back, in one broadcast day, hosted by Emmy winner Riccoh Player (USMC, Retired).",
-    image: `${ORIGIN}/og-podcast-one-pitch.jpg?v=3`,
+    image: `${ORIGIN}/og-podcast-one-pitch.jpg?v=4`,
     alt: "26.2 miles of military podcasts: 32 shows, 234,000+ combined following, hosted by Riccoh Player",
   },
   // Founding Members 2026: the Black Friday offer. Reached from the counted /go/bf links, which redirect here.
   "/black-friday": {
-    title: "Black Friday Special: 30 days free for Founding Members — MilitaryVoices.ai",
-    description: "Join MilitaryVoices.ai as a Founding Member: Scale free for your first 30 days, then $19.95 a month. Card at checkout; cancel before day 30 and pay nothing. Offer ends Dec 31, 2026.",
-    image: `${ORIGIN}/og-black-friday.jpg?v=1`,
+    title: "Black Friday Special: 30 days free for Founding Members — MilitaryVoices.io",
+    description: "Join MilitaryVoices.io as a Founding Member: Scale free for your first 30 days, then $19.95 a month. Card at checkout; cancel before day 30 and pay nothing. Offer ends Dec 31, 2026.",
+    image: `${ORIGIN}/og-black-friday.jpg?v=2`,
     alt: "Black Friday Special: 30 days free, then just $19.95 a month. Founding Member 2026, Veteran-Owned. Offer ends Dec 31, 2026.",
   },
   // The public Travel Benefits Hub (28 Nov): the brand card until it has its own.
   "/military-travel-benefits": {
-    title: "Military & veteran travel benefits by airline · MilitaryVoices.ai",
+    title: "Military & veteran travel benefits by airline · MilitaryVoices.io",
     description: "Free bags, fare discounts, early boarding and lounges for veterans, active duty, spouses and retirees, airline by airline, each with the date we checked it.",
-    image: `${ORIGIN}/og-brand.jpg?v=1`,
-    alt: "MilitaryVoices.ai",
+    image: `${ORIGIN}/og-brand.jpg?v=2`,
+    alt: "MilitaryVoices.io",
   },
   // About us (Andrew, 25 Nov: "change the Social share image with his image added").
   "/about-us": {
-    title: "Riccoh Player, Founding & Operating Partner of MilitaryVoices.ai",
-    description: "Col, USMC (ret), founder of OHIOWA Management Group LLC, Emmy winner and documentary filmmaker. Meet the team behind MilitaryVoices.ai.",
-    image: `${ORIGIN}/og-about-us.jpg?v=1`,
-    alt: "Riccoh Player, Founding & Operating Partner of MilitaryVoices.ai. Col, USMC (ret), founder of OHIOWA Management Group LLC.",
+    title: "Riccoh Player, Founding & Operating Partner of MilitaryVoices.io",
+    description: "Col, USMC (ret), founder of OHIOWA Management Group LLC, Emmy winner and documentary filmmaker. Meet the team behind MilitaryVoices.io.",
+    image: `${ORIGIN}/og-about-us.jpg?v=2`,
+    alt: "Riccoh Player, Founding & Operating Partner of MilitaryVoices.io. Col, USMC (ret), founder of OHIOWA Management Group LLC.",
   },
   // The magazine (Andrew, 30 Nov: "change the social share image on … the flip book"). Every ?view and #page shares this
   // one card: the query isn't part of the path and the hash never reaches the server. Still unlisted: noindex below.
   "/creator-edition": {
-    title: "Military Voices · Creator Edition · MilitaryVoices.ai",
+    title: "Military Voices · Creator Edition · MilitaryVoices.io",
     description: "A 50-page magazine for military and veteran creators: a studio, a producer, a home for your podcast and one link that ties it all together.",
-    image: `${ORIGIN}/og-creator-edition.jpg?v=1`,
+    image: `${ORIGIN}/og-creator-edition.jpg?v=2`,
     alt: "The cover of Military Voices, Creator Edition, beside its masthead and the words Share your story",
   },
 };

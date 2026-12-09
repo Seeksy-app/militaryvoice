@@ -28,8 +28,9 @@ import {
 } from "../shared/booking.js";
 import { partsInZone, zonedToUtc, zoneShort } from "../shared/studioSchedule.js";
 import { handleOk } from "../shared/bio.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
 const now = () => new Date().toISOString();
@@ -70,7 +71,7 @@ async function fetchIcs(address: string): Promise<string> {
     const u = new URL(url);
     if (u.protocol !== "https:" && u.protocol !== "http:") throw new Error("We couldn't open that calendar.");
     if (await privateHost(u.hostname)) throw new Error("We couldn't open that calendar.");
-    const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(FETCH_MS), headers: { "user-agent": "MilitaryVoices.ai booking (busy times only)", accept: "text/calendar, */*" } });
+    const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(FETCH_MS), headers: { "user-agent": "MilitaryVoices.io booking (busy times only)", accept: "text/calendar, */*" } });
     if (r.status >= 300 && r.status < 400 && r.headers.get("location")) {
       url = new URL(r.headers.get("location")!, url).toString();
       continue;
@@ -297,7 +298,7 @@ export function inviteIcs(b: BookingRow, who: { name: string; show: string }, ha
   const ask = questionsUrl && method !== "CANCEL" ? `\n\nAnswer a few quick questions (about five minutes): ${questionsUrl}` : "";
   const desc = `Meet in ${who.name}'s Studio: ${meetUrlOf(handle)}\nIt opens in your browser. Nothing to install.${ask}\n\nNeed to change it? ${manageUrlOf(handle, b.token)}`;
   return [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MilitaryVoices.ai//Booking//EN", "CALSCALE:GREGORIAN", `METHOD:${method}`,
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//MilitaryVoices.io//Booking//EN", "CALSCALE:GREGORIAN", `METHOD:${method}`,
     "BEGIN:VEVENT",
     `UID:booking-${b.id}-${b.token.slice(0, 8)}@militaryvoices.ai`,
     `DTSTAMP:${icsStamp(now())}`,
@@ -366,7 +367,7 @@ export function bookingMail(kind: BookingMailKind, to: "guest" | "host", b: Book
   const bodyHtml = lines.map((l) => `<p style="margin:0 0 10px;">${escHtml(l).replace(/(https:\/\/[^\s<()]+)/g, '<a href="$1" style="color:#053877;">$1</a>')}</p>`).join("");
   const cta = kind === "cancelled" ? (to === "guest" ? { href: `${ORIGIN}/${handle}/book`, label: "Book another time" } : undefined) : pending ? { href: questionsUrl, label: "Answer a few questions" } : { href: meet, label: "Open the Studio" };
   const html = emailShell({ banner: EMAIL_BANNERS.studio, eyebrow: kind === "day" || kind === "hour" ? "Reminder" : "Booking", heading, body: bodyHtml, cta, preheader: when, footerNote: to === "guest" ? "Questions? Reply to this email and our team will read it." : undefined });
-  const text = [heading, "", ...lines, ...(cta && !pending ? ["", `${cta.label}: ${cta.href}`] : []), "", "The MilitaryVoices.ai team"].join("\n");
+  const text = [heading, "", ...lines, ...(cta && !pending ? ["", `${cta.label}: ${cta.href}`] : []), "", "The MilitaryVoices.io team"].join("\n");
   return { subject, html, text };
 }
 

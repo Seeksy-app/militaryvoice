@@ -9,8 +9,9 @@ import { db, schemaIsReady, storage } from "./storage.js";
 import { slackNote } from "./slack.js";
 import { sendOrgInviteEmail } from "./email.js";
 import { discoveryLists, discoveryMembers, events, organizations, orgMembers, ORG_KINDS, type OrganizationRow } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 const norm = (e: unknown) => String(e ?? "").trim().toLowerCase();
 const validEmail = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e);

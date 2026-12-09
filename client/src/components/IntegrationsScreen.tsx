@@ -44,7 +44,7 @@ export function IntegrationsScreen({
       <h2 className="mb-1 flex items-center gap-2 text-sm font-semibold uppercase tracking-[0.08em] text-foreground">
         <Link2 className="h-4 w-4" /> Integrations
       </h2>
-      <p className="mb-6 max-w-2xl text-sm text-muted-foreground">Everything MilitaryVoices.ai connects to, in one list. Connect once; disconnect any time.</p>
+      <p className="mb-6 max-w-2xl text-sm text-muted-foreground">Everything MilitaryVoices.io connects to, in one list. Connect once; disconnect any time.</p>
 
       {/* Two halves by direction (Andrew, 24 Nov: "that's coming in. The other ones are going out"). */}
       <Overline>Going out</Overline>

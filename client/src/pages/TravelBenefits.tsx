@@ -88,7 +88,7 @@ function useParams() {
   return { as, fr, airline, href };
 }
 
-const TITLE = "Military & veteran travel benefits by airline · MilitaryVoices.ai";
+const TITLE = "Military & veteran travel benefits by airline · MilitaryVoices.io";
 const DESCRIPTION = "Free bags, fare discounts, early boarding and lounges for veterans, active duty, spouses and retirees, airline by airline, each with the date we checked it.";
 function useMeta(title: string) {
   useEffect(() => {
@@ -392,7 +392,7 @@ export default function TravelBenefits() {
   const p = useParams();
   const rows = useMemo(() => AIRLINES.map((a) => rowFor(a, p.as)), [p.as]);
   const open = p.airline ? rows.find((r) => r.a.iata === p.airline) : undefined;
-  useMeta(open ? `${open.name} military & veteran benefits · MilitaryVoices.ai` : TITLE);
+  useMeta(open ? `${open.name} military & veteran benefits · MilitaryVoices.io` : TITLE);
   useEffect(() => { window.scrollTo(0, 0); }, [p.airline]);
   return (
     <div className="flex min-h-screen flex-col bg-[#f6f7f9] text-foreground dark:bg-background">

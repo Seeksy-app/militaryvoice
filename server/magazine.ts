@@ -19,11 +19,12 @@ import { emailShell, EMAIL_BANNERS, sendOneOffEmail, BULK_ADDRESS, REPLY_ADDRESS
 import { uploadPhoto } from "./photoStorage.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { siteSettings, bioPages, clips, contacts, discoveryCache, hostedShows, magazineAds, magazinePages, podcasterProfiles, recordings, segmentCuts, signups, sponsors, transcriptLines } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
 /** A podcaster's private link to their own page (?review=<signupId>.<token>), good before it's published. */
 const reviewToken = (signupId: number | "all") => crypto.createHmac("sha256", process.env.SESSION_SECRET || "mv-magazine").update(`mag-review:${signupId}`).digest("base64url").slice(0, 20);
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 /** The row that says the magazine is out: until then only admins can open it. */
 const PUBLISHED = -1;
@@ -81,7 +82,7 @@ async function recentEpisodes(raw: string, show = "", host = ""): Promise<Episod
     if (appleId) feed = ((await (await fetch(`https://itunes.apple.com/lookup?id=${appleId}&entity=podcast`, { signal: AbortSignal.timeout(5_000) })).json()) as { results?: { feedUrl?: string }[] }).results?.[0]?.feedUrl ?? "";
     else if (!/^https?:\/\//i.test(feed) || /streamyard\.com|spotify\.com|youtube\.com|youtu\.be|\/episodes\/?$/i.test(feed)) feed = show ? await findFeed(show, host) : "";
     if (!/^https?:\/\//i.test(feed)) return [];
-    const xml = (await (await fetch(feed, { signal: AbortSignal.timeout(7_000), headers: { "User-Agent": "MilitaryVoices.ai/1.0 (+https://www.militaryvoices.ai)" } })).text()).slice(0, 600_000);
+    const xml = (await (await fetch(feed, { signal: AbortSignal.timeout(7_000), headers: { "User-Agent": "MilitaryVoices.io/1.0 (+https://www.militaryvoices.io)" } })).text()).slice(0, 600_000);
     const out: Episode[] = [];
     for (const chunk of xml.split(/<item[\s>]/i).slice(1)) {
       const item = chunk.split(/<\/item>/i)[0];
@@ -872,7 +873,7 @@ Riccoh`;
     const failed: string[] = [];
     for (const [email, p] of Array.from(people.entries())) {
       const { text, html } = letter(p);
-      const id = await sendOneOffEmail({ kind: "magazine", to: email, subject, html, text, from: `MilitaryVoices.ai <${BULK_ADDRESS}>`, replyTo: REPLY_ADDRESS }).catch(() => null);
+      const id = await sendOneOffEmail({ kind: "magazine", to: email, subject, html, text, from: `MilitaryVoices.io <${BULK_ADDRESS}>`, replyTo: REPLY_ADDRESS }).catch(() => null);
       if (id) {
         sent++;
         await storage.recordOneOffSend({ eventId, subject, bodyText: text, sender: "member:1", banner: "podcasters", email, resendId: id }).catch(() => {});

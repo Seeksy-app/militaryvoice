@@ -14,8 +14,9 @@ import {
   brandRequests, discoveryListItems, discoveryLists, organizations, podcasterProfiles, requestMessages, requestRecipients, signups,
   REQUEST_KINDS, type OrganizationRow,
 } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 const norm = (e: unknown) => String(e ?? "").trim().toLowerCase();
 const meOf = (req: Request) => norm((req as unknown as { hostEmail?: string }).hostEmail);

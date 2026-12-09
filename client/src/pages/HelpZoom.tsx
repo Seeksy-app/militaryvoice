@@ -18,7 +18,7 @@ const CONTACT = "hello@militaryvoices.ai";
  */
 export default function HelpZoom() {
   useEffect(() => {
-    document.title = "Zoom recordings — MilitaryVoices.ai help";
+    document.title = "Zoom recordings — MilitaryVoices.io help";
   }, []);
 
   return (
@@ -27,14 +27,14 @@ export default function HelpZoom() {
       <HelpArticle
         eyebrow="Help · Your recordings"
         title="Your Zoom recordings, straight into your Library"
-        lead={<>Connect your Zoom account to MilitaryVoices.ai once. Your cloud recordings then come into your Library, ready for Pōstify to make clips and a clean episode. The app only reads your recordings. It never changes, deletes or shares anything in your Zoom account.</>}
+        lead={<>Connect your Zoom account to MilitaryVoices.io once. Your cloud recordings then come into your Library, ready for Pōstify to make clips and a clean episode. The app only reads your recordings. It never changes, deletes or shares anything in your Zoom account.</>}
         toc={[["#add", "Adding the app"], ["#use", "Using it"], ["#remove", "Removing the app"], ["#data", "What we access and store"], ["#support", "Help and contact"]]}
       >
         <Section n={1} id="add" title="Adding the app">
           <p className="font-semibold text-foreground">Before you start, you need:</p>
           <ul className="mt-2 list-disc space-y-2 pl-5">
             <li>
-              <strong>A MilitaryVoices.ai podcaster account.</strong> Sign in at your{" "}
+              <strong>A MilitaryVoices.io podcaster account.</strong> Sign in at your{" "}
               <Link href="/host/dashboard" className="font-medium text-primary hover:underline">dashboard</Link> with your
               email and the 6-digit code we send you.
             </li>
@@ -146,7 +146,7 @@ export default function HelpZoom() {
         <Section n={3} id="remove" title="Removing the app">
           <p>You can remove it either way. Both delete the connection straight away.</p>
 
-          <h3 className="mt-5 font-semibold text-foreground">From MilitaryVoices.ai</h3>
+          <h3 className="mt-5 font-semibold text-foreground">From MilitaryVoices.io</h3>
           <Step k="a" text={<>Sign in to your dashboard and open <strong>Integrations</strong>.</>} />
           <Step
             k="b"
@@ -256,7 +256,7 @@ export default function HelpZoom() {
             </li>
             <li>
               <strong>Search the help, or ask Alex:</strong>{" "}
-              <Link href="/help" className="font-medium text-primary hover:underline">militaryvoices.ai/help</Link>.
+              <Link href="/help" className="font-medium text-primary hover:underline">militaryvoices.io/help</Link>.
             </li>
             <li>
               <strong>The small print:</strong>{" "}

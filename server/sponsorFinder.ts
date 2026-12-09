@@ -139,7 +139,7 @@ export function registerSponsorFinder(app: Express, requireAdmin: RequestHandler
       `Find ${count} companies that are likely to sponsor this event, and the person at each who decides.`,
       ``,
       `Event: ${event.name}${event.tagline ? ` — ${event.tagline}` : ""}. ${when}, ${event.durationHours} hours, streamed live.`,
-      `Organizer: MilitaryVoices.ai, the platform for military and veteran podcasters. The audience is veterans, service members, military spouses and families, and the people who hire and serve them.`,
+      `Organizer: MilitaryVoices.io, the platform for military and veteran podcasters. The audience is veterans, service members, military spouses and families, and the people who hire and serve them.`,
       event.description ? `About it: ${event.description.slice(0, 700)}` : "",
       pkgs.length ? `Sponsorship packages: ${pkgs.join("; ")}.` : "",
       brief ? `What we're looking for: ${brief}` : `Favour companies with a record of sponsoring veteran causes, military family programs, podcasts or live events, or that sell to or hire veterans, and US companies with a real marketing budget.`,
@@ -166,7 +166,7 @@ export function registerSponsorFinder(app: Express, requireAdmin: RequestHandler
     const event = await storage.getEventById(eventId);
     const input = [
       `Company: ${company}${website ? ` (${website})` : ""}.`,
-      `Find the person at this company who would decide on sponsoring ${event?.name ?? "a live-streamed military and veteran podcast event"}, run by MilitaryVoices.ai for an audience of veterans and military families.`,
+      `Find the person at this company who would decide on sponsoring ${event?.name ?? "a live-streamed military and veteran podcast event"}, run by MilitaryVoices.io for an audience of veterans and military families.`,
       `Look for heads of partnerships, sponsorships, brand, marketing or community, or whoever runs their military and veteran programs. Prefer someone who has run a sponsorship before.`,
       `Only people currently in the role. Leave a field empty rather than guess, and never construct an email address from a pattern.`,
     ].join("\n");

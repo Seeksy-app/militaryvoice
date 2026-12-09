@@ -24,8 +24,9 @@ import { db, storage, schemaIsReady } from "./storage.js";
 import { emailShell, sendOneOffEmail, bccFor } from "./email.js";
 import { addonSubscriptions, inboundEmails, loginTokens, outboxMail, postifySubscriptions, postifyTokens } from "../shared/schema.js";
 import { PLANS, FOUNDING, foundingOpen, planOf } from "../shared/tokens.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 export const RICCOH_FROM = "Riccoh Player <hello@militaryvoices.ai>";
 export const MARATHON_KIND = "founding-marathon-";
 const HEADER = `${ORIGIN}/email/founding-hero.jpg`;
@@ -80,7 +81,7 @@ export const STEPS: Record<MarathonStep, { subject: string; preheader: string; h
     paras: [
       "Hi {first},",
       "I haven't heard back from you, and I understand you may have other options.",
-      "So we'll close and archive your MilitaryVoices.ai account. If you'd like to come back, reply to this email and let us know.",
+      "So we'll close and archive your MilitaryVoices.io account. If you'd like to come back, reply to this email and let us know.",
       `And if you'd rather stay as a Founding Member, today is Black Friday. ${OFFER}`,
       "Thank you for being on the Marathon.",
     ],

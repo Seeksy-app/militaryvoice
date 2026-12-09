@@ -1,5 +1,5 @@
 // The free podcast website (12 Oct 2026): every published SmartLink gets a show site at
-// militaryvoices.ai/<handle>/show — the show, every episode with its own page (notes and
+// militaryvoices.io/<handle>/show — the show, every episode with its own page (notes and
 // transcript, so search engines find them), their clips, the host, a "be a guest" form and
 // the media kit. Built from what's already here: the SmartLink, the show (hosted here or its
 // feed), Pōstify clips and the transcripts Ask my show made. Free on every plan; the
@@ -17,8 +17,9 @@ import { parseBrands, parseSocials, parseTheme } from "../shared/bio.js";
 import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "../shared/site.js";
 import { REVIEW_EMAIL } from "../shared/review.js";
 import { buildShareCard } from "./shareCard.js";
+import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 const str = (v: unknown, n: number) => (typeof v === "string" ? v : "").slice(0, n);
 const offKey = (pageId: number) => `site-off:${pageId}`;
@@ -67,13 +68,13 @@ async function buildShow(row: BioPageRow): Promise<Show | null> {
     if (eps.length) {
       return {
         title: decode(hosted.title), description: plain(hosted.description), author: decode(hosted.author), artworkUrl: hosted.artworkUrl,
-        appleUrl: hosted.appleUrl, spotifyUrl: hosted.spotifyUrl, feedUrl: `${ORIGIN}/feed/${hosted.slug}`, pageUrl: hosted.website,
+        appleUrl: hosted.appleUrl, spotifyUrl: hosted.spotifyUrl, feedUrl: `${FEED_ORIGIN}/feed/${hosted.slug}`, pageUrl: hosted.website,
         episodes: eps.map((e) => {
           const notes = plain(e.description);
           const key = `h${e.id}`;
           return {
             key, slug: `${slugOf(decode(e.title))}-${key}`, title: decode(e.title), publishedAt: e.publishedAt, durationSec: e.durationSec,
-            audio: `${ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? (e.mime.startsWith("video") ? "mp4" : "m4a") : "mp3"}`,
+            audio: `${FEED_ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? (e.mime.startsWith("video") ? "mp4" : "m4a") : "mp3"}`,
             artworkUrl: ownEpisodeArt(e) || hosted.artworkUrl, summary: notes.slice(0, 220), episodeNumber: e.episodeNumber, season: e.season,
             hasTranscript: false, notes, transcriptKey: `hosted:${e.id}`,
           };
@@ -211,7 +212,7 @@ export function registerSite(app: Express): void {
   const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const oneLine = (v: string, n = 280) => v.replace(/\s+/g, " ").replace(/\*\*|__|\*/g, "").trim().slice(0, n);
   const previewHtml = (o: { title: string; desc: string; url: string; img: string; type?: string; alt?: string }) =>
-    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${esc(o.title)}</title><meta name="description" content="${esc(o.desc)}" /><meta property="og:type" content="${o.type ?? "website"}" /><meta property="og:site_name" content="MilitaryVoices.ai" /><meta property="og:title" content="${esc(o.title)}" /><meta property="og:description" content="${esc(o.desc)}" /><meta property="og:url" content="${esc(o.url)}" /><meta property="og:image" content="${esc(o.img)}" /><meta property="og:image:secure_url" content="${esc(o.img)}" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="${esc(o.alt ?? o.title)}" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(o.title)}" /><meta name="twitter:description" content="${esc(o.desc)}" /><meta name="twitter:image" content="${esc(o.img)}" /><link rel="canonical" href="${esc(o.url)}" /></head><body><h1>${esc(o.title)}</h1><p>${esc(o.desc)}</p></body></html>`;
+    `<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${esc(o.title)}</title><meta name="description" content="${esc(o.desc)}" /><meta property="og:type" content="${o.type ?? "website"}" /><meta property="og:site_name" content="MilitaryVoices.io" /><meta property="og:title" content="${esc(o.title)}" /><meta property="og:description" content="${esc(o.desc)}" /><meta property="og:url" content="${esc(o.url)}" /><meta property="og:image" content="${esc(o.img)}" /><meta property="og:image:secure_url" content="${esc(o.img)}" /><meta property="og:image:type" content="image/jpeg" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="${esc(o.alt ?? o.title)}" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(o.title)}" /><meta name="twitter:description" content="${esc(o.desc)}" /><meta name="twitter:image" content="${esc(o.img)}" /><link rel="canonical" href="${esc(o.url)}" /></head><body><h1>${esc(o.title)}</h1><p>${esc(o.desc)}</p></body></html>`;
   const sendPreview = (res: import("express").Response, html: string) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
@@ -265,7 +266,7 @@ export function registerSite(app: Express): void {
       photoUrl: photo || undefined,
       photoShape: show?.artworkUrl || e?.artworkUrl ? "art" : "circle",
       eyebrow: e ? "Episode" : "Podcast",
-      footer: `militaryvoices.ai/${row.handle}/show`,
+      footer: `militaryvoices.io/${row.handle}/show`,
     }, "wide");
     res.setHeader("Content-Type", "image/jpeg");
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
@@ -278,21 +279,21 @@ export function registerSite(app: Express): void {
     if (!s || s.newFeedUrl) return next();
     const url = `${ORIGIN}/podcast/${s.slug}`;
     const img = `${ORIGIN}/og/podcast/${s.slug}.jpg?v=${encodeURIComponent((s.updatedAt || s.createdAt).slice(0, 16))}`;
-    sendPreview(res, previewHtml({ title: decode(s.title) || "A MilitaryVoices.ai podcast", desc: oneLine(plain(s.description) || `Listen to ${decode(s.title)} on Apple Podcasts, Spotify or any podcast app.`), url, img, alt: `${decode(s.title)} cover` }));
+    sendPreview(res, previewHtml({ title: decode(s.title) || "A MilitaryVoices.io podcast", desc: oneLine(plain(s.description) || `Listen to ${decode(s.title)} on Apple Podcasts, Spotify or any podcast app.`), url, img, alt: `${decode(s.title)} cover` }));
   });
   app.get("/og/podcast/:slug.jpg", async (req, res) => {
     const [s] = await db.select().from(hostedShows).where(eq(hostedShows.slug, String(req.params.slug))).limit(1).catch(() => []);
     if (!s) return res.status(404).end();
     const host = decode(s.author) || (await storage.getProfileByEmail(s.email).catch(() => undefined))?.hostName || "";
     const jpg = await buildShareCard({
-      podcastName: decode(s.title) || "MilitaryVoices.ai",
+      podcastName: decode(s.title) || "MilitaryVoices.io",
       hostName: host,
       subline: host ? `with ${host}` : "Listen on any podcast app",
       whenLabel: "Listen now",
       photoUrl: s.artworkUrl || undefined,
       photoShape: "art",
       eyebrow: "Podcast",
-      footer: `militaryvoices.ai/podcast/${s.slug}`,
+      footer: `militaryvoices.io/podcast/${s.slug}`,
     }, "wide");
     res.setHeader("Content-Type", "image/jpeg");
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");

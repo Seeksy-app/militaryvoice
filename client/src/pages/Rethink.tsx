@@ -18,7 +18,7 @@ const PILLARS = [
 ];
 
 export default function Rethink() {
-  useEffect(() => { document.title = "Rethink the Military & Veteran Economy · 2027 · MilitaryVoices.ai"; }, []);
+  useEffect(() => { document.title = "Rethink the Military & Veteran Economy · 2027 · MilitaryVoices.io"; }, []);
   const [firstName, setFirstName] = useState("");
   const [email, setEmail] = useState("");
   const [website, setWebsite] = useState("");
@@ -46,7 +46,7 @@ export default function Rethink() {
       {/* The Re: mark, as on the launch graphic. */}
       <header style={{ background: GOLD, color: NAVY }}>
         <div className="mx-auto max-w-6xl px-4 pb-12 pt-10 sm:px-8 sm:pb-16 sm:pt-14">
-          <p className="text-right text-sm font-bold sm:text-base">militaryvoices.ai</p>
+          <p className="text-right text-sm font-bold sm:text-base">militaryvoices.io</p>
           <p className="mt-2 select-none font-extrabold leading-[0.78] tracking-[-0.07em]" style={{ fontSize: "clamp(9rem, 30vw, 24rem)" }} aria-hidden="true">
             Re<span className="text-white">:</span>
           </p>
@@ -63,7 +63,7 @@ export default function Rethink() {
         <section style={{ background: NAVY }} className="text-white">
           <div className="mx-auto max-w-4xl px-4 py-16 text-center sm:px-8 sm:py-20">
             <p className="text-balance text-2xl font-bold leading-snug sm:text-4xl">The people who served are building shows, businesses and audiences. It's time to see that as an economy.</p>
-            <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg text-white/75">Rethink is how MilitaryVoices.ai is heading into 2027: putting military and veteran creators, the businesses they build and the brands that back them at the center of the conversation.</p>
+            <p className="mx-auto mt-6 max-w-2xl text-pretty text-lg text-white/75">Rethink is how MilitaryVoices.io is heading into 2027: putting military and veteran creators, the businesses they build and the brands that back them at the center of the conversation.</p>
           </div>
         </section>
 
@@ -93,7 +93,7 @@ export default function Rethink() {
                 <Button type="submit" disabled={busy || !email} className="h-12 w-full rounded-xl text-base font-bold text-white hover:opacity-90" style={{ background: NAVY }} data-testid="rethink-join">
                   {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : "Get on the list"}
                 </Button>
-                <p className="text-center text-xs" style={{ color: `${NAVY}b3` }}>Creators, brands and partners welcome. We'll only use your email for Rethink news from MilitaryVoices.ai.</p>
+                <p className="text-center text-xs" style={{ color: `${NAVY}b3` }}>Creators, brands and partners welcome. We'll only use your email for Rethink news from MilitaryVoices.io.</p>
               </form>
             )}
           </div>

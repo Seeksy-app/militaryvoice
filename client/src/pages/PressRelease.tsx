@@ -24,7 +24,7 @@ export default function PressRelease() {
     <main className="min-h-screen bg-[#f5f7fb] text-slate-800">
       <header style={{ background: NAVY }} className="px-4 pb-10 pt-8 text-white sm:px-8">
         <div className="mx-auto max-w-4xl">
-          <a href="/" className="text-[13px] font-semibold text-white/70 hover:text-white">MilitaryVoices.ai</a>
+          <a href="/" className="text-[13px] font-semibold text-white/70 hover:text-white">MilitaryVoices.io</a>
           <p className="mt-8 text-[12px] font-bold uppercase tracking-[0.3em]" style={{ color: GOLD }}>Press release · October 5, 2026</p>
           <h1 className="mt-3 text-balance text-3xl font-bold leading-[1.08] tracking-tight sm:text-5xl" style={HEAD}>PodcastOne launches a multi-year partnership with National Military Podcast Day</h1>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-10 gap-y-5 rounded-2xl border border-white/15 bg-white/[0.06] px-6 py-5">

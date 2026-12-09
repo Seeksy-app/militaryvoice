@@ -17,7 +17,7 @@ const COPY = {
     lead: "Every show from the 2026 Podcast Marathon in one keepsake edition. It comes out Friday, and we'll email it to you.",
     button: "Send me my copy",
     done: (email: string) => `The magazine comes out Friday, and we'll email your copy to ${email}.`,
-    note: "We'll only use your email to send the magazine and news from MilitaryVoices.ai. You can unsubscribe anytime.",
+    note: "We'll only use your email to send the magazine and news from MilitaryVoices.io. You can unsubscribe anytime.",
   },
   next: {
     kicker: "National Military Podcast Day · October 2027",
@@ -25,7 +25,7 @@ const COPY = {
     lead: "Sixteen hours live, reveille to end of duty, with a new military or veteran show every thirty minutes. Get on the list and we'll email you the date, the lineup and how to tune in.",
     button: "Put me on the list",
     done: (email: string) => `We'll email ${email} when the date and the lineup are set.`,
-    note: "We'll only use your email for National Military Podcast Day news from MilitaryVoices.ai. You can unsubscribe anytime.",
+    note: "We'll only use your email for National Military Podcast Day news from MilitaryVoices.io. You can unsubscribe anytime.",
   },
 };
 

@@ -6,6 +6,7 @@ import type { Express, Request, Response, RequestHandler } from "express";
 import { sql } from "drizzle-orm";
 import { db } from "../storage.js";
 import { getSessionEmail } from "../session.js";
+import { OWN_ORIGINS } from "../origins.js";
 import { APP_NAME, ORIGIN, RESOURCE, appForRedirect, appForRedirects, connectorOpen, connectorOpenTo, ensure, hash, newToken, now, onScaleOrPro, rows, type App } from "./store.js";
 
 const SCOPE = "mv.read";
@@ -239,7 +240,7 @@ export function registerConnectorOAuth(app: Express, requireHostSession: Request
   app.post("/api/host/connect/approve", requireHostSession, async (req, res) => {
     const origin = req.get("origin");
     const localDev = !process.env.VERCEL && !!origin && /^https?:\/\/localhost(:\d+)?$/.test(origin);
-    if (origin && origin !== ORIGIN && !localDev) return res.status(403).json({ message: "Not allowed." });
+    if (origin && origin !== ORIGIN && !OWN_ORIGINS.has(origin) && !localDev) return res.status(403).json({ message: "Not allowed." });
     const p = readRequest(str(req.body?.req));
     if (!p) return res.status(400).json({ message: "This link has expired. Go back to Claude or ChatGPT and connect again." });
     if (req.body?.allow !== true) return res.json({ redirect: backTo(p.r, { error: "access_denied", error_description: "The creator said no.", state: p.s }) });

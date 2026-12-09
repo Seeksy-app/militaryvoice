@@ -11,7 +11,7 @@ const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as c
 // the quote is his, from that release. The product tour stays at /platform.
 export default function AboutUs() {
   useEffect(() => {
-    document.title = "About us — MilitaryVoices.ai";
+    document.title = "About us — MilitaryVoices.io";
   }, []);
 
   return (
@@ -26,7 +26,7 @@ export default function AboutUs() {
               Riccoh Player
             </h1>
             <h2 className="mt-4 max-w-xl text-balance text-xl font-semibold leading-snug text-white sm:text-2xl" style={HEADLINE_FONT}>
-              Founding &amp; Operating Partner of MilitaryVoices.ai
+              Founding &amp; Operating Partner of MilitaryVoices.io
             </h2>
           </div>
           <div className="overflow-hidden rounded-3xl border border-white/10 shadow-2xl">
@@ -46,7 +46,7 @@ export default function AboutUs() {
               Riccoh Player
             </h2>
             <p className="mt-2 text-balance text-xl font-semibold leading-snug sm:text-2xl" style={HEADLINE_FONT}>
-              Founding &amp; Operating Partner of MilitaryVoices.ai
+              Founding &amp; Operating Partner of MilitaryVoices.io
             </p>
             <p className="mt-2 text-pretty text-lg font-medium text-muted-foreground">
               Col, USMC (ret), founder of OHIOWA Management Group LLC.
@@ -71,7 +71,7 @@ export default function AboutUs() {
           <p className="text-pretty">
             Riccoh was a founding partner of National Military Podcast Day, held every October 5, just before the anniversary of the start
             of Operation Enduring Freedom. In 2026 he hosted the first Military Podcast Marathon: sixteen hours,
-            thirty-two military and veteran podcasters, handed off live every thirty minutes on MilitaryVoices.ai. The
+            thirty-two military and veteran podcasters, handed off live every thirty minutes on MilitaryVoices.io. The
             same year he brought PodcastOne on as a multi-year distribution, content and marketing partner.
           </p>
           <p className="text-pretty">
@@ -97,7 +97,7 @@ export default function AboutUs() {
             The company
           </h2>
           <p className="text-pretty">
-            MilitaryVoices.ai is operated by OHIOWA Management Group LLC and powered by Applied Growth Technologies.
+            MilitaryVoices.io is operated by OHIOWA Management Group LLC and powered by Applied Growth Technologies.
             It&rsquo;s one home where military and veteran creators record, go live, publish their podcast and grow
             their audience.
           </p>

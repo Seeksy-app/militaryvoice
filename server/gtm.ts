@@ -14,8 +14,9 @@ import { RICCOH_EMAIL } from "./email.js";
 import { signedAssetUpload } from "./photoStorage.js";
 import { cancelScheduledPost, createConnectUrl, ensureUploadPostProfile, fetchConnectedAccounts, isUploadPostConfigured, listScheduledPosts, parseSocialAccounts, publishPhoto, publishVideo } from "./uploadPost.js";
 import { hostPosts, type SocialAccount } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const MV_EMAIL = "hello@militaryvoices.ai";
 const MV_USERNAME = "mv-brand";
 const now = () => new Date().toISOString();
@@ -41,12 +42,12 @@ async function accountOf(a: Account): Promise<{ email: string; name: string; use
     return { email: RICCOH_EMAIL, name: p?.hostName || "Riccoh Player", username: p?.uploadPostUsername ?? "", accounts: parseSocialAccounts(p?.socialAccounts) };
   }
   const m = await mvState();
-  return { email: MV_EMAIL, name: "MilitaryVoices.ai", username: m.username, accounts: m.accounts };
+  return { email: MV_EMAIL, name: "MilitaryVoices.io", username: m.username, accounts: m.accounts };
 }
 
 const VOICE: Record<Account, string> = {
   riccoh: "You write as Riccoh Player, a retired Marine Corps colonel and the host of National Military Podcast Day. First person, warm, direct, proud of the military and veteran community, plain words. Sign-offs like Semper Fi are fine now and then.",
-  mv: "You write as MilitaryVoices.ai, the platform for military and veteran podcasters and creators. Brand voice: confident, helpful, plain words, speaks to creators as 'you'. Never use any founder's or staff member's name.",
+  mv: "You write as MilitaryVoices.io, the platform for military and veteran podcasters and creators. Brand voice: confident, helpful, plain words, speaks to creators as 'you'. Never use any founder's or staff member's name.",
 };
 
 export function registerGtm(app: Express, requireAdmin: RequestHandler): void {
@@ -109,7 +110,7 @@ export function registerGtm(app: Express, requireAdmin: RequestHandler): void {
         model: "claude-sonnet-5",
         max_tokens: 500,
         system: `${VOICE[account]} Write one social media post for ${platforms.join(", ") || "Instagram, Facebook and LinkedIn"}. Under 600 characters, 2 to 4 short paragraphs, at most 3 hashtags at the end, no emoji walls. Use only the facts given: never invent numbers, names, dates or quotes. Return only the post text.`,
-        messages: [{ role: "user", content: facts || "Write a short post inviting military and veteran podcasters to MilitaryVoices.ai." }],
+        messages: [{ role: "user", content: facts || "Write a short post inviting military and veteran podcasters to MilitaryVoices.io." }],
       });
       res.json({ caption: out.content.filter((c) => c.type === "text").map((c) => (c as { text: string }).text).join("").trim() });
     } catch (err) {

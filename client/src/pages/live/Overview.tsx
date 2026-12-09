@@ -61,7 +61,7 @@ export default function Overview() {
             <PeopleRows rows={bySide("crew")} />
           ) : (
             <>
-              <Row label="MilitaryVoices.ai">{count(bySide("mv"))}</Row>
+              <Row label="MilitaryVoices.io">{count(bySide("mv"))}</Row>
               <Row label="Crew">{count(bySide("crew"))}</Row>
               <Row label="Client">{count(bySide("client"))}</Row>
             </>

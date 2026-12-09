@@ -527,7 +527,7 @@ function ProfileTab({ d, view, change, flush, setPreview, knowledge, intro, onGo
       </div>
       <Field label="Custom shareable link" hint="3 to 30 letters or numbers. Changing it breaks links you've already shared.">
         <div className="flex items-center rounded-md border border-input bg-background pl-3 text-sm focus-within:ring-2 focus-within:ring-ring">
-          <span className="text-muted-foreground">militaryvoices.ai/</span>
+          <span className="text-muted-foreground">militaryvoices.io/</span>
           <input value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, "").slice(0, 30))} onBlur={() => { if (handle !== d.handle) change({ handle }, true); }} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} className="h-9 min-w-0 flex-1 bg-transparent pr-3 outline-none" data-testid="bio-handle" />
         </div>
       </Field>
@@ -1242,10 +1242,10 @@ function DesignTab({ d, change, view, cutting = false, cutError = "", living, st
         <DesignSection bind={refs} id="brand" title="Branding" sub="Control visible branding on your page.">
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
             <div className="min-w-0">
-              <p className="flex items-center gap-2 text-sm font-semibold">Hide the MilitaryVoices.ai bar <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F0A71F] to-[#e08a00] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1a1200]"><Crown className="h-3 w-3" /> Pro</span></p>
+              <p className="flex items-center gap-2 text-sm font-semibold">Hide the MilitaryVoices.io bar <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F0A71F] to-[#e08a00] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#1a1200]"><Crown className="h-3 w-3" /> Pro</span></p>
               <p className="text-xs text-muted-foreground">{pro ? "The small bar at the foot of your page." : <>The small bar at the foot of your page comes off with a paid plan. <Link href="/host/dashboard/postify" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">See plans</Link></>}</p>
             </div>
-            <Switch checked={!(t.branding ?? true)} disabled={!pro} onCheckedChange={(v) => set({ branding: !v })} aria-label="Hide the MilitaryVoices.ai bar" data-testid="bio-branding" />
+            <Switch checked={!(t.branding ?? true)} disabled={!pro} onCheckedChange={(v) => set({ branding: !v })} aria-label="Hide the MilitaryVoices.io bar" data-testid="bio-branding" />
           </div>
         </DesignSection>
       </div>
@@ -2130,7 +2130,7 @@ function TextEditor({ body, align = "left", onBody, onAlign, rows = 5, maxLength
 
 // ---- Share -------------------------------------------------------------------------
 
-/** Their free podcast website (12 Oct 2026): militaryvoices.ai/<handle>/show, on unless they switch it off. */
+/** Their free podcast website (12 Oct 2026): militaryvoices.io/<handle>/show, on unless they switch it off. */
 function WebsiteCard() {
   const { toast } = useToast();
   const qc = useQueryClient();

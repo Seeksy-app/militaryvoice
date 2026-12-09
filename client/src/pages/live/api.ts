@@ -30,7 +30,7 @@ export const STATUS_LABEL: Record<Status, string> = {
 };
 
 export type Side = "mv" | "crew" | "client";
-/** Alex is MV's own team member (no org), so she sits with MilitaryVoices.ai, never with the client. */
+/** Alex is MV's own team member (no org), so she sits with MilitaryVoices.io, never with the client. */
 export const sideOf = (r: Role | null | undefined): Side => (!r || r === "alex" || r.startsWith("mv_") ? "mv" : r.startsWith("crew_") ? "crew" : "client");
 /** Who may change Alex's jobs or take her off and back on (the server checks too). */
 export const canManageAlex = (p: Production | null | undefined) => p?.myRole === "mv_admin" || p?.myRole === "mv_coordinator";

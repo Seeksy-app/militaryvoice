@@ -16,8 +16,9 @@ import { myDiscoveryPeek } from "./discovery.js";
 import { hostedAsStats, connectedStats } from "./hosting.js";
 import { parseSocialAccounts } from "./uploadPost.js";
 import type { PodcastStatsData } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const SITE = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const SITE = SITE_ORIGIN;
 const DAY = 86_400_000;
 const rowsOf = (r: unknown) => ((r as { rows?: Record<string, unknown>[] }).rows ?? (r as Record<string, unknown>[]));
 const dayKey = (ms: number) => new Date(ms).toISOString().slice(0, 10);

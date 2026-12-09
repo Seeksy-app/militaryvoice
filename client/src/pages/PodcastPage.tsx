@@ -23,7 +23,7 @@ export default function PodcastPage({ slug }: { slug: string }) {
   const q = useQuery<Data>({ queryKey: ["/api/public/podcast", slug], queryFn: async () => { const r = await fetch(`/api/public/podcast/${encodeURIComponent(slug)}`); if (!r.ok) throw new Error("not found"); return r.json(); }, retry: false });
   const [playing, setPlaying] = useState<number | null>(null);
   const [open, setOpen] = useState<number | null>(null);
-  useEffect(() => { if (q.data?.show.title) document.title = `${q.data.show.title} · MilitaryVoices.ai`; }, [q.data?.show.title]);
+  useEffect(() => { if (q.data?.show.title) document.title = `${q.data.show.title} · MilitaryVoices.io`; }, [q.data?.show.title]);
 
   const s = q.data?.show;
   const [chat, setChat] = useState(false);
@@ -123,7 +123,7 @@ export default function PodcastPage({ slug }: { slug: string }) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-4 flex items-center gap-1.5 text-xs text-white/55"><Check className="h-3.5 w-3.5" /> Hosted on MilitaryVoices.ai</p>
+              <p className="mt-4 flex items-center gap-1.5 text-xs text-white/55"><Check className="h-3.5 w-3.5" /> Hosted on MilitaryVoices.io</p>
             </section>
           </div>
         )}

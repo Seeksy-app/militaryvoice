@@ -1216,7 +1216,7 @@ function SpotFrame({ t0, beats }: { t0?: number; beats?: Record<string, number> 
       </div>
 
       <div className={shot("welcome")}>
-        <img src="/logo-lockup-dark.png" alt="MilitaryVoices.AI" style={{ width: "22cqw" }} />
+        <img src="/logo-lockup-dark.png?v=5" alt="MilitaryVoices.IO" style={{ width: "22cqw" }} />
         <p className="mt-[3cqw] font-bold leading-[1.02] tracking-tight" style={{ ...HEADLINE_FONT, fontSize: "6.2cqw" }}>
           Welcome to<br />MilitaryVoices
         </p>
@@ -1304,7 +1304,7 @@ function SpotFrame({ t0, beats }: { t0?: number; beats?: Record<string, number> 
           Join us Monday, October 5, to celebrate
         </p>
         <p className="mt-[2cqw] font-semibold text-white/80" style={{ ...HEADLINE_FONT, fontSize: "2.4cqw" }}>Watch free at</p>
-        <p className="whitespace-nowrap font-bold tracking-tight" style={{ ...HEADLINE_FONT, fontSize: "4.2cqw", color: gold }}>militaryvoices.ai/watch</p>
+        <p className="whitespace-nowrap font-bold tracking-tight" style={{ ...HEADLINE_FONT, fontSize: "4.2cqw", color: gold }}>militaryvoices.io/watch</p>
       </div>
     </div>
   );
@@ -1357,7 +1357,7 @@ function PromoFrame({ started }: { started: boolean }) {
         </div>
         <div className={`mt-[3.4cqw] flex items-center ${beat(at(26))}`} style={{ gap: "1.6cqw" }}>
           <span className="rounded-full bg-[#F0A71F] px-[2cqw] py-[0.9cqw] font-black uppercase text-[#000741]" style={{ fontSize: "1.9cqw", letterSpacing: "0.08em" }}>Free · Watch live</span>
-          <span className="font-bold" style={{ fontSize: "2.6cqw" }}>militaryvoices.ai/watch</span>
+          <span className="font-bold" style={{ fontSize: "2.6cqw" }}>militaryvoices.io/watch</span>
         </div>
       </div>
       <p className="absolute bottom-[3%] right-[4%] text-white/45" style={{ fontSize: "1.1cqw" }}>Source: Edison Research, The Infinite Dial 2026</p>
@@ -1378,7 +1378,7 @@ function BrbFrame() {
       <img src="/nmpd-logo.png" alt="National Military Podcast Day" className="relative" style={{ width: "18cqw", height: "18cqw" }} />
       <p className="relative mt-[2.5cqw] font-black uppercase tracking-tight" style={{ ...HEADLINE_FONT, fontSize: "6.4cqw", lineHeight: 1 }}>We'll be right back</p>
       <p className="relative mt-[1.6cqw] font-bold uppercase text-[#F0A71F]" style={{ fontSize: "1.9cqw", letterSpacing: "0.28em" }}>Today is National Military Podcast Day</p>
-      <p className="relative mt-[1.2cqw] max-w-[70%] text-white/75 [text-wrap:balance]" style={{ fontSize: "1.8cqw" }}>26.2 miles of military and veteran stories, back to back. Free to watch at militaryvoices.ai/watch</p>
+      <p className="relative mt-[1.2cqw] max-w-[70%] text-white/75 [text-wrap:balance]" style={{ fontSize: "1.8cqw" }}>26.2 miles of military and veteran stories, back to back. Free to watch at militaryvoices.io/watch</p>
     </div>
   );
 }

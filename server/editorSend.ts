@@ -8,8 +8,9 @@ import type { Express, RequestHandler, Request } from "express";
 import { storage } from "./storage.js";
 import { sendEditorRecordingEmail } from "./email.js";
 import { signedRecordingDownload } from "./recordingStorage.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const SECRET = process.env.SESSION_SECRET || "dev-only-insecure-secret-change-me";
 const DAYS = 7;
 const MAX = 3;

@@ -13,7 +13,7 @@
 //   POST /api/admin/radio/voice/cancel                 stop handing out clips
 //
 // Words (Andrew, 15 Nov 2026): never claim the station is "live" as a whole; recorded shows are "an encore of";
-// Riccoh is spoken "Reeko"; "live" is spelled "lyve" so it has the long I; calm delivery.
+// Riccoh is spoken "Reeko"; MilitaryVoices.io "Military Voices dot I O"; "live" is spelled "lyve" so it has the long I; calm delivery.
 import crypto from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { storage } from "./storage.js";
@@ -31,7 +31,7 @@ const STALE_MS = 15 * 60_000;
 const MAX_ITEMS = 120;
 
 const say = (v: string) =>
-  v.replace(/riccoh/gi, "Reeko").replace(/p[oō]stify/gi, "Post-ify").replace(/&/g, "and").replace(/\bLt\.? ?Gen\.?/gi, "Lieutenant General")
+  v.replace(/riccoh/gi, "Reeko").replace(/p[oō]stify/gi, "Post-ify").replace(/military ?voices\.io\b/gi, "Military Voices dot I O").replace(/&/g, "and").replace(/\bLt\.? ?Gen\.?/gi, "Lieutenant General")
     .replace(/\blive\b/gi, "lyve");
 const hash = (t: string) => crypto.createHash("sha1").update(t).digest("hex").slice(0, 10);
 const spokenTime = (iso: string) => {

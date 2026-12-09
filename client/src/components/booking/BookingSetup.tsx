@@ -11,7 +11,7 @@ import { Box, CAL_NAME, CalIcon, HALF_HOURS, Note, SelectBox, Radio, Seg, dayIn,
 /**
  * The creator's booking page settings, Dashboard → Booking page (Andrew approved the mockup, 29 Nov: "they all look
  * good, A everywhere"). Three parts: their calendar (a read-only address, stored sealed), when they're free, and the
- * meeting. Upcoming bookings sit under it. The page itself is militaryvoices.ai/<handle>/book.
+ * meeting. Upcoming bookings sit under it. The page itself is militaryvoices.io/<handle>/book.
  */
 
 const DAY_NAME: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };

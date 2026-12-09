@@ -95,7 +95,7 @@ export const STEP_GUIDE: Partial<Record<keyof typeof STEP_ANCHOR, GuideStep>> = 
   profile: { title: "Finish setup", at: [t("input-host-name", "Start with your name. Then fill in the rest and save at the bottom.")] },
   photo: { title: "Add your photo", at: [t("button-upload-photo", "Click the circle and pick a photo. You can zoom and frame it before it saves.")] },
   smartlink: { title: "Your SmartLink", at: [
-    t("bio-handle", "Pick the name for your link here, like militaryvoices.ai/yourname. Everything saves as you go."),
+    t("bio-handle", "Pick the name for your link here, like militaryvoices.io/yourname. Everything saves as you go."),
     t("bio-checklist", "Work down these steps. Everything saves as you go."),
   ] },
   podcast: { title: "Your podcast", at: [

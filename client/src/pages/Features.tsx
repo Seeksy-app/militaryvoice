@@ -233,7 +233,7 @@ function Words({ s }: { s: Sec }) {
 export default function Features() {
   useEffect(() => {
     const before = document.title;
-    document.title = "Features · MilitaryVoices.ai";
+    document.title = "Features · MilitaryVoices.io";
     return () => { document.title = before; };
   }, []);
   return (

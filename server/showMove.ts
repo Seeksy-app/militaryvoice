@@ -27,8 +27,9 @@ import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { setShowArchived } from "./hosting.js";
 import { bioPages, hostPosts, hostedDownloads, hostedEpisodes, hostedFeedHits, hostedShows, hostedSpots, listenerQuestions, podcastStats, showTranscripts, transcriptChunks } from "../shared/schema.js";
+import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const LOG = "show-moves";
 const lc = (s: unknown) => String(s ?? "").trim().toLowerCase();
 const isEmail = (s: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
@@ -46,7 +47,7 @@ const writeLog = (l: MoveLog[]) => storage.setSetting(LOG, JSON.stringify(l.slic
 /** How many items the feed has right now (read with ?preview=1, so it isn't counted as an app's visit). */
 async function feedItems(slug: string): Promise<{ status: number; items: number }> {
   try {
-    const r = await fetch(`${ORIGIN}/feed/${slug}?preview=1`, { redirect: "manual", signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`${FEED_ORIGIN}/feed/${slug}?preview=1`, { redirect: "manual", signal: AbortSignal.timeout(15000) });
     const xml = r.status === 200 ? await r.text() : "";
     return { status: r.status, items: (xml.match(/<item[\s>]/g) ?? []).length };
   } catch { return { status: 0, items: 0 }; }
@@ -93,7 +94,7 @@ export async function plan(showId: number, toRaw: string) {
   if (eps.some((e) => e.youtube && e.youtube !== "{}" && e.youtube !== "")) notes.push(`Videos already on YouTube stay on ${from}'s channel. New uploads go to ${to}'s YouTube once connected.`);
   if (!alone) notes.push(`${from} keeps ${others.length} other show${others.length === 1 ? "" : "s"}: ${others.map((o) => o.title).join(", ")}.`);
   return {
-    show: { id: show.id, title: show.title, slug: show.slug, feed: `${ORIGIN}/feed/${show.slug}`, artworkUrl: show.artworkUrl, ownerEmail: show.ownerEmail },
+    show: { id: show.id, title: show.title, slug: show.slug, feed: `${FEED_ORIGIN}/feed/${show.slug}`, artworkUrl: show.artworkUrl, ownerEmail: show.ownerEmail },
     from, to, toName: profile.hostName || profile.podcastName || "",
     episodes: eps.length, published: eps.filter((e) => e.status === "published").length,
     downloads: dl?.n ?? 0, feedApps: hits?.n ?? 0, spots: spots?.n ?? 0,

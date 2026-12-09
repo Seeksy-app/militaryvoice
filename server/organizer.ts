@@ -12,8 +12,9 @@ import { eventDay, eventTime, zoneShort, readQuestions } from "../shared/eventTi
 import { sendOneOffEmail } from "./email.js";
 import { creditExempt } from "./creditsAlert.js";
 import { orgIdsOf, organizerOrgFor } from "./orgs.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 const meOf = (req: Request) => String((req as unknown as { hostEmail?: string }).hostEmail ?? "").trim().toLowerCase();
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "event";
@@ -29,18 +30,18 @@ export function plannerDecisionEmail(d: { approve: boolean; first: string; event
   if (d.approve && d.justMe) {
     return {
       subject: `Your event is live: ${d.event}`,
-      text: [hi, "", `${d.event} is live. Here's its page to share: ${ORIGIN}/event/${d.slug}`, "", "Under My events you'll find a link for each place you post it, with its clicks, and the list of who's signed up.", "", "The MilitaryVoices.ai team"].join("\n"),
+      text: [hi, "", `${d.event} is live. Here's its page to share: ${ORIGIN}/event/${d.slug}`, "", "Under My events you'll find a link for each place you post it, with its clicks, and the list of who's signed up.", "", "The MilitaryVoices.io team"].join("\n"),
     };
   }
   if (d.approve) {
     return {
       subject: `Your event is live: ${d.event}`,
-      text: [hi, "", `${d.event} is live. Share its page so people can book a slot: ${ORIGIN}/event/${d.slug}`, "", "You'll see who's booked, and open your studio, under My events.", "", "The MilitaryVoices.ai team"].join("\n"),
+      text: [hi, "", `${d.event} is live. Share its page so people can book a slot: ${ORIGIN}/event/${d.slug}`, "", "You'll see who's booked, and open your studio, under My events.", "", "The MilitaryVoices.io team"].join("\n"),
     };
   }
   return {
     subject: `Your event needs a change: ${d.event}`,
-    text: [hi, "", `Thanks for sending ${d.event}. Before it goes live, please change one thing:`, "", (d.reason ?? "").trim(), "", "Make the change under My events and send it back to us. We'll look again within a working day.", "", "The MilitaryVoices.ai team"].join("\n"),
+    text: [hi, "", `Thanks for sending ${d.event}. Before it goes live, please change one thing:`, "", (d.reason ?? "").trim(), "", "Make the change under My events and send it back to us. We'll look again within a working day.", "", "The MilitaryVoices.io team"].join("\n"),
   };
 }
 /** When they last sent it to us: one email per decision on each sending, however many times the button is pressed. */
@@ -75,7 +76,7 @@ export function signupEmail(d: { first: string; event: string; day: string; time
   const where = d.online ? (d.joinUrl ? `Online. Join here: ${d.joinUrl}` : "Online.") : [d.venue, d.address].filter(Boolean).join(", ");
   return {
     subject: `You're signed up: ${d.event}`,
-    text: [`Hi ${d.first || "there"},`, "", `You're signed up for ${d.event}.`, "", `When: ${d.day} at ${d.time} ${d.zone}`, `Where: ${where}`, "", `Event page: ${d.pageUrl}`, "", "See you there,", "The MilitaryVoices.ai team"].join("\n"),
+    text: [`Hi ${d.first || "there"},`, "", `You're signed up for ${d.event}.`, "", `When: ${d.day} at ${d.time} ${d.zone}`, `Where: ${where}`, "", `Event page: ${d.pageUrl}`, "", "See you there,", "The MilitaryVoices.io team"].join("\n"),
   };
 }
 async function confirmSignup(e: typeof events.$inferSelect, name: string, email: string) {
@@ -88,7 +89,7 @@ async function confirmSignup(e: typeof events.$inferSelect, name: string, email:
     online: e.mode !== "person", venue: e.venueName, address: e.venueAddress, joinUrl: e.joinUrl, pageUrl: `${ORIGIN}/event/${e.slug}`,
   });
   if (process.env.PLANNER_MAIL_DRY === "1") { console.log(`[sign-up mail dry run] to ${email}: ${mail.subject}\n${mail.text}`); return; }
-  await sendOneOffEmail({ to: email, subject: mail.subject, html: "", text: mail.text, kind: "event-signup", from: "The MilitaryVoices.ai team <hello@militaryvoices.ai>", recipientName: first });
+  await sendOneOffEmail({ to: email, subject: mail.subject, html: "", text: mail.text, kind: "event-signup", from: "The MilitaryVoices.io team <hello@militaryvoices.ai>", recipientName: first });
 }
 
 /** The fields a planner sets, cleaned. Times are ISO; lengths have sensible bounds. */

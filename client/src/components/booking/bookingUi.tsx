@@ -106,11 +106,11 @@ export function Note({ children, tone = "plain" }: { children: ReactNode; tone?:
   return <p className={`text-[13px] ${tone === "error" ? "text-[#b42318] dark:text-[#fda29b]" : "text-muted-foreground"}`}>{children}</p>;
 }
 
-/** A SmartLink "Book a meeting" block that points at their own booking page (militaryvoices.ai/<handle>/book). */
+/** A SmartLink "Book a meeting" block that points at their own booking page (militaryvoices.io/<handle>/book). */
 export function isOwnBooking(url: string | undefined, handle: string): boolean {
   if (!url || !handle) return false;
   try {
-    const u = new URL(url, "https://www.militaryvoices.ai");
+    const u = new URL(url, "https://www.militaryvoices.io");
     return /(^|\.)militaryvoices\.ai$/i.test(u.hostname) && u.pathname.replace(/\/+$/, "").toLowerCase() === `/${handle.toLowerCase()}/book`;
   } catch { return false; }
 }

@@ -19,9 +19,9 @@ const ART: { file: string; title: string; size: string; use: string }[] = [
 
 const LINKEDIN = `MilitaryVoices Radio goes live November 16–20: the live station for military and veteran voices, weekdays 7 am – 10 pm ET.
 
-Podcasters: book a free 30- or 60-minute slot. Our AI producer brings you on and off the air, live on LiveOne, YouTube and MilitaryVoices.ai. Book as many slots as you like.
+Podcasters: book a free 30- or 60-minute slot. Our AI producer brings you on and off the air, live on LiveOne, YouTube and MilitaryVoices.io. Book as many slots as you like.
 
-Choose your date and time: https://www.militaryvoices.ai/radio/book
+Choose your date and time: https://www.militaryvoices.io/radio/book
 
 #MilitaryVoices #VeteranPodcasters #MilitaryPodcast #Veterans #MilitaryCommunity`;
 

@@ -17,8 +17,9 @@ import { MARATHON_KIND, marathonSkip, senderFrom, bccForSender } from "./maratho
 import { SURVEY_QUESTIONS } from "../shared/survey.js";
 import { EPISODE_DAY_KIND, episodeDayMail, episodeDayRetryAt } from "./episodeDayMail.js";
 import { slackNote } from "./slack.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const SURVEY = "marathon-2026";
 const now = () => new Date().toISOString();
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -107,8 +108,8 @@ export function giftLines(p: ThanksPerson): { html: string[]; text: string[] } {
   }
   if (p.interviewee) {
     add(
-      `<strong>25 Pōstify credits</strong>, in your account now. Sign in at militaryvoices.ai with this email address and turn your own episodes into clips.`,
-      "25 Pōstify credits, in your account now. Sign in at militaryvoices.ai with this email address and turn your own episodes into clips.",
+      `<strong>25 Pōstify credits</strong>, in your account now. Sign in at militaryvoices.io with this email address and turn your own episodes into clips.`,
+      "25 Pōstify credits, in your account now. Sign in at militaryvoices.io with this email address and turn your own episodes into clips.",
     );
   }
   return { html, text };
@@ -175,7 +176,7 @@ export function lastCallEmail(name: string, role: string, surveyUrl: string): { 
   const lines = ["sponsors who want your audience,", "clips that bring in new listeners,", "a home for your show that's yours."];
   const body = `<p style="margin:0 0 16px;">Hi ${esc(hi)},</p>
 <p style="margin:0 0 16px;">Last call: our short survey from National Military Podcast Day closes this <strong>Friday, October 16</strong>.</p>
-<p style="margin:0 0 10px;">${served} That work deserves to pay. Military and veteran creators are building real businesses, and we're building MilitaryVoices.ai to help you earn more from yours:</p>
+<p style="margin:0 0 10px;">${served} That work deserves to pay. Military and veteran creators are building real businesses, and we're building MilitaryVoices.io to help you earn more from yours:</p>
 <ul style="margin:0 0 16px;padding-left:20px;">${lines.map((l) => `<li style="margin:0 0 6px;">${l}</li>`).join("")}</ul>
 <p style="margin:0 0 16px;">To get that right, we need to hear from you. It's six quick taps, about a minute, and your answers decide what we build next and what it costs.</p>`;
   const html = emailShell({
@@ -191,7 +192,7 @@ export function lastCallEmail(name: string, role: string, surveyUrl: string): { 
   const text = [
     `Hi ${hi},`, "",
     "Last call: our short survey from National Military Podcast Day closes this Friday, October 16.", "",
-    `${served} That work deserves to pay. Military and veteran creators are building real businesses, and we're building MilitaryVoices.ai to help you earn more from yours:`,
+    `${served} That work deserves to pay. Military and veteran creators are building real businesses, and we're building MilitaryVoices.io to help you earn more from yours:`,
     ...lines.map((l) => `- ${l}`), "",
     "To get that right, we need to hear from you. It's six quick taps, about a minute, and your answers decide what we build next and what it costs:",
     surveyUrl, "",

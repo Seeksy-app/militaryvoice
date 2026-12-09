@@ -9,7 +9,7 @@ import { PortalSchedule, PortalSpeakers } from "./PortalProgramme";
 
 /**
  * The client's portal at /live/<client> (plan decision 2): light, the client's name and logo, produced by
- * MilitaryVoices.ai. No controls, no crew, no internal notes. MV can open it to see exactly what the client sees.
+ * MilitaryVoices.io. No controls, no crew, no internal notes. MV can open it to see exactly what the client sees.
  */
 const TABS: { key: string; label: string; soon?: string }[] = [
   { key: "", label: "Overview" },
@@ -61,7 +61,7 @@ export default function ClientPortal({ slug, tab = "", preview = false }: { slug
             : <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-[15px] font-bold text-white" style={{ background: accent.bg, color: accent.fg }} aria-hidden>{initials(client?.name ?? p.name)}</span>}
           <div className="min-w-0">
             <p className="line-clamp-2 text-balance text-[19px] font-semibold leading-tight" style={{ fontFamily: FONT_COND }}>{p.name}</p>
-            <p className="text-[12.5px]" style={{ color: MUTED }}>{client?.name ? `${client.name} · ` : ""}Produced by MilitaryVoices.ai</p>
+            <p className="text-[12.5px]" style={{ color: MUTED }}>{client?.name ? `${client.name} · ` : ""}Produced by MilitaryVoices.io</p>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {/* Ask Alex in the bar, not floating over Approve (PM, 29 Nov). */}
@@ -106,7 +106,7 @@ export default function ClientPortal({ slug, tab = "", preview = false }: { slug
             <Box title="Run of show"><p className="text-[13.5px]" style={{ color: MUTED }}>Your day by stage, with each session's speakers. <Link href={`/${slug}/schedule`} className="font-semibold text-[#1f4f8f] hover:underline">Open it</Link></p></Box>
             <Box title="After the event"><Soon>Recordings, clips and reports, delivered here.</Soon></Box>
             <Box title="Message the production team" className="md:col-span-3">
-              <p className="text-[14px]" style={{ color: MUTED }}>Email <a className="font-semibold text-[#1f4f8f] hover:underline" href="mailto:hello@militaryvoices.ai">hello@militaryvoices.ai</a> and the MilitaryVoices.ai team will get back to you.</p>
+              <p className="text-[14px]" style={{ color: MUTED }}>Email <a className="font-semibold text-[#1f4f8f] hover:underline" href="mailto:hello@militaryvoices.ai">hello@militaryvoices.ai</a> and the MilitaryVoices.io team will get back to you.</p>
             </Box>
           </div>
         )}

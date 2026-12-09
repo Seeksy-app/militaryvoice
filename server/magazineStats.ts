@@ -20,7 +20,7 @@ async function bump(eventId: number, page: string, kind: string, label: string):
 }
 
 // Where a QR may send people: our own site, and the places the magazine itself links to.
-const STATIC_HOSTS = ["militaryvoices.ai", "youtube.com", "youtu.be", "americanwarriors.com", "tradingview.com"];
+const STATIC_HOSTS = ["militaryvoices.io", "militaryvoices.ai", "youtube.com", "youtu.be", "americanwarriors.com", "tradingview.com"];
 let hosts: { at: number; eventId: number; set: Set<string> } | null = null;
 async function allowed(eventId: number, url: URL): Promise<boolean> {
   const h = url.hostname.replace(/^www\./, "").toLowerCase();
@@ -85,10 +85,10 @@ export function registerMagazineStats(app: Express, requireAdmin: RequestHandler
     const eventId = Number(req.query.e) || 0;
     let to: URL | null = null;
     try { to = new URL(String(req.query.u ?? "")); } catch { to = null; }
-    if (!to || !/^https?:$/.test(to.protocol)) return res.redirect(302, "https://www.militaryvoices.ai/magazine");
+    if (!to || !/^https?:$/.test(to.protocol)) return res.redirect(302, "https://www.militaryvoices.io/magazine");
     try {
       await schemaIsReady();
-      if (!(await allowed(eventId, to))) return res.redirect(302, "https://www.militaryvoices.ai/magazine");
+      if (!(await allowed(eventId, to))) return res.redirect(302, "https://www.militaryvoices.io/magazine");
       const page = clean(req.query.p, 40);
       const label = clean(req.query.l, 90) || `${to.hostname.replace(/^www\./, "")}${to.pathname === "/" ? "" : to.pathname}`.slice(0, 90);
       if (eventId && page && realVisit(req, `qr:${page}:${label}`)) await bump(eventId, page, "qr", label);
@@ -99,7 +99,7 @@ export function registerMagazineStats(app: Express, requireAdmin: RequestHandler
   });
 
   /**
-   * A podcaster's share link (9 Oct): militaryvoices.ai/m/<signupId>, in their share graphic and email.
+   * A podcaster's share link (9 Oct): militaryvoices.io/m/<signupId>, in their share graphic and email.
    * Counted as a "share" visit on their page, then straight to their page in the magazine.
    */
   app.get("/m/:id", async (req, res) => {
@@ -111,7 +111,7 @@ export function registerMagazineStats(app: Express, requireAdmin: RequestHandler
     } catch (err) {
       console.warn("magazine share:", (err as Error).message);
     }
-    res.redirect(302, id ? `https://www.militaryvoices.ai/magazine#show-${id}` : "https://www.militaryvoices.ai/magazine");
+    res.redirect(302, id ? `https://www.militaryvoices.io/magazine#show-${id}` : "https://www.militaryvoices.io/magazine");
   });
 
   /** What's on each page, in order: sent by the magazine when an admin opens it. */

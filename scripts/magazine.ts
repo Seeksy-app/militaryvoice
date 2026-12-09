@@ -39,7 +39,7 @@ const SHEET = { w: TRIM.w + BLEED * 2, h: TRIM.h + BLEED * 2 };
 // 2026; the book is the first thing printed under the new one, so it says it
 // in full on the cover and in short in every folio.
 const BRAND = "MilitaryVoices";
-const DOMAIN = "militaryvoices.ai";
+const DOMAIN = "militaryvoices.io";
 const FOLIO = `Issue One · A publication of ${BRAND}.ai`;
 
 type Page =

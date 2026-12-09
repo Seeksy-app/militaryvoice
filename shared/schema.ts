@@ -2506,7 +2506,7 @@ export const broadcasts = pgTable("broadcasts", {
   status: text("status").notNull().default("draft"),
   // Which contacts to send to: "signups"|"contacts"|"all"|"segment:<id>"
   segment: text("segment").notNull().default("contacts"),
-  // "team" = MilitaryVoices.ai Team, "rico" = Riccoh Player with signature
+  // "team" = MilitaryVoices.io Team, "rico" = Riccoh Player with signature
   sender: text("sender").notNull().default("team"),
   // header banner image key: "welcome" | "podcasters" | "marathon" | "schedule"
   banner: text("banner").notNull().default("welcome"),
@@ -3260,7 +3260,7 @@ export const hostedSpots = pgTable("hosted_spots", {
 export type HostedSpotRow = typeof hostedSpots.$inferSelect;
 
 // ---------------------------------------------------------------------------
-// Bio page: a podcaster's own page at militaryvoices.ai/<handle> (shared/bio.ts
+// Bio page: a podcaster's own page at militaryvoices.io/<handle> (shared/bio.ts
 // has the shape of theme, sections and socials).
 // ---------------------------------------------------------------------------
 export const bioPages = pgTable("bio_pages", {
@@ -3306,7 +3306,7 @@ export type BioPageRow = typeof bioPages.$inferSelect;
 
 /**
  * A watch address for someone with no SmartLink (Andrew, 25 Nov 2026: "We should automatically have a web page,
- * regardless of whether they have a podcast or not"). militaryvoices.ai/<handle>/live plays their show; nothing at
+ * regardless of whether they have a podcast or not"). militaryvoices.io/<handle>/live plays their show; nothing at
  * /<handle> until they make a SmartLink, which then starts with this handle. Kept apart from bio_pages so no SmartLink
  * is made, published or counted. Handles share one namespace with bio_pages.
  */

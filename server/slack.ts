@@ -1,7 +1,8 @@
+import { SITE_ORIGIN } from "./origins.js";
 // A post to the team's Slack channel for incoming mail (hello@ and Help-chat
 // requests for a person). The channel's incoming-webhook address lives in
 // SLACK_INBOX_WEBHOOK_URL; without it, nothing is sent and nothing breaks.
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

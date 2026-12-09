@@ -84,8 +84,8 @@ function StageDay({ p, stage, approvals }: { p: Production; stage: Stage; approv
 function stateLine(r: RunOfShow, pending?: Approval) {
   const when = r.approvedAt ? ` on ${fmtDay(r.approvedAt.slice(0, 10))}` : "";
   if (pending) return pending.mine ? `Version ${pending.version} is waiting for your OK.` : `Version ${pending.version} is with your reviewer.`;
-  if (r.state === "changes_requested") return "You asked for changes. The MilitaryVoices.ai team is on it and will send a new version.";
-  if (r.state === "changes_pending") return `Changed since you approved version ${r.approvedVersion}. The MilitaryVoices.ai team sends the new version for your OK; until then the stage runs version ${r.approvedVersion}.`;
+  if (r.state === "changes_requested") return "You asked for changes. The MilitaryVoices.io team is on it and will send a new version.";
+  if (r.state === "changes_pending") return `Changed since you approved version ${r.approvedVersion}. The MilitaryVoices.io team sends the new version for your OK; until then the stage runs version ${r.approvedVersion}.`;
   if (r.state === "approved") return `You approved version ${r.approvedVersion}${when}.`;
   return "Being put together. It comes here for your OK.";
 }

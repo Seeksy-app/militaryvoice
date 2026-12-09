@@ -23,10 +23,11 @@ import { slackNote } from "./slack.js";
 import { smsMessages, smsOptIns, smsOptOuts } from "../shared/schema.js";
 import { SMS_CONSENT } from "../shared/sms.js";
 import { forOtherNumber, messageBody, ownAccountPhone, webhookBody } from "./smsNumber.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
-const BRAND = "MilitaryVoices.ai";
+const BRAND = "MilitaryVoices.io";
 const STOP_LINE = "Reply STOP to opt out.";
 const STOP_WORDS = /^\s*(stop|stopall|unsubscribe|cancel|end|quit|optout|opt out)\s*$/i;
 const START_WORDS = /^\s*(start|unstop|yes)\s*$/i;

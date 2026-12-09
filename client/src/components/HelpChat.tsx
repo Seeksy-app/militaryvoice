@@ -29,7 +29,7 @@ const HIDDEN_ON = ["/promo", "/studio/composite", "/room/composite", "/dx/", "/a
 
 const OPENER: Msg = {
   role: "assistant",
-  content: "Hi, I'm Alex. Ask me anything about MilitaryVoices.ai. If I'm not sure, I'll check with the team.",
+  content: "Hi, I'm Alex. Ask me anything about MilitaryVoices.io. If I'm not sure, I'll check with the team.",
 };
 
 /** An account with its own AI guide (GET /api/guide/me enabled) gets her in Alex's place; everyone else keeps Alex. */

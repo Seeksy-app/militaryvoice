@@ -6,7 +6,7 @@ import { LivePicture, Reconnecting, type LiveNow } from "@/components/LivePictur
 import { CaptionBand, PlayerCaptionControls, useCaptionPrefs, type CaptionLine } from "@/components/captions/LiveCaptions";
 
 /**
- * militaryvoices.ai/<handle>/live (Andrew, 22 Nov 2026: "Going live on their MilitaryVoices web page"). Whatever the
+ * militaryvoices.io/<handle>/live (Andrew, 22 Nov 2026: "Going live on their MilitaryVoices web page"). Whatever the
  * podcaster has live right now: their studio's show, or a stream they send in from StreamYard, Restream or OBS. Viewers
  * watch from a hidden, watch-only seat, so nothing they do reaches the show. Checked every 20 seconds, so the page
  * goes live by itself when they do.
@@ -50,7 +50,7 @@ export default function LivePage({ handle }: { handle: string }) {
   useEffect(() => { if (!seat) { setCap({ line: null, own: false }); setHeard(false); } }, [seat]);
   useEffect(() => { if (cap.own && cap.line?.text) setHeard(true); }, [cap.own, cap.line?.text]);
 
-  useEffect(() => { if (q.data?.name) document.title = `${q.data.name} · Live on MilitaryVoices.ai`; }, [q.data?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (q.data?.name) document.title = `${q.data.name} · Live on MilitaryVoices.io`; }, [q.data?.name]); // eslint-disable-line react-hooks/exhaustive-deps
   // A page with no SmartLink behind it stays out of search (the plan Andrew OK'd, 25 Nov).
   useEffect(() => {
     if (!q.data || q.data.smartLink) return;

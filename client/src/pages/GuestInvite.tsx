@@ -30,7 +30,7 @@ async function shrinkPhoto(file: File): Promise<Blob> {
 }
 
 export default function GuestInvite({ token }: { token: string }) {
-  useEffect(() => { document.title = "Your interview · MilitaryVoices.ai"; }, []);
+  useEffect(() => { document.title = "Your interview · MilitaryVoices.io"; }, []);
   const q = useGuestInvite(token);
   const [done, setDone] = useState(false);
 
@@ -77,7 +77,7 @@ export default function GuestInvite({ token }: { token: string }) {
         ) : (
           <GuestAnswers token={token} invite={d} onDone={() => setDone(true)} className="mt-4 rounded-2xl bg-white p-6 shadow-sm ring-1 ring-black/5" />
         )}
-        <p className="mt-6 text-center text-xs text-muted-foreground">MilitaryVoices.ai</p>
+        <p className="mt-6 text-center text-xs text-muted-foreground">MilitaryVoices.io</p>
       </div>
     </div>
   );

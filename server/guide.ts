@@ -72,10 +72,10 @@ async function onPaidPlan(email: string): Promise<boolean> {
 const cleanName = (s: unknown) => String(s ?? "").replace(new RegExp("[^\\p{L}\\p{N} '.-]", "gu"), "").replace(/\s+/g, " ").trim().slice(0, 24);
 
 /** Spoken spellings (written text keeps the real ones). */
-export const sayable = (v: string) => v.replace(/riccoh/gi, "Reeko").replace(/p[oō]stify/gi, "Post-ify").replace(/&/g, "and");
+export const sayable = (v: string) => v.replace(/riccoh/gi, "Reeko").replace(/p[oō]stify/gi, "Post-ify").replace(/military ?voices\.io\b/gi, "Military Voices dot I O").replace(/&/g, "and");
 
 function prompt(name: string): string {
-  return `You are ${name}, the AI guide inside MilitaryVoices.ai for the person signed in to this account. You are an AI guide, not a person: if asked, say so plainly. You help them use MilitaryVoices.ai: answer questions about their account and the platform, and offer to open the page that does what they want, then walk them through it.
+  return `You are ${name}, the AI guide inside MilitaryVoices.io for the person signed in to this account. You are an AI guide, not a person: if asked, say so plainly. You help them use MilitaryVoices.io: answer questions about their account and the platform, and offer to open the page that does what they want, then walk them through it.
 
 How to answer:
 - Plain text, warm and brief: one to three short sentences. Answer exactly what was asked, first.

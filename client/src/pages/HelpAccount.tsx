@@ -13,7 +13,7 @@ import { ADDONS, CREDIT_PACKS, FREE_DISCOVERY, PLANS, cents } from "@shared/toke
  */
 export default function HelpAccount() {
   useEffect(() => {
-    document.title = "Plan, billing and Recently deleted — MilitaryVoices.ai help";
+    document.title = "Plan, billing and Recently deleted — MilitaryVoices.io help";
   }, []);
   const pack = CREDIT_PACKS.find((p) => "popular" in p) ?? CREDIT_PACKS[0];
   const pro = ADDONS.discovery;
@@ -36,7 +36,7 @@ export default function HelpAccount() {
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li><strong>{PLANS.creator.name}</strong>, {cents(PLANS.creator.cents)} a month: {PLANS.creator.credits} credits a month, {PLANS.creator.clipsPerEpisode} clips an episode.</li>
             <li><strong>{PLANS.pro.name}</strong>, {cents(PLANS.pro.cents)} a month: {PLANS.pro.credits} credits a month, {PLANS.pro.clipsPerEpisode} clips an episode.</li>
-            <li>Both take the MilitaryVoices.ai bar off your SmartLink.</li>
+            <li>Both take the MilitaryVoices.io bar off your SmartLink.</li>
           </ul>
           <HelpStep k="a">Open the account menu and press <strong>Plan &amp; billing</strong>.</HelpStep>
           <HelpStep k="b">Press <strong>Upgrade to {PLANS.creator.name}</strong> or <strong>Upgrade to {PLANS.pro.name}</strong>. Checkout is secure, by Stripe.</HelpStep>

@@ -575,7 +575,7 @@ function StreamStatusRow({ onOpen }: { onOpen: () => void }) {
         </span>
         <span className="min-w-0">
           <span className="block text-sm font-semibold text-card-foreground">
-            {connected ? `Also going out to your YouTube — ${data?.channelTitle ?? "your channel"}` : "Going out on MilitaryVoices.ai only"}
+            {connected ? `Also going out to your YouTube — ${data?.channelTitle ?? "your channel"}` : "Going out on MilitaryVoices.io only"}
           </span>
           <span className="mt-0.5 block text-sm text-muted-foreground">
             {connected

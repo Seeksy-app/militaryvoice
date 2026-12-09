@@ -40,7 +40,7 @@ export default function TextAlerts() {
       <NavBar />
       <main className="mx-auto w-full max-w-xl flex-1 px-4 py-12 sm:px-6">
         <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-[#8a5a00]"><MessageSquareText className="h-4 w-4" /> Text alerts</p>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">Get show-day texts from MilitaryVoices.ai</h1>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">Get show-day texts from MilitaryVoices.io</h1>
         <p className="mt-3 text-base text-muted-foreground">
           For podcasters, co-hosts and guests taking part in our live events. We text you when you're on in a few minutes, the
           green room link, and if the schedule changes. A few texts around your slot, nothing else, and never marketing.
@@ -79,7 +79,7 @@ export default function TextAlerts() {
               {busy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null} Sign me up for text alerts
             </Button>
             <p className="text-xs text-muted-foreground">
-              We never sell or share your mobile number. Texts come from MilitaryVoices.ai, operated by OHIOWA Management Group LLC.
+              We never sell or share your mobile number. Texts come from MilitaryVoices.io, operated by OHIOWA Management Group LLC.
               Help: hello@militaryvoices.ai.
             </p>
           </form>

@@ -10,7 +10,7 @@ import type { SocialPlatform } from "@shared/schema";
 import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "@shared/site";
 
 /**
- * The free podcast website (12 Oct 2026): militaryvoices.ai/<handle>/show, and a page for
+ * The free podcast website (12 Oct 2026): militaryvoices.io/<handle>/show, and a page for
  * every episode at /<handle>/show/<slug>. Their show, in their colour, built from their
  * SmartLink, their feed, their clips and their transcripts. One player follows them around.
  */
@@ -159,7 +159,7 @@ function Frame({ data, accent, children, home }: { data: { handle: string; name:
       <footer className="mx-auto mt-16 max-w-5xl border-t px-4 py-8 text-center text-sm" style={{ borderColor: LINE, color: SUB }}>
         <p>© {new Date().getFullYear()} {data.name || data.title}</p>
         <p className="mt-2">
-          <a href="https://www.militaryvoices.ai/host" className="font-semibold underline-offset-2 hover:underline" style={{ color: standOut(accent, PAGE, false) }}>Free podcast website by MilitaryVoices.ai</a>
+          <a href="https://www.militaryvoices.io/host" className="font-semibold underline-offset-2 hover:underline" style={{ color: standOut(accent, PAGE, false) }}>Free podcast website by MilitaryVoices.io</a>
         </p>
       </footer>
       <PlayerBar accent={accent} handle={data.handle} />

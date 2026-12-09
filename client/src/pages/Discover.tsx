@@ -217,7 +217,7 @@ export default function Discover({ embedded = false, part = "all" }: { embedded?
 
   useEffect(() => {
     const was = document.title;
-    document.title = "Discovery — MilitaryVoices.ai";
+    document.title = "Discovery — MilitaryVoices.io";
     return () => { document.title = was; };
   }, []);
   const [door, setDoor] = useState<(typeof DOORS)[number]["key"]>("brand");

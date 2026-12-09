@@ -9,7 +9,7 @@ import { PLANS, FOUNDING, CLIPS_PER_EPISODE, foundingOpen } from "@shared/tokens
 import { Link } from "wouter";
 import { ArrowRight, CalendarDays, Captions, Gift, Loader2, Lock, Mic, Scissors, Sparkles, Link2, Users, Video, Coins } from "lucide-react";
 
-// Black Friday 2026: Founding Members, our Black Friday offer. Podcasters who join MilitaryVoices.ai by 11:59 pm ET on
+// Black Friday 2026: Founding Members, our Black Friday offer. Podcasters who join MilitaryVoices.io by 11:59 pm ET on
 // Sunday 29 Nov 2026 are its founding group, and a first Scale plan comes with 30 days free (Stripe's own trial, card at
 // checkout). Andrew, 24 Nov: "ends midnight the Sunday following BF" (it was Dec 31).
 //
@@ -82,7 +82,7 @@ export default function BlackFriday() {
   // and it should be retired or redirected; also drop it from the sitemap in server/routes.ts (that's automatic too).
   useEffect(() => {
     const before = document.title;
-    document.title = "Founding Members 2026 · MilitaryVoices.ai";
+    document.title = "Founding Members 2026 · MilitaryVoices.io";
     let m: HTMLMetaElement | null = null;
     if (!foundingOpen()) {
       m = document.createElement("meta");

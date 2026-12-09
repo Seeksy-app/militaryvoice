@@ -6,6 +6,7 @@ import { signedRecordingUrl } from "./recordingStorage.js";
 import { readFeed } from "./hosting.js";
 import { parseTheme } from "../shared/bio.js";
 import { bioPages, hostedShows, hostedEpisodes, showTranscripts, transcriptChunks, type BioPageRow } from "../shared/schema.js";
+import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 
 /**
  * Ask my show: an AI that answers listeners on the podcaster's page from what
@@ -16,7 +17,7 @@ import { bioPages, hostedShows, hostedEpisodes, showTranscripts, transcriptChunk
  * play right there. What it can't answer, it offers to send to the host.
  */
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 type Line = [number, number, string, string];
 
@@ -128,7 +129,7 @@ export async function syncKnowledge(email: string): Promise<void> {
         const rec = await storage.getRecording(e.recordingId).catch(() => undefined);
         try { lines = rec?.transcriptJson ? JSON.parse(rec.transcriptJson) : []; } catch { lines = []; }
       }
-      add.push({ email, episodeKey: key, title: e.title, publishedAt: e.publishedAt, audioUrl: `${ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? "m4a" : "mp3"}`, status: lines.length ? "done" : "queued", lines: lines.length ? JSON.stringify(lines) : "", createdAt: now() });
+      add.push({ email, episodeKey: key, title: e.title, publishedAt: e.publishedAt, audioUrl: `${FEED_ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? "m4a" : "mp3"}`, status: lines.length ? "done" : "queued", lines: lines.length ? JSON.stringify(lines) : "", createdAt: now() });
     }
   } else {
     const [page] = await db.select().from(bioPages).where(eq(bioPages.email, email)).limit(1);

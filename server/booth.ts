@@ -137,7 +137,7 @@ export function registerBooth(app: Express): void {
     if (!getAdminEmail(req)) return res.status(403).json({ message: "Admins only." });
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ message: "Which booking?" });
-    res.json({ link: `https://www.militaryvoices.ai/booth/${id}?g=${boothHostKey(id)}`, validOn: etDay() });
+    res.json({ link: `https://www.militaryvoices.io/booth/${id}?g=${boothHostKey(id)}`, validOn: etDay() });
   });
 
   /** What the program page needs to play the welcome and the sign-off. */
@@ -385,7 +385,7 @@ export function registerBooth(app: Express): void {
       whenLabel: n.label,
       photoUrl: n.photo ? (n.photo.startsWith("http") ? n.photo : `${origin}${n.photo}`) : undefined,
       eyebrow: "MilitaryVoices Radio",
-      footer: "militaryvoices.ai/radio",
+      footer: "militaryvoices.io/radio",
     }, "wide");
     res.setHeader("Content-Type", "image/jpeg");
     res.setHeader("Cache-Control", "public, max-age=120, s-maxage=300");
@@ -408,7 +408,7 @@ export function registerBooth(app: Express): void {
     const img = `${origin}/og/radio.jpg?${showId ? `show=${showId}&` : ""}v=${Math.floor(Date.now() / 600_000)}`;
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=120");
-    res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${esc(title)}</title><meta name="description" content="${esc(n.line)}" /><meta property="og:type" content="website" /><meta property="og:site_name" content="MilitaryVoices.ai" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(n.line)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(n.line)}" /><meta name="twitter:image" content="${img}" /><link rel="canonical" href="${url}" /></head><body><h1>${esc(title)}</h1><p>${esc(n.line)}</p></body></html>`);
+    res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${esc(title)}</title><meta name="description" content="${esc(n.line)}" /><meta property="og:type" content="website" /><meta property="og:site_name" content="MilitaryVoices.io" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(n.line)}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(n.line)}" /><meta name="twitter:image" content="${img}" /><link rel="canonical" href="${url}" /></head><body><h1>${esc(title)}</h1><p>${esc(n.line)}</p></body></html>`);
   };
   /** A booth link (host or guest) shared in a message: its own show and time, not the Marathon. The access key never goes in the page. */
   app.get("/booth/:id", async (req, res, next) => {
@@ -448,8 +448,8 @@ export function registerBooth(app: Express): void {
       return res.redirect(302, await signedRecordingUrl(made, 3 * 3600));
     }
     if (!key) return res.status(503).json({ message: "No voice key on this server." });
-    // Spoken spellings: Riccoh reads "Reeko", Pōstify "Post-ify" (written text keeps the real ones).
-    const say = (v: string) => v.replace(/riccoh/gi, "Reeko").replace(/p[oō]stify/gi, "Post-ify").replace(/&/g, "and");
+    // Spoken spellings: Riccoh reads "Reeko", Pōstify "Post-ify", MilitaryVoices.io "Military Voices dot I O" (written text keeps the real ones).
+    const say = (v: string) => v.replace(/riccoh/gi, "Reeko").replace(/p[oō]stify/gi, "Post-ify").replace(/military ?voices\.io\b/gi, "Military Voices dot I O").replace(/&/g, "and");
     const show = say(b.s.podcastName), host = say(b.s.hostName);
     const who = host.trim().toLowerCase() === show.trim().toLowerCase() ? show : `${show}, with ${host}`;
     const recorded = b.s.showFormat === "prerecorded";

@@ -241,7 +241,7 @@ export function ThreadView({ email, focus, onChanged, onProfile }: { email: stri
     setBusy(true);
     try {
       if (waiting?.inbound && (from === "team" || from === "riccoh")) await apiRequest("POST", `/api/admin/inbound/${waiting.inbound.id}/reply`, { from, subject, text });
-      else await apiRequest("POST", "/api/admin/chat/send", { to: email, from, subject: subject || "Hello from MilitaryVoices.ai", text });
+      else await apiRequest("POST", "/api/admin/chat/send", { to: email, from, subject: subject || "Hello from MilitaryVoices.io", text });
       toast({ title: "Sent", description: `To ${email}. It's in Sent now.` });
       setText("");
       await t.refetch();

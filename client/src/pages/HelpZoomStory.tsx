@@ -16,7 +16,7 @@ import { IconTile } from "@/components/ui/icon-tile";
  */
 export default function HelpZoomStory() {
   useEffect(() => {
-    document.title = "What Zoom adds to MilitaryVoices — MilitaryVoices.ai help";
+    document.title = "What Zoom adds to MilitaryVoices — MilitaryVoices.io help";
   }, []);
 
   return (

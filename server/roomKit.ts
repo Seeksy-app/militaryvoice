@@ -22,8 +22,9 @@ import { signedRecordingUrl } from "./recordingStorage.js";
 import { libraryAsset, libraryReady, registerStudioLibrary, type LibraryItem, type LibrarySource } from "./studioLibrary.js";
 import { personalStudios, recordings, roomAssets, roomLooks, roomMarks, type PersonalStudioRow, type RoomAssetRow } from "../shared/schema.js";
 import { BOX_LIMIT, BOX_MIN, type RoomBox, type RoomBoxKind } from "../shared/roomLook.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const SECRET = process.env.SESSION_SECRET || "dev-only-insecure-secret-change-me";
 const now = () => new Date().toISOString();
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();

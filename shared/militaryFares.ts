@@ -297,7 +297,7 @@ export const MILITARY_AIRLINES: MilitaryAirline[] = [
     "bags_orders": "Not applicable.",
     "other_perks": "None. Old Spirit tickets and credits are being handled in the bankruptcy: card purchases made directly with Spirit get automatic refunds; travel-agency bookings go back to the agency; credits, vouchers and points are being decided by the court.",
     "stacking": "Not applicable.",
-    "how_to_book": "You can't. Take Spirit off any MilitaryVoices.ai travel guide or comparison.",
+    "how_to_book": "You can't. Take Spirit off any MilitaryVoices.io travel guide or comparison.",
     "booking_url": "",
     "sources": [
       "https://www.cbsnews.com/amp/news/spirit-airlines-shutting-down-failed-rescue-deal/"

@@ -179,7 +179,7 @@ const SHOWS = {
   69:{show:"The Hard to Kill Podcast",host:"Dave Morrow",day:"Fri",date:"Nov 20",time:"2:00 PM"},
 };
 const ORDER=[63,65,62,68,67,71,70,66,72,"thu",69];
-const URL_="militaryvoices.ai/radio";
+const URL_="militaryvoices.io/radio";
 const TAGS="#MilitaryVoicesRadio #VeteranPodcasters #LiveFromAnywhere";
 const dayName={Mon:"Monday",Tue:"Tuesday",Wed:"Wednesday",Fri:"Friday"};
 const longT=t=>t.replace(":00","").replace(" AM"," am").replace(" PM"," pm");
@@ -204,7 +204,7 @@ const PHASES=[
   {d:"Sun",n:15,key:true,posts:[{t:"Tomorrow",tag:"feed",when:"6 pm",imgs:["countdown-1"],cap:`Tomorrow. MilitaryVoices Radio goes live at 7 am ET, Monday to Friday this week. Set a reminder.\n\n${URL_}\n\n${TAGS}`},{t:"Monday's lineup",tag:"story",when:"7 pm",imgs:["day-monday-story"],cap:`Here's Monday's lineup. First voice on at 7 am ET. ${URL_}`}]},
  ]},
  {title:"Live week",note:"Nov 16 – 20 · lineup at 7 am, a story 30 minutes before each show",days:[
-  {d:"Mon",n:16,key:true,posts:[{t:"We're on the air",tag:"feed",when:"6:55 am",imgs:["on-air-now"],cap:`We're on the air. MilitaryVoices Radio is live now: the live station for military and veteran voices.\n\nListen or watch: ${URL_}\n\n${TAGS}`},{t:"Today's lineup",tag:"feed",when:"7:15 am",imgs:["day-monday-square","day-monday-story"],cap:`On the air today: The Warriors' Voice at 7 am, Bounce Back in Business & Life at 11 am, Marine OCS Blog at noon, The Hard to Kill Podcast at 2:30 pm and History On The Road from 7 to 8 pm. All times ET.\n\n${URL_}\n\n${TAGS}`},{t:"Show stories",tag:"story",when:"6:30 am · 10:30 am · 11:30 am · 2 pm · 6:30 pm",imgs:["spot-63-story","spot-65-story","spot-62-story","spot-68-story","spot-67-story"],cap:"Post each one 30 minutes before the show, with its own link (militaryvoices.ai/radio?show=…)."}]},
+  {d:"Mon",n:16,key:true,posts:[{t:"We're on the air",tag:"feed",when:"6:55 am",imgs:["on-air-now"],cap:`We're on the air. MilitaryVoices Radio is live now: the live station for military and veteran voices.\n\nListen or watch: ${URL_}\n\n${TAGS}`},{t:"Today's lineup",tag:"feed",when:"7:15 am",imgs:["day-monday-square","day-monday-story"],cap:`On the air today: The Warriors' Voice at 7 am, Bounce Back in Business & Life at 11 am, Marine OCS Blog at noon, The Hard to Kill Podcast at 2:30 pm and History On The Road from 7 to 8 pm. All times ET.\n\n${URL_}\n\n${TAGS}`},{t:"Show stories",tag:"story",when:"6:30 am · 10:30 am · 11:30 am · 2 pm · 6:30 pm",imgs:["spot-63-story","spot-65-story","spot-62-story","spot-68-story","spot-67-story"],cap:"Post each one 30 minutes before the show, with its own link (militaryvoices.io/radio?show=…)."}]},
   {d:"Tue",n:17,posts:[{t:"Today's lineup",tag:"feed",when:"7 am",imgs:["day-tuesday-square","day-tuesday-story"],cap:`On the air today: Talking With Heroes Podcast at noon and The ToosDay Crüe from 8 to 9 pm ET.\n\n${URL_}\n\n${TAGS}`},{t:"Show stories",tag:"story",when:"11:30 am · 7:30 pm",imgs:["spot-71-story","spot-70-story"],cap:"Thirty minutes before each show."},{t:"Monday's best moment",tag:"feed",when:"5 pm",imgs:[],cap:"A Pōstify clip from Monday's shows, tagging the host."}]},
   {d:"Wed",n:18,posts:[{t:"Today's lineup",tag:"feed",when:"7 am",imgs:["day-wednesday-square","day-wednesday-story"],cap:`On the air today: Bounce Back in Business & Life at 11:30 am and Houston Business Radio: Beyond the Uniform at noon ET.\n\n${URL_}\n\n${TAGS}`},{t:"Show stories",tag:"story",when:"11 am · 11:30 am",imgs:["spot-66-story","spot-72-story"],cap:"Thirty minutes before each show."}]},
   {d:"Thu",n:19,posts:[{t:"Station day",tag:"feed",when:"7 am",imgs:["on-air-now"],cap:`MilitaryVoices Radio is on the air all day, 7 am – 10 pm ET.\n\n${URL_}\n\n${TAGS}`},{t:"Clips from the week",tag:"feed",when:"12 pm",imgs:[],cap:"Two or three Pōstify clips from Monday to Wednesday, each tagging its host."}]},
@@ -218,7 +218,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 const tb=document.querySelector("#lineup-table tbody");
 let last="";
 for(const id of ORDER){
-  if(id==="thu"){tb.insertAdjacentHTML("beforeend",`<tr class="open"><td>Thu Nov 19</td><td class="t">—</td><td colspan="2">Open: book at militaryvoices.ai/radio/book</td></tr>`);continue;}
+  if(id==="thu"){tb.insertAdjacentHTML("beforeend",`<tr class="open"><td>Thu Nov 19</td><td class="t">—</td><td colspan="2">Open: book at militaryvoices.io/radio/book</td></tr>`);continue;}
   const s=SHOWS[id];const dl=`${s.day} ${s.date}`;
   tb.insertAdjacentHTML("beforeend",`<tr><td>${dl===last?"":esc(dl)}</td><td class="t">${esc(s.time)}</td><td><div class="who"><img src="${PHOTO[id]}" alt="">${esc(s.show)}</div></td><td>${esc(s.host||"—")}</td></tr>`);
   last=dl;

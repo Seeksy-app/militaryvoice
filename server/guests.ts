@@ -8,6 +8,7 @@ import { requireHostSession, getSessionEmail } from "./session.js";
 import { uploadPhoto } from "./photoStorage.js";
 import { sendGuestInviteEmail } from "./email.js";
 import { showGuests, type ShowGuestRow } from "../shared/schema.js";
+import { SITE_ORIGIN } from "./origins.js";
 
 /**
  * Guests on a podcaster's slot. The podcaster (or the crew, for them) adds each
@@ -17,7 +18,7 @@ import { showGuests, type ShowGuestRow } from "../shared/schema.js";
  * booking so they come on stage with their host.
  */
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
 const photos = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
 const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);

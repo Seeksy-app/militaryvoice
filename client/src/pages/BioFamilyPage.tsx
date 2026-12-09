@@ -4,7 +4,7 @@ import { BioFamilyView } from "@/components/BioFamilyView";
 import type { ChatMsg } from "@/components/BioPageView";
 import { bioPalette, type BioFamilyPublic } from "@shared/bio";
 
-/** militaryvoices.ai/<handle>/family/<key>: the private Family view. Not indexed. */
+/** militaryvoices.io/<handle>/family/<key>: the private Family view. Not indexed. */
 export default function BioFamilyPage({ handle, fkey }: { handle: string; fkey: string }) {
   const h = handle.toLowerCase();
   const q = useQuery<BioFamilyPublic | null>({

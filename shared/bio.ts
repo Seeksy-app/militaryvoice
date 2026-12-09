@@ -1,5 +1,5 @@
 /**
- * A podcaster's bio page (militaryvoices.ai/<handle>): the shape the builder
+ * A podcaster's bio page (militaryvoices.io/<handle>): the shape the builder
  * edits and the public page renders, one and the same, so what they see in
  * the preview is what a listener gets.
  */
@@ -74,7 +74,7 @@ export interface BioTheme {
   imageZoom?: number;
   /** The round (or shaped) photo's size. */
   avatarSize: "s" | "m" | "l";
-  /** "Made with MilitaryVoices.ai" at the foot. */
+  /** "Made with MilitaryVoices.io" at the foot. */
   branding: boolean;
   /** A Share button and a Save my contact button (a contact card) on the page. */
   shareButton?: boolean;

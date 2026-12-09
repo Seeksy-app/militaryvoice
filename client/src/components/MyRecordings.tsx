@@ -197,7 +197,7 @@ export function MyRecordings({
       {/* Our tutorials, in the Tutorials folder (Andrew, 21 Nov): watch only, no Pōstify anywhere. A drawn poster, since their own frames came out black. */}
       {howTos.length > 0 && (
         <div data-testid="library-tutorials">
-          <p className="mb-3 text-sm text-muted-foreground">Short videos from us on using MilitaryVoices.ai.</p>
+          <p className="mb-3 text-sm text-muted-foreground">Short videos from us on using MilitaryVoices.io.</p>
           <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {howTos.map(({ main: r }) => (
               <li key={r.id} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm" data-testid={`howto-${r.id}`}>

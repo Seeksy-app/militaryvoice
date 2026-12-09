@@ -17,7 +17,7 @@ const CONTACT = "hello@militaryvoices.ai";
  */
 export default function HelpPodcast() {
   useEffect(() => {
-    document.title = "Your podcast in Apple and Spotify — MilitaryVoices.ai help";
+    document.title = "Your podcast in Apple and Spotify — MilitaryVoices.io help";
   }, []);
 
   return (
@@ -26,7 +26,7 @@ export default function HelpPodcast() {
       <HelpArticle
         eyebrow="Help · Your podcast"
         title="Your podcast in Apple Podcasts, Spotify and every app"
-        lead={<>When you host your show here, MilitaryVoices.ai keeps its <strong>feed</strong>: one web address, listed in your Podcast screen, that every app reads. You give it to Apple and Spotify once. After that, each new episode you publish reaches them on its own, usually within the hour.</>}
+        lead={<>When you host your show here, MilitaryVoices.io keeps its <strong>feed</strong>: one web address, listed in your Podcast screen, that every app reads. You give it to Apple and Spotify once. After that, each new episode you publish reaches them on its own, usually within the hour.</>}
         toc={[["#how", "How it reaches the apps"], ["#ready", "Before the apps will take it"], ["#list", "Listing your show"], ["#youtube", "Your episodes on YouTube"], ["#unlist", "Taking it down"], ["#move", "Moving hosts (the 301)"], ["#support", "Help and contact"]]}
       >
         <Section n={1} id="how" title="How it reaches the apps">
@@ -115,7 +115,7 @@ export default function HelpPodcast() {
         <Section n={7} id="support" title="Help and contact">
           <ul className="list-disc space-y-2 pl-5">
             <li><strong>Email us:</strong>{" "}<a href={`mailto:${CONTACT}`} className="font-medium text-primary hover:underline">{CONTACT}</a>. We read every message and write back as soon as we can.</li>
-            <li><strong>Search the help, or ask Alex:</strong>{" "}<Link href="/help" className="font-medium text-primary hover:underline">militaryvoices.ai/help</Link>.</li>
+            <li><strong>Search the help, or ask Alex:</strong>{" "}<Link href="/help" className="font-medium text-primary hover:underline">militaryvoices.io/help</Link>.</li>
           </ul>
         </Section>
 

@@ -21,6 +21,7 @@ import { explicitOn } from "./mvEvents.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { podscanUsedToday } from "./podscan.js";
 import { fallbackSummary } from "./mvEvents.js";
+import { SITE_ORIGIN } from "./origins.js";
 
 export type HealthState = "ok" | "down" | "off";
 export type HealthCheck = { key: string; name: string; group: string; powers: string; state: HealthState; detail: string; ms: number };
@@ -439,7 +440,7 @@ export async function noteFalRefused(where: string): Promise<void> {
     const [row] = await db.select().from(discoveryCache).where(eq(discoveryCache.key, "fal:alerted"));
     if (row && Date.now() - Date.parse(row.createdAt) < 6 * 3600_000) return;
     await db.insert(discoveryCache).values({ key: "fal:alerted", payload: where, createdAt: now() }).onConflictDoUpdate({ target: discoveryCache.key, set: { payload: where, createdAt: now() } });
-    await slack(`:red_circle: *fal.ai refused a request* (${where}). The balance is probably used up. Photo styles, Fix up, cut-outs and talking intros stop until it's topped up: fal.ai/dashboard/billing\n<${(env("PUBLIC_ORIGIN") || "https://www.militaryvoices.ai").replace(/\/+$/, "")}/admin/health|Open System health>`);
+    await slack(`:red_circle: *fal.ai refused a request* (${where}). The balance is probably used up. Photo styles, Fix up, cut-outs and talking intros stop until it's topped up: fal.ai/dashboard/billing\n<${SITE_ORIGIN}/admin/health|Open System health>`);
   } catch { /* an alert that can't be sent must never break the customer's request */ }
 }
 
@@ -455,7 +456,7 @@ export async function healthAlerts(): Promise<{ down: string[]; alerted: string[
     if (c.state === "down") {
       const misses = prev.misses + 1;
       // Two misses in a row (ten minutes) before anyone is told: a single slow answer isn't an outage.
-      if (misses >= 2 && !prev.alerted) { alerted.push(c.key); await slack(`:red_circle: *${c.name} is down.* ${c.detail}\nIt powers: ${c.powers}.\n<${(env("PUBLIC_ORIGIN") || "https://www.militaryvoices.ai").replace(/\/+$/, "")}/admin/health|Open System health>`); }
+      if (misses >= 2 && !prev.alerted) { alerted.push(c.key); await slack(`:red_circle: *${c.name} is down.* ${c.detail}\nIt powers: ${c.powers}.\n<${SITE_ORIGIN}/admin/health|Open System health>`); }
       mem[c.key] = { state: "down", misses, alerted: prev.alerted || misses >= 2 };
     } else {
       if (prev.alerted) { recovered.push(c.key); await slack(`:large_green_circle: *${c.name} is back.* ${c.detail}`); }

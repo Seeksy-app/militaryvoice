@@ -30,7 +30,7 @@ function Thumb({ src, alt, label }: { src: string; alt: string; label: string })
 
 export default function HelpBooth() {
   useEffect(() => {
-    document.title = "Your Radio show — MilitaryVoices.ai help";
+    document.title = "Your Radio show — MilitaryVoices.io help";
   }, []);
 
   return (

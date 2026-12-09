@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 
-const ORIGIN = (process.argv[2] || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = (process.argv[2] || "https://www.militaryvoices.io").replace(/\/+$/, "");
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PAGES = [
   ["/help/studio", "platform"], ["/help/booth", "platform"], ["/help/library", "platform"], ["/help/postify", "platform"], ["/help/podcast", "platform"],
@@ -30,7 +30,7 @@ for (const [path, kind] of PAGES) {
   const html = execFileSync(CHROME, ["--headless=new", "--disable-gpu", "--virtual-time-budget=15000", "--dump-dom", ORIGIN + path], { encoding: "utf8", maxBuffer: 50e6, stdio: ["ignore", "pipe", "ignore"] });
   const t = text(html);
   if (t.length < 400) throw new Error(`${path} came back nearly empty (${t.length} chars)`);
-  out.push(`=== ${kind === "marathon" ? "THE PODCAST MARATHON (yearly event)" : "MILITARYVOICES.AI PLATFORM"} · ${ORIGIN.replace(/^https?:\/\//, "")}${path.replace(/\?.*$/, "")} ===\n${t}`);
+  out.push(`=== ${kind === "marathon" ? "THE PODCAST MARATHON (yearly event)" : "MILITARYVOICES.IO PLATFORM"} · ${ORIGIN.replace(/^https?:\/\//, "")}${path.replace(/\?.*$/, "")} ===\n${t}`);
   console.log(path, t.length, "chars");
 }
 // Alex's answers to the questions people ask most, in the shape every how-to answer takes (PM for Andrew, 24 Nov:

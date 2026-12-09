@@ -19,8 +19,9 @@ import { inviteShow, showFor, type Show } from "./hostShows.js";
 import { buildShareCard } from "./shareCard.js";
 import { attachBrief, deleteBriefOf, ensureBriefs } from "./guestBrief.js";
 import { bookingLinkIfOn } from "./booking.js";
+import { SITE_ORIGIN } from "./origins.js";
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
+const ORIGIN = SITE_ORIGIN;
 
 /** The name before the @ on a host's invitations (bounce-back@militaryvoices.ai): theirs to choose, one each. */
 const RESERVED = new Set(["hello", "admin", "support", "info", "contact", "sales", "press", "billing", "noreply", "no-reply", "postmaster", "abuse", "michael", "riccoh", "andrew", "team", "help", "mail", "www"]);
@@ -284,7 +285,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
   const previewPage = async (req: Parameters<RequestHandler>[0], res: Parameters<RequestHandler>[1], o: { owner: string; show: Show | null; name: string; join: boolean }) => {
     const profile = await storage.getProfileByEmail(o.owner);
     const host = profile?.hostName || "Your host";
-    const showName = o.show?.title || o.name || profile?.podcastName || "a MilitaryVoices.ai show";
+    const showName = o.show?.title || o.name || profile?.podcastName || "a MilitaryVoices.io show";
     const origin = `https://${req.get("host")}`;
     const title = o.join ? `Join ${host} on ${showName}` : `${host} invites you to be a guest on ${showName}`;
     const line = o.join
@@ -295,7 +296,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
     // Not for search engines: the link is the guest's key.
-    res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>${esc(title)}</title><meta name="description" content="${esc(line)}" /><meta property="og:type" content="website" /><meta property="og:site_name" content="MilitaryVoices.ai" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(line)}" /><meta property="og:url" content="${esc(url)}" /><meta property="og:image" content="${esc(img)}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="${esc(`${showName}, with ${host}`)}" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(line)}" /><meta name="twitter:image" content="${esc(img)}" /></head><body><h1>${esc(title)}</h1><p>${esc(line)}</p></body></html>`);
+    res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><meta name="robots" content="noindex" /><title>${esc(title)}</title><meta name="description" content="${esc(line)}" /><meta property="og:type" content="website" /><meta property="og:site_name" content="MilitaryVoices.io" /><meta property="og:title" content="${esc(title)}" /><meta property="og:description" content="${esc(line)}" /><meta property="og:url" content="${esc(url)}" /><meta property="og:image" content="${esc(img)}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta property="og:image:alt" content="${esc(`${showName}, with ${host}`)}" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${esc(title)}" /><meta name="twitter:description" content="${esc(line)}" /><meta name="twitter:image" content="${esc(img)}" /></head><body><h1>${esc(title)}</h1><p>${esc(line)}</p></body></html>`);
   };
   app.get("/guest-invite/:token", async (req, res, next) => {
     if (!PREVIEW_BOT.test(String(req.get("user-agent") ?? ""))) return next();
@@ -329,14 +330,14 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
       if (p0) { name = String(p0.podcast_name ?? ""); host = String(p0.host_name ?? ""); photo = String(p0.photo_url ?? ""); photoShape = "circle"; }
     }
     const jpg = await buildShareCard({
-      podcastName: name || "MilitaryVoices.ai",
+      podcastName: name || "MilitaryVoices.io",
       hostName: host,
       subline: host ? undefined : "Podcasts by and for the military community",
       whenLabel: req.query.join ? "Join the interview" : "You're invited",
       photoUrl: photo || undefined,
       photoShape,
       eyebrow: "Guest invitation",
-      footer: "militaryvoices.ai",
+      footer: "militaryvoices.io",
     }, "wide");
     res.setHeader("Content-Type", "image/jpeg");
     res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=86400");

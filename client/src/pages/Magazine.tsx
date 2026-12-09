@@ -45,7 +45,7 @@ function Page({ children, bg = "#fff", color = "#0b1a3a", n }: { children: React
 
 /** Which magazine and which page we're on, so a QR can be counted (9 Oct). */
 const Where = createContext<{ e: number; p: string }>({ e: 0, p: "" });
-const SITE = "https://www.militaryvoices.ai";
+const SITE = "https://www.militaryvoices.io";
 
 function Qr({ url, size = 96 }: { url: string; size?: number }) {
   const at = useContext(Where);
@@ -76,7 +76,7 @@ function AdPage({ ad, n }: { ad: Ad; n: number }) {
   return (
     <Page bg={NAVY} color="#fff" n={n}>
       <div className="absolute inset-0 flex flex-col items-center px-16 pb-16 pt-24 text-center">
-        <p className="text-[12px] font-bold uppercase tracking-[0.3em]" style={{ color: GOLD }}>{/militaryvoices/i.test(ad.name) ? "From MilitaryVoices.ai" : "A word from our sponsor"}</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.3em]" style={{ color: GOLD }}>{/militaryvoices/i.test(ad.name) ? "From MilitaryVoices.io" : "A word from our sponsor"}</p>
         <div className="mt-14 flex h-40 w-full items-center justify-center">
           {ad.logo ? <img src={ad.logo} alt={ad.name} className="h-full w-auto max-w-[520px] object-contain" /> : <span className="text-[44px] font-bold" style={HEAD}>{ad.name}</span>}
         </div>
@@ -330,7 +330,7 @@ function AwardPage({ a, photo, n, event }: { a: NonNullable<Mag["award"]>; photo
 
 /** The PodcastOne partnership (8 Oct, from LiveOne's 5 Oct release): the news on one page, the whole release a scan away. */
 // The QR lands on our copy of the release (8 Oct): the text, live PODC and LVO charts, and the newswire link.
-const RELEASE_URL = "https://militaryvoices.ai/podcast-one-press-release";
+const RELEASE_URL = "https://militaryvoices.io/podcast-one-press-release";
 function NewsPage({ n, podcastOne, liveOne }: { n: number; podcastOne: string; liveOne: string }) {
   // No numbers grid (8 Oct): our counts beside PodcastOne's network undersold who they are.
   return (
@@ -483,13 +483,13 @@ function BackCover({ podcastOne, liveOne }: { podcastOne: string; liveOne: strin
         )}
       </div>
       <footer className="absolute inset-x-14 bottom-12 flex items-center gap-6 border-t border-white/15 pt-7">
-        <div className="rounded-xl bg-white p-2"><Qr url="https://www.militaryvoices.ai/2027" size={104} /></div>
+        <div className="rounded-xl bg-white p-2"><Qr url="https://www.militaryvoices.io/2027" size={104} /></div>
         <div className="min-w-0 flex-1">
           <p className="text-[24px] font-bold leading-tight" style={HEAD}>Get on the list for next year</p>
           <p className="mt-1 text-[15px] text-white/70">The date, the lineup and how to tune in, first.</p>
-          <p className="mt-2 text-[15px] font-semibold" style={{ color: GOLD }}>militaryvoices.ai/2027</p>
+          <p className="mt-2 text-[15px] font-semibold" style={{ color: GOLD }}>militaryvoices.io/2027</p>
         </div>
-        <img src="/logo-lockup-dark.png" alt="MilitaryVoices.ai" className="h-[72px] w-auto" />
+        <img src="/logo-lockup-dark.png?v=5" alt="MilitaryVoices.io" className="h-[72px] w-auto" />
       </footer>
     </Page>
   );
@@ -820,7 +820,7 @@ export default function Magazine({ slug }: { slug?: string }) {
           <p className="text-[13px] font-bold uppercase tracking-[0.3em]" style={{ color: "#8a5a00" }}>Keepsake edition · {m.event.occasion}</p>
           <p className="mt-3 text-[22px] font-semibold" style={{ ...HEAD, color: NAVY }}>{m.event.day}</p>
           <p className="mt-1.5 text-[16px] text-slate-600">{m.shows.length} military and veteran shows, back to back, one day.</p>
-          <p className="mt-8 text-[14px] font-bold tracking-wide" style={{ color: NAVY }}>MILITARYVOICES.AI</p>
+          <p className="mt-8 text-[14px] font-bold tracking-wide" style={{ color: NAVY }}>MILITARYVOICES.IO</p>
         </div>
       ) : <>
       <div className="absolute inset-x-12" style={{ top: coverStyle === "medallion" ? 690 : 640, zIndex: 300 }}>
@@ -829,7 +829,7 @@ export default function Magazine({ slug }: { slug?: string }) {
         <p className="mt-5 text-[20px] font-medium text-white/80">{m.event.day}</p>
         <p className="mt-2 text-[16px] text-white/60">{m.shows.length} military and veteran shows, back to back, one day.</p>
       </div>
-      <p className="absolute bottom-10 left-12 text-[14px] font-bold tracking-wide" style={{ color: GOLD }}>MILITARYVOICES.AI</p>
+      <p className="absolute bottom-10 left-12 text-[14px] font-bold tracking-wide" style={{ color: GOLD }}>MILITARYVOICES.IO</p>
       </>}
     </Page>,
     // The news, second (8 Oct): the PodcastOne partnership, when PodcastOne is one of the sponsors.

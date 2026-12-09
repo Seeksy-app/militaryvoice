@@ -164,6 +164,45 @@ export function clearAdminCookie(res: Response): void {
   res.append("Set-Cookie", `${ADMIN_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
 }
 
+// ---------------------------------------------------------------------------
+// Carrying a session to the new domain (9 Dec: the site moved from militaryvoices.ai to .io).
+// Cookies belong to one host, so without this everyone signed in on .ai would arrive on .io
+// signed out. The .ai side packs its cookies into one signed, two-minute carry token; the .io
+// side checks it and sets the same cookies on its own host, for the time each one had left.
+// ---------------------------------------------------------------------------
+const CARRY_MS = 2 * 60 * 1000;
+
+/** The signed-in cookies on this request, packed to take to the new domain; null if there are none. */
+export function makeCarry(req: Request): string | null {
+  const cookies = parseCookies(req.headers.cookie);
+  const h = cookies[COOKIE_NAME] && verify(cookies[COOKIE_NAME]) ? cookies[COOKIE_NAME] : "";
+  const a = cookies[ADMIN_COOKIE_NAME] && verify(cookies[ADMIN_COOKIE_NAME]) ? cookies[ADMIN_COOKIE_NAME] : "";
+  if (!h && !a) return null;
+  return sign({ purpose: "carry", h, a, exp: Date.now() + CARRY_MS });
+}
+
+/** Set on this host the cookies a carry token holds. Returns how many it set. */
+export function arriveCarry(res: Response, carry: string): number {
+  const p = verify(carry);
+  if (!p || p.purpose !== "carry" || typeof p.exp !== "number" || Date.now() > p.exp) return 0;
+  const isProd = process.env.VERCEL === "1" || process.env.NODE_ENV === "production";
+  let n = 0;
+  const put = (name: string, token: unknown, keep: (s: any) => boolean, persist: (s: any) => boolean) => {
+    if (typeof token !== "string" || !token) return;
+    const s = verify(token);
+    if (!s || typeof s.email !== "string" || typeof s.exp !== "number" || Date.now() > s.exp || !keep(s)) return;
+    const attrs = [`${name}=${encodeURIComponent(token)}`, "Path=/", "HttpOnly", "SameSite=Lax"];
+    // A session they asked to keep keeps its expiry; one that ends with the browser stays that way.
+    if (persist(s)) attrs.push(`Max-Age=${Math.max(1, Math.floor((s.exp - Date.now()) / 1000))}`);
+    if (isProd) attrs.push("Secure");
+    res.append("Set-Cookie", attrs.join("; "));
+    n++;
+  };
+  put(COOKIE_NAME, p.h, (s) => s.role !== "admin", (s) => s.remember === true || s.exp - Date.now() > 24 * 60 * 60 * 1000);
+  put(ADMIN_COOKIE_NAME, p.a, (s) => s.role === "admin", () => true);
+  return n;
+}
+
 export function getAdminEmail(req: Request): string | null {
   const cookies = parseCookies(req.headers.cookie);
   const token = cookies[ADMIN_COOKIE_NAME];

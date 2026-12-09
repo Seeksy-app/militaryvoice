@@ -1871,7 +1871,7 @@ function RoomsPanel({ onOpen }: { onOpen: (id: number) => void }) {
     queryFn: () => adminGet<PublicEvent[]>("/api/admin/events"),
   });
   const [name, setName] = useState("");
-  const origin = typeof window === "undefined" ? "https://www.militaryvoices.ai" : window.location.origin;
+  const origin = typeof window === "undefined" ? "https://www.militaryvoices.io" : window.location.origin;
   // Rooms only. Event studios live inside their event.
   const rooms = (studios ?? []).filter((st) => !st.isPrimary);
 

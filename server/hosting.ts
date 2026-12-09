@@ -21,6 +21,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { waitUntil } from "@vercel/functions";
 import { isListenNotesConfigured, submitToListenNotes, spendListenNotes } from "./listenNotes.js";
 import { showTranscripts, recordings, hostedFeedHits, bioPages, hostPosts, hostedShows, hostedEpisodes, hostedDownloads, type HostedShowRow, type HostedEpisodeRow, type CleanResult, type PodcastStatsData } from "../shared/schema.js";
+import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 
 /**
  * Podcast hosting, all MilitaryVoices: a podcaster's show and its episodes,
@@ -38,8 +39,8 @@ import { showTranscripts, recordings, hostedFeedHits, bioPages, hostPosts, hoste
  *   and the day, so nobody's address is kept.
  */
 
-const ORIGIN = (process.env.PUBLIC_ORIGIN || "https://www.militaryvoices.ai").replace(/\/+$/, "");
-const feedUrl = (slug: string) => `${ORIGIN}/feed/${slug}`;
+const ORIGIN = SITE_ORIGIN;
+const feedUrl = (slug: string) => `${FEED_ORIGIN}/feed/${slug}`;
 const now = () => new Date().toISOString();
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -211,7 +212,7 @@ const intOrNull = (v: unknown) => { const n = parseInt(txt(v), 10); return Numbe
 export async function readFeed(url: string): Promise<ParsedFeed> {
   let r: Response;
   try {
-    r = await fetch(url, { headers: { "User-Agent": "MilitaryVoices.ai podcast import", Accept: "application/rss+xml, application/xml, text/xml, */*" }, redirect: "follow", signal: AbortSignal.timeout(20_000) });
+    r = await fetch(url, { headers: { "User-Agent": "MilitaryVoices.io podcast import", Accept: "application/rss+xml, application/xml, text/xml, */*" }, redirect: "follow", signal: AbortSignal.timeout(20_000) });
   } catch {
     throw new Error("We couldn't reach that address. Check it's your show's RSS feed.");
   }
@@ -373,7 +374,7 @@ export function feedXml(s: HostedShowRow, eps: HostedEpisodeRow[], spots: Hosted
     : `<itunes:category text="${esc(s.category)}"/>`;
   const items = eps.filter(live).map((e) => {
     const sv = served(s, e, spots);
-    const url = `${ORIGIN}/e/${e.id}${sv ? `-${sv.v}` : ""}.${extOf(sv ? "audio/mpeg" : e.mime)}`;
+    const url = `${FEED_ORIGIN}/e/${e.id}${sv ? `-${sv.v}` : ""}.${extOf(sv ? "audio/mpeg" : e.mime)}`;
     return `
     <item>
       <title>${esc(e.title)}</title>
@@ -411,7 +412,7 @@ export function feedXml(s: HostedShowRow, eps: HostedEpisodeRow[], spots: Hosted
     <podcast:guid>${s.guid || podcastGuid(self)}</podcast:guid>
     <podcast:locked owner="${esc(owner)}">no</podcast:locked>${s.newFeedUrl ? `
     <itunes:new-feed-url>${esc(s.newFeedUrl)}</itunes:new-feed-url>` : ""}
-    <generator>MilitaryVoices.ai</generator>
+    <generator>MilitaryVoices.io</generator>
     <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>${items}
   </channel>
 </rss>`;
@@ -499,7 +500,7 @@ async function checkForward(s: HostedShowRow) {
   try {
     for (let i = 0; i < 6; i++) {
       if (!safeFeedUrl(at)) break;
-      const r = await fetch(at, { redirect: "manual", headers: { "User-Agent": "MilitaryVoices.ai redirect check" }, signal: AbortSignal.timeout(10_000) });
+      const r = await fetch(at, { redirect: "manual", headers: { "User-Agent": "MilitaryVoices.io redirect check" }, signal: AbortSignal.timeout(10_000) });
       hops.push({ url: at, status: r.status });
       const loc = r.headers.get("location");
       if (r.status >= 300 && r.status < 400 && loc) {
@@ -635,7 +636,7 @@ async function episodeSaid(e: HostedEpisodeRow, email: string, again = false): P
     const key = `hosted:${e.id}`;
     const [t] = await db.select().from(showTranscripts).where(and(eq(showTranscripts.email, email), eq(showTranscripts.episodeKey, key))).limit(1);
     if (!t) {
-      await db.insert(showTranscripts).values({ email, episodeKey: key, title: e.title, publishedAt: e.publishedAt, audioUrl: `${ORIGIN}/e/${e.id}.mp3`, status: "queued", createdAt: now() }).onConflictDoNothing();
+      await db.insert(showTranscripts).values({ email, episodeKey: key, title: e.title, publishedAt: e.publishedAt, audioUrl: `${FEED_ORIGIN}/e/${e.id}.mp3`, status: "queued", createdAt: now() }).onConflictDoNothing();
       return { state: "working" };
     }
     if (t.status === "failed") {
@@ -676,7 +677,7 @@ Notes: plain text only (no HTML, no markdown symbols). A short opening paragraph
   const r = await client.messages.create({
     model: "claude-sonnet-5",
     max_tokens: 2500,
-    system: `You write the title and show notes for one podcast episode on MilitaryVoices.ai, a platform for military and veteran creators. Work only from the transcript.
+    system: `You write the title and show notes for one podcast episode on MilitaryVoices.io, a platform for military and veteran creators. Work only from the transcript.
 ${shape}
 Invent nothing: no names, ranks, branches, numbers, dates or links that are not in the transcript (the host's name may come from the examples). Describe only what is actually said: if a list or a point is cut off, do not finish it. If a speaker is not named, do not name them. Easy to read. No em dashes. No hype words like "journey", "delve" or "unlock". No episode number in the title.
 Return JSON only: {"title":"","description":""}`,
@@ -956,7 +957,7 @@ main{max-width:720px;margin:0 auto;padding:24px 16px 48px}h1{font-size:24px;line
 audio,video{width:100%;display:block;margin-top:8px}video{border-radius:10px;background:#000}.notes{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}a{color:var(--brand)}
 @media (max-width:480px){.top img{width:88px;height:88px}h1{font-size:21px}}
-</style></head><body><main>${body}<footer>A private preview from MilitaryVoices.ai. Please don't share this link.</footer></main></body></html>`;
+</style></head><body><main>${body}<footer>A private preview from MilitaryVoices.io. Please don't share this link.</footer></main></body></html>`;
   const [e] = Number.isSafeInteger(id) && id > 0 ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
   if (!e || !sig || !previewSigOk(e.id, sig)) return { status: 404, html: page("Not found", `<h1>This preview link isn't valid</h1><p class="show">Reply to our email and we'll send a new one.</p>`) };
   const [s] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
@@ -971,7 +972,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
   const body = `<div class="top">${art ? `<img src="${esc(art)}" alt="">` : ""}<div><p class="show">${esc(s.title)}${e.episodeNumber ? ` · Episode ${e.episodeNumber}` : ""}</p><h1>${esc(e.title)}</h1>${when ? `<p class="when">Goes live ${esc(when)}</p>` : ""}</div></div>
 <p class="note">This is how your episode will look and sound. Nothing is public yet.</p>
 ${video ? `<h2>Video (YouTube)</h2><video controls preload="metadata" playsinline src="${esc(video)}"${art ? ` poster="${esc(art)}"` : ""}></video>` : ""}
-${hasAudio ? `<h2>Audio (Apple Podcasts, Spotify and the rest)</h2><audio controls preload="none" src="${ORIGIN}/e/${e.id}.mp3?preview=1"></audio>` : `<p class="show">The audio is still being made. Check back soon.</p>`}
+${hasAudio ? `<h2>Audio (Apple Podcasts, Spotify and the rest)</h2><audio controls preload="none" src="${FEED_ORIGIN}/e/${e.id}.mp3?preview=1"></audio>` : `<p class="show">The audio is still being made. Check back soon.</p>`}
 ${notes ? `<h2>Show notes</h2><div class="notes">${esc(notes)}</div>` : ""}`;
   return { status: 200, html: page(`Preview: ${e.title}`, body) };
 }
@@ -1283,7 +1284,7 @@ export async function announceShow(showId: number): Promise<Announced | null> {
   const fresh = ids.filter((id) => !prev?.ids.includes(id));
   if (!fresh.length) return null;
   const url = feedUrl(s.slug);
-  const ua = { "User-Agent": "MilitaryVoices.ai/1.0 (+https://www.militaryvoices.ai)" };
+  const ua = { "User-Agent": "MilitaryVoices.io/1.0 (+https://www.militaryvoices.io)" };
   const tell = async (name: string, go: () => Promise<Response>): Promise<[string, boolean]> => {
     try { const r = await go(); return [name, r.ok]; } catch { return [name, false]; }
   };
@@ -1529,7 +1530,7 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
       chat: page?.published && page.askEnabled ? page.handle : null,
       chatWelcome: page?.welcome.trim() || "Hi! Thanks for listening. What's on your mind?",
       show: { title: s.title, description: plainDesc(s.description), author: s.author || s.ownerName, artworkUrl: s.artworkUrl, category: s.category, website: s.website, appleUrl: s.appleUrl, spotifyUrl: s.spotifyUrl, feedUrl: feedUrl(s.slug) },
-      episodes: eps.map((e) => ({ id: e.id, title: e.title, notes: [e.notesFormat === "html" ? notesText(e.description) : e.description, footerText(s, e)].filter(Boolean).join("\n\n"), publishedAt: e.publishedAt, durationSec: e.durationSec, episodeNumber: e.episodeNumber, season: e.season, artworkUrl: ownEpisodeArt(e), audio: `${ORIGIN}/e/${e.id}.${extOf(e.mime)}` })),
+      episodes: eps.map((e) => ({ id: e.id, title: e.title, notes: [e.notesFormat === "html" ? notesText(e.description) : e.description, footerText(s, e)].filter(Boolean).join("\n\n"), publishedAt: e.publishedAt, durationSec: e.durationSec, episodeNumber: e.episodeNumber, season: e.season, artworkUrl: ownEpisodeArt(e), audio: `${FEED_ORIGIN}/e/${e.id}.${extOf(e.mime)}` })),
     });
   });
 
@@ -1677,7 +1678,7 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
       const r = await client.messages.create({
         model: "claude-sonnet-5",
         max_tokens: 700,
-        system: `You name and describe podcasts for MilitaryVoices.ai, a platform for military and veteran creators. From the host's own words, write three title ideas and one description.
+        system: `You name and describe podcasts for MilitaryVoices.io, a platform for military and veteran creators. From the host's own words, write three title ideas and one description.
 Titles: 2 to 5 words, easy to say, easy to remember. Different from each other. Do not put "podcast" in them unless it is natural.
 Description: two to four plain sentences, under 500 characters, in the host's voice ("we" or "I" is fine). Say what the show is, who it is for, and what a listener gets.
 Use only what they told you. Invent no guests, ranks, branches, awards, numbers or claims. 8th-grade reading level. No em dashes. No hype words like "journey", "delve" or "unlock".
@@ -1791,7 +1792,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
           if (!/^[a-z]{2,20}$/.test(k) || !raw || typeof raw !== "object") continue;
           const state = ["submitted", "live"].includes(String(raw.state)) ? String(raw.state) : "";
           // The app's page for the show; never their own feed.
-          const url = typeof raw.url === "string" && /^https:\/\/[^\s]+$/.test(raw.url.trim()) && !/militaryvoices\.ai/i.test(raw.url) ? raw.url.trim().slice(0, 500) : "";
+          const url = typeof raw.url === "string" && /^https:\/\/[^\s]+$/.test(raw.url.trim()) && !/militaryvoices\.(ai|io)/i.test(raw.url) ? raw.url.trim().slice(0, 500) : "";
           if (state || url) clean[k] = { state: url ? "live" : state, url, at: typeof raw.at === "string" ? raw.at.slice(0, 40) : now() };
         }
         const apple = clean.apple?.url && /^https:\/\/podcasts\.apple\.com\//.test(clean.apple.url) ? { appleUrl: clean.apple.url } : {};
@@ -2341,7 +2342,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
   // A show they named at sign-up that's already hosted here, on another account (23 Nov 2026: Andrew, "Admin-only is fine").
   // Moving between accounts is admin-only (Admin → contact → Move), so the card offers "Ask us to move it" instead of an import that can only fail.
   const hostedElsewhere = async (rss: string, me: string) => {
-    const slug = rss.match(/militaryvoices?\.ai\/feed\/([a-z0-9-]+)/i)?.[1] ?? "";
+    const slug = rss.match(/militaryvoices?\.(?:ai|io)\/feed\/([a-z0-9-]+)/i)?.[1] ?? "";
     if (!slug && !/^https?:\/\//i.test(rss)) return null;
     const [s] = await db.select({ id: hostedShows.id, email: hostedShows.email, title: hostedShows.title }).from(hostedShows)
       .where(sql`${hostedShows.slug} = ${slug} or (${hostedShows.importedFrom} <> '' and ${hostedShows.importedFrom} = ${rss})`).limit(1);
@@ -2386,7 +2387,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     if (!feed.items.length) return res.status(400).json({ message: "That feed has no episodes we can play." });
     // Already hosted here (our own feed, or an old feed that forwards to it): importing would copy it under a second address and
     // chain a redirect off our own feed. A show moves between accounts instead (Admin → contact → Move).
-    const ourSlug = url.match(/militaryvoices?\.ai\/feed\/([a-z0-9-]+)/i)?.[1];
+    const ourSlug = url.match(/militaryvoices?\.(?:ai|io)\/feed\/([a-z0-9-]+)/i)?.[1];
     const [already] = await db.select({ id: hostedShows.id, email: hostedShows.email }).from(hostedShows)
       .where(sql`${hostedShows.slug} = ${ourSlug ?? ""} or ${hostedShows.importedFrom} = ${url} or (${hostedShows.guid} <> '' and ${hostedShows.guid} = ${feed.guid || "-"})`).limit(1);
     if (already && already.id !== target?.id) return res.status(409).json({ message: already.email.toLowerCase() === email ? "That show is already hosted here, on this account." : "That show is already hosted on MilitaryVoices, on another account. Ask us and we'll move it to this one, with its feed, listings and downloads unchanged." });

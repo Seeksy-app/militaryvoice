@@ -13,7 +13,7 @@ const CONTACT = "hello@militaryvoices.ai";
 
 function Shell({ title, children }: { title: string; children: React.ReactNode }) {
   useEffect(() => {
-    document.title = `${title} — MilitaryVoices.ai`;
+    document.title = `${title} — MilitaryVoices.io`;
   }, [title]);
 
   return (
@@ -59,7 +59,7 @@ export function PrivacyPolicy() {
   return (
     <Shell title="Privacy policy">
       <p className="text-base text-foreground">
-        MilitaryVoices.ai is a platform for running live, multi-speaker podcast events, operated by OHIOWA
+        MilitaryVoices.io is a platform for running live, multi-speaker podcast events, operated by OHIOWA
         Management Group LLC, a Texas limited liability company ("we"). This explains what we hold
         about you, why, and how to get rid of it. It is written to be read, not to protect us.
       </p>
@@ -120,7 +120,7 @@ export function PrivacyPolicy() {
           also revoke us at any time from your Google account's security settings.
         </p>
         <p className="rounded-xl border border-border bg-muted/40 p-4 text-sm">
-          MilitaryVoices.ai's use and transfer of information received from Google APIs to any other app will adhere to
+          MilitaryVoices.io's use and transfer of information received from Google APIs to any other app will adhere to
           the{" "}
           <a
             className="text-primary hover:underline"
@@ -143,7 +143,7 @@ export function PrivacyPolicy() {
           we never share it with anyone.
         </p>
         <p>
-          We don't use YouTube data for advertising, we don't sell it, and nobody at MilitaryVoices.ai reads it, unless
+          We don't use YouTube data for advertising, we don't sell it, and nobody at MilitaryVoices.io reads it, unless
           you ask us to help with a problem, it's needed for security, or the law requires it. We set one sign-in
           cookie in your browser so you stay signed in; we don't use cookies to track you for YouTube or for ads.
         </p>
@@ -172,7 +172,7 @@ export function PrivacyPolicy() {
         <p>
           <strong className="text-foreground">What we never do.</strong> We never change, delete or share anything in
           your Zoom account. We never sell your Zoom data, never use it for advertising, and never share it with anyone
-          beyond the services listed below that run MilitaryVoices.ai for us.
+          beyond the services listed below that run MilitaryVoices.io for us.
         </p>
         <p>
           <strong className="text-foreground">How long we keep it.</strong> The connection is kept only while Zoom is
@@ -184,7 +184,7 @@ export function PrivacyPolicy() {
         </p>
         <p>
           Step-by-step instructions for adding, using and removing the app are at{" "}
-          <Link href="/help/zoom" className="text-primary hover:underline">militaryvoices.ai/help/zoom</Link>.
+          <Link href="/help/zoom" className="text-primary hover:underline">militaryvoices.io/help/zoom</Link>.
         </p>
       </Section>
 
@@ -322,7 +322,7 @@ export function PrivacyPolicy() {
       </Section>
 
       <Section heading="Children">
-        <p>MilitaryVoices.ai is for adults. We do not knowingly collect information from anyone under 13.</p>
+        <p>MilitaryVoices.io is for adults. We do not knowingly collect information from anyone under 13.</p>
       </Section>
 
       <Section heading="Changes">
@@ -339,7 +339,7 @@ export function TermsOfService() {
   return (
     <Shell title="Terms of service">
       <p className="text-base text-foreground">
-        These are the terms for using MilitaryVoices.ai, which is operated by OHIOWA Management Group LLC,
+        These are the terms for using MilitaryVoices.io, which is operated by OHIOWA Management Group LLC,
         a Texas limited liability company ("we"). Booking a slot or signing in means you accept them. Questions:
         hello@militaryvoices.ai.
       </p>
@@ -368,7 +368,7 @@ export function TermsOfService() {
 
       <Section heading="Text messages">
         <p>
-          MilitaryVoices.ai show-day texts: if you add your mobile number to your profile or booking, you agree to
+          MilitaryVoices.io show-day texts: if you add your mobile number to your profile or booking, you agree to
           receive texts about events you're taking part in, such as when you're on and the green room link. Message
           frequency varies. Message and data rates may apply. Reply STOP to opt out at any time, or HELP for help, or
           email hello@militaryvoices.ai. Carriers are not liable for delayed or undelivered messages. See our privacy
