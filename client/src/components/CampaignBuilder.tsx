@@ -227,7 +227,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
   const drag = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
 
-  const senderName = creator ? `${creator.showName} via MilitaryVoices.io` : sender.startsWith("member:") ? `${teamMembers.find((m) => `member:${m.id}` === sender)?.name ?? "Team"} | MilitaryVoices.io` : "MilitaryVoices.io";
+  const senderName = creator ? `${creator.showName} via MilitaryVoices` : sender.startsWith("member:") ? `${teamMembers.find((m) => `member:${m.id}` === sender)?.name ?? "Team"} | MilitaryVoices` : "MilitaryVoices.io";
   const segLabel = creator ? "Your SmartLink subscribers" : segment.startsWith("tag:") ? `Tagged “${segment.slice(4)}”` : segmentOptions.find((o) => o.value === segment)?.label ?? segment;
   const count = audience.data?.count;
 
@@ -319,7 +319,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
             <div className={`grid gap-3 ${step ? "" : "sm:grid-cols-2"}`}>
               {creator && <>
                 <div><span className="mb-1 block text-xs font-medium text-muted-foreground">To</span><p className="flex h-10 items-center gap-1.5 rounded-md border border-input bg-muted/40 px-3 text-sm"><Users className="h-4 w-4 text-muted-foreground" />Your SmartLink subscribers ({creator.audience})</p></div>
-                <div><span className="mb-1 block text-xs font-medium text-muted-foreground">From</span><p className="flex h-10 items-center truncate rounded-md border border-input bg-muted/40 px-3 text-sm">{creator.showName} via MilitaryVoices.io</p><span className="mt-1 block text-xs text-muted-foreground">Replies come to you.</span></div>
+                <div><span className="mb-1 block text-xs font-medium text-muted-foreground">From</span><p className="flex h-10 items-center truncate rounded-md border border-input bg-muted/40 px-3 text-sm">{creator.showName} via MilitaryVoices</p><span className="mt-1 block text-xs text-muted-foreground">Replies come to you.</span></div>
               </>}
               {!step && !creator && <label className="block">
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">To</span>

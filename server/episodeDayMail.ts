@@ -5,7 +5,7 @@ import { SITE_ORIGIN } from "./origins.js";
 
 /**
  * The episode-day email (27 Nov 2026, first for Frank's Bounce Back): the morning an episode goes out, its links and its
- * clips, from MilitaryVoices.io <hello@> as the team (outbox sender "riccoh" = default from, Riccoh blind-copied).
+ * clips, from MilitaryVoices <hello@> as the team (outbox sender "riccoh" = default from, Riccoh blind-copied).
  * Queued in the outbox with kind "episode-day:<episodeId>" and filled in at send time, so every link is a real one.
  * If any link isn't live yet (the episode, Apple or Spotify not showing it, no clips), it is held,
  * never sent with a gap: the outbox tries again every 5 minutes until 11:45 am ET, then marks it "held" with the

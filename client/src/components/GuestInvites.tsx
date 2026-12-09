@@ -405,7 +405,7 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
   const url = (u: string) => <span className="break-all text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">{u}</span>;
   return (
     <div className="mt-4 rounded-xl border border-border bg-[#fbfcfe] p-4 text-[13px] leading-relaxed dark:bg-white/5" data-testid="invite-preview">
-      <p className="border-b border-border pb-2 text-xs text-muted-foreground"><b className="text-foreground">{who} via MilitaryVoices.io</b> · {who} invites you to be a guest on {show || "their podcast"}</p>
+      <p className="border-b border-border pb-2 text-xs text-muted-foreground"><b className="text-foreground">{who} via MilitaryVoices</b> · {who} invites you to be a guest on {show || "their podcast"}</p>
       <p className="mt-2.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#B9770E]">You're invited</p>
       <p className="mt-0.5 text-[15px] font-bold [text-wrap:balance]">Hi {first}, you're invited to {show || "the podcast"}</p>
       <p className="mt-1.5">{who} would like you as a guest.</p>

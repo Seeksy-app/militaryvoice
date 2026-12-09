@@ -873,7 +873,7 @@ Riccoh`;
     const failed: string[] = [];
     for (const [email, p] of Array.from(people.entries())) {
       const { text, html } = letter(p);
-      const id = await sendOneOffEmail({ kind: "magazine", to: email, subject, html, text, from: `MilitaryVoices.io <${BULK_ADDRESS}>`, replyTo: REPLY_ADDRESS }).catch(() => null);
+      const id = await sendOneOffEmail({ kind: "magazine", to: email, subject, html, text, from: `MilitaryVoices <${BULK_ADDRESS}>`, replyTo: REPLY_ADDRESS }).catch(() => null);
       if (id) {
         sent++;
         await storage.recordOneOffSend({ eventId, subject, bodyText: text, sender: "member:1", banner: "podcasters", email, resendId: id }).catch(() => {});

@@ -89,7 +89,7 @@ async function confirmSignup(e: typeof events.$inferSelect, name: string, email:
     online: e.mode !== "person", venue: e.venueName, address: e.venueAddress, joinUrl: e.joinUrl, pageUrl: `${ORIGIN}/event/${e.slug}`,
   });
   if (process.env.PLANNER_MAIL_DRY === "1") { console.log(`[sign-up mail dry run] to ${email}: ${mail.subject}\n${mail.text}`); return; }
-  await sendOneOffEmail({ to: email, subject: mail.subject, html: "", text: mail.text, kind: "event-signup", from: "The MilitaryVoices.io team <hello@militaryvoices.ai>", recipientName: first });
+  await sendOneOffEmail({ to: email, subject: mail.subject, html: "", text: mail.text, kind: "event-signup", from: "The MilitaryVoices team <hello@militaryvoices.ai>", recipientName: first });
 }
 
 /** The fields a planner sets, cleaned. Times are ISO; lengths have sensible bounds. */

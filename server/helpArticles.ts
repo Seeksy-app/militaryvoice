@@ -549,7 +549,7 @@ a In the menu, under Audience, press Email. It shows how many fans have signed u
 b Press New email. Start from a personal note, an announcement or a newsletter, or press Or have SI write it and say what it's about.
 c Add blocks (text, heading, picture, button, callout, divider) and watch the email on the right, on a phone or a computer. Press Send me a test to see it in your own inbox.
 d Press Review & send, then Send now or Schedule.
-It comes from Your show via MilitaryVoices.io, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.
+It comes from Your show via MilitaryVoices, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.
 5 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.

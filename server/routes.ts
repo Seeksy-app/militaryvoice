@@ -7638,7 +7638,7 @@ export function registerRoutes(app: Express): void {
   registerProspects(app, requireAdmin);
   registerBrandsFit(app, requireAdmin);
   registerMainShow(app, requireAdmin);
-  registerDomainMove(app);
+  registerDomainMove(app, requireAdmin);
   registerTravel(app);
   registerShowFinder(app, requireHostSession);
   registerRequests(app, requireHostSession, requireAdmin);

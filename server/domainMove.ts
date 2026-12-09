@@ -9,9 +9,15 @@
 //
 // The token travels in a POST body, never in an address. Anyone not signed in never comes here: vercel.json sends
 // them straight to .io.
-import type { Express, Request, Response } from "express";
+import type { Express, Request, RequestHandler, Response } from "express";
+import { sql } from "drizzle-orm";
+import { db, inTransaction } from "./storage.js";
 import { arriveCarry, makeCarry } from "./session.js";
 import { SITE_ORIGIN } from "./origins.js";
+
+/** "militaryvoices.ai" as text or a page link: not an email address, not a subdomain (news., links.), and not
+ *  a feed, audio or API address (those stay on .ai). Postgres ARE, case-insensitive. */
+const SAVED_AI = String.raw`(^|[^@a-z0-9.-])(www\.)?militaryvoices\.ai(?![a-z0-9-])(?!/(api|feed|e)/)`;
 
 /** Only a path on our own site: "/x", never "//host" or "/\host". */
 export function safePath(raw: unknown): string {
@@ -36,7 +42,40 @@ const FROM = /^https:\/\/(www\.)?militaryvoices?\.ai$/;
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-export function registerDomainMove(app: Express) {
+export function registerDomainMove(app: Express, requireAdmin: RequestHandler) {
+  /**
+   * Read only (PM, 9 Dec: "Send me a count of what's stored with '.ai' in it"): every text column in the
+   * database, with how many rows still say militaryvoices.ai as text or a page link. Counts only, no values.
+   */
+  app.get("/api/admin/brand-text/count", requireAdmin, async (_req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    const cols = (await db.execute(sql`SELECT table_name AS t, column_name AS c, data_type AS d FROM information_schema.columns
+      WHERE table_schema = 'public' AND data_type IN ('text', 'character varying', 'jsonb', 'json') ORDER BY table_name, column_name`)) as unknown as { t: string; c: string; d: string }[];
+    const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
+    const found: { table: string; column: string; rows: number }[] = [];
+    const skipped: { table: string; column: string; why: string }[] = [];
+    // One connection, read only, 20 s a column; a savepoint each, so one slow column can't spoil the rest.
+    await inTransaction(async (tx) => {
+      await tx.execute(sql`SET TRANSACTION READ ONLY`);
+      await tx.execute(sql`SET LOCAL statement_timeout = '20s'`);
+      for (const { t, c, d } of cols) {
+        const expr = d === "jsonb" || d === "json" ? `${q(c)}::text` : q(c);
+        await tx.execute(sql`SAVEPOINT brand_count`);
+        try {
+          const r = (await tx.execute(sql.raw(`SELECT count(*)::int AS n FROM ${q(t)} WHERE ${expr} ~* '${SAVED_AI.replace(/'/g, "''")}'`))) as unknown as { n: number }[];
+          const n = Number(r[0]?.n ?? 0);
+          if (n) found.push({ table: t, column: c, rows: n });
+          await tx.execute(sql`RELEASE SAVEPOINT brand_count`);
+        } catch (e) {
+          await tx.execute(sql`ROLLBACK TO SAVEPOINT brand_count`);
+          skipped.push({ table: t, column: c, why: String((e as Error)?.message ?? e).slice(0, 120) });
+        }
+      }
+    });
+    found.sort((a, b) => b.rows - a.rows);
+    res.json({ columnsScanned: cols.length, found, skipped });
+  });
+
   app.get("/api/move/carry", (req: Request, res: Response) => {
     const to = destination(req);
     res.set("Cache-Control", "no-store").set("Referrer-Policy", "no-referrer");

@@ -11,7 +11,7 @@ const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const RESEND_BASE = process.env.CUSTOM_CRED_API_RESEND_COM_URL || "https://api.resend.com";
 const RESEND_PROXY_TOKEN = process.env.CUSTOM_CRED_API_RESEND_COM_TOKEN;
 
-const FROM_ADDRESS = "MilitaryVoices.io <hello@militaryvoices.ai>";
+const FROM_ADDRESS = "MilitaryVoices <hello@militaryvoices.ai>";
 /**
  * Bulk mail (broadcasts, automations, fan campaigns, the magazine) goes out
  * from news.militaryvoices.ai, so a newsletter's spam reports can never touch
@@ -1436,7 +1436,7 @@ export function renderBroadcastEmail(opts: BroadcastEmailOptions): { subject: st
   const bannerUrl = BROADCAST_BANNERS[opts.banner ?? "welcome"] ?? BROADCAST_BANNERS.welcome;
   // The platform's mail, not one event's: an event's broadcast names itself in bannerTitle.
   const eyebrow = opts.bannerTitle?.trim() || "MilitaryVoices.io";
-  const fromName = member ? `${member.name} | MilitaryVoices.io` : isRico ? "Riccoh Player | MilitaryVoices.io" : "MilitaryVoices.io";
+  const fromName = member ? `${member.name} | MilitaryVoices` : isRico ? "Riccoh Player | MilitaryVoices" : "MilitaryVoices";
 
   return {
     subject: resolvedSubject,
@@ -1477,7 +1477,7 @@ export interface BroadcastEmailOptions {
 /**
  * A creator's email to their own fans (SmartLink Stay in touch sign-ups): their show on the
  * header, their words, their SmartLink as the button, and an unsubscribe from their list only.
- * From "<Show> via MilitaryVoices.io" on our address; replies go to the creator.
+ * From "<Show> via MilitaryVoices" on our address; replies go to the creator.
  */
 export function renderCreatorEmail(o: { showName: string; banner?: string; firstName: string; subject: string; preheader?: string; bodyText: string; pageUrl: string; unsubscribeUrl: string }) {
   const name = o.firstName.trim() || "there";
@@ -1501,7 +1501,7 @@ export function renderCreatorEmail(o: { showName: string; banner?: string; first
 
 export async function sendCreatorEmail(o: Parameters<typeof renderCreatorEmail>[0] & { to: string; replyTo: string; campaignId: number }): Promise<string | null> {
   const r = renderCreatorEmail(o);
-  const from = `${o.showName.replace(/[<>"]/g, "").slice(0, 60)} via MilitaryVoices.io <${BULK_ADDRESS}>`;
+  const from = `${o.showName.replace(/[<>"]/g, "").slice(0, 60)} via MilitaryVoices <${BULK_ADDRESS}>`;
   return sendRawEmail({ kind: `creator-campaign:${o.campaignId}`, to: o.to, from, replyTo: o.replyTo, subject: r.subject, html: r.html, text: r.text, headers: { "List-Unsubscribe": `<${o.unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } });
 }
 
@@ -1556,7 +1556,7 @@ export async function sendOpportunityEmail(input: { to: string; name: string; br
 }
 
 /**
- * A podcaster invites a guest to their interview (17 Nov 2026): from us on the host's behalf, "Frank Zaccari via MilitaryVoices.io",
+ * A podcaster invites a guest to their interview (17 Nov 2026): from us on the host's behalf, "Frank Zaccari via MilitaryVoices",
  * with the host's own address as the reply-to, so the guest writes back to the host. The link is the guest's private questionnaire.
  */
 export async function sendInterviewInvite(input: { fromLocal?: string; to: string; guestName: string; hostName: string; hostEmail: string; show: string; whenText: string; zoomLink: string; linkLater?: boolean; note: string; link: string; where?: string; bookingUrl?: string }): Promise<boolean> {
@@ -1595,7 +1595,7 @@ export async function sendInterviewInvite(input: { fromLocal?: string; to: strin
     : "";
   const bookText = book ? `\n\nPick a time that suits you on ${who}'s calendar:\n${book}\n${after}` : "";
   return sendRawEmail({
-    kind: "interview-invite", to: input.to, from: `${who} via MilitaryVoices.io <${input.fromLocal && /^[a-z0-9-]{3,30}$/.test(input.fromLocal) ? input.fromLocal : "hello"}@militaryvoices.ai>`, replyTo: input.hostEmail,
+    kind: "interview-invite", to: input.to, from: `${who} via MilitaryVoices <${input.fromLocal && /^[a-z0-9-]{3,30}$/.test(input.fromLocal) ? input.fromLocal : "hello"}@militaryvoices.ai>`, replyTo: input.hostEmail,
     subject: `${who} invites you to be a guest on ${input.show || "their podcast"}`,
     html: emailShell({
       banner: EMAIL_BANNERS.conversation, bannerAlt: "MilitaryVoices.io",

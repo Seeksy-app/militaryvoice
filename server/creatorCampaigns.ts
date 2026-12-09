@@ -1,5 +1,5 @@
 // Creators email their fans: the people who signed up on their SmartLink (Stay in touch).
-// The same block editor as the team's campaigns; sent from "<Show> via MilitaryVoices.io",
+// The same block editor as the team's campaigns; sent from "<Show> via MilitaryVoices",
 // replies to the creator, an unsubscribe from their list only. Sending works through the list
 // a batch a minute (a cron), so a big list can't flood the mail service or our reputation.
 import type { Express, Request, RequestHandler } from "express";
