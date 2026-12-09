@@ -78,7 +78,7 @@ export default function Events() {
       key: `radio-${week}`, title: week === RADIO_LAUNCH_WEEK ? "MilitaryVoices Radio launch week" : "MilitaryVoices Radio",
       tagline: "The live station for military and veteran voices: shows live from wherever their hosts are, weekdays 7\u00a0am to 10\u00a0pm Eastern.",
       // The launch art has "Nov 16 – 20 · free beta" on it, so it stays with that week.
-      image: week === RADIO_LAUNCH_WEEK ? "/dx/hero.jpg?v=nov" : "/dx/onair.jpg", start: first, end: new Date(last.getTime() + 15 * 3600_000),
+      image: week === RADIO_LAUNCH_WEEK ? "/dx/hero.jpg?v=io" : "/dx/onair.jpg", start: first, end: new Date(last.getTime() + 15 * 3600_000),
       when: ahead && week === NEXT_RADIO.week ? `Starting Monday, December 7 · weekdays, 7\u00a0am – 10\u00a0pm ET` : `${range} · weekdays, 7\u00a0am – 10\u00a0pm ET`,
       short: range, href: "/radio", cta: "Tune in",
     });

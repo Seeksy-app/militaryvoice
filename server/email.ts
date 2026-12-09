@@ -466,7 +466,7 @@ export async function sendLoginCodeEmail(input: LoginCodeEmailInput): Promise<bo
     to: input.to,
     subject: `Your sign-in code: ${input.code}`,
     html: emailShell({
-      banner: input.context === "dx" ? `${SITE}/dx/email.jpg` : input.context === "bf" ? `${SITE}/bf/email.jpg` : EMAIL_BANNERS.signin,
+      banner: input.context === "dx" ? `${SITE}/dx/email.jpg?v=io` : input.context === "bf" ? `${SITE}/bf/email.jpg` : EMAIL_BANNERS.signin,
       bannerAlt: input.context === "dx" ? "MilitaryVoices Radio" : input.context === "bf" ? "Black Friday Special: Founding Members 2026, 30 days free" : "MilitaryVoices.io",
       eyebrow: input.context === "dx" ? "MilitaryVoices Radio · sign-in" : input.context === "bf" ? "Founding Members 2026 · sign-in" : "Sign-in",
       heading: "Your sign-in code",
@@ -873,7 +873,7 @@ async function sendDxRecordedReminder(kind: "final" | "onair", v: DxReminderInpu
     cta = { href: v.boothUrl, label: "Add your episode" };
   }
   const html = emailShell({
-    banner: `${SITE}/dx/email.jpg`,
+    banner: `${SITE}/dx/email.jpg?v=io`,
     bannerAlt: "MilitaryVoices Radio",
     eyebrow: "MilitaryVoices Radio",
     heading: kind === "final" ? `You're on in two days, ${escapeHtml(first)}` : escapeHtml(subject),
@@ -918,7 +918,7 @@ export async function sendDxReminder(kind: "final" | "onair", v: DxReminderInput
     : p(`<strong>${escapeHtml(v.show)}</strong> is live at <strong>${escapeHtml(v.liveLabel)}</strong>, right after the station's intro.`) +
       p("Go in now: check your camera and microphone, share the guest link if you have a guest, and watch the countdown. Our AI producer brings you on and off.");
   const html = emailShell({
-    banner: `${SITE}/dx/email.jpg`,
+    banner: `${SITE}/dx/email.jpg?v=io`,
     bannerAlt: "MilitaryVoices Radio",
     eyebrow: "MilitaryVoices Radio",
     heading: final ? `You're on in two days, ${escapeHtml(first)}` : `Your Radio show is open, ${escapeHtml(first)}`,

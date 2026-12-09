@@ -14,7 +14,7 @@ const args = process.argv.slice(2);
 const flag = (n: string) => { const i = args.indexOf(n); return i > -1 ? args[i + 1] : ""; };
 const USER = "mv-3"; // Riccoh's Upload-Post profile
 const TZ = "America/New_York";
-const IMAGE = "https://www.militaryvoice.ai/creative/thank-you-genius-network-square.jpg";
+const IMAGE = "https://www.militaryvoices.io/creative/thank-you-genius-network-square.jpg";
 const platforms = (flag("--platforms") || "linkedin,instagram,facebook").split(",").map((p) => p.trim()).filter(Boolean);
 
 const title = "Thank you, Genius Network";

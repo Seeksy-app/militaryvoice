@@ -10943,7 +10943,7 @@ export function registerRoutes(app: Express): void {
         agendaUrl: `${origin}${schedulePath(event)}`,
         calendar: calendarLinksFor(signup, event, origin),
         // MilitaryVoices Radio's own look, not the Marathon's.
-        ...(event.slug.startsWith("digital-experience") ? { banner: `${origin}/dx/email.jpg`, dx: {
+        ...(event.slug.startsWith("digital-experience") ? { banner: `${origin}/dx/email.jpg?v=io`, dx: {
           shareUrl: `${origin}/radio/book?show=${signup.id}`,
           // A recorded booking: where to upload, and how long it can run (Andrew, 1 Dec: "Later, with reminders").
           ...(isRecorded(signup) ? { recorded: { boothUrl: `${origin}/booth/${signup.id}`, maxMinutes: onAirSecOf(event, signup) / 60 } } : {}),

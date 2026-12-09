@@ -29,7 +29,7 @@ import { SITE_ORIGIN } from "./origins.js";
 const ORIGIN = SITE_ORIGIN;
 export const RICCOH_FROM = "Riccoh Player <hello@militaryvoices.ai>";
 export const MARATHON_KIND = "founding-marathon-";
-const HEADER = `${ORIGIN}/email/founding-hero.jpg`;
+const HEADER = `${ORIGIN}/email/founding-hero.jpg?v=io`;
 
 const scale = PLANS.creator;
 const money = (c: number) => `$${(c / 100).toFixed(2).replace(/\.00$/, "")}`;
