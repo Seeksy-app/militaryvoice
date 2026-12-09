@@ -9,7 +9,7 @@
  * Pages load from the network first, so a new version is there on the next
  * visit; the cached shell is only for when the network isn't.
  */
-const VERSION = "mv-app-v3";
+const VERSION = "mv-app-v4";
 const SHELL = ["/offline.html", "/icons/icon-192.png", "/icons/icon-512.png"];
 const SKIP = [/^\/api\//, /^\/s\//, /^\/go\//, /^\/og\//, /^\/sw\.js$/];
 

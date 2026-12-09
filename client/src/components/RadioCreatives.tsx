@@ -6,7 +6,7 @@ import { Check, Copy, Download } from "lucide-react";
 // LinkedIn post to go with it, so whoever's posting has it in one place.
 // Each podcaster's own graphics come with their booking (DxShare).
 
-const V = "?v=nov";
+const V = "?v=io";
 const ART: { file: string; title: string; size: string; use: string }[] = [
   { file: "hero.jpg", title: "The whole week", size: "1600 × 900", use: "LinkedIn, Facebook, X" },
   { file: "mon.jpg", title: "Monday, Nov 16", size: "1600 × 900", use: "Day post" },
