@@ -651,6 +651,8 @@ export function styled(body: string): React.ReactNode[] {
 }
 
 function Section({ s, btn, ink, sub, card, line, accent, preview, ev, handle = "", onSubscribe }: { s: BioSection; btn: (primary?: boolean) => React.CSSProperties; ink: string; sub: string; card: string; line: string; accent: string; preview: boolean; ev: Ev; handle?: string; onSubscribe?: (x: { email: string; name: string; website: string }) => Promise<void> }) {
+  // Every hook above the early returns (PM, 10 Dec: the React #300 class of bug from 29 Nov).
+  const [copied, setCopied] = useState<string | null>(null);
   // Space, with a line across the middle of it (or not).
   if (s.type === "divider") return (
     <div className="flex items-center justify-center" style={{ minHeight: Math.max(1, s.space), marginTop: -8, marginBottom: -8 }} aria-hidden data-testid="bio-divider">
@@ -659,7 +661,6 @@ function Section({ s, btn, ink, sub, card, line, accent, preview, ev, handle = "
     </div>
   );
   if (s.type === "signup") return <SignupBlock s={s} btn={btn} ink={ink} sub={sub} card={card} line={line} accent={accent} preview={preview} handle={handle} onSubscribe={onSubscribe} />;
-  const [copied, setCopied] = useState<string | null>(null);
   const title = s.title ? <p className="mb-2 mt-1 text-center text-xs font-bold uppercase tracking-[0.12em]" style={{ color: sub }}>{s.title}</p> : null;
   if (s.type === "links") return (
     <section>
