@@ -47,6 +47,42 @@ export function registerDomainMove(app: Express, requireAdmin: RequestHandler) {
    * Read only (PM, 9 Dec: "Send me a count of what's stored with '.ai' in it"): every text column in the
    * database, with how many rows still say militaryvoices.ai as text or a page link. Counts only, no values.
    */
+  /**
+   * Read only (PM, 10 Dec: "go ahead with the read-only sent/unsent breakdown"): of the saved text that still says
+   * militaryvoices.ai, how much could still reach people — counts by status, and the names of the settings
+   * (an email address in a name is cut). No values.
+   */
+  app.get("/api/admin/brand-text/breakdown", requireAdmin, async (_req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    const re = `'${SAVED_AI.replace(/'/g, "''")}'`;
+    const hit = (...cols: string[]) => `(${cols.map((c) => `coalesce(${c}, '') ~* ${re}`).join(" OR ")})`;
+    const out: Record<string, unknown> = {};
+    const run = async (tx: { execute: (q: ReturnType<typeof sql.raw>) => Promise<unknown> }, name: string, query: string) => {
+      await tx.execute(sql.raw(`SAVEPOINT brand_breakdown`));
+      try {
+        out[name] = await tx.execute(sql.raw(query));
+        await tx.execute(sql.raw(`RELEASE SAVEPOINT brand_breakdown`));
+      } catch (e) {
+        await tx.execute(sql.raw(`ROLLBACK TO SAVEPOINT brand_breakdown`));
+        out[name] = { error: String((e as Error)?.message ?? e).slice(0, 160) };
+      }
+    };
+    await inTransaction(async (tx) => {
+      await tx.execute(sql`SET TRANSACTION READ ONLY`);
+      await tx.execute(sql`SET LOCAL statement_timeout = '20s'`);
+      await run(tx, "broadcasts", `SELECT status, coalesce(is_template, false) AS template, (coalesce(scheduled_for, '') <> '') AS scheduled, count(*)::int AS rows
+        FROM broadcasts WHERE ${hit("subject", "body_text", "preheader")} GROUP BY 1, 2, 3 ORDER BY 4 DESC`);
+      await run(tx, "outbox_mail", `SELECT status, kind, count(*)::int AS rows FROM outbox_mail WHERE ${hit("html", "text")} GROUP BY 1, 2 ORDER BY 3 DESC`);
+      await run(tx, "scheduled_texts", `SELECT status, kind, count(*)::int AS rows FROM scheduled_texts WHERE ${hit("body")} GROUP BY 1, 2 ORDER BY 3 DESC`);
+      await run(tx, "automation_steps", `SELECT coalesce(a.status, '(no automation)') AS automation_status, count(*)::int AS rows
+        FROM automation_steps s LEFT JOIN automations a ON a.id = s.automation_id WHERE ${hit("s.subject", "s.body_text")} GROUP BY 1 ORDER BY 2 DESC`);
+      await run(tx, "site_settings", `SELECT CASE WHEN key LIKE '%@%' THEN split_part(key, ':', 1) || ':(an address)' ELSE left(key, 80) END AS key, count(*)::int AS rows
+        FROM site_settings WHERE ${hit("value")} GROUP BY 1 ORDER BY 2 DESC`);
+      await run(tx, "magazine_ads", `SELECT event_id, count(*)::int AS rows FROM magazine_ads WHERE ${hit("name", "url", "logo_url", "headline", "body")} GROUP BY 1 ORDER BY 2 DESC`);
+    });
+    res.json(out);
+  });
+
   app.get("/api/admin/brand-text/count", requireAdmin, async (_req: Request, res: Response) => {
     res.set("Cache-Control", "no-store");
     const cols = (await db.execute(sql`SELECT table_name AS t, column_name AS c, data_type AS d FROM information_schema.columns
