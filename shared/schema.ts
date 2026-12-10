@@ -1,4 +1,4 @@
-import { pgTable, text, integer, bigint, boolean, serial, uniqueIndex, index } from "drizzle-orm/pg-core";
+import { pgTable, text, integer, bigint, boolean, serial, uniqueIndex, index, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -1564,6 +1564,11 @@ export const recordings = pgTable("recordings", {
   folderId: integer("folder_id").notNull().default(0),
   /** Taken out of the owner's Library (a studio or event session, which the event keeps): hidden for them, never deleted. */
   libraryHidden: boolean("library_hidden").notNull().default(false),
+  /**
+   * How much of it is silence, 0–1: the share of the file below −45 dB in the voice band, measured by the worker
+   * (agent/levels.ts). Null until measured. The Library banner skips a mostly silent one (Frank's 10 Dec Radio show).
+   */
+  silentShare: real("silent_share"),
 });
 export type RecordingRow = typeof recordings.$inferSelect;
 

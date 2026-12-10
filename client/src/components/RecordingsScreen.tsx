@@ -198,10 +198,14 @@ function Finished({ recordings, clips, posts, clipCounts }: { recordings: Record
   }
   const done = Array.from(best.entries()).map(([src, copy]) => ({ src: byId.get(src)!, copy })).sort((a, b) => b.copy.id - a.copy.id);
   const originals = recordings.filter((r) => r.status === "Ready" && !r.egressId.startsWith("CLEAN_") && !isHowTo(r.title));
+  // Never feature a silent one (PM for Andrew, 10 Dec: Frank's Radio show whose mic never reached the room). The worker
+  // measures it (agent/levels.ts); not measured yet counts as fine.
+  const heard = (r: RecordingRow | undefined) => !(r && r.silentShare != null && r.silentShare >= 0.8);
+  const fresh = originals.filter((r) => !best.has(r.id) && heard(r)).sort((a, b) => b.id - a.id);
 
   if (!done.length) {
     if (!originals.length) return null;
-    const latest = [...originals].sort((a, b) => b.id - a.id)[0];
+    const latest = fresh[0] ?? [...originals].sort((a, b) => b.id - a.id)[0];
     return (
       <div className="flex flex-col gap-3 rounded-2xl border border-[#F0A71F]/40 bg-gradient-to-r from-[#FFF8E8] via-card to-card p-4 sm:flex-row sm:items-center dark:from-[#F0A71F]/10" data-testid="library-finish-invite">
         <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F0A71F] text-[#1a1200] sm:flex"><Wand2 className="h-5 w-5" /></span>
@@ -214,7 +218,10 @@ function Finished({ recordings, clips, posts, clipCounts }: { recordings: Record
     );
   }
 
-  const top = done[0];
+  // The banner is the newest thing they have (Andrew via PM, 10 Dec): the newest finished episode, or a newer recording
+  // Pōstify hasn't finished yet, whichever came in last. Silent ones are skipped; the totals beside it stay all-time.
+  const top = done.find((d) => heard(d.src) && heard(d.copy)) ?? done[0];
+  const newer = fresh[0] && fresh[0].id > top.copy.id ? fresh[0] : null;
   const cut = cleanOf(top.src)?.removedSec ?? 0;
   const totalCut = done.reduce((n, d) => n + (cleanOf(d.src)?.removedSec ?? 0), 0);
   const topClips = clipCounts.get(top.src.id) ?? 0;
@@ -258,6 +265,7 @@ function Finished({ recordings, clips, posts, clipCounts }: { recordings: Record
   // doesn't read as this episode's. 70/30 beside each other on a wide screen, stacked below that.
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)]" data-testid="library-finished">
+      {newer ? <NewRecording rec={newer} /> : (
       <div className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-3 rounded-2xl bg-gradient-to-br from-[#053877] to-[#0a4aa0] p-3 text-white shadow-[0_10px_30px_rgba(5,56,119,0.22)] sm:grid-cols-[184px_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-2.5 sm:p-3.5">
         <div className="relative aspect-video overflow-hidden rounded-xl bg-black/30 ring-1 ring-white/15 sm:row-span-2">
           {playing ? (
@@ -283,6 +291,7 @@ function Finished({ recordings, clips, posts, clipCounts }: { recordings: Record
           {topClips > 0 && <a href={clipsHref(top.src.id)} className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white ring-1 ring-white/25 hover:bg-white/20"><Scissors className="h-4 w-4" /> {topClips} {topClips === 1 ? "clip" : "clips"}</a>}
         </div>
       </div>
+      )}
       {/* Everything Pōstify has finished for them, on white. */}
       <div className="flex flex-col rounded-2xl border border-border bg-card p-3.5 sm:p-4" data-testid="library-totals">
         <p className="flex items-center gap-1.5 text-[14px] font-semibold" style={HEAD}><Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" /> All your episodes</p>
@@ -296,6 +305,37 @@ function Finished({ recordings, clips, posts, clipCounts }: { recordings: Record
           ))}
         </div>
         <a href="/host/dashboard/postify" className="mt-auto hidden pt-3 text-[12.5px] font-semibold text-[#053877] hover:underline lg:block dark:text-[#8fb5e8]" data-testid="library-totals-more">See them all in Pōstify →</a>
+      </div>
+    </div>
+  );
+}
+
+/** The banner for a new recording Pōstify hasn't finished yet: the same blue card, with "Pōstify it" as the way on. */
+function NewRecording({ rec }: { rec: RecordingRow }) {
+  const [playing, setPlaying] = useState(false);
+  const title = plainTitle(rec.title) || "Your recording";
+  const when = new Date(rec.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return (
+    <div className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-3 rounded-2xl bg-gradient-to-br from-[#053877] to-[#0a4aa0] p-3 text-white shadow-[0_10px_30px_rgba(5,56,119,0.22)] sm:grid-cols-[184px_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-2.5 sm:p-3.5" data-testid="library-new-recording">
+      <div className="relative aspect-video overflow-hidden rounded-xl bg-black/30 ring-1 ring-white/15 sm:row-span-2">
+        {playing ? (
+          <video src={`/api/host/recordings/${rec.id}/video`} controls autoPlay playsInline className="h-full w-full bg-black object-contain" />
+        ) : (
+          <button type="button" onClick={() => setPlaying(true)} className="absolute inset-0" aria-label={`Watch ${title}`}>
+            <video src={`/api/host/recordings/${rec.id}/video#t=8`} preload="metadata" muted playsInline className="h-full w-full object-cover" />
+            <span className="absolute inset-0 flex items-center justify-center"><span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#053877] shadow-lg sm:h-11 sm:w-11"><Play className="h-4 w-4 fill-current sm:h-5 sm:w-5" /></span></span>
+            {rec.durationSec > 0 && <span className="absolute bottom-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">{mmss(rec.durationSec)}</span>}
+          </button>
+        )}
+      </div>
+      <div className="min-w-0 sm:self-end">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-[#F0A71F]"><Video className="mr-1.5 inline h-3.5 w-3.5 align-[-2px]" />New recording · {when}</p>
+        <p className="mt-1 line-clamp-3 text-[15px] font-semibold leading-tight text-balance sm:line-clamp-2 sm:text-[18px]" style={HEAD} data-testid="library-new-recording-title">{title.replace(/ (\S+)$/, "\u00a0$1")}</p>
+        <p className="mt-1 hidden text-[13px] text-white/75 [text-wrap:pretty] sm:block">Pōstify cuts the dead air and ums, levels your audio and makes the clips.</p>
+      </div>
+      <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:col-start-2 sm:self-start">
+        <a href={`/host/dashboard/postify?rec=${rec.id}`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#F0A71F] px-4 py-2 text-[13px] font-semibold text-[#1a1200] hover:bg-[#f5b94a] sm:flex-none" data-testid="library-new-recording-postify"><Wand2 className="h-4 w-4" /> Pōstify it</a>
+        <button type="button" onClick={() => setPlaying(true)} className="hidden items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white ring-1 ring-white/25 hover:bg-white/20 sm:inline-flex"><Play className="h-4 w-4" /> Watch it</button>
       </div>
     </div>
   );

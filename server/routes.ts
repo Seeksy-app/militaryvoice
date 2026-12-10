@@ -8234,6 +8234,32 @@ export function registerRoutes(app: Express): void {
     res.json({ ok: true });
   });
 
+  /**
+   * How silent each recording is (PM for Andrew, 10 Dec: the Library banner must never feature a silent one, like Frank's
+   * 10 Dec Radio show). The worker asks for a few unmeasured Ready recordings, newest first, from the last 45 days. One it
+   * couldn't measure isn't offered again for a day, and its value stays null.
+   */
+  app.post("/api/agent/levels/claim", requireAgent, async (_req, res) => {
+    const since = new Date(Date.now() - 45 * 864e5).toISOString();
+    const found = await db.execute(sql`select id, url, duration_sec from recordings where status = 'Ready' and silent_share is null and url <> '' and started_at >= ${since} order by id desc limit 12`);
+    const rows = ((found as { rows?: unknown[] }).rows ?? (found as unknown[])) as { id: number; url: string; duration_sec: number | null }[];
+    const tried = JSON.parse((await storage.getSetting("levels:tried").catch(() => "")) || "{}") as Record<string, number>;
+    const dayAgo = Date.now() - 864e5;
+    const pick = rows.filter((r) => !(tried[r.id] > dayAgo)).slice(0, 2);
+    if (!pick.length) return res.json({ jobs: [] });
+    for (const r of pick) tried[r.id] = Date.now();
+    const kept = Object.fromEntries(Object.entries(tried).filter(([, t]) => t > dayAgo));
+    await storage.setSetting("levels:tried", JSON.stringify(kept));
+    res.json({ jobs: await Promise.all(pick.map(async (r) => ({ id: r.id, durationSec: Number(r.duration_sec) || 0, url: await signedRecordingUrl(r.url, 3600) }))) });
+  });
+
+  app.post("/api/agent/levels/:id", requireAgent, async (req, res) => {
+    const share = Number(req.body?.silentShare);
+    if (!Number.isFinite(share) || share < 0 || share > 1) return res.status(400).json({ message: "A share from 0 to 1." });
+    await db.execute(sql`update recordings set silent_share = ${Math.round(share * 1000) / 1000} where id = ${Number(req.params.id)}`);
+    res.json({ ok: true });
+  });
+
   app.post("/api/agent/clip-jobs/:id/heartbeat", requireAgent, async (req, res) => {
     await storage.touchClipClaim(Number(req.params.id));
     res.json({ ok: true });
