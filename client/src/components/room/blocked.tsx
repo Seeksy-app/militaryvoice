@@ -66,7 +66,7 @@ function ChromePanel({ mic, cam }: { mic: boolean; cam: boolean }) {
   );
   return (
     <svg viewBox="0 0 260 132" className="mt-2 h-auto w-full max-w-[260px]" role="img" aria-label={`Chrome's site panel with ${mic && cam ? "Camera and Microphone" : mic ? "Microphone" : "Camera"} turned on`} data-testid="blocked-picture">
-      <rect x="0" y="0" width="260" height="132" rx="10" fill="#fff" />
+      <rect x="0.5" y="0.5" width="259" height="131" rx="10" fill="#fff" stroke="#d0d5dd" />
       <rect x="8" y="8" width="244" height="28" rx="14" fill="#e9eef6" />
       <circle cx="24" cy="22" r="11" fill="#fff" stroke={amber} strokeWidth="2.5" />
       <g stroke="#1f1f1f" strokeWidth="1.6" strokeLinecap="round">

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { TIP_TEXT, useLookCheck, type LookTip } from "@/components/room/lookCheck";
 import { blurNote, readBlur, saveBlur, useBlur, type BlurState } from "@/components/room/blur";
 import { FRAMING_TIPS, FramingGuide, MicStatus, ScanSweep, mediaProblem } from "@/components/room/CheckIn";
+import { BlockedHelp, blockedKinds, type Blocked } from "@/components/room/blocked";
 import { useCompactHelp, useHideHelpOnPhone } from "@/lib/helpPlacement";
 import { PRACTICE_NAME, practice, usePractice } from "@/components/room/practiceGuest";
 import { startScreenShare } from "@/components/room/screenShare";
@@ -226,6 +227,9 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
   const [level, setLevel] = useState(0);
   const [heard, setHeard] = useState(false);
   const [problem, setProblem] = useState("");
+  // The browser (or the computer) blocks the camera or mic: the exact steps to unblock it, as on the Radio (PM, 10 Dec).
+  const [denied, setDenied] = useState<Blocked | null>(null);
+  const [again, setAgain] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
@@ -244,7 +248,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
     let stop = false, raf = 0;
     let ctx: AudioContext | null = null;
     let cam0: LocalVideoTrack | null = null;
-    setLevel(0);
+    setLevel(0); setDenied(null);
     if (!mic && !cam) { stream.current = null; return; }
     navigator.mediaDevices?.getUserMedia({ video: cam ? (camId ? { deviceId: { exact: camId } } : true) : false, audio: mic ? (micId ? { deviceId: { exact: micId } } : true) : false })
       .then(async (s) => {
@@ -278,6 +282,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
       })
       .catch((e: Error) => {
         setProblem(mediaProblem(e));
+        if (e.name === "NotAllowedError") void blockedKinds(mic, cam, e).then((b) => { if (!stop) setDenied(b); });
       });
     return () => {
       stop = true; cancelAnimationFrame(raf); void ctx?.close();
@@ -286,7 +291,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
       if (t) void t.stopProcessor().catch(() => {}).finally(() => t.detach());
       stream.current?.getTracks().forEach((x) => x.stop()); stream.current = null;
     };
-  }, [mic, cam, micId, camId]);
+  }, [mic, cam, micId, camId, again]);
 
   const cams = devices.filter((d) => d.kind === "videoinput" && d.deviceId);
   const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "communications");
@@ -357,7 +362,13 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
               {cam && !problem && <BlurSwitch on={blur} state={blurState} onChange={setBlur} compact />}
             </div>}
             <BlurNote state={blurState} />
-            {problem && <p className="mt-3 px-1 text-sm font-medium text-[#b42318]">{problem}</p>}
+            {problem && !denied && <p className="mt-3 px-1 text-sm font-medium text-[#b42318]">{problem}</p>}
+            {denied && (
+              <div className="mt-3 rounded-xl border-2 border-[#d92d20] bg-white px-3.5 py-3 text-sm font-semibold text-[#101828]" role="alert" data-testid="studio-blocked">
+                <BlockedHelp blocked={denied} />
+                <button type="button" onClick={() => setAgain((n) => n + 1)} className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#053877] px-5 text-sm font-bold text-white hover:bg-[#042c5e] sm:w-auto" data-testid="studio-blocked-retry">Try again</button>
+              </div>
+            )}
             {look.status === "ok" && (look.tip ? (
               <div className="mt-2.5 flex items-start gap-2.5 rounded-xl border border-[#fedf89] bg-[#fffaeb] px-3.5 py-2.5 sm:mt-3 sm:py-3" data-testid="look-tip" data-tip={look.tip}>
                 <span className="mt-px flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#f79009] text-[13px] font-bold text-white">!</span>
