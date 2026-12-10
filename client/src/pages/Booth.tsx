@@ -359,6 +359,34 @@ export function AudioOnlyTile({ info, shift = 0, sent, media }: { info: Info; sh
   );
 }
 
+/**
+ * After leaving the booth (Andrew, 10 Dec: "we need to add 'goto library'"). The host's recording lands in their Library a
+ * few minutes after the show, so that's the way on once the show is over; before then, going back in stays first. Pinned
+ * to the whole window so it sits dead centre however wide the screen is.
+ */
+export function LeftShow({ info, now, onBack }: { info: Info; now: number; onBack: () => void }) {
+  const open = now < Date.parse(info.closesAtUtc);
+  const over = now >= Date.parse(info.offAirAtUtc);
+  const started = now >= Date.parse(info.onAirAtUtc);
+  const mine = info.role !== "guest";
+  const main = "inline-flex min-h-[44px] items-center justify-center rounded-full bg-white px-6 font-semibold text-[#000741]";
+  const quiet = "inline-flex min-h-[44px] items-center justify-center rounded-full px-6 font-semibold text-white ring-1 ring-inset ring-white/40 hover:bg-white/10";
+  const library = mine && <a href="/host/dashboard/library" className={over ? main : quiet} data-testid="booth-left-library">Go to my Library</a>;
+  const back = open && <button type="button" onClick={onBack} className={over ? "text-sm font-semibold text-white/70 underline underline-offset-4 hover:text-white" : main} data-testid="booth-left-back">Go back in</button>;
+  return (
+    <div className="fixed inset-0 grid place-items-center overflow-y-auto bg-[#000741] p-6 text-white" data-testid="booth-left">
+      <div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
+        <p className="text-2xl font-bold [text-wrap:balance]">{over ? "Your Radio show is over" : "You've left your Radio show"}</p>
+        {!mine && over && <p className="-mt-2 text-white/75">Thanks for being on the show.</p>}
+        {mine && started && <p className="-mt-2 text-white/75 [text-wrap:balance]">{over ? "Your recording will be in your Library in a few minutes." : "Your recording will be in your Library a few minutes after the show."}</p>}
+        {over
+          ? <div className="flex flex-col items-center gap-4">{library}{back}</div>
+          : <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-center">{back}{library}</div>}
+      </div>
+    </div>
+  );
+}
+
 /** One tile on the stage: the host's own camera-off tile gets the photo and sound ring, every other tile is LiveKit's. */
 function StageTile({ info, shift, mineOnly }: { info: Info; shift: number; mineOnly: boolean }) {
   const ref = useMaybeTrackRefContext();
@@ -673,14 +701,7 @@ export default function Booth({ id }: { id: string }) {
     if (d.anytime && previewShift) { setPreviewEnd(new Date(Date.now() + previewShift).toISOString()); return; }
     try { await apiRequest("POST", `/api/booth/${id}/end`, { g: g || undefined }); await info.refetch(); } catch (e) { setError(say(e)); }
   };
-  if (left) {
-    return (
-      <div className={shell}>
-        <p className="text-2xl font-bold">You've left your Radio show</p>
-        {now < Date.parse(d.closesAtUtc) && <button type="button" onClick={() => { setLeft(false); setConn(null); setDeviceFail(null); setHanded([]); }} className="rounded-full bg-white px-5 py-2.5 font-semibold text-[#000741]">Go back in</button>}
-      </div>
-    );
-  }
+  if (left) return <LeftShow info={eff} now={now + (d.anytime ? previewShift : 0)} onBack={() => { setLeft(false); setConn(null); setDeviceFail(null); setHanded([]); }} />;
   const header = (
     <div className="text-center">
       <p className="text-sm font-bold uppercase tracking-[0.14em] text-[#F0A71F]">MilitaryVoices Radio</p>
