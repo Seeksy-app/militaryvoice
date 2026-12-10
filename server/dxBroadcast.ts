@@ -203,6 +203,83 @@ async function watchHosts(ev: NonNullable<Awaited<ReturnType<typeof storage.getE
   return did;
 }
 
+/** Who is in the room for each booking, and whether any of them is sending sound (an unmuted audio track). */
+export type BoothSound = Map<string, { people: number; sound: boolean }>;
+async function boothSound(room: string): Promise<BoothSound | null> {
+  try {
+    const out: BoothSound = new Map();
+    for (const p of await rooms().listParticipants(room)) {
+      const sid = p.attributes?.signupId;
+      if (!sid) continue;
+      const cur = out.get(sid) ?? { people: 0, sound: false };
+      cur.people += 1;
+      if ((p.tracks ?? []).some((t) => t.type === 0 /* AUDIO */ && !t.muted)) cur.sound = true;
+      out.set(sid, cur);
+    }
+    return out;
+  } catch {
+    return null; // LiveKit unreachable is not evidence of silence
+  }
+}
+
+/** How long a booking can be in the room with no sound before the desk hears about it. */
+const SILENT_MS = 60_000;
+type Silent = { since?: string; posted?: string };
+
+/**
+ * Dead air (PM, 10 Dec, after Frank's 17:00Z slot went out silent: his booth was in the room but his browser never sent
+ * a mic): once a live booking's people have been in the room for a minute of their on-air time with nobody sending
+ * sound, the desk gets one Slack post in #mv-inbox so someone can call the host. Once per booking, never again. It only
+ * reads LiveKit; it changes nothing on air. A clip the host is playing counts as sound. State per booking is site_settings
+ * "dx:silent:<signupId>": {since, posted}.
+ */
+export async function watchSilence(
+  ev: NonNullable<Awaited<ReturnType<typeof storage.getEventById>>>,
+  room: string,
+  now: number,
+  read: (room: string) => Promise<BoothSound | null> = boothSound,
+  post: typeof slackNote = slackNote,
+): Promise<string[]> {
+  const did: string[] = [];
+  const live = (await storage.listSignups(ev.id)).filter((s) => s.status !== "cancelled" && s.showFormat !== "prerecorded").filter((s) => {
+    const t = bookingTimes(ev, s);
+    return now >= t.onAirStart && now < t.onAirEnd;
+  });
+  if (!live.length) return did;
+  let sound: BoothSound | null | undefined;
+  for (const s of live) {
+    const key = `dx:silent:${s.id}`;
+    let st: Silent = {};
+    try { st = JSON.parse((await storage.getSetting(key)) ?? "{}") as Silent; } catch { /* start fresh */ }
+    if (st.posted || (await storage.getSetting(`dx:ended:${s.id}`))) continue;
+    if (sound === undefined) sound = await read(room);
+    if (!sound) return did;
+    const here = sound.get(String(s.id));
+    let clip = false;
+    try {
+      const c = JSON.parse((await storage.getSetting(`dx:clip:${s.id}`)) ?? "{}") as { startedAt?: string; durationSec?: number };
+      const at = Date.parse(c.startedAt ?? "");
+      clip = Number.isFinite(at) && now >= at && now < at + (Number(c.durationSec) || 0) * 1000;
+    } catch { /* no clip */ }
+    // Nobody from the booking here is watchHosts' job; sound or a clip playing is fine.
+    if (!here || here.sound || clip) {
+      if (st.since) await storage.setSetting(key, JSON.stringify({}));
+      continue;
+    }
+    const since = Math.max(Date.parse(st.since ?? "") || now, bookingTimes(ev, s).onAirStart);
+    if (!st.since) await storage.setSetting(key, JSON.stringify({ since: new Date(since).toISOString() }));
+    if (now - since < SILENT_MS) continue;
+    await storage.setSetting(key, JSON.stringify({ since: new Date(since).toISOString(), posted: new Date(now).toISOString() }));
+    const who = s.hostName ? `${s.hostName} is` : "The host is";
+    await post(
+      `:mute: ${s.podcastName || "A show"} is on MilitaryVoices Radio with no sound, since ${etTime(since)} ET. ${who} in the booth, but no mic is on, so listeners hear silence. Call or text them now: their browser may be blocking the mic.`,
+      { label: "Watch their booth", url: `/booth/${s.id}?watch=1` },
+    );
+    did.push(`${s.podcastName}: no sound, desk told`);
+  }
+  return did;
+}
+
 export async function runDxBroadcast(origin: string): Promise<string[]> {
   const did: string[] = [];
   if (!isLiveKitConfigured()) return did;
@@ -236,6 +313,8 @@ export async function runDxBroadcast(origin: string): Promise<string[]> {
         continue;
       }
       if (air.started && !air.done && now < end) did.push(...(await watchHosts(ev, room, now)));
+      // Dead air: a booking in the room with no mic on (after watchHosts, so a show it just ended isn't reported).
+      if (air.started && !air.done && now < end) did.push(...(await watchSilence(ev, room, now).catch((e) => [`silence check failed: ${(e as Error).message}`])));
       // Each live show's own recording (after watchHosts, so a host who just left stops theirs this pass).
       if (air.started && !air.done) did.push(...(await recordShows(ev, studio.id, room, origin, now)));
       // Stop: a minute after 10 pm, once the last outro has played.
