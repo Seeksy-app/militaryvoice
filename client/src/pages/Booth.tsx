@@ -1,7 +1,7 @@
 import "@livekit/components-styles";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, RoomAudioRenderer, useLocalParticipant, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
+import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, RoomAudioRenderer, useLocalParticipant, useMaybeTrackRefContext, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
 import { ConnectionState, LocalAudioTrack, LocalVideoTrack, MediaDeviceFailure, RoomEvent, Track, type RemoteParticipant } from "livekit-client";
 import { Check, CircleAlert, Clapperboard, Copy, Loader2, LogIn, Mic, MicOff, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
 import { apiRequest, getQueryFn } from "@/lib/queryClient";
@@ -19,7 +19,7 @@ import { durationOf, uploadToStorage } from "@/lib/upload";
 // station's intro and outro play on air around them (see Program.tsx).
 
 type Vod = { format: "live" | "recorded"; state: "none" | "checking" | "ready" | "refused"; fileName: string; durationSec: number; maxSec: number; reason: string; changesCloseAtUtc: string };
-type Info = { vod?: Vod | null; clip?: { ready: boolean; playing: boolean; durationSec: number; startedAtMs: number } | null; signupId: number; role: "host" | "guest" | "admin"; show: string; host: string; day: string; startAtUtc: string; endAtUtc: string; onAirAtUtc: string; offAirAtUtc: string; opensAtUtc: string; closesAtUtc: string; guestLink: string; ready: boolean; anytime?: boolean; endedAtUtc?: string; next?: { show: string; host: string; startAtUtc: string } | null };
+type Info = { photo?: string; vod?: Vod | null; clip?: { ready: boolean; playing: boolean; durationSec: number; startedAtMs: number } | null; signupId: number; role: "host" | "guest" | "admin"; show: string; host: string; day: string; startAtUtc: string; endAtUtc: string; onAirAtUtc: string; offAirAtUtc: string; opensAtUtc: string; closesAtUtc: string; guestLink: string; ready: boolean; anytime?: boolean; endedAtUtc?: string; next?: { show: string; host: string; startAtUtc: string } | null };
 
 const ET = "America/New_York";
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: ET, hour: "numeric", minute: "2-digit" });
@@ -295,7 +295,80 @@ function GuestLink({ link }: { link: string }) {
 }
 
 /** Only this booking's people: hear and see them, never the next show warming up. */
-function BookingStage({ signupId }: { signupId: number }) {
+/** The level of a mic track, 0 to 1, written straight onto an element as --lvl (no re-render each frame). */
+function useLevelVar(media: MediaStreamTrack | undefined, el: RefObject<HTMLElement>) {
+  useEffect(() => {
+    const node = el.current;
+    if (!node) return;
+    node.style.setProperty("--lvl", "0");
+    if (!media) return;
+    let ctx: AudioContext | null = null, raf = 0;
+    try { ctx = new AudioContext(); } catch { return; }
+    void ctx.resume().catch(() => {});
+    const an = ctx.createAnalyser();
+    an.fftSize = 512;
+    an.smoothingTimeConstant = 0.6;
+    ctx.createMediaStreamSource(new MediaStream([media])).connect(an);
+    const buf = new Float32Array(an.fftSize);
+    let shown = 0;
+    const tick = () => {
+      an.getFloatTimeDomainData(buf);
+      let sum = 0;
+      for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+      const l = Math.min(1, Math.sqrt(sum / buf.length) * 6);
+      shown = l > shown ? l : shown * 0.88; // quick up, gentle down
+      node.style.setProperty("--lvl", shown.toFixed(3));
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => { cancelAnimationFrame(raf); void ctx?.close(); };
+  }, [media, el]);
+}
+
+const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "MV";
+
+/**
+ * The host's own tile with the camera off (Andrew, 10 Dec, "1 + 2"): the show photo in the middle with a ring that moves
+ * with their own mic, so they can see they're being heard, and one line saying where the show stands. When the mic is
+ * off or blocked the red bar above speaks, so the ring stays still and the line steps aside.
+ */
+export function AudioOnlyTile({ info, shift = 0, sent, media }: { info: Info; shift?: number; sent: boolean; media?: MediaStreamTrack }) {
+  const ring = useRef<HTMLDivElement>(null);
+  useLevelVar(sent ? media : undefined, ring);
+  const now = useNow() + shift;
+  const on = Date.parse(info.onAirAtUtc), off = Date.parse(info.offAirAtUtc);
+  const live = now >= on && now < off;
+  const line = !sent ? null : live
+    ? <><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#ED1C24] motion-reduce:animate-none" aria-hidden />On air · recording</>
+    : now < on ? <>Not on air yet · live at {hm(info.onAirAtUtc)} ET</> : <>Off air</>;
+  return (
+    <div className="flex h-full w-full flex-col items-center justify-center gap-10 overflow-hidden bg-[#0b1f4a] p-6 text-white lg:gap-14" data-testid="booth-audio-tile" data-live={live ? "1" : "0"}>
+      <p className="flex min-h-[1.5rem] items-center gap-2 text-base font-bold tracking-tight lg:text-lg" aria-live="polite">{line}</p>
+      <div className="relative flex items-center justify-center">
+        {/* Two thin rings: still at rest, rippling out with the voice. */}
+        <div ref={ring} aria-hidden className="pointer-events-none absolute inset-0">
+          <div className="absolute inset-0 rounded-full border-2 border-[#F0A71F]" style={{ transform: "scale(calc(1 + var(--lvl, 0) * .16))", opacity: sent ? 1 : 0.35 }} />
+          {sent && <div className="absolute inset-0 rounded-full border-2 border-[#F0A71F]" style={{ transform: "scale(calc(1.06 + var(--lvl, 0) * .34))", opacity: "calc(var(--lvl, 0) * .9)" }} />}
+        </div>
+        {info.photo
+          ? <img src={info.photo} alt="" className="h-32 w-32 rounded-full object-cover lg:h-56 lg:w-56" />
+          : <div className="flex h-32 w-32 items-center justify-center rounded-full bg-[#3a4f80] text-4xl font-bold lg:h-56 lg:w-56 lg:text-6xl">{initialsOf(info.show)}</div>}
+      </div>
+      <p className="max-w-md text-center text-sm font-semibold text-white/75 [text-wrap:balance]">{info.show}</p>
+    </div>
+  );
+}
+
+/** One tile on the stage: the host's own camera-off tile gets the photo and sound ring, every other tile is LiveKit's. */
+function StageTile({ info, shift, mineOnly }: { info: Info; shift: number; mineOnly: boolean }) {
+  const ref = useMaybeTrackRefContext();
+  const { microphoneTrack, isCameraEnabled } = useLocalParticipant();
+  if (!mineOnly || !ref?.participant.isLocal || isCameraEnabled) return <ParticipantTile />;
+  const sent = !!microphoneTrack && !microphoneTrack.isMuted;
+  return <AudioOnlyTile info={info} shift={shift} sent={sent} media={microphoneTrack?.track?.mediaStreamTrack} />;
+}
+
+function BookingStage({ signupId, info, shift = 0, watching = false }: { signupId: number; info: Info; shift?: number; watching?: boolean }) {
   const room = useRoomContext();
   const mine = (p: { attributes?: Record<string, string> }) => p.attributes?.signupId === String(signupId);
   const remotes = useRemoteParticipants();
@@ -310,7 +383,7 @@ function BookingStage({ signupId }: { signupId: number }) {
     .filter((t) => t.participant.isLocal || mine(t.participant as unknown as { attributes?: Record<string, string> }));
   return (
     <>
-      <GridLayout tracks={tracks} style={{ height: "100%" }}><ParticipantTile /></GridLayout>
+      <GridLayout tracks={tracks} style={{ height: "100%" }}><StageTile info={info} shift={shift} mineOnly={!watching} /></GridLayout>
       <RoomAudioRenderer />
     </>
   );
@@ -676,7 +749,7 @@ export default function Booth({ id }: { id: string }) {
           {!watching && <Handoff tracks={handed} micId={choices?.audioDeviceId || undefined} camId={choices?.videoDeviceId || undefined} />}
           {!watching && <MicGuard info={eff} shift={d.anytime ? previewShift : 0} fail={deviceFail} onFixed={onFixed} micId={choices?.audioDeviceId || undefined} camWanted={!!choices?.videoEnabled} />}
           {!watching && <OnAirNotice info={eff} shift={d.anytime ? previewShift : 0} />}
-          <div className="min-h-0 flex-1"><BookingStage signupId={d.signupId} /></div>
+          <div className="min-h-0 flex-1"><BookingStage signupId={d.signupId} info={eff} shift={d.anytime ? previewShift : 0} watching={watching} /></div>
         </div>
       </div>
       {!watching && <RadioBlur />}
