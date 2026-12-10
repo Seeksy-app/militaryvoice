@@ -153,6 +153,7 @@ import { eventFor, eventPickStatus, explicitOn, featuredFallback, listMvEvents, 
 import { audienceRecipients, registerPeople } from "./people.js";
 import { registerDirectories, listenLinks } from "./directories.js";
 import { registerListenLinks } from "./listenLinks.js";
+import { registerSpotifyFollow } from "./spotifyFollow.js";
 import { registerOrganizer } from "./organizer.js";
 import { registerProjects } from "./projects.js";
 import { registerTeamDesk } from "./teamDesk.js";
@@ -7639,6 +7640,7 @@ export function registerRoutes(app: Express): void {
   registerBrandsFit(app, requireAdmin);
   registerMainShow(app, requireAdmin);
   registerDomainMove(app, requireAdmin);
+  registerSpotifyFollow(app);
   registerTravel(app);
   registerShowFinder(app, requireHostSession);
   registerRequests(app, requireHostSession, requireAdmin);
