@@ -6,11 +6,16 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { LocalVideoTrack } from "livekit-client";
 import type { LocalUserChoices } from "@livekit/components-react";
-import { Check, ChevronDown, Loader2, Mic, MicOff, Radio, Video, VideoOff } from "lucide-react";
+import { Check, ChevronDown, Loader2, Mic, MicOff, Radio, RotateCw, Video, VideoOff } from "lucide-react";
 import { TIP_TEXT, useLookCheck, type LookTip } from "@/components/room/lookCheck";
 import { blurNote, readBlur, saveBlur, useBlur } from "@/components/room/blur";
 import { FRAMING_TIPS, FramingGuide, MicStatus, ScanSweep, mediaProblem } from "@/components/room/CheckIn";
 import { useHideHelpOnPhone } from "@/lib/helpPlacement";
+import { BlockedHelp, blockedKinds, type Blocked } from "@/components/room/blocked";
+
+/** The camera as the station sends it (LiveKit's 720p), asked for once here so the room can use the same camera and mic. */
+export const camConstraints = (id?: string): MediaTrackConstraints => ({ ...(id ? { deviceId: { exact: id } } : {}), width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } });
+export const micConstraints = (id?: string): MediaTrackConstraints => (id ? { deviceId: { exact: id } } : {});
 
 /** A mic or camera button: the left part turns it on or off, the arrow picks which one (a plain list underneath). */
 function DeviceButton({ on, onToggle, kind, devices, value, onPick }: { on: boolean; onToggle: () => void; kind: "mic" | "cam"; devices: MediaDeviceInfo[]; value?: string; onPick: (id?: string) => void }) {
@@ -37,9 +42,10 @@ function DeviceButton({ on, onToggle, kind, devices, value, onPick }: { on: bool
 
 /**
  * `onJoin` resolves false when going in didn't work (the page says why); the camera and mic come back on for another go.
+ * It gets the live camera and mic too, so the room uses them without asking the browser a second time (PM, 10 Dec).
  * Memoised: the booth page re-renders twice a second for its clock.
  */
-export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { username: string; onJoin: (c: LocalUserChoices) => Promise<boolean> }) {
+export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { username: string; onJoin: (c: LocalUserChoices, tracks: MediaStreamTrack[]) => Promise<boolean> }) {
   const [name, setName] = useState(username);
   const [mic, setMic] = useState(true);
   const [cam, setCam] = useState(true);
@@ -52,6 +58,8 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
   // Whether the mic really started here (PM, 10 Dec: "Enter Radio" let a dead mic through and the show went out silent).
   const [micOk, setMicOk] = useState(false);
   const [tried, setTried] = useState(false);
+  // The browser (or the computer) is blocking the camera, the mic or both: say exactly how to unblock it.
+  const [blocked, setBlocked] = useState<Blocked | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(0);
@@ -71,9 +79,22 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
     let stop = false, raf = 0;
     let ctx: AudioContext | null = null;
     let cam0: LocalVideoTrack | null = null;
-    setLevel(0); setMicOk(false); setTried(false);
+    setLevel(0); setMicOk(false); setTried(false); setBlocked(null);
     if (!mic && !cam) { stream.current = null; return; }
-    navigator.mediaDevices?.getUserMedia({ video: cam ? (camId ? { deviceId: { exact: camId } } : true) : false, audio: mic ? (micId ? { deviceId: { exact: micId } } : true) : false })
+    // One ask for both, so the browser shows one prompt. If it blocks one of them, the other still starts.
+    const want = { video: cam ? camConstraints(camId) : false, audio: mic ? micConstraints(micId) : false } as const;
+    const open = async () => {
+      if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error("No camera or mic here"), { name: "NotFoundError" });
+      try { return await navigator.mediaDevices.getUserMedia(want); } catch (e) {
+        if ((e as Error).name !== "NotAllowedError") throw e;
+        const b = await blockedKinds(mic, cam, e as Error);
+        if (!stop) setBlocked(b);
+        const rest = { video: b.cam ? false : want.video, audio: b.mic ? false : want.audio };
+        if (b.system || (!rest.video && !rest.audio)) throw e;
+        return await navigator.mediaDevices.getUserMedia(rest);
+      }
+    };
+    open()
       .then(async (s) => {
         if (stop) { s.getTracks().forEach((t) => t.stop()); return; }
         stream.current = s;
@@ -105,7 +126,7 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
           tick();
         }
       })
-      .catch((e: Error) => { if (!stop) { setProblem(mediaProblem(e)); setTried(true); } });
+      .catch((e: Error) => { if (!stop) { if (e.name !== "NotAllowedError") setProblem(mediaProblem(e)); setTried(true); } });
     return () => {
       stop = true; cancelAnimationFrame(raf); void ctx?.close();
       const t = cam0;
@@ -120,14 +141,17 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
   const enter = async () => {
     if (!name.trim()) { setError("Your name, please."); return; }
     setBusy(true); setError("");
-    // Hand the camera and mic over to the show.
-    stream.current?.getTracks().forEach((t) => t.stop());
-    const ok = await onJoin({ username: name.trim(), videoEnabled: cam, audioEnabled: mic, videoDeviceId: camId ?? "", audioDeviceId: micId ?? "" });
-    if (!ok) { setBusy(false); setAgain((n) => n + 1); }
+    // Hand the camera and mic over to the show: copies that keep running, so the room never asks the browser again.
+    const live = stream.current?.getTracks().filter((t) => t.readyState === "live") ?? [];
+    const handed = live.map((t) => t.clone());
+    live.forEach((t) => t.stop());
+    const ok = await onJoin({ username: name.trim(), videoEnabled: cam, audioEnabled: mic, videoDeviceId: camId ?? "", audioDeviceId: micId ?? "" }, handed);
+    if (!ok) { handed.forEach((t) => t.stop()); setBusy(false); setAgain((n) => n + 1); }
   };
 
   // Look your best: a 3-second scan, then one honest tip. It scans again for a new camera.
-  const look = useLookCheck(video, cam && !problem && !!preview, camId ?? "");
+  const camShown = cam && !problem && !blocked?.cam;
+  const look = useLookCheck(video, camShown && !!preview, camId ?? "");
   const scanning = look.status === "scanning";
   const framed = look.status === "ok" && !FRAMING_TIPS.includes(look.tip as LookTip);
   const note = blurNote(blurState);
@@ -137,22 +161,22 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
   return (
     <div className="w-full max-w-xl" data-testid="booth-prejoin">
       <div className="relative aspect-video overflow-hidden rounded-xl bg-[#0b1f4a]">
-        <video ref={video} autoPlay muted playsInline className={`h-full w-full -scale-x-100 object-cover ${cam && !problem ? "" : "invisible"}`} />
-        {cam && !problem && !scanning && <FramingGuide framed={framed} />}
-        {cam && !problem && scanning && <ScanSweep />}
-        {(!cam || problem) && <div className="absolute inset-0 flex items-center justify-center text-white/60"><VideoOff className="h-12 w-12" aria-hidden /></div>}
+        <video ref={video} autoPlay muted playsInline className={`h-full w-full -scale-x-100 object-cover ${camShown ? "" : "invisible"}`} />
+        {camShown && !scanning && <FramingGuide framed={framed} />}
+        {camShown && scanning && <ScanSweep />}
+        {!camShown && <div className="absolute inset-0 flex items-center justify-center text-white/60"><VideoOff className="h-12 w-12" aria-hidden /></div>}
       </div>
       <div className="mt-3 flex items-center gap-3 px-1">
         <Mic className="h-5 w-5 shrink-0 text-white/75" aria-hidden />
         <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/15" aria-hidden>
           <div className="h-full rounded-full bg-[#12b76a] transition-[width] duration-75" style={{ width: `${Math.round(level * 100)}%` }} />
         </div>
-        <MicStatus mic={mic} problem={problem} heard={heard} dark />
+        <MicStatus mic={mic} problem={problem || (blocked?.mic ? "blocked" : "")} heard={heard} dark />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <DeviceButton kind="mic" on={mic} onToggle={() => setMic(!mic)} devices={mics} value={micId} onPick={setMicId} />
         <DeviceButton kind="cam" on={cam} onToggle={() => setCam(!cam)} devices={cams} value={camId} onPick={setCamId} />
-        {cam && !problem && (
+        {camShown && (
           <label className="flex h-10 w-full cursor-pointer select-none items-center justify-between gap-2.5 rounded-lg bg-white/10 px-3 text-[13px] font-semibold sm:ml-auto sm:w-auto" data-testid="blur-switch">
             <span className="flex items-center gap-2">{blurState === "starting" && blur ? <Loader2 className="h-3.5 w-3.5 animate-spin text-white/70" aria-hidden /> : null}Blur my background</span>
             <button type="button" role="switch" aria-checked={blur} aria-label="Blur my background" onClick={() => setBlur(!blur)} className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${blur ? "bg-[#F0A71F]" : "bg-white/30"}`}>
@@ -163,6 +187,12 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
       </div>
       {note && <p className="mt-2 px-1 text-[13px] text-white/65" data-testid="blur-note">{note}</p>}
       {problem && <p className="mt-3 px-1 text-sm font-semibold text-[#fda29b]" data-testid="radio-device-problem">{problem}</p>}
+      {blocked && (
+        <div className="mt-3 rounded-lg border-2 border-[#ED1C24] bg-[#ED1C24]/15 px-3 py-3 text-sm font-semibold text-white" role="alert" data-testid="radio-blocked">
+          <BlockedHelp blocked={blocked} />
+          <button type="button" onClick={() => setAgain((n) => n + 1)} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-white text-sm font-extrabold text-[#000741] hover:bg-white/90 sm:w-auto sm:px-5" data-testid="radio-blocked-retry"><RotateCw className="h-4 w-4" aria-hidden />Try again</button>
+        </div>
+      )}
       {look.status === "ok" && (look.tip ? (
         <p className="mt-3.5 flex items-start gap-2.5 text-[15px] font-semibold [text-wrap:balance]" data-testid="look-tip" data-tip={look.tip}>
           <span className="mt-px flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[#F79009] text-[13px] font-bold text-white" aria-hidden>!</span>{TIP_TEXT[look.tip]}

@@ -2,11 +2,12 @@ import "@livekit/components-styles";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, RoomAudioRenderer, useLocalParticipant, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
-import { LocalVideoTrack, MediaDeviceFailure, RoomEvent, Track, type RemoteParticipant } from "livekit-client";
+import { ConnectionState, LocalAudioTrack, LocalVideoTrack, MediaDeviceFailure, RoomEvent, Track, type RemoteParticipant } from "livekit-client";
 import { Check, CircleAlert, Clapperboard, Copy, Loader2, LogIn, Mic, MicOff, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
 import { apiRequest, getQueryFn } from "@/lib/queryClient";
 import { RadioStreamIn } from "@/components/RadioStreamIn";
-import { RadioCheckIn } from "@/components/room/RadioCheckIn";
+import { RadioCheckIn, camConstraints, micConstraints } from "@/components/room/RadioCheckIn";
+import { BlockedHelp, blockedBySystem } from "@/components/room/blocked";
 import { mediaProblem } from "@/components/room/CheckIn";
 import { readBlur, saveBlur, useBlur } from "@/components/room/blur";
 import { durationOf, uploadToStorage } from "@/lib/upload";
@@ -147,10 +148,16 @@ function Rail({ info, shift = 0, onEnd, error = "" }: { info: Info; shift?: numb
 }
 
 
-/** A camera or mic that wouldn't start, as the room reported it: which one (when it said) and the plain reason. */
-export type DeviceFail = { kind?: MediaDeviceKind; reason: string };
-/** The room's failure code in the words the check-in uses. */
-const failWords = (f?: MediaDeviceFailure) => mediaProblem({ name: f === MediaDeviceFailure.PermissionDenied ? "NotAllowedError" : f === MediaDeviceFailure.NotFound ? "NotFoundError" : "NotReadableError" });
+/** A camera or mic that wouldn't start, as the room reported it: which one (when it said) and the browser's error. */
+export type DeviceFail = { kind?: MediaDeviceKind; name?: string; message?: string };
+/** The room's failure code as the browser's own error name. */
+const failName = (f?: MediaDeviceFailure) => (f === MediaDeviceFailure.PermissionDenied ? "NotAllowedError" : f === MediaDeviceFailure.NotFound ? "NotFoundError" : "NotReadableError");
+/**
+ * Why a camera or mic didn't start, in plain words. Blocked by the browser or the computer: exactly how to unblock it
+ * (PM, 10 Dec), with the Chrome picture.
+ */
+const whyNot = (e: { name?: string; message?: string }, cam: boolean): ReactNode =>
+  e.name === "NotAllowedError" ? <BlockedHelp blocked={{ mic: !cam, cam, system: blockedBySystem(e) }} /> : mediaProblem(e);
 /** Errors that come from a camera or mic, not from the connection. */
 const MEDIA_ERRORS = ["NotAllowedError", "NotFoundError", "NotReadableError", "OverconstrainedError", "AbortError", "SecurityError", "DevicesNotFoundError", "TrackStartError"];
 export const isMediaError = (e: unknown) => MEDIA_ERRORS.includes((e as { name?: string })?.name ?? "");
@@ -159,7 +166,7 @@ export const isMediaError = (e: unknown) => MEDIA_ERRORS.includes((e as { name?:
  * One bar about the host's own mic (PM, 10 Dec, after Frank's show went out silent): red when listeners can't hear them on
  * air, amber before. `pulse` makes an on-air red bar hard to miss.
  */
-export function MicBar({ tone, pulse = false, title, reason, action, onAction, busy = false, kind = "mic" }: { tone: "red" | "amber"; pulse?: boolean; title: string; reason?: string; action?: string; onAction?: () => void; busy?: boolean; kind?: "mic" | "cam" }) {
+export function MicBar({ tone, pulse = false, title, reason, action, onAction, busy = false, kind = "mic" }: { tone: "red" | "amber"; pulse?: boolean; title: string; reason?: ReactNode; action?: string; onAction?: () => void; busy?: boolean; kind?: "mic" | "cam" }) {
   const look = tone === "red" ? "border-[#ED1C24] bg-[#ED1C24]/25" : "border-[#F0A71F] bg-[#F0A71F]/15";
   return (
     <div className={`mx-4 mb-2 flex flex-col gap-3 rounded-xl border-2 px-4 py-3 text-white sm:flex-row sm:items-center sm:justify-between ${look} ${pulse ? "mv-mic-pulse" : ""}`} role="alert" data-testid="booth-mic-bar" data-tone={tone}>
@@ -168,7 +175,7 @@ export function MicBar({ tone, pulse = false, title, reason, action, onAction, b
         {kind === "cam" ? <VideoOff className="mt-0.5 h-6 w-6 shrink-0" aria-hidden /> : <MicOff className="mt-0.5 h-6 w-6 shrink-0" aria-hidden />}
         <div className="min-w-0">
           <p className="text-base font-bold [text-wrap:balance] lg:text-lg">{title}</p>
-          {reason && <p className="mt-0.5 text-sm text-white/85 [text-wrap:pretty]">{reason}</p>}
+          {reason && <div className="mt-0.5 text-sm text-white/85 [text-wrap:pretty]">{reason}</div>}
         </div>
       </div>
       {action && onAction && (
@@ -192,7 +199,7 @@ function MicGuard({ info, shift = 0, fail, onFixed, micId, camWanted }: { info: 
   const { localParticipant, microphoneTrack, isCameraEnabled, lastMicrophoneError, lastCameraError } = useLocalParticipant();
   const now = useNow() + shift;
   const [busy, setBusy] = useState(false);
-  const [retry, setRetry] = useState("");
+  const [retry, setRetry] = useState<{ name?: string; message?: string } | null>(null);
   const [quietMs, setQuietMs] = useState(0);
   // The mic takes a moment to start after going in: no "your mic is off" until then (a real failure still shows at once).
   const [settled, setSettled] = useState(false);
@@ -223,15 +230,17 @@ function MicGuard({ info, shift = 0, fail, onFixed, micId, camWanted }: { info: 
   const on = Date.parse(info.onAirAtUtc), off = Date.parse(info.offAirAtUtc);
   if (now >= off) return null;
   const live = now >= on;
-  const micFail = retry || (lastMicrophoneError ? mediaProblem(lastMicrophoneError) : fail && fail.kind !== "videoinput" ? fail.reason : "");
-  const camFail = camWanted && !isCameraEnabled ? (lastCameraError ? mediaProblem(lastCameraError) : fail?.kind === "videoinput" ? fail.reason : "") : "";
+  const micErr = retry ?? lastMicrophoneError ?? (fail && fail.kind !== "videoinput" ? fail : null);
+  const camErr = camWanted && !isCameraEnabled ? (lastCameraError ?? (fail?.kind === "videoinput" ? fail : null)) : null;
+  const micFail = micErr ? whyNot(micErr, false) : null;
+  const camFail = camErr ? whyNot(camErr, true) : null;
   const turnOn = async (cam = false) => {
-    setBusy(true); setRetry("");
+    setBusy(true); setRetry(null);
     try {
       if (cam) await localParticipant.setCameraEnabled(true);
       else await localParticipant.setMicrophoneEnabled(true, micId ? { deviceId: micId } : undefined);
       onFixed();
-    } catch (e) { if (!cam) setRetry(mediaProblem(e as Error)); } finally { setBusy(false); }
+    } catch (e) { if (!cam) setRetry({ name: (e as Error).name, message: (e as Error).message }); } finally { setBusy(false); }
   };
   const camBar = camFail ? <MicBar kind="cam" tone="amber" title="Your camera didn't start, so you're audio only." reason={camFail} action="Try again" onAction={() => void turnOn(true)} busy={busy} /> : null;
   if (!sent && micFail) return <>{<MicBar tone="red" pulse={live} title="Your mic didn't start, so listeners can't hear you." reason={micFail} action="Try again" onAction={() => void turnOn()} busy={busy} />}{camBar}</>;
@@ -483,6 +492,43 @@ function AutoWatch({ onJoin }: { onJoin: (c: LocalUserChoices) => void }) {
 }
 
 /**
+ * Publishes the camera and mic the check-in already opened, once the room is connected, so the browser is asked only
+ * once (PM, 10 Dec: Andrew's Chrome asked for the mic a second time in the room). If one has stopped, the room starts it
+ * the usual way, and a failure there shows on the mic bar.
+ */
+function Handoff({ tracks, micId, camId }: { tracks: MediaStreamTrack[]; micId?: string; camId?: string }) {
+  const room = useRoomContext();
+  const done = useRef(false);
+  useEffect(() => {
+    if (!tracks.length || done.current) return;
+    const lp = room.localParticipant;
+    const go = async () => {
+      if (done.current) return;
+      done.current = true;
+      for (const t of tracks) {
+        const audio = t.kind === "audio";
+        try {
+          if (t.readyState !== "live") throw new Error("ended");
+          const lt = audio ? new LocalAudioTrack(t, micConstraints(micId), false) : new LocalVideoTrack(t, camConstraints(camId), false);
+          await lp.publishTrack(lt, { source: audio ? Track.Source.Microphone : Track.Source.Camera });
+        } catch {
+          t.stop();
+          await (audio ? lp.setMicrophoneEnabled(true, micId ? { deviceId: micId } : undefined) : lp.setCameraEnabled(true, camId ? { deviceId: camId } : undefined)).catch(() => {});
+        }
+      }
+    };
+    if (room.state === ConnectionState.Connected) void go();
+    else room.once(RoomEvent.Connected, go);
+    return () => {
+      room.off(RoomEvent.Connected, go);
+      // Left before the room connected: let the camera and mic go.
+      if (!done.current) tracks.forEach((t) => t.stop());
+    };
+  }, [room, tracks, micId, camId]);
+  return null;
+}
+
+/**
  * Blur my background on air (PM, 5 Dec): the choice made on the check-in runs on the camera as it's sent, so the station,
  * the recording and the replay all get it. If this computer can't keep up, it comes off and the plain camera carries on.
  */
@@ -500,6 +546,8 @@ export default function Booth({ id }: { id: string }) {
     refetchInterval: (q) => (q.state.data?.vod?.state === "checking" ? 10_000 : false) });
   const [conn, setConn] = useState<{ url: string; token: string } | null>(null);
   const [choices, setChoices] = useState<LocalUserChoices | null>(null);
+  // The check-in's live camera and mic, handed over so the room doesn't ask the browser a second time (PM, 10 Dec).
+  const [handed, setHanded] = useState<MediaStreamTrack[]>([]);
   const [error, setError] = useState("");
   const [left, setLeft] = useState(false);
   const [previewEnd, setPreviewEnd] = useState("");
@@ -510,23 +558,25 @@ export default function Booth({ id }: { id: string }) {
   const previewShift = useMemo(() => { const at = Date.parse(new URLSearchParams(window.location.search).get("at") ?? ""); return Number.isFinite(at) ? at - Date.now() : 0; }, []);
 
   const watchParam = useMemo(() => new URLSearchParams(window.location.search).get("watch") === "1", []);
-  const join = useCallback(async (c: LocalUserChoices) => {
+  const join = useCallback(async (c: LocalUserChoices, tracks: MediaStreamTrack[] = []) => {
     setError("");
     try {
       const r = await apiRequest("POST", `/api/booth/${id}/token`, { name: c.username, g: g || undefined, watch: watchParam || undefined });
       setChoices(c);
+      setHanded(tracks);
       setConn(await r.json());
       return true;
     } catch (e) { setError(say(e)); return false; }
   }, [id, g, watchParam]);
   const onDisconnected = useCallback(() => setLeft(true), []);
-  const onDeviceFailure = useCallback((f?: MediaDeviceFailure, kind?: MediaDeviceKind) => setDeviceFail({ kind, reason: failWords(f) }), []);
+  const onDeviceFailure = useCallback((f?: MediaDeviceFailure, kind?: MediaDeviceKind) => setDeviceFail({ kind, name: failName(f) }), []);
   // Starting the camera and mic fails here too, without saying which: the mic bar reads the room's own record of that.
-  const onRoomError = useCallback((e: Error) => { if (isMediaError(e)) setDeviceFail((x) => x ?? { reason: mediaProblem(e) }); else setError(say(e)); }, []);
+  const onRoomError = useCallback((e: Error) => { if (isMediaError(e)) setDeviceFail((x) => x ?? { name: e.name, message: e.message }); else setError(say(e)); }, []);
   const onFixed = useCallback(() => setDeviceFail(null), []);
   const onJoin = useCallback((c: LocalUserChoices) => { void join(c); }, [join]);
-  const videoOpt = useMemo(() => (choices?.videoEnabled ? { deviceId: choices.videoDeviceId } : false), [choices]);
-  const audioOpt = useMemo(() => (choices?.audioEnabled ? { deviceId: choices.audioDeviceId } : false), [choices]);
+  // A device the check-in handed over is published as it is; only one it didn't have is started by the room.
+  const videoOpt = useMemo(() => (choices?.videoEnabled && !handed.some((t) => t.kind === "video") ? { deviceId: choices.videoDeviceId } : false), [choices, handed]);
+  const audioOpt = useMemo(() => (choices?.audioEnabled && !handed.some((t) => t.kind === "audio") ? { deviceId: choices.audioDeviceId } : false), [choices, handed]);
 
   const shell = "flex min-h-screen flex-col items-center justify-center gap-5 bg-[#000741] p-4 text-white";
   if (info.isLoading) return <div className={shell} />;
@@ -554,7 +604,7 @@ export default function Booth({ id }: { id: string }) {
     return (
       <div className={shell}>
         <p className="text-2xl font-bold">You've left your Radio show</p>
-        {now < Date.parse(d.closesAtUtc) && <button type="button" onClick={() => { setLeft(false); setConn(null); setDeviceFail(null); }} className="rounded-full bg-white px-5 py-2.5 font-semibold text-[#000741]">Go back in</button>}
+        {now < Date.parse(d.closesAtUtc) && <button type="button" onClick={() => { setLeft(false); setConn(null); setDeviceFail(null); setHanded([]); }} className="rounded-full bg-white px-5 py-2.5 font-semibold text-[#000741]">Go back in</button>}
       </div>
     );
   }
@@ -623,6 +673,7 @@ export default function Booth({ id }: { id: string }) {
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row-reverse">
         <Rail info={eff} shift={d.anytime ? previewShift : 0} onEnd={!watching && (d.role === "host" || d.role === "admin") ? endShow : undefined} error={error} />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+          {!watching && <Handoff tracks={handed} micId={choices?.audioDeviceId || undefined} camId={choices?.videoDeviceId || undefined} />}
           {!watching && <MicGuard info={eff} shift={d.anytime ? previewShift : 0} fail={deviceFail} onFixed={onFixed} micId={choices?.audioDeviceId || undefined} camWanted={!!choices?.videoEnabled} />}
           {!watching && <OnAirNotice info={eff} shift={d.anytime ? previewShift : 0} />}
           <div className="min-h-0 flex-1"><BookingStage signupId={d.signupId} /></div>
