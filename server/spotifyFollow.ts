@@ -54,6 +54,18 @@ export function spotifyFollowOpen(req: Request): boolean {
   return process.env.SPOTIFY_FOLLOW === "on" || !!getAdminEmail(req);
 }
 
+/** Spotify's own reason for a refusal, from the body: error.message, or the token endpoint's error_description.
+ *  Never the token or anything else from the response. */
+async function why(r: globalThis.Response): Promise<string> {
+  try {
+    const j = (await r.json()) as { error?: { message?: unknown } | string; error_description?: unknown };
+    const m = typeof j.error === "object" ? j.error?.message : j.error_description ?? j.error;
+    return typeof m === "string" ? `: ${m.replace(/[\r\n]+/g, " ").slice(0, 200)}` : "";
+  } catch {
+    return "";
+  }
+}
+
 /** `back` with ?spotify=<outcome> added. */
 const backTo = (back: string, outcome: string) => {
   const b = back.split("#")[0] || "/";
@@ -103,14 +115,15 @@ export function registerSpotifyFollow(app: Express): void {
         body: new URLSearchParams({ grant_type: "authorization_code", code: req.query.code, redirect_uri: REDIRECT, code_verifier: kept.verifier }),
         signal: AbortSignal.timeout(10_000),
       });
-      const token = t.ok ? String(((await t.json()) as { access_token?: string }).access_token ?? "") : "";
-      if (!token) throw new Error(`token ${t.status}`);
+      if (!t.ok) throw new Error(`token ${t.status}${await why(t)}`);
+      const token = String(((await t.json()) as { access_token?: string }).access_token ?? "");
+      if (!token) throw new Error(`token ${t.status}: no access token`);
       const s = await fetch(`https://api.spotify.com/v1/me/library?uris=${encodeURIComponent(`spotify:show:${kept.show}`)}`, {
         method: "PUT",
         headers: { Authorization: `Bearer ${token}` },
         signal: AbortSignal.timeout(10_000),
       });
-      if (!s.ok) throw new Error(`save ${s.status}`);
+      if (!s.ok) throw new Error(`save ${s.status}${await why(s)}`);
       return res.redirect(302, backTo(back, "followed"));
     } catch (e) {
       console.warn("Spotify follow failed:", (e as Error).message);
