@@ -35,6 +35,13 @@ const shortDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { ti
 const plus = (iso: string, min: number) => new Date(Date.parse(iso) + min * 60_000).toISOString();
 const localZone = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ET; } })();
 const sameClock = (iso: string) => time(iso) === time(iso, localZone);
+/** The hour in Eastern, 0–23. */
+const etHour = (iso: string) => Number(new Date(iso).toLocaleString("en-US", { timeZone: ET, hour: "numeric", hourCycle: "h23" })) % 24;
+/**
+ * The day in three parts that read top to bottom (Andrew, 10 Dec: the rows of five read as columns, so he thought only six
+ * times were offered).
+ */
+const PARTS = [{ name: "Morning", from: 0, to: 12 }, { name: "Afternoon", from: 12, to: 17 }, { name: "Evening", from: 17, to: 24 }] as const;
 
 function BookDialog({ day, slot, onClose, onBooked }: { day: Day; slot: Slot; onClose: () => void; onBooked: () => void }) {
   const { toast } = useToast();
@@ -388,25 +395,37 @@ export default function DigitalExperience() {
               ))}
             </div>
             {day && (
-              <ul className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" data-testid="dx-slots">
-                {day.slots.map((s) => {
-                  const free = !s.taken && !s.past && !day.closed;
+              <div className="mt-4 grid gap-6 sm:grid-cols-3 sm:gap-4" data-testid="dx-slots">
+                {PARTS.map((part) => {
+                  const list = day.slots.filter((s) => { const h = etHour(s.startAtUtc); return h >= part.from && h < part.to; });
+                  if (!list.length) return null;
                   return (
-                    <li key={s.index}>
-                      <button type="button" disabled={!free} onClick={() => setPick(s)}
-                        className={`flex h-full w-full flex-col items-start rounded-xl border p-3 text-left transition-colors ${free ? "border-border bg-card hover:border-[#F0A71F] hover:bg-[#F0A71F]/10" : "cursor-default border-transparent bg-muted/60"} ${shared && s.taken?.id === shared ? "ring-2 ring-[#F0A71F]" : ""}`} data-testid={`dx-slot-${s.index}`}>
-                        <span className="text-sm font-bold tabular-nums">{time(s.startAtUtc)}</span>
-                        {s.taken ? (
-                          <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                            {s.taken.photo && <img src={s.taken.photo} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" />}
-                            <span className="truncate">{s.taken.first ? s.taken.show : `${s.taken.show}, cont.`}</span>
-                          </span>
-                        ) : <span className={`mt-1 text-xs font-semibold ${free ? "text-[#8a5a00] dark:text-[#F0A71F]" : "text-muted-foreground"}`}>{s.past ? "Past" : day.closed ? "Closed" : "Open"}</span>}
-                      </button>
-                    </li>
+                    <section key={part.name} aria-label={part.name} data-testid={`dx-part-${part.name.toLowerCase()}`}>
+                      <h3 className="text-sm font-bold">{part.name} <span className="font-normal text-muted-foreground">{time(list[0].startAtUtc)} – {time(list[list.length - 1].startAtUtc)}</span></h3>
+                      {/* One list per part, so the times can only be read top to bottom. */}
+                      <ul className="mt-2 grid gap-2">
+                        {list.map((s) => {
+                        const free = !s.taken && !s.past && !day.closed;
+                        return (
+                          <li key={s.index}>
+                            <button type="button" disabled={!free} onClick={() => setPick(s)}
+                              className={`flex h-full w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${free ? "border-border bg-card hover:border-[#F0A71F] hover:bg-[#F0A71F]/10" : "cursor-default border-transparent bg-muted/60"} ${shared && s.taken?.id === shared ? "ring-2 ring-[#F0A71F]" : ""}`} data-testid={`dx-slot-${s.index}`}>
+                              <span className="shrink-0 text-sm font-bold tabular-nums">{time(s.startAtUtc)}</span>
+                              {s.taken ? (
+                                <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                                  {s.taken.photo && <img src={s.taken.photo} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" />}
+                                  <span className="truncate">{s.taken.first ? s.taken.show : `${s.taken.show}, cont.`}</span>
+                                </span>
+                              ) : <span className={`text-xs font-semibold ${free ? "text-[#8a5a00] dark:text-[#F0A71F]" : "text-muted-foreground"}`}>{s.past ? "Past" : day.closed ? "Closed" : "Open"}</span>}
+                            </button>
+                          </li>
+                        );
+                        })}
+                      </ul>
+                    </section>
                   );
                 })}
-              </ul>
+              </div>
             )}
           </>
         )}
