@@ -634,8 +634,8 @@ function PodcastCard({ p, siteUrl, onAsk, opts, style, full, fallbackArt, accent
           : opts.all && p.pageUrl && <a href={preview ? undefined : p.pageUrl} target="_blank" rel="noreferrer" onClick={() => ev("click", "All episodes")} className="px-3.5 py-2 text-xs font-semibold" style={{ border: `1px solid ${line}`, borderRadius: radius }}>All episodes</a>}
         {opts.rss && <button type="button" onClick={() => { void navigator.clipboard?.writeText(p.feedUrl); ev("click", "RSS"); }} className="inline-flex items-center gap-1 px-3.5 py-2 text-xs font-semibold" style={{ border: `1px solid ${line}`, borderRadius: radius }}><Radio className="h-3.5 w-3.5" /> RSS <Copy className="h-3 w-3" style={{ color: sub }} /></button>}
       </div>
-      {/* Spotify's own player, with its follow button, whenever the show has a Spotify show page (10 Dec). */}
-      <SpotifyFollow url={p.spotifyUrl} title={p.title} className="px-4 pb-4" preview={preview} onTap={() => ev("click", "Save on Spotify")} />
+      {/* Spotify's own player, with its follow button, whenever the show has a Spotify show page (10 Dec), unless they switched it off. */}
+      {opts.player !== false && <SpotifyFollow url={p.spotifyUrl} title={p.title} className="px-4 pb-4" preview={preview} onTap={() => ev("click", "Save on Spotify")} />}
     </section>
   );
 }

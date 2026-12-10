@@ -14,6 +14,7 @@ import { BioBrandsView } from "@/components/BioBrandsView";
 import { BioFamilyView } from "@/components/BioFamilyView";
 import { uploadToStorage } from "@/lib/upload";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { spotifyShowId } from "@/components/SpotifyFollow";
 import { useBioFont } from "@/lib/bioFont";
 import { topPhotoOf, useTopColor } from "@/lib/topColor";
 import { PlatformIcon, platformLabel, platformBackground } from "@/components/SocialIcons";
@@ -1824,6 +1825,21 @@ function PodcastOptions({ d, change, view, knowledge }: { d: Page; change: (p: P
                   </Tooltip>
                 );
               })}
+              {/* Spotify's own player (10 Dec, Andrew: "Yes, add the switch"): on unless they switch it off, and only with a Spotify show page. */}
+              {(() => {
+                const have = !!spotifyShowId(view.podcast?.spotifyUrl);
+                const on = o.player !== false && have;
+                return (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span tabIndex={have ? -1 : 0}>
+                        <button type="button" disabled={!have} onClick={() => set({ player: o.player === false }, true)} className={`${pill(on)} disabled:pointer-events-none disabled:opacity-45`} aria-pressed={on} data-testid="bio-pod-btn-player">{on && <Check className="mr-1 inline h-3 w-3" />}Spotify player</button>
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-[16rem]">{have ? "Spotify's own player, so listeners can play and save your show" : "Connect Spotify first: add your show's Spotify link in Podcast, Directories."}</TooltipContent>
+                  </Tooltip>
+                );
+              })()}
             </div>
             <p className="mt-1.5 text-[11px] text-muted-foreground">Apple and Spotify turn on once your show's links are in <Link href="/host/dashboard/podcast" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">Podcast, Directories</Link>.</p>
           </div>
