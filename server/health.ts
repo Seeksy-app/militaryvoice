@@ -156,6 +156,20 @@ const DEFS: Def[] = [
     },
   },
   {
+    key: "booth-captions", db: true, name: "Booth captions (VPS)", group: "The platform", powers: "Free captions in the Radio booth (whisper.cpp on the VPS)",
+    // The worker asks which Radio booking is on air every 10 seconds, on air or not. Off until it has checked in once,
+    // then down after three quiet minutes. Its own start-up note says whether whisper ran.
+    run: async () => {
+      const t = await lastBeat("booth-captions");
+      if (!t) return { state: "off", detail: "Hasn't checked in yet" };
+      const notes = JSON.parse((await storage.getSetting("worker_notes").catch(() => "")) || "[]") as string[];
+      const note = notes.find((n) => /booth captions/.test(n));
+      const tail = note ? ` · ${note.split(" ").slice(1).join(" ").slice(0, 120)}` : "";
+      if (Date.now() - t < 3 * 60_000) return { state: "ok", detail: `Checking the station (${ago(Date.now() - t)})${tail}` };
+      return { state: "down", detail: `Last checked the station ${ago(Date.now() - t)}${tail}` };
+    },
+  },
+  {
     key: "queue", db: true, name: "Worker queue (VPS)", group: "The platform", powers: "How much work is waiting for the clip worker, and whether any of it is stuck",
     // Every queue the worker takes from, counted where it lives. Red when work piles up or a job
     // has been "running" for over half an hour (the worker died holding it and hasn't handed it on).

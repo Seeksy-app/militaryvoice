@@ -134,6 +134,8 @@ async function openEarly(signupId: number): Promise<boolean> {
 export function registerBoothCaptions(app: Express, requireAgent: RequestHandler): void {
   app.get("/api/agent/booth-captions/room", requireAgent, async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
+    // Its heartbeat for Admin → System health (loaded when called, so booth.ts never imports health.ts at the top).
+    void import("./health.js").then((h) => h.beat("booth-captions")).catch(() => {});
     if (!isLiveKitConfigured()) return res.json({ on: false });
     const ev = await radioDay();
     if (!ev) return res.json({ on: false });
