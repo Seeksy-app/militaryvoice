@@ -508,6 +508,8 @@ export function registerBooth(app: Express): void {
       role,
       show: b.s.podcastName,
       host: b.s.hostName,
+      // The host's photo, for the booth's camera-off tile (already public on /api/radio's lineup).
+      photo: b.s.photoUrl,
       day: b.ev.name,
       startAtUtc: new Date(t.start).toISOString(),
       endAtUtc: new Date(t.end).toISOString(),
