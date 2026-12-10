@@ -19,6 +19,19 @@ import { SITE_ORIGIN } from "./origins.js";
  *  a feed, audio or API address (those stay on .ai). Postgres ARE, case-insensitive. */
 const SAVED_AI = String.raw`(^|[^@a-z0-9.-])(www\.)?militaryvoices\.ai(?![a-z0-9-])(?!/(api|feed|e)/)`;
 
+/** SAVED_AI for JavaScript, with ".ai" caught so it can become ".io" in the same case. */
+const SAVED_AI_JS = /(^|[^@a-z0-9.-])((?:www\.)?militaryvoices\.)(ai)(?![a-z0-9-])(?!\/(?:api|feed|e)\/)/gi;
+
+/** The text with each SAVED_AI match moved to .io, and how many there were. */
+export function toIo(text: string): { text: string; n: number } {
+  let n = 0;
+  const out = text.replace(SAVED_AI_JS, (_m, pre: string, name: string, tld: string) => {
+    n++;
+    return pre + name + (tld === "AI" ? "IO" : tld === "Ai" ? "Io" : tld === "aI" ? "iO" : "io");
+  });
+  return { text: out, n };
+}
+
 /** Only a path on our own site: "/x", never "//host" or "/\host". */
 export function safePath(raw: unknown): string {
   const s = typeof raw === "string" ? raw : "";
@@ -81,6 +94,84 @@ export function registerDomainMove(app: Express, requireAdmin: RequestHandler) {
       await run(tx, "magazine_ads", `SELECT event_id, count(*)::int AS rows FROM magazine_ads WHERE ${hit("name", "url", "logo_url", "headline", "body")} GROUP BY 1 ORDER BY 2 DESC`);
     });
     res.json(out);
+  });
+
+  /**
+   * One-time change to .io (Andrew, 10 Dec, in Engineering's chat: "Yes, change those 11 rows to .io"): only the
+   * saved text that could still reach people. Steps of automations that are on, draft broadcasts, the go-to-market
+   * library (gtm:assets) and the per-account guide and voiced settings. History is left as it is.
+   * Without { apply: true } it is a dry run and writes nothing. With it, it writes only when the rows found are
+   * exactly { expect } rows, all in one transaction.
+   */
+  app.post("/api/admin/brand-text/replace", requireAdmin, async (req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    const apply = req.body?.apply === true;
+    const expect = Number(req.body?.expect);
+    if (apply && !(Number.isInteger(expect) && expect > 0)) return res.status(400).json({ error: "apply needs expect: the number of rows the dry run found" });
+    const re = SAVED_AI.replace(/'/g, "''");
+    const hit = (...cols: string[]) => `(${cols.map((c) => `coalesce(${c}, '') ~* '${re}'`).join(" OR ")})`;
+    const mask = (key: string) => (key.includes("@") ? `${key.split(":")[0]}:(an address)` : key);
+    type Row = { table: string; id: string; set: Record<string, string>; changes: { column: string; n: number; sample: string }[] };
+    const sample = (before: string) => {
+      SAVED_AI_JS.lastIndex = 0;
+      const m = SAVED_AI_JS.exec(before);
+      SAVED_AI_JS.lastIndex = 0;
+      const at = m ? m.index : 0;
+      return before.slice(Math.max(0, at - 20), at + 45).replace(/\s+/g, " ");
+    };
+    const plan = (table: string, id: string, cols: Record<string, string>): Row | null => {
+      const row: Row = { table, id, set: {}, changes: [] };
+      for (const [column, before] of Object.entries(cols)) {
+        const { text, n } = toIo(before ?? "");
+        if (!n) continue;
+        row.set[column] = text;
+        row.changes.push({ column, n, sample: sample(before) });
+      }
+      return row.changes.length ? row : null;
+    };
+    try {
+      const result = await inTransaction(async (tx) => {
+        if (!apply) await tx.execute(sql`SET TRANSACTION READ ONLY`);
+        await tx.execute(sql`SET LOCAL statement_timeout = '20s'`);
+        const lock = apply ? " FOR UPDATE OF s" : "";
+        const steps = (await tx.execute(sql.raw(`SELECT s.id, s.subject, s.body_text FROM automation_steps s JOIN automations a ON a.id = s.automation_id
+          WHERE a.status = 'on' AND ${hit("s.subject", "s.body_text")} ORDER BY s.id${lock}`))) as unknown as { id: number; subject: string; body_text: string }[];
+        const drafts = (await tx.execute(sql.raw(`SELECT id, subject, body_text, preheader FROM broadcasts s
+          WHERE status = 'draft' AND ${hit("subject", "body_text", "preheader")} ORDER BY id${lock}`))) as unknown as { id: number; subject: string; body_text: string; preheader: string }[];
+        const settings = (await tx.execute(sql.raw(`SELECT key, value FROM site_settings s
+          WHERE (key = 'gtm:assets' OR key LIKE 'guide:%' OR key LIKE 'voiced:%') AND ${hit("value")} ORDER BY key${lock}`))) as unknown as { key: string; value: string }[];
+        const rows: (Row & { key?: string })[] = [];
+        for (const s of steps) { const r = plan("automation_steps", String(s.id), { subject: s.subject, body_text: s.body_text }); if (r) rows.push(r); }
+        for (const b of drafts) { const r = plan("broadcasts", String(b.id), { subject: b.subject, body_text: b.body_text, preheader: b.preheader }); if (r) rows.push(r); }
+        for (const st of settings) {
+          const r = plan("site_settings", mask(st.key), { value: st.value });
+          if (!r) continue;
+          // JSON settings must still read as JSON afterwards.
+          let wasJson = true;
+          try { JSON.parse(st.value); } catch { wasJson = false; }
+          if (wasJson) JSON.parse(r.set.value);
+          rows.push({ ...r, key: st.key });
+        }
+        const report = rows.map(({ table, id, changes }) => ({ table, id, changes }));
+        if (!apply) return { status: 200, body: { dryRun: true, rows: rows.length, report } };
+        if (rows.length !== expect) return { status: 409, body: { error: `found ${rows.length} rows, not ${expect}; nothing changed`, rows: rows.length, report } };
+        for (const r of rows) {
+          if (r.table === "automation_steps") {
+            const s = steps.find((x) => String(x.id) === r.id)!;
+            await tx.execute(sql`UPDATE automation_steps SET subject = ${r.set.subject ?? s.subject}, body_text = ${r.set.body_text ?? s.body_text} WHERE id = ${s.id}`);
+          } else if (r.table === "broadcasts") {
+            const b = drafts.find((x) => String(x.id) === r.id)!;
+            await tx.execute(sql`UPDATE broadcasts SET subject = ${r.set.subject ?? b.subject}, body_text = ${r.set.body_text ?? b.body_text}, preheader = ${r.set.preheader ?? b.preheader} WHERE id = ${b.id} AND status = 'draft'`);
+          } else {
+            await tx.execute(sql`UPDATE site_settings SET value = ${r.set.value} WHERE key = ${r.key!}`);
+          }
+        }
+        return { status: 200, body: { applied: true, rows: rows.length, report } };
+      });
+      res.status(result.status).json(result.body);
+    } catch (e) {
+      res.status(500).json({ error: String((e as Error)?.message ?? e).slice(0, 200) });
+    }
   });
 
   app.get("/api/admin/brand-text/count", requireAdmin, async (_req: Request, res: Response) => {
