@@ -12,6 +12,8 @@ import { eq } from "drizzle-orm";
 import { recordings as recordingsTable } from "../shared/schema.js";
 import { getAdminEmail, getSessionEmail } from "./session.js";
 import { isLiveKitConfigured, publicLiveKitUrl, roomName, studioToken, rooms, egressIsActive } from "./livekit.js";
+import { AccessToken } from "livekit-server-sdk";
+import { MILITARY_KEYTERMS } from "../shared/captions.js";
 import { dxEventIds } from "./digitalExperience.js";
 import { cornerLogoOf } from "./showLogo.js";
 import { buildShareCard } from "./shareCard.js";
@@ -120,6 +122,38 @@ async function stationLoop(): Promise<Array<{ title: string; artist: string; cre
 /** An admin can open one booking's booth early, so the host and guests can get in before the hour. */
 async function openEarly(signupId: number): Promise<boolean> {
   return (await storage.getSetting(`dx:openEarly:${signupId}`)) === "1";
+}
+
+/**
+ * Booth captions (Andrew, 10 Dec: "Yes, build it"): the free captions worker on the Alex VPS (agent/boothCaptions.ts,
+ * whisper.cpp, no paid API) asks this every 10 s. While a live booking is on air it gets that booking and a hidden
+ * pass to the station's room that can only send data (the caption lines) and never audio or video; otherwise on: false
+ * and it leaves. It captions only the people carrying that booking's signupId: the next host often waits in the same
+ * room early, with a live mic.
+ */
+export function registerBoothCaptions(app: Express, requireAgent: RequestHandler): void {
+  app.get("/api/agent/booth-captions/room", requireAgent, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!isLiveKitConfigured()) return res.json({ on: false });
+    const ev = await radioDay();
+    if (!ev) return res.json({ on: false });
+    // Look, don't make: no studio yet means nothing is on air.
+    const studio = (await storage.listStudios(ev.id))[0];
+    if (!studio) return res.json({ on: false });
+    const now = Date.now();
+    const live = (await storage.listSignups(ev.id)).filter((s) => s.status !== "cancelled" && s.showFormat !== "prerecorded").find((s) => {
+      const t = bookingTimes(ev, s);
+      return now >= t.onAirStart && now < t.onAirEnd;
+    });
+    if (!live || (await storage.getSetting(`dx:ended:${live.id}`))) return res.json({ on: false });
+    const t = bookingTimes(ev, live);
+    const room = roomName(studio.id);
+    const at = new AccessToken(process.env.LIVEKIT_API_KEY ?? "", process.env.LIVEKIT_API_SECRET ?? "", { identity: "booth-captions", name: "Captions", ttl: "2h" });
+    // Hidden: no tile, never on the station. It may only send data (the caption lines), never audio or video.
+    at.addGrant({ room, roomJoin: true, hidden: true, canPublish: false, canSubscribe: true, canPublishData: true });
+    const prompt = Array.from(new Set([live.podcastName, live.hostName, ...MILITARY_KEYTERMS].map((x) => String(x ?? "").trim()).filter(Boolean))).join(", ");
+    res.json({ on: true, room, url: publicLiveKitUrl(), token: await at.toJwt(), signupId: live.id, show: live.podcastName, host: live.hostName, prompt, offAirAtUtc: new Date(t.onAirEnd).toISOString() });
+  });
 }
 
 export function registerBooth(app: Express): void {

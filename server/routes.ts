@@ -83,7 +83,7 @@ import { registerCreatomate } from "./creatomate.js";
 import { registerGlimpse } from "./glimpse.js";
 import { registerDigitalExperience, registerRadioSetup } from "./digitalExperience.js";
 import { isRecorded, onAirSecOf, vodStatus, vodChangesCloseMs } from "./radioVod.js";
-import { registerBooth } from "./booth.js";
+import { registerBooth, registerBoothCaptions } from "./booth.js";
 import { registerDxBroadcast } from "./dxBroadcast.js";
 import { dxEventIds } from "./digitalExperience.js";
 import { isConfigured as isInfluencersConfigured, credits, enrichHandle } from "./influencers.js";
@@ -7589,6 +7589,8 @@ export function registerRoutes(app: Express): void {
   registerStarters(app, requireAgent, requireAdmin);
   // Live captions (30 Nov): the captions worker on the Alex VPS (agent/liveCaptions.ts), the host's two settings, the .srt/.vtt.
   registerLiveCaptions(app, { requireHostSession, requireAgent, requireAdmin });
+  // Booth captions (10 Dec): the free whisper.cpp worker on the Alex VPS (agent/boothCaptions.ts) asks which Radio booking is on air.
+  registerBoothCaptions(app, requireAgent);
   registerCreatorTravel(app, requireHostSession, requireAdmin);
   registerCreatorHotels(app, requireHostSession);
   registerPostifyCredits(app, requireHostSession, requireAdmin);
