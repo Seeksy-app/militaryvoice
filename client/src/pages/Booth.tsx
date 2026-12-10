@@ -2,7 +2,7 @@ import "@livekit/components-styles";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, RoomAudioRenderer, useLocalParticipant, useMaybeTrackRefContext, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
-import { ConnectionState, LocalAudioTrack, LocalVideoTrack, MediaDeviceFailure, RoomEvent, Track, type RemoteParticipant } from "livekit-client";
+import { ConnectionState, LocalAudioTrack, LocalVideoTrack, MediaDeviceFailure, RoomEvent, Track, type RemoteParticipant, type Room } from "livekit-client";
 import { Check, CircleAlert, Clapperboard, Copy, Loader2, LogIn, Mic, MicOff, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
 import { apiRequest, getQueryFn } from "@/lib/queryClient";
 import { RadioStreamIn } from "@/components/RadioStreamIn";
@@ -325,6 +325,40 @@ function useLevelVar(media: MediaStreamTrack | undefined, el: RefObject<HTMLElem
   }, [media, el]);
 }
 
+/** Something that hands out the room's data messages: the LiveKit room, or a stand-in when testing. */
+type DataSource = Pick<Room, "on" | "off">;
+
+/**
+ * The host's last two lines as listeners get them (Andrew, 10 Dec, "1 + 2", part 2): the booth's captions worker sends
+ * { type: "caption", speaker, text, final, role, signupId } on the room's "captions" topic. Only this booking's lines
+ * count (a line carrying another booking's signupId is ignored), only on air, and they clear after 15 s of quiet, so
+ * nothing stale sits there. No captions, nothing shown.
+ */
+function useBoothCaptions(room: DataSource | null | undefined, signupId: number, live: boolean) {
+  const [lines, setLines] = useState<{ done: string[]; now: string }>({ done: [], now: "" });
+  const last = useRef(0);
+  useEffect(() => {
+    setLines({ done: [], now: "" });
+    if (!room || !live) return;
+    const on = (payload: Uint8Array, _p?: unknown, _k?: unknown, topic?: string) => {
+      if (topic && topic !== "captions") return;
+      let m: { type?: string; text?: string; final?: boolean; role?: string; signupId?: number | string };
+      try { m = JSON.parse(new TextDecoder().decode(payload)); } catch { return; }
+      if (m.type !== "caption") return;
+      if (m.signupId != null && String(m.signupId) !== String(signupId)) return;
+      if (m.role === "guest") return;
+      const text = (m.text ?? "").trim();
+      if (!text) return;
+      last.current = Date.now();
+      setLines((l) => (m.final ? { done: [...l.done, text].slice(-2), now: "" } : { ...l, now: text }));
+    };
+    room.on(RoomEvent.DataReceived, on);
+    const t = window.setInterval(() => { if (last.current && Date.now() - last.current > 15_000) { last.current = 0; setLines({ done: [], now: "" }); } }, 2000);
+    return () => { room.off(RoomEvent.DataReceived, on); window.clearInterval(t); };
+  }, [room, signupId, live]);
+  return [...lines.done, ...(lines.now ? [lines.now] : [])].slice(-2);
+}
+
 const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("") || "MV";
 
 /**
@@ -332,12 +366,13 @@ const initialsOf = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 
  * with their own mic, so they can see they're being heard, and one line saying where the show stands. When the mic is
  * off or blocked the red bar above speaks, so the ring stays still and the line steps aside.
  */
-export function AudioOnlyTile({ info, shift = 0, sent, media }: { info: Info; shift?: number; sent: boolean; media?: MediaStreamTrack }) {
+export function AudioOnlyTile({ info, shift = 0, sent, media, room }: { info: Info; shift?: number; sent: boolean; media?: MediaStreamTrack; room?: DataSource | null }) {
   const ring = useRef<HTMLDivElement>(null);
   useLevelVar(sent ? media : undefined, ring);
   const now = useNow() + shift;
   const on = Date.parse(info.onAirAtUtc), off = Date.parse(info.offAirAtUtc);
   const live = now >= on && now < off;
+  const said = useBoothCaptions(room, info.signupId, live);
   const line = !sent ? null : live
     ? <><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#ED1C24] motion-reduce:animate-none" aria-hidden />On air · recording</>
     : now < on ? <>Not on air yet · live at {hm(info.onAirAtUtc)} ET</> : <>Off air</>;
@@ -355,6 +390,15 @@ export function AudioOnlyTile({ info, shift = 0, sent, media }: { info: Info; sh
           : <div className="flex h-32 w-32 items-center justify-center rounded-full bg-[#3a4f80] text-4xl font-bold lg:h-56 lg:w-56 lg:text-6xl">{initialsOf(info.show)}</div>}
       </div>
       <p className="max-w-md text-center text-sm font-semibold text-white/75 [text-wrap:balance]">{info.show}</p>
+      {/* Room kept for the lines on air, so the photo doesn't jump when the first one arrives. */}
+      {live && (
+        <div className="min-h-[6.5rem] w-full max-w-xl text-center" data-testid="booth-said">
+          {said.length > 0 && <>
+            <p className="text-xs font-semibold text-white/50">What listeners hear</p>
+            {said.map((t, i) => <p key={`${i}-${t}`} className={`mt-1 text-base leading-snug [text-wrap:balance] lg:text-lg ${i === said.length - 1 ? "text-white" : "text-white/55"}`}>{t}</p>)}
+          </>}
+        </div>
+      )}
     </div>
   );
 }
@@ -391,9 +435,10 @@ export function LeftShow({ info, now, onBack }: { info: Info; now: number; onBac
 function StageTile({ info, shift, mineOnly }: { info: Info; shift: number; mineOnly: boolean }) {
   const ref = useMaybeTrackRefContext();
   const { microphoneTrack, isCameraEnabled } = useLocalParticipant();
+  const room = useRoomContext();
   if (!mineOnly || !ref?.participant.isLocal || isCameraEnabled) return <ParticipantTile />;
   const sent = !!microphoneTrack && !microphoneTrack.isMuted;
-  return <AudioOnlyTile info={info} shift={shift} sent={sent} media={microphoneTrack?.track?.mediaStreamTrack} />;
+  return <AudioOnlyTile info={info} shift={shift} sent={sent} media={microphoneTrack?.track?.mediaStreamTrack} room={room} />;
 }
 
 function BookingStage({ signupId, info, shift = 0, watching = false }: { signupId: number; info: Info; shift?: number; watching?: boolean }) {
