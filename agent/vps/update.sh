@@ -47,14 +47,17 @@ LISTENER_ENV=/etc/mv-listener.env
 # The live captions worker (agent/liveCaptions.ts, 30 Nov 2026): the same image and the same three variables, its own
 # small container. In a room only while it records or is live with captions on; leaves on SIGTERM, back within 15s.
 CAPTIONS=mv-captions
-# A small container from the worker's image: run_small <name> <script> <image>
+# Booth captions (agent/boothCaptions.ts, 10 Dec 2026): free, whisper.cpp base.en in the same image, for the Radio
+# booking on air. It never takes CPU from the clipper: one CPU at most, the lowest CPU weight, and whisper runs at nice 19.
+BOOTHCAP=mv-booth-captions
+# A small container from the worker's image: run_small <name> <script> <image> [cpu-shares]
 run_small() {
-  local name=$1 script=$2 image=$3
+  local name=$1 script=$2 image=$3 shares=${4:-1024}
   docker image inspect "$image" >/dev/null 2>&1 || return 0
   docker rm -f "$name" >/dev/null 2>&1 || true
   docker run -d --name "$name" --restart unless-stopped \
     --env-file "$LISTENER_ENV" -e WORKER_NAME=vps \
-    --cpus 1 --memory 1g --memory-swap 1g \
+    --cpus 1 --cpu-shares "$shares" --memory 1g --memory-swap 1g \
     --log-opt max-size=20m --log-opt max-file=3 \
     --stop-timeout 20 \
     "$image" node --import tsx "$script" >/dev/null
@@ -66,6 +69,7 @@ start_listener() {
   (umask 077; grep -E '^(API_BASE|AGENT_TOKEN|DEEPGRAM_API_KEY)=' "$ENV_FILE" > "$LISTENER_ENV")
   run_small "$LISTENER" agent/starters.ts "$image"
   run_small "$CAPTIONS" agent/liveCaptions.ts "$image"
+  run_small "$BOOTHCAP" agent/boothCaptions.ts "$image" 128
 }
 ensure_listener() {
   local image
@@ -74,6 +78,7 @@ ensure_listener() {
   [ -f "$LISTENER_ENV" ] || (umask 077; grep -E '^(API_BASE|AGENT_TOKEN|DEEPGRAM_API_KEY)=' "$ENV_FILE" > "$LISTENER_ENV")
   [ -n "$(docker ps -q -f "name=^${LISTENER}$")" ] || run_small "$LISTENER" agent/starters.ts "$image"
   [ -n "$(docker ps -q -f "name=^${CAPTIONS}$")" ] || run_small "$CAPTIONS" agent/liveCaptions.ts "$image"
+  [ -n "$(docker ps -q -f "name=^${BOOTHCAP}$")" ] || run_small "$BOOTHCAP" agent/boothCaptions.ts "$image" 128
 }
 
 if [ "$FORCE" = 0 ] && [ -n "$RUNNING" ] && [ -n "$CUR" ]; then

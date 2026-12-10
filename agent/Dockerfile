@@ -4,6 +4,23 @@
 # (Creatomate, with ffmpeg as the fallback) and posts results back. It needs
 # Node and ffmpeg and nothing else from the app — so only the few packages it
 # imports are installed, not the whole site.
+
+# whisper.cpp for the booth captions container (agent/boothCaptions.ts, 10 Dec): its CLI, static, and the base.en
+# model checked against whisper.cpp's published SHA-1. Its own stage, so Docker caches it and the clipper's
+# rebuilds don't redo it. Built on the box that runs it, so GGML_NATIVE fits that CPU.
+FROM node:22-slim AS whisper
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends git cmake make g++ curl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+RUN git clone -q --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.cpp /w \
+ && cmake -S /w -B /w/build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF \
+      -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_SERVER=OFF \
+ && cmake --build /w/build -j 2 --target whisper-cli \
+ && cp /w/build/bin/whisper-cli /whisper-cli \
+ && curl -fsSL -o /ggml-base.en.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin \
+ && echo "137c40403d78fd54d454da0f9bd998f78703390c  /ggml-base.en.bin" | sha1sum -c - \
+ && rm -rf /w
+
 FROM node:22-slim
 
 RUN apt-get update \
@@ -21,6 +38,9 @@ RUN npm init -y >/dev/null && npm pkg set type=module \
       opentype.js@^2.0.0 \
       @livekit/rtc-node@^0.13.35 \
       ws@^8.18.0
+
+COPY --from=whisper /whisper-cli /usr/local/bin/whisper-cli
+COPY --from=whisper /ggml-base.en.bin /models/ggml-base.en.bin
 
 COPY agent ./agent
 COPY server/textPath.ts ./server/textPath.ts
