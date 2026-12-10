@@ -49,6 +49,9 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
   const [level, setLevel] = useState(0);
   const [heard, setHeard] = useState(false);
   const [problem, setProblem] = useState("");
+  // Whether the mic really started here (PM, 10 Dec: "Enter Radio" let a dead mic through and the show went out silent).
+  const [micOk, setMicOk] = useState(false);
+  const [tried, setTried] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [again, setAgain] = useState(0);
@@ -68,13 +71,15 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
     let stop = false, raf = 0;
     let ctx: AudioContext | null = null;
     let cam0: LocalVideoTrack | null = null;
-    setLevel(0);
+    setLevel(0); setMicOk(false); setTried(false);
     if (!mic && !cam) { stream.current = null; return; }
     navigator.mediaDevices?.getUserMedia({ video: cam ? (camId ? { deviceId: { exact: camId } } : true) : false, audio: mic ? (micId ? { deviceId: { exact: micId } } : true) : false })
       .then(async (s) => {
         if (stop) { s.getTracks().forEach((t) => t.stop()); return; }
         stream.current = s;
         setProblem("");
+        setMicOk(s.getAudioTracks().some((t) => t.readyState === "live"));
+        setTried(true);
         const vt = s.getVideoTracks()[0];
         if (vt) {
           cam0 = new LocalVideoTrack(vt, undefined, true);
@@ -100,7 +105,7 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
           tick();
         }
       })
-      .catch((e: Error) => { if (!stop) setProblem(mediaProblem(e)); });
+      .catch((e: Error) => { if (!stop) { setProblem(mediaProblem(e)); setTried(true); } });
     return () => {
       stop = true; cancelAnimationFrame(raf); void ctx?.close();
       const t = cam0;
@@ -126,6 +131,8 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
   const scanning = look.status === "scanning";
   const framed = look.status === "ok" && !FRAMING_TIPS.includes(look.tip as LookTip);
   const note = blurNote(blurState);
+  // No working mic (off, or it didn't start): going in is still allowed, but the button says what it means.
+  const noMic = !mic || (tried && !micOk);
 
   return (
     <div className="w-full max-w-xl" data-testid="booth-prejoin">
@@ -167,9 +174,10 @@ export const RadioCheckIn = memo(function RadioCheckIn({ username, onJoin }: { u
       ))}
       <div className="mt-4">
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Your name" placeholder="Your name" className="h-11 w-full rounded-lg border border-white/15 bg-white/5 px-3 text-[15px] text-white outline-none placeholder:text-white/45 focus:border-white/40" data-testid="radio-name" />
-        <button type="button" onClick={() => void enter()} disabled={busy} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-white text-[16px] font-bold text-[#000741] hover:bg-white/90 disabled:opacity-70" data-testid="radio-enter">
-          {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Radio className="h-5 w-5" aria-hidden />} Enter Radio
+        <button type="button" onClick={() => void enter()} disabled={busy} className={`mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-lg text-[16px] font-bold disabled:opacity-70 ${noMic ? "border-2 border-[#F0A71F] bg-transparent text-white hover:bg-white/10" : "bg-white text-[#000741] hover:bg-white/90"}`} data-testid="radio-enter" data-nomic={noMic ? "1" : "0"}>
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : noMic ? <MicOff className="h-5 w-5" aria-hidden /> : <Radio className="h-5 w-5" aria-hidden />} {noMic ? "Go in without a mic?" : "Enter Radio"}
         </button>
+        {noMic && <p className="mt-2 text-center text-[13px] text-white/70" data-testid="radio-nomic-note">Listeners won't hear you until your mic works.</p>}
         {look.status === "ok" && look.tip && <p className="mt-2 text-center text-[13px] text-white/60">The tip is only a suggestion. You can go on any time.</p>}
         {error && <p className="mt-3 text-center text-sm font-semibold text-[#fda29b]">{error}</p>}
       </div>
