@@ -79,8 +79,10 @@ function Library_({ socialAccounts }: { socialAccounts?: string | null }) {
   // Library (no folder open) holds only what isn't filed, like Drive (Andrew, 24 Nov).
   const loose = <T extends { folderId: number }>(x: T) => !x.folderId;
   const hereOriginals = originals.filter(loose);
-  const herePublished = published.filter(loose);
-  const herePodOnly = herePublished.filter((e) => !e.recordingId).length;
+  // Podcast episodes are the exception (PM for Andrew, 10 Dec: Frank's pill said 56 of 60): every episode of their shows
+  // is listed, filed or not, and a folder is an extra view of the ones in it. Recordings keep the Drive rule above.
+  const herePublished = published;
+  const herePodOnly = podOnly;
   const podTab = published.length > 0 && (recordings?.length ?? 0) > 0;
   const audioOnly = originals.length === 0 && podOnly > 0;
   const mainLabel = audioOnly ? "Podcast episodes" : "Recordings";
@@ -159,7 +161,7 @@ function Library_({ socialAccounts }: { socialAccounts?: string | null }) {
       ) : open != null ? (
         <FolderContents folder={open} socialAccounts={socialAccounts} clipCounts={clipCounts} onShowClips={showClips} counts={{ recs: mains.filter((r) => r.folderId === open).length, pods: published.filter((e) => e.folderId === open).length }} />
       ) : tab === "podcast" && podTab ? (
-        <PodcastEpisodeGrid testid="library-podcast" min={200} fileable only={(e) => !e.folderId} onPick={(rec) => { window.location.href = `/host/dashboard/postify?rec=${rec.id}`; }} />
+        <PodcastEpisodeGrid testid="library-podcast" min={200} fileable onPick={(rec) => { window.location.href = `/host/dashboard/postify?rec=${rec.id}`; }} />
       ) : (
         <MyRecordings socialAccounts={socialAccounts} eventId={eventId} folder={0} showEmpty clipCounts={clipCounts} onShowClips={showClips} />
       )}
