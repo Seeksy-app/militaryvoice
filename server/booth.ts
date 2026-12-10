@@ -13,6 +13,7 @@ import { recordings as recordingsTable } from "../shared/schema.js";
 import { getAdminEmail, getSessionEmail } from "./session.js";
 import { isLiveKitConfigured, publicLiveKitUrl, roomName, studioToken, rooms, egressIsActive } from "./livekit.js";
 import { AccessToken } from "livekit-server-sdk";
+import { scriptKeyOk } from "./adminKey.js";
 import { MILITARY_KEYTERMS } from "../shared/captions.js";
 import { dxEventIds } from "./digitalExperience.js";
 import { cornerLogoOf } from "./showLogo.js";
@@ -162,7 +163,8 @@ export function registerBooth(app: Express): void {
   listenForVodChecks();
   /** Open (or close again) one booth before its hour. Admin only. */
   app.post("/api/admin/booth/:id/open-early", async (req, res) => {
-    if (!getAdminEmail(req)) return res.status(403).json({ message: "Admins only." });
+    // An admin's browser, or our own scripts with the admin script key (10 Dec: Frank's check-in test before his show).
+    if (!getAdminEmail(req) && !scriptKeyOk(req)) return res.status(403).json({ message: "Admins only." });
     const id = Number(req.params.id);
     if (!Number.isFinite(id) || id <= 0) return res.status(400).json({ message: "Which booking?" });
     await storage.setSetting(`dx:openEarly:${id}`, req.body?.open === false ? "" : "1");
