@@ -9,12 +9,12 @@ Also four things, all on the click of the person using it:
 3. **Send to my Library.** Right-click a direct video link and choose "Send to my MilitaryVoices Library". YouTube and other video-site pages can't be brought in; a direct file link (Dropbox, Drive, a recording tool) can.
 4. **Zoom reminder.** When a Zoom meeting page opens, "Is cloud recording on?" "Don't ask again" turns it off in this browser; the popup's footer turns it back on.
 
-It reads a page only when the person clicks (toolbar button or right-click menu; the Zoom card runs only on Zoom meeting pages). It talks only to www.militaryvoices.ai, with the person's own sign-in (their browser sends their session cookie). Nothing is collected in the background.
+It reads a page only when the person clicks (toolbar button or right-click menu; the Zoom card runs only on Zoom meeting pages). It talks only to www.militaryvoices.io (www.militaryvoices.ai stays in host_permissions for older sign-ins), with the person's own sign-in (their browser sends their session cookie). Nothing is collected in the background.
 
 Server side: `server/extensionApi.ts` (/api/ext/me, /api/ext/home, /api/ext/capture, /api/ext/import, /api/ext/prep) and the Saved list in `client/src/components/GuestInvites.tsx`.
 
 ## Try it
-chrome://extensions → Developer mode → Load unpacked → pick this folder. Sign in at militaryvoices.ai in the same browser first.
+chrome://extensions → Developer mode → Load unpacked → pick this folder. Sign in at militaryvoices.io in the same browser first.
 
 ## Publish
 Bump the version in manifest.json, then zip `manifest.json background.js popup.html popup.js reminder.js icons/` and upload at the Chrome Web Store developer dashboard. Ready zip: client/public/extension/MilitaryVoices-Companion.zip. Listing text: exports/chrome-store-listing.md.

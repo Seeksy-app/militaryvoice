@@ -1,7 +1,7 @@
 // MilitaryVoices Companion: the three things it does from any page.
 // Each one runs only when the person clicks (the toolbar button or the right-click menu), reads only the page they are on,
-// and talks only to militaryvoices.ai with their own sign-in.
-const SITE = "https://www.militaryvoices.ai";
+// and talks only to militaryvoices.io with their own sign-in.
+const SITE = "https://www.militaryvoices.io";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
@@ -103,7 +103,7 @@ async function onTab(tab, fn, ...args) {
   return r && r.result;
 }
 async function draw(tab, card) { await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: showCard, args: [card] }); }
-const signIn = { error: true, title: "Sign in to MilitaryVoices.ai first", subtitle: "Open militaryvoices.ai in this browser and sign in, then try again.", actions: [{ label: "Open militaryvoices.ai", href: SITE + "/host/dashboard" }] };
+const signIn = { error: true, title: "Sign in to MilitaryVoices.io first", subtitle: "Open militaryvoices.io in this browser and sign in, then try again.", actions: [{ label: "Open militaryvoices.io", href: SITE + "/host/dashboard" }] };
 
 async function addPerson(tab) {
   try {

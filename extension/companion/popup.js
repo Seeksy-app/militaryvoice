@@ -1,6 +1,6 @@
 // The popup: Today, Your numbers, What's new, the three tools (Andrew, 23 Nov, mockup approved).
 // It reads one thing, /api/ext/home, with their own sign-in, and only while it is open. Nothing runs in the background for it.
-const SITE = "https://www.militaryvoices.ai";
+const SITE = "https://www.militaryvoices.io";
 const ZOOM_NEVER = "mvZoomNever";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -106,7 +106,7 @@ function signedOut() {
   $("me").hidden = true;
   $("body").innerHTML = `<div class="card out" data-testid="signed-out"><img class="wave" src="icons/wave.png" alt="">
     <h2>Sign in to MilitaryVoices</h2><p>Your next show, this week's numbers and what's new, one click away.</p>
-    <button class="go" data-url="/host/dashboard">Sign in</button><div class="fine">Opens militaryvoices.ai in a new tab</div></div>`;
+    <button class="go" data-url="/host/dashboard">Sign in</button><div class="fine">Opens militaryvoices.io in a new tab</div></div>`;
   $("foot-right").outerHTML = `<span class="dim">Not signed in</span>`;
 }
 
