@@ -102,6 +102,8 @@ export interface BioPodcastOptions {
   spotify: boolean;
   all: boolean;
   rss: boolean;
+  /** Spotify's own player under the block (when the show has a Spotify show page). Missing = on. */
+  player?: boolean;
   /** The Cards look's size: small, medium or large (large fills most of the width). */
   cardSize?: "s" | "m" | "l";
   /** Which show: "" = their first show hosted here, "show:<id>" = that one, "rss" = the feed in rssUrl. */
