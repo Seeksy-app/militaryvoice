@@ -18,6 +18,7 @@ import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "../shared/site.js
 import { REVIEW_EMAIL } from "../shared/review.js";
 import { buildShareCard } from "./shareCard.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
+import { spotifyForFeed } from "./directories.js";
 
 const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
@@ -85,15 +86,19 @@ async function buildShow(row: BioPageRow): Promise<Show | null> {
   const profile = await storage.getProfileByEmail(row.email).catch(() => undefined);
   let f: Awaited<ReturnType<typeof readFeed>> | null = null;
   let url = "";
+  let given = "";
   for (const raw of [row.rssUrl, profile?.rssUrl ?? ""].map((u) => u.trim()).filter((u, i, a) => /^https?:\/\//.test(u) && a.indexOf(u) === i)) {
+    given = raw;
     url = await resolveFeed(raw);
     f = await readFeed(url).catch(() => null);
     if (f?.items.length) break;
   }
   if (!f) return null;
+  // The Spotify follow embed needs the show's Spotify page: the one the directory card uses for this feed.
+  const spotifyUrl = await spotifyForFeed(profile, [given, url]).catch(() => "");
   const items = f.items.filter((it) => it.url).sort((a, b) => b.published.localeCompare(a.published)).slice(0, 200);
   return {
-    title: decode(f.title), description: plain(f.description), author: decode(f.author), artworkUrl: f.artwork, appleUrl: "", spotifyUrl: "", feedUrl: url, pageUrl: f.link,
+    title: decode(f.title), description: plain(f.description), author: decode(f.author), artworkUrl: f.artwork, appleUrl: "", spotifyUrl, feedUrl: url, pageUrl: f.link,
     episodes: items.map((it) => {
       const notes = plain(it.notes);
       const key = rssKey(it.guid || it.url);

@@ -100,6 +100,25 @@ export async function listenLinks(): Promise<(p: { id: number; email: string; so
   };
 }
 
+/**
+ * The show's Spotify page for a SmartLink or show site fed from an RSS feed (PM for Andrew, 10 Dec: the Spotify
+ * follow embed reads spotifyUrl, and feed-fed pages had none). Same sources as a directory card, for one person:
+ * a Spotify show link on their own profile, else the one the admin listen-links run found for this very feed.
+ * One row read, never a paid lookup on a page view. "" when there's none.
+ */
+export async function spotifyForFeed(p: { id: number; socialLinks: string } | undefined, feeds: string[]): Promise<string> {
+  if (!p) return "";
+  const own = pick(SPOTIFY, p.socialLinks);
+  if (own) return own;
+  try {
+    const v = JSON.parse((await storage.getSetting(`${LISTEN_PREFIX}${p.id}`)) || "{}");
+    const at = normFeed(String(v.feed ?? ""));
+    return at && feeds.some((f) => normFeed(f) === at) ? pick(SPOTIFY, v.spotifyUrl) : "";
+  } catch {
+    return "";
+  }
+}
+
 type Member = {
   profileId: number; name: string; show: string; photoUrl: string; branch: string; serviceStatus: string;
   platforms: { platform: string; followers: number | null }[]; followers: number | null; public: boolean; featured: boolean;

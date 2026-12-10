@@ -19,6 +19,7 @@ import { bioPages, bioEvents, bioSubscribers, listenerQuestions, hostedShows, ho
 import { DEFAULT_PODCAST, parseTheme, parseSections, parseSocials, parseBrands, parseFamily, type BioFamily, type BioFamilyPublic, handleOk, TEMPLATES, type BioPublic, type BioSection, type BioSocial, type BioTheme, type BioBrands, type BioBrandsPublic, type BioViewMedia, type BioLayout, BRANDS_SECTIONS, FAMILY_SECTIONS, INTRO_VOICES } from "../shared/bio.js";
 import type { PodcastStatsData } from "../shared/schema.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
+import { spotifyForFeed } from "./directories.js";
 
 /**
  * The bio page: militaryvoices.io/<handle>. The podcast top and centre (the
@@ -114,6 +115,8 @@ export async function podcastFor(row: BioPageRow): Promise<BioPublic["podcast"]>
     title: f.title, artworkUrl: f.artwork, feedUrl: url, pageUrl: f.link, appleUrl: "", spotifyUrl: "", episodeCount: f.items.length,
     episodes: f.items.slice().sort((a, b) => b.published.localeCompare(a.published)).slice(0, 12).map((it, i) => ({ id: `rss-${i}`, title: it.title, publishedAt: it.published, durationSec: it.duration, audio: it.url, notes: "", artworkUrl: it.image || f.artwork })),
   })).catch(() => null);
+  // The Spotify follow embed needs the show's Spotify page: the one the directory card uses for this feed.
+  if (data) data.spotifyUrl = await spotifyForFeed(await storage.getProfileByEmail(row.email).catch(() => undefined), [url]).catch(() => "");
   feedCache.set(url, { at: Date.now(), data });
   return data;
 }
