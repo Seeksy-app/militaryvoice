@@ -8,6 +8,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { onColor, standOut } from "@shared/bio";
 import type { SocialPlatform } from "@shared/schema";
 import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "@shared/site";
+import { SpotifyFollow } from "@/components/SpotifyFollow";
 
 /**
  * The free podcast website (12 Oct 2026): militaryvoices.io/<handle>/show, and a page for
@@ -243,6 +244,8 @@ function Home({ d }: { d: SitePublic }) {
                   <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full bg-white/10 px-4 text-sm font-semibold text-white hover:bg-white/15">{icon}{label}</a>
                 ))}
               </div>
+              {/* Spotify's own player, with its follow button, when the show has a Spotify show page (10 Dec). */}
+              <SpotifyFollow url={show?.spotifyUrl} title={title} className="mt-5 max-w-2xl" />
             </div>
           </section>
 
