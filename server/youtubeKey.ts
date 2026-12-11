@@ -53,14 +53,14 @@ export async function connectList(): Promise<string[]> {
   } catch { return []; }
 }
 
-/** Whether this person sees Connect YouTube: everyone once Google approves (YOUTUBE_CONNECT=1); until then admins and the named list. */
-export async function canConnectYoutube(email: string, adminEmail?: string | null): Promise<boolean> {
-  if (!YOUTUBE_OAUTH || !isYoutubeConfigured() || !email) return false;
-  if (process.env.YOUTUBE_CONNECT === "1") return true;
-  if ((await connectList()).includes(email.trim().toLowerCase())) return true;
-  // An admin signed in to a house account (OCS Blog) or viewing as someone counts too: Andrew, 22 Nov.
-  for (const e of [email, adminEmail ?? ""]) if (e && (await storage.isAdminEmail(e).catch(() => false))) return true;
-  return false;
+/**
+ * Whether this person sees Connect YouTube. Google approved the app on 11 Dec 2026 (Andrew: "our App was approved by
+ * Google for YouTube"), so it's every signed-in podcaster now, with the stream key as the backup. The connect-list
+ * above still loads and saves for Admin, but it no longer gates anything. YOUTUBE_OAUTH=0 still turns it all off,
+ * and a saved stream key still wins over a Google connection when they go live.
+ */
+export async function canConnectYoutube(email: string, _adminEmail?: string | null): Promise<boolean> {
+  return YOUTUBE_OAUTH && isYoutubeConfigured() && !!email;
 }
 
 export function registerYoutubeKey(app: Express, requireHostSession: RequestHandler, requireAdmin?: RequestHandler): void {
@@ -73,8 +73,7 @@ export function registerYoutubeKey(app: Express, requireHostSession: RequestHand
       hint: youtubeKeyHint(key),
       // The old Google connection, shown with "Switch to a stream key" until they do.
       legacy: !key && acct?.channelId ? { channelTitle: acct.channelTitle || "", scope: acct.scope === "show" ? "show" : "segment" } : null,
-      // Connect YouTube (one click with Google) as the main way in (Andrew, 22 Nov: "get it approved"): admins only
-      // while Google verifies the app (an unverified app warns people and caps at 100 users); YOUTUBE_CONNECT=1 opens it.
+      // Connect YouTube (one click with Google) as the main way in: open to everyone since Google approved the app (11 Dec).
       canConnect: await canConnectYoutube(email, req ? getAdminEmail(req) : null),
     };
   };
