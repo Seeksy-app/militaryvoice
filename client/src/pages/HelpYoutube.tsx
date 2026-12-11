@@ -9,9 +9,8 @@ import { ArrowRight } from "lucide-react";
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
 /**
- * Going live on your own YouTube, too. Connect YouTube first (Andrew, 4 Dec: "we have a YT article showing the steps, and
- * that our app is not approved yet"), with Google's unverified-app screen walked through, since that screen is expected
- * until Google finishes its review. The stream key stays as the other way, for anyone who doesn't see Connect YouTube yet.
+ * Going live on your own YouTube, too. Connect YouTube first; Google approved the app on 11 Dec, so there's no warning
+ * screen to walk through any more. The stream key stays as the other way in. Old links to #verified land on Connect.
  */
 export default function HelpYoutube() {
   return (
@@ -21,12 +20,14 @@ export default function HelpYoutube() {
         eyebrow="Help · Going out live"
         title="Your show on your own YouTube, too"
         lead={<>Your studio shows and your Radio slot air on MilitaryVoices.io either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two&nbsp;minutes.</>}
-        toc={[["#connect", "Connect your channel"], ["#verified", "Get past Google's warning"], ["#key", "No Connect button? Use a stream key"], ["#title", "The title on YouTube"], ["#before", "Before the day"]]}
+        toc={[["#connect", "Connect your channel"], ["#key", "Or use a stream key"], ["#title", "The title on YouTube"], ["#before", "Before the day"]]}
       >
         <Section n={1} id="connect" title="Connect your channel">
+          <span id="verified" className="block scroll-mt-24" aria-hidden />
           <p>
             Open your studio and press <strong>Go live</strong>. Next to YouTube, press <strong>Connect YouTube</strong>. Sign in
-            with the Google account that owns your channel.
+            with the Google account that owns your channel. Google asks if we can start and end your live videos. Press{" "}
+            <strong>Continue</strong>, and you're back in your&nbsp;studio.
           </p>
           <Shot src="/help/youtube/go-live-connect.png" alt="The studio's Go live window, with the Connect YouTube button next to YouTube" />
           <p className="mt-4">
@@ -39,26 +40,10 @@ export default function HelpYoutube() {
           </div>
         </Section>
 
-        <Section n={2} id="verified" title="Get past Google's warning">
+        <Section n={2} id="key" title="Or use a stream key">
           <p>
-            Next, Google may show a screen that says <strong>"Google hasn't verified this app."</strong> That's expected. Google
-            is still reviewing our app, and it shows this screen until the review is done. We only use your channel to start
-            your live video and end it when you stop. Three presses get you&nbsp;through.
-          </p>
-          <Step k="a" text={<>Press <strong>Advanced</strong>.</>} src="/email/google-1.png" alt="Google's warning screen: press Advanced" />
-          <Step
-            k="b"
-            text={<>Press <strong>Go to Military Voice (unsafe)</strong>. "Unsafe" is the word Google uses for every app it hasn't finished&nbsp;reviewing.</>}
-            src="/email/google-2.png"
-            alt="Press Go to Military Voice"
-          />
-          <Step k="c" text={<>Press <strong>Continue</strong>. You're back in your studio, and YouTube says&nbsp;connected.</>} src="/email/google-3.png" alt="Press Continue on the permission screen" />
-        </Section>
-
-        <Section n={3} id="key" title="No Connect button? Use a stream key">
-          <p>
-            Some accounts don't have Connect YouTube yet. You can still go live on your channel by pasting your stream key
-            once.
+            Rather not sign in with Google? Use your stream key instead. Under Connect YouTube, press the small link that says{" "}
+            <strong>or paste a stream key</strong>. You only paste it&nbsp;once.
           </p>
           <ol className="mt-3 list-decimal space-y-2 pl-5">
             <li>Open <strong>YouTube Studio</strong> with the account that owns your channel.</li>
@@ -79,14 +64,14 @@ export default function HelpYoutube() {
           </div>
         </Section>
 
-        <Section n={4} id="title" title="The title on YouTube">
+        <Section n={3} id="title" title="The title on YouTube">
           <p>
-            With a stream key, YouTube uses your channel's default title and description for the live video. Set them in
+            Connected, each show goes out under its own title. With a stream key, YouTube uses your channel's default title and description for the live video. Set them in
             YouTube Studio under <strong>Go live → Stream → Edit</strong>. You can rename the video afterwards, like any&nbsp;upload.
           </p>
         </Section>
 
-        <Section n={5} id="before" title="Before the day">
+        <Section n={4} id="before" title="Before the day">
           <ul className="list-disc space-y-2 pl-5">
             <li>
               <strong>Live streaming has to be turned on for your channel.</strong> YouTube asks for a phone number and can take
@@ -132,16 +117,4 @@ function Section({ n, title, children, id }: { n: number; title: string; childre
 
 function Shot({ src, alt }: { src: string; alt: string }) {
   return <img src={src} alt={alt} className="mt-4 w-full rounded-xl border border-border" loading="lazy" />;
-}
-
-function Step({ k, text, src, alt }: { k: string; text: React.ReactNode; src: string; alt: string }) {
-  return (
-    <div className="mt-5">
-      <p>
-        <span className="mr-2 inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#F0A71F] text-xs font-bold text-[#1a1200]">{k}</span>
-        {text}
-      </p>
-      <Shot src={src} alt={alt} />
-    </div>
-  );
 }

@@ -312,13 +312,19 @@ function AddKey({ site, onDone }: { site: KeySite; onDone: () => void }) {
 }
 
 function AddYoutube({ s, onDone }: { s: Studio; onDone: () => void }) {
-  // Connect YouTube is the main way in for the accounts Google lets through; everyone else pastes a key.
+  // Connect YouTube is the main way in (Google approved the app, 11 Dec); the stream key is the small backup under it.
   const canConnect = !!useYoutubeKey().data?.canConnect;
+  const [pasting, setPasting] = useState(false);
   const { patch } = useDestActions();
   return (
     <div className="space-y-3 rounded-b-[14px] border-t border-border bg-muted/40 p-3 sm:px-4" data-testid="studio-add-form-youtube">
-      {canConnect && <a href={youtubeConnectHref("studio")} className={`${navyBtn} w-full sm:w-auto`} style={{ background: NAVY }}>Connect YouTube</a>}
-      <YoutubeKeyForm compact onSaved={() => { void (s.youtubeOn ? Promise.resolve(true) : patch("yt", { youtubeOn: true })).then(onDone); }} />
+      {canConnect && (
+        <div className="flex flex-col items-start gap-1.5">
+          <a href={youtubeConnectHref("studio")} className={`${navyBtn} w-full sm:w-auto`} style={{ background: NAVY }} data-testid="studio-youtube-connect">Connect YouTube</a>
+          {!pasting && <button type="button" onClick={() => setPasting(true)} className="text-[13px] font-semibold text-[#053877] underline decoration-[#98a2b3] underline-offset-2 dark:text-white" data-testid="studio-youtube-paste">or paste a stream key</button>}
+        </div>
+      )}
+      {(!canConnect || pasting) && <YoutubeKeyForm compact autoFocus={pasting} onSaved={() => { void (s.youtubeOn ? Promise.resolve(true) : patch("yt", { youtubeOn: true })).then(onDone); }} />}
     </div>
   );
 }

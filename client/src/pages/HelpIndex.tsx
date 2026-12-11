@@ -24,7 +24,7 @@ const CATEGORY_ICON: Record<HelpCategory, typeof KeyRound> = {
 const MOST_ASKED = [
   "Send your slot to your own YouTube",
   "Sign in to your dashboard",
-  "Google says the app isn't verified",
+  "Your show on your own YouTube, too",
   "Live, or a recorded episode",
   "Pick or change your slot",
   "The green room on show day",

@@ -294,16 +294,20 @@ function KeyStep({ site, onBack, onDone }: { site: KeySite; onBack: () => void; 
 }
 
 function YoutubeStep({ studio, onBack, onDone }: { studio: DestStudio; onBack: () => void; onDone: () => void }) {
-  // Connect YouTube as the main way in for admins while Google verifies the app; everyone else pastes a key.
+  // Connect YouTube is the main way in (Google approved the app, 11 Dec); the stream key is the small backup under it.
   const canConnect = !!useYoutubeKey().data?.canConnect;
+  const [pasting, setPasting] = useState(false);
   const { patch } = useDestActions();
   return (
     <div data-testid="dest-youtube-step">
       <Head brand="youtube" title="Add YouTube" onBack={onBack} />
       {canConnect && (
-        <a href={youtubeConnectHref("studio")} className="mt-5 flex h-12 items-center justify-center rounded-xl text-[15px] font-bold text-white" style={{ background: NAVY }} data-testid="dest-youtube-connect">Connect YouTube</a>
+        <>
+          <a href={youtubeConnectHref("studio")} className="mt-5 flex h-12 items-center justify-center rounded-xl text-[15px] font-bold text-white" style={{ background: NAVY }} data-testid="dest-youtube-connect">Connect YouTube</a>
+          {!pasting && <button type="button" onClick={() => setPasting(true)} className="mx-auto mt-3 block text-[13px] font-semibold text-[#053877] underline decoration-[#98a2b3] underline-offset-2" data-testid="dest-youtube-paste">or paste a stream key</button>}
+        </>
       )}
-      <div className="mt-5"><YoutubeKeyForm onSaved={() => { void (studio.youtubeOn ? Promise.resolve(true) : patch("yt", { youtubeOn: true })).then(onDone); }} /></div>
+      {(!canConnect || pasting) && <div className="mt-5"><YoutubeKeyForm autoFocus={pasting} onSaved={() => { void (studio.youtubeOn ? Promise.resolve(true) : patch("yt", { youtubeOn: true })).then(onDone); }} /></div>}
     </div>
   );
 }

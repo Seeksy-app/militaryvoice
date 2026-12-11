@@ -1575,7 +1575,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
   const [title, setTitle] = useState(`${studio.name} · ${today()}`);
   const [busy, setBusy] = useState<"" | "patch" | "go">("");
   const [error, setError] = useState("");
-  // Connect YouTube as the main way in (Andrew, 22 Nov: "Yes, build it"): admins while Google verifies the app.
+  // Connect YouTube as the main way in (Andrew, 22 Nov: "Yes, build it"); open to everyone since Google approved the app (11 Dec).
   const canConnect = !!useYoutubeKey().data?.canConnect;
   const [pasting, setPasting] = useState(false);
   // LinkedIn Live (4 Dec): its own row under YouTube while the account can use it; the live start includes it when ready and on.

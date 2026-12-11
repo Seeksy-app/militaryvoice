@@ -16,7 +16,7 @@ export interface YoutubeKeyStatus {
   saved: boolean;
   hint: string;
   legacy: { channelTitle: string; scope: "segment" | "show" } | null;
-  /** Connect YouTube (Google) is offered: admins while Google verifies the app, everyone once it's approved. */
+  /** Connect YouTube (Google) is offered. Google approved the app on 11 Dec; the server opens it to everyone with YOUTUBE_CONNECT=1. */
   canConnect?: boolean;
 }
 
