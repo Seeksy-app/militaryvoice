@@ -305,16 +305,11 @@ All help Help · Going out live
 Your show on your own YouTube, too
 Your studio shows and your Radio slot air on MilitaryVoices.io either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two minutes.
 1 Connect your channel
-Open your studio and press Go live. Next to YouTube, press Connect YouTube. Sign in with the Google account that owns your channel.
+Open your studio and press Go live. Next to YouTube, press Connect YouTube. Sign in with the Google account that owns your channel. Google asks if we can start and end your live videos. Press Continue, and you're back in your studio.
 You only do this once. After that, YouTube is in your Go live window, ready to turn on.
 Open Studios
-2 Get past Google's warning
-Next, Google may show a screen that says "Google hasn't verified this app." That's expected. Google is still reviewing our app, and it shows this screen until the review is done. We only use your channel to start your live video and end it when you stop. Three presses get you through.
-a Press Advanced.
-b Press Go to Military Voice (unsafe). "Unsafe" is the word Google uses for every app it hasn't finished reviewing.
-c Press Continue. You're back in your studio, and YouTube says connected.
-3 No Connect button? Use a stream key
-Some accounts don't have Connect YouTube yet. You can still go live on your channel by pasting your stream key once.
+2 Or use a stream key
+Rather not sign in with Google? Use your stream key instead. Under Connect YouTube, press the small link that says or paste a stream key. You only paste it once.
 Open YouTube Studio with the account that owns your channel.
 Press Create, then Go live, then the Stream tab.
 Copy the stream key (the default one, not a new one).
@@ -322,9 +317,9 @@ Turn on Auto-start, so your channel goes live by itself when we start sending.
 Paste the key in your studio's Go live window, or in your dashboard under Integrations → YouTube Live, and press Save key. It's the same key in both places.
 Keep the key to yourself. Anyone who has it can stream to your channel.
 Open Integrations
-4 The title on YouTube
-With a stream key, YouTube uses your channel's default title and description for the live video. Set them in YouTube Studio under Go live → Stream → Edit. You can rename the video afterwards, like any upload.
-5 Before the day
+3 The title on YouTube
+Connected, each show goes out under its own title. With a stream key, YouTube uses your channel's default title and description for the live video. Set them in YouTube Studio under Go live → Stream → Edit. You can rename the video afterwards, like any upload.
+4 Before the day
 Live streaming has to be turned on for your channel. YouTube asks for a phone number and can take up to 24 hours the first time, so do it a day ahead. In YouTube Studio: Create → Go live.
 On the Radio, your channel goes live while your segment is on air and stops when it's over.
 Facebook, LinkedIn or another site? In the studio's Go live, press Add one and paste that site's stream key the same way.

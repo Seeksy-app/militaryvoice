@@ -43,7 +43,7 @@ export function cleanYoutubeKey(raw: unknown): string | null {
 
 /**
  * Named accounts that see Connect YouTube before Google approves the app (Andrew, 4 Dec, for Enrique: "You just connect
- * YouTube through their API"). Everyone else keeps the stream key. Each one counts toward the unverified app's 100 users.
+ * YouTube through their API"). Since Google approved the app (11 Dec) it gates nothing; Admin can still read and save it.
  */
 const CONNECT_LIST = "youtube:connect-list";
 export async function connectList(): Promise<string[]> {
