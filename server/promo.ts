@@ -2,7 +2,8 @@
 // are the founding group, and a first Scale plan comes with 30 days free (Stripe's own trial, card at checkout).
 // Andrew, 24 Nov: "ends midnight the Sunday following BF" (it was Dec 31).
 //
-// Counted links: every post, email and card links to /go/bf?src=<channel> (counted, then on to /black-friday).
+// Counted links: every post, email and card links to /go/bf?src=<channel> (counted, then on to /black-friday,
+// or to /pricing once the offer is over).
 // The page reports its own steps (join, code, signedin, checkout; free for the Join free button) to POST /api/promo/bf, so each channel has a funnel.
 // Clicks are kept in sponsor_clicks with sponsor id 0 (our own promotion, not a sponsor) and source
 // "bf:<step>:<src>", so no new table is needed. Sponsor reports read real sponsor ids only, so 0 never shows there.
@@ -69,6 +70,8 @@ export function registerPromo(app: Express, requireAdmin: RequestHandler): void 
     count(step, src, req);
     // Riccoh's Marathon emails carry each person's own opaque token: a click counts as an answer (marathonFounding.ts).
     if (typeof req.query.u === "string") void noteMarathonClick(req.query.u).catch(() => {});
+    // The offer is over: still counted, then on to the plans.
+    if (!foundingOpen()) return res.redirect(302, "/pricing");
     res.redirect(302, `/black-friday?src=${encodeURIComponent(src)}${step === "start" ? "#join" : ""}`);
   });
 

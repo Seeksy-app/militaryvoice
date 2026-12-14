@@ -9,6 +9,7 @@
 //    the site-wide card. For the paths below, the same index.html goes out with
 //    that page's title, description and image in the share tags.
 import { rewrite, next } from "@vercel/functions";
+import { foundingOpen } from "./shared/tokens.js";
 
 export const config = { matcher: ["/", "/podcast-one-pitch", "/black-friday", "/about-us", "/military-travel-benefits", "/creator-edition"] };
 
@@ -20,7 +21,8 @@ const SHARE: Record<string, { title: string; description: string; image: string;
     image: `${ORIGIN}/og-podcast-one-pitch.jpg?v=4`,
     alt: "26.2 miles of military podcasts: 32 shows, hosted by Riccoh Player",
   },
-  // Founding Members 2026: the Black Friday offer. Reached from the counted /go/bf links, which redirect here.
+  // Founding Members 2026: the Black Friday offer. Reached from the counted /go/bf links, which redirect here. Only while
+  // the offer is open: after FOUNDING.endsAt this path goes to /pricing (below), so a shared link shows that page's preview.
   "/black-friday": {
     title: "Black Friday Special: 30 days free for Founding Members — MilitaryVoices.io",
     description: "Join MilitaryVoices.io as a Founding Member: Scale free for your first 30 days, then $19.95 a month. Card at checkout; cancel before day 30 and pay nothing. Offer ends Dec 31, 2026.",
@@ -78,6 +80,10 @@ export default async function middleware(request: Request): Promise<Response> {
   const host = (request.headers.get("host") ?? url.hostname).split(":")[0];
   if (/^(www\.)?militarycreatoreconomy\.com$/i.test(host)) {
     return url.pathname === "/" ? rewrite(new URL("/api/mce", request.url)) : next();
+  }
+  // The Founding Members offer is over: people and preview robots alike go to the plans.
+  if (url.pathname === "/black-friday" && !foundingOpen()) {
+    return new Response(null, { status: 302, headers: { location: new URL("/pricing", request.url).toString(), "cache-control": "no-store" } });
   }
   const share = SHARE[url.pathname];
   if (!share) return next();
