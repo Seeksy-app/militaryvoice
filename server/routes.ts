@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { storage, db } from "./storage.js";
 import { sql } from "drizzle-orm";
 import { requireHuman, turnstileSiteKey } from "./turnstile.js";
-import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, type HelpTurn } from "./help.js";
+import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, type HelpTurn } from "./help.js";
 import { registerHelpDesk, openQuestion, askerEmail, learnedForAlex, WAIT_MS, waitingHelpRow } from "./helpDesk.js";
 import { registerGuide } from "./guide.js";
 import { KINDS, effectiveSchedule, cardInput, caption as campaignCaption, isKind, type CampaignContext } from "./campaign.js";
@@ -85,7 +85,7 @@ import { registerDigitalExperience, registerRadioSetup } from "./digitalExperien
 import { isRecorded, onAirSecOf, vodStatus, vodChangesCloseMs } from "./radioVod.js";
 import { registerBooth, registerBoothCaptions } from "./booth.js";
 import { registerDxBroadcast } from "./dxBroadcast.js";
-import { dxEventIds } from "./digitalExperience.js";
+import { dxEventIds, radioOff, registerRadioGate, OFF_LINE } from "./digitalExperience.js";
 import { isConfigured as isInfluencersConfigured, credits, enrichHandle } from "./influencers.js";
 import { deriveSocialAccounts } from "../shared/socialLinks.js";
 import { buildAudienceSnapshot, readAudienceSnapshot, readPublicAudienceSnapshot, saveAudienceSnapshot, AUDIENCE_WINDOW_DAYS } from "./audience.js";
@@ -1161,6 +1161,7 @@ export function registerRoutes(app: Express): void {
     const out: { signupId: number; to: string; kind: NudgeKind; sent: boolean; suppressed: NudgeKind[] }[] = [];
 
     const dxIds = await dxEventIds();
+    const dxOff = await radioOff();
     for (const event of events) {
       const signups = (await storage.listSignups(event.id)).filter((x) => x.status !== "cancelled");
       if (signups.length === 0) continue;
@@ -1186,6 +1187,14 @@ export function registerRoutes(app: Express): void {
         // before their slot should not receive "two weeks to go".
         const kind = due[due.length - 1];
         const suppressed = due.slice(0, -1);
+
+        // Radio switched off: nothing goes to its hosts. What came due is marked as not sent, so switching Radio
+        // back on never sends a late one; a reminder that comes due after that goes out as usual.
+        if (isDx && dxOff) {
+          if (!opts.dryRun) for (const k of due) await storage.claimNudge(signup.id, k, false);
+          out.push({ signupId: signup.id, to: signup.email, kind, sent: false, suppressed: due });
+          continue;
+        }
 
         if (opts.dryRun) {
           out.push({ signupId: signup.id, to: signup.email, kind, sent: false, suppressed });
@@ -2020,6 +2029,7 @@ export function registerRoutes(app: Express): void {
     const out: { id: number; to: string; signupId: number; minutesAway: number; sent: boolean }[] = [];
     if (pending.length === 0) return out;
     const events = await storage.listEvents();
+    const radioIds = (await radioOff()) ? await dxEventIds() : [];
     const signupCache = new Map<number, Awaited<ReturnType<typeof storage.getSignupById>>>();
     for (const r of pending) {
       let signup = signupCache.get(r.signupId);
@@ -2028,6 +2038,8 @@ export function registerRoutes(app: Express): void {
         signupCache.set(r.signupId, signup);
       }
       if (!signup || signup.status === "cancelled") continue;
+      // Radio switched off: a show that isn't going on has nothing to announce.
+      if (radioIds.includes(signup.eventId)) continue;
       const event = events.find((e) => e.id === signup!.eventId);
       if (!event) continue;
       const blockStart = new Date(new Date(event.startAtUtc).getTime() + signup.slotIndex * event.slotMinutes * 60000);
@@ -2068,9 +2080,16 @@ export function registerRoutes(app: Express): void {
   async function runCampaign() {
     const due = await storage.listDueCampaignPosts(new Date().toISOString());
     const out: { id: number; signupId: number; kind: string; ok: boolean; error?: string }[] = [];
+    const radioIds = due.length && (await radioOff()) ? await dxEventIds() : [];
     for (const row of due) {
       if (!(await storage.claimCampaignPost(row.id))) continue;
       const ctx = isKind(row.kind) ? await campaignContext(row.signupId) : null;
+      // Radio switched off: never post "I'm on MilitaryVoices Radio" from a host's account, now or when it's back.
+      if (ctx && radioIds.includes(ctx.signup.eventId)) {
+        await storage.finishCampaignPost(row.id, false, "MilitaryVoices Radio is taking a break.");
+        out.push({ id: row.id, signupId: row.signupId, kind: row.kind, ok: false, error: "radio off" });
+        continue;
+      }
       const profile = ctx ? await storage.getProfileByEmail(ctx.signup.email) : undefined;
       if (!ctx || !profile?.uploadPostUsername) {
         await storage.finishCampaignPost(row.id, false, "No connected account to post from.");
@@ -2115,7 +2134,7 @@ export function registerRoutes(app: Express): void {
     const target = dx ? `/radio?show=${signup.id}` : `/agenda?slot=${signup.slotIndex}`;
     const title = `${signup.podcastName} · ${whenLabel}`;
     const desc = dx
-      ? `${signup.podcastName}, with ${signup.hostName}, on MilitaryVoices Radio: the voices of veterans, service members, and military families, around the world. Tune in.`
+      ? (await radioOff()) ? OFF_LINE : `${signup.podcastName}, with ${signup.hostName}, on MilitaryVoices Radio: the voices of veterans, service members, and military families, around the world. Tune in.`
       : `${signup.hostName} is live on ${event.name} for National Military Podcast Day. Tune in, or set a reminder.`;
     const img = dx ? `${origin}/og/radio.jpg?show=${id}&v=2` : `${origin}/og/slot/${id}.jpg`;
     const esc = (v: string) =>
@@ -6802,6 +6821,8 @@ export function registerRoutes(app: Express): void {
    * podcasters' whole-show channels join the broadcast (going live earlier
    * left them out on purpose).
    */
+  // The Radio off switch refuses every /api/booth route while it's off, so it goes before all of them.
+  registerRadioGate(app);
   // MilitaryVoices Radio's days start, renew and stop on their own.
   registerDxBroadcast(app, PUBLIC_ORIGIN, requireAdmin);
 
@@ -11112,6 +11133,11 @@ export function registerRoutes(app: Express): void {
       res.status(400).json({ message: "That event no longer exists." });
       return;
     }
+    // Radio switched off: no new booking by this way in either, invite link or not.
+    if ((await radioOff()) && (await dxEventIds()).includes(event.id)) {
+      res.status(409).json({ off: true, message: OFF_LINE });
+      return;
+    }
 
     // Closed beats every other reason a slot might look takeable. "Full" is
     // arithmetic and undoes itself the moment somebody cancels — which is
@@ -11663,7 +11689,7 @@ export function registerRoutes(app: Express): void {
       const event = await storage.getFeaturedEvent();
       const taken = (await storage.listSignups(event.id)).filter((x) => x.status !== "cancelled").length;
       const total = Math.floor((event.durationHours * 60) / event.slotMinutes);
-      const out = await answerHelp(turns, { event, taken, total, agenda: await runningOrderText(event), learned: await learnedForAlex().catch(() => "") });
+      const out = await answerHelp(turns, { event, taken, total, agenda: await runningOrderText(event), learned: [await learnedForAlex().catch(() => ""), (await radioOff()) ? RADIO_OFF_NOTE : ""].filter(Boolean).join("\n\n") });
       // Watch-page questions go to Michael's Watch tab, for the record (saved
       // before answering: a serverless function stops once it has replied).
       if (req.body?.page === "/watch") await logWatchChat(turns[turns.length - 1].content, String((out as { text?: string }).text ?? "")).catch((e) => console.error("watch log:", e));

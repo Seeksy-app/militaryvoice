@@ -26,6 +26,29 @@ export async function dxEventIds(): Promise<number[]> {
   try { return (JSON.parse((await storage.getSetting("dx:events")) ?? "[]") as number[]).filter(Number.isInteger); } catch { return []; }
 }
 
+/**
+ * The Radio off switch (Andrew, 14 Dec 2026: "Turn off the radio for now"): site_settings "dx:off" is "1" while Radio is
+ * off, anything else is on. Flipped only by POST /api/admin/radio/off (dxBroadcast.ts). While off nothing goes on air or
+ * records, the pages say OFF_LINE, no booking is taken and no reminder goes out. Bookings and past recordings stay as
+ * they are, and nobody is told. Every check reads the setting, so a flip counts within the same minute.
+ */
+export async function radioOff(): Promise<boolean> {
+  return (await storage.getSetting("dx:off")) === "1";
+}
+export const OFF_LINE = "MilitaryVoices Radio is taking a break.";
+
+/** While Radio is off every booth route refuses, admins and guest links included. Registered before any of them (routes.ts). */
+export function registerRadioGate(app: Express): void {
+  app.use("/api/booth", async (req, res, next) => {
+    if (!(await radioOff())) return next();
+    res.setHeader("Cache-Control", "no-store");
+    // The program page asks these while it's open: nothing to play, rather than an error.
+    if (req.path === "/program") return res.json({ off: true, eventId: 0, day: "", startAtUtc: "", endAtUtc: "", fillerUrl: "", voice: null, dayIndex: 0, replays: [], bookings: [] });
+    if (/^\/\d+\/clip-state$/.test(req.path)) return res.json({ off: true, clip: null });
+    res.status(409).json({ off: true, message: OFF_LINE });
+  });
+}
+
 const active = (s: SignupRow) => s.status !== "cancelled";
 /** Every slot index a booking holds. */
 const held = (s: SignupRow) => Array.from({ length: Math.max(1, s.slotSpan || 1) }, (_, k) => s.slotIndex + k);
@@ -39,6 +62,8 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
     // ?upcoming=1: only days not over yet, for /radio/book (1 Dec: a new week sits behind the old ones). Admin and
     // /events read every day, past weeks included, so the default stays the whole list.
     const upcoming = req.query.upcoming === "1";
+    const off = await radioOff();
+    if (off && upcoming) return res.json({ off: true, days: [] });
     const days = [];
     for (const id of await dxEventIds()) {
       const ev = await storage.getEventById(id);
@@ -54,14 +79,14 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
         slotMinutes: ev.slotMinutes,
         onAirMinutes: ev.onAirMinutes,
         bufferMinutes: ev.bufferMinutes,
-        closed: ev.closed,
+        closed: ev.closed || off,
         slots: Array.from({ length: slotsIn(ev) }, (_, i) => {
           const o = owner.get(i);
           return { index: i, startAtUtc: new Date(slotStartMs(ev, i)).toISOString(), past: slotStartMs(ev, i) <= Date.now(), taken: o ?? null };
         }),
       });
     }
-    res.json({ days });
+    res.json({ ...(off ? { off: true } : {}), days });
   });
 
   /** What this person already has, to show on the page and in their account. */
@@ -79,7 +104,7 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
       }
     }
     const lastShow = profile?.podcastName || "";
-    res.json({ email, profile: profile ? { hostName: profile.hostName, phone: profile.phone, photoUrl: profile.photoUrl, podcastName: lastShow, link: profile.rssUrl || profile.youtubeUrl || "" } : null, bookings });
+    res.json({ ...((await radioOff()) ? { off: true } : {}), email, profile: profile ? { hostName: profile.hostName, phone: profile.phone, photoUrl: profile.photoUrl, podcastName: lastShow, link: profile.rssUrl || profile.youtubeUrl || "" } : null, bookings });
   });
 
   /** Fine-tune a booking from their account: what they'll do, and the show's name. */
@@ -100,7 +125,10 @@ export function registerDigitalExperience(app: Express, d: Deps): void {
    * Book a time. Signed in (an emailed code), so it lands in their account.
    * Multipart: the fields, and a photo when they don't have one on file yet.
    */
-  app.post("/api/dx/book", d.requireHostSession, (req, res, next) => {
+  app.post("/api/dx/book", d.requireHostSession, async (_req, res, next) => {
+    if (await radioOff()) return res.status(409).json({ off: true, message: OFF_LINE });
+    next();
+  }, (req, res, next) => {
     d.upload.single("photo")(req, res, (err?: unknown) => (err ? res.status(400).json({ message: (err as Error).message || "Couldn't take that photo." }) : next()));
   }, async (req, res) => {
     const email = String((req as any).hostEmail).trim().toLowerCase();

@@ -15,7 +15,7 @@ import { isLiveKitConfigured, publicLiveKitUrl, roomName, studioToken, rooms, eg
 import { AccessToken } from "livekit-server-sdk";
 import { scriptKeyOk } from "./adminKey.js";
 import { MILITARY_KEYTERMS } from "../shared/captions.js";
-import { dxEventIds } from "./digitalExperience.js";
+import { dxEventIds, radioOff, OFF_LINE } from "./digitalExperience.js";
 import { cornerLogoOf } from "./showLogo.js";
 import { buildShareCard } from "./shareCard.js";
 import { signedRecordingUrl, putRecordingObject } from "./recordingStorage.js";
@@ -137,7 +137,7 @@ export function registerBoothCaptions(app: Express, requireAgent: RequestHandler
     res.setHeader("Cache-Control", "no-store");
     // Its heartbeat for Admin → System health (loaded when called, so booth.ts never imports health.ts at the top).
     void import("./health.js").then((h) => h.beat("booth-captions")).catch(() => {});
-    if (!isLiveKitConfigured()) return res.json({ on: false });
+    if (!isLiveKitConfigured() || (await radioOff())) return res.json({ on: false });
     const ev = await radioDay();
     if (!ev) return res.json({ on: false });
     // Look, don't make: no studio yet means nothing is on air.
@@ -271,6 +271,8 @@ export function registerBooth(app: Express): void {
    */
   app.get("/api/radio", async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
+    // Switched off: no day, whatever the clock says, so every page (an old tab too) shows nothing on air or coming up.
+    if (await radioOff()) return res.json({ off: true, day: null, onAir: false, loop: [], youtube: "", liveone: "", music: [], bookings: [], open: [] });
     const ev = await radioDay();
     if (!ev) return res.json({ day: null, music: radioMusicCredits(), loop: await stationLoop() });
     // Look, don't make: every page's nav chip asks this, and a new day must not get a studio just from being read.
@@ -385,6 +387,7 @@ export function registerBooth(app: Express): void {
    */
   async function radioNow(showId = 0): Promise<{ show: string; host: string; photo: string; label: string; line: string }> {
     const plain = { show: "MilitaryVoices Radio", host: "", photo: "", label: "Weekdays 7 am – 10 pm ET", line: "The live station for military and veteran voices, weekdays 7 am to 10 pm ET." };
+    if (await radioOff()) return { show: "MilitaryVoices Radio", host: "", photo: "", label: "Taking a break", line: OFF_LINE };
     const et = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" });
     const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long" });
     // A shared show: "come and hear this one".
@@ -442,7 +445,7 @@ export function registerBooth(app: Express): void {
     const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     const origin = `https://${req.get("host")}`;
     const url = `${origin}/radio${book ? "/book" : ""}${showId ? `?show=${showId}` : ""}`;
-    const title = showId && n.host ? `${n.show} · MilitaryVoices Radio` : book ? "Book your slot · MilitaryVoices Radio" : "MilitaryVoices Radio · Live From Anywhere";
+    const title = n.line === OFF_LINE ? "MilitaryVoices Radio" : showId && n.host ? `${n.show} · MilitaryVoices Radio` : book ? "Book your slot · MilitaryVoices Radio" : "MilitaryVoices Radio · Live From Anywhere";
     const img = `${origin}/og/radio.jpg?${showId ? `show=${showId}&` : ""}v=${Math.floor(Date.now() / 600_000)}`;
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=120");
@@ -460,7 +463,7 @@ export function registerBooth(app: Express): void {
     const when = `${new Date(t.start).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "long", month: "short", day: "numeric" })} at ${new Date(t.start).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" })} ET`;
     const origin = `https://${req.get("host")}`;
     const title = `${s.podcastName} · MilitaryVoices Radio`;
-    const line = `Join ${s.hostName}${s.hostName === s.podcastName ? "" : ` on ${s.podcastName}`}, live on MilitaryVoices Radio, ${when}. Open the link to check your camera and mic.`;
+    const line = (await radioOff()) ? OFF_LINE : `Join ${s.hostName}${s.hostName === s.podcastName ? "" : ` on ${s.podcastName}`}, live on MilitaryVoices Radio, ${when}. Open the link to check your camera and mic.`;
     const img = `${origin}/og/radio.jpg?show=${s.id}&v=${Math.floor(Date.now() / 600_000)}`;
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=60, s-maxage=120");
@@ -517,6 +520,7 @@ export function registerBooth(app: Express): void {
 
   /** A listener's pass into the day's room: watch and hear only, while the day is on. */
   app.post("/api/radio/token", async (_req, res) => {
+    if (await radioOff()) return res.status(404).json({ off: true, offAir: true, message: OFF_LINE });
     if (!isLiveKitConfigured()) return res.status(503).json({ message: "The station isn't on yet." });
     const ev = await radioDay();
     if (!ev) return res.status(404).json({ message: "Nothing scheduled." });

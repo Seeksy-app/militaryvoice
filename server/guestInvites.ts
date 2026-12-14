@@ -12,7 +12,7 @@ import { getSessionEmail } from "./session.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { sendInterviewInvite, sendInterviewAnswered } from "./email.js";
 import { boothGuestKey, bookingTimes } from "./booth.js";
-import { dxEventIds } from "./digitalExperience.js";
+import { dxEventIds, radioOff } from "./digitalExperience.js";
 import { roomInviteLink } from "./myStudio.js";
 import { openStudioOf } from "./studioSetups.js";
 import { inviteShow, showFor, type Show } from "./hostShows.js";
@@ -51,6 +51,8 @@ const etLabel = (ms: number) => new Date(ms).toLocaleString("en-US", { timeZone:
 /** This host's coming live shows on MilitaryVoices Radio (as the booker or the co-host): where a guest can be invited into the booth. */
 export async function boothBookings(owner: string) {
   const out: { id: number; show: string; startMs: number; endMs: number }[] = [];
+  // Radio switched off: no show to invite a guest into, and none in the calendar or the extension's next show.
+  if (await radioOff()) return out;
   for (const eventId of await dxEventIds()) {
     const ev = await storage.getEventById(eventId);
     if (!ev) continue;

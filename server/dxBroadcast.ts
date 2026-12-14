@@ -15,19 +15,22 @@
 // event), plus those of the event named in site_settings
 // "dx:destinations-event", so LiveOne and YouTube can be set once for the week.
 // State per day is in site_settings "dx:air:<eventId>": {started, egressAt, done}.
+//
+// While Radio is switched off (radioOff, site_settings "dx:off") the pass starts and records nothing, and takes any day
+// still on air off. POST /api/admin/radio/off flips it.
 import type { Express, RequestHandler } from "express";
 import { storage } from "./storage.js";
 import { slackNote } from "./slack.js";
 import { isLiveKitConfigured, isRecordingConfigured, roomName, rooms, startBroadcast, startSegmentRecording, stopEgressById, updateBroadcastTargets, egressIsActive, type BroadcastTarget } from "./livekit.js";
 import { ensureRecordingsBucket } from "./recordingStorage.js";
-import { dxEventIds } from "./digitalExperience.js";
+import { dxEventIds, radioOff } from "./digitalExperience.js";
 import { bookingTimes } from "./booth.js";
 
 const LEAD_MS = 3 * 60_000;
 /** Before LiveKit's 12-hour stream cap: at 11 hours (6 pm on a 7 am start, a slot boundary, so the change lands on an intro card). */
 const RENEW_MS = 11 * 3600_000;
 
-type Air = { started?: string; egressAt?: string; done?: string; error?: string };
+type Air = { started?: string; egressAt?: string; done?: string; error?: string; /** Taken off by the off switch, so switching Radio back on that day puts it on again. */ off?: boolean };
 const readAir = async (id: number): Promise<Air> => { try { return JSON.parse((await storage.getSetting(`dx:air:${id}`)) ?? "{}") as Air; } catch { return {}; } };
 const writeAir = (id: number, a: Air) => storage.setSetting(`dx:air:${id}`, JSON.stringify(a));
 
@@ -280,9 +283,27 @@ export async function watchSilence(
   return did;
 }
 
+const dayWindow = (ev: { startAtUtc: string; durationHours: number }) => { const start = Date.parse(ev.startAtUtc); return { start, end: start + ev.durationHours * 3600_000 }; };
+
+/** Radio is off: take any day still on air (or a rehearsal of one to come) off, cleanly. Days long over are left alone. */
+export async function stopForOff(now = Date.now()): Promise<string[]> {
+  const did: string[] = [];
+  for (const id of await dxEventIds()) {
+    const ev = await storage.getEventById(id);
+    if (!ev || now > dayWindow(ev).end + 30 * 60_000) continue;
+    const air = await readAir(id);
+    if (!air.started || air.done) continue;
+    did.push(await stopDay(id));
+    const after = await readAir(id);
+    if (after.done) await writeAir(id, { ...after, off: true });
+  }
+  return did;
+}
+
 export async function runDxBroadcast(origin: string): Promise<string[]> {
   const did: string[] = [];
   if (!isLiveKitConfigured()) return did;
+  if (await radioOff()) return stopForOff();
   const now = Date.now();
   for (const id of await dxEventIds()) {
     const ev = await storage.getEventById(id);
@@ -331,6 +352,65 @@ export async function runDxBroadcast(origin: string): Promise<string[]> {
 
 export function registerDxBroadcast(app: Express, origin: string, requireAdmin?: RequestHandler): void {
   if (requireAdmin) {
+    const mvOnly: RequestHandler = (req, res, next) => ((req as any).studioHost || (req as any).eventAdmin ? res.status(403).json({ message: "Admins only." }) : next());
+    const switchState = async () => {
+      const upcoming = [];
+      for (const id of await dxEventIds()) {
+        const ev = await storage.getEventById(id);
+        if (!ev || dayWindow(ev).end <= Date.now()) continue;
+        const air = await readAir(id);
+        upcoming.push({ eventId: id, name: ev.name, onAir: !!air.started && !air.done, bookings: (await storage.listSignups(id)).filter((s) => s.status !== "cancelled" && bookingTimes(ev, s).end > Date.now()).map((s) => s.id) });
+      }
+      return { off: await radioOff(), upcoming };
+    };
+    app.get("/api/admin/radio/off", requireAdmin, mvOnly, async (_req, res) => {
+      res.setHeader("Cache-Control", "no-store");
+      res.json(await switchState());
+    });
+    /**
+     * The Radio off switch: { off: true } or { off: false }. Off takes a day on air off at once, empties the Radio room
+     * of booths and listeners, and ends any booth's early access. It cancels no booking and writes to nobody. On lets
+     * the minute cron start days again, and the day it was switched off in goes back on if it isn't over.
+     */
+    app.post("/api/admin/radio/off", requireAdmin, mvOnly, async (req, res) => {
+      const off = req.body?.off;
+      if (typeof off !== "boolean") return res.status(400).json({ message: "Send { off: true } or { off: false }." });
+      const was = await radioOff();
+      await storage.setSetting("dx:off", off ? "1" : "");
+      const did: string[] = [];
+      if (off) {
+        did.push(...(await stopForOff().catch((e: Error) => [`taking the day off air failed, the cron tries again in a minute: ${e.message}`])));
+        const seen = new Set<string>();
+        for (const id of await dxEventIds()) {
+          const ev = await storage.getEventById(id);
+          if (!ev || dayWindow(ev).end <= Date.now()) continue;
+          for (const s of await storage.listSignups(id)) {
+            if ((await storage.getSetting(`dx:openEarly:${s.id}`)) !== "1") continue;
+            await storage.setSetting(`dx:openEarly:${s.id}`, "");
+            did.push(`booking ${s.id}: early access ended`);
+          }
+          const st = (await storage.listStudios(id))[0];
+          if (!st || !isLiveKitConfigured() || seen.has(roomName(st.id))) continue;
+          const room = roomName(st.id);
+          seen.add(room);
+          // Only Radio's own people: a booking's booth, an admin watching one, a listener.
+          for (const p of await rooms().listParticipants(room).catch(() => [])) {
+            if (!p.attributes?.signupId && !["listener", "watcher"].includes(p.attributes?.role ?? "")) continue;
+            await rooms().removeParticipant(room, p.identity).catch(() => {});
+            did.push(`${p.identity}: left the room`);
+          }
+        }
+      } else {
+        for (const id of await dxEventIds()) {
+          const ev = await storage.getEventById(id);
+          if (!ev || dayWindow(ev).end <= Date.now() || !(await readAir(id)).off) continue;
+          await writeAir(id, {});
+          did.push(`${ev.name}: goes back on air within a minute or two`);
+        }
+      }
+      console.log(`[dx] Radio switched ${off ? "off" : "on"} (was ${was ? "off" : "on"})`, did);
+      res.json({ was: was ? "off" : "on", did, ...(await switchState()) });
+    });
     /** The day at a glance for Admin → Studio: on air or not, where it streams, the lineup and who's in their booth. */
     app.get("/api/admin/dx/:eventId", requireAdmin, async (req, res) => {
       res.setHeader("Cache-Control", "no-store");
@@ -368,6 +448,7 @@ export function registerDxBroadcast(app: Express, origin: string, requireAdmin?:
       try {
         const studio = await storage.getOrCreateStudio(id);
         if (req.body?.action === "stop") return res.json({ did: await stopDay(id) });
+        if (await radioOff()) return res.status(409).json({ off: true, message: "Radio is switched off. Switch it on first." });
         if (studio.status === "Live") return res.status(409).json({ message: "Already on air." });
         res.json({ did: await startDay(id, origin) });
       } catch (err) {

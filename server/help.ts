@@ -207,6 +207,9 @@ KNOWLEDGE:
 ${KNOWLEDGE}`;
 }
 
+/** Goes to Alex after the knowledge while Radio is switched off (radioOff in digitalExperience.ts). */
+export const RADIO_OFF_NOTE = `MILITARYVOICES RADIO IS OFF RIGHT NOW. This overrides everything above about Radio (listening, booking a session, the booth, the lineup). To any question about Radio, say: "MilitaryVoices Radio is taking a break." You may add that past shows are still in the host's Library. Never give a return date, never tell anyone to book, listen or join, never say a booked show will air, and never use [[GO:radio]], [[GO:radio-book]] or [[READ:booth]].`;
+
 /** The system prompt with no event, for the answer-shape tests. */
 export const systemPromptForTest = () => systemPrompt(undefined, 0, 0);
 

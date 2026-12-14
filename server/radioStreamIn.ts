@@ -4,7 +4,7 @@ import { db, storage, schemaIsReady } from "./storage.js";
 import { getAdminEmail, getSessionEmail } from "./session.js";
 import { createRtmpIngress, deleteIngress, listIngressForRoom, isLiveKitConfigured, roomName, rooms } from "./livekit.js";
 import { bookingTimes } from "./booth.js";
-import { dxEventIds } from "./digitalExperience.js";
+import { dxEventIds, radioOff } from "./digitalExperience.js";
 import { seal, unseal } from "./secretBox.js";
 import { slackNote } from "./slack.js";
 import { radioFeeds, type EventRow, type RadioFeedRow, type SignupRow } from "../shared/schema.js";
@@ -117,10 +117,11 @@ export async function onRadioFeedWebhook(event: { event?: string; participant?: 
   if (!b) return;
   const t = bookingTimes(b.ev, b.s);
   const n = Date.now();
-  if (n < t.start - OPENS_MS || n > t.end + CLOSES_MS) {
+  const off = await radioOff();
+  if (off || n < t.start - OPENS_MS || n > t.end + CLOSES_MS) {
     // Too early (or too late): end it, or LiveKit transcodes it at our cost all the same.
     await deleteIngress(f.ingressId).catch(() => {});
-    await db.update(radioFeeds).set({ ingressId: "", problem: `Your stream reached us outside your booth hours (an hour before your slot to ten minutes after), so we stopped it. Make a new key, then start streaming from ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York", timeZoneName: "short" }).format(new Date(t.start - OPENS_MS))}.` }).where(eq(radioFeeds.id, f.id));
+    await db.update(radioFeeds).set({ ingressId: "", problem: off ? "MilitaryVoices Radio is taking a break, so we stopped your stream." : `Your stream reached us outside your booth hours (an hour before your slot to ten minutes after), so we stopped it. Make a new key, then start streaming from ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York", timeZoneName: "short" }).format(new Date(t.start - OPENS_MS))}.` }).where(eq(radioFeeds.id, f.id));
     return;
   }
   // The participant usually joins a moment after the stream starts; the join event tags it, and this catches the other order.
