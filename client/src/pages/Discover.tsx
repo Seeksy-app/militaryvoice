@@ -440,7 +440,7 @@ export default function Discover({ embedded = false, part = "all" }: { embedded?
       noteFree(queryClient, j);
       if (!res.ok) {
         if (res.status === 402 && j.upgrade) {
-          const line = j.free?.searches?.left === 0 ? `You've used your ${j.free.searches.allowance} free searches.` : "Searching every creator comes with Scale.";
+          const line = j.free?.searches?.left === 0 ? `You've used your ${j.free.searches.allowance} free searches.` : "Scale and Pro have more searches every month.";
           openUpgrade(line);
           throw Object.assign(new Error(line), { upgrade: true });
         }
@@ -1552,8 +1552,8 @@ function ResultsList({ rows, total, saved, isMember, isAdmin, onOpen, onSave, on
       </div>
       {lockAfter != null && rows.length > lockAfter && (
         <div className="flex flex-col items-center gap-2 border-t border-border bg-gradient-to-b from-card to-[#053877]/[0.04] px-6 py-7 text-center" data-testid="results-locked">
-          <p className="text-balance text-lg font-semibold text-foreground">See all {(total ?? rows.length).toLocaleString()} creators, and every profile in full</p>
-          <p className="text-balance text-sm text-muted-foreground">Free, and it takes a minute. Save lists, share profiles, and search as much as you like.</p>
+          <p className="text-balance text-lg font-semibold text-foreground">See more of these {(total ?? rows.length).toLocaleString()} creators</p>
+          <p className="text-balance text-sm text-muted-foreground">Free, and it takes a minute. Creators get 3 searches and 3 full profiles to try. Brands and event planners search for free.</p>
           <Button onClick={onLocked} className="mt-2 h-11 rounded-full bg-[#2563eb] px-6 font-semibold text-white hover:bg-[#1d4ed8]" data-testid="results-unlock">
             Create a free account to continue
           </Button>
@@ -1842,7 +1842,7 @@ function ProfileDrawer({ card, siblings, onClose, onOpenCreator, isMember, onJoi
           throw Object.assign(new Error(j.message), { upgrade: true, credits: true });
         }
         if (res.status === 402 && j.upgrade) {
-          const line = j.free?.lookups?.left === 0 ? `You've used your ${j.free.lookups.allowance} free look-ups.` : "Full profiles come with Scale.";
+          const line = j.free?.lookups?.left === 0 ? `You've used your ${j.free.lookups.allowance} free full profiles.` : "Scale and Pro have more full profiles every month.";
           openUpgrade(line);
           throw Object.assign(new Error(line), { upgrade: true });
         }
@@ -2004,7 +2004,7 @@ function ProfileDrawer({ card, siblings, onClose, onOpenCreator, isMember, onJoi
             </div>
           ) : isMember && card.handle && !contact ? (
             <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
-              <Button size="sm" variant="outline" onClick={() => (free ? openUpgrade("Contact emails come with Scale.") : reveal.mutate())} disabled={reveal.isPending} className="h-8 gap-1.5 rounded-lg" data-testid="drawer-reveal">
+              <Button size="sm" variant="outline" onClick={() => (free ? openUpgrade("Contact emails come with Scale and Pro.") : reveal.mutate())} disabled={reveal.isPending} className="h-8 gap-1.5 rounded-lg" data-testid="drawer-reveal">
                 {reveal.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />} Reveal contact
               </Button>
               {allowance && !free && <span className="text-xs text-muted-foreground">{Math.max(0, allowance.allowance - allowance.used)} of {allowance.allowance} left this month</span>}
@@ -2065,7 +2065,7 @@ function ProfileDrawer({ card, siblings, onClose, onOpenCreator, isMember, onJoi
               onOpenCreator={(p: ProfilePerson) => onOpenCreator({ platform: p.platform, handle: p.handle, name: p.name, picture: p.picture, followers: p.followers, engagement: null, branch: "" })}
               similar={
                 !wantSimilar ? (
-                  <Button variant="outline" className="self-start rounded-full" onClick={() => (free ? openUpgrade("Creators like this one come with Scale.") : setWantSimilar(true))} data-testid="find-similar">Search for more creators like this</Button>
+                  <Button variant="outline" className="self-start rounded-full" onClick={() => (free ? openUpgrade("Finding similar creators comes with Scale and Pro.") : setWantSimilar(true))} data-testid="find-similar">Search for more creators like this</Button>
                 ) : similar.isLoading ? (
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-36 rounded-2xl" />)}</div>
                 ) : similar.isError ? (
