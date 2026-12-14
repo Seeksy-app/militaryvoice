@@ -554,7 +554,7 @@ Open my SmartLink
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/guests ===
 All help Help · Guests
 Book a guest, or be one
-Two tabs on your show find people to have on, and shows to go on. They search Discovery for you, which comes with Scale and Pro and is added for you with your first search.
+Two tabs on your show find people to have on, and shows to go on. They search Discovery for you. Discovery Pro is included with Pro, and is a $50 a month add-on on Scale.
 1 Book a guest
 a Press Podcast in the menu, open your show, and choose the Book a guest tab.
 b Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.
@@ -564,7 +564,7 @@ Find their email (below).
 Save to Guests keeps them for later.
 2 Find their email
 Find their email looks a person up by their X account. Each one uses a contact email from your month:
-10 a month with Scale or Pro, or 50 with Discovery Pro.
+50 a month with Discovery Pro, or 10 with Scale on its own.
 Used them all? Each one after that is 1 credit. Once you've paid for one, it's free to see again.
 No X account on file for them? The button is greyed out.
 See credits and Discovery Pro.
@@ -630,7 +630,7 @@ All help Help · Your account
 Your plan, credits, and what you deleted
 Two things live in your account menu (press your photo, top right): Plan & billing and Recently deleted.
 1 Growth: what's free
-Growth is the free plan. Your SmartLink, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. Discovery comes with Scale and Pro; for brands and event planners it's free.
+Growth is the free plan. Your SmartLink, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. Discovery Pro is included with Pro, and is a $50 a month add-on on Scale. For brands and event planners, Discovery is free.
 2 Pōstify plans
 A plan gives you credits every month for clips and clean episodes.
 Scale, $19.95 a month: 30 credits a month, 4 clips an episode.
@@ -647,7 +647,7 @@ A contact email in Discovery, past your monthly ones: 1 credit. Once paid for, i
 Everything that uses a credit, and how many: What uses credits.
 To top up, press Buy 50 credits · $35 in Plan & billing. On a monthly plan, if you run out, extra credits go on your next bill, up to a limit you set in Pōstify.
 4 Discovery Pro
-Discovery comes with Scale and Pro (and is free for brands and event planners), with a taste each month: 10 searches, 5 full creator profiles and 10 contact emails. Discovery Pro raises that to 100 searches, 25 full profiles and 50 contact emails a month, and includes Verified creators, for $50 a month. It searches 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. It comes with the Pro plan, and you don't need a Pōstify plan to buy it on its own. Verified creators (creators who've been on a MilitaryVoices event lineup, with real numbers) comes with the Pro plan, or is $10 a month on its own.
+Discovery Pro is included with Pro, and is a $50 a month add-on on Scale. You get 100 searches, 25 full profiles and 50 contact emails a month, and Verified creators. Without it, Scale has a taste each month: 10 searches, 5 full profiles and 10 contact emails. For brands and event planners, Discovery is free. It searches 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. You don't need a plan to buy Discovery Pro on its own. Verified creators (creators who've been on a MilitaryVoices event lineup, with real numbers) comes with the Pro plan, or is $10 a month on its own.
 a In Plan & billing, press Add Discovery Pro.
 b Once it's on, the same card shows how many contact emails you have left this month, and Manage.
 Past your monthly contact emails or full profiles, each one is 1 credit, and once you've paid for one it's free to open again. See Book a guest, or be one.
