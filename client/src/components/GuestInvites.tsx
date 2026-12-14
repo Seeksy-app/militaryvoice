@@ -1,3 +1,4 @@
+import { useRadioSwitch } from "@/lib/radioSwitch";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Eye, Loader2, Send, Trash2 } from "lucide-react";
@@ -88,7 +89,9 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   const getKey = useMutation({ mutationFn: async () => (await apiRequest("POST", "/api/host/stream-in")).json(), onSuccess: (j) => qc.setQueryData(["/api/host/stream-in"], j), onError: (e) => toast({ title: "Couldn't get your key", description: say(e), variant: "destructive" }) });
   const [bookingId, setBookingId] = useState<number | null>(null);
   const bookings = useQuery<{ id: number; show: string; startAtUtc: string; label: string }[]>({ queryKey: ["/api/host/guest-invites/bookings"], queryFn: async () => (await apiRequest("GET", "/api/host/guest-invites/bookings")).json() });
-  const coming = bookings.data ?? [];
+  // No Radio option while the station is on a break (14 Dec).
+  const radioOn = useRadioSwitch() === "on";
+  const coming = radioOn ? bookings.data ?? [] : [];
   const pickedBooking = where === "booth" ? bookingId ?? coming[0]?.id ?? null : null;
   const [open, setOpen] = useState<number | null>(null);
   const [fixing, setFixing] = useState<{ id: number; email: string } | null>(null);

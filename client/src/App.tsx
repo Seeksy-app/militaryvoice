@@ -13,6 +13,7 @@ import Agenda from "@/pages/Agenda";
 import DigitalExperience from "@/pages/DigitalExperience";
 import RadioPage from "@/pages/Radio";
 import RadioEmbed from "@/pages/RadioEmbed";
+import { RadioGate } from "@/components/RadioBreak";
 import RadioROS from "@/pages/RadioROS";
 import HelpDesk from "@/pages/HelpDesk";
 import Booth from "@/pages/Booth";
@@ -128,14 +129,14 @@ function AppRouter() {
       <Route path="/events">{() => <Events />}</Route>
       <Route path="/schedule">{() => <Home />}</Route>
       <Route path="/agenda">{() => <Agenda />}</Route>
-      <Route path="/radio/embed">{() => <RadioEmbed />}</Route>
-      <Route path="/radio">{() => <RadioPage />}</Route>
-      <Route path="/radio/book">{() => <DigitalExperience />}</Route>
+      <Route path="/radio/embed">{() => <RadioGate kind="embed"><RadioEmbed /></RadioGate>}</Route>
+      <Route path="/radio">{() => <RadioGate><RadioPage /></RadioGate>}</Route>
+      <Route path="/radio/book">{() => <RadioGate><DigitalExperience /></RadioGate>}</Route>
       {/* Its earlier names (Digital Experience, Digital Bureau, Live From Anywhere): links already sent keep working. */}
       <Route path="/live-from-anywhere">{() => { window.location.replace(`/radio/book${window.location.search}`); return null; }}</Route>
       <Route path="/digital-bureau">{() => { window.location.replace(`/radio/book${window.location.search}`); return null; }}</Route>
       <Route path="/digital-experience">{() => { window.location.replace(`/radio/book${window.location.search}`); return null; }}</Route>
-      <Route path="/booth/:id">{(params) => <Booth id={params.id} />}</Route>
+      <Route path="/booth/:id">{(params) => <RadioGate kind="booth"><Booth id={params.id} /></RadioGate>}</Route>
       <Route path="/dx/program">{() => <Program />}</Route>
       <Route path="/faq">{() => <Faq />}</Route>
       <Route path="/review">{() => <ReviewLogin />}</Route>
@@ -151,7 +152,7 @@ function AppRouter() {
       <Route path="/help/podcast">{() => <HelpPodcast />}</Route>
       <Route path="/help/studio">{() => <HelpRooms />}</Route>
       <Route path="/help/rooms">{() => <Redirect to={`/help/studio${window.location.hash}`} replace />}</Route>
-      <Route path="/help/booth">{() => <HelpBooth />}</Route>
+      <Route path="/help/booth">{() => <RadioGate><HelpBooth /></RadioGate>}</Route>
       <Route path="/help/library">{() => <HelpLibrary />}</Route>
       <Route path="/help/postify">{() => <HelpPostify />}</Route>
       <Route path="/help/account">{() => <HelpAccount />}</Route>

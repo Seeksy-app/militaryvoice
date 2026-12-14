@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { CalendarPlus, Radio, Share2 } from "lucide-react";
 import { DxShare } from "@/components/DxShare";
 import { apiRequest } from "@/lib/queryClient";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 import { Pencil } from "lucide-react";
 
 // MilitaryVoices Radio on someone's own dashboard: the times they booked,
@@ -74,6 +75,7 @@ export function EditTopic({ id, about }: { id: number; about: string }) {
 export function DxTimes({ extra }: { extra?: React.ReactNode } = {}) {
   const [open, setOpen] = useState<{ id: number; what: "share" | "cal" } | null>(null);
   const { data } = useQuery<{ bookings: Booking[] }>({ queryKey: ["/api/dx/mine"], queryFn: async () => (await apiRequest("GET", "/api/dx/mine")).json(), retry: false });
+  const off = useRadioSwitch() === "off";
   // A time that has finished is gone from Coming up (Andrew, 17 Nov): only what is still ahead, or on right now.
   const bookings = (data?.bookings ?? []).filter((b) => Date.parse(b.endAtUtc) > Date.now());
   if (!bookings.length && !extra) return null;
@@ -83,7 +85,10 @@ export function DxTimes({ extra }: { extra?: React.ReactNode } = {}) {
     <section className="mt-8" data-testid="dashboard-dx-times">
       <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground"><Art3D name="calendar" size={28} />Coming up</h2>
       <ul className="mt-3 overflow-hidden rounded-2xl border border-border bg-card">
-        {bookings.map((b) => (
+        {/* On a break (14 Dec): one plain line in place of their times, with nothing to share or add to a calendar. */}
+        {off && bookings.length > 0 ? (
+          <li className="flex items-center gap-3 border-b border-border px-4 py-3 text-sm font-medium text-foreground last:border-b-0" data-testid="dx-times-break"><Art3D name="radio" size={24} /> MilitaryVoices Radio is taking a&nbsp;break.</li>
+        ) : bookings.map((b) => (
           <li key={b.id} className="border-b border-border px-4 py-3 last:border-b-0">
             <div className="flex flex-wrap items-center gap-3">
               <Art3D name="radio" size={24} />

@@ -8,6 +8,7 @@ import { BrandMark, BrandGroup } from "@/components/BrandMark";
 import type { ProfileRow, SocialAccount } from "@shared/schema";
 import { Check, ChevronDown, Headphones, Link2, Radio, RefreshCw, Share2, Video, Webhook } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 import { ConnectedApps } from "@/components/ConnectedApps";
 
 /**
@@ -36,6 +37,7 @@ export function IntegrationsScreen({
   onOpenPodcastStats: () => void;
   youtubeLocked: boolean;
 }) {
+  const radioOn = useRadioSwitch() === "on";
   const [linkOpen, setLinkOpen] = useState(() => typeof window !== "undefined" && window.location.hash === "#import-link");
   const accounts = social?.accounts ?? [];
   const { ready: hostedReady, hosted: hostedHere } = useHostedHere();
@@ -108,7 +110,7 @@ export function IntegrationsScreen({
       <div id="section-going-out-live" className="mb-8 scroll-mt-24" data-testid="section-going-out-live">
         <div className="mb-2.5">
           <h3 className="flex items-center gap-2 text-base font-bold text-foreground"><Radio className="h-4 w-4" /> Live streaming</h3>
-          <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">Where your live shows go. Pick them per show when you go live; your Radio slot goes to your YouTube too.</p>
+          <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">Where your live shows go. Pick them per show when you go live{radioOn ? "; your Radio slot goes to your YouTube too" : ""}.</p>
         </div>
         <LiveSettings />
       </div>

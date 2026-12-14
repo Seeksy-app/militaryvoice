@@ -3,6 +3,7 @@ import { ArrowRight, ExternalLink, KeyRound, Headphones, Youtube, Radio, Handsha
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HelpSearch, askAlex } from "@/components/HelpSearch";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 import { HELP_INDEX, HELP_CATEGORIES, type HelpCategory, type HelpEntry } from "@/lib/helpIndex";
 import { IconTile } from "@/components/ui/icon-tile";
 
@@ -47,7 +48,10 @@ function HelpLink({ e, className, children }: { e: HelpEntry; className: string;
  * part of the day with its articles listed. Alex at the bottom for the rest.
  */
 export default function HelpIndex() {
-  const mostAsked = MOST_ASKED.map((t) => HELP_INDEX.find((e) => e.title === t)).filter((e): e is HelpEntry => !!e);
+  // The Radio article is off the shelf while the station is on a break (14 Dec).
+  const radioOn = useRadioSwitch() === "on";
+  const index = radioOn ? HELP_INDEX : HELP_INDEX.filter((e) => e.href !== "/help/booth");
+  const mostAsked = MOST_ASKED.map((t) => index.find((e) => e.title === t)).filter((e): e is HelpEntry => !!e);
   return (
     <div className="min-h-screen bg-background">
       <NavBar />
@@ -87,8 +91,8 @@ export default function HelpIndex() {
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {HELP_CATEGORIES.map((c) => {
               const Icon = CATEGORY_ICON[c.key];
-              const items = HELP_INDEX.filter((e) => e.category === c.key && !e.faq);
-              const faqCount = HELP_INDEX.filter((e) => e.category === c.key && e.faq).length;
+              const items = index.filter((e) => e.category === c.key && !e.faq);
+              const faqCount = index.filter((e) => e.category === c.key && e.faq).length;
               return (
                 <div key={c.key} className="flex flex-col rounded-3xl border border-border bg-card p-6" data-testid={`help-category-${c.key}`}>
                   <div className="flex items-center gap-3">

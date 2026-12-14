@@ -5,6 +5,7 @@ import { HelpArticle } from "@/components/HelpArticle";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
@@ -13,13 +14,14 @@ const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as c
  * screen to walk through any more. The stream key stays as the other way in. Old links to #verified land on Connect.
  */
 export default function HelpYoutube() {
+  const radioOn = useRadioSwitch() === "on";
   return (
     <div className="min-h-screen bg-background">
       <NavBar />
       <HelpArticle
         eyebrow="Help · Going out live"
         title="Your show on your own YouTube, too"
-        lead={<>Your studio shows and your Radio slot air on MilitaryVoices.io either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two&nbsp;minutes.</>}
+        lead={<>Your {radioOn ? "studio shows and your Radio slot" : "studio shows"} air on MilitaryVoices.io either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two&nbsp;minutes.</>}
         toc={[["#connect", "Connect your channel"], ["#key", "Or use a stream key"], ["#title", "The title on YouTube"], ["#before", "Before the day"]]}
       >
         <Section n={1} id="connect" title="Connect your channel">
@@ -77,9 +79,9 @@ export default function HelpYoutube() {
               <strong>Live streaming has to be turned on for your channel.</strong> YouTube asks for a phone number and can take
               up to 24 hours the first time, so do it a day ahead. In YouTube Studio: Create → Go&nbsp;live.
             </li>
-            <li>
+            {radioOn && <li>
               <strong>On the Radio,</strong> your channel goes live while your segment is on air and stops when it's&nbsp;over.
-            </li>
+            </li>}
             <li>
               <strong>Facebook, LinkedIn or another site?</strong> In the studio's Go live, press <strong>Add one</strong> and
               paste that site's stream key the same&nbsp;way.

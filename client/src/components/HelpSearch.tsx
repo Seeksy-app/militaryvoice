@@ -4,6 +4,7 @@ import { Search, ArrowRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { searchHelp } from "@/lib/helpIndex";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 import { useGuideName } from "@/components/LoriGuide";
 
 /** Open Alex's chat from anywhere, with a question already typed. */
@@ -19,7 +20,8 @@ export function askAlex(question = "") {
 export function HelpSearch({ compact = false, autoFocus = false }: { compact?: boolean; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   const helper = useGuideName();
-  const results = useMemo(() => (q.trim() ? searchHelp(q).slice(0, compact ? 4 : 8) : []), [q, compact]);
+  const radioOn = useRadioSwitch() === "on";
+  const results = useMemo(() => (q.trim() ? searchHelp(q).filter((e) => radioOn || e.href !== "/help/booth").slice(0, compact ? 4 : 8) : []), [q, compact, radioOn]);
   return (
     <div className="rounded-2xl border border-border bg-card p-4 text-left text-foreground shadow-sm" data-testid="help-search">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

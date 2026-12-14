@@ -2,6 +2,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAdminAuth } from "@/lib/admin-auth";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { showGuide } from "@/components/Guide";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 import { useQuery } from "@tanstack/react-query";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { LogoLockup } from "@/components/Logo";
@@ -142,7 +143,9 @@ export function HostNav({
   const dx = useQuery<{ bookings: { id: number; startAtUtc: string; endAtUtc: string }[] }>({ queryKey: ["/api/dx/mine"], retry: false, staleTime: 60_000 });
   const [tick, setTick] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setTick(Date.now()), 30_000); return () => clearInterval(t); }, []);
-  const nextBooth = (dx.data?.bookings ?? []).filter((b) => Date.parse(b.endAtUtc) + 10 * 60_000 > tick).sort((a, b) => Date.parse(a.startAtUtc) - Date.parse(b.startAtUtc))[0];
+  // Not while Radio is on a break (Andrew, 14 Dec).
+  const radioOn = useRadioSwitch() === "on";
+  const nextBooth = (radioOn ? dx.data?.bookings ?? [] : []).filter((b) => Date.parse(b.endAtUtc) + 10 * 60_000 > tick).sort((a, b) => Date.parse(a.startAtUtc) - Date.parse(b.startAtUtc))[0];
   // What the booth is doing: opens an hour before the time, is on air through the slot, then nothing.
   const boothStatus: Item["status"] = nextBooth ? (() => {
     const start = Date.parse(nextBooth.startAtUtc), end = Date.parse(nextBooth.endAtUtc), opens = start - 60 * 60_000;

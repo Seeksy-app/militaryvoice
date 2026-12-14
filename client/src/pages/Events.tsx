@@ -10,6 +10,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { eventDay, eventTimes } from "@shared/eventTime";
 import { InterestDialog } from "@/components/InterestDialog";
 import { IconTile } from "@/components/ui/icon-tile";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
@@ -33,6 +34,7 @@ const NEXT_RADIO = { week: "2026-12-07", firstUtc: "2026-12-07T12:00:00.000Z", l
 export default function Events() {
   const { data: events, isLoading } = useQuery<PublicEvent[]>({ queryKey: ["/api/events"] });
   const { data: dx } = useQuery<{ days: { startAtUtc: string }[] }>({ queryKey: ["/api/dx"] });
+  const radioOn = useRadioSwitch() === "on";
   const zone = detectLocalTimeZone();
   const items: Item[] = (events ?? []).map((e) => {
     const start = new Date(e.startAtUtc);
@@ -68,7 +70,8 @@ export default function Events() {
   }
   // The next week on air (Andrew, 21 Nov: the week of Mon 7 Dec), shown before its days are in the schedule.
   if (!weeks.has(NEXT_RADIO.week)) weeks.set(NEXT_RADIO.week, [new Date(NEXT_RADIO.firstUtc), new Date(NEXT_RADIO.lastUtc)]);
-  for (const [week, days] of Array.from(weeks.entries())) {
+  // No Radio cards, coming or past, while the station is on a break (Andrew, 14 Dec).
+  for (const [week, days] of radioOn ? Array.from(weeks.entries()) : []) {
     const first = days[0], last = days[days.length - 1];
     // Each date stays on one line ("Fri, Nov 20", never "Nov / 20").
     const day = (d: Date) => formatDateInZone(d, ET).replace(/ /g, "\u00a0");

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 
 // The hero's picture: a real event day, one room at a time — the keynote, a
 // panel, the ballroom camera, the expo floor — crossfading slowly, with just
@@ -55,6 +56,8 @@ function LiveBar({ compact = false }: { compact?: boolean }) {
   const { data } = useQuery<{ day: { startAtUtc: string; endAtUtc: string } | null }>({ queryKey: ["/api/radio"], refetchInterval: 60_000, staleTime: 30_000, retry: false });
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const radioOn = useRadioSwitch() === "on";
+  if (!radioOn) return null;
   const day = data?.day;
   const start = day ? Date.parse(day.startAtUtc) : 0, end = day ? Date.parse(day.endAtUtc) : 0;
   const on = !!day && now >= start && now < end;

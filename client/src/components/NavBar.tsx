@@ -14,6 +14,7 @@ import { useTheme } from "@/lib/theme";
 import { getQueryFn } from "@/lib/queryClient";
 import type { ProfileRow } from "@shared/schema";
 import { foundingOpen } from "@shared/tokens";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 
 function scrollToAnchor(e: React.MouseEvent<HTMLAnchorElement>, href: string) {
   const hash = href.split("#")[1];
@@ -76,7 +77,10 @@ export function NavBar({ product, account, tone = "light", bare = false }: { pro
   // Black Friday leads the bar, as plain text like the rest, while Founding Members 2026 is open (it drops out at
   // 11:59 pm ET Sun 29 Nov). It goes through the counted /go/bf link to /black-friday (Andrew, 29 Nov: "Take Black
   // Friday off the home page HERO… we can still put Black Friday in the nav bar and take them to that page").
-  const links = foundingOpen() ? [{ href: "/go/bf?src=nav", label: "Black Friday", server: true, also: ["/black-friday"] }, ...LINKS] : LINKS;
+  // Radio leaves the bar while the station is on a break (Andrew, 14 Dec).
+  const radioOn = useRadioSwitch() === "on";
+  const base = radioOn ? LINKS : LINKS.filter((l) => l.href !== "/radio");
+  const links = foundingOpen() ? [{ href: "/go/bf?src=nav", label: "Black Friday", server: true, also: ["/black-friday"] }, ...base] : base;
   const { theme, toggle } = useTheme();
 
   // Signed-in podcasters see "Dashboard" instead of "Sign in". 401 → null.
