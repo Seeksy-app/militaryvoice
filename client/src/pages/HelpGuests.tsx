@@ -4,7 +4,7 @@ import { NavBar } from "@/components/NavBar";
 import { HelpArticle, HelpContact, HelpCta, HelpNote, HelpSection, HelpStep } from "@/components/HelpArticle";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Mic2 } from "lucide-react";
-import { ADDONS, FREE_DISCOVERY } from "@shared/tokens";
+import { ADDONS, FREE_DISCOVERY, PLANS, cents } from "@shared/tokens";
 
 /**
  * Book a guest and Be a guest: the two tabs on each show on the Podcast
@@ -21,7 +21,7 @@ export default function HelpGuests() {
       <HelpArticle
         eyebrow="Help · Guests"
         title="Book a guest, or be one"
-        lead={<>Two tabs on your show find people to have on, and shows to go on. They search Discovery for you, which comes with Scale and Pro and is added for you with your first search.</>}
+        lead={<>Two tabs on your show find people to have on, and shows to go on. They search Discovery for you. {ADDONS.discovery.name} is included with {PLANS.pro.name}, and is a {cents(ADDONS.discovery.cents)} a month add-on on {PLANS.creator.name}.</>}
         toc={[["#book", "Book a guest"], ["#email", "Find their email"], ["#pitch", "Be a guest"], ["#saved", "Search and Saved"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="book" title="Book a guest">
@@ -38,7 +38,7 @@ export default function HelpGuests() {
         <HelpSection n={2} id="email" title="Find their email">
           <p><strong>Find their email</strong> looks a person up by their X account. Each one uses a contact email from your month:</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
-            <li>{FREE_DISCOVERY.reveals} a month with Scale or Pro, or {ADDONS.discovery.reveals} with {ADDONS.discovery.name}.</li>
+            <li>{ADDONS.discovery.reveals} a month with {ADDONS.discovery.name}, or {FREE_DISCOVERY.reveals} with {PLANS.creator.name} on its own.</li>
             <li>Used them all? Each one after that is <strong>1 credit</strong>. Once you've paid for one, it's free to see again.</li>
             <li>No X account on file for them? The button is greyed out.</li>
           </ul>

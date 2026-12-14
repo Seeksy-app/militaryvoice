@@ -4,6 +4,7 @@ import { NavBar } from "@/components/NavBar";
 import { HelpArticle, HelpContact, HelpCta, HelpNote, HelpSection, HelpStep, HelpSub } from "@/components/HelpArticle";
 import { SiteFooter } from "@/components/SiteFooter";
 import { CreditCard } from "lucide-react";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 import { ADDONS, CREDIT_PACKS, FREE_DISCOVERY, PLANS, cents } from "@shared/tokens";
 
 /**
@@ -12,6 +13,7 @@ import { ADDONS, CREDIT_PACKS, FREE_DISCOVERY, PLANS, cents } from "@shared/toke
  * we charge; the labels are PlanBilling.tsx's and RecentlyDeleted.tsx's.
  */
 export default function HelpAccount() {
+  const radioOn = useRadioSwitch() === "on";
   useEffect(() => {
     document.title = "Plan, billing and Recently deleted — MilitaryVoices.io help";
   }, []);
@@ -28,7 +30,7 @@ export default function HelpAccount() {
         toc={[["#free", "Growth: what's free"], ["#plans", "Pōstify plans"], ["#credits", "Credits"], ["#discovery", "Discovery Pro"], ["#manage", "Manage billing"], ["#deleted", "Recently deleted"], ["#team", "Co-hosts and your team"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="free" title="Growth: what's free">
-          <p>Growth is the free plan. Your SmartLink, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. Discovery comes with Scale and Pro; for brands and event planners it's free.</p>
+          <p>Growth is the free plan. Your SmartLink, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. {pro.name} is included with {PLANS.pro.name}, and is a {cents(pro.cents)} a month add-on on {PLANS.creator.name}. For brands and event planners, Discovery is free.</p>
         </HelpSection>
 
         <HelpSection n={2} id="plans" title="Pōstify plans">
@@ -55,7 +57,7 @@ export default function HelpAccount() {
         </HelpSection>
 
         <HelpSection n={4} id="discovery" title="Discovery Pro">
-          <p>Discovery comes with Scale and Pro (and is free for brands and event planners), with a taste each month: {FREE_DISCOVERY.searches} searches, {FREE_DISCOVERY.lookups} full creator profiles and {FREE_DISCOVERY.reveals} contact emails. <strong>{pro.name}</strong> raises that to {pro.searches} searches, {pro.lookups} full profiles and {pro.reveals} contact emails a month, and includes Verified creators, for {cents(pro.cents)} a month. It searches 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. It comes with the {PLANS.pro.name} plan, and you don't need a Pōstify plan to buy it on its own. Verified creators (creators who've been on a MilitaryVoices event lineup, with real numbers) comes with the {PLANS.pro.name} plan, or is {cents(ADDONS.verified.cents)} a month on its own.</p>
+          <p><strong>{pro.name}</strong> is included with {PLANS.pro.name}, and is a {cents(pro.cents)} a month add-on on {PLANS.creator.name}. You get {pro.searches} searches, {pro.lookups} full profiles and {pro.reveals} contact emails a month, and Verified creators. Without it, {PLANS.creator.name} has a taste each month: {FREE_DISCOVERY.searches} searches, {FREE_DISCOVERY.lookups} full profiles and {FREE_DISCOVERY.reveals} contact emails. For brands and event planners, Discovery is free. It searches 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. You don't need a plan to buy {pro.name} on its own. Verified creators (creators who've been on a MilitaryVoices event lineup, with real numbers) comes with the {PLANS.pro.name} plan, or is {cents(ADDONS.verified.cents)} a month on its own.</p>
           <HelpStep k="a">In Plan &amp; billing, press <strong>Add {pro.name}</strong>.</HelpStep>
           <HelpStep k="b">Once it's on, the same card shows how many contact emails you have left this month, and <strong>Manage</strong>.</HelpStep>
           <p className="mt-3">Past your monthly contact emails or full profiles, each one is 1 credit, and once you've paid for one it's free to open again. See <Link href="/help/guests" className="font-medium text-primary hover:underline">Book a guest, or be one</Link>.</p>
@@ -84,7 +86,7 @@ export default function HelpAccount() {
         <HelpSection n={7} id="team" title="Co-hosts and your team">
           <p>Your co-hosts don't need an account. They join your show on a link, the same way a guest does.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
-            <li><strong>Your Radio show:</strong> in your Radio show, press <strong>Copy guest link</strong>, next to your show name, and send it to them. The same button is there before it opens.</li>
+            {radioOn && <li><strong>Your Radio show:</strong> in your Radio show, press <strong>Copy guest link</strong>, next to your show name, and send it to them. The same button is there before it opens.</li>}
             <li><strong>Your studio:</strong> in your studio, press <strong>Invite guests</strong> at the top to copy your link, and send it. They open it, type their name, and come in.</li>
             <li><strong>Zoom:</strong> they join your Zoom meeting as usual. The recording comes into your Library from your own Zoom account.</li>
           </ul>

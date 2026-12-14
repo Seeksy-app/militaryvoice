@@ -17,7 +17,8 @@ function Words({ href, label }: { href?: string; label?: string }) {
 /**
  * Wraps a Radio page: the page itself while Radio is on, the break screen while it's off.
  *  - "page": the site's own bar and footer around it; "booth": the whole window; "embed": the small player on other sites.
- * Someone already in a booth when the switch is flipped isn't thrown out of it.
+ * Someone already in a booth when the switch is flipped keeps the page: the server takes them out of the room, and the
+ * booth's own "left" screen says Radio is on a break.
  */
 export function RadioGate({ kind = "page", children }: { kind?: "page" | "booth" | "embed"; children: ReactNode }) {
   const state = useRadioSwitch();

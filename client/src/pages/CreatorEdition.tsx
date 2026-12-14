@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import QRCode from "qrcode";
 import { FlipView, FLIP_CSS } from "./CreatorEditionFlip";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 
 /**
  * VOICES · The Creator Edition. A 50-page magazine about the platform, at /creator-edition (second pass, 28 Nov 2026).
@@ -748,6 +749,8 @@ function Ad({ src, alt, id, children }: { src: string; alt: string; id?: string;
 const svgQr = (url: string) => QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#000741", light: "#ffffff" } });
 
 export default function CreatorEdition() {
+  // The Radio spread (36–37) and its mentions leave while Radio is off; the other pages keep their numbers.
+  const radioOn = useRadioSwitch() === "on";
   // Barlow Condensed for the LIVE spread's name, the Production Command look (Andrew, 30 Nov). Loaded only here.
   useEffect(() => {
     if (document.getElementById("ce-barlow")) return;
@@ -876,7 +879,7 @@ export default function CreatorEdition() {
                 [32, "Excellence in Storytelling", "Our 2026 award"],
                 [34, "The keepsake", "VOICES of the Military"],
                 [35, "Events", "Host your own"],
-                [36, "MilitaryVoices Radio", "Get on the air"],
+                ...(radioOn ? [[36, "MilitaryVoices Radio", "Get on the air"]] : []),
                 [38, "The producer who never sleeps", "Feature: SI on the night shift"],
                 [40, "Every episode, every shape", "Feature: one recording, everywhere"],
                 [42, "Found in the noise", "Feature: being found"],
@@ -1029,7 +1032,7 @@ export default function CreatorEdition() {
             <p className="deck" style={{ maxWidth: 560 }}>Alex is the superintelligence, or SI, built into MilitaryVoices.io. Alex runs our live shows, so you can think about your guest, not the clock.</p>
             <div className="por"><img src="/mag/alex-portrait.jpg" alt="Alex, the MilitaryVoices SI producer" /></div>
             <div className="side">
-              <div><h4>On the air with you</h4><p>On MilitaryVoices Radio and at our events, Alex introduces you and keeps the hand-offs moving.</p></div>
+              <div><h4>On the air with you</h4><p>{radioOn ? "On MilitaryVoices Radio and at our events," : "At our events,"} Alex introduces you and keeps the hand-offs moving.</p></div>
               <div><h4>A check before you go on</h4><p>Guests check their camera and mic with Alex first.</p></div>
               <div><h4>Ask Alex, any time</h4><p>Type what you'd like to do, and Alex answers in plain words.</p></div>
             </div>
@@ -1317,7 +1320,7 @@ export default function CreatorEdition() {
         </Frame>
 
         {/* 36–37 · Radio */}
-        <Frame w={1632} label="Pages 36 and 37: MilitaryVoices Radio">
+        {radioOn && <Frame w={1632} label="Pages 36 and 37: MilitaryVoices Radio">
           <section className="pg full" id="p36">
             <img className="photo" src={IMG("radio.jpg")} alt="" style={{ objectPosition: "62% 50%" }} />
             <div className="grad" />
@@ -1347,7 +1350,7 @@ export default function CreatorEdition() {
             <div className="onair" style={{ marginTop: "auto" }}><i />Free during the beta · Share it: militaryvoices.io/radio</div>
             <Folio n={37} name="Radio" side="r" />
           </section>
-        </Frame>
+        </Frame>}
 
         {/* 38–43 · Features (Andrew, 29 Nov: three Wired-style SI articles, picked from the pitches). Every claim is something on these pages
             or live on the platform today; no invented numbers, and the people in the photographs were created for this issue. */}
@@ -1367,7 +1370,7 @@ export default function CreatorEdition() {
             <p className="ft-pull">Speed is the machine's job. Judgment stays with the person whose name is on the show.</p>
             <div className="ft-body">
               <p>Every podcast that sounds effortless has someone behind it doing the unglamorous work. Somebody books the guest and sends the link. Somebody checks the mic before the red light goes on, keeps an eye on the clock, writes the notes afterward and turns an hour of talk into something people will find. On a network show, that somebody is a producer. On most military and veteran shows, it's the host, after a full day of everything else.</p>
-              <p>That's the work MilitaryVoices.io hands to Alex, our SI producer. On MilitaryVoices Radio, Alex checks every guest's camera and mic before they go on, introduces the show and keeps the hand-offs moving. The clock never cuts anyone off: the show moves on when the host is done.</p>
+              <p>That's the work MilitaryVoices.io hands to Alex, our SI producer. {radioOn ? "On MilitaryVoices Radio," : "At our events,"} Alex checks every guest's camera and mic before they go on, introduces the show and keeps the hand-offs moving. The clock never cuts anyone off: the show moves on when the host is done.</p>
               <p>Then the recording stops, and the second shift starts. Pōstify writes the transcript, finds the moments that stand on their own and cuts them into captioned clips in three shapes. It cleans the ums, false starts and dead air out of a copy of the episode. Your show's website gets a page for it, with the notes, the transcript and the clips.</p>
               <p>What SI doesn't do is publish without asking. Clips wait in Pōstify until you've looked at them, and nothing goes to your social accounts without your say.</p>
               <p>And when it's late and you can't find a setting, Ask Alex sits at the top of your dashboard. Type what you want to do, and the answer comes back in plain words.</p>
@@ -1580,7 +1583,7 @@ export default function CreatorEdition() {
           </section>
         </Frame>
       </main>
-      {flip && <FlipView stackRef={stackRef} />}
+      {flip && <FlipView key={String(radioOn)} stackRef={stackRef} />}
     </div>
   );
 }

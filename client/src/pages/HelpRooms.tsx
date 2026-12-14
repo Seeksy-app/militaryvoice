@@ -3,6 +3,7 @@ import { NavBar } from "@/components/NavBar";
 import { HelpArticle, HelpContact, HelpCta, HelpNote, HelpSection, HelpStep, HelpSub } from "@/components/HelpArticle";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Video } from "lucide-react";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 
 /**
  * Your studio (/help/studio; /help/rooms redirects here). Called "Rooms" until 21 Nov 2026.
@@ -10,6 +11,7 @@ import { Video } from "lucide-react";
  * the dashboard's Studio screen (StudioHome.tsx); the messages are server/myStudio.ts's.
  */
 export default function HelpRooms() {
+  const radioOn = useRadioSwitch() === "on";
   useEffect(() => {
     document.title = "Your studio — MilitaryVoices.io help";
   }, []);
@@ -76,7 +78,7 @@ export default function HelpRooms() {
           <HelpStep k="b">Type a name (like Facebook), paste the server (it starts rtmp:// or rtmps://) and the stream key, then save it.</HelpStep>
           <HelpStep k="c">On the Studio screen, each key has a switch to turn it on or off for your next Go live. The bin removes it.</HelpStep>
           <p className="mt-3">You can add up to six. Go live needs at least one place to go: YouTube or a key.</p>
-          <p className="mt-3">On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See <a href="/prepare" className="font-medium text-primary hover:underline">the podcaster guide</a>.</p>
+          <p className="mt-3">{radioOn ? "On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio." : "On a live event day, your slot goes out from the green room, not your studio."} See <a href="/prepare" className="font-medium text-primary hover:underline">the podcaster guide</a>.</p>
         </HelpSection>
 
         <HelpContact n={8} />

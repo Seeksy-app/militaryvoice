@@ -1,6 +1,7 @@
 import "@livekit/components-styles";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRadioSwitch } from "@/lib/radioSwitch";
 import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, RoomAudioRenderer, useLocalParticipant, useMaybeTrackRefContext, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
 import { ConnectionState, LocalAudioTrack, LocalVideoTrack, MediaDeviceFailure, RoomEvent, Track, type RemoteParticipant, type Room } from "livekit-client";
 import { Check, CircleAlert, Clapperboard, Copy, Loader2, LogIn, Mic, MicOff, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
@@ -409,7 +410,16 @@ export function AudioOnlyTile({ info, shift = 0, sent, media, room }: { info: In
  * to the whole window so it sits dead centre however wide the screen is.
  */
 export function LeftShow({ info, now, onBack }: { info: Info; now: number; onBack: () => void }) {
-  const open = now < Date.parse(info.closesAtUtc);
+  // Switching Radio off takes everyone out of the room, so ask again here: while it's off there is no way back in.
+  const qc = useQueryClient();
+  const off = useRadioSwitch() === "off";
+  useEffect(() => {
+    const ask = () => void qc.invalidateQueries({ queryKey: ["/api/radio"] });
+    ask();
+    const t = setInterval(ask, 10_000);
+    return () => clearInterval(t);
+  }, [qc]);
+  const open = !off && now < Date.parse(info.closesAtUtc);
   const over = now >= Date.parse(info.offAirAtUtc);
   const started = now >= Date.parse(info.onAirAtUtc);
   const mine = info.role !== "guest";
@@ -420,9 +430,9 @@ export function LeftShow({ info, now, onBack }: { info: Info; now: number; onBac
   return (
     <div className="fixed inset-0 grid place-items-center overflow-y-auto bg-[#000741] p-6 text-white" data-testid="booth-left">
       <div className="flex w-full max-w-md flex-col items-center gap-5 text-center">
-        <p className="text-2xl font-bold [text-wrap:balance]">{over ? "Your Radio show is over" : "You've left your Radio show"}</p>
-        {!mine && over && <p className="-mt-2 text-white/75">Thanks for being on the show.</p>}
-        {mine && started && <p className="-mt-2 text-white/75 [text-wrap:balance]">{over ? "Your recording will be in your Library in a few minutes." : "Your recording will be in your Library a few minutes after the show."}</p>}
+        <p className="text-2xl font-bold [text-wrap:balance]">{off ? "MilitaryVoices Radio is taking a\u00a0break." : over ? "Your Radio show is over" : "You've left your Radio show"}</p>
+        {!off && !mine && over && <p className="-mt-2 text-white/75">Thanks for being on the show.</p>}
+        {!off && mine && started && <p className="-mt-2 text-white/75 [text-wrap:balance]">{over ? "Your recording will be in your Library in a few minutes." : "Your recording will be in your Library a few minutes after the show."}</p>}
         {over
           ? <div className="flex flex-col items-center gap-4">{library}{back}</div>
           : <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-center">{back}{library}</div>}

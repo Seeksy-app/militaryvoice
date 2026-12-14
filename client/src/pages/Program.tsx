@@ -17,7 +17,7 @@ import { ShowCorner, StageGrid, useStageRoom, type StageTile } from "@/component
 type Booking = { id: number; logo?: string; logoPlate?: string; show: string; host: string; photo: string; about?: string; mediaUrl?: string; startAtUtc: string; endAtUtc: string; onAirAtUtc: string; offAirAtUtc: string };
 type Replay_ = { id: number; show: string; host: string; photo: string; mediaUrl: string; durationSec: number };
 type VoiceInfo = { welcomeUrl: string; welcomeSec: number; signoffUrl: string; signoffSec: number; bedUrl?: string };
-type Program = { eventId: number; day: string; startAtUtc: string; endAtUtc: string; fillerUrl: string; voice?: VoiceInfo; dayIndex?: number; replays?: Replay_[]; bookings: Booking[] };
+type Program = { off?: boolean; eventId: number; day: string; startAtUtc: string; endAtUtc: string; fillerUrl: string; voice?: VoiceInfo; dayIndex?: number; replays?: Replay_[]; bookings: Booking[] };
 
 const ET = "America/New_York";
 const hm = (iso: string) => new Date(iso).toLocaleTimeString("en-US", { timeZone: ET, hour: "numeric", minute: "2-digit" });
@@ -32,7 +32,7 @@ function Face({ photo, size = 220 }: { photo: string; size?: number }) {
     : <div className="rounded-full bg-white/10 ring-8 ring-[#F0A71F]/60" style={{ width: size, height: size }} />;
 }
 
-function Card({ eyebrow, title, sub, photo, foot }: { eyebrow: string; title: string; sub?: string; photo?: string; foot?: string }) {
+function Card({ eyebrow, title, sub, photo, foot, off }: { eyebrow: string; title: string; sub?: string; photo?: string; foot?: string; /** Radio is on a break: no hours. */ off?: boolean }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center bg-[radial-gradient(ellipse_at_top,#0a2a6b_0%,#000741_60%)] px-24 text-white">
       <div className="flex items-center gap-16">
@@ -44,7 +44,7 @@ function Card({ eyebrow, title, sub, photo, foot }: { eyebrow: string; title: st
           {foot && <p className="mt-10 text-3xl font-bold text-[#F0A71F]">{foot}</p>}
         </div>
       </div>
-      <p className="absolute bottom-10 left-24 text-xl font-bold uppercase tracking-[0.18em] text-white/60">MilitaryVoices Radio · Live From Anywhere · M–F 7 am – 10 pm ET</p>
+      <p className="absolute bottom-10 left-24 text-xl font-bold uppercase tracking-[0.18em] text-white/60">MilitaryVoices Radio{off ? "" : " · Live From Anywhere · M–F 7 am – 10 pm ET"}</p>
     </div>
   );
 }
@@ -256,7 +256,7 @@ export default function Program() {
   const [audioOnlyOk, setAudioOnlyOk] = useState(false);
   useEffect(() => { if (!audioOnly) { setAudioOnlyOk(false); return; } const t = setTimeout(() => setAudioOnlyOk(true), 2500); return () => clearTimeout(t); }, [audioOnly]);
   const demoAudio = !token && !listen && params.get("demo") === "audio" && !!current;
-  const nextLine = next ? `Up next at ${hm(next.startAtUtc)}: ${next.show}` : "Back weekdays at 7 am Eastern";
+  const nextLine = next ? `Up next at ${hm(next.startAtUtc)}: ${next.show}` : program.data?.off ? "" : "Back weekdays at 7 am Eastern";
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-[#000741] [container-type:size]" data-stage-root>
       {phase === "live" && !current!.mediaUrl && tiles.length > 0 && <StageGrid tiles={tiles} meta={{ status: "Live" }} caption={caption} />}
@@ -275,9 +275,9 @@ export default function Program() {
       {phase === "filler" && !fill && (program.data?.fillerUrl
         ? <>
             <video src={program.data.fillerUrl} autoPlay loop playsInline muted={muted} className="absolute inset-0 h-full w-full object-cover" />
-            <div className="absolute bottom-8 left-8 rounded-2xl bg-[#000741]/85 px-7 py-4 text-3xl font-bold text-white">{nextLine}</div>
+            {nextLine && <div className="absolute bottom-8 left-8 rounded-2xl bg-[#000741]/85 px-7 py-4 text-3xl font-bold text-white">{nextLine}</div>}
           </>
-        : <Card eyebrow="MilitaryVoices Radio" title="Live From Anywhere" sub={nextLine} />)}
+        : <Card eyebrow="MilitaryVoices Radio" title={program.data?.off ? "Taking a break" : "Live From Anywhere"} sub={nextLine} off={program.data?.off} />)}
 
       {next && phase !== "intro" && (
         <div className="pointer-events-none absolute bottom-10 right-10 z-10 max-w-[900px] rounded-3xl bg-[#000741]/85 px-9 py-5 text-white shadow-2xl ring-1 ring-white/20" data-testid="radio-up-next" style={listen && tapped ? { bottom: "11rem" } : undefined}>
