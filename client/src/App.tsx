@@ -82,6 +82,7 @@ import Pricing from "@/pages/Pricing";
 import Features from "@/pages/Features";
 import Connect from "@/pages/Connect";
 import BlackFriday from "@/pages/BlackFriday";
+import { foundingOpen } from "@shared/tokens";
 import LiveApp from "@/pages/live/LiveApp";
 
 /**
@@ -221,7 +222,9 @@ function AppRouter() {
       <Route path="/features">{() => <Features />}</Route>
       {/* Claude and ChatGPT's consent page (connector, 28 Nov); the sign-in service sends people here. */}
       <Route path="/connect">{() => <Connect />}</Route>
-      <Route path="/black-friday">{() => <BlackFriday />}</Route>
+      {/* Founding Members 2026 closed on 6 Dec: the page gives way to Pricing. The server does the same on a full load; this
+          is for an address opened inside the app, such as from an old tab. */}
+      <Route path="/black-friday">{() => (foundingOpen() ? <BlackFriday /> : <Redirect to="/pricing" replace />)}</Route>
       <Route path="/vfw">{() => <SponsorVFW />}</Route>
       {/* Each screen has its own address, so a tab can be linked, bookmarked
           and reached with the back button. /host/dashboard stays the home
