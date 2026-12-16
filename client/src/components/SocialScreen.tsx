@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ClipRow, HostPostRow, PostMetrics, PostResult, RecordingRow, SocialPlatform } from "@shared/schema";
-import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Film, ImagePlus, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X } from "lucide-react";
+import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
 
 /**
@@ -42,6 +42,10 @@ const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Dat
 /** A datetime-local value for a time. */
 const local = (t: number) => { const d = new Date(t); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
+/** What Create post opens on. Images: their saved pictures (16 Dec 2026), with the caption kept beside each. */
+type PickKind = "clips" | "episodes" | "images" | "upload";
+type SavedImage = { id: string; storageKey: string; title: string; caption: string; url: string };
+
 /** Three doors on one desk: Social (post, and what's queued), Calendar (the week), Analytics (how the posts did). */
 export function SocialScreen({ view = "social" }: { view?: "social" | "calendar" | "analytics" }) {
   const { toast } = useToast();
@@ -49,15 +53,15 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   const [target, setTarget] = useState<PostTarget | null>(null);
   const [targetAt, setTargetAt] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState<string | null>(null); // Create post, optionally for a slot (datetime-local)
-  const [pickKind, setPickKind] = useState<"clips" | "episodes" | "upload">("clips");
+  const [pickKind, setPickKind] = useState<PickKind>("clips");
   const [dropped, setDropped] = useState<File | null>(null);
   // Read by create(), which the nav's + Create post calls from an effect.
   const lockedRef = useRef(false);
   const upgradeRef = useRef<() => void>(() => {});
-  const create = (k: "clips" | "episodes" | "upload", file?: File) => { if (lockedRef.current) return upgradeRef.current(); setPickKind(k); setDropped(file ?? null); setPicking(""); };
+  const create = (k: PickKind, file?: File) => { if (lockedRef.current) return upgradeRef.current(); setPickKind(k); setDropped(file ?? null); setPicking(""); };
   // + Create post from the nav: arrive with it started (or start it here, if Social is already open).
   useEffect(() => {
-    const go = (k: unknown) => { if (k === "clips" || k === "episodes" || k === "upload") create(k); };
+    const go = (k: unknown) => { if (k === "clips" || k === "episodes" || k === "images" || k === "upload") create(k); };
     try { const k = sessionStorage.getItem("mv_social_create"); if (k) { sessionStorage.removeItem("mv_social_create"); go(k); } } catch { /* fine */ }
     const on = (e: Event) => { try { sessionStorage.removeItem("mv_social_create"); } catch { /* fine */ } go((e as CustomEvent).detail); };
     window.addEventListener("mv-social-create", on);
@@ -195,6 +199,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
             <DropdownMenuItem onSelect={() => create("upload")} className="gap-3 rounded-lg px-3 py-2.5 text-sm" data-testid="social-create-upload"><Upload className="h-5 w-5" /> Upload new</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => create("clips")} className="gap-3 rounded-lg px-3 py-2.5 text-sm" data-testid="social-create-clip"><Clapperboard className="h-5 w-5" /> Choose a clip</DropdownMenuItem>
             <DropdownMenuItem onSelect={() => create("episodes")} className="gap-3 rounded-lg px-3 py-2.5 text-sm" data-testid="social-create-episode"><Film className="h-5 w-5" /> Choose an episode</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => create("images")} className="gap-3 rounded-lg px-3 py-2.5 text-sm" data-testid="social-create-image"><ImagesIcon className="h-5 w-5" /> Choose an image</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <div className="mb-1.5 ml-auto flex shrink-0 items-center gap-2">
@@ -273,7 +278,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>Create post</DialogTitle>
-            <DialogDescription>{picking ? `For ${fmtWhen(new Date(picking).getTime())}. ` : ""}Pick a clip or an episode from your Library, or upload something new.</DialogDescription>
+            <DialogDescription>{picking ? `For ${fmtWhen(new Date(picking).getTime())}. ` : ""}Pick a clip, an episode or an image, or upload something new.</DialogDescription>
           </DialogHeader>
           <LibraryPicker
             initial={pickKind}
@@ -284,7 +289,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
             usedEpisodes={usedEpisodes}
             onClip={(c) => { const at = picking || undefined; setPicking(null); postClip(c, at); }}
             onEpisode={(r) => { const at = picking || undefined; setPicking(null); postEpisode(r, at); }}
-            onPhoto={(ph) => { const at = picking || undefined; setPicking(null); setTargetAt(at); setTarget({ kind: "photo", id: 0, title: ph.title, storageKey: ph.storageKey, preview: ph.preview }); }}
+            onPhoto={(ph) => { const at = picking || undefined; setPicking(null); setTargetAt(at); setTarget({ kind: "photo", id: 0, title: ph.title, storageKey: ph.storageKey, preview: ph.preview, caption: ph.caption }); }}
             onVideo={async (id) => {
               const at = picking || undefined;
               // Filed in the Library: read its title back, then post it like any episode.
@@ -512,17 +517,24 @@ function UsedTag({ state }: { state?: "Scheduled" | "Posted" }) {
   return <span className={`mx-2 mt-2 inline-flex w-fit items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold text-white ${state === "Scheduled" ? "bg-[#053877]" : "bg-emerald-500"}`}><Check className="h-2.5 w-2.5" /> {state}</span>;
 }
 
-function LibraryPicker({ initial = "clips", initialFile = null, clips, episodes, used, usedEpisodes, onClip, onEpisode, onPhoto, onVideo }: { initial?: "clips" | "episodes" | "upload"; initialFile?: File | null; clips: ClipRow[]; episodes: RecordingRow[]; used: Map<number, "Scheduled" | "Posted">; usedEpisodes: Map<number, "Scheduled" | "Posted">; onClip: (c: ClipRow) => void; onEpisode: (r: RecordingRow) => void; onPhoto: (p: { storageKey: string; preview: string; title: string }) => void; onVideo: (id: number) => void }) {
-  const [kind, setKind] = useState<"clips" | "episodes" | "upload">(initial);
+function LibraryPicker({ initial = "clips", initialFile = null, clips, episodes, used, usedEpisodes, onClip, onEpisode, onPhoto, onVideo }: { initial?: PickKind; initialFile?: File | null; clips: ClipRow[]; episodes: RecordingRow[]; used: Map<number, "Scheduled" | "Posted">; usedEpisodes: Map<number, "Scheduled" | "Posted">; onClip: (c: ClipRow) => void; onEpisode: (r: RecordingRow) => void; onPhoto: (p: { storageKey: string; preview: string; title: string; caption?: string }) => void; onVideo: (id: number) => void }) {
+  const [kind, setKind] = useState<PickKind>(initial);
   const { toast } = useToast();
+  const qc = useQueryClient();
   const [pct, setPct] = useState<number | null>(null);
+  const images = useQuery<SavedImage[]>({ queryKey: ["/api/host/social-images"], queryFn: async () => (await apiRequest("GET", "/api/host/social-images")).json() });
+  const imageList = images.data ?? [];
+  const [removing, setRemoving] = useState<SavedImage | null>(null);
   const photo = async (file: File) => {
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return toast({ title: "A JPG, PNG or WebP, please", variant: "destructive" });
     if (file.size > 8 * 1024 ** 2) return toast({ title: "Keep it under 8MB", description: "Instagram and others turn larger pictures down.", variant: "destructive" });
     try {
       setPct(0);
       const storageKey = await uploadToStorage(file, setPct);
-      onPhoto({ storageKey, preview: URL.createObjectURL(file), title: file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim() });
+      const title = file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ").trim();
+      // Kept in Images too, so it's there to post again. Never holds up this post.
+      void apiRequest("POST", "/api/host/social-images", { storageKey, title }).then(() => qc.invalidateQueries({ queryKey: ["/api/host/social-images"] })).catch(() => {});
+      onPhoto({ storageKey, preview: URL.createObjectURL(file), title });
     } catch (e) {
       toast({ title: "Couldn't upload that", description: (e as Error).message, variant: "destructive" });
     } finally {
@@ -538,11 +550,25 @@ function LibraryPicker({ initial = "clips", initialFile = null, clips, episodes,
   return (
     <div>
       <div className="mb-3 inline-flex rounded-full border border-border p-0.5 text-xs">
-        {(["clips", "episodes", "upload"] as const).map((k) => (
-          <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-full px-3 py-1 font-semibold ${kind === k ? "bg-[#053877] text-white" : "text-muted-foreground hover:text-foreground"}`} data-testid={`social-pick-tab-${k}`}>{k === "upload" ? "Upload new" : k === "clips" ? "Clips" : "Episodes"}{k !== "upload" && <span className="ml-1 opacity-70">{k === "clips" ? clips.length : episodes.length}</span>}</button>
+        {(["clips", "episodes", "images", "upload"] as const).map((k) => (
+          <button key={k} type="button" onClick={() => setKind(k)} className={`rounded-full px-3 py-1 font-semibold ${kind === k ? "bg-[#053877] text-white" : "text-muted-foreground hover:text-foreground"}`} data-testid={`social-pick-tab-${k}`}>{k === "upload" ? "Upload new" : k === "clips" ? "Clips" : k === "images" ? "Images" : "Episodes"}{k !== "upload" && <span className="ml-1 opacity-70">{k === "clips" ? clips.length : k === "images" ? imageList.length : episodes.length}</span>}</button>
         ))}
       </div>
-      {kind === "upload" ? (
+      {kind === "images" ? (
+        imageList.length ? (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3">
+            {imageList.map((m) => (
+              <div key={m.id} className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-border hover:border-[#053877]/50">
+                <button type="button" onClick={() => onPhoto({ storageKey: m.storageKey, preview: m.url, title: m.title, caption: m.caption })} className="flex min-w-0 flex-col text-left" data-testid={`social-pick-image-${m.id}`}>
+                  <span className="relative block aspect-square bg-muted"><img src={m.url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-contain" /></span>
+                  <span className="line-clamp-2 p-2 text-xs font-semibold leading-snug">{m.title}</span>
+                </button>
+                <button type="button" onClick={() => setRemoving(m)} aria-label={`Remove ${m.title}`} className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1 text-white opacity-0 transition-opacity hover:bg-black/80 focus:opacity-100 group-hover:opacity-100" data-testid={`social-remove-image-${m.id}`}><X className="h-3.5 w-3.5" /></button>
+              </div>
+            ))}
+          </div>
+        ) : <p className="text-sm text-muted-foreground">{images.isLoading ? "Loading your images…" : "No images yet. A picture you upload to post is kept here, ready to post again."}</p>
+      ) : kind === "upload" ? (
         // Something new to post: a picture for this post, or a video (kept in the Library, where Pōstify can clip it too).
         <div className="grid gap-3 sm:grid-cols-2">
           <label className={`flex min-h-[12rem] cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border p-6 text-center transition-colors hover:border-[#053877]/50 ${pct !== null ? "pointer-events-none opacity-70" : ""}`} data-testid="social-upload-photo">
@@ -584,6 +610,14 @@ function LibraryPicker({ initial = "clips", initialFile = null, clips, episodes,
         <PodcastEpisodeGrid testid="social-pick-podcast" onPick={(rec) => onEpisode(rec)} />
         </>
       )}
+      <ConfirmDelete
+        open={!!removing}
+        onOpenChange={(v) => !v && setRemoving(null)}
+        title={`Remove "${removing?.title || "this image"}" from Images?`}
+        description="Any post you made with it keeps it."
+        url={removing ? `/api/host/social-images/${removing.id}` : ""}
+        onDeleted={() => void qc.invalidateQueries({ queryKey: ["/api/host/social-images"] })}
+      />
     </div>
   );
 }

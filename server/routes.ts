@@ -165,6 +165,7 @@ import { registerFinances } from "./finances.js";
 import { registerWorldLabs } from "./worldlabs.js";
 import { registerSite } from "./site.js";
 import { registerGtm } from "./gtm.js";
+import { registerSocialImages } from "./socialImages.js";
 import { registerSocialCleanup } from "./socialCleanup.js";
 import { postCoverUrl, registerPostCovers } from "./postCovers.js";
 import { registerPromo, noteFoundingTrial } from "./promo.js";
@@ -3948,7 +3949,8 @@ export function registerRoutes(app: Express): void {
       const photoUrl = await signedRecordingUrl(key, 7 * 24 * 3600);
       const out = await publishAndRecord({
         email, kind: "photo", refId: 0, shape: "", title, description, platforms, when: when || "", queue: req.body?.queue === true, mediaKey: key,
-        publish: (x) => publishPhoto({ username: profile.uploadPostUsername!, platforms, photoUrl, title, description: description || undefined, scheduledDate: x.scheduledDate, timezone: x.scheduledDate ? String(req.body?.timezone ?? "") || undefined : undefined, addToQueue: x.addToQueue, externalId: x.externalId }),
+        // Instagram posts only the title unless it's given the caption itself (16 Dec: a saved image's caption must reach it).
+        publish: (x) => publishPhoto({ username: profile.uploadPostUsername!, platforms, photoUrl, title, description: description || undefined, instagramCaption: description || undefined, scheduledDate: x.scheduledDate, timezone: x.scheduledDate ? String(req.body?.timezone ?? "") || undefined : undefined, addToQueue: x.addToQueue, externalId: x.externalId }),
       });
       res.json({ ok: true, ...out });
     } catch (err: any) {
@@ -7633,6 +7635,7 @@ export function registerRoutes(app: Express): void {
   registerWorldLabs(app, requireAdmin);
   registerSite(app);
   registerGtm(app, requireAdmin);
+  registerSocialImages(app, requireHostSession, requireAdmin);
   registerSocialCleanup(app, requireAdmin);
   registerPostCovers(app);
   registerPromo(app, requireAdmin);

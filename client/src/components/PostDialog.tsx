@@ -129,8 +129,8 @@ export type PostTarget =
   /** A whole episode: YouTube, and LinkedIn when it fits. clipsFrom: the episode its clips hang off (an edited copy's original). */
   | { kind: "recording"; id: number; title: string; clipsFrom?: number }
   | { kind: "clip"; id: number; title: string; caption?: string; shapes: ("vertical" | "square" | "wide")[] }
-  /** A picture uploaded just for this post (not kept in the Library). */
-  | { kind: "photo"; id: 0; title: string; storageKey: string; preview: string };
+  /** A picture: uploaded for this post, or picked from Social's Images (caption: the one saved with it). */
+  | { kind: "photo"; id: 0; title: string; storageKey: string; preview: string; caption?: string };
 
 const SHAPE_LABEL = { vertical: "Vertical 9:16", square: "Square 1:1", wide: "Wide 16:9" } as const;
 
@@ -274,7 +274,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   useEffect(() => {
     if (!target) return;
     setTitle(target.kind === "recording" ? postableTitle(target.title) : target.title);
-    setDescription(target.kind === "clip" ? target.caption ?? "" : "");
+    setDescription(target.kind === "clip" || target.kind === "photo" ? target.caption ?? "" : "");
     setLiOwn(false);
     setLiText("");
     setShape(target.kind === "clip" ? target.shapes[0] ?? "vertical" : "vertical");
