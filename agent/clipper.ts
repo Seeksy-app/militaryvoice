@@ -639,6 +639,38 @@ export function frameAround(focus: Box, within: Box, aspect: number): Box {
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 }
 
+/**
+ * Headroom (Andrew, 16 Dec 2026: Dennis's head touched the title band on Frank's #62 clips). When the framed box is
+ * already at the top of the picture and the head is closer than 10% of the frame to it, cropping can't help: the camera
+ * cut them off. Then the crop widens a little (keeping the speaker centred) and the picture sits lower on the stage
+ * over a blur of itself, so the head gets air above it. Never more than 18% of the frame; none when it isn't needed.
+ */
+export function headroomFor(f: Box, focus: Box, within: Box): { crop: Box; fgShare: number } | null {
+  const want = 0.1 * f.h;
+  const gap = focus.y - f.y;
+  if (f.y > within.y + 1 || gap >= want) return null;
+  let extra = Math.min(want - gap, 0.18 * f.h);
+  let w = f.w * (f.h + extra) / f.h;
+  if (w > within.w) { w = within.w; extra = f.h * (w / f.w) - f.h; }
+  if (extra < 0.02 * f.h) return null;
+  const cx = f.x + f.w / 2;
+  const x = Math.min(Math.max(within.x, cx - w / 2), within.x + within.w - w);
+  return { crop: { x: Math.round(x), y: f.y, w: Math.round(w), h: f.h }, fgShare: f.h / (f.h + extra) };
+}
+
+/** A framed speaker onto the stage, with headroom when the camera left none (headroomFor). */
+function framedChain(input: string, f: Box, focus: Box | null, within: Box, W: number, videoH: number, out: string, post = ""): string[] {
+  const hr = focus ? headroomFor(f, focus, within) : null;
+  if (!hr) return [`[${input}]crop=${even(f.w)}:${even(f.h)}:${f.x}:${f.y},scale=${W}:${videoH},setsar=1${post}[${out}]`];
+  const c = hr.crop, fgH = even(videoH * hr.fgShare);
+  return [
+    `[${input}]crop=${even(c.w)}:${even(c.h)}:${c.x}:${c.y},split=2[${out}hb][${out}hf]`,
+    `[${out}hb]scale=${W}:${videoH}:force_original_aspect_ratio=increase,crop=${W}:${videoH},scale=${even(W / 8)}:${even(videoH / 8)},boxblur=4:2,scale=${W}:${videoH},setsar=1[${out}bg]`,
+    `[${out}hf]scale=${W}:${fgH},setsar=1[${out}fg]`,
+    `[${out}bg][${out}fg]overlay=0:${videoH - fgH}${post}[${out}]`,
+  ];
+}
+
 /** No speaker found in a shot: the picture's full height, centred (Creatomate's rule). */
 function wholeHeight(r: Box, aspect: number): Box {
   const w = Math.min(r.w, r.h * aspect);
@@ -720,7 +752,7 @@ export async function render(
     shots.forEach((sh, k) => {
       const f = sh.focus ? frameAround(sh.focus, r, aspect) : wholeHeight(r, aspect);
       shotInputs.push("-ss", String(m.startSec + sh.from), "-t", (sh.to - sh.from).toFixed(3), "-i", source);
-      chain.push(`[${k + 1}:v]crop=${even(f.w)}:${even(f.h)}:${f.x}:${f.y},scale=${W}:${videoH},setsar=1,fps=30,format=yuv420p[s${k}]`);
+      chain.push(...framedChain(`${k + 1}:v`, f, sh.focus, r, W, videoH, `s${k}`, ",fps=30,format=yuv420p"));
     });
     chain.push(`${shots.map((_, k) => `[s${k}]`).join("")}concat=n=${shots.length}:v=1:a=0[stage]`);
   } else if ((words || (geo as { keepWhole?: boolean } | undefined)?.keepWhole) && !focusOf(geo)) {
@@ -734,7 +766,7 @@ export async function render(
   } else if (focusOf(geo) && r) {
     // One camera on a room: frame the speaker, not the whole table.
     const f = frameAround(focusOf(geo)!, r, W / videoH);
-    chain.push(`[0:v]crop=${even(f.w)}:${even(f.h)}:${f.x}:${f.y},scale=${W}:${videoH},setsar=1[stage]`);
+    chain.push(...framedChain("0:v", f, focusOf(geo), r, W, videoH, "stage"));
   } else {
     // One camera: fill the frame and let the sides go. A single speaker sits
     // in the middle of their own shot, so the edges are wall.
