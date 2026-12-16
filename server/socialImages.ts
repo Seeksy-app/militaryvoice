@@ -9,7 +9,7 @@ import type { Express, RequestHandler } from "express";
 import crypto from "node:crypto";
 import { storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
-import { signedRecordingUpload, signedRecordingUrl } from "./recordingStorage.js";
+import { signedRecordingDownload, signedRecordingUpload, signedRecordingUrl } from "./recordingStorage.js";
 
 export type SocialImage = { id: string; storageKey: string; title: string; caption: string; createdAt: string };
 
@@ -33,6 +33,26 @@ async function addImage(email: string, x: { storageKey: string; title: string; c
   await save(email, [img, ...list]);
   return img;
 }
+/**
+ * The saved file's name: the title (cut at a word, about 60 letters), then the name the file was uploaded with,
+ * so the three sizes of one graphic don't all save as the same name. "Back for Season 4 (riccoh-s4-a-square).png"
+ */
+export function downloadName(img: Pick<SocialImage, "storageKey" | "title">): string {
+  const file = img.storageKey.split("/").pop() ?? "";
+  const original = file.replace(/^\d+-[0-9a-f]{12}-/, "");
+  const dot = original.lastIndexOf(".");
+  const ext = dot > 0 ? original.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, "") || "png" : "png";
+  const stem = dot > 0 ? original.slice(0, dot) : original;
+  let title = img.title.replace(/[\u0000-\u001f"\\/:*?<>|]+/g, " ").replace(/\s+/g, " ").trim();
+  if (title.length > 60) {
+    title = title.slice(0, 60).replace(/\s+\S*$/, "");
+    // Not "…UnBelievable with": a cut title ends on a word that means something.
+    while (/\s(a|an|and|at|by|for|in|of|on|or|the|to|with)$/i.test(title)) title = title.replace(/\s+\S+$/, "");
+  }
+  title = title.replace(/[\s.,;!-]+$/, "");
+  const same = stem.toLowerCase() === title.toLowerCase() || stem.toLowerCase() === "image" || !stem;
+  return `${title || stem || "picture"}${title && !same ? ` (${stem})` : ""}.${ext}`;
+}
 const me = (req: Parameters<RequestHandler>[0]) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 
 export function registerSocialImages(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
@@ -48,6 +68,14 @@ export function registerSocialImages(app: Express, requireHostSession: RequestHa
     const img = (await listSocialImages(me(req))).find((i) => i.id === req.params.id);
     if (!img) return res.status(404).end();
     res.redirect(302, await signedRecordingUrl(img.storageKey, 3600));
+  });
+
+  /** Save it to their computer or phone: the original file, full size, as an attachment named from the title. */
+  app.get("/api/host/social-images/:id/download", requireHostSession, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const img = (await listSocialImages(me(req))).find((i) => i.id === req.params.id);
+    if (!img) return res.status(404).end();
+    res.redirect(302, await signedRecordingDownload(img.storageKey, downloadName(img), 3600));
   });
 
   /** Keep a picture they uploaded (Upload new keeps every picture here). */

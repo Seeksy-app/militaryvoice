@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ClipRow, HostPostRow, PostMetrics, PostResult, RecordingRow, SocialPlatform } from "@shared/schema";
-import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X } from "lucide-react";
+import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Download, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
 
 /**
@@ -561,8 +561,10 @@ function LibraryPicker({ initial = "clips", initialFile = null, clips, episodes,
               <div key={m.id} className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-border hover:border-[#053877]/50">
                 <button type="button" onClick={() => onPhoto({ storageKey: m.storageKey, preview: m.url, title: m.title, caption: m.caption })} className="flex min-w-0 flex-col text-left" data-testid={`social-pick-image-${m.id}`}>
                   <span className="relative block aspect-square bg-muted"><img src={m.url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-contain" /></span>
-                  <span className="line-clamp-2 p-2 text-xs font-semibold leading-snug">{m.title}</span>
+                  <span className="line-clamp-2 px-2 pt-2 text-xs font-semibold leading-snug">{m.title}</span>
                 </button>
+                {/* The original file, full size. A plain link (not a script) so iPhone Safari offers to save it. */}
+                <a href={`/api/host/social-images/${m.id}/download`} download className="mt-auto inline-flex items-center gap-1 self-start px-2 pb-2 pt-1 text-xs font-semibold text-[#053877] hover:underline" data-testid={`social-download-image-${m.id}`}><Download className="h-3.5 w-3.5" /> Download</a>
                 <button type="button" onClick={() => setRemoving(m)} aria-label={`Remove ${m.title}`} className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1 text-white opacity-0 transition-opacity hover:bg-black/80 focus:opacity-100 group-hover:opacity-100" data-testid={`social-remove-image-${m.id}`}><X className="h-3.5 w-3.5" /></button>
               </div>
             ))}
