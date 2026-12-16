@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Clapperboard } from "lucide-react";
+import { Clapperboard } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClipCard, ClipPreview } from "@/components/PostStudio";
 import { MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
@@ -55,12 +55,7 @@ export function ClipsLibrary({ clips, posts, recordings, episode, onEpisode, bar
             const st = standing.get(c.id);
             return (
               <div key={c.id} {...dragToFolder(lib, { kind: "clip", id: c.id })} className="relative flex min-w-0 flex-col">
-                <ClipCard c={c} onPreview={() => setPlaying(c)} menuExtra={lib && <MoveToFolder item={{ kind: "clip", id: c.id }} current={c.folderId ?? 0} />} />
-                {st && (
-                  <span className={`pointer-events-none absolute right-2 top-2 z-10 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-bold text-white ${st === "Scheduled" ? "bg-[#053877]" : "bg-emerald-500"}`}>
-                    <Check className="h-3 w-3" /> {st}
-                  </span>
-                )}
+                <ClipCard c={c} onPreview={() => setPlaying(c)} status={st} menuExtra={lib && <MoveToFolder item={{ kind: "clip", id: c.id }} current={c.folderId ?? 0} />} />
                 <p className="mt-1 truncate px-1 text-[11px] text-muted-foreground">{titleOf.get(c.recordingId) ?? ""}</p>
               </div>
             );

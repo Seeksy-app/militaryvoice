@@ -1872,7 +1872,7 @@ export function ClipPreview({ c, onClose }: { c: ClipRow | null; onClose: () => 
   );
 }
 
-export function ClipCard({ c, onPreview, menuExtra }: { c: ClipRow; onPreview: () => void; /** More ⋯ items (the Library's Move to folder). */ menuExtra?: ReactNode }) {
+export function ClipCard({ c, onPreview, menuExtra, status }: { c: ClipRow; onPreview: () => void; /** More ⋯ items (the Library's Move to folder). */ menuExtra?: ReactNode; /** Scheduled or Posted (the Library), on the sizes row: never over the picture, where the title band is. */ status?: "Scheduled" | "Posted" }) {
   const { toast } = useToast();
   const [editing, setEditing] = useState(false);
   const [trimmingClip, setTrimmingClip] = useState(false);
@@ -1907,7 +1907,8 @@ export function ClipCard({ c, onPreview, menuExtra }: { c: ClipRow; onPreview: (
         {/* Which sizes this clip has: only what was made, never a size that isn't there. */}
         {/* "Mark a clip" in the Studio: the moment they pressed it for (25 Nov). */}
         {c.markSec >= 0 && <p className="mb-1 inline-flex w-fit items-center gap-1 rounded-full bg-[#F0A71F]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#8a5a00] dark:text-[#F0A71F]" data-testid={`clip-marked-${c.id}`}><Bookmark className="h-3 w-3" /> You marked this at {stamp(c.markSec)}</p>}
-        {files.length > 0 && <p className="mb-1 flex flex-wrap gap-1">{files.map((f) => <span key={f.label} className="rounded bg-muted px-1 py-px text-[10px] font-semibold tabular-nums text-muted-foreground">{f.label === "Vertical" ? "9:16" : f.label === "Square" ? "1:1" : "16:9"}</span>)}</p>}
+        {(files.length > 0 || status) && <p className="mb-1 flex flex-wrap items-center gap-1">{files.map((f) => <span key={f.label} className="rounded bg-muted px-1 py-px text-[10px] font-semibold tabular-nums text-muted-foreground">{f.label === "Vertical" ? "9:16" : f.label === "Square" ? "1:1" : "16:9"}</span>)}
+          {status && <span className={`ml-auto inline-flex items-center gap-0.5 text-[10px] font-bold ${status === "Scheduled" ? "text-[#053877] dark:text-white" : "text-emerald-600 dark:text-emerald-400"}`} data-testid={`clip-status-${c.id}`}><Check className="h-3 w-3" /> {status}</span>}</p>}
         <p className="mb-0.5 inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-muted-foreground"><Clock3 className="h-3 w-3" /> {stamp(c.startSec)}–{stamp(c.endSec)}</p>
         <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground" title={c.reason || undefined}>{updating && c.editTitle ? c.editTitle : c.title}</p>
         {c.editStatus === "failed" && <p className="mt-1 text-xs text-destructive">Couldn't update the text. Try again.</p>}
