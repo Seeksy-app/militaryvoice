@@ -64,10 +64,10 @@ export default function HelpRooms() {
         </HelpSection>
 
         <HelpSection n={6} id="live" title="Go live">
-          <HelpStep k="a">In your studio, press <strong>Go live</strong> at the top. Pick <strong>YouTube</strong> (the first time, press <strong>Connect YouTube</strong>) or add a streaming key, check the title of your show, and go.</HelpStep>
+          <HelpStep k="a">In your studio, press <strong>Go live + record</strong> at the top. Pick <strong>YouTube</strong> (the first time, press <strong>Connect YouTube</strong>) or add a streaming key, check the title of your show, and go.</HelpStep>
           <HelpStep k="b"><strong>Also record to my Library</strong> is ticked, so going live records too. Untick it to stream only.</HelpStep>
           <HelpStep k="c">A red <strong>LIVE</strong> timer shows you're on, with the red recording timer beside it. Press <strong>Watch</strong> to see what your audience sees.</HelpStep>
-          <HelpStep k="d">Press <strong>End live</strong> to stop. The recording keeps going until you press <strong>Stop</strong> beside its timer.</HelpStep>
+          <HelpStep k="d">Press <strong>End live</strong> to stop. If you're recording too, it asks: <strong>End live and stop recording</strong>, or <strong>End live, keep recording</strong>.</HelpStep>
           <HelpSub>Turn on live streaming first</HelpSub>
           <p className="mt-2">YouTube has to switch on live streaming for your channel before anyone can stream to it. In YouTube Studio, press <strong>Create</strong>, then <strong>Go live</strong>. YouTube asks for a phone number, and the first time can take up to a day. Do it before your first show, not on the day.</p>
           <p className="mt-3">If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait.</p>

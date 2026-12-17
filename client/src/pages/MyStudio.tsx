@@ -582,12 +582,15 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   // Nothing picked to go live to: Go live opens Add a destination instead (the destinations mockup, 25 Nov).
   const goLive = () => { if (studio && !anyDestinationOn(studio)) setAddDest(true); else setSheet(true); };
   const openLive = () => { if (practice.isOn()) setAskPractice("live"); else goLive(); };
-  const endLive = async () => {
-    if (!window.confirm("End the live show? The recording keeps going until you stop it.")) return;
+  // End live asks once, and says what happens to the recording (Andrew, 17 Dec, option C: "I would not be sure if it was recording").
+  const [endAsk, setEndAsk] = useState(false);
+  const endLive = async (stopRecording: boolean) => {
+    setEndAsk(false);
     setBusy("live");
-    try { set((await (await apiRequest("POST", "/api/host/my-studio/live", { on: false })).json()) as Studio); toast({ title: "You're off the air" }); }
-    catch (e) { toast({ title: "Couldn't end the live show", description: say(e), variant: "destructive" }); }
-    finally { setBusy(""); }
+    try { set((await (await apiRequest("POST", "/api/host/my-studio/live", { on: false })).json()) as Studio); toast({ title: "You're off the air", description: stopRecording ? undefined : studio?.recording ? "Still recording. Press Stop beside the timer when you're done." : undefined }); }
+    catch (e) { toast({ title: "Couldn't end the live show", description: say(e), variant: "destructive" }); setBusy(""); return; }
+    setBusy("");
+    if (stopRecording && studio?.recording) await record(false);
   };
   const copyInvite = () => {
     if (!studio?.inviteLink) return;
@@ -694,12 +697,15 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {live ? (
               <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#d92d20] text-white" data-testid="badge-live">
                 <span className="flex items-center pl-4 pr-3 text-sm font-extrabold tabular-nums">LIVE {clock(live.since, now)}</span>
-                <button type="button" onClick={() => void endLive()} disabled={busy !== ""} className="flex h-full items-center gap-1.5 border-l border-white/30 px-3.5 text-sm font-bold hover:bg-[#b42318] disabled:opacity-60" data-testid="my-studio-end-live">
+                <button type="button" onClick={() => setEndAsk(true)} disabled={busy !== ""} className="flex h-full items-center gap-1.5 border-l border-white/30 px-3.5 text-sm font-bold hover:bg-[#b42318] disabled:opacity-60" data-testid="my-studio-end-live">
                   {busy === "live" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3 w-3 fill-current" />} End live
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={openLive} className="h-[42px] rounded-xl px-5 text-sm font-bold text-white shadow-[0_4px_12px_rgba(5,56,119,0.28)] sm:px-6" style={{ background: NAVY }} data-testid="my-studio-live">Go live</button>
+              <button type="button" onClick={openLive} className="h-[42px] rounded-xl px-5 text-sm font-bold text-white shadow-[0_4px_12px_rgba(5,56,119,0.28)] sm:px-6" style={{ background: NAVY }} data-testid="my-studio-live">
+                {/* Going live records too by default (the window's "Also record to my Library"), so the button says so (option A, 17 Dec). */}
+                {studio.canRecord && !rec ? <>Go live<span className="hidden sm:inline"> + record</span></> : "Go live"}
+              </button>
             )}
           </div>
         )}
@@ -792,6 +798,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
       {addDest && owner && studio && <AddDestinationSheet studio={studio} onClose={() => setAddDest(false)} />}
       {askPractice && <PracticeAsk what={askPractice} onCancel={() => setAskPractice(null)} onGo={() => { const what = askPractice; setAskPractice(null); practice.set(false); if (what === "record") void record(true); else goLive(); }} />}
       {settings && <SettingsSheet owner={owner} onClose={() => setSettings(false)} blur={<><BlurSwitch on={blurOn} state={blurState} onChange={setBlurOn} /><BlurNote state={blurState} /></>} />}
+      {endAsk && <EndLiveDialog recording={!!rec} onEnd={(stop) => void endLive(stop)} onCancel={() => setEndAsk(false)} />}
       {leaving && <LeaveDialog live={!!live} onEnd={() => void endAndLeave()} onKeep={() => { setLeaving(false); void go(); }} onCancel={() => { exitTo.current = null; setLeaving(false); }} />}
     </div>
   );
@@ -819,6 +826,24 @@ function PracticeAsk({ what, onGo, onCancel }: { what: "record" | "live"; onGo: 
 }
 
 /** Leaving while live or recording: end it, or keep it going for the people still in the studio. */
+/** End live: one question, and what happens to the recording when there is one (17 Dec, option C). */
+export function EndLiveDialog({ recording, onEnd, onCancel }: { recording: boolean; onEnd: (stopRecording: boolean) => void; onCancel: () => void }) {
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onCancel]);
+  return (
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[rgba(16,24,40,0.55)] p-4" onClick={onCancel}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="endlive-title" className="w-full max-w-[420px] rounded-2xl bg-white p-6 shadow-[0_24px_48px_rgba(16,24,40,0.28)]" onClick={(e) => e.stopPropagation()} data-testid="endlive-dialog">
+        <p id="endlive-title" className="text-balance text-xl font-bold tracking-tight">End the live show?</p>
+        <p className="mt-2 text-[14px] leading-relaxed text-[#475467]">{recording ? "You're also recording to your Library." : "Your audience sees the show end."}</p>
+        <div className="mt-5 flex flex-col gap-2.5">
+          <button type="button" onClick={() => onEnd(true)} className="h-12 rounded-xl bg-[#d92d20] text-[15px] font-bold text-white hover:bg-[#b42318]" data-testid="endlive-end">{recording ? "End live and stop recording" : "End live"}</button>
+          {recording && <button type="button" onClick={() => onEnd(false)} className="h-12 rounded-xl border border-[#d0d5dd] bg-white text-[15px] font-bold text-[#344054] hover:bg-[#f9fafb]" data-testid="endlive-keep-recording">End live, keep recording</button>}
+          <button type="button" autoFocus onClick={onCancel} className="h-11 rounded-xl text-[15px] font-semibold text-[#475467] hover:bg-[#f2f4f7]" data-testid="endlive-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function LeaveDialog({ live, onEnd, onKeep, onCancel }: { live: boolean; onEnd: () => void; onKeep: () => void; onCancel: () => void }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onCancel(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onCancel]);
   return (
