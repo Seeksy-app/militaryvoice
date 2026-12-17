@@ -224,21 +224,29 @@ export async function startBroadcast(
   opts: { linkedin?: boolean } = {},
 ): Promise<string> {
   const stream: StreamOutput | undefined = targets.length
-    ? ({ protocol: 1 /* RTMP, rtmps:// included */, urls: targets.map((t) => t.url) } as StreamOutput)
+    ? ({ protocol: 1 /* RTMP, rtmps:// included */, urls: targets.map((t) => secureIngest(t.url)) } as StreamOutput)
     : undefined;
-  // 1080p for the broadcast: partners pulling our feed (LiveOne/PodcastOne)
-  // and YouTube both take it, and the default was 720p. With LinkedIn among the
-  // targets, LinkedIn's own rules instead (see linkedinEncoding).
-  const info = await egress().startRoomCompositeEgress(room, { stream }, { ...compositeOptions(templateBaseUrl), encodingOptions: opts.linkedin ? linkedinEncoding() : EncodingOptionsPreset.H264_1080P_30 });
+  // 1080p30 with a keyframe every 2 s and 48 kHz audio for every broadcast (PM, 17 Dec): one encode feeds every
+  // destination, and Facebook, Twitch, Kick, X, LinkedIn and YouTube all want keyframes at 2 s (X: 3 s at most).
+  void opts;
+  const info = await egress().startRoomCompositeEgress(room, { stream }, { ...compositeOptions(templateBaseUrl), encodingOptions: broadcastEncoding() });
   return info.egressId;
 }
 
 /**
- * LinkedIn Live's ingest rules (4 Dec 2026): H.264 and AAC, 1080p30 at most, video 6 Mbps at most, audio 128 kbps at
- * 48 kHz, a keyframe every 2 seconds. The preset matches on size and bitrate but streams a keyframe every 4 s and audio at
- * 44.1 kHz (LiveKit's defaults), so a broadcast with LinkedIn in it says each one. YouTube takes the same settings.
+ * Twitch's default ingest over RTMPS (17 Dec): keys saved with rtmp://live.twitch.tv/app go out encrypted. Applied the
+ * same way when adding and removing a destination, so the egress still matches the URL it was given.
  */
-export function linkedinEncoding(): EncodingOptions {
+export function secureIngest(url: string): string {
+  return url.replace(/^rtmp:\/\/live\.twitch\.tv(?::1935)?\/app\//i, "rtmps://ingest.global-contribute.live-video.net:443/app/");
+}
+
+/**
+ * The broadcast encoding (LinkedIn's rules, 4 Dec 2026, now for every broadcast since 17 Dec): H.264 and AAC, 1080p30,
+ * video 4.5 Mbps, audio 128 kbps at 48 kHz, a keyframe every 2 seconds. LiveKit's H264_1080P_30 preset matches on size and
+ * bitrate but streams a keyframe every 4 s and audio at 44.1 kHz, which Facebook and Twitch flag.
+ */
+export function broadcastEncoding(): EncodingOptions {
   return new EncodingOptions({
     width: 1920, height: 1080, framerate: 30, videoCodec: VideoCodec.H264_MAIN, videoBitrate: 4500,
     audioCodec: AudioCodec.AAC, audioBitrate: 128, audioFrequency: 48000, keyFrameInterval: 2,
@@ -291,7 +299,7 @@ export async function updateBroadcastTargets(
   add: string[] = [],
   remove: string[] = [],
 ): Promise<void> {
-  await egress().updateStream(egressId, add, remove);
+  await egress().updateStream(egressId, add.map(secureIngest), remove.map(secureIngest));
 }
 
 /**
