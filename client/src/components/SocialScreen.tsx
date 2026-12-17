@@ -178,13 +178,14 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
           </span>
         )}
         {view !== "analytics" && <SocialTrialLine trial={social.data?.trial} onUpgrade={upgrade.open} className="basis-full sm:basis-auto" />}
-        <span className="ml-auto flex items-center gap-1.5">
+        {/* The channels in their own brand colours, then a real button to add or change them (Andrew, 17 Dec). */}
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-2" data-testid="social-channels">
           {accounts.map((a, i) => (
             <Tip key={`${a.platform}-${i}`} text={`${platformLabel(a.platform)}${a.username ? ` · @${a.username.replace(/^@/, "")}` : ""}${typeof a.followers === "number" ? ` · ${compact(a.followers)} followers` : ""}`}>
-              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border bg-card text-foreground/80"><PlatformIcon platform={a.platform} className="h-3.5 w-3.5" /></span>
+              <span style={{ background: platformBackground(a.platform) }} className="flex h-9 w-9 items-center justify-center rounded-full text-white shadow-sm ring-1 ring-black/5 dark:ring-white/25"><PlatformIcon platform={a.platform} className="h-[18px] w-[18px]" /></span>
             </Tip>
           ))}
-          <a href="/host/dashboard/integrations" onClick={(e) => { if (locked && !accounts.length) { e.preventDefault(); upgrade.open(); } }} className="ml-1 inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"><Link2 className="h-3.5 w-3.5" /> {accounts.length ? "Manage" : "Connect accounts"}</a>
+          <a href="/host/dashboard/integrations" onClick={(e) => { if (locked && !accounts.length) { e.preventDefault(); upgrade.open(); } }} className="ml-1 inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#053877] bg-card px-4 text-sm font-semibold text-[#053877] hover:bg-[#053877] hover:text-white dark:border-white dark:text-white dark:hover:bg-white dark:hover:text-[#053877]" data-testid="social-manage-accounts"><Link2 className="h-4 w-4" /> {accounts.length ? "Manage accounts" : "Connect accounts"}</a>
         </span>
       </div>
 
