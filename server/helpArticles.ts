@@ -17,7 +17,7 @@ a In your studio, press Invite guests at the top. It copies your link.
 b Send it to your guest by text or email.
 c They check their camera and mic, type their name and press Join.
 Want a fresh link?
-On your dashboard's Studio screen, press New link. The old link stops working at once. Anyone who opens it is told to ask you for a new one.
+In your studio, open People and press New link under your invite link. The old link stops working at once. Anyone who opens it is told to ask you for a new one.
 3 Scenes and your look
 On a computer, your scenes are on the left and Your look is on the right. What you change shows on the stage straight away, and it's what your recording and your live show see.
 a Scenes are what viewers see. People are who's in the room. Click a scene card, or press its number key (1 to 9), to put it on stage. The one on stage says ON STAGE, and each card says who's on it. Press + New scene and pick its type. A Media presentation asks what it shows: a clip, a picture or a shared screen.
@@ -29,14 +29,15 @@ e Your look: pick your logo and its corner, a background colour or picture, and 
 Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest has Send backstage and Bring on stage.
 A guest who's backstage can still hear you and talk to you, but isn't in the recording or the live show. They see "You're backstage" until you bring them on.
 5 Record
-a Open Recording on the right and press Start recording. A red timer shows it's running.
+a Press Record at the top. A red timer shows it's running.
 b While it records, press Mark a clip at the top when something good happens. We'll have a clip of that moment waiting after the show.
-c Press Stop recording when you're done. It's in your Library a minute or two later, named after your show and the date. From there, Pōstify makes the clips and a clean episode.
-The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Start recording again.
+c Press Stop beside the timer when you're done. It's in your Library a minute or two later, named after your show and the date. From there, Pōstify makes the clips and a clean episode. Settings has Open your Library any time.
+The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Record again.
 6 Go live
-a In your studio, press Go live at the top. Pick YouTube or add a streaming key, check the title of your show, and go. No YouTube key yet? Paste your stream key right there, once.
-b A red LIVE timer shows you're on. Press Watch to see what your audience sees.
-c Press End live to stop. You can record and be live at the same time.
+a In your studio, press Go live + record at the top. Pick YouTube (the first time, press Connect YouTube) or add a streaming key, check the title of your show, and go.
+b Also record to my Library is ticked, so going live records too. Untick it to stream only.
+c A red LIVE timer shows you're on, with the red recording timer beside it. Press Watch to see what your audience sees.
+d Press End live to stop. If you're recording too, it asks: End live and stop recording, or End live, keep recording.
 Turn on live streaming first
 YouTube has to switch on live streaming for your channel before anyone can stream to it. In YouTube Studio, press Create, then Go live. YouTube asks for a phone number, and the first time can take up to a day. Do it before your first show, not on the day.
 If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait.
