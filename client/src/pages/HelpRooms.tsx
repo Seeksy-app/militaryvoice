@@ -64,7 +64,7 @@ export default function HelpRooms() {
         </HelpSection>
 
         <HelpSection n={6} id="live" title="Go live">
-          <HelpStep k="a">In your studio, press <strong>Go live + record</strong> at the top. Pick <strong>YouTube</strong> (the first time, press <strong>Connect YouTube</strong>) or add a streaming key, check the title of your show, and go.</HelpStep>
+          <HelpStep k="a">In your studio, press <strong>Go live + record</strong> at the top. Check where it goes and the title of your show, and go. Connect YouTube once first: on <strong>Studios</strong>, press <strong>Connections</strong>, pick <strong>YouTube</strong> and press <strong>Connect YouTube</strong>. Already in your studio? Press <strong>+</strong> beside <strong>Going to</strong>.</HelpStep>
           <HelpStep k="b"><strong>Also record to my Library</strong> is ticked, so going live records too. Untick it to stream only.</HelpStep>
           <HelpStep k="c">A red <strong>LIVE</strong> timer shows you're on, with the red recording timer beside it. Press <strong>Watch</strong> to see what your audience sees.</HelpStep>
           <HelpStep k="d">Press <strong>End live</strong> to stop. If you're recording too, it asks: <strong>End live and stop recording</strong>, or <strong>End live, keep recording</strong>.</HelpStep>
@@ -75,9 +75,9 @@ export default function HelpRooms() {
 
         <HelpSection n={7} id="keys" title="Streaming keys">
           <p>Go live on Facebook, LinkedIn, Twitch, Kick and most others with a streaming key. Each gives you a server address and a key in its "Live" or "Stream" settings.</p>
-          <HelpStep k="a">In <strong>Go live</strong>, press <strong>Add a key</strong>. Or, on your dashboard's Studio screen, press <strong>Add a streaming key</strong>.</HelpStep>
-          <HelpStep k="b">Type a name (like Facebook), paste the server (it starts rtmp:// or rtmps://) and the stream key, then save it.</HelpStep>
-          <HelpStep k="c">On the Studio screen, each key has a switch to turn it on or off for your next Go live. The bin removes it.</HelpStep>
+          <HelpStep k="a">On <strong>Studios</strong>, press <strong>Connections</strong> and pick the site under <strong>Add another place</strong>. In your studio, press <strong>+</strong> beside <strong>Going to</strong>.</HelpStep>
+          <HelpStep k="b">Follow its steps, paste the server (it starts rtmp:// or rtmps://) and the stream key, then save it.</HelpStep>
+          <HelpStep k="c">In <strong>Connections</strong>, each key has a switch to turn it on or off for your next Go live. <strong>Remove</strong> takes it away.</HelpStep>
           <p className="mt-3">You can add up to six. Go live needs at least one place to go: YouTube or a key.</p>
           <p className="mt-3">{radioOn ? "On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio." : "On a live event day, your slot goes out from the green room, not your studio."} See <a href="/prepare" className="font-medium text-primary hover:underline">the podcaster guide</a>.</p>
         </HelpSection>

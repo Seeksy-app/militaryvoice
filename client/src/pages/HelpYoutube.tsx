@@ -27,13 +27,18 @@ export default function HelpYoutube() {
         <Section n={1} id="connect" title="Connect your channel">
           <span id="verified" className="block scroll-mt-24" aria-hidden />
           <p>
-            Open your studio and press <strong>Go live</strong>. Next to YouTube, press <strong>Connect YouTube</strong>. Sign in
+            On your dashboard, open <strong>Studios</strong>. Press the grey YouTube mark at the top, or press{" "}
+            <strong>Connections</strong> and pick <strong>YouTube</strong>. Press <strong>Connect YouTube</strong> and sign in
             with the Google account that owns your channel. Google asks if we can start and end your live videos. Press{" "}
-            <strong>Continue</strong>, and you're back in your&nbsp;studio.
+            <strong>Continue</strong>, and you're back on&nbsp;Studios.
           </p>
-          <Shot src="/help/youtube/go-live-connect.png" alt="The studio's Go live window, with the Connect YouTube button next to YouTube" />
+          <Shot src="/help/youtube/studios-connect.png" alt="Studios, Connections: YouTube picked under Add another place, with the Connect YouTube button" />
           <p className="mt-4">
-            You only do this once. After that, YouTube is in your Go live window, ready to turn on.
+            Already in your studio? Press <strong>+</strong> beside <strong>Going to</strong> at the top, pick{" "}
+            <strong>YouTube</strong>, then <strong>Connect YouTube</strong>. You come straight back into your&nbsp;studio.
+          </p>
+          <p className="mt-4">
+            You only do this once. After that, YouTube shows in colour on Studios and in your studio's Going to, ready to&nbsp;go.
           </p>
           <div className="mt-4">
             <Button asChild className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">
@@ -44,7 +49,7 @@ export default function HelpYoutube() {
 
         <Section n={2} id="key" title="Or use a stream key">
           <p>
-            Rather not sign in with Google? Use your stream key instead. Under Connect YouTube, press the small link that says{" "}
+            Rather not sign in with Google? Use your stream key instead. Under <strong>Connect YouTube</strong>, press the small link that says{" "}
             <strong>or paste a stream key</strong>. You only paste it&nbsp;once.
           </p>
           <ol className="mt-3 list-decimal space-y-2 pl-5">
@@ -53,7 +58,7 @@ export default function HelpYoutube() {
             <li>Copy the <strong>stream key</strong> (the default one, not a new one).</li>
             <li>Turn on <strong>Auto-start</strong>, so your channel goes live by itself when we start sending.</li>
             <li>
-              Paste the key in your studio's <strong>Go live</strong> window, or in your dashboard under{" "}
+              Paste the key on <strong>Studios → Connections → YouTube</strong>, or in your dashboard under{" "}
               <strong>Integrations → YouTube Live</strong>, and press <strong>Save key</strong>. It's the same key in both
               places.
             </li>
@@ -83,8 +88,8 @@ export default function HelpYoutube() {
               <strong>On the Radio,</strong> your channel goes live while your segment is on air and stops when it's&nbsp;over.
             </li>}
             <li>
-              <strong>Facebook, LinkedIn or another site?</strong> In the studio's Go live, press <strong>Add one</strong> and
-              paste that site's stream key the same&nbsp;way.
+              <strong>Facebook, LinkedIn or another site?</strong> On Studios, press <strong>Connections</strong> and pick it under{" "}
+              <strong>Add another place</strong>, then paste that site's stream&nbsp;key.
             </li>
             <li>
               <strong>Something not working?</strong> Ask Alex, or reply to any email from&nbsp;us.

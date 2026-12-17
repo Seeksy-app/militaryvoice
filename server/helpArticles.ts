@@ -34,7 +34,7 @@ b While it records, press Mark a clip at the top when something good happens. We
 c Press Stop beside the timer when you're done. It's in your Library a minute or two later, named after your show and the date. From there, Pōstify makes the clips and a clean episode. Settings has Open your Library any time.
 The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Record again.
 6 Go live
-a In your studio, press Go live + record at the top. Pick YouTube (the first time, press Connect YouTube) or add a streaming key, check the title of your show, and go.
+a In your studio, press Go live + record at the top. Check where it goes and the title of your show, and go. Connect YouTube once first: on Studios, press Connections, pick YouTube and press Connect YouTube. Already in your studio? Press + beside Going to.
 b Also record to my Library is ticked, so going live records too. Untick it to stream only.
 c A red LIVE timer shows you're on, with the red recording timer beside it. Press Watch to see what your audience sees.
 d Press End live to stop. If you're recording too, it asks: End live and stop recording, or End live, keep recording.
@@ -43,9 +43,9 @@ YouTube has to switch on live streaming for your channel before anyone can strea
 If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait.
 7 Streaming keys
 Go live on Facebook, LinkedIn, Twitch, Kick and most others with a streaming key. Each gives you a server address and a key in its "Live" or "Stream" settings.
-a In Go live, press Add a key. Or, on your dashboard's Studio screen, press Add a streaming key.
-b Type a name (like Facebook), paste the server (it starts rtmp:// or rtmps://) and the stream key, then save it.
-c On the Studio screen, each key has a switch to turn it on or off for your next Go live. The bin removes it.
+a On Studios, press Connections and pick the site under Add another place. In your studio, press + beside Going to.
+b Follow its steps, paste the server (it starts rtmp:// or rtmps://) and the stream key, then save it.
+c In Connections, each key has a switch to turn it on or off for your next Go live. Remove takes it away.
 You can add up to six. Go live needs at least one place to go: YouTube or a key.
 On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
 8 Help and contact
@@ -306,8 +306,9 @@ All help Help · Going out live
 Your show on your own YouTube, too
 Your studio shows and your Radio slot air on MilitaryVoices.io either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two minutes.
 1 Connect your channel
-Open your studio and press Go live. Next to YouTube, press Connect YouTube. Sign in with the Google account that owns your channel. Google asks if we can start and end your live videos. Press Continue, and you're back in your studio.
-You only do this once. After that, YouTube is in your Go live window, ready to turn on.
+On your dashboard, open Studios. Press the grey YouTube mark at the top, or press Connections and pick YouTube. Press Connect YouTube and sign in with the Google account that owns your channel. Google asks if we can start and end your live videos. Press Continue, and you're back on Studios.
+Already in your studio? Press + beside Going to at the top, pick YouTube, then Connect YouTube. You come straight back into your studio.
+You only do this once. After that, YouTube shows in colour on Studios and in your studio's Going to, ready to go.
 Open Studios
 2 Or use a stream key
 Rather not sign in with Google? Use your stream key instead. Under Connect YouTube, press the small link that says or paste a stream key. You only paste it once.
@@ -315,7 +316,7 @@ Open YouTube Studio with the account that owns your channel.
 Press Create, then Go live, then the Stream tab.
 Copy the stream key (the default one, not a new one).
 Turn on Auto-start, so your channel goes live by itself when we start sending.
-Paste the key in your studio's Go live window, or in your dashboard under Integrations → YouTube Live, and press Save key. It's the same key in both places.
+Paste the key on Studios → Connections → YouTube, or in your dashboard under Integrations → YouTube Live, and press Save key. It's the same key in both places.
 Keep the key to yourself. Anyone who has it can stream to your channel.
 Open Integrations
 3 The title on YouTube
@@ -323,7 +324,7 @@ Connected, each show goes out under its own title. With a stream key, YouTube us
 4 Before the day
 Live streaming has to be turned on for your channel. YouTube asks for a phone number and can take up to 24 hours the first time, so do it a day ahead. In YouTube Studio: Create → Go live.
 On the Radio, your channel goes live while your segment is on air and stops when it's over.
-Facebook, LinkedIn or another site? In the studio's Go live, press Add one and paste that site's stream key the same way.
+Facebook, LinkedIn or another site? On Studios, press Connections and pick it under Add another place, then paste that site's stream key.
 Something not working? Ask Alex, or reply to any email from us.
 Ready? It takes about two minutes.
 Connect my YouTube
