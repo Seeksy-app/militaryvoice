@@ -32,6 +32,7 @@ export function StudioHome() {
   const hosting = useQuery<{ shows: { show: { artworkUrl?: string } }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
   const setups = useQuery<{ setups: unknown[]; current: { scenes: number } | null }>({ queryKey: ["/api/host/my-studio/setups", "list"], queryFn: async () => (await apiRequest("GET", "/api/host/my-studio/setups")).json(), retry: false, staleTime: 0 });
   const [connections, setConnections] = useState(false);
+  const [connAdd, setConnAdd] = useState<Adding>(null);
   const [invite, setInvite] = useState(false);
   const [adding, setAdding] = useState(false);
   // The host's photo for their box in the studio pictures, from the dashboard's own data (no extra request).
@@ -44,12 +45,23 @@ export function StudioHome() {
   const locked = !!(s.live || s.recording);
   // Before the first studio the templates are the page, so there's no New studio button.
   const none = setups.isSuccess && !setups.data.setups.length && !setups.data.current?.scenes;
-  // The places Go live goes to now, as small icons on the Connections button (Andrew: "the icons that are already active").
-  const on: { key: string; brand: Brand | "mv" | null }[] = [
-    ...(s.livePage?.url && s.livePage.on ? [{ key: "page", brand: "mv" as const }] : []),
-    ...(s.youtube && s.youtubeOn ? [{ key: "yt", brand: "youtube" as Brand }] : []),
-    ...s.streams.filter((x) => x.on).map((x) => ({ key: x.id, brand: brandOf(x.name) })),
-  ];
+  // Every place the Studio can go live to, by its brand mark (Andrew, 17 Dec: "add the possible channels ICONs we can stream to,
+  // and make them grey unless they are connected"). In colour when Go live goes there; grey when it's not connected or switched
+  // off. Clicking one opens Connections, at that site's add form when it isn't connected yet. Same rule as the Social header.
+  const rank = { on: 0, off: 1, none: 2 } as const;
+  const places = ([
+    { key: "mv", brand: "mv", name: "MilitaryVoices.io", state: s.livePage?.url ? (s.livePage.on ? "on" : "off") : "none" },
+    { key: "youtube", brand: "youtube", name: "YouTube", state: s.youtube ? (s.youtubeOn ? "on" : "off") : "none", add: "youtube" },
+    ...(["facebook", "linkedin", "twitch", "kick", "x"] as const).map((k) => {
+      const mine = s.streams.filter((x) => brandOf(x.name) === k);
+      return { key: k, brand: k, name: SITES[k].name, state: mine.some((x) => x.on) ? "on" : mine.length ? "off" : "none", add: k };
+    }),
+    ...s.streams.filter((x) => !brandOf(x.name)).map((x) => ({ key: x.id, brand: null, name: x.name, state: x.on ? "on" : "off" })),
+  ] as { key: string; brand: Brand | "mv" | null; name: string; state: keyof typeof rank; add?: Exclude<Adding, null> }[])
+    .map((p, i) => ({ ...p, i })).sort((x, y) => rank[x.state] - rank[y.state] || x.i - y.i);
+  const onCount = places.filter((p) => p.state === "on").length;
+  const openConn = (add: Adding) => { setInvite(false); setConnAdd(add); setConnections(true); };
+  const PHONE = 9; // marks that fit a phone row; past that, "+N"
   const pill = "flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border bg-card text-[13.5px] font-semibold hover:bg-muted";
 
   return (
@@ -68,16 +80,20 @@ export function StudioHome() {
             <p className="truncate text-[13px] text-muted-foreground" data-testid="studio-show-name">{title}</p>
           </div>
         </div>
-        <div className="flex w-full items-center gap-2 sm:w-auto">
-          <button type="button" onClick={() => { setInvite(false); setConnections(true); }} className={`${pill} border-border ${on.length ? "pl-1.5 pr-3.5" : "px-3.5"}`} aria-label={`Connections: ${on.length} on`} data-testid="studio-connections">
-            {on.length > 0 && (
-              <span className="flex gap-1" aria-hidden>
-                {on.slice(0, 4).map((x) => <Mark key={x.key} brand={x.brand} small />)}
-              </span>
-            )}
-            {on.length > 4 && <span className="text-xs text-muted-foreground">+{on.length - 4}</span>}
-            <span className={on.length ? "hidden sm:inline" : ""}>Connections</span>
-          </button>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
+          <div className="flex h-10 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-border bg-card px-1" data-testid="studio-places">
+            {places.map((p, i) => {
+              const tip = p.state === "on" ? `${p.name}: on. Go live goes here.` : p.state === "off" ? `${p.name}: connected, switched off` : `${p.name}: not connected. Click to connect it.`;
+              return (
+                <button key={p.key} type="button" onClick={() => openConn(p.state === "none" ? p.add ?? null : null)} title={tip} aria-label={tip} data-state={p.state} data-testid={`studio-place-${p.key}`}
+                  className={`${i >= PHONE ? "hidden sm:inline-flex" : "inline-flex"} rounded-lg transition hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#053877] ${p.state === "on" ? "" : "opacity-45 grayscale hover:opacity-90 hover:grayscale-0"}`}>
+                  <Mark brand={p.brand} />
+                </button>
+              );
+            })}
+            {places.length > PHONE && <button type="button" onClick={() => openConn(null)} className="px-1 text-xs font-semibold text-muted-foreground sm:hidden" aria-label={`${places.length - PHONE} more places`}>+{places.length - PHONE}</button>}
+            <button type="button" onClick={() => openConn(null)} className="ml-0.5 hidden h-8 items-center rounded-full px-2.5 text-[13.5px] font-semibold hover:bg-muted sm:flex" aria-label={`Connections: ${onCount} on`} data-testid="studio-connections">Connections</button>
+          </div>
           <span className="relative">
             <button type="button" onClick={() => setInvite(!invite)} aria-expanded={invite} className={`${pill} gap-1.5 px-3.5 ${invite ? "border-[#053877] dark:border-white" : "border-border"}`} data-testid="studio-invite-open"><Link2 className="h-4 w-4" aria-hidden />Invite</button>
             {invite && <Invite s={s} onClose={() => setInvite(false)} />}
@@ -94,7 +110,7 @@ export function StudioHome() {
       <div className="mt-[22px] sm:mt-[30px]">
         <StudiosBoard live={!!s.live} recording={!!s.recording} v3={!!s.v3} adding={adding} onAdding={setAdding} photo={photoUrl ? resolveUploadUrl(photoUrl) : undefined} invite={s.inviteLink} />
       </div>
-      {connections && <Drawer title="Connections" onClose={() => setConnections(false)}><WhereLive s={s} /></Drawer>}
+      {connections && <Drawer title="Connections" onClose={() => setConnections(false)}><WhereLive s={s} start={connAdd} /></Drawer>}
     </div>
   );
 }
@@ -196,9 +212,9 @@ function Place({ mark, name, line, on, disabled, onToggle, extra, testId }: { ma
 
 type Adding = KeySite | "youtube" | null;
 
-function WhereLive({ s }: { s: Studio }) {
+function WhereLive({ s, start = null }: { s: Studio; start?: Adding }) {
   const { busy, patch, page } = useDestActions();
-  const [adding, setAdding] = useState<Adding>(null);
+  const [adding, setAdding] = useState<Adding>(start);
   const [removing, setRemoving] = useState("");
   const lock = !!s.live || busy !== "";
   const hasFacebook = s.streams.some((x) => brandOf(x.name) === "facebook");
