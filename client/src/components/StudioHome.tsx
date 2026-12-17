@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Link2, Loader2, Plus, Radio, X } from "lucide-react";
+import { Loader2, Plus, Radio, X } from "lucide-react";
 import { BrandMark, type Brand } from "@/components/BrandMark";
 import { Switch } from "@/components/ui/switch";
 import { YoutubeKeyForm, useYoutubeKey, youtubeConnectHref } from "@/components/ConnectYoutube";
@@ -18,14 +18,13 @@ type Studio = {
 };
 const KEY = ["/api/host/my-studio"];
 const NAVY = "#053877";
-const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "") || "Try again in a moment.";
 const bare = (url: string) => url.replace(/^https?:\/\//, "");
 
 /**
  * The dashboard's Studios page (Andrew, 28 Nov: "Yes, build it" to exports/studios-hybrid-mockup). Studios in the menu
  * lands here, and so does leaving a studio. One header row with the dashboard's credits and account: the show's art,
- * "Studios" and the show; Connections (the places switched on, as icons; it opens the switches), Invite (the guest
- * link) and New studio, the one gold button, which takes you to the templates. Below it, StudiosBoard.
+ * "Studios" and the show; Connections (every place it can go live to, in colour when on; it opens the switches) and New
+ * studio (Invite left the header 17 Dec: "We already have the invite inside the studio"), the one gold button, which takes you to the templates. Below it, StudiosBoard.
  */
 export function StudioHome() {
   const q = useQuery<Studio>({ queryKey: KEY, queryFn: async () => (await apiRequest("GET", "/api/host/my-studio")).json() });
@@ -33,7 +32,6 @@ export function StudioHome() {
   const setups = useQuery<{ setups: unknown[]; current: { scenes: number } | null }>({ queryKey: ["/api/host/my-studio/setups", "list"], queryFn: async () => (await apiRequest("GET", "/api/host/my-studio/setups")).json(), retry: false, staleTime: 0 });
   const [connections, setConnections] = useState(false);
   const [connAdd, setConnAdd] = useState<Adding>(null);
-  const [invite, setInvite] = useState(false);
   const [adding, setAdding] = useState(false);
   // The host's photo for their box in the studio pictures, from the dashboard's own data (no extra request).
   const photoUrl = useQueryClient().getQueryData<{ photoUrl?: string } | null>(["/api/host/profile"])?.photoUrl;
@@ -60,7 +58,7 @@ export function StudioHome() {
   ] as { key: string; brand: Brand | "mv" | null; name: string; state: keyof typeof rank; add?: Exclude<Adding, null> }[])
     .map((p, i) => ({ ...p, i })).sort((x, y) => rank[x.state] - rank[y.state] || x.i - y.i);
   const onCount = places.filter((p) => p.state === "on").length;
-  const openConn = (add: Adding) => { setInvite(false); setConnAdd(add); setConnections(true); };
+  const openConn = (add: Adding) => { setConnAdd(add); setConnections(true); };
   const PHONE = 9; // marks that fit a phone row; past that, "+N"
   const pill = "flex h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border bg-card text-[13.5px] font-semibold hover:bg-muted";
 
@@ -94,10 +92,6 @@ export function StudioHome() {
             {places.length > PHONE && <button type="button" onClick={() => openConn(null)} className="px-1 text-xs font-semibold text-muted-foreground sm:hidden" aria-label={`${places.length - PHONE} more places`}>+{places.length - PHONE}</button>}
             <button type="button" onClick={() => openConn(null)} className="ml-0.5 hidden h-8 items-center rounded-full px-2.5 text-[13.5px] font-semibold hover:bg-muted sm:flex" aria-label={`Connections: ${onCount} on`} data-testid="studio-connections">Connections</button>
           </div>
-          <span className="relative">
-            <button type="button" onClick={() => setInvite(!invite)} aria-expanded={invite} className={`${pill} gap-1.5 px-3.5 ${invite ? "border-[#053877] dark:border-white" : "border-border"}`} data-testid="studio-invite-open"><Link2 className="h-4 w-4" aria-hidden />Invite</button>
-            {invite && <Invite s={s} onClose={() => setInvite(false)} />}
-          </span>
           {!none && (
             <button type="button" onClick={() => setAdding(true)} disabled={locked} title={locked ? "You're live or recording. Start a new studio after the show." : undefined}
               className="ml-auto flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F0A71F] px-4 text-[13.5px] font-bold text-[#1a1300] shadow-[0_4px_12px_rgba(240,167,31,0.3)] hover:bg-[#e69a0e] disabled:opacity-50 disabled:shadow-none sm:ml-0" data-testid="studio-new-open">
@@ -117,21 +111,7 @@ export function StudioHome() {
 
 const card = "rounded-[14px] border border-border bg-card";
 const Label = ({ children }: { children: ReactNode }) => <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">{children}</p>;
-const LinkBtn = ({ children, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-  <button type="button" {...p} className={`flex h-8 shrink-0 items-center gap-1 px-1.5 text-sm font-bold text-[#053877] hover:underline disabled:opacity-50 disabled:no-underline dark:text-white ${p.className ?? ""}`}>{children}</button>
-);
 const navyBtn = "inline-flex h-10 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-sm font-bold text-white disabled:opacity-50";
-
-/** Escape or a click outside closes it. */
-function useDismiss(ref: React.RefObject<HTMLElement>, onClose: () => void) {
-  useEffect(() => {
-    const away = (e: PointerEvent) => { if (!(ref.current?.parentElement ?? ref.current)?.contains(e.target as Node)) onClose(); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    const t = window.setTimeout(() => window.addEventListener("pointerdown", away), 0);
-    window.addEventListener("keydown", esc);
-    return () => { clearTimeout(t); window.removeEventListener("pointerdown", away); window.removeEventListener("keydown", esc); };
-  }, [ref, onClose]);
-}
 
 function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
@@ -148,49 +128,10 @@ function Drawer({ title, onClose, children }: { title: string; onClose: () => vo
   );
 }
 
-/* ── Invite ── */
-
-function Invite({ s, onClose }: { s: Studio; onClose: () => void }) {
-  const qc = useQueryClient();
-  const box = useRef<HTMLDivElement>(null);
-  useDismiss(box, onClose);
-  const [copied, setCopied] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const renew = async () => {
-    setBusy(true); setError("");
-    try { qc.setQueryData(KEY, await (await apiRequest("PATCH", "/api/host/my-studio", { newInvite: true })).json()); setAsking(false); }
-    catch (e) { setError(say(e)); }
-    finally { setBusy(false); }
-  };
-  return (
-    <div ref={box} className="absolute right-0 top-12 z-30 w-[min(340px,calc(100vw-32px))] rounded-xl border border-border bg-card p-3.5 shadow-[0_12px_24px_rgba(16,24,40,0.16)]" data-testid="studio-invite">
-      <p className="text-[13px] text-muted-foreground">Guests type their name and come straight in. No account needed.</p>
-      <div className="mt-2.5 flex gap-2">
-        <input readOnly value={bare(s.inviteLink)} aria-label="Guest link" onFocus={(e) => e.currentTarget.select()} className="h-10 min-w-0 flex-1 rounded-[10px] border border-border bg-background px-3 font-mono text-xs" />
-        <button type="button" onClick={() => void navigator.clipboard.writeText(s.inviteLink).then(() => { setCopied(true); window.setTimeout(() => setCopied(false), 2000); })} className={navyBtn} style={{ background: NAVY }} data-testid="studio-copy-invite">
-          {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}{copied ? "Copied" : "Copy"}
-        </button>
-      </div>
-      {error && <p className="mt-2 text-[12.5px] font-medium text-[#b42318]">{error}</p>}
-      {asking ? (
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
-          <span>Make a new link? The old one stops working.</span>
-          <LinkBtn onClick={() => void renew()} disabled={busy} data-testid="studio-new-link-yes">{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Make a new link</LinkBtn>
-          <button type="button" onClick={() => setAsking(false)} className="text-sm font-semibold text-muted-foreground hover:text-foreground">Cancel</button>
-        </div>
-      ) : (
-        <p className="mt-2 text-[12.5px] text-muted-foreground"><button type="button" onClick={() => setAsking(true)} className="font-semibold text-foreground hover:underline" data-testid="studio-new-link">New link</button> · the old one stops working</p>
-      )}
-    </div>
-  );
-}
-
 /* ── Where you go live: every place with its switch, and Add another place inline ── */
 
 const Mark = ({ brand, small }: { brand: Brand | "mv" | null; small?: boolean }) => brand === "mv"
-  ? <span className={`flex shrink-0 items-center justify-center font-extrabold text-white ${small ? "h-6 w-6 rounded-md text-[9px]" : "h-8 w-8 rounded-lg text-[11px]"}`} style={{ background: NAVY }}>MV</span>
+  ? <img src="/icons/mv-mark.png" alt="" aria-hidden className={`shrink-0 object-cover ${small ? "h-6 w-6 rounded-md" : "h-8 w-8 rounded-lg"}`} />
   : brand
     ? <BrandMark brand={brand} tile className={small ? "h-3.5 w-3.5" : "h-4 w-4"} tileClassName={small ? "h-6 w-6 rounded-md" : "h-8 w-8 rounded-lg"} title="" />
     : <span className={`flex shrink-0 items-center justify-center border border-border bg-white ${small ? "h-6 w-6 rounded-md" : "h-8 w-8 rounded-lg"}`}><Radio className={small ? "h-3.5 w-3.5 text-[#344054]" : "h-4 w-4 text-[#344054]"} aria-hidden /></span>;

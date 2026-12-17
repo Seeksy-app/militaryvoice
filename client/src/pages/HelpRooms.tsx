@@ -39,7 +39,7 @@ export default function HelpRooms() {
           <HelpStep k="b">Send it to your guest by text or email.</HelpStep>
           <HelpStep k="c">They check their camera and mic, type their name and press <strong>Join</strong>.</HelpStep>
           <HelpSub>Want a fresh link?</HelpSub>
-          <p className="mt-2">On your dashboard's Studio screen, press <strong>New link</strong>. The old link stops working at once. Anyone who opens it is told to ask you for a new one.</p>
+          <p className="mt-2">In your studio, open <strong>People</strong> and press <strong>New link</strong> under your invite link. The old link stops working at once. Anyone who opens it is told to ask you for a new one.</p>
         </HelpSection>
 
         <HelpSection n={3} id="scenes" title="Scenes and your look">

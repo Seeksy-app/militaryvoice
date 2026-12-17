@@ -1420,8 +1420,37 @@ function PeoplePanel({ owner, studio, onCopy, kit, meKey, showArt }: { owner: bo
             <input readOnly value={studio.inviteLink} onFocus={(e) => e.currentTarget.select()} className="h-10 min-w-0 flex-1 truncate rounded-lg border border-[#d0d5dd] bg-white px-3 text-[13px] text-[#475467]" aria-label="Invite link" />
             <button type="button" onClick={onCopy} className="flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold text-white" style={{ background: NAVY }}><Copy className="h-4 w-4" /> Copy</button>
           </div>
+          <NewInviteLink />
         </div>
       )}
+    </div>
+  );
+}
+
+/** A fresh guest link; the old one stops working at once. It lived on the Studios page's Invite button until that left the header (17 Dec). */
+function NewInviteLink() {
+  const qc = useQueryClient();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const renew = async () => {
+    setBusy(true); setError("");
+    try { qc.setQueryData(["/api/host/my-studio"], await (await apiRequest("PATCH", "/api/host/my-studio", { newInvite: true })).json()); setAsking(false); }
+    catch (e) { setError(((e as Error).message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "") || "Try again in a moment."); }
+    finally { setBusy(false); }
+  };
+  return (
+    <div className="mt-2.5 text-[12.5px] text-[#667085]">
+      {asking ? (
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span>Make a new link? The old one stops working.</span>
+          <button type="button" onClick={() => void renew()} disabled={busy} className="inline-flex items-center gap-1 font-bold text-[#053877] hover:underline disabled:opacity-50" data-testid="studio-new-link-yes">{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Make a new link</button>
+          <button type="button" onClick={() => setAsking(false)} className="font-semibold hover:text-[#101828]">Cancel</button>
+        </span>
+      ) : (
+        <span><button type="button" onClick={() => setAsking(true)} className="font-semibold text-[#344054] hover:underline" data-testid="studio-new-link">New link</button> · the old one stops working</span>
+      )}
+      {error && <p className="mt-1.5 font-medium text-[#b42318]">{error}</p>}
     </div>
   );
 }
@@ -1625,7 +1654,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
             Copy link sits beside it so they can send it before the show. */}
         {studio.livePage?.url && (
           <div className={`flex items-center gap-3 rounded-2xl border p-4 sm:gap-4 ${pageOn ? "border-2 border-[#053877] bg-[#f5f8fd] p-[15px]" : "border-[#e4e7ec]"}`} data-testid="golive-page-row">
-            <div className={`${icon} text-[13px] font-extrabold tracking-tight text-white`} style={{ background: NAVY }}>MV</div>
+            <img src="/icons/mv-mark.png" alt="" aria-hidden className={`${icon} object-cover`} />
             {/* On phones the address would be cut to "militaryv…", so Copy link takes its line and the name stays whole (PM, 4 Dec). */}
             <div className="min-w-0 flex-1"><p className="whitespace-nowrap font-semibold"><span className="hidden sm:inline">Your watch page</span><span className="sm:hidden">Watch page</span></p><p className="hidden truncate text-[13px] text-[#475467] sm:block">{studio.livePage.url.replace(/^https?:\/\/(www\.)?/, "")}</p><PhoneCopyLink url={studio.livePage.url} /></div>
             <span className="hidden sm:block"><CopyLinkButton url={studio.livePage.url} testId="golive-page-copy" /></span>

@@ -59,7 +59,7 @@ export function StreamInWatchCard({ plays }: { plays: boolean }) {
   return (
     <div className="mt-8 rounded-2xl border border-border bg-card p-5 sm:p-6" data-testid="stream-in-watch">
       <div className="flex items-center gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#053877] text-[12px] font-extrabold text-white" aria-hidden>MV</span>
+        <img src="/icons/mv-mark.png" alt="" aria-hidden className="h-11 w-11 shrink-0 rounded-full object-cover" />
         <div className="min-w-0 flex-1">
           <p className="font-bold text-card-foreground">Where people watch you</p>
           <a href={data.url} target="_blank" rel="noreferrer" className="block truncate text-[13px] font-medium text-[#053877] hover:underline dark:text-white">{shortUrl(data.url)}</a>

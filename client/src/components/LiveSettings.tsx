@@ -33,7 +33,7 @@ const STREAM_IN = ["/api/host/stream-in"];
 const FACEBOOK_RTMP = "rtmps://live-api-s.facebook.com:443/rtmp/";
 const NAVY = "#053877";
 const ghost = "h-8 shrink-0 rounded-full border border-[#d0d5dd] bg-white px-3.5 text-xs font-semibold text-[#344054] hover:bg-[#f9fafb] disabled:opacity-50 dark:bg-transparent dark:text-foreground";
-const mvTile = <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[13px] font-extrabold tracking-tight text-white" style={{ background: NAVY }}>MV</span>;
+const mvTile = <img src="/icons/mv-mark.png" alt="" aria-hidden className="h-10 w-10 shrink-0 rounded-xl object-cover" />;
 
 /** Their own page wears their own picture, the one on their SmartLink and live page (Andrew, 23 Nov: "Please make ICON
     for MilitaryVoices the Profile image"); the MV tile when they have none or it won't load. Same size as the brand tiles. */

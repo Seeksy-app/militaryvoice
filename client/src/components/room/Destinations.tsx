@@ -82,7 +82,7 @@ export function DestinationBar({ studio, live, onAdd }: { studio: DestStudio; li
       <span className="hidden text-xs font-bold text-[#475467] xl:inline">{live ? "Live on" : "Going to"}</span>
       {studio.livePage?.url && (
         <Circle label="Your watch page" on={!!studio.livePage.on} disabled={lock} onClick={() => void page(!studio.livePage!.on)} testId="dest-page">
-          <span className="flex h-full w-full items-center justify-center rounded-full text-[10px] font-extrabold tracking-tight text-white" style={{ background: NAVY }}>MV</span>
+          <img src="/icons/mv-mark.png" alt="" className="h-full w-full rounded-full object-cover" />
         </Circle>
       )}
       {studio.youtube && (
@@ -181,6 +181,8 @@ function Grid({ studio, onPick }: { studio: DestStudio; onPick: (s: KeySite | "y
   const pageOn = !!studio.livePage?.on;
   const ytOn = studio.youtube && studio.youtubeOn;
   const onTag = (on: boolean) => <><Switch on={on} /><span className="sr-only">{on ? "On" : "Off"}</span></>;
+  // Connect YouTube leads when the app can connect (Andrew, 17 Dec: "connect this to our app not stream key").
+  const canConnect = !!useYoutubeKey().data?.canConnect;
   return (
     <>
       <h2 className="pr-12 text-[22px] font-extrabold tracking-tight [text-wrap:balance]">Where should your show go?</h2>
@@ -188,15 +190,15 @@ function Grid({ studio, onPick }: { studio: DestStudio; onPick: (s: KeySite | "y
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {studio.livePage?.url && (
           <button type="button" onClick={() => void page(!pageOn)} disabled={busy !== ""} aria-pressed={pageOn} className={`${tile} ${pageOn ? "border-2 border-[#053877] bg-[#f5f8fd]" : "border border-[#e4e7ec] hover:bg-[#f9fafb]"}`} data-testid="dest-tile-page">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[13px] font-extrabold text-white" style={{ background: NAVY }}>MV</span>
-            <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">Your watch page</span><span className="block text-xs text-[#475467]">Nothing to set up. Click to switch it {pageOn ? "off" : "on"}.</span></span>
+            <img src="/icons/mv-mark.png" alt="" aria-hidden className="h-10 w-10 shrink-0 rounded-full object-cover" />
+            <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">Your watch page</span><span className="block text-xs text-[#475467] [text-wrap:pretty]">Nothing to set up. Click to switch it {pageOn ? "off" : "on"}.</span></span>
             {busy === "page" ? <Loader2 className="h-4 w-4 animate-spin" /> : onTag(pageOn)}
           </button>
         )}
         <button type="button" onClick={() => (studio.youtube ? void patch("yt", { youtubeOn: !studio.youtubeOn }) : onPick("youtube"))} disabled={busy !== ""} aria-pressed={studio.youtube ? ytOn : undefined}
           className={`${tile} ${ytOn ? "border-2 border-[#053877] bg-[#f5f8fd]" : "border border-[#e4e7ec] hover:bg-[#f9fafb]"}`} data-testid="dest-tile-youtube">
           {mark("youtube")}
-          <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">YouTube</span><span className="block text-xs text-[#475467]">{studio.youtube ? (studio.youtubeKey ? `Your stream key ${studio.youtubeKey}` : "Your channel · connected") : "Paste your stream key once, then it's one click."}</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">YouTube</span><span className="block text-xs text-[#475467] [text-wrap:pretty]">{studio.youtube ? (studio.youtubeKey ? `Your stream key ${studio.youtubeKey}` : "Your channel · connected") : (canConnect ? "Connect your channel once, then it's one click." : "Paste your stream key once, then it's one click.")}</span></span>
           {studio.youtube ? (busy === "yt" ? <Loader2 className="h-4 w-4 animate-spin" /> : onTag(ytOn)) : null}
         </button>
         {(Object.keys(SITES) as KeySite[]).map((k) => {
@@ -204,7 +206,7 @@ function Grid({ studio, onPick }: { studio: DestStudio; onPick: (s: KeySite | "y
           return (
             <button key={k} type="button" onClick={() => onPick(k)} className={`${tile} ${k === "other" ? "border border-dashed border-[#98a2b3]" : "border border-[#e4e7ec]"} hover:bg-[#f9fafb]`} data-testid={`dest-tile-${k}`}>
               {mark(s.brand)}
-              <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">{s.name}</span><span className="block text-xs text-[#475467]">{s.hint}</span></span>
+              <span className="min-w-0 flex-1"><span className="block text-[15px] font-bold">{s.name}</span><span className="block text-xs text-[#475467] [text-wrap:pretty]">{s.hint}</span></span>
               {tag}
             </button>
           );
