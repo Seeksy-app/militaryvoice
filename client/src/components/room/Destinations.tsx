@@ -5,6 +5,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { BrandMark, type Brand } from "@/components/BrandMark";
 import { YoutubeKeyForm, useYoutubeKey, youtubeConnectHref } from "@/components/ConnectYoutube";
+import { markStudioReturn } from "@/lib/studioReturn";
 import { FacebookKeySteps } from "@/components/FacebookKeySteps";
 
 /**
@@ -118,7 +119,8 @@ export const SITES: Record<KeySite, SiteInfo> = {
   },
   linkedin: {
     name: "LinkedIn", brand: "linkedin", hint: "Needs LinkedIn Live turned on for you", server: "",
-    steps: [<>In LinkedIn, create a <b>Live event</b> and choose <b>Streaming software</b>. It needs LinkedIn Live turned on for your account.</>, <>Copy the <b>Stream URL</b> and the <b>Stream key</b>.</>, <>Paste both below.</>],
+    // Each LinkedIn event has its own URL and key, so a saved one won't work for next week's show (Engineering, 17 Dec).
+    steps: [<>In LinkedIn, create a <b>Live event</b> for each show and choose <b>Streaming software</b>. It needs LinkedIn Live turned on for your account.</>, <>Copy that event's <b>Stream URL</b> and <b>Stream key</b>.</>, <>Paste both below. Next show, make a new event and paste its URL and key.</>],
   },
   twitch: {
     name: "Twitch", brand: "twitch", hint: "Your channel", server: "rtmp://live.twitch.tv/app",
@@ -130,8 +132,10 @@ export const SITES: Record<KeySite, SiteInfo> = {
     steps: [<>In Kick, open <b>Creator Dashboard › Settings › Stream URL & Key</b>.</>, <>Copy the <b>Stream URL</b> and the <b>Stream key</b>.</>, <>Paste both below.</>],
   },
   x: {
-    name: "X", brand: "x", hint: "Needs X's Media Studio Producer", server: "",
-    steps: [<>In X, open <b>Media Studio › Producer</b> and add a source. It needs Producer access on your account.</>, <>Copy the <b>RTMP URL</b> and the <b>Stream key</b>.</>, <>Paste both below.</>],
+    // X moved Producer to Live Studio in 2026, and it needs X Premium (Engineering, 17 Dec).
+    name: "X", brand: "x", hint: "Needs X Premium", server: "",
+    link: { href: "https://x.com/i/live-studio", text: "Open it" },
+    steps: [<>In X, open <b>Live Studio</b> and add a source. It needs X Premium on your account.</>, <>Copy the <b>RTMP URL</b> and the <b>Stream key</b>.</>, <>Paste both below.</>],
   },
   other: {
     name: "Somewhere else", brand: null, hint: "Any site that gives you a server address and key", server: "",
@@ -305,7 +309,7 @@ function YoutubeStep({ studio, onBack, onDone }: { studio: DestStudio; onBack: (
       <Head brand="youtube" title="Add YouTube" onBack={onBack} />
       {canConnect && (
         <>
-          <a href={youtubeConnectHref("studio")} className="mt-5 flex h-12 items-center justify-center rounded-xl text-[15px] font-bold text-white" style={{ background: NAVY }} data-testid="dest-youtube-connect">Connect YouTube</a>
+          <a href={youtubeConnectHref("studio")} onClick={() => markStudioReturn("room")} className="mt-5 flex h-12 items-center justify-center rounded-xl text-[15px] font-bold text-white" style={{ background: NAVY }} data-testid="dest-youtube-connect">Connect YouTube</a>
           {!pasting && <button type="button" onClick={() => setPasting(true)} className="mx-auto mt-3 block text-[13px] font-semibold text-[#053877] underline decoration-[#98a2b3] underline-offset-2" data-testid="dest-youtube-paste">or paste a stream key</button>}
         </>
       )}

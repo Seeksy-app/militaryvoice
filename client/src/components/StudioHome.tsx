@@ -3,7 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Plus, Radio, X } from "lucide-react";
 import { BrandMark, type Brand } from "@/components/BrandMark";
 import { Switch } from "@/components/ui/switch";
-import { YoutubeKeyForm, useYoutubeKey, youtubeConnectHref } from "@/components/ConnectYoutube";
+import { YoutubeKeyForm, useYoutubeConnectResult, useYoutubeKey, youtubeConnectHref } from "@/components/ConnectYoutube";
+import { markStudioReturn } from "@/lib/studioReturn";
 import { StudiosBoard } from "@/components/StudiosBoard";
 import { SITES, brandOf, useDestActions, type KeySite } from "@/components/room/Destinations";
 import { apiRequest, resolveUploadUrl } from "@/lib/queryClient";
@@ -27,6 +28,7 @@ const bare = (url: string) => url.replace(/^https?:\/\//, "");
  * studio (Invite left the header 17 Dec: "We already have the invite inside the studio"), the one gold button, which takes you to the templates. Below it, StudiosBoard.
  */
 export function StudioHome() {
+  useYoutubeConnectResult(); // back from Connect YouTube pressed in Connections (studioReturn sends it here)
   const q = useQuery<Studio>({ queryKey: KEY, queryFn: async () => (await apiRequest("GET", "/api/host/my-studio")).json() });
   const hosting = useQuery<{ shows: { show: { artworkUrl?: string } }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
   const setups = useQuery<{ setups: unknown[]; current: { scenes: number } | null }>({ queryKey: ["/api/host/my-studio/setups", "list"], queryFn: async () => (await apiRequest("GET", "/api/host/my-studio/setups")).json(), retry: false, staleTime: 0 });
@@ -277,7 +279,7 @@ function AddYoutube({ s, onDone }: { s: Studio; onDone: () => void }) {
     <div className="space-y-3 rounded-b-[14px] border-t border-border bg-muted/40 p-3 sm:px-4" data-testid="studio-add-form-youtube">
       {canConnect && (
         <div className="flex flex-col items-start gap-1.5">
-          <a href={youtubeConnectHref("studio")} className={`${navyBtn} w-full sm:w-auto`} style={{ background: NAVY }} data-testid="studio-youtube-connect">Connect YouTube</a>
+          <a href={youtubeConnectHref("studio")} onClick={() => markStudioReturn("studios")} className={`${navyBtn} w-full sm:w-auto`} style={{ background: NAVY }} data-testid="studio-youtube-connect">Connect YouTube</a>
           {!pasting && <button type="button" onClick={() => setPasting(true)} className="text-[13px] font-semibold text-[#053877] underline decoration-[#98a2b3] underline-offset-2 dark:text-white" data-testid="studio-youtube-paste">or paste a stream key</button>}
         </div>
       )}

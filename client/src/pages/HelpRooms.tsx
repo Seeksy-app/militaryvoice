@@ -57,16 +57,17 @@ export default function HelpRooms() {
         </HelpSection>
 
         <HelpSection n={5} id="record" title="Record">
-          <HelpStep k="a">Open <strong>Recording</strong> on the right and press <strong>Start recording</strong>. A red timer shows it's running.</HelpStep>
+          <HelpStep k="a">Press <strong>Record</strong> at the top. A red timer shows it's running.</HelpStep>
           <HelpStep k="b">While it records, press <strong>Mark a clip</strong> at the top when something good happens. We'll have a clip of that moment waiting after the show.</HelpStep>
-          <HelpStep k="c">Press <strong>Stop recording</strong> when you're done. It's in your Library a minute or two later, named after your show and the date. From there, Pōstify makes the clips and a clean episode.</HelpStep>
-          <HelpNote>The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Start recording again.</HelpNote>
+          <HelpStep k="c">Press <strong>Stop</strong> beside the timer when you're done. It's in your Library a minute or two later, named after your show and the date. From there, Pōstify makes the clips and a clean episode. <strong>Settings</strong> has <strong>Open your Library</strong> any time.</HelpStep>
+          <HelpNote>The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Record again.</HelpNote>
         </HelpSection>
 
         <HelpSection n={6} id="live" title="Go live">
-          <HelpStep k="a">In your studio, press <strong>Go live</strong> at the top. Pick <strong>YouTube</strong> or add a streaming key, check the title of your show, and go. No YouTube key yet? Paste your stream key right there, once.</HelpStep>
-          <HelpStep k="b">A red <strong>LIVE</strong> timer shows you're on. Press <strong>Watch</strong> to see what your audience sees.</HelpStep>
-          <HelpStep k="c">Press <strong>End live</strong> to stop. You can record and be live at the same time.</HelpStep>
+          <HelpStep k="a">In your studio, press <strong>Go live</strong> at the top. Pick <strong>YouTube</strong> (the first time, press <strong>Connect YouTube</strong>) or add a streaming key, check the title of your show, and go.</HelpStep>
+          <HelpStep k="b"><strong>Also record to my Library</strong> is ticked, so going live records too. Untick it to stream only.</HelpStep>
+          <HelpStep k="c">A red <strong>LIVE</strong> timer shows you're on, with the red recording timer beside it. Press <strong>Watch</strong> to see what your audience sees.</HelpStep>
+          <HelpStep k="d">Press <strong>End live</strong> to stop. The recording keeps going until you press <strong>Stop</strong> beside its timer.</HelpStep>
           <HelpSub>Turn on live streaming first</HelpSub>
           <p className="mt-2">YouTube has to switch on live streaming for your channel before anyone can stream to it. In YouTube Studio, press <strong>Create</strong>, then <strong>Go live</strong>. YouTube asks for a phone number, and the first time can take up to a day. Do it before your first show, not on the day.</p>
           <p className="mt-3">If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait.</p>

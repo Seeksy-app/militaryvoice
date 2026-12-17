@@ -39,12 +39,12 @@ const GUIDES: Guide[] = [
     platform: "x",
     server: "rtmp://va.pscp.tv:80/x",
     steps: [
-      "X Media Studio → Producer → Sources → Create source.",
+      "X Live Studio (x.com/i/live-studio) → Sources → Create source.",
       "Pick RTMP and the region closest to you.",
       "Copy the stream key it shows.",
       "Create a broadcast and bind it to that source.",
     ],
-    caution: "The account needs X Premium. Without it Media Studio won't issue a key at all.",
+    caution: "The account needs X Premium. Without it Live Studio won't issue a key at all.",
   },
   {
     key: "twitch",

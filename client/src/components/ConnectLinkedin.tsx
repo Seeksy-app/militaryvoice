@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { BrandMark } from "@/components/BrandMark";
+import { markStudioReturn } from "@/lib/studioReturn";
 
 // LinkedIn Live (Engineering's API, 4 Dec 2026; PM approved the Go live frames the same day). One connection per
 // person: their own profile or a Page they run, because LinkedIn signs in to one or the other. It sits behind a
@@ -104,13 +105,13 @@ export function GoLiveLinkedinRow() {
         )}
         {over && (
           <div className="flex w-full shrink-0 pl-[60px] sm:w-auto sm:pl-0">
-            <a href={linkedinConnectHref(kind, "studio")} className="flex h-9 items-center whitespace-nowrap rounded-xl px-4 text-sm font-bold text-white" style={{ background: NAVY }} data-testid="golive-linkedin-reconnect">Reconnect LinkedIn</a>
+            <a href={linkedinConnectHref(kind, "studio")} onClick={() => markStudioReturn("room")} className="flex h-9 items-center whitespace-nowrap rounded-xl px-4 text-sm font-bold text-white" style={{ background: NAVY }} data-testid="golive-linkedin-reconnect">Reconnect LinkedIn</a>
           </div>
         )}
         {!usable && !picking && !over && (
           <div className="flex w-full shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pl-[60px] sm:w-auto sm:flex-col sm:items-end sm:pl-0">
-            <a href={linkedinConnectHref("member", "studio")} className="flex h-9 items-center whitespace-nowrap rounded-xl px-4 text-sm font-bold text-white" style={{ background: NAVY }} data-testid="golive-linkedin-connect">Connect my profile</a>
-            <a href={linkedinConnectHref("org", "studio")} className={link} data-testid="golive-linkedin-page">or connect a Page</a>
+            <a href={linkedinConnectHref("member", "studio")} onClick={() => markStudioReturn("room")} className="flex h-9 items-center whitespace-nowrap rounded-xl px-4 text-sm font-bold text-white" style={{ background: NAVY }} data-testid="golive-linkedin-connect">Connect my profile</a>
+            <a href={linkedinConnectHref("org", "studio")} onClick={() => markStudioReturn("room")} className={link} data-testid="golive-linkedin-page">or connect a Page</a>
           </div>
         )}
       </div>
@@ -118,7 +119,7 @@ export function GoLiveLinkedinRow() {
       {(over || (usable && s.reconnectSoon)) && (
         <p className="mt-2.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[13px] sm:pl-[60px]" data-testid="golive-linkedin-ending">
           <span className="font-semibold text-[#b42318]">{over ? "Your LinkedIn sign-in has ended." : `Your LinkedIn sign-in ends ${day(s.expiresAt!)}.`}</span>
-          {!over && <a href={linkedinConnectHref(kind, "studio")} className={link}>Reconnect LinkedIn</a>}
+          {!over && <a href={linkedinConnectHref(kind, "studio")} onClick={() => markStudioReturn("room")} className={link}>Reconnect LinkedIn</a>}
         </p>
       )}
     </div>

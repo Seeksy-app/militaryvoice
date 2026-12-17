@@ -18,6 +18,7 @@ import {
   ArrowLeft, Check, Circle, Clapperboard, Copy, ExternalLink, Image as ImageIcon, Loader2, LogOut, MessageSquare, Mic, MicOff, MonitorUp, MoreHorizontal, NotebookPen, Presentation,
   ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserPlus, UserRound, Users, Video, VideoOff, X, } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { clearStudioReturn, markStudioReturn, saveStudioSetup, takeStudioReturn } from "@/lib/studioReturn";
 import { StudioCaptions } from "@/components/captions/LiveCaptions";
 import { useToast } from "@/hooks/use-toast";
 import { BACKGROUNDS, LIMITS, PRESENT_NAME, bgCss, isClipScene, isPresenting, sceneLive, useRoomKit, type Asset, type Playing, type RoomKit, type Scene } from "@/components/room/look";
@@ -68,7 +69,7 @@ const Logo = ({ className }: { className: string }) => <img src="/logo-lockup.pn
 type Studio = { you?: string; studioName?: string; showTitle?: string; shows?: { id: number; title: string }[]; showId?: number | null; id: number; name: string; inviteLink: string; recording: { since: string } | null; live: { since: string; watchUrl: string } | null; youtube: boolean; youtubeOn: boolean; youtubeKey?: string; youtubeLegacy?: boolean; livePage?: { on: boolean; url: string }; streams: { id: string; name: string; on: boolean }[]; ready: boolean; canRecord: boolean; v3?: boolean };
 type Conn = { url: string; token: string; name: string };
 type Setup = { name: string; title: string; mic: boolean; cam: boolean; micId?: string; camId?: string };
-type Tab = "show" | "look" | "banners" | "media" | "style" | "sounds" | "tips" | "people" | "notes" | "recording" | "chat";
+type Tab = "show" | "look" | "banners" | "media" | "style" | "sounds" | "tips" | "people" | "notes" | "chat";
 /** Studio v2 (26 Nov): the panels that only exist with STUDIO_V3. */
 const V3_TABS: Tab[] = ["show", "banners", "media", "style", "sounds", "tips"];
 
@@ -113,6 +114,9 @@ export default function MyStudio({ invite }: { invite?: string }) {
   const owner = !invite;
   const { toast } = useToast();
   useInter();
+  // Back from Connect YouTube / LinkedIn pressed inside the studio: straight back in (read before the toasts clear the URL).
+  const [resume] = useState(() => (owner ? takeStudioReturn<Setup>() : null));
+  const [resuming, setResuming] = useState(!!resume);
   useYoutubeConnectResult();
   useLinkedinConnectResult();
   const [conn, setConn] = useState<Conn | null>(null);
@@ -136,6 +140,23 @@ export default function MyStudio({ invite }: { invite?: string }) {
     if (!owner || !conn) return;
     apiRequest("POST", "/api/host/my-studio/setups/enter").then(() => entered.invalidateQueries({ queryKey: ["/api/host/my-studio/setups"] })).catch(() => {});
   }, [owner, conn]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!resume) return;
+    clearStudioReturn();
+    void (async () => {
+      try {
+        const r = await apiRequest("POST", "/api/host/my-studio/token", { name: resume.setup.name });
+        const c = (await r.json()) as Conn;
+        // Just connected YouTube: switch it on, since that's why they pressed Connect in Go live.
+        if (resume.provider === "youtube" && resume.result === "connected") {
+          await apiRequest("PATCH", "/api/host/my-studio", { youtubeOn: true }).then((x) => x.json()).then((x) => entered.setQueryData(["/api/host/my-studio"], x)).catch(() => {});
+        }
+        setConn(c); setSetup(resume.setup);
+      } catch { /* the entry screen, as before */ }
+      finally { setResuming(false); }
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (left) {
     return (
@@ -166,6 +187,9 @@ export default function MyStudio({ invite }: { invite?: string }) {
 
   // No "How do you want to start?" page (Andrew, 27 Nov: "Build A (rows)"): the studio opens as it was left. Saved
   // studios are opened from the dashboard's Studio page, which loads one before coming here.
+  if (resuming && (!conn || !setup)) {
+    return <div className="flex min-h-screen items-center justify-center gap-2 bg-[#f3f4f7] text-[15px] font-semibold text-[#475467]" data-testid="studio-resuming"><Loader2 className="h-5 w-5 animate-spin" /> Taking you back to your studio…</div>;
+  }
   if (!conn || !setup) {
     const blocked = owner ? (studio.error ? "Sign in to open your studio." : "") : guestInfo.error ? say(guestInfo.error) : "";
     return (
@@ -176,6 +200,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
         defaultName={readMe(meKeyOf(invite)).name || (owner ? studio.data?.you ?? "" : "")}
         onEnter={async (s) => {
           if (s.name.trim()) saveMe(meKeyOf(invite), { name: s.name.trim().slice(0, 60) });
+          if (owner) saveStudioSetup(s);
           const r = owner
             ? await apiRequest("POST", "/api/host/my-studio/token", { name: s.name })
             : await apiRequest("POST", `/api/my-studio/invite/${invite}/token`, { name: s.name });
@@ -209,7 +234,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
       style={{ height: "100dvh" }}
     >
       <RoomAudioRenderer />
-      <StudioFrame owner={owner} roomName={conn.name} studio={owner ? studio.data : undefined} title={setup.title} meKey={meKeyOf(invite)} onShow={clearPick} />
+      <StudioFrame owner={owner} roomName={conn.name} studio={owner ? studio.data : undefined} title={setup.title} meKey={meKeyOf(invite)} onShow={clearPick} reopenGoLive={!!resume} />
     </LiveKitRoom>
   );
 }
@@ -465,7 +490,7 @@ function HidePanelTab({ hidden, onToggle }: { hidden: boolean; onToggle: () => v
   );
 }
 
-function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner: boolean; roomName: string; studio?: Studio; title: string; meKey: string; onShow?: () => void }) {
+function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLive = false }: { owner: boolean; roomName: string; studio?: Studio; title: string; meKey: string; onShow?: () => void; reopenGoLive?: boolean }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const room = useRoomContext();
@@ -489,7 +514,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
   const [prompterPrefs] = usePrompter(noteKey);
   const prompterOn = owner && prompterPrefs.on;
   const notesLabel = owner ? "Teleprompter" : "Notes";
-  const [sheet, setSheet] = useState(false);
+  const [sheet, setSheet] = useState(reopenGoLive);
   // Add a destination (25 Nov): from the "+" beside Record, Go live with nothing on, or the Go live sheet.
   const [addDest, setAddDest] = useState(false);
   const [settings, setSettings] = useState(false);
@@ -516,7 +541,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
   // Scenes ⋯ (Andrew, 24 Nov): Start from a template… and Save this setup as….
   const [setupDialog, setSetupDialog] = useState<"" | "template" | "save">("");
   const setupMenu = editing ? <SetupMenuButton onTemplate={() => setSetupDialog("template")} onSave={() => setSetupDialog("save")} /> : null;
-  const tab: Tab = picked && (v3 ? picked !== "look" && ((picked !== "tips" && picked !== "show") || owner) : !V3_TABS.includes(picked)) ? picked : editing ? (v3 ? "show" : "look") : "people";
+  // "recording" was a tab until 17 Dec; a remembered pick of it falls back like any other.
+  const tab: Tab = picked && (picked as string) !== "recording" && (v3 ? picked !== "look" && ((picked !== "tips" && picked !== "show") || owner) : !V3_TABS.includes(picked)) ? picked : editing ? (v3 ? "show" : "look") : "people";
 
   // Once connected, put the scene on air again so the room carries it (Engineering: call /scene after joining).
   const joined = useRef(false);
@@ -650,15 +676,13 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
             <DestinationBar studio={studio} live={!!live} onAdd={() => setAddDest(true)} />
             {rec ? (
               <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#fef3f2] ring-1 ring-inset ring-[#fecdca]" data-testid="badge-recording">
-                <button type="button" onClick={() => setTab("recording")} className="flex h-full items-center gap-2 pl-3.5 pr-3 text-sm font-bold tabular-nums text-[#b42318]" aria-label={`Recording, ${clock(rec.since, now)}. Open the recording panel`}>
+                <span className="flex h-full items-center gap-2 pl-3.5 pr-3 text-sm font-bold tabular-nums text-[#b42318]" role="status" aria-label={`Recording, ${clock(rec.since, now)}`}>
                   <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#d92d20]" /><span className="hidden sm:inline">Recording</span> {clock(rec.since, now)}
+                </span>
+                {/* Stop is here live or not, now the Recording panel is gone (Andrew, 17 Dec: "we have them at the top"). */}
+                <button type="button" onClick={() => { if (window.confirm(live ? "Stop recording? Your live show keeps going." : "Stop recording? It goes to your Library, ready for clips.")) void record(false); }} disabled={busy !== ""} className="flex h-full items-center gap-1.5 border-l border-[#fecdca] px-3.5 text-sm font-bold text-[#b42318] hover:bg-[#fee4e2] disabled:opacity-60" data-testid="my-studio-stop-record">
+                  {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3 w-3 fill-current" />} Stop
                 </button>
-                {/* While live, the recording is part of the show: End live first, or stop it from the Recording panel. */}
-                {!live && (
-                  <button type="button" onClick={() => { if (window.confirm("Stop recording? It goes to your Library, ready for clips.")) void record(false); }} disabled={busy !== ""} className="flex h-full items-center gap-1.5 border-l border-[#fecdca] px-3.5 text-sm font-bold text-[#b42318] hover:bg-[#fee4e2] disabled:opacity-60" data-testid="my-studio-stop-record">
-                    {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3 w-3 fill-current" />} Stop
-                  </button>
-                )}
               </div>
             ) : saving ? (
               <SavingRecording since={saving.since} stoppedAt={saving.stoppedAt} onDone={doneSaving} />
@@ -744,7 +768,6 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
             {tab === "tips" && v3 && owner && <TipsPanel />}
             {tab === "people" && <PeoplePanel owner={owner} studio={studio} onCopy={copyInvite} kit={kit} meKey={meKey} showArt={!!logo} />}
             {tab === "notes" && <NotesPanel roomKey={noteKey} text={notes} setText={setNotes} prompter={owner} sync={owner ? notesSync : undefined} />}
-            {tab === "recording" && owner && <RecordingPanel studio={studio} now={now} busy={saving ? "saving" : busy} onRecord={(on) => { if (on) startRecord(); else void record(false); }} onGoLive={openLive} onEndLive={() => void endLive()} />}
             {tab === "chat" && <ChatPanel />}
           </div>
           <nav className={`flex w-[96px] shrink-0 flex-col items-center gap-1 pt-3 ${rail.hidden ? "" : "border-l border-[#eef0f4]"}`} aria-label="Panels">
@@ -759,7 +782,6 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
             {v3 && owner && <RailButton on={!rail.hidden && tab === "tips"} onClick={() => setTab("tips")} icon={<Lightbulb className="h-[22px] w-[22px]" />} label="Starters" testId="rail-tips" />}
             <RailButton on={!rail.hidden && tab === "people"} onClick={() => setTab("people")} icon={<Users className="h-[22px] w-[22px]" />} label="People" />
             <RailButton on={!rail.hidden && tab === "notes"} green={prompterOn} onClick={() => setTab("notes")} icon={<NotebookPen className="h-[22px] w-[22px]" />} label={notesLabel} testId="rail-notes" />
-            {owner && <RailButton on={!rail.hidden && tab === "recording"} onClick={() => setTab("recording")} icon={<Circle className={`h-[22px] w-[22px] ${rec ? "fill-[#d92d20] text-[#d92d20]" : ""}`} />} label="Recording" />}
             <RailButton on={!rail.hidden && tab === "chat"} onClick={() => setTab("chat")} icon={<MessageSquare className="h-[22px] w-[22px]" />} label="Chat" />
           </nav>
         </aside>
@@ -769,7 +791,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow }: { owner:
       {sheet && owner && studio && <GoLiveSheet studio={studio} onClose={() => setSheet(false)} onAdd={() => { setSheet(false); setAddDest(true); }} />}
       {addDest && owner && studio && <AddDestinationSheet studio={studio} onClose={() => setAddDest(false)} />}
       {askPractice && <PracticeAsk what={askPractice} onCancel={() => setAskPractice(null)} onGo={() => { const what = askPractice; setAskPractice(null); practice.set(false); if (what === "record") void record(true); else goLive(); }} />}
-      {settings && <SettingsSheet onClose={() => setSettings(false)} blur={<><BlurSwitch on={blurOn} state={blurState} onChange={setBlurOn} /><BlurNote state={blurState} /></>} />}
+      {settings && <SettingsSheet owner={owner} onClose={() => setSettings(false)} blur={<><BlurSwitch on={blurOn} state={blurState} onChange={setBlurOn} /><BlurNote state={blurState} /></>} />}
       {leaving && <LeaveDialog live={!!live} onEnd={() => void endAndLeave()} onKeep={() => { setLeaving(false); void go(); }} onCancel={() => { exitTo.current = null; setLeaving(false); }} />}
     </div>
   );
@@ -1515,37 +1537,6 @@ function NotesPanel({ roomKey, text, setText, prompter, sync }: { roomKey: strin
   );
 }
 
-function RecordingPanel({ studio, now, busy, onRecord, onGoLive, onEndLive }: { studio?: Studio; now: number; busy: string; onRecord: (on: boolean) => void; onGoLive: () => void; onEndLive: () => void }) {
-  if (!studio) return <PanelHead title="Recording" line="Loading…" />;
-  const rec = studio.recording, live = studio.live;
-  return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHead title="Recording" line="Everything you record lands in your Library, ready for clips." />
-      <div className="mt-4 space-y-3 px-4">
-        <div className={`rounded-2xl border p-4 ${rec ? "border-[#fecdca] bg-[#fef3f2]" : "border-[#e4e7ec]"}`}>
-          <p className="flex items-center gap-2 text-sm font-bold">{rec ? <><span className="h-2 w-2 animate-pulse rounded-full bg-[#d92d20]" /> Recording · <span className="tabular-nums">{clock(rec.since, now)}</span></> : "Not recording"}</p>
-          <p className="mt-1 text-[13px] text-[#475467]">{!studio.canRecord ? "Recording isn't switched on for your studio yet." : rec ? "Stop when you're done. It's in your Library a minute or two later." : "Starts recording the whole studio to your Library."}</p>
-          {studio.canRecord && (
-            <button type="button" onClick={() => onRecord(!rec)} disabled={busy !== ""} className={`mt-3 flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-bold disabled:opacity-60 ${rec ? "border border-[#fda29b] bg-white text-[#b42318]" : "bg-[#d92d20] text-white"}`} data-testid="panel-record">
-              {busy === "rec" ? <Loader2 className="h-4 w-4 animate-spin" /> : rec ? <Square className="h-3.5 w-3.5 fill-current" /> : <Circle className="h-3 w-3 fill-current" />}{rec ? "Stop recording" : "Start recording"}
-            </button>
-          )}
-        </div>
-        <div className={`rounded-2xl border p-4 ${live ? "border-[#fecdca] bg-[#fef3f2]" : "border-[#e4e7ec]"}`}>
-          <p className="text-sm font-bold">{live ? <>Live · <span className="tabular-nums">{clock(live.since, now)}</span></> : "Not live yet"}</p>
-          <p className="mt-1 text-[13px] text-[#475467]">{live ? (live.watchUrl ? "You're on YouTube and any streaming keys that are on." : "You're on your streaming keys.") : "Go live to YouTube, Facebook, LinkedIn or any site with a streaming key."}</p>
-          <div className="mt-3 flex items-center gap-3">
-            {live ? <button type="button" onClick={onEndLive} disabled={busy !== ""} className="flex h-10 items-center gap-2 rounded-xl border border-[#fda29b] bg-white px-4 text-sm font-bold text-[#b42318] disabled:opacity-60"><Square className="h-3.5 w-3.5 fill-current" /> End live</button>
-              : <button type="button" onClick={onGoLive} className="h-10 rounded-xl px-4 text-sm font-bold text-white" style={{ background: NAVY }}>Go live</button>}
-            {live?.watchUrl && <a href={live.watchUrl} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-sm font-semibold text-[#053877] hover:underline">Watch <ExternalLink className="h-3.5 w-3.5" /></a>}
-          </div>
-        </div>
-        <a href="/host/dashboard/library" target="_blank" rel="noreferrer" className="flex items-center gap-1.5 px-1 pt-1 text-sm font-semibold text-[#053877] hover:underline">Open your Library <ExternalLink className="h-3.5 w-3.5" /></a>
-      </div>
-    </div>
-  );
-}
-
 function ChatPanel() {
   const { chatMessages, send, isSending } = useChat();
   const [text, setText] = useState("");
@@ -1668,7 +1659,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
             <div className="min-w-0 flex-1"><p className="font-semibold">YouTube</p><p className="truncate text-[13px] text-[#475467]">{studio.youtubeKey ? <><span className="sm:hidden">Stream key saved</span><span className="hidden sm:inline">Your stream key {studio.youtubeKey}</span></> : studio.youtube ? <><span className="sm:hidden">Connected</span><span className="hidden sm:inline">Your channel · connected</span></> : canConnect ? "Not connected yet" : "Paste your stream key once, then it's one press."}</p></div>
             {!studio.youtube && canConnect && !pasting && (
               <div className="flex shrink-0 flex-col items-end gap-1">
-                <a href={youtubeConnectHref("studio")} className="flex h-9 items-center rounded-xl px-4 text-sm font-bold text-white" style={{ background: NAVY }} data-testid="golive-youtube-connect">Connect YouTube</a>
+                <a href={youtubeConnectHref("studio")} onClick={() => markStudioReturn("room")} className="flex h-9 items-center rounded-xl px-4 text-sm font-bold text-white" style={{ background: NAVY }} data-testid="golive-youtube-connect">Connect YouTube</a>
                 <button type="button" onClick={() => setPasting(true)} className="text-[13px] font-semibold text-[#053877] underline decoration-[#98a2b3] underline-offset-2" data-testid="golive-youtube-paste">or paste a stream key</button>
               </div>
             )}
@@ -1721,7 +1712,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
   );
 }
 
-function SettingsSheet({ onClose, blur }: { onClose: () => void; blur: ReactNode }) {
+function SettingsSheet({ owner, onClose, blur }: { owner: boolean; onClose: () => void; blur: ReactNode }) {
   return (
     <Sheet onClose={onClose} width={480} testId="studio-settings">
       <h2 className="text-[22px] font-bold tracking-tight">Settings</h2>
@@ -1732,6 +1723,13 @@ function SettingsSheet({ onClose, blur }: { onClose: () => void; blur: ReactNode
         <DevicePick kind="audioinput" label="Microphone" />
         <DevicePick kind="audiooutput" label="Speakers" />
       </div>
+      {/* The Recording panel's Library link lives here now (Andrew, 17 Dec: "Leave it in the studio as well"). */}
+      {owner && (
+        <a href="/host/dashboard/library" target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between rounded-xl border border-[#e4e7ec] px-4 py-3 text-[15px] font-semibold hover:bg-[#f9fafb]" data-testid="settings-library">
+          <span><span className="block">Open your Library</span><span className="block text-[13px] font-normal text-[#475467]">Your recordings, a minute or two after you stop.</span></span>
+          <ExternalLink className="h-4 w-4 shrink-0 text-[#475467]" />
+        </a>
+      )}
       <button type="button" onClick={onClose} className="mt-6 h-11 w-full rounded-xl text-[15px] font-bold text-white" style={{ background: NAVY }}>Done</button>
     </Sheet>
   );
