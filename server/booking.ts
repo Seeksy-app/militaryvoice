@@ -660,13 +660,17 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
   });
 
   // ---- /<handle>/meet: always the host's current Studio guest link -------------------------------------------
+  // On Vercel this path is rewritten to the API (vercel.json, 17 Dec: booking emails' "Open the Studio" link 404'd since
+  // 29 Nov), where next() has no app behind it, so a handle we don't know gets the app's own page, as a 404.
   app.get("/:handle/meet", async (req, res, next) => {
     const owner = await ownerOf(String(req.params.handle)).catch(() => null);
-    if (!owner) return next();
-    const link = await roomInviteLink(owner.email).catch(() => "");
-    if (!link) return next();
+    const link = owner ? await roomInviteLink(owner.email).catch(() => "") : "";
     res.setHeader("Cache-Control", "no-store");
-    res.redirect(302, link);
+    if (link) return res.redirect(302, link);
+    if (!process.env.VERCEL) return next();
+    const html = await fetch(`https://${req.get("host")}/index.html`).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+    res.status(404).setHeader("Content-Type", "text/html; charset=utf-8");
+    res.end(html || "<!doctype html><title>MilitaryVoices.io</title><p>This link isn't set up yet.</p>");
   });
 
   // ---- Every 5 minutes: read the calendars that are due ---------------------------------------------------------

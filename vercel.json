@@ -124,6 +124,10 @@
       "destination": "/api"
     },
     {
+      "source": "/:handle/meet",
+      "destination": "/api"
+    },
+    {
       "source": "/((?!api/|assets/|s/|og/|go/|feed/|e/).*)",
       "destination": "/index.html"
     }
