@@ -72,12 +72,31 @@ const SHARE: Record<string, { title: string; description: string; image: string;
 const NOINDEX = new Set(["/creator-edition"]);
 
 // index.html only changes with a deploy, and this middleware ships in the same deploy: one copy per instance does.
+// But it's fetched through the public address, which can still answer from the previous deployment while a new one
+// goes live (18 Dec: push 2 served the old copy, whose bundle was gone, and / went blank for a minute). So a copy is
+// used only when its build stamp (vite.config.ts, mv-build) is this deployment's commit; any other copy (or one with no
+// stamp) means the plain page (next()) and nothing kept. A local build's stamp is empty, used where there's no commit.
 let shell: { html: string; at: number } | null = null;
+const STAMP = /<meta name="mv-build" content="([^"]*)"/;
+function ownShell(html: string, commit: string | undefined): boolean {
+  const stamp = STAMP.exec(html)?.[1];
+  // No stamp at all: a copy built before stamps (push 1's). Empty: a local build, used only where there's no commit.
+  if (stamp === undefined) return false;
+  return commit ? stamp === commit : stamp === "";
+}
+/** The visitor's Vercel login on a protected preview, so our own same-origin reads get through there too. */
+function previewLogin(request: Request): Record<string, string> {
+  const jwt = /(?:^|;\s*)(_vercel_jwt=[^;]+)/.exec(request.headers.get("cookie") ?? "")?.[1];
+  return jwt ? { cookie: jwt } : {};
+}
 async function indexHtml(request: Request): Promise<string | null> {
   if (shell && Date.now() - shell.at < 10 * 60_000) return shell.html;
-  const res = await fetch(new URL("/index.html", request.url)).catch(() => null);
+  // The request's own origin: on a preview, the preview itself; the stamp below decides whether it's ours.
+  const res = await fetch(new URL("/index.html", request.url), { headers: previewLogin(request) }).catch(() => null);
   if (!res?.ok) return null;
-  shell = { html: await res.text(), at: Date.now() };
+  const html = await res.text();
+  if (!ownShell(html, process.env.VERCEL_GIT_COMMIT_SHA || undefined)) return null;
+  shell = { html, at: Date.now() };
   return shell.html;
 }
 
@@ -124,7 +143,7 @@ async function publicJson(request: Request, kind: "bio" | "site", handle: string
   if (hit && Date.now() - hit.at < 60_000) return hit.data;
   const miss = missing.get(key);
   if (miss && Date.now() - miss < 5 * 60_000) return null;
-  const res = await fetch(new URL(`/api/public/${kind}/${encodeURIComponent(handle)}`, request.url), { signal: AbortSignal.timeout(800), headers: { accept: "application/json" } }).catch(() => null);
+  const res = await fetch(new URL(`/api/public/${kind}/${encodeURIComponent(handle)}`, request.url), { signal: AbortSignal.timeout(800), headers: { accept: "application/json", ...previewLogin(request) } }).catch(() => null);
   if (!res) return null;
   if (res.status === 404) {
     if (missing.size > 2000) missing.clear();

@@ -15,10 +15,14 @@ const plain = (s: string) => String(s ?? "").replace(/\*\*|__|\*/g, "").trim();
 
 export type PageMeta = { title: string; description: string; body: string };
 
-function blocksHtml(blocks: StaticBlock[]): string {
+// A step's number or letter is a badge on the page ("1", "a"); in plain text it gets its period (UI/UX, 18 Dec).
+const stepped = (t: string) => t.replace(/^([1-9]|[a-h]) (?=[A-Z])/, "$1. ");
+
+function blocksHtml(blocks: StaticBlock[], steps: boolean): string {
   const out: string[] = [];
   let list = false;
-  for (const [tag, text, href] of blocks) {
+  for (const [tag, raw, href] of blocks) {
+    const text = steps ? stepped(raw) : raw;
     if (tag === "li" && !list) { out.push("<ul>"); list = true; }
     if (tag !== "li" && list) { out.push("</ul>"); list = false; }
     const h = href ? safeHref(href) : "";
@@ -44,7 +48,8 @@ export function staticPage(pathname: string): PageMeta | null {
   const p = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
   const page = STATIC_PAGES[SAME[p] ?? p];
   if (!page) return null;
-  return { title: page.title, description: page.description, body: wrap(blocksHtml(page.blocks)) };
+  const legal = ["/privacy", "/terms"].includes(SAME[p] ?? p);
+  return { title: page.title, description: page.description, body: wrap(blocksHtml(page.blocks, !legal)) };
 }
 
 // Top-level addresses the app itself uses (App.tsx, via linkRoutes.gen.ts): never looked up as a SmartLink.
