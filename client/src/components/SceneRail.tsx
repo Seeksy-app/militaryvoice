@@ -695,7 +695,11 @@ export function SceneRail({
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 to-transparent px-2 pb-1.5 pt-6">
                     <div className="flex items-end gap-1.5">
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13px] font-semibold leading-tight text-white">{sc.name}</p>
+                        <p className="flex items-center gap-1 text-[13px] font-semibold leading-tight text-white">
+                          {/* The card drags to reorder: its grip always shows (Andrew, 18 Dec). */}
+                          {editable && !locked && <GripVertical className="-ml-0.5 h-3.5 w-3.5 shrink-0 text-white/50" aria-hidden data-testid={`scene-rail-grip-${sc.id}`} />}
+                          <span className="min-w-0 truncate">{sc.name}</span>
+                        </p>
                         <p className="flex items-center gap-1 truncate text-[11px] leading-tight text-white/60">
                           {sc.startAtUtc && (
                             <span className="tabular-nums text-[#F0A71F]">

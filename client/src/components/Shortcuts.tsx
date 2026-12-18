@@ -195,7 +195,7 @@ export function Shortcuts({ catalog, defaults, next, pinned, offer = [] }: { cat
           }}
           onContextMenu={canDrag ? (e) => e.preventDefault() : undefined}
           aria-expanded={s.expands ? !!s.active : undefined}
-          className={`group flex h-16 w-full select-none items-center gap-2 sm:gap-2.5 lg:gap-2 rounded-2xl bg-card px-2 py-2.5 text-left shadow-sm sm:px-3 lg:px-2.5 transition-colors hover:bg-muted/40 [-webkit-touch-callout:none] ${opts.pinned ? "border-2 border-teal-700 bg-gradient-to-br from-teal-50 to-card to-60% dark:border-teal-400 dark:from-teal-950/40" : opts.next || s.active ? "border-2 border-[#053877] dark:border-[#8ab4f8]" : "border border-border"} ${s.active ? "shadow-[0_6px_18px_rgba(5,56,119,0.14)]" : ""} ${canDrag ? "lg:cursor-grab" : ""} ${editing && canDrag ? "touch-none sm:pr-7" : ""}`}
+          className={`group flex h-16 w-full select-none items-center gap-2 sm:gap-2.5 lg:gap-2 rounded-2xl bg-card px-2 py-2.5 text-left shadow-sm sm:px-3 lg:px-2.5 transition-colors hover:bg-muted/40 [-webkit-touch-callout:none] ${opts.pinned ? "border-2 border-teal-700 bg-gradient-to-br from-teal-50 to-card to-60% dark:border-teal-400 dark:from-teal-950/40" : opts.next || s.active ? "border-2 border-[#053877] dark:border-[#8ab4f8]" : "border border-border"} ${s.active ? "shadow-[0_6px_18px_rgba(5,56,119,0.14)]" : ""} ${canDrag ? "lg:cursor-grab" : ""} ${canDrag ? "pr-6 sm:pr-7" : ""} ${editing && canDrag ? "touch-none" : ""}`}
           data-testid={fixed ? s.key : `door-${s.key}`}
         >
           <span className="relative shrink-0">
@@ -212,7 +212,8 @@ export function Shortcuts({ catalog, defaults, next, pinned, offer = [] }: { cat
               {s.phoneHint ? <><span className="sm:hidden">{s.phoneHint}</span><span className="hidden sm:inline">{s.hint}</span></> : s.hint}
             </span>
           </span>
-          {canDrag && <GripVertical className={`absolute right-1.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/70 ${editing ? "hidden sm:block" : "hidden opacity-0 transition-opacity group-hover:opacity-100 lg:block"}`} aria-hidden />}
+          {/* The grip always shows, on a phone too (Andrew, 18 Dec: "always show the drag and drop icon"). Quiet until hover. */}
+          {canDrag && <GripVertical className="absolute right-1.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60 transition-colors group-hover:text-muted-foreground" aria-hidden data-testid={`shortcut-grip-${s.key}`} />}
         </button>
         {editing && !fixed && (
           <button type="button" onClick={() => remove(s.key)} aria-label={`Remove ${s.title}`} className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-slate-700 text-white shadow ring-2 ring-background hover:bg-slate-900" data-testid={`shortcut-remove-${s.key}`}>

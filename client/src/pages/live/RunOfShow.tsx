@@ -213,7 +213,7 @@ function Rows({ rows, all, ros, tz, speakers, canEdit, pid, editing, setEditing,
               }}
               data-testid={`ros-row-${x.id}`}
             >
-              <span className="hidden md:block" style={{ color: C.dim, cursor: dragOk ? "grab" : "default" }} aria-hidden>{dragOk && <GripVertical className="h-4 w-4" />}</span>
+              <span className={dragOk ? "block" : "hidden md:block"} style={{ color: C.dim, cursor: dragOk ? "grab" : "default" }} aria-hidden>{dragOk && <GripVertical className="h-4 w-4" />}</span>
               <span className="w-[92px] shrink-0 whitespace-nowrap text-[13.5px] tabular-nums md:w-auto" style={{ fontFamily: FONT_MONO }}>{clockIn(x.startsAt, tz)}–{clockIn(x.endsAt, tz)}</span>
               <div className="min-w-0 flex-1 basis-[calc(100%-110px)] md:basis-auto">
                 <p className={`line-clamp-2 text-[14.5px] font-semibold leading-snug ${x.status === "cancelled" ? "line-through" : ""}`}>{x.title}</p>

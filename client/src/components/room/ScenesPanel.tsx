@@ -588,10 +588,10 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
       </button>
       {/* Drag to reorder (StreamYard's grip, Andrew 24 Nov: he couldn't find the hidden one). Always there, stronger on
           hover; the only way a finger drags, so it's touch-sized and the browser doesn't scroll from it. */}
-      <span onPointerDown={(e) => onDragStart(e, true)} title="Drag to reorder" aria-label={`Drag to reorder ${s.name}`} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-2 flex h-9 w-6 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-md bg-white/90 text-[#475467] opacity-70 shadow transition-opacity group-hover:opacity-100 active:cursor-grabbing [@media(pointer:coarse)]:opacity-100" data-testid={`scene-grip-${s.n}`}><GripVertical className="h-4 w-4" /></span>
+      <span onPointerDown={(e) => onDragStart(e, true)} title="Drag to reorder" aria-label={`Drag to reorder ${s.name}`} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-2 flex h-9 w-6 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-md bg-white/90 text-[#667085] shadow transition-colors hover:text-[#101828] group-hover:text-[#344054] active:cursor-grabbing" data-testid={`scene-grip-${s.n}`}><GripVertical className="h-4 w-4" /></span>
       {/* Nothing picked yet: add it right here (a sibling of the card's button, so pressing it never puts the scene on air). */}
       {media && !s.media && !add.busy && (
-        <button type="button" onClick={add.choose} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-1/2 flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 text-[11px] font-bold text-[#053877] shadow-[0_2px_8px_rgba(16,24,40,0.25)] hover:bg-[#eef3fb]" data-testid="scene-card-add-media">
+        <button type="button" onClick={add.choose} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-[calc(50%+14px)] flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 text-[11px] font-bold text-[#053877] shadow-[0_2px_8px_rgba(16,24,40,0.25)] hover:bg-[#eef3fb]" data-testid="scene-card-add-media">
           <Plus className="h-3.5 w-3.5" /> Add a video or picture
         </button>
       )}
