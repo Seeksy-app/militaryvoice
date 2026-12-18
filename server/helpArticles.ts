@@ -439,7 +439,7 @@ In the menu on the left, press Library. It's right under Podcast. On a phone, Li
 3 Press Send us a recording
 It's at the top of the Library, next to Connect Zoom.
 4 Paste the link and passcode
-Paste your Zoom link into Recording link and the passcode into Passcode. Add the episode title if you like, then press Send recording.
+Paste your Zoom link into Recording link and the passcode into Passcode. If you have a photo of your guest, add their name and the photo too. Add the episode title if you like, then press Send recording.
 That's it. Under the form you'll see it go from Sent to Picked up to In your Library. Dropbox and Google Drive links work the same way.
 Where do I find the link and passcode in Zoom?
 Sign in at zoom.us and open Recordings. Next to your recording, press Share. Copy the link, and the passcode if it has one.
