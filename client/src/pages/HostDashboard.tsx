@@ -87,7 +87,7 @@ import { AiToolsStep } from "@/components/AiToolsStep";
 import { PromotionScreen } from "@/components/PromotionScreen";
 import { SocialScreen } from "@/components/SocialScreen";
 import { Travel } from "@/components/Travel";
-import { BookingSetup } from "@/components/booking/BookingSetup";
+import { GuestsScreen } from "@/components/GuestsScreen";
 import { ClipsScreen } from "@/components/ClipsScreen";
 import { GreenRoomScreen } from "@/components/GreenRoomScreen";
 import { ZoomConnect } from "@/components/ZoomConnect";
@@ -96,7 +96,7 @@ import { ContactsScreen } from "@/components/ContactsScreen";
 import { CommandCenter } from "@/components/CommandCenter";
 import { IntentPicker } from "@/components/IntentPicker";
 import { MyAnalytics } from "@/components/MyAnalytics";
-import { PodcastChips, PodcastListens, usePodcastSources, ListingChips, useListings } from "@/components/PodcastStats";
+import { PodcastChips, usePodcastSources, ListingChips, useListings } from "@/components/PodcastStats";
 import { ConnectedAccountsStrip } from "@/components/ConnectedAccountsStrip";
 import { HomeFiles } from "@/components/HomeFiles";
 import { PodcastHosting, OPEN_SHOW_KEY, OPEN_TAB_KEY } from "@/components/PodcastHosting";
@@ -643,7 +643,7 @@ function BackToEvent({ onGo }: { onGo: (s: "events") => void }) {
 }
 
 /** The screens the dashboard nav switches between, and their URLs. */
-const SCREENS = ["dashboard", "editProfile", "events", "promotion", "greenroom", "discovery", "verified", "recordings", "integrations", "contacts", "pro", "claim", "cohost", "analytics", "postify", "social", "podcast", "page", "billing", "trash", "studio", "fans", "myevents", "organization", "requests", "opportunities", "calendar", "podcaststats", "travel", "clips", "booking"] as const;
+const SCREENS = ["dashboard", "editProfile", "events", "promotion", "greenroom", "discovery", "verified", "recordings", "integrations", "contacts", "pro", "claim", "cohost", "analytics", "postify", "social", "podcast", "page", "billing", "trash", "studio", "fans", "myevents", "organization", "requests", "opportunities", "calendar", "podcaststats", "travel", "clips", "booking", "findguests", "beguest"] as const;
 type Screen = (typeof SCREENS)[number];
 
 /** /host/dashboard/<slug> ⇄ screen. Home has no slug; the rest are lowercase. */
@@ -653,7 +653,9 @@ const SCREEN_SLUG: Record<Screen, string> = {
   organization: "organization",
   requests: "requests",
   opportunities: "opportunities",
-  analytics: "analytics",
+  // Rate card (was Analytics), Search profiles (was Discovery), Creator directory (was Verified creators), Guests: the new
+  // nav (Andrew, 18 Dec 2026, "Yes, build it"). The old slugs still land, below.
+  analytics: "rate-card",
   postify: "postify",
   billing: "billing",
   trash: "recently-deleted",
@@ -664,12 +666,14 @@ const SCREEN_SLUG: Record<Screen, string> = {
   podcaststats: "podcast-analytics",
   travel: "travel",
   clips: "clips",
-  booking: "booking",
+  booking: "guests",
+  findguests: "find-guests",
+  beguest: "be-a-guest",
   podcast: "podcast",
   page: "page",
   greenroom: "green-room",
-  discovery: "discovery",
-  verified: "verified",
+  discovery: "search-profiles",
+  verified: "creator-directory",
   dashboard: "",
   editProfile: "profile",
   events: "events",
@@ -681,10 +685,17 @@ const SCREEN_SLUG: Record<Screen, string> = {
   pro: "pro",
   claim: "claim",
 };
+const LEGACY_PODCAST_TAB: Record<string, Screen | undefined> = { invite: "booking", guests: "findguests", pitch: "beguest" };
 const SLUG_SCREEN = new Map<string, Screen>([
   ...(Object.entries(SCREEN_SLUG) as [Screen, string][]).filter(([, v]) => v).map(([k, v]) => [v, k] as [string, Screen]),
   ["recordings", "recordings"],
   ["rooms", "studio"], // the Studio screen was /host/dashboard/rooms until 21 Nov 2026; old links still land
+  // The nav before 18 Dec 2026: old links, emails and bookmarks still land, and the bar shows the new address.
+  ["booking", "booking"],
+  ["analytics", "analytics"],
+  ["discovery", "discovery"],
+  ["verified", "verified"],
+  ["podcast-analytics", "podcast"], // podcast stats are the Podcast screen's Analytics tab now (opened via OPEN_TAB_KEY below)
 ]);
 export function hostScreenPath(screen: Screen): string {
   const slug = SCREEN_SLUG[screen];
@@ -698,12 +709,18 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   const [, navigate] = useLocation();
   // The URL is the source of truth for which screen is showing, so a tab can
   // be linked, bookmarked and reached with the browser's back button.
-  const screen: Screen = (tab && SLUG_SCREEN.get(tab.toLowerCase())) || "dashboard";
+  // The guest tabs on Podcast (?tab=invite|guests|pitch) are Guests pages since 18 Dec 2026: old links land there.
+  const oldGuestTab = tab?.toLowerCase() === "podcast" ? LEGACY_PODCAST_TAB[new URLSearchParams(search).get("tab") ?? ""] : undefined;
+  const screen: Screen = oldGuestTab || (tab && SLUG_SCREEN.get(tab.toLowerCase())) || "dashboard";
+  // Podcast stats were /podcast-analytics: open the Podcast screen on its Analytics tab (set before it first renders).
+  useState(() => { if (tab?.toLowerCase() === "podcast-analytics") { try { sessionStorage.setItem(OPEN_TAB_KEY, "analytics"); } catch { /* fine */ } } return 0; });
   // An old slug (/rooms, /recordings) shows the right screen; put its real address in the bar so the old name never shows.
   useEffect(() => {
     const slug = SCREEN_SLUG[screen];
-    if (tab && slug && tab.toLowerCase() !== slug) window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.search}${window.location.hash}`);
-  }, [tab, screen]);
+    if (!tab || !slug) return;
+    if (oldGuestTab) { window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.hash}`); return; }
+    if (tab.toLowerCase() !== slug) window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.search}${window.location.hash}`);
+  }, [tab, screen, oldGuestTab]);
   // An admin (in their own seat or viewing as someone): their buttons sit at
   // the top of each screen, not in the nav. Same query SeatSwitcher reads.
   const { data: adminMe } = useQuery<{ email: string }>({ queryKey: ["/api/admin/me"], retry: false, staleTime: 300_000 });
@@ -756,6 +773,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
     navigate(hostScreenPath(next));
   }
   function goTo(next: Screen) {
+    // Podcast stats are the Podcast screen's Analytics tab now (18 Dec 2026).
+    if (next === "podcaststats") { try { sessionStorage.setItem(OPEN_TAB_KEY, "analytics"); } catch { /* fine */ } next = "podcast"; }
     if (profileDirty && !window.confirm("You have unsaved changes to your profile. Leave without saving?")) return;
     setProfileDirty(false);
     setScreen(next);
@@ -1510,10 +1529,12 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
           <ClipsScreen />
         ) : screen === "social" ? (
           <SocialScreen view="social" />
-        ) : screen === "podcaststats" ? (
-          <section className="mt-6" data-testid="podcast-analytics"><h1 className="mb-4 text-xl font-bold text-foreground">Podcast analytics</h1><PodcastListens bare onConnect={() => goTo("integrations")} /></section>
         ) : screen === "booking" ? (
-          <BookingSetup />
+          <GuestsScreen view="invite" onInvite={() => goTo("booking")} />
+        ) : screen === "findguests" ? (
+          <GuestsScreen view="find" onInvite={() => goTo("booking")} />
+        ) : screen === "beguest" ? (
+          <GuestsScreen view="be" onInvite={() => goTo("booking")} />
         ) : screen === "travel" ? (
           <Travel serviceStatus={profile?.serviceStatus} />
         ) : screen === "calendar" ? (
@@ -1546,7 +1567,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
           <section>
             {/* What this page is for (7 Oct: "Select" and "Add to a list" said nothing on their own). */}
             <div className="mt-6 max-w-3xl">
-              <h1 className="text-2xl font-bold tracking-tight">Verified creators</h1>
+              <h1 className="text-2xl font-bold tracking-tight">Creator directory</h1>
               <p className="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">Military and veteran podcasters and creators on MilitaryVoices that our team has checked. Tick the ones you'd like to work with and <b>Add to a list</b> to keep them together. Open anyone to see their audience, then <b>Request an intro</b>: we put you in touch, with their say-so.</p>
             </div>
             <Discover embedded part="verified" />
@@ -1765,9 +1786,9 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                       { key: "library", art: "books", title: "Library", hint: "Your recordings", go: () => goTo("recordings") },
                       { key: "social", art: "megaphone", title: "Social", hint: "Post everywhere", go: () => goTo("social") },
                       { key: "calendar", art: "calendar", title: "Calendar", hint: "Your week of posts", go: () => goTo("calendar") },
-                      { key: "social-stats", art: "trend", title: "Social stats", hint: "How posts did", go: () => goTo("analytics") },
+                      { key: "social-stats", art: "trend", title: "Rate card", hint: "What sponsors see", go: () => goTo("analytics") },
                       { key: "email", art: "mail", title: "Audience", hint: "Email your subscribers", go: () => goTo("fans") },
-                      { key: "discovery", art: "compass", title: "Discovery", hint: "Guests, sponsors", go: () => goTo("discovery") },
+                      { key: "discovery", art: "compass", title: "Search profiles", hint: "Creators, sponsors", go: () => goTo("discovery") },
                       // Brands (Andrew, 4 Dec: "Add Brands to shortcuts"): Podcast Settings → Sponsors, at "Brands that fit your show".
                       ...(podcasting && brandsFit?.on ? [{ key: "brands", art: "handshake" as const, title: "Brands", hint: "Sponsors that fit your show", phoneHint: "Sponsors that fit", go: () => {
                         const first = main?.id;
@@ -1905,7 +1926,7 @@ function DiscoveryUpgrade({ which, onUpgrade, onPlans = true }: { which: "discov
       <div className="absolute inset-x-0 top-24 flex justify-center px-4">
         <div className="max-w-lg rounded-3xl border border-border bg-card/95 p-8 text-center shadow-2xl backdrop-blur">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F0A71F]/15 text-[#8a5a00] dark:text-[#F0A71F]"><Compass className="h-6 w-6" /></span>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight">{onPlans ? "Discovery Pro is included with Pro" : "Verified creators is $10 a month"}</h1>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight">{onPlans ? "Discovery Pro is included with Pro" : "The Creator directory is $10 a month"}</h1>
           <p className="mx-auto mt-2 text-muted-foreground [text-wrap:pretty]">{onPlans ? "Search military and veteran podcasters and creators by topic, branch and audience, with their real reach on every profile. Find guests for your show, partners to collaborate with, and sponsors who fit. On Scale, Discovery Pro is a $50 a month add‑on." : "Creators who've been on a MilitaryVoices event lineup, with their pictures and real numbers, ready to invite as guests or collaborators. It comes with the Pro plan, and with Discovery Pro ($50 a month, with 100 searches, 25 full profiles and 50 contact emails)."}</p>
           <Button onClick={onUpgrade} className="mt-6 h-11 gap-2 rounded-full bg-[#F0A71F] px-6 font-semibold text-[#1a1200] hover:bg-[#f5b944]" data-testid="discovery-upgrade-go">{onPlans ? "See plans" : "Add it in Plan & billing"}</Button>
         </div>

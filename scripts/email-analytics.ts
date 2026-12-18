@@ -58,7 +58,7 @@ for (const s of signups) {
 }
 
 const SUBJECT = "Your audience, measured";
-const LINK = `${BASE}/host/dashboard/analytics`;
+const LINK = `${BASE}/host/dashboard/rate-card`;
 
 function body(r: Row): string {
   return `<p>${r.first},</p>

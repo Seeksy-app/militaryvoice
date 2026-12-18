@@ -470,12 +470,12 @@ function GuestActions({ person, saved, onSave, reveals, onRevealed, onInvite }: 
       if (!j.email) toast({ title: "No public email for them", description: j.website ? "Their website is below: most have a contact page." : "Try their X account or one of their shows." });
     } catch (e) { toast({ title: "Couldn't look them up", description: (e as Error).message, variant: "destructive" }); } finally { setFinding(false); }
   };
-  // Invite to my show: the Podcast hub's Invite a guest, their name (and email, once found) filled in.
+  // Invite to my show: Guests → Invite a guest, their name (and email, once found) filled in.
   // That form already asks where: Zoom, their Room, or their Radio booth when they have a booking.
   const inviteThem = () => {
     try { sessionStorage.setItem(INVITE_KEY, JSON.stringify({ name: person.name, email: contact?.email ?? "" })); } catch { /* private mode: the form opens empty */ }
     if (onInvite) onInvite();
-    else window.location.href = "/host/dashboard/podcast";
+    else window.location.href = "/host/dashboard/guests";
   };
   const left = reveals ? Math.max(0, reveals.allowance - reveals.used) : null;
   // Past the month's reveals, a contact is a credit: how many they have.
@@ -510,7 +510,7 @@ function GuestActions({ person, saved, onSave, reveals, onRevealed, onInvite }: 
 }
 
 /**
- * Book a guest, on its own (the Podcast screen's tab): search people who've been guests on
+ * Find guests (Guests in the nav; was Book a guest, a Podcast tab): search people who've been guests on
  * podcasts, open one, then invite, find their email or save them. Uses Discovery underneath;
  * a podcaster who hasn't added Discovery gets it (free) with their first search.
  */

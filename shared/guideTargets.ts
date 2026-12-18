@@ -51,27 +51,24 @@ export const GUIDE_TARGETS: GuideTarget[] = [
       { sel: '[data-testid^="hosting-show-"]', text: "Pick your show to see its episodes and settings." },
     ] }] },
   // Apple and Spotify (PM for Andrew, 24 Nov: "Take me there" from Ask Alex). The link opens the show on Directories.
-  { id: "directories", label: "Directories, for Apple and Spotify", about: "List the show on Apple Podcasts, Spotify and the other apps: one List it each.", path: "/host/dashboard/podcast?tab=directories",
+  { id: "directories", label: "Directory, for Apple and Spotify", about: "List the show on Apple Podcasts, Spotify and the other apps: one List it each.", path: "/host/dashboard/podcast?tab=directories",
     steps: [
       pickShow,
-      { title: "Apple and Spotify", at: [t("hosting-dir-list-apple", "Press List it for Apple, then the one for Spotify."), t("hosting-tab-directories", "Click Directories.")] },
+      { title: "Apple and Spotify", at: [t("hosting-dir-list-apple", "Press List it for Apple, then the one for Spotify."), t("hosting-tab-directories", "Click Directory.")] },
     ] },
   { id: "new-episode", label: "a new episode", about: "Add a new podcast episode from the Library or a file, and publish it or schedule it.", path: "/host/dashboard/podcast",
     steps: [
       { title: "New episode", at: [t("hosting-new-episode", "Click New episode.")] },
       { title: "Pick the audio", at: [t("new-episode-library", "Pick a recording from your Library."), t("new-episode-drop", "Drop the audio or video file here.")] },
     ] },
-  { id: "guest-invite", label: "Invite a guest", about: "Invite a guest to be on your show: send them a link with the date, where you'll record, and your questions.", path: "/host/dashboard/podcast",
+  { id: "guest-invite", label: "Invite a guest", about: "Invite a guest to be on your show: send them a link with the date, where you'll record, and your questions.", path: "/host/dashboard/guests",
     steps: [
-      pickShow,
-      { title: "Invite a guest", at: [t("hosting-tab-invite", "Click Invite a guest.")] },
       { title: "Fill it in", at: [t("guest-invite-form", "Add their name and email, when, and where you'll record.")] },
       { title: "Send it", at: [t("guest-invite-submit", "Click here to send the invite.")] },
     ] },
-  { id: "guest-book", label: "Book a guest", about: "Find people to have on your show: other podcasters and experts open to being a guest.", path: "/host/dashboard/podcast",
+  { id: "guest-book", label: "Find guests", about: "Find people to have on your show: other podcasters and experts open to being a guest.", path: "/host/dashboard/find-guests",
     steps: [
-      pickShow,
-      { title: "Book a guest", at: [t("hosting-tab-guests", "Click Book a guest to find people to have on.")] },
+      { title: "Search", at: [t("guest-q", "Type a topic, like veteran entrepreneurs, and press Search.")] },
     ] },
   { id: "smartlink", label: "your SmartLink", about: "The one link for everything: show, episodes, socials, and the free podcast website.", path: "/host/dashboard/page",
     steps: [
@@ -86,7 +83,7 @@ export const GUIDE_TARGETS: GuideTarget[] = [
     ] },
   { id: "photo", label: "your profile photo", about: "Add or change the photo shown on your SmartLink and show pages.", path: "/host/dashboard/profile",
     steps: [{ title: "Your photo", at: [t("button-upload-photo", "Click the circle and pick a photo.")] }] },
-  { id: "analytics", label: "your podcast analytics", about: "Downloads and listens for the show.", path: "/host/dashboard/podcast-analytics",
+  { id: "analytics", label: "your podcast analytics", about: "Downloads and listens for the show.", path: "/host/dashboard/podcast?tab=analytics",
     steps: [{ title: "Your numbers", at: [t("podcast-analytics", "See downloads and listens here.")] }] },
   { id: "billing", label: "your plan and billing", about: "What your plan includes and your billing. Opening it only; changes are yours to make.", path: "/host/dashboard/billing",
     steps: [{ title: "Your plan", at: [t("account-billing", "See your plan and what it includes here.")] }] },

@@ -8,14 +8,14 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { LogoLockup } from "@/components/Logo";
 import { useTheme, type ThemeMode } from "@/lib/theme";
 import { GetTheApp } from "@/components/GetTheApp";
-import { LayoutDashboard, CalendarCheck, Plus, Podcast, Clapperboard, Film, Upload, Globe, ChevronRight, ChevronDown, UserRound, CalendarDays, Link2, Users, Mail, Contact, MonitorPlay, Lock, LifeBuoy, Mic2, Compass, BarChart3, Wand2, ChevronsUpDown, LogOut, Library, Share2, Headphones, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor, Check, MoreHorizontal, BadgeCheck, CalendarClock, CreditCard, Trash2, Video, Radio, Building2, Send, Inbox, SlidersHorizontal, Menu, Plane, Scissors, ExternalLink } from "lucide-react";
+import { LayoutDashboard, CalendarCheck, Plus, Podcast, Clapperboard, Film, Upload, Globe, ChevronRight, ChevronDown, UserRound, CalendarDays, Link2, Users, Mail, MonitorPlay, Lock, LifeBuoy, Mic2, Compass, Wand2, ChevronsUpDown, LogOut, Library, Share2, Headphones, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor, Check, MoreHorizontal, BadgeCheck, CalendarClock, CreditCard, Trash2, Video, Radio, Building2, Send, Inbox, SlidersHorizontal, Menu, Plane, Scissors, ExternalLink, UserSearch, BadgeDollarSign } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NotificationsMenuItem } from "@/components/Notifications";
 import { Link } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { GuideMenuItem, useGuideName } from "@/components/LoriGuide";
 
-export type HostScreen = "dashboard" | "editProfile" | "events" | "integrations" | "promotion" | "greenroom" | "recordings" | "contacts" | "pro" | "cohost" | "analytics" | "postify" | "social" | "discovery" | "verified" | "podcast" | "page" | "billing" | "trash" | "studio" | "fans" | "myevents" | "organization" | "requests" | "opportunities" | "calendar" | "podcaststats" | "travel" | "clips" | "booking";
+export type HostScreen = "dashboard" | "editProfile" | "events" | "integrations" | "promotion" | "greenroom" | "recordings" | "contacts" | "pro" | "cohost" | "analytics" | "postify" | "social" | "discovery" | "verified" | "podcast" | "page" | "billing" | "trash" | "studio" | "fans" | "myevents" | "organization" | "requests" | "opportunities" | "calendar" | "podcaststats" | "travel" | "clips" | "booking" | "findguests" | "beguest";
 
 interface Item {
   key: HostScreen;
@@ -36,8 +36,10 @@ interface Item {
   status?: { text: string; tone: "green" | "red" | "gold" };
   /** Not built yet: a click says when, and goes nowhere. */
   soon?: string;
-  /** A line under the one above it, indented and always shown (Podcast, then its analytics). */
+  /** A line under the one above it, indented and always shown (Pōstify, then Clips). */
   sub?: boolean;
+  /** A heading line for the subs under it (Guests): it opens the first one and is never lit itself; the rail and the phone's More leave it out. */
+  parent?: boolean;
 }
 
 /**
@@ -188,46 +190,40 @@ export function HostNav({
         { key: "page", label: "SmartLink", hint: "Your SmartLink at militaryvoices.io/you: your podcast, links, messages from listeners, and a media kit for brands", icon: Globe },
         ...(nextBooth ? [{ key: "dashboard" as const, label: "Radio", hint: "Your MilitaryVoices Radio show: it opens an hour before your time", icon: Radio, href: `/booth/${nextBooth.id}`, status: boothStatus }] : []),
         ...(cohostHours > 0 ? [{ key: "cohost" as const, label: "Co-host dashboard", hint: `The ${cohostHours} ${cohostHours === 1 ? "hour" : "hours"} you're co-hosting at the desk, and who's on with you`, icon: Mic2 }] : []),
-        { key: "podcast", label: "Podcast", hint: "Host your show: your RSS feed for Apple and Spotify, episodes, and downloads sponsors trust", icon: Podcast },
-        { key: "podcaststats", label: "Analytics", hint: "Your downloads and listens, from every place your podcast is heard", icon: BarChart3, sub: true },
-        // Booking page under Podcast (PM, 29 Nov): it's how guests pick a time for an episode, so it sits with the show.
-        { key: "booking", label: "Booking page", hint: "Guests and sponsors pick a time you're free, and you meet in your Studio", icon: CalendarCheck, sub: true },
+        // The new nav (Andrew, 18 Dec 2026: "Yes, build it"): Studios above Podcast, the guest jobs in their own group,
+        // podcast stats as the Podcast screen's Analytics tab.
+        // Studio is the Room for every creator (20 Nov 2026, Andrew): the one we're making StreamYard-like, on every plan.
+        { key: "studio", label: "Studios", hint: "Your studios: open one to record or go live, or start one from a template. Your guest link and connections are here too.", icon: MonitorPlay },
+        // The producer console (Radio and events) only for the people who run it: admins and studio hosts on a real event.
+        ...(consoleOn ? [{ key: "pro" as const, feature: "studio", label: "Studio console", hint: "The producer console for Radio and events: scenes, run of show and lower thirds", icon: SlidersHorizontal, sub: true }] : []),
+        { key: "podcast", label: "Podcast", hint: "Host your show: episodes, settings, your directory listings and your downloads", icon: Podcast },
+        { key: "booking", label: "Guests", hint: "Invite a guest, find guests, or be a guest on other shows", icon: Users, parent: true },
+        { key: "booking", label: "Invite a guest", hint: "Send an invite, with your booking page so they pick a time", icon: CalendarCheck, sub: true },
+        { key: "findguests", label: "Find guests", hint: "Search people who have been guests on podcasts, the most-booked first", icon: UserSearch, sub: true },
+        { key: "beguest", label: "Be a guest", hint: "Find shows that take guests in your field, and send a pitch", icon: Mic2, sub: true },
         { key: "recordings", label: "Library", hint: "Every episode in one place: studio recordings, uploads, Zoom calls and cleaned-up versions", icon: Library },
       ],
     },
-    // Option 1 (Andrew, 25 Nov 2026): the show's own things above; where you go live and the events you're in here.
     {
-      title: "Studio & events",
+      title: "Social media",
       items: [
-        // Studio is the Room for every creator (20 Nov 2026, Andrew): the one we're making StreamYard-like, on every plan.
-        // Studio lands on the Studio page (Andrew, 27 Nov: the Studio home mockup, "1"); Enter my studio is top right there.
-        { key: "studio", label: "Studios", hint: "Your studios: open one to record or go live, or start one from a template. Your guest link and connections are here too.", icon: MonitorPlay },
-        // The producer console (Radio and events) only for the people who run it: admins and studio hosts on a real event.
-        ...(consoleOn ? [{ key: "pro" as const, feature: "studio", label: "Studio console", hint: "The producer console for Radio and events: scenes, run of show and lower thirds", icon: SlidersHorizontal }] : []),
+        { key: "postify", label: "Pōstify", hint: "Create short clips from your video podcast, and clean up the full episode", icon: Wand2 },
+        // Clips under Pōstify (Andrew, 26 Nov); no more Beta or New tags, Upgrade stays.
+        { key: "clips", label: "Clips", hint: "Every clip Pōstify made from your recordings: post, trim or retitle one", icon: Scissors, sub: true },
+        { key: "social", label: "Social", hint: "Post your clips and episodes to all your social accounts, and see what's queued", icon: Share2 },
+        { key: "calendar", label: "Calendar", hint: "Your week of posts: drag to move one, and fill the open slots", icon: CalendarClock },
+        { key: "analytics", label: "Rate card", hint: "Your audience as sponsors see it, and how your posts did", icon: BadgeDollarSign },
         ...(path !== "planner" ? [{ key: "myevents" as const, label: "Events", hint: "The events you're in, and your own: create one, build your page and lineup, and run it from our studio", icon: CalendarDays, badge: eventsCount || undefined }] : []),
         // Travel (Andrew, 26 Nov: "ok. build it"): conferences and speaking trips sit beside Events.
         ...(podcasting ? [{ key: "travel" as const, label: "Travel", hint: "Flights for a trip with your military or veteran perk on each one, and we call the airlines whose military fare is phone-only", icon: Plane }] : []),
       ],
     },
     {
-      title: "Clips & social",
-      items: [
-        { key: "postify", label: "Pōstify", hint: "Create short clips from your video podcast, and clean up the full episode", icon: Wand2 },
-        // Clips under Pōstify, the way Analytics sits under Podcast (Andrew, 26 Nov); no more Beta or New tags, Upgrade stays.
-        { key: "clips", label: "Clips", hint: "Every clip Pōstify made from your recordings: post, trim or retitle one", icon: Scissors, sub: true },
-        { key: "social", label: "Social", hint: "Post your clips and episodes to all your social accounts, and see what's queued", icon: Share2 },
-        { key: "calendar", label: "Calendar", hint: "Your week of posts: drag to move one, and fill the open slots", icon: CalendarClock },
-        { key: "analytics", label: "Analytics", hint: "Your audience as sponsors see it, and how your posts did", icon: BarChart3 },
-      ],
-    },
-    {
       title: "Audience",
       items: [
         { key: "fans", label: "Email", hint: "Write to everyone who signed up on your SmartLink: blocks, live preview, schedule, opens and clicks", icon: Mail },
-        { key: "discovery", label: "Discovery", hint: discoveryLocked ? "Search military and veteran creators to find guests, partners and sponsors. Included with Pro, or a $50 a month add-on on Scale." : "Search military and veteran creators to find guests, partners and sponsors", icon: Compass, ...(discoveryLocked ? { upsell: true, tag: "Upgrade" } : {}) },
-        { key: "verified", label: "Verified creators", hint: discoveryLocked ? "Creators who've been on a MilitaryVoices event lineup, to invite as guests or collaborators. $10 a month, or included with Pro and Discovery Pro." : verifiedLocked ? "Creators who've been on a MilitaryVoices event lineup. $10 a month, or included with Pro and Discovery Pro." : "Creators who've been on a MilitaryVoices event lineup", icon: BadgeCheck, ...(discoveryLocked || verifiedLocked ? { upsell: true, tag: "Upgrade" } : {}) },
-        // Pro is one quiet line under Audience until it opens, with a Coming soon pill (Andrew, 28 Nov: "Pro CRM tools").
-        { key: "pro", label: "Pro CRM tools", hint: "A contacts CRM and email sequences, coming soon", icon: Contact, locked: true, feature: "campaigns", tag: "Coming soon" },
+        { key: "discovery", label: "Search profiles", hint: discoveryLocked ? "Search military and veteran creators to find guests, partners and sponsors. Included with Pro, or a $50 a month add-on on Scale." : "Search military and veteran creators to find guests, partners and sponsors", icon: Compass, ...(discoveryLocked ? { upsell: true, tag: "Upgrade" } : {}) },
+        { key: "verified", label: "Creator directory", hint: discoveryLocked ? "Creators who've been on a MilitaryVoices event lineup, to invite as guests or collaborators. $10 a month, or included with Pro and Discovery Pro." : verifiedLocked ? "Creators who've been on a MilitaryVoices event lineup. $10 a month, or included with Pro and Discovery Pro." : "Creators who've been on a MilitaryVoices event lineup", icon: BadgeCheck, ...(discoveryLocked || verifiedLocked ? { upsell: true, tag: "Upgrade" } : {}) },
         ...(contactsCount > 0 ? [{ key: "contacts" as const, label: "Contacts", hint: `${contactsCount} ${contactsCount === 1 ? "person wants" : "people want"} to hear from you`, icon: Users }] : []),
       ],
     },
@@ -279,11 +275,11 @@ export function HostNav({
       );
     }
     const adminThrough = isAdmin && !!it.soon;
-    const active = it.soon && !adminThrough ? false : it.locked ? screen === "pro" && (feature ?? "campaigns") === it.feature : screen === it.key || (it.key === "myevents" && (screen === "events" || screen === "promotion" || (screen === "greenroom" && !compact)));
+    const active = it.soon && !adminThrough ? false : it.locked ? screen === "pro" && (feature ?? "campaigns") === it.feature : !it.parent && (screen === it.key || (it.key === "myevents" && (screen === "events" || screen === "promotion" || (screen === "greenroom" && !compact))));
     const inert = !!it.locked && !proOpen;
     return (
       <a
-        key={`${it.key}-${it.feature ?? ""}`}
+        key={`${it.key}-${it.feature ?? ""}${it.parent ? "-head" : ""}`}
         href={pageHref(it) ?? (adminThrough ? pathFor(it.key) : inert || it.soon ? undefined : it.locked ? `${pathFor("pro")}#${it.feature}` : pathFor(it.key))}
         aria-disabled={inert || undefined}
         onClick={(e) => {
@@ -310,7 +306,7 @@ export function HostNav({
                     : "text-foreground/75 hover:bg-muted hover:text-foreground"
               }`
         }
-        data-testid={`nav-host-${it.key}${it.feature ? `-${it.feature}` : ""}`}
+        data-testid={`nav-host-${it.parent ? "guests" : it.key}${it.feature ? `-${it.feature}` : ""}`}
       >
         <Icon className={`h-4 w-4 shrink-0 ${compact ? (active ? "text-white" : it.locked ? "text-muted-foreground/70" : "text-[#053877]") : active ? "text-[#053877] dark:text-white" : "text-muted-foreground"}`} />
         <span className="flex min-w-0 flex-1 items-center gap-1.5 text-[14px] font-medium">
@@ -334,7 +330,7 @@ export function HostNav({
     if (compact) return el;
     const tip = !!it.locked && !proOpen ? "Coming soon" : it.hint;
     return (
-      <Tooltip key={`tip-${it.key}-${it.feature ?? it.href ?? ""}`} delayDuration={350}>
+      <Tooltip key={`tip-${it.key}-${it.feature ?? it.href ?? ""}${it.parent ? "-head" : ""}`} delayDuration={350}>
         <TooltipTrigger asChild>{el}</TooltipTrigger>
         <TooltipContent side="right" sideOffset={10} className="max-w-[16rem] text-balance text-xs">{tip}</TooltipContent>
       </Tooltip>
@@ -357,7 +353,7 @@ export function HostNav({
         screen={screen}
         onGo={onGo}
         pathFor={pathFor}
-        more={[...groups.flatMap((g) => g.items).map((it) => { const page = pageHref(it); return page ? { ...it, href: page } : it; }).flatMap((it) => (it.key === "myevents" && podcasting ? (eventsCount ? [it, greenRoomItem] : [it]) : [it]))].filter((it) => !it.soon && (it.href || !PHONE_TABS.some((t) => t.key === it.key)))}
+        more={[...groups.flatMap((g) => g.items).map((it) => { const page = pageHref(it); return page ? { ...it, href: page } : it; }).flatMap((it) => (it.key === "myevents" && podcasting ? (eventsCount ? [it, greenRoomItem] : [it]) : [it]))].filter((it) => !it.parent && !it.soon && (it.href || !PHONE_TABS.some((t) => t.key === it.key)))}
         badge={eventsCount}
         proOpen={proOpen}
       />
@@ -367,7 +363,7 @@ export function HostNav({
           <div className="flex min-h-full w-[72px] flex-col items-center gap-1 py-3">
             {/* The menu button heads the rail now there's no bar across the top (23 Nov). */}
             {onToggle && <div className="mb-1 border-b border-border pb-1"><RailButton tip="Expand menu" onClick={onToggle} testid="nav-toggle"><Menu className="h-5 w-5" /></RailButton></div>}
-            {groups.flatMap((g) => g.items).map((it) => {
+            {groups.flatMap((g) => g.items).filter((it) => !it.parent).map((it) => {
               const Icon = it.icon;
               const active = screen === it.key || (it.key === "myevents" && (screen === "events" || screen === "promotion" || screen === "greenroom"));
               return (
@@ -476,7 +472,7 @@ function PhoneTabs({ screen, onGo, pathFor, more, badge, proOpen }: { screen: Ho
                   <it.icon className="h-5 w-5 shrink-0 text-[#053877] dark:text-[#8fb5e8]" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2 text-[15px] font-medium">{it.label}{it.badge != null && <span className="rounded-full bg-[#F0A71F] px-1.5 text-[11px] font-bold text-[#1a1200]">{it.badge}</span>}{it.locked && <Lock className="h-3.5 w-3.5 opacity-60" />}</span>
-                    <span className="line-clamp-2 block text-xs text-muted-foreground">{inert ? "Coming soon" : it.hint}</span>
+                    <span className="line-clamp-2 block text-xs text-muted-foreground [text-wrap:pretty]">{inert ? "Coming soon" : it.hint}</span>
                   </span>
                 </button>
               );

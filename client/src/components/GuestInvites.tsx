@@ -119,7 +119,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
     onError: (e) => toast({ title: "Couldn't use that", description: say(e), variant: "destructive" }),
   });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  // From Invite to my show on a Book a guest profile: their name (and email, if found) filled in, the form in view.
+  // From Invite to my show on a Find guests profile: their name (and email, if found) filled in, the form in view.
   useEffect(() => {
     if (!prefill?.name) return;
     setF((x) => ({ ...x, guestName: prefill.name, guestEmail: prefill.email || "" }));
@@ -303,7 +303,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
                   <span className="mt-0.5 block break-all text-sm font-medium">{(sender.data?.booking?.url ?? "").replace(/^https?:\/\/(www\.)?/, "")}</span>
                   <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">{where === "studio" ? "They pick a time you're free, and you meet in your MilitaryVoices Studio. No day or time to set here." : "They pick a time you're free. No day or time to set here."}</span>
                 </> : (
-                  <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">Turn on your <a href="/host/dashboard/booking" className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Booking page</a> first. Until then, set the day and time here.</span>
+                  <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">Turn on your <a href="/host/dashboard/guests#booking" className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Booking page</a> first. Until then, set the day and time here.</span>
                 )}
               </span>
             </label>

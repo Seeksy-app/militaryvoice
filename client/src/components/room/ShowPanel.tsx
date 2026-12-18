@@ -136,7 +136,7 @@ export function ShowPanel({ showTitle: given, onShow }: { showTitle: string; onS
           <div className="mt-1 h-10" />
         ) : !g ? (
           <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm text-[#475467]" data-testid="show-panel-no-guest">No guest booked yet.
-            <a href="/host/dashboard/podcast?tab=invite" className="font-bold text-[#053877] hover:underline">Invite a guest</a>
+            <a href="/host/dashboard/guests" className="font-bold text-[#053877] hover:underline">Invite a guest</a>
           </div>
         ) : (
           // The time is one unbroken line under the name (PM, 26 Nov: never break at the "·"); when the row is too

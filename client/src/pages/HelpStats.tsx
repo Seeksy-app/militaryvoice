@@ -67,7 +67,7 @@ export default function HelpStats() {
 
         <HelpContact n={6} />
 
-        <HelpCta icon={BarChart3} text="Your downloads, plays and listens are in Analytics, under Podcast." label="Open my Analytics" href="/host/dashboard/podcast-analytics" />
+        <HelpCta icon={BarChart3} text="Your downloads, plays and listens are on the Analytics tab of your Podcast page." label="Open my Analytics" href="/host/dashboard/podcast?tab=analytics" />
       </HelpArticle>
       <SiteFooter />
     </div>

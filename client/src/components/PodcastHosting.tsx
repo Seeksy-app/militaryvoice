@@ -1,5 +1,4 @@
 import { shrinkImage } from "@/lib/shrinkImage";
-import { GuestInvites } from "@/components/GuestInvites";
 import { SendRecording } from "@/components/SendRecording";
 import { BrandFit } from "@/components/BrandFit";
 import { Select } from "@/components/room/Select";
@@ -20,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { durationOf, uploadToStorage } from "@/lib/upload";
-import { GuestFinder, ShowFinder, INVITE_KEY } from "@/components/DiscoverPodcasts";
+import { PodcastListens } from "@/components/PodcastStats";
 import type { HostedEpisodeRow, HostedShowRow, HostedSpotRow, PodcastStatsData, RecordingRow } from "@shared/schema";
 import { fillFooter, FOOTER_TOKENS } from "@shared/footer";
 import { AlertCircle, BarChart3, Check, ChevronLeft, Copy, Download, ExternalLink, Film, ImagePlus, Link2, Loader2, Mic2, Pause, Pencil, Play, Plus, Podcast, Radio, Send, Sparkles, Trash2, Upload } from "lucide-react";
@@ -132,9 +131,12 @@ export function PodcastHosting() {
       const u = new URL(window.location.href); let want = u.searchParams.get("tab");
       const kept = sessionStorage.getItem(OPEN_TAB_KEY);
       if (kept) { sessionStorage.removeItem(OPEN_TAB_KEY); want = kept; }
+      // The tab reads Directory since 18 Dec 2026; ?tab=analytics (or OPEN_TAB_KEY) opens the podcast stats, their own page
+      // (/host/dashboard/podcast-analytics) until then.
+      if (want === "directory") want = "directories";
       if (!want) return "episodes";
       if (u.searchParams.has("tab")) { u.searchParams.delete("tab"); window.history.replaceState(null, "", u.pathname + u.search); }
-      return (["episodes", "publishing", "intro", "sponsors", "move", "directories", "details", "guests", "pitch", "invite"] as const).find((x) => x === want) ?? "episodes";
+      return (["episodes", "publishing", "intro", "sponsors", "move", "directories", "details", "analytics"] as const).find((x) => x === want) ?? "episodes";
     } catch { return "episodes"; }
   });
   const go = (t: PodTab) => setTab(t);
@@ -142,17 +144,6 @@ export function PodcastHosting() {
   // "restream banner should not be on the podcast unless an RTMP key was created. it will only confuse people").
   const streamIn = useQuery<{ key: unknown | null }>({ queryKey: ["/api/host/stream-in"], queryFn: async () => (await apiRequest("GET", "/api/host/stream-in")).json(), staleTime: 60_000 });
   const hasStreamKey = !!streamIn.data?.key;
-  // Invite to my show (a Book a guest profile, here or on Discover) leaves the person in the session:
-  // open Invite a guest with their name, and their email if it was found. n refills the same person.
-  const [prefill, setPrefill] = useState<{ name: string; email: string; n: number } | undefined>(undefined);
-  const takeInvite = () => {
-    let p: { name?: string; email?: string } | null = null;
-    try { p = JSON.parse(sessionStorage.getItem(INVITE_KEY) || "null"); sessionStorage.removeItem(INVITE_KEY); } catch { p = null; }
-    if (!p?.name) return;
-    setPrefill((x) => ({ name: p!.name!, email: p!.email ?? "", n: (x?.n ?? 0) + 1 }));
-    setTab("invite");
-  };
-  useEffect(() => { takeInvite(); }, []);
   // The field Show details opens on (from the checklist): the description, the name, the owner email.
   const [focus, setFocus] = useState<"" | "title" | "description" | "ownerEmail" | "signoff">("");
   const [adding, setAdding] = useState(false);
@@ -195,15 +186,16 @@ export function PodcastHosting() {
     if (next === "upload") setAdding(true);
   };
 
-  // Invite a guest needs no podcast here yet (Andrew, 29 Nov: the studio's "Invite a guest" with no show set up landed on
-  // "How would you like to begin?"). With no show, a link asking for the invite tab opens the form itself.
-  if (!shows.length && !inSetup && tab === "invite") {
+  // Podcast stats with no show hosted here (a show on Buzzsprout or Spotify only): the stats on their own, as the old
+  // Analytics page had them, so the Dashboard's Podcast stats and old links still reach them.
+  if (!shows.length && !inSetup && tab === "analytics") {
     return (
-      <section className={`mt-2 ${TAP44}`} data-testid="podcast-hosting-invite-only">
-        <GuestInvites prefill={prefill} />
+      <section className={`mt-6 ${TAP44}`} data-testid="podcast-analytics">
+        <h1 className="mb-4 text-xl font-bold text-foreground">Podcast analytics</h1>
+        <PodcastListens bare onConnect={() => window.location.assign("/host/dashboard/integrations")} />
         <p className="mt-6 text-sm text-muted-foreground">
-          No podcast here yet?{" "}
-          <button type="button" onClick={() => go("episodes")} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]" data-testid="invite-only-setup">Set up your podcast</button>
+          Want us to host your show?{" "}
+          <button type="button" onClick={() => go("episodes")} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]" data-testid="analytics-only-setup">Set up your podcast</button>
         </p>
       </section>
     );
@@ -360,10 +352,9 @@ export function PodcastHosting() {
         {tabBtn("episodes", "Episodes")}
         {/* Settings sits next to Episodes, where it is found: the show's details, how episodes go out, and its sponsors. */}
         <button type="button" role="tab" aria-selected={inSettings} onClick={() => go(inSettings ? tab : "publishing")} className={`border-b-2 px-1 pb-2.5 text-sm font-semibold transition-colors ${inSettings ? "border-[#053877] text-foreground dark:border-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid="hosting-tab-settings">Settings</button>
-        {tabBtn("directories", ready ? "Directories" : "Directories · to do")}
-        {tabBtn("invite", "Invite a guest")}
-        {tabBtn("guests", "Book a guest")}
-        {tabBtn("pitch", "Be a guest")}
+        {tabBtn("directories", ready ? "Directory" : "Directory · to do")}
+        {/* Podcast stats live here since 18 Dec 2026 (they were their own nav line, "Analytics", under Podcast). */}
+        {tabBtn("analytics", "Analytics")}
       </div>
 
       {s.newFeedUrl && (
@@ -498,9 +489,7 @@ export function PodcastHosting() {
         </>
       )}
 
-      {tab === "invite" && <GuestInvites prefill={prefill} shows={shows.map((x) => ({ id: x.show.id, title: x.show.title }))} showId={s.id} />}
-      {tab === "guests" && <GuestFinder showTitle={s.title} onInvite={takeInvite} />}
-      {tab === "pitch" && <ShowFinder topics={[s.category, s.subcategory].filter(Boolean) as string[]} />}
+      {tab === "analytics" && <div data-testid="podcast-analytics"><PodcastListens bare onConnect={() => window.location.assign("/host/dashboard/integrations")} /></div>}
 
       {tab === "details" && <ShowForm key={s.id} show={s} focus={focus} categories={q.data?.categories ?? {}} onSaved={() => { refresh(); setFocus(""); }} />}
 
@@ -509,7 +498,7 @@ export function PodcastHosting() {
   );
 }
 
-type PodTab = "episodes" | "publishing" | "intro" | "sponsors" | "move" | "directories" | "details" | "guests" | "pitch" | "invite";
+type PodTab = "episodes" | "publishing" | "intro" | "sponsors" | "move" | "directories" | "details" | "analytics";
 type DirState = { state: "" | "submitted" | "live" | "rejected"; url: string; at?: string };
 const parseDirs = (raw: string | null | undefined): Record<string, DirState> => { try { const v = raw ? JSON.parse(raw) : {}; return v && typeof v === "object" ? v : {}; } catch { return {}; } };
 

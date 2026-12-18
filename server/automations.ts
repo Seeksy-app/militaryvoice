@@ -103,7 +103,7 @@ export const RECIPES: Record<string, { name: string; trigger: string; steps: Ste
         delayHours: 0, banner: "conversation",
         subject: "How to find your next guest",
         preheader: "Search by topic and see who's booked most",
-        bodyText: "Hi {{First_Name}},\n\nWelcome to Discovery. Two things most people do first:\n\n- **Book a guest:** search a topic and see who's been on the most shows\n- **Be a guest:** find shows that take guests, and have SI write your pitch\n\n[[Open Discovery]](https://www.militaryvoices.io/host/dashboard/discovery)",
+        bodyText: "Hi {{First_Name}},\n\nWelcome. Two things most people do first, both under Guests on your dashboard:\n\n- **Find guests:** search a topic and see who's been on the most shows\n- **Be a guest:** find shows that take guests, and have SI write your pitch\n\n[[Find a guest]](https://www.militaryvoices.io/host/dashboard/find-guests)",
       },
     ],
   },
