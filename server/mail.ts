@@ -8,6 +8,7 @@ import { and, desc, eq, ilike, inArray, notInArray, or, sql } from "drizzle-orm"
 import { db, schemaIsReady, storage } from "./storage.js";
 import { setCopyRiccohExtra, setMailGuardAlarm, setMailLogger } from "./email.js";
 import { slackNote } from "./slack.js";
+import { installLinkGuard, registerLinkGuardRoutes } from "./linkGuard.js";
 import { broadcastEvents, broadcasts, contacts, inboundEmails, mailLog, type MailLogRow } from "../shared/schema.js";
 
 /** Emails whose words stay out of the log (a code is a key). */
@@ -111,6 +112,9 @@ const outItem = (r: MailLogRow, ev: Map<string, Events>): Item => ({
 
 export function registerMail(app: Express, requireAdmin: RequestHandler) {
   installMailLog();
+  // No dead links in customer email (PM, 18 Dec): every link is checked before it goes; a dead one holds the email.
+  installLinkGuard(app);
+  registerLinkGuardRoutes(app, requireAdmin);
 
   /** A folder: Needs a reply, Inbox, Sent, Didn't send, Campaigns, or All mail. Searchable. */
   app.get("/api/admin/mail", requireAdmin, async (req, res) => {

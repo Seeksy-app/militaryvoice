@@ -249,7 +249,8 @@ function buildText(input: ConfirmationEmailInput): string {
  *  returns false on failure so a flaky email provider never blocks a user flow. */
 /** A file sent with the email: Resend fetches it from the address. */
 export type MailAttachment = { filename: string; path?: string; /** Base64 file body, instead of an address to fetch. */ content?: string };
-async function sendRawEmail(mail: { to: string; subject: string; html: string; text: string; replyTo?: string; from?: string; headers?: Record<string, string>; bcc?: string[]; cc?: string[]; kind?: string; attachments?: MailAttachment[]; recipientName?: string }): Promise<string | null> {
+export type RawMail = { to: string; subject: string; html: string; text: string; replyTo?: string; from?: string; headers?: Record<string, string>; bcc?: string[]; cc?: string[]; kind?: string; attachments?: MailAttachment[]; recipientName?: string };
+async function sendRawEmail(mail: RawMail & { skipLinkCheck?: boolean }): Promise<string | null> {
   let id: string | null = null;
   let error = "";
   let opts = mail;
@@ -266,6 +267,17 @@ async function sendRawEmail(mail: { to: string; subject: string; html: string; t
       if (guardAlarm) await guardAlarm({ to: opts.to, subject: opts.subject, why: refused, kind: opts.kind ?? "other" }).catch(() => {});
       return null;
     }
+    // Every link to our site must open a real page (PM, 18 Dec, after Riccoh's dead "Open the Studio" link). A dead one
+    // holds the email and mail.ts posts it to #mv-inbox with a Release link. The guard never throws: if the check can't
+    // finish, the email goes and Slack is told.
+    if (linkGuard && !mail.skipLinkCheck) {
+      const { skipLinkCheck: _skip, ...plain } = opts as RawMail & { skipLinkCheck?: boolean };
+      const held = await linkGuard(plain).catch(() => "");
+      if (held) {
+        error = `Held back: ${held}`;
+        return null;
+      }
+    }
     // The mail log keeps the service's own reason (a bad address, a blocked domain), not just "it failed".
     id = await sendRawEmailNow(opts, (why) => { error = why; });
     if (!id) error = `The email service didn't take it${error ? `: ${error}` : "."}`;
@@ -274,6 +286,14 @@ async function sendRawEmail(mail: { to: string; subject: string; html: string; t
     // Every email we send goes in the mail log (the Mail screen's Sent), whatever sent it.
     if (mailLogger) await mailLogger({ to: opts.to, from: opts.from ?? FROM_ADDRESS, subject: opts.subject, text: opts.text, kind: opts.kind ?? "other", resendId: id ?? "", ok: !!id, error, replyTo: opts.replyTo ?? "" }).catch((err) => console.warn("Mail log failed:", (err as Error).message));
   }
+}
+
+/** Checks an email's links before it goes: "" sends it; a reason holds it (the server keeps it and Slacks a Release link). */
+let linkGuard: ((m: RawMail) => Promise<string>) | null = null;
+export function setLinkGuard(fn: (m: RawMail) => Promise<string>) { linkGuard = fn; }
+/** A held email, released from Slack: sent as it was, without checking its links again. */
+export async function sendReleasedEmail(m: RawMail): Promise<string | null> {
+  return sendRawEmail({ ...m, skipLinkCheck: true });
 }
 
 /** Told when the mail guard holds an email back (the server posts it to #mv-inbox). */

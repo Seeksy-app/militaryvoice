@@ -9,3 +9,9 @@ const env = { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: "product
 const code = `const t=Date.now(); const m = await import("./api/index.ts"); if (typeof m.default !== "function") { console.error("api/index.ts has no default Express app"); process.exit(1); } console.log("boot check ok: api/index.ts loaded in", Date.now()-t, "ms"); process.exit(0);`;
 const r = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code], { env, stdio: "inherit", timeout: 120_000 });
 if (r.status !== 0) { console.error("BOOT CHECK FAILED: do not push."); process.exit(1); }
+// Dead links in customer email (PM, 18 Dec): the link checker's copy of App.tsx's routes and vercel.json must match
+// them (it names any route that differs), and every kind of link we email must open a real page in this build.
+const routes = spawnSync(process.execPath, ["scripts/link-routes.mjs", "--check"], { env, stdio: "inherit", timeout: 60_000 });
+if (routes.status !== 0) { console.error("BOOT CHECK FAILED (link routes): do not push."); process.exit(1); }
+const gate = spawnSync(process.execPath, ["--import", "tsx", "scripts/link-gate.mts"], { env, stdio: "inherit", timeout: 120_000 });
+if (gate.status !== 0) { console.error("BOOT CHECK FAILED (link gate): do not push."); process.exit(1); }
