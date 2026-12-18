@@ -213,7 +213,7 @@ import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds } from "./hosting.js";
-import { registerIntroOutro } from "./introOutro.js";
+import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
 import { decideAdvance } from "../shared/showClock.js";
 import type { StageThanks } from "../shared/stageMeta.js";
 import { registerBioPage, registerBioAgent, claimLivingSqueeze, subscribersFor, publishedBioUrl } from "./bioPage.js";
@@ -7890,7 +7890,7 @@ export function registerRoutes(app: Express): void {
                 focus: !!e.focus,
                 trimStart: e.trimStart, trimEnd: e.trimEnd, cuts: e.cuts ?? [], introUrl: await sign(e.introKey), outroUrl: await sign(e.outroKey), introTransition: e.introTransition ?? "fade", outroTransition: e.outroTransition ?? "fade", gain: e.gain,
                 cardSec: e.cardSec, cardMusicUrl: e.cardMusicKey ? await sign((await storage.getMusic(e.cardMusicKey))?.url) : "",
-                ...(e.voiced ? { voiced: { ...e.voiced.preset, guestName: e.voiced.guestName, introText: e.voiced.introText, soloCheck: e.voiced.soloCheck || undefined, title: ed.title, bedUrl: await sign(e.voiced.preset.bedKey), outroAudioUrl: e.voiced.preset.outroAudioKey ? await sign(e.voiced.preset.outroAudioKey) : undefined } } : {}),
+                ...(e.voiced ? { voiced: { ...e.voiced.preset, intro: e.voiced.intro !== false, outro: e.voiced.outro !== false, guestName: e.voiced.guestName, introText: e.voiced.introText, soloCheck: e.voiced.soloCheck || undefined, title: ed.title, bedUrl: await sign(e.voiced.preset.bedKey), outroAudioUrl: e.voiced.preset.outroAudioKey ? await sign(e.voiced.preset.outroAudioKey) : undefined } } : {}),
                 // Music under parts of it: each track's file, signed, with where it goes in the episode.
                 music: (await Promise.all((e.music ?? []).map(async (m) => { const t = await storage.getMusic(m.key); const url = t?.url ? await sign(t.url) : ""; return url ? { url, from: m.from, to: m.to, level: m.level } : null; }))).filter(Boolean),
               },
@@ -8582,6 +8582,20 @@ export function registerRoutes(app: Express): void {
   const voicedPreset = async (email: string): Promise<VoicedPreset | null> => { try { const v = JSON.parse((await storage.getSetting(`voiced:${email.trim().toLowerCase()}`)) || "null"); return v && typeof v === "object" && v.bedKey && v.cardBgKey && v.voiceId ? (v as VoicedPreset) : null; } catch { return null; } };
   const packageOn = async (email: string) => { try { return !!(JSON.parse((await storage.getSetting(`package:${email.trim().toLowerCase()}`)) ?? "{}") as { on?: boolean }).on; } catch { return false; } };
 
+  /** A show's voiced card for one episode (the host, and the guest unless it's solo), saved; returns its show-assets key. */
+  async function voicedCard(email: string, preset: VoicedPreset, guestName: string, guestPhoto: Buffer | undefined): Promise<string> {
+    const profile = await storage.getProfileByEmail(email);
+    if (!profile?.photoUrl) throw new Error("Add your own photo to your profile first: it goes on the left of the card.");
+    const hostPhoto = Buffer.from(await (await fetch(profile.photoUrl)).arrayBuffer());
+    const solo = !guestName.trim() || !guestPhoto;
+    const get = async (k?: string) => (k ? Buffer.from(await (await fetch(await signedRecordingUrl(k, 600))).arrayBuffer()) : undefined);
+    const [background, logo] = await Promise.all([get(preset.cardBgKey), get(preset.logoKey)]);
+    const card = await renderStyledCard({ background: background!, logo, hostName: preset.hostFull || profile.hostName || "Host", hostPhoto, ...(solo ? {} : { guestName, guestPhoto }), footerLeft: preset.footerLeft });
+    const vkey = `show-assets/vc-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.png`;
+    await putRecordingObject(vkey, card, "image/png");
+    return vkey;
+  }
+
   /** The guest card for this recording, made and queued as the edit's intro and outro. */
   // guestName "" and no photo: a solo episode (7 Dec 2026), only for a show with its voiced intro; `introText` the exact words,
   // `soloCheck` when no guest was known (the worker checks the episode has none, and the recording keeps waiting for one).
@@ -8596,15 +8610,11 @@ export function registerRoutes(app: Express): void {
     const solo = !guestName.trim() || !guestPhoto;
     if (solo && !preset?.on) throw new Error("A solo episode needs the show's voiced intro; add the guest's name and photo instead.");
     if (preset?.on) {
-      const get = async (k?: string) => (k ? Buffer.from(await (await fetch(await signedRecordingUrl(k, 600))).arrayBuffer()) : undefined);
-      const [background, logo] = await Promise.all([get(preset.cardBgKey), get(preset.logoKey)]);
-      const card = await renderStyledCard({ background: background!, logo, hostName: preset.hostFull || profile.hostName || "Host", hostPhoto, ...(solo ? {} : { guestName, guestPhoto }), footerLeft: preset.footerLeft });
-      const vkey = `show-assets/vc-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.png`;
-      await putRecordingObject(vkey, card, "image/png");
+      const vkey = await voicedCard(email, preset, solo ? "" : guestName, solo ? undefined : guestPhoto);
       const ve: EpisodeEdit = {
         source, trimStart: 0, trimEnd: 0,
         introKey: vkey, introName: solo ? "Voiced intro (solo)" : `Voiced intro: ${guestName}`, outroKey: preset.outroAudioKey ? vkey : undefined, outroName: preset.outroAudioKey ? `Voiced outro` : undefined,
-        voiced: { preset, guestName: solo ? "" : guestName, ...(opts.introText?.trim() ? { introText: opts.introText.trim() } : {}), ...(opts.soloCheck ? { soloCheck: true } : {}) },
+        voiced: { preset, guestName: solo ? "" : guestName, cardKey: vkey, ...(opts.introText?.trim() ? { introText: opts.introText.trim() } : {}), ...(opts.soloCheck ? { soloCheck: true } : {}) },
         quiet: quiet || undefined, status: "queued", at: new Date().toISOString(),
       };
       await storage.setEpisodeEdit(rec.id, JSON.stringify(ve));
@@ -9053,11 +9063,49 @@ export function registerRoutes(app: Express): void {
       if (last && c[0] <= last[1]) last[1] = Math.max(last[1], c[1]);
       else merged.push([c[0], c[1]]);
     }
+    // The show's voiced intro and outro (18 Dec 2026, the Pōstify editor): `voiced: true` for both ends, or { intro, outro }.
+    // The server makes the card and keeps the episode's guest and words; the editor never builds a card. An end that isn't
+    // voiced takes the body's introKey/outroKey, or nothing.
+    const want = b.voiced === true ? { intro: true, outro: true } : b.voiced && typeof b.voiced === "object" ? { intro: b.voiced.intro === true, outro: b.voiced.outro === true } : { intro: false, outro: false };
+    let voiced: EpisodeEdit["voiced"];
+    let card: string | undefined;
+    if (want.intro || want.outro) {
+      const preset = await voicedPreset(email);
+      if (!preset?.on) return res.status(409).json({ message: "This show has no voiced intro yet. Set it up in Settings, Intro & outro." });
+      const pv = prev?.voiced;
+      const named = typeof b.guestName === "string" ? b.guestName.trim().slice(0, 120) : undefined;
+      const guestName = named ?? pv?.guestName;
+      if (guestName === undefined) return res.status(409).json({ message: "Who was the guest? Add their name first." });
+      const sameGuest = !!pv && pv.guestName === guestName;
+      const oldCard = pv?.cardKey ?? (pv && pv.intro !== false && prev?.introKey && /\.png$/i.test(prev.introKey) ? prev.introKey : undefined);
+      if (sameGuest && oldCard) card = oldCard;
+      else {
+        // A new guest needs their photo: one the editor uploaded, or the "next guest" set ahead under the same name.
+        let photoKey = key(b.guestPhotoKey);
+        if (!photoKey && guestName) {
+          try { const ng = JSON.parse((await storage.getSetting(`nextguest:${email}`)) ?? "{}") as { name?: string; photoKey?: string }; if (ng.name?.trim().toLowerCase() === guestName.toLowerCase()) photoKey = ng.photoKey; } catch { /* none */ }
+        }
+        if (guestName && !photoKey) return res.status(409).json({ message: `Add a photo of ${guestName} for the card.` });
+        try {
+          const photo = photoKey ? Buffer.from(await (await fetch(await signedRecordingUrl(photoKey, 600))).arrayBuffer()) : undefined;
+          card = await voicedCard(email, preset, guestName, photo);
+        } catch (err) { return res.status(409).json({ message: (err as Error).message }); }
+      }
+      voiced = {
+        preset, guestName, cardKey: card, intro: want.intro, outro: want.outro && !!preset.outroAudioKey,
+        ...(sameGuest && pv?.introText ? { introText: pv.introText } : {}),
+        // Still no guest known and none named now: the worker checks the episode has none, as before.
+        ...(sameGuest && pv?.soloCheck && named === undefined ? { soloCheck: true } : {}),
+      };
+    }
     const e: EpisodeEdit = {
       source, trimStart, trimEnd,
       cuts: merged.length ? merged : undefined,
-      introKey: key(b.introKey), introName: String(b.introName ?? "").slice(0, 120) || undefined,
-      outroKey: key(b.outroKey), outroName: String(b.outroName ?? "").slice(0, 120) || undefined,
+      introKey: want.intro ? card : key(b.introKey),
+      introName: want.intro ? (voiced!.guestName ? `Voiced intro: ${voiced!.guestName}` : "Voiced intro (solo)") : String(b.introName ?? "").slice(0, 120) || undefined,
+      outroKey: voiced?.outro ? card : want.outro ? undefined : key(b.outroKey),
+      outroName: voiced?.outro ? "Voiced outro" : want.outro ? undefined : String(b.outroName ?? "").slice(0, 120) || undefined,
+      voiced,
       introTransition: EDIT_TRANSITIONS.includes(b.introTransition) ? b.introTransition : undefined,
       outroTransition: EDIT_TRANSITIONS.includes(b.outroTransition) ? b.outroTransition : undefined,
       music: await (async () => {
@@ -9074,7 +9122,7 @@ export function registerRoutes(app: Express): void {
       focus: b.focus === true || undefined,
       status: "queued", at: new Date().toISOString(),
     };
-    if ((e.introKey && /\.png$/i.test(e.introKey)) || (e.outroKey && /\.png$/i.test(e.outroKey))) {
+    if ((!want.intro && e.introKey && /\.png$/i.test(e.introKey)) || (!voiced?.outro && e.outroKey && /\.png$/i.test(e.outroKey))) {
       const gc = await guestCardSettings(email);
       e.cardMusicKey = gc.musicKey || undefined;
       e.cardSec = gc.sec;
@@ -9082,6 +9130,46 @@ export function registerRoutes(app: Express): void {
     if (!e.trimStart && !e.trimEnd && !e.cuts && !e.introKey && !e.outroKey && !e.music && !e.focus) return res.status(400).json({ message: "Trim it, cut a section, add music, or add an intro or outro, first." });
     await storage.setEpisodeEdit(rec.id, JSON.stringify(e));
     res.json(e);
+  });
+
+  /**
+   * This episode's voiced intro and outro, for the Pōstify editor's tiles (18 Dec 2026). Read-only. on:false when the show
+   * has no voiced preset. introUrl/outroVideoUrl are the finished pieces once the worker has made them; before that, the
+   * card and the music (musicUrl) stand in. Never calls the voice or the writer.
+   */
+  app.get("/api/host/recordings/:id/voiced", requireHostSession, async (req, res) => {
+    noStore(res);
+    const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
+    const rec = await storage.getRecording(Number(req.params.id));
+    if (!rec || rec.email.trim().toLowerCase() !== email) return res.status(404).json({ message: "No such recording." });
+    const preset = await voicedPreset(email);
+    // No voiced preset: a show with hand-made intros (Frank) gets its last one for the tile, Play and Upload only.
+    if (!preset?.on) return res.json({ on: false, hand: await handBookends(email, rec.id).catch(() => null) });
+    let e: EpisodeEdit | null = null;
+    try { e = rec.episodeEdit ? JSON.parse(rec.episodeEdit) : null; } catch { e = null; }
+    const v = e?.voiced;
+    const sign = async (k?: string) => (k ? await signedRecordingUrl(k, 600).catch(() => "") : "");
+    const cardKey = v ? v.cardKey ?? (v.intro !== false ? e?.introKey : e?.outroKey) : undefined;
+    res.json({
+      on: true,
+      status: v ? e!.status : "none",
+      intro: v ? v.intro !== false : false,
+      outro: v ? v.outro !== false && !!preset.outroAudioKey : false,
+      cardUrl: await sign(cardKey),
+      guestName: v?.guestName ?? null,
+      introText: v?.introText ?? null,
+      voiceName: INTRO_OUTRO_VOICES.find((x) => x.id === preset.voiceId)?.name ?? "Your voice",
+      musicName: preset.bedName || "Your show's music",
+      musicUrl: await sign(preset.bedKey),
+      outroName: preset.outroName || (preset.outroAudioKey ? "Your show's outro" : null),
+      outroUrl: await sign(preset.outroAudioKey),
+      introUrl: (await sign(v?.introClipKey)) || null,
+      introSec: v?.introSec ?? null,
+      outroVideoUrl: (await sign(v?.outroClipKey)) || null,
+      outroSec: v?.outroSec ?? null,
+      resultId: v && e!.status === "done" ? e!.resultId ?? null : null,
+      error: v && e!.status === "failed" ? e!.error ?? "" : null,
+    });
   });
 
   /** Show voices the worker may read an intro in (Warriors' Voice: Matilda, approved 27 Nov 2026). Add a show's voice here with its preset. */
@@ -9122,6 +9210,13 @@ export function registerRoutes(app: Express): void {
     try { e = JSON.parse(rec.episodeEdit); } catch { e = {}; }
     const introText = typeof req.body?.introText === "string" ? req.body.introText.slice(0, 600) : "";
     if (introText && e.voiced) e.voiced = { ...e.voiced, introText };
+    // The voiced intro and outro on their own (18 Dec 2026), for Play in the editor.
+    if (e.voiced) {
+      const clip = (v: unknown) => (typeof v === "string" && /^clean\/[\w.-]+$/.test(v) ? v : undefined);
+      const sec = (v: unknown) => (Number(v) > 0 && Number(v) < 600 ? Math.round(Number(v) * 10) / 10 : undefined);
+      const b = req.body ?? {};
+      e.voiced = { ...e.voiced, introClipKey: clip(b.introClipKey), introSec: sec(b.introSec), outroClipKey: clip(b.outroClipKey), outroSec: sec(b.outroSec) };
+    }
     await storage.setEpisodeEdit(rec.id, JSON.stringify({ ...e, status: "done", resultId: copy.id, error: undefined, at: new Date().toISOString() }));
     // A Production episode moves onto this copy when it carries the show's voiced intro and outro (7 Dec 2026).
     try {

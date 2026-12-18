@@ -62,7 +62,7 @@ import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
-import { writeIntroLine, spoken, speak, mixIntro, cardVideo, type VoicedBookends } from "./voicedIntro.js";
+import { writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 
 const API_BASE = (process.env.API_BASE || "http://localhost:3000").replace(/\/+$/, "");
 const AGENT_TOKEN = process.env.AGENT_TOKEN || "";
@@ -2256,15 +2256,26 @@ async function handleEpisodeEdit(job: Job): Promise<void> {
     };
     // The show's voiced intro (27 Nov 2026): a line about this guest and topic, read over the show's music, on the card.
     let introText = "";
-    if (e.voiced && isCard(e.introUrl)) {
-      const v = e.voiced;
+    // Each end on its own (18 Dec 2026): the editor can keep the voiced intro and put its own video at the end, or the reverse.
+    const v = e.voiced;
+    const voiceIntro = !!v && v.intro !== false && isCard(e.introUrl);
+    const voiceOutro = !!v && v.outro !== false && !!v.outroAudioUrl && isCard(e.outroUrl);
+    const cardPngs = new Map<string, string>();
+    const cardPng = async (u: string): Promise<string> => {
+      const had = cardPngs.get(u); if (had) return had;
+      const png = path.join(dir, `voiced-card-${cardPngs.size}.png`);
+      const r = await fetch(u); if (!r.ok) throw new Error("couldn't open the guest card");
+      await fs.writeFile(png, Buffer.from(await r.arrayBuffer()));
+      cardPngs.set(u, png);
+      return png;
+    };
+    let introClip = "", outroClip = "";
+    if (v && voiceIntro) {
       let lines: Line[] = job.transcript ?? [];
       if (!v.introText && lines.length < 10) lines = await transcribeWithDeepgram(job.downloadUrl, dir);
       introText = await writeIntroLine(v, lines);
       console.log(`${tag}: voiced intro: "${introText}"`);
-      const png = path.join(dir, "voiced-card.png");
-      const r = await fetch(e.introUrl!); if (!r.ok) throw new Error("couldn't open the guest card");
-      await fs.writeFile(png, Buffer.from(await r.arrayBuffer()));
+      const png = await cardPng(e.introUrl!);
       const voice = path.join(dir, "intro-voice.mp3");
       await speak(v, spoken(v, introText), voice, async (body) => {
         const r = await fetch(`${API_BASE}/api/agent/voiced-tts`, { method: "POST", headers: { "content-type": "application/json", "x-agent-token": AGENT_TOKEN }, body: JSON.stringify(body) });
@@ -2273,19 +2284,24 @@ async function handleEpisodeEdit(job: Job): Promise<void> {
       });
       const sound = path.join(dir, "intro-sound.wav");
       await mixIntro(v, voice, sound, dir);
-      const clip = path.join(dir, "voiced-intro.mp4");
-      await cardVideo(png, sound, clip, "in");
-      if (v.outroAudioUrl && isCard(e.outroUrl)) {
-        const o = await fetch(v.outroAudioUrl); if (!o.ok) throw new Error("couldn't open the outro audio");
-        const outroAudio = path.join(dir, "outro-sound" + (path.extname(new URL(v.outroAudioUrl).pathname) || ".m4a"));
-        await fs.writeFile(outroAudio, Buffer.from(await o.arrayBuffer()));
-        const outPng = e.outroUrl === e.introUrl ? png : path.join(dir, "voiced-card-outro.png");
-        if (outPng !== png) { const q = await fetch(e.outroUrl!); if (!q.ok) throw new Error("couldn't open the guest card"); await fs.writeFile(outPng, Buffer.from(await q.arrayBuffer())); }
-        const outClip = path.join(dir, "voiced-outro.mp4");
-        await cardVideo(outPng, outroAudio, outClip, "out");
-        e.outroUrl = outClip;
-      }
-      e.introUrl = clip;
+      introClip = path.join(dir, "voiced-intro.mp4");
+      await cardVideo(png, sound, introClip, "in");
+    }
+    if (v && voiceOutro) {
+      const o = await fetch(v.outroAudioUrl!); if (!o.ok) throw new Error("couldn't open the outro audio");
+      const outroAudio = path.join(dir, "outro-sound" + (path.extname(new URL(v.outroAudioUrl!).pathname) || ".m4a"));
+      await fs.writeFile(outroAudio, Buffer.from(await o.arrayBuffer()));
+      outroClip = path.join(dir, "voiced-outro.mp4");
+      await cardVideo(await cardPng(e.outroUrl!), outroAudio, outroClip, "out");
+    }
+    if (introClip) e.introUrl = introClip;
+    if (outroClip) e.outroUrl = outroClip;
+    // The two pieces on their own too, so the editor can play them; never fails the edit.
+    const pieces: Record<string, string | number> = {};
+    for (const [name, file] of [["intro", introClip], ["outro", outroClip]] as const) {
+      if (!file) continue;
+      try { pieces[`${name}ClipKey`] = await uploadBig(file, "video/mp4"); pieces[`${name}Sec`] = await durationOf(file); }
+      catch (err) { console.warn(`${tag}: ${name} piece not saved: ${(err as Error).message}`); }
     }
     if (isCard(e.introUrl)) e.introUrl = await cardClip(e.introUrl!);
     if (isCard(e.outroUrl)) e.outroUrl = await cardClip(e.outroUrl!);
@@ -2390,7 +2406,7 @@ async function handleEpisodeEdit(job: Job): Promise<void> {
     const out = path.join(dir, `${job.recordingId}-edited.mp4`);
     await run("ffmpeg", [...args, "-filter_complex_script", script, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", process.env.CLEAN_PRESET || "superfast", "-crf", "23", "-pix_fmt", "yuv420p", "-profile:v", "high", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", out]);
     const videoKey = await uploadBig(out, "video/mp4");
-    await api("POST", `/api/agent/episode-edits/${job.recordingId}/done`, { videoKey, durationSec: Math.round(total), ...(introText ? { introText } : {}) });
+    await api("POST", `/api/agent/episode-edits/${job.recordingId}/done`, { videoKey, durationSec: Math.round(total), ...(introText ? { introText } : {}), ...pieces });
     console.log(`${tag}: done`);
   } catch (err) {
     console.warn(`${tag} failed: ${(err as Error).message}`);

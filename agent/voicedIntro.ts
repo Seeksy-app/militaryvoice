@@ -24,6 +24,9 @@ export interface VoicedBookends {
   hostFull: string;
   /** Spelled for the voice (e.g. Riccoh → Reeko); the written line keeps the real spelling. */
   say?: Record<string, string>;
+  /** Which ends are voiced (18 Dec 2026); a missing flag means yes. An end that isn't is whatever the edit put there. */
+  intro?: boolean;
+  outro?: boolean;
   /** This episode's guest, as the card shows it. "" for a solo episode (7 Dec 2026): the solo line, with no guest. */
   guestName: string;
   /** No guest was known: check the episode has none before writing the solo line, and stop if it has one. */

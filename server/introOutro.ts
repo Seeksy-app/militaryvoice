@@ -6,11 +6,12 @@
 import type { Express, Request } from "express";
 import crypto from "node:crypto";
 import sharp from "sharp";
-import { storage } from "./storage.js";
+import { and, eq, inArray } from "drizzle-orm";
+import { db, storage } from "./storage.js";
 import { requireHostSession, getSessionEmail } from "./session.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { renderStyledCard } from "./guestCard.js";
-import type { EpisodeEdit, VoicedPreset } from "../shared/schema.js";
+import { hostedEpisodes, hostedShows, type EpisodeEdit, type VoicedPreset } from "../shared/schema.js";
 import { DEFAULT_INTRO, fillIntro, introProblem, splitIntro } from "../shared/introLine.js";
 
 /** The voices on offer: ElevenLabs' own, each with a sample at /voices/<file>.mp3. */
@@ -37,6 +38,26 @@ async function presetOf(email: string): Promise<VoicedPreset | null> {
 async function productionOn(email: string): Promise<boolean> {
   try { return !!(JSON.parse((await storage.getSetting(`package:${email}`)) ?? "{}") as { on?: boolean }).on; } catch { return false; }
 }
+/**
+ * A show whose intros are made by hand for each episode (Frank's Bounce Back; PM 18 Dec 2026: "A"): for the editor's tiles,
+ * this recording's episode's own intro, or failing that the show's newest one, and the show's outro. Play and Upload only.
+ */
+export async function handBookends(email: string, recId: number): Promise<{ introUrl: string; introName: string; outroUrl: string; outroName: string; outroSec: number | null; episodeId: number | null } | null> {
+  const e = email.trim().toLowerCase();
+  const shows = await db.select().from(hostedShows).where(and(eq(hostedShows.email, e), eq(hostedShows.archivedAt, "")));
+  if (!shows.length) return null;
+  const eps = (await db.select().from(hostedEpisodes).where(inArray(hostedEpisodes.showId, shows.map((s) => s.id)))).filter((x) => x.introKey);
+  const pick = eps.find((x) => x.recordingId === recId) ?? eps.sort((a, b) => b.id - a.id)[0];
+  const show = shows.find((s) => s.id === pick?.showId) ?? shows.find((s) => s.outroKey);
+  if (!pick && !show?.outroKey) return null;
+  const sign10 = (k?: string) => (k ? signedRecordingUrl(k, 600).catch(() => "") : Promise.resolve(""));
+  return {
+    introUrl: await sign10(pick?.introKey), introName: pick ? `Intro from "${pick.title}"` : "",
+    outroUrl: await sign10(show?.outroKey), outroName: show?.outroName || (show?.outroKey ? "Your show's outro" : ""), outroSec: show?.outroSec || null,
+    episodeId: pick?.id ?? null,
+  };
+}
+
 const sign = (k?: string) => (k ? signedRecordingUrl(k, 6 * 3600).catch(() => "") : Promise.resolve(""));
 
 /** The newest finished voiced edit: its card, its guest, and the guest and topic the worker wrote for it. */
