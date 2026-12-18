@@ -368,6 +368,7 @@ c Zoom opens. Sign in if it asks, check what the MilitaryVoices app can see, and
 d You're back on Integrations with "Zoom is connected". The card now says Connected as and your Zoom email address.
 Pressed Decline by mistake? You'll see "Zoom wasn't connected". Nothing was saved, so press Connect Zoom again. If you see "That took too long", the approval waited more than 15 minutes. Press Connect Zoom again.
 Open Integrations
+Rather not connect Zoom? Send us one recording's link and passcode instead: Send us a Zoom recording.
 2 Using it
 New recordings come in on their own
 When Zoom finishes processing a cloud recording, it tells us, and the video comes into your Library. Zoom can take a while after the meeting ends. It emails you when the recording is ready, and ours starts coming in then.
@@ -426,6 +427,20 @@ Search the help, or ask Alex: militaryvoices.io/help.
 The small print: privacy policy and terms of service.
 Ready? It takes about a minute.
 Connect my Zoom
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/send-a-recording ===
+All help Help · Your recordings
+Send us a Zoom recording
+Recorded your show on Zoom? Send us the link and its passcode, and we bring the recording into your Library for you.
+1 Copy the link and passcode in Zoom
+Sign in at zoom.us and open Recordings. Next to your recording, press Share. Copy the link, and the passcode if it has one.
+2 Open Send us a recording
+On your MilitaryVoices dashboard, open Library and press Send us a recording.
+3 Paste them and send
+Paste the link into Recording link and the passcode into Passcode. Add the episode title if you like, then press Send recording.
+That's it. Under the form you'll see it go from Sent to Picked up to In your Library. Dropbox and Google Drive links work the same way.
+Record on Zoom a lot? Connect your Zoom account once, and your cloud recordings come into your Library on their own.
+Open my Library
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/zoom-story ===
 All help Help · Zoom

@@ -103,6 +103,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "youtube",
   },
   {
+    title: "Send us a Zoom recording",
+    summary: "Copy the share link and passcode in Zoom, then in Library press Send us a recording, paste both and press Send recording.",
+    href: "/help/send-a-recording",
+    keywords: "send us a recording share zoom link passcode password share zoom dropbox google drive upload recording library episode send recording",
+    audience: "podcasters",
+    category: "youtube",
+  },
+  {
     title: "Bring your Zoom recordings into your Library",
     summary: "Connect Zoom once in Integrations and your cloud recordings come into your Library, ready for Pōstify.",
     href: "/help/zoom",

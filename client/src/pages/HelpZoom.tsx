@@ -77,6 +77,11 @@ export default function HelpZoom() {
           </div>
         </Section>
 
+        <p className="mt-6 text-sm text-muted-foreground">
+          Rather not connect Zoom? Send us one recording's link and passcode instead:{" "}
+          <Link href="/help/send-a-recording" className="font-medium text-primary hover:underline">Send us a Zoom recording</Link>.
+        </p>
+
         <Section n={2} id="use" title="Using it">
           <h3 className="font-semibold text-foreground">New recordings come in on their own</h3>
           <p className="mt-1">

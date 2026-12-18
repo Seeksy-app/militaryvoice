@@ -31,6 +31,7 @@ import HelpYoutube from "@/pages/HelpYoutube";
 import HelpFacebook from "@/pages/HelpFacebook";
 import ReviewLogin from "@/pages/ReviewLogin";
 import HelpZoom from "@/pages/HelpZoom";
+import HelpSendRecording from "@/pages/HelpSendRecording";
 import HelpZoomStory from "@/pages/HelpZoomStory";
 import HelpPodcast from "@/pages/HelpPodcast";
 import HelpIndex from "@/pages/HelpIndex";
@@ -149,6 +150,7 @@ function AppRouter() {
       <Route path="/help/youtube">{() => <HelpYoutube />}</Route>
       <Route path="/help/facebook">{() => <HelpFacebook />}</Route>
       <Route path="/help/zoom">{() => <HelpZoom />}</Route>
+      <Route path="/help/send-a-recording">{() => <HelpSendRecording />}</Route>
       <Route path="/help/zoom-story">{() => <HelpZoomStory />}</Route>
       <Route path="/help/podcast">{() => <HelpPodcast />}</Route>
       <Route path="/help/studio">{() => <HelpRooms />}</Route>
