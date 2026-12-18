@@ -212,7 +212,7 @@ import { registerSponsorFinder } from "./sponsorFinder.js";
 import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
-import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds } from "./hosting.js";
+import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds, voicedProduction } from "./hosting.js";
 import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
 import { introProblem } from "../shared/introLine.js";
 import { decideAdvance } from "../shared/showClock.js";
@@ -7645,7 +7645,7 @@ export function registerRoutes(app: Express): void {
   registerPromo(app, requireAdmin);
   registerMarathonFounding(app, requireAdmin);
   registerShareLogin(app, requireAdmin);
-  registerRecordingIn(app, requireHostSession, requireAdmin);
+  registerRecordingIn(app, requireHostSession, requireAdmin, packageSentIn);
   // The booking page (/<handle>/book): settings, open times, bookings, /<handle>/meet and the calendar cron.
   registerBookingTemplates(app, requireHostSession);
   registerBooking(app, requireHostSession, requireAdmin);
@@ -8173,7 +8173,8 @@ export function registerRoutes(app: Express): void {
       await storage.setClipProgress(rec.id, JSON.stringify({ ...prev, stage: "done", pct: 100, finished: saved.length, at: new Date().toISOString() }));
     } catch { /* progress is decoration */ }
     res.json({ saved: saved.length });
-    if (rec.email && saved.length) {
+    // A sent-in recording we brought in (18 Dec 2026): no push to the podcaster.
+    if (rec.email && saved.length && !(await storage.getSetting(`quietrec:${rec.id}`).catch(() => ""))) {
       const title = rec.title || "your episode";
       pushAfter(rec.email, { title: opts.more ? "Your new clips are ready" : "Your clips are ready", body: `${saved.length} clips from ${title}, ready to post.`, url: `/host/dashboard/postify?rec=${rec.id}`, tag: `clips-${rec.id}` });
     }
@@ -8646,6 +8647,27 @@ export function registerRoutes(app: Express): void {
    * not under two minutes; into the show the studio is named for. From LiveKit's callback, and from the reconcile sweep
    * (cron and Admin recheck) when that callback went missing (7 Dec 2026). startPackage runs once per recording.
    */
+  /**
+   * A recording someone sent us a link to, now in their Library (18 Dec 2026, PM for Andrew: "make it automatic"): on an
+   * account with voiced production on, it goes to post-production by itself, like a Zoom or studio recording, quietly
+   * (no push, no email). Not a test, not under two minutes, never over an edit already there; startPackage runs once per
+   * recording, so marking it again starts nothing new. Says what happened, for the team's page.
+   */
+  async function packageSentIn(recId: number, showTitle: string): Promise<string> {
+    const rec = await storage.getRecording(recId);
+    if (!rec || rec.status !== "Ready") return "not ready yet, so nothing started";
+    if (!(await voicedProduction(rec.email))) return "";
+    if ((rec.durationSec ?? 0) < 120) return "under two minutes, so nothing started";
+    if (/\btest\b/i.test(rec.title ?? "")) return "it looks like a test, so nothing started";
+    if (rec.episodeEdit) return "it already has an edit, so nothing new started";
+    await storage.setSetting(`quietrec:${rec.id}`, "1");
+    const run = startPackage(rec, [showTitle, rec.title], { quiet: true }).catch((err) => console.error("Package start failed:", (err as Error).message));
+    try { waitUntil(run); } catch { /* not on Vercel */ }
+    await run;
+    const after = await storage.getRecording(recId);
+    return after?.episodeEdit ? "its voiced intro is being made" : "started post-production (see Slack)";
+  }
+
   async function packageOwnStudio(recId: number): Promise<void> {
     const run = (async () => {
       const rec = await storage.getRecording(recId);
@@ -8664,7 +8686,9 @@ export function registerRoutes(app: Express): void {
    * A new recording on a package account (from Zoom, or their own studio since 24 Nov 2026): clips now, the guest card as
    * soon as there is a guest. `names` say which of their shows it's for (the studio's name; see startEpisodeFromRecording).
    */
-  async function startPackage(rec: NonNullable<Awaited<ReturnType<typeof storage.getRecording>>>, names: (string | null | undefined)[] = []): Promise<void> {
+  async function startPackage(rec: NonNullable<Awaited<ReturnType<typeof storage.getRecording>>>, names: (string | null | undefined)[] = [], opts: { quiet?: boolean } = {}): Promise<void> {
+    // quiet (a sent-in recording, 18 Dec 2026): no push or email to the podcaster; the team hears in Slack instead.
+    const quiet = !!opts.quiet;
     const email = rec.email.trim().toLowerCase();
     if (!(await packageOn(email)) || rec.status !== "Ready") return;
     // The package covers up to two episodes a week, up to 60 minutes each. Past that we hold it for the team to look at,
@@ -8704,7 +8728,7 @@ export function registerRoutes(app: Express): void {
     if (next.name && (next.photoKey || (vp?.on && vp.photoOptional))) {
       try {
         const photo = next.photoKey ? Buffer.from(await (await fetch(await signedRecordingUrl(next.photoKey, 600))).arrayBuffer()) : undefined;
-        await attachGuest(rec, next.name, photo);
+        await attachGuest(rec, next.name, photo, "original", quiet);
         if (!invited && !sentWith) await storage.setSetting(`nextguest:${email}`, ""); // used: the next episode needs its own guest
         console.log(`Package: ${rec.id} for ${email} started with guest ${next.name}`);
         return;
@@ -8714,7 +8738,7 @@ export function registerRoutes(app: Express): void {
     // A photo-optional show with {story} in its words (Bounce Back, 18 Dec 2026): never held for a guest or a photo. The worker
     // names the guest from the conversation and the card shows the host alone; a photo sent later can redo the card.
     if (vp?.on && vp.photoOptional && /\{story\}/i.test(vp.introTemplate ?? "")) {
-      const ok = await attachGuest(rec, "", undefined, "original", false, { soloCheck: true, findGuest: true }).then(() => true, (err) => { console.error("Voiced intro failed:", (err as Error).message); return false; });
+      const ok = await attachGuest(rec, "", undefined, "original", quiet, { soloCheck: true, findGuest: true }).then(() => true, (err) => { console.error("Voiced intro failed:", (err as Error).message); return false; });
       await slackNote(ok
         ? `:microphone: ${vp.show}: Library #${rec.id} ("${rec.title || rec.id}") had no guest photo, so its intro is being made with the host alone on the card. The words name the guest from the conversation. To add the guest's photo later, re-run it from Admin (guest card edit).`
         : `:warning: ${vp.show}: Library #${rec.id} ("${rec.title || rec.id}") couldn't start its voiced intro. Re-run it from Admin (guest card edit).`).catch(() => undefined);
@@ -8723,12 +8747,16 @@ export function registerRoutes(app: Express): void {
     if (vp?.on && !vp.askGuestByEmail) {
       // No guest known: maybe a solo episode (7 Dec 2026, Riccoh's #31). The worker checks; with a guest in it, the edit stops
       // and asks for them, and the recording keeps waiting (a next guest set later still starts it).
-      const solo = await attachGuest(rec, "", undefined, "original", false, { soloCheck: true }).then(() => true, (err) => { console.error("Solo intro failed:", (err as Error).message); return false; });
+      const solo = await attachGuest(rec, "", undefined, "original", quiet, { soloCheck: true }).then(() => true, (err) => { console.error("Solo intro failed:", (err as Error).message); return false; });
       if (solo) {
         await slackNote(`:microphone: Library #${rec.id} ("${rec.title || rec.id}") had no guest named (no answered invite, no next guest), so it's making a solo voiced intro. If the episode has a guest, the edit stops and asks for them: add the guest in Admin. No email was sent.`).catch(() => undefined);
         return;
       }
       await slackNote(`:microphone: ${email}'s new recording "${rec.title || rec.id}" (Library #${rec.id}) is ready for its voiced intro, but no guest was found (no answered invite, no next guest). Add the guest in Admin, or ask the host. No email was sent.`).catch(() => undefined);
+      return;
+    }
+    if (quiet) {
+      await slackNote(`:microphone: Library #${rec.id} ("${rec.title || rec.id}") is in post-production, waiting for its guest's name and photo. Add them in Admin (guest card edit). No email was sent.`).catch(() => undefined);
       return;
     }
     const link = `${PUBLIC_ORIGIN}/host/dashboard/postify?rec=${rec.id}`;

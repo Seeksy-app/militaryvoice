@@ -116,7 +116,10 @@ async function all(): Promise<(Row & { id: string })[]> {
 /** What the podcaster sees of one: never the link or the passcode. */
 const mineView = (r: Row & { id: string }) => ({ id: r.id, showId: r.showId, site: r.site, note: r.note, publishDate: r.publishDate ?? "", guestName: r.guestName ?? "", hasGuestPhoto: !!r.guestPhotoKey, status: r.status, createdAt: r.createdAt });
 
-export function registerRecordingIn(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
+/** In their Library (18 Dec 2026): starts post-production on a voiced-production account; says what happened, or "". */
+type OnLibrary = (recordingId: number, showTitle: string) => Promise<string>;
+
+export function registerRecordingIn(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler, onLibrary?: OnLibrary): void {
   const me = (req: Parameters<RequestHandler>[0]) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 
   // ── The podcaster's side ───────────────────────────────────────────────
@@ -227,7 +230,9 @@ export function registerRecordingIn(app: Express, requireHostSession: RequestHan
     if (to === "picked") r.pickedAt ||= t;
     if (to === "library") { r.pickedAt ||= t; r.libraryAt = t; delete r.box; }
     await save(id, r);
-    res.json({ ok: true, status: r.status, recordingId: r.recordingId ?? null, guestCarried: !!(r.recordingId && r.guestName) });
+    // With its Library #, on an account with voiced production on, post-production starts by itself (once per recording).
+    const started = to === "library" && recId && onLibrary ? await onLibrary(recId, r.showTitle).catch((err) => `couldn't start: ${(err as Error).message}`) : "";
+    res.json({ ok: true, status: r.status, recordingId: r.recordingId ?? null, guestCarried: !!(r.recordingId && r.guestName), started });
   });
 
   app.delete("/api/admin/recordings-in/:id", requireAdmin, async (req, res) => {

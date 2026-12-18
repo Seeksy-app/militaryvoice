@@ -135,6 +135,7 @@ recs.addEventListener("click", function(ev){
     }
     api("/api/admin/recordings-in/"+id+"/status", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)}).then(function(r){ return r.json(); }).then(function(j){
       if(j.message){ out.innerHTML='<div class="msg">'+esc(j.message)+'</div>'; return; }
+      if(j.started) alert("Library #"+j.recordingId+": "+j.started+".");
       loadRecs();
     });
   } else if(b.dataset.a==="del"){
