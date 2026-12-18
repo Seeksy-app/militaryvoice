@@ -1,0 +1,10 @@
+[Unit]
+Description=MilitaryVoices Inbox desk: one pass over new hello@ mail (agent/vps/inbox-desk)
+After=network-online.target
+
+[Service]
+Type=oneshot
+# A login shell, so node, npx and claude are on PATH as they are for mv. Logs: journalctl --user -u mv-inbox-desk -n 50
+ExecStart=/bin/bash -lc 'cd "$HOME/militaryvoice" && exec node --import tsx agent/vps/inbox-desk/desk.mts'
+TimeoutStartSec=20min
+Nice=10
