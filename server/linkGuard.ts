@@ -14,6 +14,7 @@ import { sendReleasedEmail, setLinkGuard, type RawMail } from "./email.js";
 import { slackNote } from "./slack.js";
 import { bioPages, bookings, events, hostedEpisodes, personalStudios, siteSettings, watchPages } from "../shared/schema.js";
 import { addHealthCheck } from "./health.js";
+import { safeSubject } from "../shared/mailbox.js";
 import { checkLinks, expressHasGet, linksIn, SITE, type LinkResult, type Lookups, type Routes } from "./linkCheck.js";
 
 const HELD = "mail:held:";
@@ -87,7 +88,7 @@ async function hold(m: RawMail, dead: LinkResult[]): Promise<void> {
   const id = crypto.randomBytes(6).toString("hex");
   await storage.setSetting(`${HELD}${group}:${id}`, JSON.stringify({ mail: m, dead, at: now() } satisfies Held));
   void sweep().catch(() => {});
-  const subj = m.subject.slice(0, 140);
+  const subj = safeSubject(m.subject, m.kind).slice(0, 140);
   const kind = m.kind ?? "other";
   const urgent = TIME_CRITICAL_KIND.test(kind) || TIME_CRITICAL_SUBJECT.test(m.subject);
   const when = urgent ? whenOf(m) : "";
@@ -108,22 +109,22 @@ export function installLinkGuard(app: Express, test?: { routes?: Routes; lookups
     try {
       results = await checkLinks(urls, { routes, lookups, open: true, cache: !test }, 5000);
     } catch (err) {
-      await noteOnce(`unsure:${m.subject}`, `:warning: Couldn't check the links in an email to ${m.to} ("${m.subject.slice(0, 120)}"): ${(err as Error).message}. It went anyway.`);
+      await noteOnce(`unsure:${m.subject}`, `:warning: Couldn't check the links in an email to ${m.to} ("${safeSubject(m.subject, m.kind).slice(0, 120)}"): ${(err as Error).message}. It went anyway.`);
       return "";
     }
     const unsure = results.filter((r) => r.unsure);
-    if (unsure.length) await noteOnce(`unsure:${m.subject}`, `:warning: Couldn't check ${unsure.length === 1 ? "a link" : `${unsure.length} links`} in an email to ${m.to} ("${m.subject.slice(0, 120)}"): ${unsure[0].url}: ${unsure[0].why}. It went anyway.`);
+    if (unsure.length) await noteOnce(`unsure:${m.subject}`, `:warning: Couldn't check ${unsure.length === 1 ? "a link" : `${unsure.length} links`} in an email to ${m.to} ("${safeSubject(m.subject, m.kind).slice(0, 120)}"): ${unsure[0].url}: ${unsure[0].why}. It went anyway.`);
     const dead = results.filter((r) => !r.ok);
     if (!dead.length) return "";
     if (NEVER_HELD.test(m.kind ?? "")) {
-      await noteOnce(`code:${m.subject}`, `:warning: A sign-in email to ${m.to} ("${m.subject.slice(0, 120)}") has a dead link, and went anyway (codes are never held): ${dead[0].url}: ${dead[0].why}`);
+      await noteOnce(`code:${m.subject}`, `:warning: A sign-in email to ${m.to} ("${safeSubject(m.subject, m.kind).slice(0, 120)}") has a dead link, and went anyway (codes are never held): ${dead[0].url}: ${dead[0].why}`);
       return "";
     }
     try {
       await hold(m, dead);
     } catch (err) {
       // Couldn't keep it: send it rather than lose it.
-      await noteOnce(`unsure:${m.subject}`, `:warning: An email to ${m.to} ("${m.subject.slice(0, 120)}") has a dead link (${dead[0].url}), but holding it failed (${(err as Error).message}), so it went.`);
+      await noteOnce(`unsure:${m.subject}`, `:warning: An email to ${m.to} ("${safeSubject(m.subject, m.kind).slice(0, 120)}") has a dead link (${dead[0].url}), but holding it failed (${(err as Error).message}), so it went.`);
       return "";
     }
     return `a dead link: ${dead[0].url} (${dead[0].why})`;

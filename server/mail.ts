@@ -10,6 +10,7 @@ import { setCopyRiccohExtra, setMailGuardAlarm, setMailLogger } from "./email.js
 import { slackNote } from "./slack.js";
 import { installLinkGuard, registerLinkGuardRoutes } from "./linkGuard.js";
 import { broadcastEvents, broadcasts, contacts, inboundEmails, mailLog, type MailLogRow } from "../shared/schema.js";
+import { safeSubject } from "../shared/mailbox.js";
 
 /** Emails whose words stay out of the log (a code is a key). */
 const SECRET_KINDS = new Set(["sendLoginCodeEmail", "sendPodcastOwnerCodeEmail"]);
@@ -53,7 +54,7 @@ export function installMailLog() {
   setMailLogger(async (m) => {
     await schemaIsReady();
     await db.insert(mailLog).values({
-      toEmail: m.to.trim().toLowerCase(), fromAddr: m.from, subject: m.subject.slice(0, 300), kind: m.kind,
+      toEmail: m.to.trim().toLowerCase(), fromAddr: m.from, subject: safeSubject(m.subject, m.kind).slice(0, 300), kind: m.kind,
       bodyText: SECRET_KINDS.has(m.kind) ? "(The code in this email isn't kept.)" : m.text.slice(0, 20000),
       resendId: m.resendId, ok: m.ok, error: m.error.slice(0, 300), replyTo: m.replyTo, sentAt: now(),
     });
@@ -106,7 +107,7 @@ const inItem = (r: typeof inboundEmails.$inferSelect): Item => ({
   kind: r.category || "other", status: r.status, ok: true, events: null, inboundId: r.id, unread: !r.readAt, archived: r.archived, replyFrom: r.replyFrom,
 });
 const outItem = (r: MailLogRow, ev: Map<string, Events>): Item => ({
-  key: `out-${r.id}`, dir: "out", email: r.toEmail, name: r.toEmail, subject: r.subject, snippet: snippet(r.bodyText), at: r.sentAt,
+  key: `out-${r.id}`, dir: "out", email: r.toEmail, name: r.toEmail, subject: safeSubject(r.subject, r.kind), snippet: snippet(r.bodyText), at: r.sentAt,
   kind: r.kind, status: r.ok ? "sent" : "failed", ok: r.ok, events: ev.get(r.resendId) ?? null,
 });
 
@@ -231,7 +232,7 @@ export function registerMail(app: Express, requireAdmin: RequestHandler) {
     const messages = [
       ...ins.map((r) => ({ key: `in-${r.id}`, dir: "in" as const, at: r.receivedAt, subject: r.subject, body: said(r.bodyText) || r.bodyText, from: r.fromName || r.fromEmail, kind: r.category || "other",
         inbound: { id: r.id, status: r.status, archived: r.archived, ...stateOf(r), draftFrom: r.draftFrom, draftSubject: r.draftSubject, draftText: r.draftText, summary: r.summary, replyFrom: r.replyFrom } })),
-      ...outs.map((r) => ({ key: `out-${r.id}`, dir: "out" as const, at: r.sentAt, subject: r.subject, body: r.bodyText, from: r.fromAddr, kind: r.kind, ok: r.ok, error: r.error, events: ev.get(r.resendId) ?? null })),
+      ...outs.map((r) => ({ key: `out-${r.id}`, dir: "out" as const, at: r.sentAt, subject: safeSubject(r.subject, r.kind), body: r.bodyText, from: r.fromAddr, kind: r.kind, ok: r.ok, error: r.error, events: ev.get(r.resendId) ?? null })),
     ].sort((a, b) => a.at.localeCompare(b.at));
     const name = ins.find((r) => r.fromName)?.fromName || [contact?.firstName, contact?.lastName].filter(Boolean).join(" ") || email;
     res.json({ email, name, contact: contact ? { status: contact.status, lifecycleStage: contact.lifecycleStage, source: contact.source } : null, messages });

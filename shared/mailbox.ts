@@ -14,3 +14,9 @@ export const oldSpelling = (email: string | null | undefined): string => {
   const c = canonMail(email);
   return c.endsWith("@militaryvoices.ai") ? c.replace(/@militaryvoices\.ai$/, "@militaryvoice.ai") : "";
 };
+
+/** A sign-in or confirm code never shows in Mail (PM, 18 Dec): "Your sign-in code: ••••••". Stored subjects are masked
+ *  when logged; older rows are masked when read. The code is the last word after the colon. */
+const CODE_SUBJECT = /(?:sign-in code|confirm your podcast email|verification code|your code)\s*:\s*\S+\s*$/i;
+export const safeSubject = (subject: string, kind = ""): string =>
+  CODE_SUBJECT.test(subject) || (/code/i.test(kind) && /:\s*\S+\s*$/.test(subject)) ? subject.replace(/:\s*\S+\s*$/, ": ••••••") : subject;

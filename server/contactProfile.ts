@@ -11,6 +11,7 @@ import { PLANS } from "../shared/tokens.js";
 import { PATH_LABEL } from "../shared/crm.js";
 import { toE164 } from "./sms.js";
 import { SITE_ORIGIN } from "./origins.js";
+import { safeSubject } from "../shared/mailbox.js";
 
 const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
@@ -84,7 +85,7 @@ export function registerContactProfile(app: Express, requireAdmin: RequestHandle
     const cohosting = cohosts.map((b) => ({ id: b.id, podcast: b.podcastName, event: evById.get(b.eventId ?? -1)?.name ?? "", when: slotTime(evById.get(b.eventId ?? -1) as never, b.slotIndex, b.timezone), status: b.status, at: b.createdAt, role: "cohost" as const }));
 
     const timeline: Moment[] = [
-      ...sent.map((m): Moment => ({ at: m.sentAt, kind: "email-out", title: m.subject, detail: clip(m.bodyText, 180), fate: fate.get(m.resendId), ok: m.ok, label: m.kind })),
+      ...sent.map((m): Moment => ({ at: m.sentAt, kind: "email-out", title: safeSubject(m.subject, m.kind), detail: clip(m.bodyText, 180), fate: fate.get(m.resendId), ok: m.ok, label: m.kind })),
       ...got.map((g): Moment => ({ at: g.receivedAt, kind: "email-in", title: g.subject, detail: clip(g.summary || g.bodyText, 180), label: g.status })),
       ...bookings.map((b): Moment => ({ at: b.at, kind: "booking", title: `Booked ${b.podcast}${b.event ? ` at ${b.event}` : ""}`, detail: [b.when, b.status].filter(Boolean).join(" · ") })),
       ...cohosting.map((b): Moment => ({ at: b.at, kind: "cohost", title: `Co-host on ${b.podcast}`, detail: [b.when, b.status].filter(Boolean).join(" · ") })),
