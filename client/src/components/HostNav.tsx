@@ -213,6 +213,12 @@ export function HostNav({
         { key: "social", label: "Social", hint: "Post your clips and episodes to all your social accounts, and see what's queued", icon: Share2 },
         { key: "calendar", label: "Calendar", hint: "Your week of posts: drag to move one, and fill the open slots", icon: CalendarClock },
         { key: "analytics", label: "Rate card", hint: "Your audience as sponsors see it, and how your posts did", icon: BadgeDollarSign },
+      ],
+    },
+    // Events and Travel get their own section (Andrew, 18 Dec: "events and travel should not go under social").
+    {
+      title: "Events & travel",
+      items: [
         ...(path !== "planner" ? [{ key: "myevents" as const, label: "Events", hint: "The events you're in, and your own: create one, build your page and lineup, and run it from our studio", icon: CalendarDays, badge: eventsCount || undefined }] : []),
         // Travel (Andrew, 26 Nov: "ok. build it"): conferences and speaking trips sit beside Events.
         ...(podcasting ? [{ key: "travel" as const, label: "Travel", hint: "Flights for a trip with your military or veteran perk on each one, and we call the airlines whose military fare is phone-only", icon: Plane }] : []),
