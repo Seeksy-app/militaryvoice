@@ -12,6 +12,7 @@ import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, 
 import { registerHelpDesk, openQuestion, askerEmail, learnedForAlex, WAIT_MS, waitingHelpRow } from "./helpDesk.js";
 import { accountFactsFor, ACCOUNT_RULES, registerAccountFactsAdmin } from "./accountFacts.js";
 import { registerGuide } from "./guide.js";
+import { routineGate, noteRoutine, type DeskMode } from "./inboxDesk.js";
 import { KINDS, effectiveSchedule, cardInput, caption as campaignCaption, isKind, type CampaignContext } from "./campaign.js";
 import { uploadPhoto, uploadShowAsset, signedAssetUpload, listShowAssets } from "./photoStorage.js";
 import {
@@ -773,13 +774,14 @@ async function requireAdmin(req: Request, res: Response, next: NextFunction) {
   const givenSend = String(req.get("x-admin-send-key") ?? "");
   if (givenSend && sendKey.length >= 32) {
     const ok = givenSend.length === sendKey.length && crypto.timingSafeEqual(Buffer.from(givenSend), Buffer.from(sendKey));
-    if (ok && req.method === "POST" && /^\/api\/admin\/inbound\/\d+\/reply$/.test(req.path)) {
+    // The VPS Inbox desk (18 Dec) also holds a message for Andrew and checks in; neither sends (server/inboxDesk.ts).
+    if (ok && req.method === "POST" && /^\/api\/admin\/(inbound\/\d+\/(reply|hold)|desk\/heartbeat)$/.test(req.path)) {
       (req as any).adminEmail = "claude-send@militaryvoices.ai";
       (req as any).viaSendKey = true;
       next();
       return;
     }
-    res.status(403).json({ message: ok ? "The send key only sends an approved reply to an inbound message." : "Admins only." });
+    res.status(403).json({ message: ok ? "The send key only replies to, or holds, an inbound message." : "Admins only." });
     return;
   }
   // The always-on Claude sessions on the Alex VPS (Andrew, 21 Nov: "Yes, set it up"): ADMIN_READ_KEY in
@@ -10573,7 +10575,24 @@ export function registerRoutes(app: Express): void {
     const from = !viaKey && req.body?.from === "riccoh" ? "riccoh" : "team";
     const approval = String(req.body?.approval ?? "").trim().slice(0, 500);
     const dayKey = `send-key:day:${new Date().toISOString().slice(0, 10)}`;
-    if (viaKey) {
+    // The VPS Inbox desk's routine replies (Andrew's standing 7 Oct rule): no quoted go, but the server's own checks,
+    // the desk:routine switch (off / dry / on) and a cap of 15 a day (server/inboxDesk.ts).
+    const routine = viaKey && req.body?.mode === "routine";
+    const category = String(req.body?.category ?? "").trim().toLowerCase();
+    let routineMode: DeskMode | null = null;
+    if (routine) {
+      if (!text) return res.status(400).json({ message: "Nothing to send." });
+      const gate = await routineGate(row, text, category);
+      if (gate.refuse) return res.status(403).json({ message: gate.refuse, hold: true });
+      routineMode = gate.mode;
+      if (gate.dry) {
+        const drySubject = String(req.body?.subject ?? row.draftSubject ?? "").trim() || (row.subject.startsWith("Re:") ? row.subject : `Re: ${row.subject}`);
+        const refusedDry = mailGuard({ to: row.fromEmail, subject: drySubject, text, html: "", bcc: [], kind: "reply", recipientName: row.fromName });
+        if (refusedDry) return res.status(403).json({ message: refusedDry, hold: true });
+        await noteRoutine(row, drySubject, text, category, "dry");
+        return res.json({ dry: true, wouldSend: true });
+      }
+    } else if (viaKey) {
       if (approval.length < 2) return res.status(400).json({ message: "Quote Andrew's go on this exact text in approval." });
       // Alex's auto-acknowledgement marks most messages replied, and a follow-up Andrew approved is fine (Frank's "email
       // you right away"), so the only block is the same words to the same message twice: a retry, not a new reply.
@@ -10606,7 +10625,9 @@ export function registerRoutes(app: Express): void {
     } catch (err) {
       console.error("Reply sent but not logged:", err);
     }
-    if (viaKey) {
+    if (routine && routineMode) {
+      await noteRoutine(row, subject, text, category, routineMode);
+    } else if (viaKey) {
       await storage.setSetting(dayKey, String((Number(await storage.getSetting(dayKey).catch(() => "0")) || 0) + 1)).catch(() => {});
       await storage.setSetting(`send-key:last:${row.id}`, crypto.createHash("sha256").update(text).digest("hex")).catch(() => {});
       const first = text.replace(/\s+/g, " ").slice(0, 280);

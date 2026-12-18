@@ -11,6 +11,7 @@ import { slackNote } from "./slack.js";
 import { installLinkGuard, registerLinkGuardRoutes } from "./linkGuard.js";
 import { broadcastEvents, broadcasts, contacts, inboundEmails, mailLog, type MailLogRow } from "../shared/schema.js";
 import { safeSubject } from "../shared/mailbox.js";
+import { registerInboxDesk } from "./inboxDesk.js";
 
 /** Emails whose words stay out of the log (a code is a key). */
 const SECRET_KINDS = new Set(["sendLoginCodeEmail", "sendPodcastOwnerCodeEmail"]);
@@ -116,6 +117,7 @@ export function registerMail(app: Express, requireAdmin: RequestHandler) {
   // No dead links in customer email (PM, 18 Dec): every link is checked before it goes; a dead one holds the email.
   installLinkGuard(app);
   registerLinkGuardRoutes(app, requireAdmin);
+  registerInboxDesk(app, requireAdmin);
 
   /** A folder: Needs a reply, Inbox, Sent, Didn't send, Campaigns, or All mail. Searchable. */
   app.get("/api/admin/mail", requireAdmin, async (req, res) => {
