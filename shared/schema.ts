@@ -1858,7 +1858,7 @@ export interface EpisodeEdit {
   /** intro/outro (18 Dec 2026): which ends are voiced, undefined = yes (the editor can keep one and change the other).
    *  cardKey: this episode's voiced card. introClipKey/outroClipKey: the finished intro and outro on their own, as the
    *  worker made them (clean/ keys), with their lengths, so the editor can play them. */
-  voiced?: { preset: VoicedPreset; guestName: string; introText?: string; soloCheck?: boolean; findGuest?: boolean; intro?: boolean; outro?: boolean; cardKey?: string; introClipKey?: string; introSec?: number; outroClipKey?: string; outroSec?: number };
+  voiced?: { preset: VoicedPreset; guestName: string; introText?: string; soloCheck?: boolean; findGuest?: boolean; guestPhoto?: boolean; intro?: boolean; outro?: boolean; cardKey?: string; introClipKey?: string; introSec?: number; outroClipKey?: string; outroSec?: number };
   status: "queued" | "running" | "done" | "failed";
   error?: string;
   resultId?: number;

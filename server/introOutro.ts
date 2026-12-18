@@ -61,7 +61,7 @@ export async function handBookends(email: string, recId: number): Promise<{ intr
 const sign = (k?: string) => (k ? signedRecordingUrl(k, 6 * 3600).catch(() => "") : Promise.resolve(""));
 
 /** The newest finished voiced edit: its card, its guest, and the guest and topic the worker wrote for it. */
-async function lastVoiced(email: string, p: VoicedPreset): Promise<{ cardKey?: string; guestName?: string; guest?: string; topic?: string; title?: string }> {
+async function lastVoiced(email: string, p: VoicedPreset): Promise<{ cardKey?: string; guestName?: string; guestPhoto?: boolean; guest?: string; topic?: string; title?: string }> {
   const recs = await storage.listRecordingsByEmail(email).catch(() => []);
   let best: { e: EpisodeEdit; title: string } | null = null;
   for (const r of recs) {
@@ -74,7 +74,7 @@ async function lastVoiced(email: string, p: VoicedPreset): Promise<{ cardKey?: s
   if (!best) return {};
   const v = best.e.voiced!;
   const words = splitIntro(v.preset.introTemplate?.trim() || DEFAULT_INTRO, { ...p, title: best.title }, v.introText ?? "");
-  return { cardKey: best.e.introKey, guestName: v.guestName, title: best.title, ...words };
+  return { cardKey: best.e.introKey, guestName: v.guestName, guestPhoto: v.guestPhoto, title: best.title, ...words };
 }
 
 /** A picture's bytes from our storage. */
@@ -91,11 +91,14 @@ async function previewCard(email: string, p: VoicedPreset, logoKey: string, bgKe
   const host = Buffer.from(await (await fetch(profile.photoUrl)).arrayBuffer());
   const last = await lastVoiced(email, p);
   // The last guest's photo is cut from the last card (the guest's circle: centre 950,285, radius 190).
-  const guest = last.cardKey
-    ? await sharp(await bytes(last.cardKey)).extract({ left: 950 - 178, top: 285 - 178, width: 356, height: 356 }).png().toBuffer()
-    : await sharp({ create: { width: 400, height: 400, channels: 3, background: { r: 70, g: 72, b: 78 } } }).png().toBuffer();
+  // A photo-optional show (18 Dec 2026): the host alone unless the last card was made with a guest's photo (the edit
+  // records it as guestPhoto; a card from before that has no value and counts as the host alone).
+  const fromCard = !!last.cardKey && (!p.photoOptional || last.guestPhoto === true);
+  const guest = fromCard
+    ? await sharp(await bytes(last.cardKey!)).extract({ left: 950 - 178, top: 285 - 178, width: 356, height: 356 }).png().toBuffer()
+    : p.photoOptional ? undefined : await sharp({ create: { width: 400, height: 400, channels: 3, background: { r: 70, g: 72, b: 78 } } }).png().toBuffer();
   const [background, logo] = await Promise.all([bytes(bgKey), logoKey ? bytes(logoKey) : Promise.resolve(undefined)]);
-  return renderStyledCard({ background, logo, hostName: p.hostFull || profile.hostName || "Host", hostPhoto: host, guestName: last.guestName || "Your guest", guestPhoto: guest, footerLeft: p.footerLeft });
+  return renderStyledCard({ background, logo, hostName: p.hostFull || profile.hostName || "Host", hostPhoto: host, ...(guest ? { guestName: last.guestName || "Your guest", guestPhoto: guest } : {}), footerLeft: p.footerLeft });
 }
 
 /** An uploaded logo made to sit in the card's corner like Warriors' Voice's (at most 160 × 190). */

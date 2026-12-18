@@ -8620,7 +8620,7 @@ export function registerRoutes(app: Express): void {
       const ve: EpisodeEdit = {
         source, trimStart: 0, trimEnd: 0,
         introKey: vkey, introName: named ? `Voiced intro: ${named}` : findGuest ? "Voiced intro" : "Voiced intro (solo)", outroKey: preset.outroAudioKey ? vkey : undefined, outroName: preset.outroAudioKey ? `Voiced outro` : undefined,
-        voiced: { preset, guestName: named, cardKey: vkey, ...(opts.introText?.trim() ? { introText: opts.introText.trim() } : {}), ...(opts.soloCheck && !findGuest ? { soloCheck: true } : {}), ...(findGuest ? { findGuest: true } : {}) },
+        voiced: { preset, guestName: named, cardKey: vkey, guestPhoto: !solo, ...(opts.introText?.trim() ? { introText: opts.introText.trim() } : {}), ...(opts.soloCheck && !findGuest ? { soloCheck: true } : {}), ...(findGuest ? { findGuest: true } : {}) },
         quiet: quiet || undefined, status: "queued", at: new Date().toISOString(),
       };
       await storage.setEpisodeEdit(rec.id, JSON.stringify(ve));
@@ -8778,7 +8778,12 @@ export function registerRoutes(app: Express): void {
     const introText = typeof req.body?.introText === "string" ? req.body.introText.trim().slice(0, 600) : "";
     const guestName = solo ? "" : String(req.body?.guestName ?? "").trim().slice(0, 60);
     const m = /^data:image\/(?:jpeg|png|webp);base64,(.+)$/i.exec(String(req.body?.photo ?? ""));
-    if (!solo && (!guestName || !m)) return res.status(400).json({ message: "Add the guest's name and photo." });
+    // A photo-optional show (18 Dec 2026, Bounce Back): a name with no photo is the host-alone card, and with no name
+    // either the worker names the guest from the conversation. Other shows still need both.
+    const vp = await voicedPreset(rec.email.trim().toLowerCase());
+    const optional = !!(vp?.on && vp.photoOptional);
+    if (!solo && (!guestName || !m) && !optional) return res.status(400).json({ message: "Add the guest's name and photo." });
+    const findGuest = optional && !solo && !guestName;
     const source: EpisodeEdit["source"] = req.body?.source === "clean" ? "clean" : "original";
     if (source === "clean") {
       let clean: CleanResult | null = null;
@@ -8786,7 +8791,7 @@ export function registerRoutes(app: Express): void {
       if (clean?.status !== "done" || !clean?.videoKey) return res.status(409).json({ message: "The clean episode isn't ready yet." });
     }
     try {
-      await attachGuest(rec, guestName, solo || !m ? undefined : Buffer.from(m[1], "base64"), source, true, { introText }); // for review: no push to the owner
+      await attachGuest(rec, guestName, solo || !m ? undefined : Buffer.from(m[1], "base64"), source, true, { introText, findGuest }); // for review: no push to the owner
     } catch (err) {
       return res.status(409).json({ message: (err as Error).message });
     }
@@ -9128,6 +9133,8 @@ export function registerRoutes(app: Express): void {
       if (guestName === undefined) return res.status(409).json({ message: "Who was the guest? Add their name first." });
       const sameGuest = !!pv && pv.guestName === guestName;
       const oldCard = pv?.cardKey ?? (pv && pv.intro !== false && prev?.introKey && /\.png$/i.test(prev.introKey) ? prev.introKey : undefined);
+      // Whether the card shows the guest's photo (18 Dec 2026): Settings' preview reads it on a photo-optional show.
+      let withPhoto: boolean | undefined = pv?.guestPhoto;
       if (sameGuest && oldCard) card = oldCard;
       else {
         // A new guest needs their photo: one the editor uploaded, or the "next guest" set ahead under the same name.
@@ -9140,10 +9147,11 @@ export function registerRoutes(app: Express): void {
         try {
           const photo = photoKey ? Buffer.from(await (await fetch(await signedRecordingUrl(photoKey, 600))).arrayBuffer()) : undefined;
           card = await voicedCard(email, preset, guestName, photo);
+          withPhoto = !!guestName.trim() && !!photo;
         } catch (err) { return res.status(409).json({ message: (err as Error).message }); }
       }
       voiced = {
-        preset, guestName, cardKey: card, intro: want.intro, outro: want.outro && !!preset.outroAudioKey,
+        preset, guestName, cardKey: card, ...(withPhoto !== undefined ? { guestPhoto: withPhoto } : {}), intro: want.intro, outro: want.outro && !!preset.outroAudioKey,
         ...(sameGuest && pv?.introText ? { introText: pv.introText } : {}),
         // Still no guest known and none named now: the worker checks the episode has none, as before.
         ...(sameGuest && pv?.soloCheck && named === undefined ? { soloCheck: true } : {}),
