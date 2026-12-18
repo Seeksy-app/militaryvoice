@@ -1785,10 +1785,10 @@ function PublishingPanel({ h, youtubeReady, onSaved }: { h: Hosted; youtubeReady
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm" role="radiogroup" aria-label="When an episode is ready" data-testid="hosting-publishing">
       <h2 className="text-base font-semibold">When an episode is&nbsp;ready <span className="whitespace-nowrap font-normal text-muted-foreground">(audio and video)</span></h2>
-      <p className="mt-0.5 text-sm text-muted-foreground">Ready means post-production is&nbsp;done.</p>
+      <p className="mt-0.5 text-sm text-muted-foreground">Ready means it's marked Final draft, by you or by our&nbsp;team.</p>
       <div className="mt-3.5 grid gap-3 sm:grid-cols-2" data-testid="hosting-autopublish">
         <Choice on={!show.autoPublish} disabled={busy} onPick={() => show.autoPublish && void patch({ autoPublish: false }, { title: "Self-publish", description: "You press Publish on each episode." })} title="Self-publish" badge={<RecommendedNote />} sub="You press Publish." testid="hosting-publish-hand" />
-        <Choice on={!!show.autoPublish} disabled={busy} onPick={() => !show.autoPublish && void patch({ autoPublish: true }, { title: "Auto-publish", description: "Each episode goes out as soon as post-production is done." })} title="Auto-publish" sub="It goes out as soon as it's ready." testid="hosting-publish-auto" />
+        <Choice on={!!show.autoPublish} disabled={busy} onPick={() => !show.autoPublish && void patch({ autoPublish: true }, { title: "Auto-publish", description: "Each episode goes out as soon as it's marked Final draft." })} title="Auto-publish" sub="It goes out as soon as it's ready." testid="hosting-publish-auto" />
       </div>
       <p className="mt-4 flex items-start gap-2 rounded-xl bg-muted/50 px-3 py-2.5 text-sm text-muted-foreground">
         <Send className="mt-0.5 h-4 w-4 shrink-0 text-[#053877] dark:text-[#8fb5e8]" />
