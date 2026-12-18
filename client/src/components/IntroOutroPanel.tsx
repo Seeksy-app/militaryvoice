@@ -260,8 +260,10 @@ function Editor({ d }: { d: Ready }) {
   const undo = () => { player.stop(); setDraft(saved); setNewIntro(""); setHeard(false); };
 
   const sample = d.sample;
-  const soundsLike = fillIntro(draft.words, { show: d.show, host: d.host, hostFull: d.hostFull, title: sample.title }, sample.guest, "\u0000");
-  const [slA, slB] = soundsLike.split("\u0000");
+  // {topic} and {story} are written fresh for each episode, so "Sounds like" shows what goes there, styled as a stand-in
+  // rather than real words. {story} is marked before filling, whichever fill-ins this build knows.
+  const soundsLike = fillIntro(draft.words.replace(/\{story\}/gi, "\u0001"), { show: d.show, host: d.host, hostFull: d.hostFull, title: sample.title }, sample.guest, "\u0000");
+  const soundsParts = soundsLike.split(/(\u0000|\u0001)/);
   const voice = d.voices.find((v) => v.id === draft.voiceId);
   const what = changed.map((k) => (k === "voiceId" ? "voice" : k)).join(" and ");
 
@@ -343,7 +345,10 @@ function Editor({ d }: { d: Ready }) {
               </p>
               {problem
                 ? <p className="mt-1.5 text-xs font-medium text-[#b42318]">{problem}</p>
-                : <p className="mt-1.5 text-xs text-muted-foreground" data-testid="intro-outro-sounds">Sounds like: "{slA}{slB !== undefined ? <><i>the topic, written from each conversation</i>{slB}</> : null}"</p>}
+                : <p className="mt-1.5 text-xs text-muted-foreground" data-testid="intro-outro-sounds">Sounds like: "{soundsParts.map((part, i) =>
+                    part === "\u0000" ? <i key={i} className="text-muted-foreground/80">the topic, written from each conversation</i>
+                    : part === "\u0001" ? <i key={i} className="text-muted-foreground/80" data-testid="intro-outro-sounds-story">(two or three sentences about this episode's guest and what they share, written fresh each episode)</i>
+                    : <span key={i}>{part}</span>)}"</p>}
             </dd>
 
             <dt className="pt-3 font-medium sm:py-3">Outro</dt>
