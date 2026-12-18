@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { startPlanCheckout, openBillingPortal, startTokenCheckout } from "@/lib/tokens";
 import { PostDialog } from "@/components/PostDialog";
 import { durationOf, uploadToStorage } from "@/lib/upload";
+import { BookendTile, handBookend, isHand, isVoiced, voicedBookend, type Bookend, type VoicedInfo } from "@/components/BookendTile";
 import { TrimStrip, Icon, secs, type Cut } from "@/components/TrimStrip";
 import { NotifyPrompt } from "@/components/Notifications";
 import { UploadRecording } from "@/components/UploadRecording";
@@ -687,59 +688,6 @@ const hms = (sec: number) => {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`;
 };
 
-type Bookend = { key: string; name: string; dur?: number };
-
-/**
- * An intro or outro, as a block at that end of the timeline: empty, a dashed
- * "+ Intro" to upload one; set, its name and length, with ✕ to take it off.
- * Uploaded once and remembered for the next episode.
- */
-function BookendTile({ label, value, onChange }: { label: "Intro" | "Outro"; value: Bookend | null; onChange: (v: Bookend | null) => void }) {
-  const { toast } = useToast();
-  const input = useRef<HTMLInputElement>(null);
-  const [pct, setPct] = useState<number | null>(null);
-  const go = async (file: File) => {
-    if (!file.type.startsWith("video/")) return toast({ title: "That isn't a video", variant: "destructive" });
-    if (file.size > 500 * 1024 ** 2) return toast({ title: "Keep it under 500MB", description: "An intro or outro is usually a few seconds.", variant: "destructive" });
-    try {
-      setPct(0);
-      const dur = await durationOf(file).catch(() => 0);
-      const storageKey = await uploadToStorage(file, setPct);
-      onChange({ key: storageKey, name: file.name.replace(/\.[a-z0-9]+$/i, ""), dur: dur || undefined });
-    } catch (e) {
-      toast({ title: "Couldn't upload that", description: (e as Error).message, variant: "destructive" });
-    } finally {
-      setPct(null);
-      if (input.current) input.current.value = "";
-    }
-  };
-  const box = "relative mb-1 flex h-14 w-24 shrink-0 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-lg px-1.5 text-center sm:w-28";
-  return (
-    <>
-      <input ref={input} type="file" accept="video/*" className="hidden" onChange={(e) => e.target.files?.[0] && void go(e.target.files[0])} />
-      {value ? (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <div className={`${box} group border-2 border-[#053877] bg-[#053877] text-white`} data-testid={`bookend-${label.toLowerCase()}`}>
-              <span className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide text-[#F0A71F]"><Film className="h-3 w-3" /> {label}</span>
-              <span className="w-full truncate text-[11px] font-medium">{value.name}</span>
-              {value.dur ? <span className="text-[10px] tabular-nums text-white/70">{hms(value.dur)}</span> : null}
-              <button type="button" onClick={() => onChange(null)} aria-label={`Take the ${label.toLowerCase()} off`} className="absolute right-0.5 top-0.5 rounded p-0.5 text-white/70 opacity-0 transition-opacity hover:bg-white/15 hover:text-white focus:opacity-100 group-hover:opacity-100" data-testid={`bookend-${label.toLowerCase()}-remove`}><X className="h-3 w-3" /></button>
-            </div>
-          </TooltipTrigger>
-          <TooltipContent side="top" className="max-w-[14rem] text-xs">{label === "Intro" ? "Plays before the episode" : "Plays after the episode"}. It's in the edited episode; the player above shows the episode only.</TooltipContent>
-        </Tooltip>
-      ) : (
-        <button type="button" onClick={() => input.current?.click()} disabled={pct !== null} className={`${box} border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-[#053877]/50 hover:bg-[#053877]/[0.04] hover:text-foreground`} data-testid={`bookend-${label.toLowerCase()}-add`}>
-          {pct === null ? <Plus className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
-          <span className="text-xs font-semibold">{pct === null ? label : `${pct}%`}</span>
-        </button>
-      )}
-    </>
-  );
-}
-
-
 /** A phone photo down to a size the card needs (1000px on the long side), as a data URL. */
 function shrinkPhoto(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -959,9 +907,49 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const draft0 = useMemo<Draft | null>(() => { try { const d = rec.editDraft ? (JSON.parse(rec.editDraft) as Draft) : null; return d && d.source === source ? d : null; } catch { return null; } }, [rec.id, source]); // eslint-disable-line react-hooks/exhaustive-deps
   const [intro, setIntroState] = useState(() => (draft0 ? draft0.intro : remember("mv_intro")));
   const [outro, setOutroState] = useState(() => (draft0 ? draft0.outro : remember("mv_outro")));
-  const keep = (k: string, v: Bookend | null) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch { /* private mode */ } };
-  const setIntro = (v: Bookend | null) => { setIntroState(v); if (!v || !/\.png$/i.test(v.key)) keep("mv_intro", v); };
-  const setOutro = (v: Bookend | null) => { setOutroState(v); if (!v || !/\.png$/i.test(v.key)) keep("mv_outro", v); };
+  // Remembered for the next episode on this device: an uploaded video, never a guest card or the show's voiced one
+  // (that one comes from the show itself), and never this session's own playable copy.
+  const keep = (k: string, v: Bookend | null) => { try { v ? localStorage.setItem(k, JSON.stringify({ key: v.key, name: v.name, dur: v.dur })) : localStorage.removeItem(k); } catch { /* private mode */ } };
+  const touched = useRef(false);
+  const setIntro = (v: Bookend | null) => { touched.current = true; setIntroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_intro", v); };
+  const setOutro = (v: Bookend | null) => { touched.current = true; setOutroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_outro", v); };
+  // The show's voiced intro and outro (Podcast → Settings → Intro & outro): a new episode opens with both filled.
+  // Before the route is live (or with no preset) it answers nothing, and the tiles work as before.
+  const voicedQ = useQuery<VoicedInfo>({
+    queryKey: ["/api/host/recordings", rec.id, "voiced"],
+    queryFn: async () => { try { return await (await apiRequest("GET", `/api/host/recordings/${rec.id}/voiced`)).json(); } catch { return { on: false }; } },
+    retry: false, staleTime: 60_000,
+  });
+  const voiced = voicedQ.data?.on ? voicedQ.data : null;
+  // A show whose intros are made for it by hand (Frank's): the last one and the show's outro, until it has a preset.
+  // Then the voiced tiles and the full menu take over by themselves.
+  const hand = !voiced && voicedQ.data?.hand ? voicedQ.data.hand : null;
+  // Episode intros don't store a length: the audio's own, once it loads.
+  const [handIntroSec, setHandIntroSec] = useState<number | undefined>();
+  useEffect(() => {
+    if (!hand?.introUrl) return;
+    const a = new Audio();
+    a.preload = "metadata";
+    a.onloadedmetadata = () => { if (Number.isFinite(a.duration)) setHandIntroSec(a.duration); };
+    a.src = hand.introUrl;
+    return () => { a.src = ""; };
+  }, [hand?.introUrl]);
+  const handIntro = hand ? (() => { const b = handBookend("Intro", hand); return b && handIntroSec ? { ...b, dur: handIntroSec } : b; })() : null;
+  const handOutro = hand ? handBookend("Outro", hand) : null;
+  useEffect(() => {
+    if (draft0 || touched.current) return;
+    if (voiced) {
+      setIntroState(voicedBookend("Intro", voiced));
+      setOutroState(voiced.outroName || voiced.outroUrl ? voicedBookend("Outro", voiced) : null);
+    } else if (handIntro || handOutro) {
+      setIntroState(handIntro);
+      setOutroState(handOutro);
+    }
+  }, [voiced, draft0, handIntro?.key, handOutro?.key]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The tiles' names follow the show (the voice and the length can change between visits).
+  // (A hand-made one's link is signed for ten minutes: always today's, never the one a draft kept.)
+  const shown = (b: Bookend | null, end: "Intro" | "Outro") =>
+    b && isVoiced(b) && voiced ? voicedBookend(end, voiced) : b && isHand(b) ? (end === "Intro" ? handIntro : handOutro) ?? b : b;
   const [introT, setIntroT] = useState<EditTransition>(() => draft0?.introT ?? "fade");
   const [outroT, setOutroT] = useState<EditTransition>(() => draft0?.outroT ?? "fade");
   const [trim, setTrim] = useState<{ start: number; end: number }>(() => ({ start: draft0?.trimStart ?? 0, end: draft0?.trimEnd ?? 0 }));
@@ -1044,8 +1032,13 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const [askFocus, setAskFocus] = useState(false);
   const makeEdit = useMutation({
     mutationFn: async (focus: boolean) => (await apiRequest("POST", `/api/host/recordings/${rec.id}/episode-edit`, {
-      source, trimStart: trim.start, trimEnd: trim.end, cuts, introKey: intro?.key, introName: intro?.name, outroKey: outro?.key, outroName: outro?.name,
-      introTransition: intro ? introT : undefined, outroTransition: outro ? outroT : undefined,
+      source, trimStart: trim.start, trimEnd: trim.end, cuts,
+      // The voiced ends are made by the worker from the show's own settings: the editor never sends a card for them.
+      ...(isVoiced(intro) || isVoiced(outro) ? { voiced: { intro: isVoiced(intro), outro: isVoiced(outro) } } : {}),
+      // A hand-made show's own intro and outro go on the hosted episode (the team adds them), so the edit leaves those ends empty.
+      introKey: isVoiced(intro) || isHand(intro) ? undefined : intro?.key, introName: isVoiced(intro) || isHand(intro) ? undefined : intro?.name,
+      outroKey: isVoiced(outro) || isHand(outro) ? undefined : outro?.key, outroName: isVoiced(outro) || isHand(outro) ? undefined : outro?.name,
+      introTransition: intro && !isHand(intro) ? introT : undefined, outroTransition: outro && !isHand(outro) ? outroT : undefined,
       music: music.length ? music : undefined,
       focus: focus || undefined,
     })).json(),
@@ -1161,16 +1154,16 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const cutSig = (cs: Cut[]) => JSON.stringify(mergeCuts(cs).map(([a, b]) => [a.toFixed(1), b.toFixed(1)]));
   const savedId = ed?.status === "done" && ed.resultId && ed.source === source
     && Math.abs((ed.trimStart ?? 0) - trim.start) < 0.05 && Math.abs((ed.trimEnd ?? 0) - trim.end) < 0.05
-    && cutSig(ed.cuts ?? []) === cutSig(cuts) && (ed.introKey ?? "") === (intro?.key ?? "") && (ed.outroKey ?? "") === (outro?.key ?? "")
+    && cutSig(ed.cuts ?? []) === cutSig(cuts) && (isVoiced(intro) ? !!ed.voiced : isHand(intro) ? !ed.introKey : (ed.introKey ?? "") === (intro?.key ?? "")) && (isVoiced(outro) ? !!ed.voiced : isHand(outro) ? !ed.outroKey : (ed.outroKey ?? "") === (outro?.key ?? ""))
     && (ed.music?.length ?? 0) === music.length ? ed.resultId : null;
   // What they've done, in words, in the order it plays; each can be undone on its own.
   const words = (n: number) => { const t = Math.round(n); return t < 60 ? `${t} sec` : `${Math.floor(t / 60)} min${t % 60 ? ` ${t % 60} sec` : ""}`; };
   const log: { key: string; text: string; at?: number; undo: () => void }[] = [
-    ...(intro ? [{ key: "intro", text: `Intro added: ${intro.name}`, undo: () => setIntro(null) }] : []),
+    ...(intro ? [{ key: "intro", text: isVoiced(intro) ? `Intro: ${shown(intro, "Intro")!.name}` : isHand(intro) ? "Intro: same as last episode" : `Intro added: ${intro.name}`, undo: () => setIntro(null) }] : []),
     ...(trim.start > 0 ? [{ key: "start", text: `${words(trim.start)} trimmed from the beginning`, at: 0, undo: () => setTrim((t) => ({ ...t, start: 0 })) }] : []),
     ...mergeCuts(cuts).map((c, i) => ({ key: `cut${i}`, text: `${words(c[1] - c[0])} taken out at ${hms(c[0])}`, at: c[0], undo: () => setCuts((cs) => cs.filter((x) => !(x[0] === c[0] && x[1] === c[1]))) })),
     ...(trim.end > 0 ? [{ key: "end", text: `${words(pos.d - trim.end)} trimmed from the end`, at: trim.end, undo: () => setTrim((t) => ({ ...t, end: 0 })) }] : []),
-    ...(outro ? [{ key: "outro", text: `Outro added: ${outro.name}`, undo: () => setOutro(null) }] : []),
+    ...(outro ? [{ key: "outro", text: isVoiced(outro) ? `Outro: ${shown(outro, "Outro")!.name}` : isHand(outro) ? "Outro: same as last episode" : `Outro added: ${outro.name}`, undo: () => setOutro(null) }] : []),
     ...music.map((m, i) => ({ key: `music${i}`, text: `Music ${m.level === "full" ? "at full level" : "under"} ${hms(m.from)}–${hms(m.to)}: ${m.name}`, at: m.from, undo: () => setMusic((ms) => ms.filter((_, j) => j !== i)) })),
   ];
   const [, go] = useLocation();
@@ -1397,8 +1390,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
             cuts={trimming ? cuts : []}
             onCuts={(c) => setCuts(mergeCuts(c))}
             segs={trimming ? undefined : keptSegs}
-            lead={<><BookendTile label="Intro" value={intro} onChange={setIntro} />{intro && <TransitionButton where="intro" value={introT} onChange={setIntroT} />}</>}
-            tail={<>{outro && <TransitionButton where="outro" value={outroT} onChange={setOutroT} />}<BookendTile label="Outro" value={outro} onChange={setOutro} /></>}
+            lead={<><BookendTile label="Intro" value={shown(intro, "Intro")} onChange={setIntro} voiced={voiced} last={handIntro ?? remember("mv_intro")} aiOk={!hand} />{intro && !isHand(intro) && <TransitionButton where="intro" value={introT} onChange={setIntroT} />}</>}
+            tail={<>{outro && !isHand(outro) && <TransitionButton where="outro" value={outroT} onChange={setOutroT} />}<BookendTile label="Outro" value={shown(outro, "Outro")} onChange={setOutro} voiced={voiced} last={handOutro ?? remember("mv_outro")} aiOk={!hand} /></>}
             suggestions={pending}
             trimming={trimming}
             onTrimming={() => { setTrimming(true); setSel(null); }}
