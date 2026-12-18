@@ -220,7 +220,7 @@ export interface HelpTurn {
 
 export async function answerHelp(
   turns: HelpTurn[],
-  ctx: { event?: EventRow; taken: number; total: number; agenda?: string; learned?: string },
+  ctx: { event?: EventRow; taken: number; total: number; agenda?: string; learned?: string; account?: string },
 ): Promise<{ text: string; handoff: boolean; sensitive?: boolean; actions?: HelpAction[] }> {
   const client = new Anthropic();
   const response = await client.messages.create({
@@ -232,6 +232,8 @@ export async function answerHelp(
     system: [
       { type: "text", text: systemPrompt(ctx.event, ctx.taken, ctx.total, ctx.agenda), cache_control: { type: "ephemeral" } },
       ...(ctx.learned ? [{ type: "text" as const, text: ctx.learned }] : []),
+      // The signed-in person's own account (accountFacts.ts), read-only; never for anyone signed out.
+      ...(ctx.account ? [{ type: "text" as const, text: ctx.account }] : []),
     ],
     messages: turns.map((t) => ({ role: t.role, content: t.content })) as Anthropic.MessageParam[],
   });

@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import { requireHuman, turnstileSiteKey } from "./turnstile.js";
 import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, type HelpTurn } from "./help.js";
 import { registerHelpDesk, openQuestion, askerEmail, learnedForAlex, WAIT_MS, waitingHelpRow } from "./helpDesk.js";
+import { accountFactsFor, ACCOUNT_RULES } from "./accountFacts.js";
 import { registerGuide } from "./guide.js";
 import { KINDS, effectiveSchedule, cardInput, caption as campaignCaption, isKind, type CampaignContext } from "./campaign.js";
 import { uploadPhoto, uploadShowAsset, signedAssetUpload, listShowAssets } from "./photoStorage.js";
@@ -11692,7 +11693,10 @@ export function registerRoutes(app: Express): void {
       const event = await storage.getFeaturedEvent();
       const taken = (await storage.listSignups(event.id)).filter((x) => x.status !== "cancelled").length;
       const total = Math.floor((event.durationHours * 60) / event.slotMinutes);
-      const out = await answerHelp(turns, { event, taken, total, agenda: await runningOrderText(event), learned: [await learnedForAlex().catch(() => ""), (await radioOff()) ? RADIO_OFF_NOTE : ""].filter(Boolean).join("\n\n") });
+      // Signed in: Alex also knows their own account, read-only (PM 18 Dec, Andrew: "Yes, do both"). Signed out: help articles only.
+      const asker = askerEmail(req);
+      const facts = asker ? await accountFactsFor(asker).catch((e) => { console.error("account facts:", (e as Error).message); return ""; }) : "";
+      const out = await answerHelp(turns, { event, taken, total, agenda: await runningOrderText(event), learned: [await learnedForAlex().catch(() => ""), (await radioOff()) ? RADIO_OFF_NOTE : ""].filter(Boolean).join("\n\n"), account: facts ? `${ACCOUNT_RULES}\n\n${facts}` : "" });
       // Watch-page questions go to Michael's Watch tab, for the record (saved
       // before answering: a serverless function stops once it has replied).
       if (req.body?.page === "/watch") await logWatchChat(turns[turns.length - 1].content, String((out as { text?: string }).text ?? "")).catch((e) => console.error("watch log:", e));

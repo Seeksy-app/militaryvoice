@@ -10,6 +10,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { storage } from "./storage.js";
 import { KNOWLEDGE } from "./help.js";
+import { accountFactsFor, ACCOUNT_RULES, senderVerified } from "./accountFacts.js";
 import type { InboundEmailRow } from "../shared/schema.js";
 
 export interface InboundDraft {
@@ -55,8 +56,13 @@ function at(startAtUtc: string, slotMinutes: number, slot: number): string {
     .format(new Date(Date.parse(startAtUtc) + slot * slotMinutes * 60_000));
 }
 
-/** Everything the drafter is allowed to know, as plain lines. */
-export async function inboundContext(m: InboundEmailRow): Promise<string> {
+/**
+ * Everything the drafter is allowed to know, as plain lines. Anything about the sender themselves (their slot, their
+ * Radio sessions and booth links, what we emailed them, this conversation, their account) only when the sender is
+ * verified (senderVerified in accountFacts.ts: their From is an account and its DKIM passed). A From line alone can
+ * be forged, and Alex's first reply goes out automatically (PM, 18 Dec 2026).
+ */
+export async function inboundContext(m: InboundEmailRow, verified = false): Promise<string> {
   const ev = await storage.getFeaturedEvent();
   const lines: string[] = [];
   const day = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: ET }).format(new Date(ev.startAtUtc));
@@ -67,8 +73,10 @@ export async function inboundContext(m: InboundEmailRow): Promise<string> {
   const taken = new Set(all.filter((s) => s.status !== "cancelled").map((s) => s.slotIndex));
   const open = Array.from({ length: total }, (_, i) => i).filter((i) => !taken.has(i)).map((i) => at(ev.startAtUtc, ev.slotMinutes, i));
   lines.push(open.length ? `Open half-hours on the day (Eastern): ${open.join(", ")}.` : "No half-hours are open on the day.");
-  const mine = all.filter((s) => s.email.trim().toLowerCase() === m.fromEmail.trim().toLowerCase()).sort((a, b) => b.id - a.id);
-  if (mine.length) {
+  const mine = verified ? all.filter((s) => s.email.trim().toLowerCase() === m.fromEmail.trim().toLowerCase()).sort((a, b) => b.id - a.id) : [];
+  if (!verified) {
+    lines.push("We can't confirm who sent this email, so you know nothing about the sender's own bookings or account: any question about them gets \"someone will get back to you as soon as possible\".");
+  } else if (mine.length) {
     const s = mine[0];
     lines.push(`Sender is on the lineup: ${s.hostName}, "${s.podcastName}", slot ${at(ev.startAtUtc, ev.slotMinutes, s.slotIndex)} Eastern, status ${s.status}.`);
   } else {
@@ -82,7 +90,7 @@ export async function inboundContext(m: InboundEmailRow): Promise<string> {
     for (const id of ids) {
       const rev = await storage.getEventById(id);
       if (!rev) continue;
-      for (const s of (await storage.listSignups(id)).filter((x) => x.status !== "cancelled" && x.email.trim().toLowerCase() === me)) {
+      for (const s of (await storage.listSignups(id)).filter((x) => verified && x.status !== "cancelled" && x.email.trim().toLowerCase() === me)) {
         const startMs = Date.parse(rev.startAtUtc) + s.slotIndex * rev.slotMinutes * 60_000;
         const endMs = startMs + (s.slotSpan || 1) * rev.slotMinutes * 60_000;
         const dayLabel = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ET }).format(new Date(startMs));
@@ -94,18 +102,25 @@ export async function inboundContext(m: InboundEmailRow): Promise<string> {
     // Switched off (Andrew, 14 Dec 2026): site_settings "dx:off", see radioOff in digitalExperience.ts.
     if ((await storage.getSetting("dx:off")) === "1") lines.push("MilitaryVoices Radio is taking a break: it is off the air and takes no bookings. This overrides anything else said about Radio. Never give a return date, never invite anyone to book or listen, and never say a booked session will air. Past recordings are still in the host's Library.");
     else lines.push("Radio is the live station for military and veteran voices, Monday to Friday, 7 am to 10 pm Eastern. Launch week is 16 to 20 November 2026. A free 30 or 60 minute session is booked at https://www.militaryvoices.io/radio/book, and the lineup is at https://www.militaryvoices.io/radio. Customers call where they go on air their Radio show (the dashboard menu says Radio, the button says Enter Radio); say \"your Radio show\", never \"booth\". It opens one hour before a session: sign in with the email booked with and press Radio in the menu, or use the link from the reminder. Join 10 minutes early to check the microphone; the camera is optional. At the start time a three-minute countdown runs, the radio manager plays a short introduction, then the host is live; the bar at the top turns red and says ON AIR with the time remaining. A guest joins with the Copy guest link button there. How it works: https://www.militaryvoices.io/help/booth.");
-    lines.push(sessions.length ? `Sender's Radio sessions: ${sessions.join("; ")}.` : "Sender has no Radio session booked.");
+    if (verified) lines.push(sessions.length ? `Sender's Radio sessions: ${sessions.join("; ")}.` : "Sender has no Radio session booked.");
   } catch { /* the Marathon facts above still stand */ }
-  const hist = await storage.getContactHistory(m.fromEmail);
   const sent = await storage.listSentBroadcasts();
-  const subjects = hist.sends.map((x) => sent.find((b) => b.id === x.broadcastId)?.subject).filter(Boolean) as string[];
-  if (subjects.length) lines.push(`Emails we sent them, latest last: ${subjects.slice(-5).join(" | ")}.`);
+  if (verified) {
+    const hist = await storage.getContactHistory(m.fromEmail);
+    const subjects = hist.sends.map((x) => sent.find((b) => b.id === x.broadcastId)?.subject).filter(Boolean) as string[];
+    if (subjects.length) lines.push(`Emails we sent them, latest last: ${subjects.slice(-5).join(" | ")}.`);
+  }
   if (m.broadcastId) {
     const b = sent.find((x) => x.id === m.broadcastId);
     if (b) lines.push(`They are replying to our email "${b.subject}", which said: ${b.bodyText.slice(0, 700)}`);
   }
+  // Their own account (accountFacts.ts), read-only.
+  if (verified) {
+    const facts = await accountFactsFor(m.fromEmail).catch((e) => { console.error("account facts:", (e as Error).message); return ""; });
+    if (facts) lines.push(`${ACCOUNT_RULES}\n${facts}`);
+  }
   // Earlier in this same conversation, oldest first, so a follow-up is answered in context.
-  const earlier = (await storage.listInboundByEmail(m.fromEmail))
+  const earlier = !verified ? [] : (await storage.listInboundByEmail(m.fromEmail))
     .filter((r) => r.id !== m.id && threadKey(r.subject) === threadKey(m.subject) && Date.parse(r.receivedAt) <= Date.parse(m.receivedAt || new Date().toISOString()))
     .reverse().slice(-4);
   if (earlier.length) {
@@ -119,8 +134,10 @@ export async function inboundContext(m: InboundEmailRow): Promise<string> {
   return lines.join("\n");
 }
 
-export async function draftReply(m: InboundEmailRow): Promise<InboundDraft> {
-  const context = await inboundContext(m);
+export async function draftReply(m: InboundEmailRow, opts: { verified?: boolean } = {}): Promise<InboundDraft> {
+  // Who wrote it, checked fresh every time (webhook and Admin's redraft alike). A help-chat row has no email to check.
+  const verified = opts.verified ?? (m.toAddr === "Help chat" ? false : await senderVerified(m.fromEmail, m.resendId).catch(() => false));
+  const context = await inboundContext(m, verified);
   const client = new Anthropic();
   const system = `You draft replies for MilitaryVoices.io, a year-round platform for military and veteran podcasters and creators (Rooms, Studio, the Library, Pōstify, podcast hosting, SmartLink, Discovery), which also runs The Podcast Marathon, a yearly one-day livestream of military and veteran shows (the last one was 5 October and is over). It also runs MilitaryVoices Radio, the live station for military and veteran voices, Monday to Friday, 7 am to 10 pm Eastern; its launch week is 16 to 20 November 2026. Someone on the team reads, edits and sends your "reply" draft; it is not sent automatically.
 
@@ -139,7 +156,7 @@ Rules:
 - Give times in Eastern and, when the sender's signature shows another zone, in theirs too.
 - Address them by first name if known. End with the signature line only.
 
-Also write "ack": one to three plain sentences, team voice, no greeting and no sign-off, that answer what they asked using only the context or the site knowledge below — the part of Alex's first reply that goes out the moment their mail arrives. When the site knowledge has the steps, give them and name the page as a full link (https://www.militaryvoices.io/help/library and so on). If neither answers it, or they asked to cancel or change a slot, or it's about a charge, refund or their account, make "ack" an empty string so the reply only says someone will get back to them as soon as possible. Say "SI", never "AI"; write Pōstify with the ō.
+Also write "ack": one to three plain sentences, team voice, no greeting and no sign-off, that answer what they asked using only the context or the site knowledge below — the part of Alex's first reply that goes out the moment their mail arrives. When the site knowledge has the steps, give them and name the page as a full link (https://www.militaryvoices.io/help/library and so on). If neither answers it, or they asked to cancel or change a slot, or it's about a charge or refund, or it's about their account and the context has no YOUR ACCOUNT facts that answer it, make "ack" an empty string so the reply only says someone will get back to them as soon as possible. Say "SI", never "AI"; write Pōstify with the ō.
 
 When the context shows earlier messages in this conversation, this is a follow-up: "ack" answers their newest message in light of what was already said, without repeating it.
 
