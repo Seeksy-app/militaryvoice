@@ -15,3 +15,6 @@ const routes = spawnSync(process.execPath, ["scripts/link-routes.mjs", "--check"
 if (routes.status !== 0) { console.error("BOOT CHECK FAILED (link routes): do not push."); process.exit(1); }
 const gate = spawnSync(process.execPath, ["--import", "tsx", "scripts/link-gate.mts"], { env, stdio: "inherit", timeout: 120_000 });
 if (gate.status !== 0) { console.error("BOOT CHECK FAILED (link gate): do not push."); process.exit(1); }
+// The public pages' words in their HTML (PM, 18 Dec: Agent Readiness push 2) must still be the pages'.
+const words = spawnSync(process.execPath, ["--import", "tsx", "scripts/public-pages-check.mts"], { env, stdio: "inherit", timeout: 60_000 });
+if (words.status !== 0) { console.error("BOOT CHECK FAILED (public page words): do not push."); process.exit(1); }

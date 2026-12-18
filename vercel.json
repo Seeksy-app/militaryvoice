@@ -38,6 +38,7 @@
       "source": "/sitemap-shows.xml",
       "destination": "/api"
     },
+    { "source": "/favicon.ico", "destination": "/favicon.png" },
     {
       "source": "/llms.txt",
       "destination": "/api"

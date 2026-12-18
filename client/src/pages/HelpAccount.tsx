@@ -60,7 +60,7 @@ export default function HelpAccount() {
           <p><strong>{pro.name}</strong> is included with {PLANS.pro.name}, and is a {cents(pro.cents)} a month add-on on {PLANS.creator.name}. You get {pro.searches} searches, {pro.lookups} full profiles and {pro.reveals} contact emails a month, and Verified creators. Without it, {PLANS.creator.name} has a taste each month: {FREE_DISCOVERY.searches} searches, {FREE_DISCOVERY.lookups} full profiles and {FREE_DISCOVERY.reveals} contact emails. For brands and event planners, Discovery is free. It searches 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. You don't need a plan to buy {pro.name} on its own. Verified creators (creators who've been on a MilitaryVoices event lineup, with real numbers) comes with the {PLANS.pro.name} plan, or is {cents(ADDONS.verified.cents)} a month on its own.</p>
           <HelpStep k="a">In Plan &amp; billing, press <strong>Add {pro.name}</strong>.</HelpStep>
           <HelpStep k="b">Once it's on, the same card shows how many contact emails you have left this month, and <strong>Manage</strong>.</HelpStep>
-          <p className="mt-3">Past your monthly contact emails or full profiles, each one is 1 credit, and once you've paid for one it's free to open again. See <Link href="/help/guests" className="font-medium text-primary hover:underline">Book a guest, or be one</Link>.</p>
+          <p className="mt-3">Past your monthly contact emails or full profiles, each one is 1 credit, and once you've paid for one it's free to open again. See <Link href="/help/guests" className="font-medium text-primary hover:underline">Guests: invite one, find one, or be one</Link>.</p>
         </HelpSection>
 
         <HelpSection n={5} id="manage" title="Manage billing">

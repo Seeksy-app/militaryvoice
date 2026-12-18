@@ -553,6 +553,10 @@ export const VERCEL_REWRITES: VercelRule[] = [
   "destination": "/api"
  },
  {
+  "source": "/favicon.ico",
+  "destination": "/favicon.png"
+ },
+ {
   "source": "/llms.txt",
   "destination": "/api"
  },

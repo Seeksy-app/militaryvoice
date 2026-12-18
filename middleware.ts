@@ -11,15 +11,22 @@
 // 3. Agents and search engines that don't run scripts (PM, 18 Dec: the Contentsquare "Agent Readiness" report) read
 //    each public page's own canonical link and its schema.org JSON-LD (shared/siteMeta.ts) straight from the HTML.
 //    The matcher below lists the same public pages as PUBLIC_PATHS and HELP_PAGES there; it must be a literal.
+// 4. They also read the page's words (push 2): each public page's text, title and description (shared/publicPages.ts)
+//    go in the HTML, hidden while scripts run (client/index.html) and replaced by the app as it starts. A SmartLink
+//    (/<handle>) and its show site (/<handle>/show) get theirs from their own public JSON, but only for readers that
+//    aren't a browser opening a page: people get the app exactly as before, with nothing to wait for. A slow or failed
+//    read, an unknown or unpublished page: the plain app, as before.
 import { rewrite, next } from "@vercel/functions";
 import { foundingOpen } from "./shared/tokens.js";
-import { canonicalFor, jsonLdFor, jsonLdTag } from "./shared/siteMeta.js";
+import { canonicalFor, jsonLdFor, jsonLdTag, SITE } from "./shared/siteMeta.js";
+import { staticPage, smartLinkPath, smartLinkPage, showSitePage, withPage } from "./shared/publicPages.js";
 
 export const config = {
   matcher: [
     "/", "/podcast-one-pitch", "/black-friday", "/about-us", "/military-travel-benefits", "/creator-edition",
     "/pricing", "/features", "/discover", "/directory", "/events", "/for-brands", "/platform", "/faq", "/help", "/help/:path*",
     "/policy", "/privacy", "/terms",
+    "/:handle", "/:handle/show",
   ],
 };
 
@@ -105,6 +112,39 @@ function withShare(html: string, path: string, s: (typeof SHARE)[string]): strin
   return h;
 }
 
+// Link-preview robots get a SmartLink's share card from the API (vercel.json sends their user agents there).
+const PREVIEW_BOT = /facebookexternalhit|facebot|twitterbot|slackbot|linkedinbot|whatsapp|telegrambot|discordbot|applebot|redditbot|pinterest|embedly|skypeuripreview|mastodon|bluesky|iframely|vkshare|quora link preview/i;
+
+// A SmartLink's public JSON, kept a minute (as the CDN does); a handle with no page is remembered for five.
+const found = new Map<string, { at: number; data: unknown }>();
+const missing = new Map<string, number>();
+async function publicJson(request: Request, kind: "bio" | "site", handle: string): Promise<unknown | null> {
+  const key = `${kind}:${handle}`;
+  const hit = found.get(key);
+  if (hit && Date.now() - hit.at < 60_000) return hit.data;
+  const miss = missing.get(key);
+  if (miss && Date.now() - miss < 5 * 60_000) return null;
+  const res = await fetch(new URL(`/api/public/${kind}/${encodeURIComponent(handle)}`, request.url), { signal: AbortSignal.timeout(800), headers: { accept: "application/json" } }).catch(() => null);
+  if (!res) return null;
+  if (res.status === 404) {
+    if (missing.size > 2000) missing.clear();
+    missing.set(key, Date.now());
+    return null;
+  }
+  if (!res.ok) return null;
+  const data = await res.json().catch(() => null);
+  if (!data || typeof data !== "object") return null;
+  if (found.size > 500) found.clear();
+  found.set(key, { at: Date.now(), data });
+  return data;
+}
+
+const htmlHeaders = (extra: Record<string, string> = {}) => ({
+  "content-type": "text/html; charset=utf-8",
+  "cache-control": "public, max-age=0, must-revalidate",
+  ...extra,
+});
+
 export default async function middleware(request: Request): Promise<Response> {
   const url = new URL(request.url);
   const host = (request.headers.get("host") ?? url.hostname).split(":")[0];
@@ -117,15 +157,29 @@ export default async function middleware(request: Request): Promise<Response> {
   }
   const share = SHARE[url.pathname];
   const canonical = canonicalFor(url.pathname);
-  if (!share && !canonical) return next();
-  const html = await indexHtml(request);
-  if (!html) return next();
-  const shared = share ? withShare(html, url.pathname, share) : html;
-  return new Response(canonical ? withMeta(shared, canonical, url.pathname) : shared, {
-    headers: {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "public, max-age=0, must-revalidate",
-      ...(NOINDEX.has(url.pathname) ? { "x-robots-tag": "noindex, nofollow" } : {}),
-    },
-  });
+  const page = staticPage(url.pathname);
+  if (share || canonical || page) {
+    const html = await indexHtml(request);
+    if (!html) return next();
+    let out = share ? withShare(html, url.pathname, share) : html;
+    // A page with its own share card keeps that card's title and description.
+    if (page) out = withPage(out, page, { meta: !share });
+    if (canonical) out = withMeta(out, canonical, url.pathname);
+    return new Response(out, { headers: htmlHeaders(NOINDEX.has(url.pathname) ? { "x-robots-tag": "noindex, nofollow" } : {}) });
+  }
+  const sl = smartLinkPath(url.pathname);
+  if (!sl) return next();
+  // People opening the page in a browser (every current browser sends Sec-Fetch-Mode) get the app as before, at once.
+  if (request.headers.get("sec-fetch-mode") === "navigate") return next();
+  if (PREVIEW_BOT.test(request.headers.get("user-agent") ?? "")) return next();
+  try {
+    const [data, html] = await Promise.all([publicJson(request, sl.show ? "site" : "bio", sl.handle), indexHtml(request)]);
+    if (!data || !html) return next();
+    const pageOf = sl.show ? showSitePage(data) : smartLinkPage(data);
+    const handle = String((data as { handle?: string }).handle || sl.handle);
+    const out = withMeta(withPage(html, pageOf, { meta: true }), `${SITE}/${handle}${sl.show ? "/show" : ""}`, url.pathname);
+    return new Response(out, { headers: htmlHeaders() });
+  } catch {
+    return next();
+  }
 }
