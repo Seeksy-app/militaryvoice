@@ -26,7 +26,7 @@ export function IntegrationsScreen({
   onOpenPodcastStats,
   youtubeLocked,
 }: {
-  social?: { configured: boolean; accounts: SocialAccount[] };
+  social?: { configured: boolean; accounts: SocialAccount[]; facebookOff?: boolean };
   profile?: ProfileRow | null;
   onConnectSocial: () => void;
   connecting: boolean;
@@ -69,7 +69,8 @@ export function IntegrationsScreen({
             </div>
           }
         >
-          {ALL_PLATFORMS.map((platform) => {
+          {/* Facebook switched off for this account (18 Dec): no row, so there's no Connect to press. */}
+          {ALL_PLATFORMS.filter((platform) => !(social?.facebookOff && platform === "facebook")).map((platform) => {
             const a = accounts.find((x) => x.platform === platform);
             const handle = a ? (a.username && !/^\d+$/.test(a.username) ? `@${a.username}` : a.displayName || platformLabel(platform)) : "";
             const followers = a ? formatFollowers(a.followers) : null;

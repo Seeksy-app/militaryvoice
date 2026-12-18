@@ -136,6 +136,8 @@ export async function createConnectUrl(input: {
   username: string;
   redirectUrl: string;
   logoUrl: string;
+  /** Leave Facebook off the page (an account with Facebook switched off). */
+  withoutFacebook?: boolean;
 }): Promise<string> {
   const res = await call<{ success: boolean; access_url: string }>("POST", "/uploadposts/users/generate-jwt", {
     username: input.username,
@@ -145,7 +147,7 @@ export async function createConnectUrl(input: {
     connect_title: "MilitaryVoices.io", // also names us in Upload-Post's "How your data is used" box (PM, 2 Dec)
     connect_description:
       "Link the accounts where listeners can follow your podcast. They'll show on your MilitaryVoices.io profile.",
-    platforms: [...SOCIAL_PLATFORMS],
+    platforms: SOCIAL_PLATFORMS.filter((p) => !(input.withoutFacebook && p === "facebook")),
     show_calendar: false,
     language: "en",
   });

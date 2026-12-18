@@ -31,7 +31,10 @@ import { IconTile } from "@/components/ui/icon-tile";
  */
 
 type Queue = { settings: { timezone: string; slots: { hour: number; minute: number }[]; days_of_week: number[] } | null; slots: { datetime_utc: string; available: boolean; post_count: number; is_full: boolean }[]; next?: string };
-type Post = HostPostRow & { at: number; results_: PostResult[]; thumb: string; wide: boolean };
+/** off: networks switched off for this account (Facebook for Riccoh, 18 Dec), shown muted, never as a failure. */
+type Post = HostPostRow & { at: number; results_: PostResult[]; thumb: string; wide: boolean; off: string[] };
+/** A network that's switched off and didn't go live: muted "off", not red. */
+const isOff = (p: Post, pl: string, r?: PostResult) => p.off.includes(pl) && !(r?.ok && r.url);
 
 const DAY = 86400_000;
 const fmtTime = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -73,7 +76,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
   const [removing, setRemoving] = useState<Post | null>(null);
 
-  const social = useQuery<{ configured: boolean; accounts: { platform: SocialPlatform; username?: string; followers?: number }[]; trial?: SocialTrial }>({ queryKey: ["/api/host/social"], queryFn: async () => (await apiRequest("GET", "/api/host/social")).json() });
+  const social = useQuery<{ configured: boolean; accounts: { platform: SocialPlatform; username?: string; followers?: number }[]; trial?: SocialTrial; facebookOff?: boolean }>({ queryKey: ["/api/host/social"], queryFn: async () => (await apiRequest("GET", "/api/host/social")).json() });
   // Growth's 30 days of free posting (Andrew, 21 Nov): once over, making a post opens the plans. Moving or deleting what's queued stays open.
   const upgrade = useSocialUpgrade();
   const locked = socialLocked(social.data?.trial);
@@ -92,6 +95,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   const queue = useQuery<Queue>({ queryKey: ["/api/host/social/queue"], queryFn: async () => (await apiRequest("GET", "/api/host/social/queue")).json(), retry: false });
 
   const accounts = social.data?.accounts ?? [];
+  const fbOff = social.data?.facebookOff === true;
   const connected = Array.from(new Set(accounts.map((a) => a.platform)));
   const clipList = useMemo(() => [...(clips.data ?? [])].filter((c) => c.verticalUrl || c.squareUrl || c.url).sort((a, b) => b.id - a.id), [clips.data]);
   const episodes = (recs.data ?? []).filter((r) => r.status === "Ready");
@@ -107,8 +111,9 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
       results_,
       thumb: postThumb(p, clip),
       wide: p.kind === "recording" || p.shape === "wide",
+      off: fbOff ? ["facebook"] : [],
     };
-  }), [postsQ.data, clipList]);
+  }), [postsQ.data, clipList, fbOff]);
   const now = Date.now();
   const upcoming = posts.filter((p) => p.status === "scheduled" && p.at > now).sort((a, b) => a.at - b.at);
   const gone = posts.filter((p) => !(p.status === "scheduled" && p.at > now) && p.status !== "sending").sort((a, b) => b.at - a.at);
@@ -388,6 +393,7 @@ function Outcomes({ p }: { p: Post }) {
         const badge = "inline-flex h-6 w-6 items-center justify-center rounded-full text-white ring-1 ring-white/25";
         if (r?.ok && r.url) return <a key={pl} href={r.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={`See it on ${platformLabel(pl)}`} style={{ background: platformBackground(pl) }} className={`${badge} transition-transform hover:scale-110`}><PlatformIcon platform={pl} className="h-3 w-3" /></a>;
         // Taken down there after it went out (7 Dec 2026): plain and muted, no link to a video that's gone.
+        if (isOff(p, pl, r)) return <span key={pl} title={`${platformLabel(pl)}: off`} className={`${cls} border-border text-muted-foreground opacity-60`} data-testid={`social-outcome-off-${pl}`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
         if (r?.removed) return <span key={pl} title={`${platformLabel(pl)}: removed`} className={`${cls} border-border text-muted-foreground opacity-60`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
         if (r && !r.ok) return <span key={pl} title={`${platformLabel(pl)}: ${r.error || "didn't go out"}`} className={`${cls} border-red-400 text-red-600`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
         return <span key={pl} title={r?.inbox ? `${platformLabel(pl)}: in your drafts, publish it from the app` : platformLabel(pl)} style={{ background: platformBackground(pl) }} className={`${badge} opacity-70`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
@@ -409,7 +415,9 @@ function PostRow({ p, onOpen, onRemove, compactRow }: { p: Post; onOpen: () => v
           </span>
         </span>
         {!compactRow && <Outcomes p={p} />}
-        {compactRow && <span className="flex gap-1">{(p.platforms.split(",").filter(Boolean) as SocialPlatform[]).map((pl) => <span key={pl} title={platformLabel(pl)} style={{ background: platformBackground(pl) }} className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white ring-1 ring-white/25"><PlatformIcon platform={pl} className="h-3 w-3" /></span>)}</span>}
+        {compactRow && <span className="flex gap-1">{(p.platforms.split(",").filter(Boolean) as SocialPlatform[]).map((pl) => p.off.includes(pl)
+          ? <span key={pl} title={`${platformLabel(pl)}: off`} className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-border text-muted-foreground opacity-60"><PlatformIcon platform={pl} className="h-3 w-3" /></span>
+          : <span key={pl} title={platformLabel(pl)} style={{ background: platformBackground(pl) }} className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white ring-1 ring-white/25"><PlatformIcon platform={pl} className="h-3 w-3" /></span>)}</span>}
       </button>
       {onRemove && (
         <Tip text="Delete from the queue">
@@ -658,13 +666,14 @@ function PostDetail({ p, onClose, onMove, onCancel, busy }: { p: Post | null; on
                       <div key={pl} className="text-xs">
                         <p className="flex items-center gap-2">
                           <PlatformIcon platform={pl} className="h-3.5 w-3.5" /> {platformLabel(pl)}
-                          {r?.removed ? <span className="ml-auto text-muted-foreground">Removed</span>
+                          {isOff(p, pl, r) ? <span className="ml-auto text-muted-foreground">Off</span>
+                            : r?.removed ? <span className="ml-auto text-muted-foreground">Removed</span>
                             : r?.ok && r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 font-semibold text-emerald-600 hover:underline dark:text-emerald-400">Live <ExternalLink className="h-3 w-3" /></a>
                             : r && !r.ok ? <span className="ml-auto font-semibold text-destructive">Didn't post</span>
                             : r?.inbox ? <span className="ml-auto text-amber-600">In drafts</span>
                             : <span className="ml-auto text-muted-foreground">{waiting ? "Waiting" : "Checking…"}</span>}
                         </p>
-                        {r && !r.ok && !r.removed && <p className="mt-0.5 break-words pl-5 text-destructive/90">{plainError(pl, r.error)}</p>}
+                        {r && !r.ok && !r.removed && !isOff(p, pl, r) && <p className="mt-0.5 break-words pl-5 text-destructive/90">{plainError(pl, r.error)}</p>}
                       </div>
                     );
                   })}

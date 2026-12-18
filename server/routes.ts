@@ -168,6 +168,7 @@ import { registerWorldLabs } from "./worldlabs.js";
 import { registerSite } from "./site.js";
 import { registerGtm } from "./gtm.js";
 import { registerSocialImages } from "./socialImages.js";
+import { accountsWithoutFacebookIfOff, dropFacebookIfOff, facebookOff, registerFacebookOff } from "./facebookOff.js";
 import { registerSocialCleanup } from "./socialCleanup.js";
 import { postCoverUrl, registerPostCovers } from "./postCovers.js";
 import { registerPromo, noteFoundingTrial } from "./promo.js";
@@ -1065,9 +1066,9 @@ export function registerRoutes(app: Express): void {
     // YouTube takes videos, not stills — offering it here would only produce a
     // failure at the far end.
     const PHOTO_PLATFORMS = ["instagram", "tiktok", "x", "linkedin", "facebook", "threads", "pinterest"];
-    const platforms = (Array.isArray(req.body?.platforms) ? req.body.platforms.map(String) : []).filter((p: string) =>
+    const platforms = await dropFacebookIfOff(email, (Array.isArray(req.body?.platforms) ? req.body.platforms.map(String) : []).filter((p: string) =>
       PHOTO_PLATFORMS.includes(p),
-    );
+    ) as string[]);
     if (platforms.length === 0) {
       res.status(400).json({ message: "Pick at least one account that takes images." });
       return;
@@ -3942,7 +3943,7 @@ export function registerRoutes(app: Express): void {
     const profile = await storage.getProfileByEmail(email);
     if (!profile?.uploadPostUsername) return res.status(400).json({ message: "Connect your social accounts first." });
     if (await socialBlocked(email, res)) return;
-    const platforms = (Array.isArray(req.body?.platforms) ? req.body.platforms : []).map((p: unknown) => String(p).toLowerCase().trim()).filter((p: string) => p && p !== "youtube");
+    const platforms = await dropFacebookIfOff(email, (Array.isArray(req.body?.platforms) ? req.body.platforms : []).map((p: unknown) => String(p).toLowerCase().trim()).filter((p: string) => p && p !== "youtube") as string[]);
     if (platforms.length === 0) return res.status(400).json({ message: "Pick at least one account to post to." });
     const when = scheduleFrom(req.body);
     if (when === "past") return res.status(400).json({ message: "Pick a time in the future." });
@@ -3985,7 +3986,7 @@ export function registerRoutes(app: Express): void {
     const profile = await storage.getProfileByEmail(email);
     if (!profile?.uploadPostUsername) return res.status(400).json({ message: "Connect your social accounts first." });
     if (await socialBlocked(email, res)) return;
-    const platforms = (Array.isArray(req.body?.platforms) ? req.body.platforms : []).map((p: unknown) => String(p).toLowerCase().trim()).filter(Boolean);
+    const platforms = await dropFacebookIfOff(email, (Array.isArray(req.body?.platforms) ? req.body.platforms : []).map((p: unknown) => String(p).toLowerCase().trim()).filter(Boolean) as string[]);
     if (platforms.length === 0) return res.status(400).json({ message: "Pick at least one account to post to." });
     const when = scheduleFrom(req.body);
     if (when === "past") return res.status(400).json({ message: "Pick a time in the future." });
@@ -7640,6 +7641,7 @@ export function registerRoutes(app: Express): void {
   registerSite(app);
   registerGtm(app, requireAdmin);
   registerSocialImages(app, requireHostSession, requireAdmin);
+  registerFacebookOff(app, requireAdmin);
   registerSocialCleanup(app, requireAdmin);
   registerPostCovers(app);
   registerPromo(app, requireAdmin);
@@ -12861,8 +12863,10 @@ The Podcast Marathon team`;
     const gone = !!profile?.uploadPostUsername && isUploadPostConfigured() && !(await uploadPostProfileExists(profile.uploadPostUsername));
     res.json({
       configured: isUploadPostConfigured(),
-      accounts: gone ? [] : parseSocialAccounts(profile?.socialAccounts),
+      accounts: gone ? [] : await accountsWithoutFacebookIfOff(email, parseSocialAccounts(profile?.socialAccounts)),
       ...(gone ? { reconnect: true, message: RECONNECT_MESSAGE } : {}),
+      // Facebook switched off for them (18 Dec, Riccoh): no Facebook row, and its old results show as "off".
+      ...((await facebookOff(email)) ? { facebookOff: true } : {}),
       lastSyncedAt: profile?.updatedAt ?? null,
       // Free Growth accounts: social is 30 days from their first Connect. free=false means it isn't counted (a plan, comp, tester).
       trial: await socialTrial(email),
@@ -12899,6 +12903,8 @@ The Podcast Marathon team`;
         username,
         redirectUrl: `${origin}${back}?social=connected`,
         logoUrl: `${origin}/favicon.png`,
+        // Facebook off for them: the page doesn't offer it, so a Meta sign-in can't bring the Page back.
+        withoutFacebook: await facebookOff(email),
       });
       res.json({ url });
     } catch (err: any) {
@@ -12930,7 +12936,7 @@ The Podcast Marathon team`;
 
   /** Re-read what they linked (LinkedIn as the page it posts as) and cache it on profile + signups. */
   async function syncSocialAccounts(email: string, username: string) {
-    const accounts = await withLinkedinPage(username, await enrichWithFollowers(username, await fetchConnectedAccounts(username)));
+    const accounts = await accountsWithoutFacebookIfOff(email, await withLinkedinPage(username, await enrichWithFollowers(username, await fetchConnectedAccounts(username))));
     const json = JSON.stringify(accounts);
     await storage.upsertProfile(email, { socialAccounts: json });
     await storage.updateSignupSocialAccountsByEmail(email, json);
