@@ -176,6 +176,7 @@ import { socialTrial, socialBlocked } from "./socialTrial.js";
 import { registerMarathonFounding } from "./marathonFounding.js";
 import { registerShareLogin } from "./shareLogin.js";
 import { registerRecordingIn, guestForRecording } from "./recordingIn.js";
+import { registerNameFix, nameFixFor } from "./nameFix.js";
 import { registerBooking } from "./booking.js";
 import { registerBookingTemplates } from "./bookingTemplates.js";
 import { orgMemberEmails, registerOrgs } from "./orgs.js";
@@ -7666,6 +7667,7 @@ export function registerRoutes(app: Express): void {
   registerMarathonFounding(app, requireAdmin);
   registerShareLogin(app, requireAdmin);
   registerRecordingIn(app, requireHostSession, requireAdmin, packageSentIn);
+  registerNameFix(app, requireHostSession);
   // The booking page (/<handle>/book): settings, open times, bookings, /<handle>/meet and the calendar cron.
   registerBookingTemplates(app, requireHostSession);
   registerBooking(app, requireHostSession, requireAdmin);
@@ -7789,6 +7791,8 @@ export function registerRoutes(app: Express): void {
                 ? [edit.verticalUrl && "vertical", edit.squareUrl && "square", edit.url && "wide"].filter(Boolean)
                 : edit.editShapes.split(",").filter(Boolean),
               style: (() => { try { return edit.captionStyle ? JSON.parse(edit.captionStyle) : null; } catch { return null; } })(),
+              // A name the host corrected ("Fix a name"): the worker hears the audio again on every remake, so it swaps the spelling in the words it burns in.
+              fix: await nameFixFor(rec.id),
             },
           },
         });

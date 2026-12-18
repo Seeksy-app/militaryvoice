@@ -166,7 +166,7 @@ interface Job {
   /** "Suggest edits": listen to the episode (this version of it) and recommend the trim and any cuts. */
   suggestEdits?: { source: "clean" | "original" };
   /** "Edit text": remake one clip's three shapes with a new title and subtitle. */
-  clipEdit?: { clipId: number; title: string; subtitle: string; startSec: number; endSec: number; shapes?: Shape[]; style?: CaptionStyle | null };
+  clipEdit?: { clipId: number; title: string; subtitle: string; startSec: number; endSec: number; shapes?: Shape[]; style?: CaptionStyle | null; fix?: { to: string; from: string[] } | null };
 }
 
 type Shape = "vertical" | "square" | "wide";
@@ -926,6 +926,18 @@ export async function momentWords(source: string, m: Moment, within: Line[], dir
       return out;
     });
   }).filter((w) => w.end > 0 && w.start < len).map((w) => ({ ...w, start: Math.max(0, w.start), end: Math.min(len, w.end) }));
+}
+
+/**
+ * A name the host corrected ("Fix a name"): the speech-to-text pass spells it a few ways, so the saved spelling is
+ * swapped in for each wrong one in the words that get burned in. A whole word, any capitals; ALL CAPS stays ALL CAPS.
+ * Punctuation riding on the word stays where it was.
+ */
+export function fixNameIn(words: TimedWord[], fix?: { to: string; from: string[] } | null): TimedWord[] {
+  const from = (fix?.from ?? []).filter((v) => v && v !== fix?.to);
+  if (!fix?.to || !from.length) return words;
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${from.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`, "giu");
+  return words.map((w) => ({ ...w, text: w.text.replace(re, (m) => (m === fix.to ? m : m.length > 1 && m === m.toUpperCase() && m !== m.toLowerCase() ? fix.to.toUpperCase() : fix.to)) }));
 }
 
 /** Word timings for a file: from the Scribe read the job already made, or a fresh one. */
@@ -1947,7 +1959,7 @@ async function handleEdit(job: Job): Promise<void> {
     } else {
       const band = path.join(dir, "band.png");
       await fs.writeFile(band, await titleBand(e.title, 1080, 220, e.subtitle.toUpperCase()));
-      const words = await momentWords(cut, m, [], dir);
+      const words = fixNameIn(await momentWords(cut, m, [], dir), e.fix);
       await Promise.all(shapes.map((x) => render(cut, files[x], m, x, x === "wide" ? undefined : { file: band, height: 220 }, geo, [], path.join(dir, "caps"), words, e.style)));
     }
     await api("POST", `/api/agent/clip-edits/${e.clipId}/done`, {
