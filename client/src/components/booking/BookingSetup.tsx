@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, ExternalLink, Globe, Lock, Video } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChevronDown, Clock, Copy, ExternalLink, Globe, Lock, Video } from "lucide-react";
+import { IconTile } from "@/components/ui/icon-tile";
 import { DAYS, DAYS_AHEAD, GAPS, LENGTHS, NOTICE_HOURS, type BookingSetup as Setup, type CalendarKind, type Day, type WeekHours } from "@shared/booking";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -9,9 +10,11 @@ import { SaveAsTemplate, TemplatesPicker, type Template } from "./BookingTemplat
 import { Box, CAL_NAME, CalIcon, HALF_HOURS, Note, SelectBox, Radio, Seg, dayIn, field, hhmmLabel, link, navyBtn, timeIn, zoneName, zoneOptions } from "./bookingUi";
 
 /**
- * The creator's booking page settings, Dashboard → Booking page (Andrew approved the mockup, 29 Nov: "they all look
- * good, A everywhere"). Three parts: their calendar (a read-only address, stored sealed), when they're free, and the
- * meeting. Upcoming bookings sit under it. The page itself is militaryvoices.io/<handle>/book.
+ * The creator's booking page settings (Andrew approved the mockup, 29 Nov: "they all look good, A everywhere"): their
+ * calendar (a read-only address, stored sealed), when they're free, the meeting, and who's booked. Since 18 Dec they're
+ * the "Calendar & booking page" rows in Settings → Integrations (Andrew: "I had a hard time finding the calendar
+ * settings. I would move that to settings under integrations"), each row with what's true now and one button that
+ * opens its settings. The page itself is militaryvoices.io/<handle>/book.
  */
 
 const DAY_NAME: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
@@ -54,16 +57,51 @@ const gapLabel = (n: number) => (n === 0 ? "No gap" : `${n} minutes`);
 const noticeLabel = (n: number) => (n === 0 ? "Any time" : n < 24 ? `${n} ${n === 1 ? "hour" : "hours"} ahead` : `${n / 24} ${n === 24 ? "day" : "days"} ahead`);
 
 /** A section of the page: a number, a heading, the body; hairlines between. */
-function Part({ n, title, sub, children }: { n: number; title: string; sub?: string; children: ReactNode }) {
+function Part({ title, sub, children }: { title: string; sub?: string; children: ReactNode }) {
   return (
-    <section className="grid gap-x-6 gap-y-3 border-t border-border py-6 md:grid-cols-[13rem_minmax(0,1fr)]">
+    <section className="grid gap-x-6 gap-y-3 border-t border-border py-5 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div>
-        <h2 className="flex items-baseline gap-2 text-base font-semibold"><span className="tabular-nums text-muted-foreground">{n}.</span>{title}</h2>
+        <h3 className="text-base font-semibold">{title}</h3>
         {sub && <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">{sub}</p>}
       </div>
       <div className="min-w-0">{children}</div>
     </section>
   );
+}
+
+/** One row of the section, like the other Integrations rows; the line wraps on a phone instead of cutting off. */
+function Row({ icon, name, line, right, children, testId }: { icon: ReactNode; name: ReactNode; line: ReactNode; right?: ReactNode; children?: ReactNode; testId?: string }) {
+  return (
+    <div className="px-4 py-3.5 sm:px-5" data-testid={testId}>
+      <div className="flex items-center gap-3.5">
+        <span className="flex w-10 shrink-0 justify-center sm:w-12">{icon}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-foreground">{name}</p>
+          <div className="text-sm text-muted-foreground [text-wrap:pretty]">{line}</div>
+        </div>
+        {right && <div className="shrink-0">{right}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+const calTile = (icon: ReactNode) => <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-white dark:bg-white/10">{icon}</span>;
+const openBtn = "inline-flex h-8 items-center gap-1 rounded-full border border-input bg-background px-3.5 text-xs font-medium hover:bg-muted";
+function OpenBtn({ open, label, onClick, testId }: { open: boolean; label: string; onClick: () => void; testId: string }) {
+  return <button type="button" onClick={onClick} aria-expanded={open} className={openBtn} data-testid={testId}>{open ? "Close" : label}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} /></button>;
+}
+const SHORT: Record<Day, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+/** "Mon to Fri, 9:00 AM to 5:00 PM ET · 30 minutes · 15 minute gap": the saved hours in one line. */
+function hoursLine(s: Setup): string {
+  const on = DAYS.filter((d) => s.hours[d].on);
+  if (!on.length) return "No hours set yet";
+  const idx = on.map((d) => DAYS.indexOf(d));
+  const run = idx.every((v, i) => i === 0 || v === idx[i - 1] + 1);
+  const days = on.length === 1 ? SHORT[on[0]] : run ? `${SHORT[on[0]]} to ${SHORT[on[on.length - 1]]}` : on.map((d) => SHORT[d]).join(", ");
+  const same = on.every((d) => s.hours[d].from === s.hours[on[0]].from && s.hours[d].to === s.hours[on[0]].to);
+  const zone = zoneName(s.tz).match(/\(([^)]+)\)$/)?.[1] ?? "";
+  const when = same ? `${days}, ${hhmmLabel(s.hours[on[0]].from)} to ${hhmmLabel(s.hours[on[0]].to)}${zone ? ` ${zone}` : ""}` : `${days}, hours by day`;
+  return `${when} · ${s.length} minutes · ${s.gap === 0 ? "no gap" : `${s.gap} minute gap`}`;
 }
 
 type Draft = Pick<Setup, "tz" | "hours" | "length" | "gap" | "noticeHours" | "daysAhead">;
@@ -79,6 +117,8 @@ export function BookingSetup() {
   // A template picked into the form (29 Nov): its name, and the form as it was, for Undo. Save makes it live.
   const [applied, setApplied] = useState<{ name: string; before: Draft } | null>(null);
   useEffect(() => { if (s && !draft) setDraft(draftOf(s)); }, [s, draft]);
+  const [editOpen, setEditOpen] = useState(false);
+  const [listOpen, setListOpen] = useState(false);
   const dirty = !!(s && draft && JSON.stringify(draftOf(s)) !== JSON.stringify(draft));
 
   const save = useMutation({
@@ -87,7 +127,7 @@ export function BookingSetup() {
     onError: (e: Error) => toast({ title: "Not saved", description: e.message, variant: "destructive" }),
   });
 
-  if (isLoading || !draft) return <div className="mx-auto max-w-[920px] py-10 text-sm text-muted-foreground">{error ? (error as Error).message : "Loading your booking page…"}</div>;
+  if (isLoading || !draft) return <div className="px-5 py-4 text-sm text-muted-foreground" data-testid="booking-setup">{error ? (error as Error).message : "Loading your booking page…"}</div>;
   if (!s) return null;
   const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
   const setDay = (d: Day, p: Partial<WeekHours[Day]>) => set({ hours: { ...draft.hours, [d]: { ...draft.hours[d], ...p } } });
@@ -95,40 +135,43 @@ export function BookingSetup() {
   const pick = (t: Template) => { setApplied({ name: t.name, before: applied?.before ?? draft }); setDraft({ ...draft, hours: t.hours, length: t.length, gap: t.gap, noticeHours: t.noticeHours, daysAhead: t.daysAhead }); };
   const copy = () => { navigator.clipboard?.writeText(s.url).then(() => toast({ title: "Link copied" }), () => undefined); };
 
+  const booked = s.upcoming.filter((b) => b.status === "booked");
+  const next = booked[0];
   return (
-    <div className="mx-auto w-full max-w-[920px] pb-10 pt-6" data-testid="booking-setup">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 pb-5">
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold tracking-tight text-[#000741] dark:text-white">Booking page</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground [text-wrap:pretty]">Guests and sponsors pick a time you're free. You both get the invite, with your Studio link in it.</p>
-        </div>
-        <div className="flex items-center gap-1.5 text-sm">
-          <span className="min-w-0 break-all font-medium text-[#053877] dark:text-white" data-testid="booking-url">{pretty}</span>
-          <button type="button" onClick={copy} className="rounded-md p-1.5 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10" aria-label="Copy link"><Copy className="h-4 w-4" /></button>
-          <a href={s.url} target="_blank" rel="noreferrer" className="rounded-md p-1.5 text-muted-foreground hover:bg-black/5 dark:hover:bg-white/10" aria-label="Open your booking page"><ExternalLink className="h-4 w-4" /></a>
-        </div>
-      </div>
+    <div className="divide-y divide-border" data-testid="booking-setup">
+      <Calendar s={s} onSet={put} />
 
-      <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-border px-4 py-3" data-testid="booking-on">
-        <input type="checkbox" className="sr-only" checked={s.on} disabled={save.isPending} onChange={(e) => save.mutate({ on: e.target.checked }, { onSuccess: (v) => toast({ title: v.on ? "Your booking page is on" : "Your booking page is off", description: v.on ? pretty : "No one can book a time until you turn it back on." }) })} />
-        <Box on={s.on} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{s.on ? "Your booking page is on" : "Turn on your booking page"}</span>
-          <span className="block text-[13px] text-muted-foreground">{s.on ? "Anyone with the link can book a free time." : "Set your hours below, then turn it on to share the link."}</span>
-        </span>
-      </label>
+      <Row
+        testId="booking-page-row"
+        icon={<IconTile icon={CalendarCheck} />}
+        name={s.on ? "Booking page is on" : "Booking page is off"}
+        line={<span className="inline-flex max-w-full items-center gap-1"><span className="min-w-0 break-all" data-testid="booking-url">{pretty}</span>
+          <button type="button" onClick={copy} className="shrink-0 rounded-md p-1 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Copy link"><Copy className="h-3.5 w-3.5" /></button>
+          <a href={s.url} target="_blank" rel="noreferrer" className="shrink-0 rounded-md p-1 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Open your booking page"><ExternalLink className="h-3.5 w-3.5" /></a></span>}
+        right={
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold" data-testid="booking-on">
+            <input type="checkbox" className="sr-only" checked={s.on} disabled={save.isPending} onChange={(e) => save.mutate({ on: e.target.checked }, { onSuccess: (v) => toast({ title: v.on ? "Your booking page is on" : "Your booking page is off", description: v.on ? pretty : "No one can book a time until you turn it back on." }) })} />
+            <Box on={s.on} />{s.on ? "On" : "Off"}
+          </label>
+        }
+      />
 
-      <div className="mt-6">
-        <Calendar s={s} onSet={put} />
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border py-4" data-testid="booking-templates-row">
+      <Row
+        testId="booking-hours-row"
+        icon={<IconTile icon={Clock} />}
+        name="Hours and meetings"
+        line={hoursLine(s)}
+        right={<OpenBtn open={editOpen} label="Edit" onClick={() => setEditOpen((v) => !v)} testId="booking-edit" />}
+      >
+        {editOpen && <div className="mt-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pb-4 pt-4" data-testid="booking-templates-row">
           <TemplatesPicker onPick={pick} />
           {applied ? (
             <p className="text-sm [text-wrap:pretty]" data-testid="booking-template-applied">Filled from <b>{applied.name}</b>. Save to make it live. <button type="button" onClick={() => { setDraft(applied.before); setApplied(null); }} className={link} data-testid="booking-template-undo">Undo</button></p>
           ) : <p className="text-[13px] text-muted-foreground [text-wrap:pretty]">Switch between saved hours and meeting settings.</p>}
         </div>
 
-        <Part n={2} title="When you're free" sub="Your usual hours. Busy times in your calendar come off.">
+        <Part title="When you're free" sub="Your usual hours. Busy times in your calendar come off.">
           <ul className="space-y-1.5" data-testid="booking-hours">
             {DAYS.map((d) => {
               const h = draft.hours[d];
@@ -156,7 +199,7 @@ export function BookingSetup() {
           </div>
         </Part>
 
-        <Part n={3} title="The meeting">
+        <Part title="The meeting">
           <div className="grid gap-4 sm:grid-cols-2">
             <div><p className="mb-1.5 text-sm font-semibold">How long</p><Seg label="How long" items={LENGTHS} on={draft.length as (typeof LENGTHS)[number]} set={(length) => set({ length })} show={(v) => `${v} min`} /></div>
             <div><p className="mb-1.5 text-sm font-semibold">Gap between meetings</p><SelectBox label="Gap between meetings" value={draft.gap} set={(gap) => set({ gap })} options={GAPS.map((v) => ({ v, label: gapLabel(v) }))} w="w-44" /></div>
@@ -172,19 +215,31 @@ export function BookingSetup() {
           {dirty ? <Note>You have changes to save.</Note> : <Note>Put it on your SmartLink: add Book a meeting, then pick "My MilitaryVoices booking page".</Note>}
         </div>
 
-        <Upcoming s={s} onSet={put} />
-      </div>
+        </div>}
+      </Row>
+
+      <Row
+        testId="booking-upcoming"
+        icon={<IconTile icon={CalendarDays} />}
+        name="Coming up"
+        line={next ? `${booked.length} booked. Next: ${dayIn(next.start, s.tz)}, ${timeIn(next.start, s.tz)}` : s.on ? "No one has booked yet. Share your link and the bookings show here." : "Bookings show here once your page is on."}
+        right={booked.length > 0 ? <OpenBtn open={listOpen} label="See all" onClick={() => setListOpen((v) => !v)} testId="booking-see-all" /> : undefined}
+      >
+        {listOpen && booked.length > 0 && <Upcoming s={s} onSet={put} />}
+      </Row>
     </div>
   );
 }
 
-/** 1. Their calendar: connected (name, last check, Disconnect), or pick one and paste its address. */
+/** Their calendar: connected (name, last check, Disconnect), or Connect opens the pick-one-and-paste steps. */
 function Calendar({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
   const { toast } = useToast();
   const [cal, setCal] = useState<Cal>("google");
   const [find, setFind] = useState(false);
   const [address, setAddress] = useState("");
   const [err, setErr] = useState("");
+  // The Invite page's "Set it up" lands here (#calendar): open the steps straight away when nothing's connected.
+  const [open, setOpen] = useState(() => !s.calendar && typeof window !== "undefined" && window.location.hash === "#calendar");
   const c = CALS[cal];
   const connect = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/host/booking/calendar", { address })).json() as Promise<Setup>,
@@ -204,20 +259,25 @@ function Calendar({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
   const k: CalendarKind | undefined = s.calendar?.kind;
 
   return (
-    <Part n={1} title="Your calendar" sub="So no one books a time you're already busy.">
-      {s.calendar && k ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-testid="cal-connected">
-          <CalIcon kind={k} />
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">{CAL_NAME[k]} connected</p>
-            {s.calendar.error
-              ? <Note tone="error">{s.calendar.error} We'll keep trying. If it keeps failing, disconnect and paste a new address.</Note>
-              : <Note>Busy times checked {ago(s.calendar.checkedAt)}. We only look at when you're busy.</Note>}
-          </div>
-          <button type="button" onClick={() => drop.mutate()} disabled={drop.isPending} className="text-sm font-semibold text-[#667085] hover:text-[#b42318]" data-testid="cal-disconnect">Disconnect</button>
-        </div>
-      ) : (
-        <>
+    s.calendar && k ? (
+      <Row
+        testId="cal-connected"
+        icon={calTile(<CalIcon kind={k} />)}
+        name={CAL_NAME[k]}
+        line={s.calendar.error
+          ? <span className="text-[#b42318] dark:text-[#fda29b]">{s.calendar.error} We'll keep trying. If it keeps failing, disconnect and paste a new address.</span>
+          : <>Connected. Busy times checked {ago(s.calendar.checkedAt)}.</>}
+        right={<button type="button" onClick={() => drop.mutate()} disabled={drop.isPending} className="text-sm font-semibold text-[#667085] hover:text-[#b42318]" data-testid="cal-disconnect">Disconnect</button>}
+      />
+    ) : (
+      <Row
+        testId="cal-row"
+        icon={calTile(<CalendarDays className="h-5 w-5 text-muted-foreground" />)}
+        name="Your calendar"
+        line="Google, Outlook or Apple. So no one books a time you're already busy."
+        right={<OpenBtn open={open} label="Connect" onClick={() => setOpen((v) => !v)} testId="cal-open" />}
+      >
+        {open && <div className="mt-4">
           <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Which calendar">
             {(Object.keys(CALS) as Cal[]).map((x) => (
               <button key={x} type="button" role="radio" aria-checked={cal === x} onClick={() => { setCal(x); setErr(""); }}
@@ -256,9 +316,9 @@ function Calendar({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
               <p className="mt-2 flex items-start gap-1.5 text-[13px] text-muted-foreground"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />Stored sealed: the address shows your events, so only our system reads it, and only for busy times.</p>
             </form>
           </div>
-        </>
-      )}
-    </Part>
+        </div>}
+      </Row>
+    )
   );
 }
 
@@ -273,12 +333,9 @@ function Upcoming({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
   });
   const list = s.upcoming.filter((b) => b.status === "booked");
   return (
-    <section className="mt-10" data-testid="booking-upcoming">
-      <h2 className="text-base font-semibold">Coming up</h2>
-      {list.length === 0 ? (
-        <p className="mt-2 text-sm text-muted-foreground">{s.on ? "No one has booked yet. Share your link and the bookings show here." : "Bookings show here once your page is on."}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-border border-y border-border">
+    <div className="mt-3" data-testid="booking-list">
+      {(
+        <ul className="divide-y divide-border border-t border-border">
           {list.map((b) => (
             <li key={b.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 py-3" data-testid={`booking-row-${b.id}`}>
               <div className="w-full text-sm sm:w-56 sm:shrink-0">
@@ -302,6 +359,6 @@ function Upcoming({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }

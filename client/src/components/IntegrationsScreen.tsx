@@ -6,10 +6,11 @@ import { PodcastStatsRows, useHostedHere } from "@/components/PodcastStats";
 import { platformLabel, formatFollowers, ALL_PLATFORMS } from "@/components/SocialIcons";
 import { BrandMark, BrandGroup } from "@/components/BrandMark";
 import type { ProfileRow, SocialAccount } from "@shared/schema";
-import { Check, ChevronDown, Headphones, Link2, Radio, RefreshCw, Share2, Video, Webhook } from "lucide-react";
+import { CalendarCheck, Check, ChevronDown, Headphones, Link2, Radio, RefreshCw, Share2, Video, Webhook } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
 import { useRadioSwitch } from "@/lib/radioSwitch";
 import { ConnectedApps } from "@/components/ConnectedApps";
+import { BookingSetup } from "@/components/booking/BookingSetup";
 
 /**
  * Integrations as lists you read down: your social accounts, where your
@@ -115,6 +116,18 @@ export function IntegrationsScreen({
         </div>
         <LiveSettings />
       </div>
+
+      {/* The calendar and booking page (18 Dec, Andrew: "I had a hard time finding the calendar settings. I would move
+          that to settings under integrations"). The Invite page's status line links here (#calendar). */}
+      <Overline>Guests</Overline>
+      <Group
+        id="calendar"
+        icon={<CalendarCheck className="h-4 w-4" />}
+        title="Calendar & booking page"
+        line="Guests pick a time you're free. Busy times in your calendar come off."
+      >
+        <BookingSetup />
+      </Group>
 
       <Overline>Coming in</Overline>
       {/* Every way a show made somewhere else lands in the Library, together: Zoom, StreamYard/Restream/OBS, Zapier.

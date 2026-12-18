@@ -23,15 +23,22 @@ export default function HelpGuests() {
         eyebrow="Help · Guests"
         title="Guests: invite one, find one, or be one"
         lead={<><strong>Guests</strong> in your menu has three pages: <strong>Invite a guest</strong>, <strong>Find guests</strong> and <strong>Be a guest</strong>. The two finders search {ADDONS.discovery.name} for you. It's included with {PLANS.pro.name}, and is a {cents(ADDONS.discovery.cents)} a month add-on on {PLANS.creator.name}.</>}
-        toc={[["#invite", "Invite a guest"], ["#find", "Find guests"], ["#email", "Find their email"], ["#pitch", "Be a guest"], ["#saved", "Search and Saved"], ["#support", "Help and contact"]]}
+        toc={[["#invite", "Invite a guest"], ["#booking", "Your booking page"], ["#find", "Find guests"], ["#email", "Find their email"], ["#pitch", "Be a guest"], ["#saved", "Search and Saved"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="invite" title="Invite a guest">
           <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Invite a guest</strong>.</HelpStep>
           <HelpStep k="b">Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview.</HelpStep>
-          <HelpStep k="c">Want them to pick the time? Tick <strong>Include my booking page</strong>. Your booking page is set up on the same page, below the invite: your hours, how long, and your calendar.</HelpStep>
+          <HelpStep k="c">Want them to pick the time? Tick <strong>Let them pick a time from your booking page</strong>. The line above the form says if your booking page is on, with a link to its settings.</HelpStep>
+          <HelpStep k="d">Your sent invitations, and their answers, are under <strong>Sent invitations</strong> at the top right.</HelpStep>
         </HelpSection>
 
-        <HelpSection n={2} id="find" title="Find guests">
+        <HelpSection n={2} id="booking" title="Your booking page and calendar">
+          <HelpStep k="a">Press your name at the top of the menu, then <strong>Integrations</strong>. Find <strong>Calendar &amp; booking page</strong>. The <strong>Settings</strong> link on Invite a guest goes straight there.</HelpStep>
+          <HelpStep k="b">Press <strong>Connect</strong> beside <strong>Your calendar</strong>, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.</HelpStep>
+          <HelpStep k="c">Tick <strong>On</strong> to turn your booking page on. Press <strong>Edit</strong> beside <strong>Hours and meetings</strong> to set your hours, how long, and the gap between meetings.</HelpStep>
+        </HelpSection>
+
+        <HelpSection n={3} id="find" title="Find guests">
           <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Find guests</strong>.</HelpStep>
           <HelpStep k="b">Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.</HelpStep>
           <HelpStep k="c">Open someone. Under <strong>Book them</strong>:</HelpStep>
@@ -42,7 +49,7 @@ export default function HelpGuests() {
           </ul>
         </HelpSection>
 
-        <HelpSection n={3} id="email" title="Find their email">
+        <HelpSection n={4} id="email" title="Find their email">
           <p><strong>Find their email</strong> looks a person up by their X account. Each one uses a contact email from your month:</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>{ADDONS.discovery.reveals} a month with {ADDONS.discovery.name}, or {FREE_DISCOVERY.reveals} with {PLANS.creator.name} on its own.</li>
@@ -52,7 +59,7 @@ export default function HelpGuests() {
           <p className="mt-3">See <Link href="/help/account#credits" className="font-medium text-primary hover:underline">credits and {ADDONS.discovery.name}</Link>.</p>
         </HelpSection>
 
-        <HelpSection n={4} id="pitch" title="Be a guest">
+        <HelpSection n={5} id="pitch" title="Be a guest">
           <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Be a guest</strong>.</HelpStep>
           <HelpStep k="b">Search what you'd talk about: leadership, transition, faith. You'll see podcasts that have guests and put out an episode in the last 90 days.</HelpStep>
           <HelpStep k="c">Open one to see its host and how to reach them.</HelpStep>
@@ -61,7 +68,7 @@ export default function HelpGuests() {
           <HelpNote>No email for a show? Paste your pitch into their website's contact form, or send it to them on social.</HelpNote>
         </HelpSection>
 
-        <HelpSection n={5} id="saved" title="Search and Saved">
+        <HelpSection n={6} id="saved" title="Search and Saved">
           <p>At the top of both finders, switch between <strong>Search</strong> and what you've saved: <strong>Saved guests</strong> on Find guests, <strong>Saved shows</strong> on Be a guest.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>Open one to pick up where you left off.</li>
@@ -70,7 +77,7 @@ export default function HelpGuests() {
           <p className="mt-3">Your saved guests are in <strong>Search profiles</strong> too, under Saved.</p>
         </HelpSection>
 
-        <HelpContact n={6} />
+        <HelpContact n={7} />
 
         <HelpCta icon={Mic2} text="Invite a guest, Find guests and Be a guest are under Guests in your menu." label="Find a guest" href="/host/dashboard/find-guests" />
       </HelpArticle>

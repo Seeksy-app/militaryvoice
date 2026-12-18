@@ -1,7 +1,10 @@
 import { useRadioSwitch } from "@/lib/radioSwitch";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Eye, Loader2, Send, Trash2 } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eye, Inbox, Loader2, Send, Trash2 } from "lucide-react";
+import { Link } from "wouter";
+import { CAL_NAME, CalIcon } from "@/components/booking/bookingUi";
+import type { BookingSetup } from "@shared/booking";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -12,7 +15,6 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { CopyField } from "@/components/OwnEncoder";
 import { WatchLinkCard } from "@/components/WatchLink";
-import { Art3D, IconTile } from "@/components/ui/icon-tile";
 import { otherLinkCopy } from "@shared/guestWhere";
 import { canLookUp } from "@shared/guestBrief";
 import { BriefAsk, BriefCard, useBriefAllowance, useStartBrief } from "@/components/GuestBrief";
@@ -34,7 +36,6 @@ const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map(
 const shortWhen = (g: Invite) => (g.whenIso ? new Date(g.whenIso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(/, (\d+:\d+)/, " · $1").replace(/^(\w+), /, "$1, ") : g.whenText);
 /** The "When" line the email carries, from the form's datetime-local value. */
 const whenLabel = (v: string) => (v ? new Date(v).toLocaleString("en-US", { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }) : "");
-const tabCls = (on: boolean) => `border-b-2 px-0.5 pb-2 text-sm font-medium transition-colors ${on ? "border-[#053877] font-semibold text-[#053877] dark:border-[#8fb5e8] dark:text-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`;
 /** Where the interview is recorded or goes out live (Andrew, 25 Nov): our studio first, then Zoom, then the tools that stream in. */
 type Where = "studio" | "zoom" | "streamyard" | "restream" | "obs" | "booth";
 const OUTSIDE: Record<"streamyard" | "restream" | "obs", { name: string; link: string; steps: string }> = {
@@ -54,6 +55,28 @@ function StatusTag({ st }: { st: State }) {
   // A dot and plain words, no pastel fill (Andrew, 25 Nov: picked A).
   const s = STATUS[st];
   return <span className="inline-flex basis-full items-center gap-2 text-sm font-medium text-foreground/80 sm:basis-auto sm:pr-1"><span className={`h-2 w-2 rounded-full ${s.dot}`} />{s.label}</span>;
+}
+
+/** Where the booking page and calendar are set up (Integrations, in the account menu, since 18 Dec). */
+export const BOOKING_SETUP_HREF = "/host/dashboard/integrations#calendar";
+
+/**
+ * One quiet line over the form: is the booking page on, is a calendar connected, and the way to its settings
+ * (Andrew, 18 Dec: "I had a hard time finding the calendar settings ... add a link on the Invite page").
+ */
+function BookingLine({ setup }: { setup?: BookingSetup }) {
+  if (!setup) return null;
+  const cal = setup.calendar?.kind;
+  const what = !setup.on ? <><b>Booking page off</b><span className="text-muted-foreground"> · guests can't pick a time yet</span></>
+    : cal ? <><b>Booking page on</b><span className="text-muted-foreground"> · {CAL_NAME[cal]} connected</span></>
+    : <><b>Booking page on</b><span className="text-muted-foreground"> · no calendar connected, so guests see all your hours</span></>;
+  return (
+    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-xl border border-border bg-card px-3.5 py-2.5 text-[13px]" data-testid="invite-booking-line">
+      {cal && setup.on ? <CalIcon kind={cal} className="h-4 w-4 shrink-0" /> : <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" />}
+      <span className="min-w-0 flex-1 [text-wrap:pretty]">{what}</span>
+      <Link href={BOOKING_SETUP_HREF} className="ml-auto inline-flex items-center gap-0.5 whitespace-nowrap font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="invite-booking-settings">{!setup.on ? "Set it up" : cal ? "Settings" : "Connect a calendar"}<ChevronRight className="h-3.5 w-3.5" /></Link>
+    </div>
+  );
 }
 
 /** The guest's name for the card is theirs to type: an invitation from the host asks them, with the photo they want shown. */
@@ -104,7 +127,9 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   // The note and own questions open from their "+ Add…" links; the email preview starts open (Andrew, 26 Nov).
   const [noteOpen, setNoteOpen] = useState(false);
   const [qsOpen, setQsOpen] = useState(false);
-  const [preview, setPreview] = useState(true);
+  // Wide screens show the email beside the form; narrower ones open it from "Preview the email" (A, Andrew 18 Dec).
+  const [preview, setPreview] = useState(false);
+  const setup = useQuery<BookingSetup>({ queryKey: ["/api/host/booking"], queryFn: async () => (await apiRequest("GET", "/api/host/booking")).json(), retry: false });
   const sender = useQuery<{ slug: string; address: string; replyTo: string; fromShow?: boolean; who?: string; show?: string; studioLink?: string; booking?: { on: boolean; url: string } }>({ queryKey: ["/api/host/guest-invites/sender", pickedShow], queryFn: async () => (await apiRequest("GET", `/api/host/guest-invites/sender${pickedShow ? `?show=${pickedShow}` : ""}`)).json() });
   // "Include my booking page so they can pick a time" (Andrew approved the mockup, 29 Nov): ticked for them while their
   // booking page is on. Then there's no day or time to set, and the meeting link is optional (the booking confirmation
@@ -150,15 +175,30 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
     onError: (e) => toast({ title: "Couldn't send that", description: say(e), variant: "destructive" }),
   });
   const del = useMutation({ mutationFn: async (id: number) => apiRequest("DELETE", `/api/host/guest-invites/${id}`), onSuccess: () => void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }) });
+  const emailPreview = <InvitePreview who={sender.data?.who ?? "Your host"} show={sender.data?.show ?? ""} studioLink={sender.data?.studioLink ?? ""} guestName={f.guestName} when={withBooking ? "" : f.when} where={where} link={f.zoomLink.trim()} linkLater={linkLater && !withBooking} note={f.note} bookingUrl={withBooking ? sender.data?.booking?.url ?? "" : ""} />;
   const copy = async (link: string) => { try { await navigator.clipboard.writeText(link); toast({ title: "Link copied" }); } catch { toast({ title: link }); } };
 
   return (
     <div className="space-y-6" data-testid="guest-invites">
-      <div className="-mt-1 flex gap-5 overflow-x-auto whitespace-nowrap border-b border-border [scrollbar-width:none]" role="tablist">
-        <button type="button" role="tab" aria-selected={sub === "new"} onClick={() => setSub("new")} className={tabCls(sub === "new")} data-testid="invite-sub-new">Invite a guest</button>
-        <button type="button" role="tab" aria-selected={sub === "list"} onClick={() => setSub("list")} className={tabCls(sub === "list")} data-testid="invite-sub-list">Invitations <span className="tabular-nums text-muted-foreground">{all.length || ""}</span></button>
-      </div>
-      {(saved.data?.length ?? 0) > 0 && (
+      {/* Version A (Andrew, 18 Dec: "A, button + email beside"): the page's title with Sent invitations as a real button,
+          in place of the small tab row and the step strip. */}
+      {sub === "new" ? (
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+            <h1 className="text-2xl font-bold tracking-tight text-[#000741] dark:text-white">Invite a guest</h1>
+            <p className="mt-0.5 text-sm text-muted-foreground [text-wrap:pretty]">{withBooking ? "We email them from you. They pick a time, answer a few questions, and join with one link." : "We email them from you. They answer a few questions, send their photo, and join with one link."}</p>
+          </div>
+          <button type="button" onClick={() => setSub("list")} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold shadow-sm hover:bg-muted" data-testid="invite-sub-list">
+            <Inbox className="h-4 w-4 text-muted-foreground" />Sent invitations{all.length > 0 && <span className="tabular-nums text-muted-foreground">{all.length}</span>}<ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </button>
+        </div>
+      ) : (
+        <div>
+          <button type="button" onClick={() => setSub("new")} className="-ml-1 inline-flex items-center gap-0.5 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="invite-sub-new"><ChevronLeft className="h-4 w-4" />Invite a guest</button>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#000741] dark:text-white">Sent invitations</h1>
+        </div>
+      )}
+      {sub === "new" && (saved.data?.length ?? 0) > 0 && (
         <div data-testid="guest-saved">
           <h3 className="text-lg font-semibold">Saved from your browser</h3>
           <p className="text-xs text-muted-foreground">People you added with the MilitaryVoices extension. Press Invite to start their invitation.</p>
@@ -232,33 +272,10 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
 
       {sub === "new" && <>
 
-      {/* Version A (Andrew, 26 Nov: "I like this format"): a slim header and the three steps, the form in two
-          columns, the note and questions behind "+ Add…" links, and the email they'll get open underneath. */}
-      <div data-testid="guest-invite-new">
-        <div className="flex items-center gap-3">
-          <IconTile art="send" size="sm" />
-          <div className="min-w-0">
-            <h2 className="text-xl font-bold tracking-tight">Invite a guest</h2>
-            <p className="text-sm text-muted-foreground [text-wrap:pretty]">We email them from you. You get their answers and photo before the interview.</p>
-          </div>
-        </div>
-        {/* Phones skip the steps: the line above already says it (UI/UX, 26 Nov). */}
-        {/* With the booking page they pick a time first, and the questions come after (PM, 29 Nov). */}
-        <div className="mt-3 hidden flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded-xl border border-border bg-card px-3 py-2 text-[13px] font-medium text-muted-foreground sm:flex" data-testid="invite-steps">
-          {withBooking ? <>
-            <span className="inline-flex items-center gap-1.5"><Art3D name="calendar" size={18} />Pick a time</span>
-            <span aria-hidden className="text-muted-foreground/50">→</span>
-            <span className="inline-flex items-center gap-1.5"><Art3D name="clipboard" size={18} />Answer a few questions</span>
-          </> : <>
-            <span className="inline-flex items-center gap-1.5"><Art3D name="clipboard" size={18} />They answer a few questions</span>
-            <span aria-hidden className="text-muted-foreground/50">→</span>
-            <span className="inline-flex items-center gap-1.5"><Art3D name="camera" size={18} />Send their photo</span>
-          </>}
-          <span aria-hidden className="text-muted-foreground/50">→</span>
-          <span className="inline-flex items-center gap-1.5"><Art3D name="link" size={18} />Join with one link</span>
-        </div>
-
-      <div className="mt-3.5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_21rem]" data-testid="guest-invite-new">
+      <div className="min-w-0 space-y-3">
+      <BookingLine setup={setup.data} />
+      <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
         <form data-testid="guest-invite-form" className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); const fix = typoFix(f.guestEmail); if (!where) { setNeedWhere(true); document.getElementById("gi-f-where")?.focus(); return; } if (fix && window.confirm(`Is ${f.guestEmail} right? It looks like it should end in .com (${fix}).\n\nOK sends it to ${f.guestEmail}. Cancel lets you fix it.`) === false) return; if (byLink && !withBooking && !f.zoomLink.trim() && !linkLater) { setNeedLink(true); document.getElementById("gi-f-zoom")?.focus(); return; } send.mutate(); }}>
           {many && (
             <div className="flex flex-col gap-1.5 sm:col-span-2" data-testid="invite-show">
@@ -298,12 +315,12 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
             <label htmlFor="gi-f-book" className={`flex items-start gap-3 rounded-xl border border-border p-3.5 sm:col-span-2 ${bookingOn ? "cursor-pointer" : ""}`} data-testid="invite-booking">
               <Checkbox id="gi-f-book" checked={withBooking} disabled={!bookingOn} onCheckedChange={(v) => setBookIt(v === true)} className="mt-0.5 shrink-0" data-testid="invite-booking-box" />
               <span className="min-w-0">
-                <span className={`block text-sm font-semibold ${bookingOn ? "" : "text-muted-foreground"}`}>Include my booking page so they can pick a time</span>
+                <span className={`block text-sm font-semibold ${bookingOn ? "" : "text-muted-foreground"}`}>Let them pick a time from your booking page</span>
                 {bookingOn ? <>
                   <span className="mt-0.5 block break-all text-sm font-medium">{(sender.data?.booking?.url ?? "").replace(/^https?:\/\/(www\.)?/, "")}</span>
                   <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">{where === "studio" ? "They pick a time you're free, and you meet in your MilitaryVoices Studio. No day or time to set here." : "They pick a time you're free. No day or time to set here."}</span>
                 </> : (
-                  <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">Turn on your <a href="/host/dashboard/guests#booking" className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Booking page</a> first. Until then, set the day and time here.</span>
+                  <span className="mt-1 block text-xs text-muted-foreground [text-wrap:pretty]">Turn on your <Link href={BOOKING_SETUP_HREF} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">booking page</Link> first. Until then, set the day and time here.</span>
                 )}
               </span>
             </label>
@@ -386,11 +403,13 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
                 </div>
               )}
             </div>
-            <button type="button" onClick={() => setPreview((v) => !v)} className="inline-flex shrink-0 items-center gap-1.5 self-start text-sm font-semibold text-[#053877] hover:underline sm:self-auto dark:text-[#8fb5e8]" aria-expanded={preview} data-testid="invite-preview-toggle"><Eye className="h-4 w-4" />{preview ? "Hide the email" : "Preview the email"}</button>
+            <button type="button" onClick={() => setPreview((v) => !v)} className="inline-flex shrink-0 items-center gap-1.5 self-start text-sm font-semibold xl:hidden text-[#053877] hover:underline sm:self-auto dark:text-[#8fb5e8]" aria-expanded={preview} data-testid="invite-preview-toggle"><Eye className="h-4 w-4" />{preview ? "Hide the email" : "Preview the email"}</button>
           </div>
         </form>
-        {preview && <InvitePreview who={sender.data?.who ?? "Your host"} show={sender.data?.show ?? ""} studioLink={sender.data?.studioLink ?? ""} guestName={f.guestName} when={withBooking ? "" : f.when} where={where} link={f.zoomLink.trim()} linkLater={linkLater && !withBooking} note={f.note} bookingUrl={withBooking ? sender.data?.booking?.url ?? "" : ""} />}
       </div>
+      {preview && <div className="xl:hidden">{emailPreview}</div>}
+      </div>
+      <div className="hidden xl:sticky xl:top-6 xl:block xl:self-start">{emailPreview}</div>
       </div>
       </>}
     </div>
@@ -407,9 +426,17 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
   const other = isOutside(where) ? otherLinkCopy(where, who) : null;
   const url = (u: string) => <span className="break-all text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">{u}</span>;
   return (
-    <div className="mt-4 rounded-xl border border-border bg-[#fbfcfe] p-4 text-[13px] leading-relaxed dark:bg-white/5" data-testid="invite-preview">
-      <p className="border-b border-border pb-2 text-xs text-muted-foreground"><b className="text-foreground">{who} via MilitaryVoices</b> · {who} invites you to be a guest on {show || "their podcast"}</p>
-      <p className="mt-2.5 text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#B9770E]">You're invited</p>
+    // A framed message (A, Andrew 18 Dec): who it's from and the subject, then the email's own body.
+    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm" data-testid="invite-preview">
+      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
+        <p className="text-[13px] font-semibold">The email they get</p>
+        <span className="text-xs text-muted-foreground">Updates as you type</span>
+      </div>
+      <div className="px-4 py-3 text-[13px] leading-relaxed">
+      <p className="text-xs text-muted-foreground"><b className="text-foreground">{who} via MilitaryVoices</b></p>
+      <p className="text-xs text-muted-foreground [text-wrap:pretty]">{who} invites you to be a guest on {show || "their podcast"}</p>
+      <div className="mt-3 rounded-xl bg-[#f6f8fb] p-4 dark:bg-white/5">
+      <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-[#B9770E]">You're invited</p>
       <p className="mt-0.5 text-[15px] font-bold [text-wrap:balance]">Hi {first}, you're invited to {show || "the podcast"}</p>
       <p className="mt-1.5">{who} would like you as a guest.</p>
       {/* With the booking page, Pick a time leads: the join link below is for the time they pick. */}
@@ -441,7 +468,9 @@ function InvitePreview({ who, show, studioLink, guestName, when, where, link, li
         <p className="mt-2.5">To get ready, please answer a few quick questions and add the photo you'd like shown with your name. It takes about five minutes.</p>
         <span className="mt-2.5 inline-block rounded-full bg-[#053877] px-3.5 py-1.5 text-xs font-semibold text-white">Answer a few questions</span>
       </>}
+      </div>
       <p className="mt-3 text-[11px] text-muted-foreground">Sent for {who} through MilitaryVoices.io. Reply to this email to reach them.</p>
+      </div>
     </div>
   );
 }

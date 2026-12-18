@@ -718,9 +718,11 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   useEffect(() => {
     const slug = SCREEN_SLUG[screen];
     if (!tab || !slug) return;
+    // The booking page setup sat under Invite a guest (/guests#booking) until 18 Dec; it's in Integrations now.
+    if (screen === "booking" && window.location.hash === "#booking") { navigate("/host/dashboard/integrations#calendar", { replace: true }); return; }
     if (oldGuestTab) { window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.hash}`); return; }
     if (tab.toLowerCase() !== slug) window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.search}${window.location.hash}`);
-  }, [tab, screen, oldGuestTab]);
+  }, [tab, screen, oldGuestTab, navigate]);
   // An admin (in their own seat or viewing as someone): their buttons sit at
   // the top of each screen, not in the nav. Same query SeatSwitcher reads.
   const { data: adminMe } = useQuery<{ email: string }>({ queryKey: ["/api/admin/me"], retry: false, staleTime: 300_000 });
