@@ -8779,6 +8779,27 @@ export function registerRoutes(app: Express): void {
   });
 
   /**
+   * Admin (18 Dec 2026): point a finished edit back at an earlier edited copy of the same recording, e.g. after a test
+   * re-run made a duplicate, so the duplicate can go without leaving the edit (and the episode's video) pointing at
+   * nothing. Only one of this recording's own edited copies; nothing else in the edit changes. { resultId }.
+   */
+  app.post("/api/admin/recordings/:id/edit-result", requireAdmin, async (req, res) => {
+    if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
+    const rec = await storage.getRecording(Number(req.params.id));
+    if (!rec) return res.status(404).json({ message: "No such recording." });
+    let e: EpisodeEdit | null = null;
+    try { e = rec.episodeEdit ? JSON.parse(rec.episodeEdit) : null; } catch { e = null; }
+    if (!e || e.status !== "done") return res.status(409).json({ message: "That recording has no finished edit." });
+    const target = await storage.getRecording(Number(req.body?.resultId));
+    if (!target || target.status !== "Ready" || target.email.trim().toLowerCase() !== rec.email.trim().toLowerCase() || !new RegExp(`^CLEAN_EDIT_${rec.id}(_|$)`).test(target.egressId)) {
+      return res.status(400).json({ message: "That isn't one of this recording's edited copies." });
+    }
+    const was = e.resultId ?? null;
+    await storage.setEpisodeEdit(rec.id, JSON.stringify({ ...e, resultId: target.id }));
+    res.json({ ok: true, recordingId: rec.id, resultId: target.id, was });
+  });
+
+  /**
    * Admin: publish every draft (with audio) in one hosted show, on its own dates (27 Nov 2026, Warriors' Voice). Sends no
    * email or push. Listen Notes and the app pings (WebSub, Podcast Index, Podping) only with listenNotes / announce true.
    * { dryRun?: boolean (default true), mode: "today" | "weekly", skipIds?: number[], listenNotes?: boolean, announce?: boolean }.

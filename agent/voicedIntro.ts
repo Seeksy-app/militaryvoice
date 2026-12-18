@@ -119,14 +119,14 @@ export async function writeIntroLine(v: VoicedBookends, lines: TranscriptLine[])
         type: "object",
         properties: {
           has_guest: { type: "boolean", description: `True if anyone besides ${v.hostFull} is interviewed or takes part as a guest of the show. Clips the host plays, or callers' names he mentions, don't count.` },
-          topic: { type: "string", description: `What ${v.host} shares, as said aloud after "${v.host} shares": one line, at most about 25 words, concrete (the tips, the story, the mission), plain words, no hype. For example "simple ways for military families to handle holiday season stress".` },
+          topic: { type: "string", description: `What ${v.host} shares, as said aloud after "${v.host} shares": one line, at most about 25 words, concrete (the tips, the story, the mission), plain words, no hype. For example "simple ways for military families to handle holiday season stress". Only what the episode itself says: no \"best-selling\", \"award-winning\", \"#1\" or any other claim unless someone in the episode says it.` },
         },
         required: ["has_guest", "topic"],
       } : {
         type: "object",
         properties: {
-          guest: { type: "string", description: `Who the guest is, as said aloud in the line: their rank or role as the episode states it, then their name exactly as "${v.guestName}". For example "retired Green Beret Lieutenant Colonel Scott Mann". Only what the episode itself says; no guesses.` },
-          topic: { type: "string", description: `What they talk about, as said aloud in the line: one line, at most about 30 words, concrete (the story, the book, the mission), plain words, no hype.` },
+          guest: { type: "string", description: `Who the guest is, as said aloud in the line: their rank or role as the episode states it, then their name exactly as "${v.guestName}". For example "retired Green Beret Lieutenant Colonel Scott Mann". Only what the episode itself says; no guesses, and no \"best-selling\", \"award-winning\" or \"#1\" unless someone in the episode says it.` },
+          topic: { type: "string", description: `What they talk about, as said aloud in the line: one line, at most about 30 words, concrete (the story, the book, the mission), plain words, no hype. Only what the episode itself says: no \"best-selling\", \"award-winning\", \"#1\" or any other claim unless someone in the episode says it.` },
         },
         required: ["guest", "topic"],
       },
