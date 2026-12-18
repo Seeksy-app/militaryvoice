@@ -7,6 +7,7 @@
  * From is an account AND whose DKIM Resend checked as "pass" (senderVerified below). Everyone else gets
  * the help articles only, and is never told whether an account exists.
  */
+import type { Express, RequestHandler } from "express";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { hostedEpisodes, hostedShows, siteSettings } from "../shared/schema.js";
@@ -185,6 +186,37 @@ export async function senderVerified(fromEmail: string, resendId: string): Promi
   const known = await hasAccount(e);
   console.log(`Inbound auth ${resendId}: spf=${auth?.spf ?? "?"} dkim=${auth?.dkim ?? "?"} dmarc=${auth?.dmarc ?? "?"} account=${known ? "yes" : "no"}`);
   return known && auth?.dkim === "pass";
+}
+
+/**
+ * Admin: the switch and the per-account zones, so neither needs a hand-written DB row.
+ * GET → { switch }. PUT { switch?: "" | "on" | "<account email>, <account email>", zone?: { email, value: "America/Los_Angeles|California time" | "" } }.
+ */
+const looksLikeEmail = (x: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x);
+export function registerAccountFactsAdmin(app: Express, requireAdmin: RequestHandler): void {
+  app.get("/api/admin/alex-account", requireAdmin, async (_req, res) => {
+    res.json({ switch: (await storage.getSetting("alex:account").catch(() => null)) ?? "" });
+  });
+  app.put("/api/admin/alex-account", requireAdmin, async (req, res) => {
+    if ((req as any).studioHost || (req as any).eventAdmin) return res.status(403).json({ message: "Admins only." });
+    const b = req.body ?? {};
+    const out: Record<string, string> = {};
+    if (typeof b.switch === "string") {
+      const v = b.switch.trim().toLowerCase();
+      if (v && v !== "on" && !v.split(/[,\s]+/).filter(Boolean).every(looksLikeEmail)) return res.status(400).json({ message: "Blank, \"on\", or account emails separated by commas." });
+      await storage.setSetting("alex:account", v);
+      out.switch = v ? (v === "on" ? "on" : `${v.split(/[,\s]+/).filter(Boolean).length} account(s)`) : "";
+    }
+    if (b.zone && typeof b.zone.email === "string") {
+      const email = b.zone.email.trim().toLowerCase();
+      const value = String(b.zone.value ?? "").trim();
+      if (!looksLikeEmail(email)) return res.status(400).json({ message: "Which account?" });
+      if (value && !validZone(value.split("|")[0].trim())) return res.status(400).json({ message: "Not a time zone (e.g. America/Los_Angeles)." });
+      await storage.setSetting(`tz:${email}`, value);
+      out.zone = value ? (await zoneFor(email)).label : "";
+    }
+    res.json(out);
+  });
 }
 
 /** We hold something of theirs: a show, a recording, a plan or a booking. */

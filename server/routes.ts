@@ -10,7 +10,7 @@ import { sql } from "drizzle-orm";
 import { requireHuman, turnstileSiteKey } from "./turnstile.js";
 import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, type HelpTurn } from "./help.js";
 import { registerHelpDesk, openQuestion, askerEmail, learnedForAlex, WAIT_MS, waitingHelpRow } from "./helpDesk.js";
-import { accountFactsFor, ACCOUNT_RULES } from "./accountFacts.js";
+import { accountFactsFor, ACCOUNT_RULES, registerAccountFactsAdmin } from "./accountFacts.js";
 import { registerGuide } from "./guide.js";
 import { KINDS, effectiveSchedule, cardInput, caption as campaignCaption, isKind, type CampaignContext } from "./campaign.js";
 import { uploadPhoto, uploadShowAsset, signedAssetUpload, listShowAssets } from "./photoStorage.js";
@@ -7653,6 +7653,7 @@ export function registerRoutes(app: Express): void {
   registerSurvey(app, requireAdmin);
   registerSms(app, requireAdmin);
   registerHelpDesk(app, requireAdmin);
+  registerAccountFactsAdmin(app, requireAdmin);
   registerGuide(app, requireHostSession, requireAdmin);
   registerSceneLog(app, requireAdmin);
   registerPeople(app, requireAdmin);
