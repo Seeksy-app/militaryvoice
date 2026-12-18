@@ -579,33 +579,38 @@ Guests in your menu has three pages: Invite a guest, Find guests and Be a guest.
 1 Invite a guest
 a In the menu, under Guests, press Invite a guest.
 b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview.
-c Want them to pick the time? Tick Include my booking page. Your booking page is set up on the same page, below the invite: your hours, how long, and your calendar.
-2 Find guests
+c Want them to pick the time? Tick Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
+d Your sent invitations, and their answers, are under Sent invitations at the top right.
+2 Your booking page and calendar
+a Press your name at the top of the menu, then Integrations. Find Calendar & booking page. The Settings link on Invite a guest goes straight there.
+b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
+c Tick On to turn your booking page on. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings.
+3 Find guests
 a In the menu, under Guests, press Find guests.
 b Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.
 c Open someone. Under Book them:
 Invite to my show opens Invite a guest with their name filled in, and their email if you found it.
 Find their email (below).
 Save to Guests keeps them for later.
-3 Find their email
+4 Find their email
 Find their email looks a person up by their X account. Each one uses a contact email from your month:
 50 a month with Discovery Pro, or 10 with Scale on its own.
 Used them all? Each one after that is 1 credit. Once you've paid for one, it's free to see again.
 No X account on file for them? The button is greyed out.
 See credits and Discovery Pro.
-4 Be a guest
+5 Be a guest
 a In the menu, under Guests, press Be a guest.
 b Search what you'd talk about: leadership, transition, faith. You'll see podcasts that have guests and put out an episode in the last 90 days.
 c Open one to see its host and how to reach them.
 d Under Pitch yourself, say what you'd talk about (or leave it and we'll suggest), then press Write my pitch. SI writes it from your SmartLink and your show.
 e Read it and change anything. Press Open in my email to send it from your own email, or Copy. Write another gives you a fresh one.
 No email for a show? Paste your pitch into their website's contact form, or send it to them on social.
-5 Search and Saved
+6 Search and Saved
 At the top of both finders, switch between Search and what you've saved: Saved guests on Find guests, Saved shows on Be a guest.
 Open one to pick up where you left off.
 Press its ✕ to take it off the list.
 Your saved guests are in Search profiles too, under Saved.
-6 Help and contact
+7 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 Invite a guest, Find guests and Be a guest are under Guests in your menu.
@@ -675,7 +680,7 @@ To top up, press Buy 50 credits · $35 in Plan & billing. On a monthly plan, if 
 Discovery Pro is included with Pro, and is a $50 a month add-on on Scale. You get 100 searches, 25 full profiles and 50 contact emails a month, and Verified creators. Without it, Scale has a taste each month: 10 searches, 5 full profiles and 10 contact emails. For brands and event planners, Discovery is free. It searches 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. You don't need a plan to buy Discovery Pro on its own. Verified creators (creators who've been on a MilitaryVoices event lineup, with real numbers) comes with the Pro plan, or is $10 a month on its own.
 a In Plan & billing, press Add Discovery Pro.
 b Once it's on, the same card shows how many contact emails you have left this month, and Manage.
-Past your monthly contact emails or full profiles, each one is 1 credit, and once you've paid for one it's free to open again. See Book a guest, or be one.
+Past your monthly contact emails or full profiles, each one is 1 credit, and once you've paid for one it's free to open again. See Guests: invite one, find one, or be one.
 5 Manage billing
 On a plan, Plan & billing shows your plan, your credits a month and when it renews. Press Manage billing to open Stripe's secure billing page: change your card, see your invoices, or cancel.
 If a payment didn't go through, your plan says so. Update your card in Manage billing.
