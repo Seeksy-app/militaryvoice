@@ -16,6 +16,7 @@ import { db, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { recordingFamily } from "./hosting.js";
 import { putRecordingObject } from "./recordingStorage.js";
+import { uploadShowAsset } from "./photoStorage.js";
 import { toSrt, toVtt } from "../shared/captions.js";
 import { captionLines, hostedEpisodes, showTranscripts } from "../shared/schema.js";
 
@@ -62,6 +63,12 @@ function lev(a: string, b: string): number {
   return prev[n];
 }
 
+/** A clip's downloadable .srt (made when the clip was first cut), as text; "" if it has none or can't be read. */
+async function readSrt(url: string | null | undefined): Promise<string> {
+  if (!url || !/^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/show-assets\//i.test(url)) return "";
+  try { const r = await fetch(url); return r.ok ? await r.text() : ""; } catch { return ""; }
+}
+
 type Line = [number, number, string, string];
 const parseLines = (s: string | null | undefined): Line[] => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? (v as Line[]) : []; } catch { return []; } };
 
@@ -103,6 +110,7 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
 
       const fix: NameFix | null = cleanFix({ to, from: given });
       if (!fix) { res.status(400).json({ message: "Pick at least one spelling to change." }); return; }
+      const renderClips = req.body?.render !== false;
       const wantClips = new Set(Array.isArray(req.body?.clipIds) ? (req.body.clipIds as unknown[]).map(Number).filter(Number.isInteger) : []);
       const mine = clips.filter((c) => wantClips.has(c.id));
       if (mine.length !== wantClips.size) { res.status(400).json({ message: "One of those clips isn't on this episode." }); return; }
@@ -124,8 +132,11 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
         const f = (["title", "description", "guest"] as const).filter((k) => swapName(String(e[k] ?? ""), fix).n);
         if (f.length) report.episodes.push({ id: e.id, fields: [...f] });
       }
+      const srts = new Map<number, string>();
+      for (const c of clips) srts.set(c.id, await readSrt(c.subtitlesUrl));
       for (const c of clips) {
-        const f = (["title", "subtitle", "caption", "transcript"] as const).filter((k) => swapName(String((c as Record<string, unknown>)[k] ?? ""), fix).n);
+        const f: string[] = (["title", "subtitle", "caption", "transcript"] as const).filter((k) => swapName(String((c as Record<string, unknown>)[k] ?? ""), fix).n);
+        if (swapName(srts.get(c.id) ?? "", fix).n) f.push("srt");
         const inWin = hitTimes.some(([a, z]) => a < c.endSec && z > c.startSec);
         if (f.length || inWin) report.clips.push({ id: c.id, fields: [...f], inTranscriptWindow: inWin, willRender: wantClips.has(c.id) });
       }
@@ -160,7 +171,14 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
       for (const c of mine) {
         const patch: Record<string, string> = {};
         for (const k of ["title", "subtitle", "caption", "transcript"] as const) { const s = swapName(String((c as Record<string, unknown>)[k] ?? ""), fix); if (s.n) patch[k] = s.text; }
+        // The clip's downloadable .srt: a corrected copy under a new name (public links are cached for a year, so no overwrite).
+        const srt = swapName(srts.get(c.id) ?? "", fix);
+        if (srt.n) {
+          try { patch.subtitlesUrl = await uploadShowAsset(`clips/${Date.now()}-${Math.random().toString(16).slice(2, 12)}-${c.recordingId}-name${c.id}.srt`, Buffer.from(srt.text), "text/plain"); }
+          catch (err) { console.error("Fix a name: the clip's .srt wasn't saved:", (err as Error).message); }
+        }
         const title = patch.title ?? c.title, subtitle = patch.subtitle ?? c.subtitle;
+        if (!renderClips) { if (Object.keys(patch).length) await storage.updateClip(c.id, patch); continue; }
         if (c.editStatus === "queued" || c.editStatus === "running") { if (Object.keys(patch).length) await storage.updateClip(c.id, patch); skipped.push({ id: c.id, why: "already being remade" }); continue; }
         await storage.updateClip(c.id, { ...patch, editTitle: title, editSubtitle: subtitle, editStatus: "queued", editError: "", editAt: new Date().toISOString() });
         queued.push(c.id);
