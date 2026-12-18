@@ -435,7 +435,7 @@ Have the link and passcode for your Zoom recording? Send them to us from your Li
 1 Sign in to MilitaryVoices
 Go to militaryvoices.io and press Sign in at the top right. Type your email, then the 6-digit code we send you.
 2 Open Library
-In the menu on the left, press Library. It's right under Podcast. On a phone, Library is in the bar at the bottom.
+In the menu on the left, press Library. It's right under Guests. On a phone, Library is in the bar at the bottom.
 3 Press Send us a recording
 It's at the top of the Library, next to Connect Zoom.
 4 Paste the link and passcode
@@ -574,38 +574,42 @@ Open my SmartLink
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/guests ===
 All help Help · Guests
-Book a guest, or be one
-Two tabs on your show find people to have on, and shows to go on. They search Discovery for you. Discovery Pro is included with Pro, and is a $50 a month add-on on Scale.
-1 Book a guest
-a Press Podcast in the menu, open your show, and choose the Book a guest tab.
+Guests: invite one, find one, or be one
+Guests in your menu has three pages: Invite a guest, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.
+1 Invite a guest
+a In the menu, under Guests, press Invite a guest.
+b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview.
+c Want them to pick the time? Tick Include my booking page. Your booking page is set up on the same page, below the invite: your hours, how long, and your calendar.
+2 Find guests
+a In the menu, under Guests, press Find guests.
 b Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.
 c Open someone. Under Book them:
-Invite to my show puts them on your event slot's guest list. They get their own link into your green room: nothing to sign up for.
+Invite to my show opens Invite a guest with their name filled in, and their email if you found it.
 Find their email (below).
 Save to Guests keeps them for later.
-2 Find their email
+3 Find their email
 Find their email looks a person up by their X account. Each one uses a contact email from your month:
 50 a month with Discovery Pro, or 10 with Scale on its own.
 Used them all? Each one after that is 1 credit. Once you've paid for one, it's free to see again.
 No X account on file for them? The button is greyed out.
 See credits and Discovery Pro.
-3 Be a guest
-a On your show, choose the Be a guest tab.
+4 Be a guest
+a In the menu, under Guests, press Be a guest.
 b Search what you'd talk about: leadership, transition, faith. You'll see podcasts that have guests and put out an episode in the last 90 days.
 c Open one to see its host and how to reach them.
 d Under Pitch yourself, say what you'd talk about (or leave it and we'll suggest), then press Write my pitch. SI writes it from your SmartLink and your show.
 e Read it and change anything. Press Open in my email to send it from your own email, or Copy. Write another gives you a fresh one.
 No email for a show? Paste your pitch into their website's contact form, or send it to them on social.
-4 Search and Saved
-At the top of both tabs, switch between Search and what you've saved: Saved guests on Book a guest, Saved shows on Be a guest.
+5 Search and Saved
+At the top of both finders, switch between Search and what you've saved: Saved guests on Find guests, Saved shows on Be a guest.
 Open one to pick up where you left off.
 Press its ✕ to take it off the list.
-Your saved guests are in Discovery too, under Saved.
-5 Help and contact
+Your saved guests are in Search profiles too, under Saved.
+6 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
-Book a guest and Be a guest are tabs on your show.
-Open my Podcast screen
+Invite a guest, Find guests and Be a guest are under Guests in your menu.
+Find a guest
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/stats ===
 All help Help · Podcast stats
@@ -623,7 +627,7 @@ c Do the same on Episodes, and on Audience (age, gender, location).
 d Each one saves a CSV file to your computer, usually in Downloads. Leave them as they are: no need to open them.
 3 Upload the files
 Your show is hosted with us:
-a In your menu, under Podcast, press Analytics.
+a In your menu, press Podcast, then the Analytics tab. No show hosted here? Press Podcast stats on your Dashboard.
 b Choose the Spotify tab and press Upload CSVs.
 c Pick all the files at once. We tell you which ones we read.
 Your show is hosted somewhere else:
@@ -643,7 +647,7 @@ Hosted with someone other than Buzzsprout? Connecting more hosts is coming. Once
 6 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
-Your downloads, plays and listens are in Analytics, under Podcast.
+Your downloads, plays and listens are on the Analytics tab of your Podcast page.
 Open my Analytics
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/account ===
