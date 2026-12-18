@@ -1858,7 +1858,7 @@ export interface EpisodeEdit {
   /** intro/outro (18 Dec 2026): which ends are voiced, undefined = yes (the editor can keep one and change the other).
    *  cardKey: this episode's voiced card. introClipKey/outroClipKey: the finished intro and outro on their own, as the
    *  worker made them (clean/ keys), with their lengths, so the editor can play them. */
-  voiced?: { preset: VoicedPreset; guestName: string; introText?: string; soloCheck?: boolean; intro?: boolean; outro?: boolean; cardKey?: string; introClipKey?: string; introSec?: number; outroClipKey?: string; outroSec?: number };
+  voiced?: { preset: VoicedPreset; guestName: string; introText?: string; soloCheck?: boolean; findGuest?: boolean; intro?: boolean; outro?: boolean; cardKey?: string; introClipKey?: string; introSec?: number; outroClipKey?: string; outroSec?: number };
   status: "queued" | "running" | "done" | "failed";
   error?: string;
   resultId?: number;
@@ -1903,6 +1903,9 @@ export interface VoicedPreset {
   fit?: { vs: number; ve: number; mend: number; tail: number; beatSec: number; bedDb: number; targetLufs: number };
   /** When no guest is found: email the host to add one (needs Andrew's go), or tell the team on Slack (default). */
   askGuestByEmail?: boolean;
+  /** No guest photo: the card shows the host alone and the episode never waits for one (Bounce Back, 18 Dec 2026). With
+   *  {story} in the words and no guest known, the worker names the guest from the conversation. */
+  photoOptional?: boolean;
 }
 
 export const CLIP_FORMATS = ["vertical", "square", "wide"] as const;

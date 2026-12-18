@@ -31,6 +31,8 @@ export interface VoicedBookends {
   guestName: string;
   /** No guest was known: check the episode has none before writing the solo line, and stop if it has one. */
   soloCheck?: boolean;
+  /** No guest known on a photo-optional show (18 Dec 2026): name the guest from the conversation, if there is one. */
+  findGuest?: boolean;
   /** Use these words for the intro instead of writing one. */
   introText?: string;
   /** The podcaster's own pattern for the intro (DEFAULT_INTRO when not set), and this episode's title for {title}. */
@@ -168,7 +170,9 @@ async function writeStory(v: VoicedBookends, template: string, solo: boolean, li
   const text = lines.map((l) => `${l.speaker}: ${l.text}`).join("\n").slice(0, 90_000);
   if (text.length < 200) throw new Error("not enough transcript to write the intro");
   const [before, after] = fillIntro(template, v, "<guest>", "<topic>", "\u0000").split("\u0000").map((x) => x.trim());
-  const who = solo ? `${v.hostFull}, on their own (no guest)` : `${v.hostFull}, with the guest ${v.guestName}`;
+  // No guest known on a photo-optional show: the conversation says whether there is one, and who.
+  const find = solo && !!v.findGuest;
+  const who = find ? `${v.hostFull}. A guest may join; their name isn't given here, so take it from the conversation` : solo ? `${v.hostFull}, on their own (no guest)` : `${v.hostFull}, with the guest ${v.guestName}`;
   const client = new Anthropic({ apiKey: key, timeout: 120_000, maxRetries: 1 });
   const ask = async (note: string) => {
     const res = await client.messages.create({
@@ -186,9 +190,10 @@ async function writeStory(v: VoicedBookends, template: string, solo: boolean, li
               type: "string",
               description: [
                 `Read aloud between "${before}" and "${after}". Two or three sentences, 35 to 55 words in all.`,
-                solo ? `Say what ${v.host} shares in this episode and why it matters to the listener,` : `Say who ${v.guestName} is, as the episode states it, and why they matter to this show's listeners,`,
-                `then one or two specific things ${solo ? v.host : "they"} actually say or share in this episode: a moment, a story, a number, a sharp line of theirs, told in plain words. A real hook for this episode, not a summary of the topic.`,
-                solo ? "" : `Name the guest exactly as "${v.guestName}". Call the host "${v.host}".`,
+                find ? `If there is a guest, say who they are (their full name and role exactly as the episode gives them) and why they matter to this show's listeners; if there isn't, say what ${v.host} shares and why it matters,`
+                  : solo ? `Say what ${v.host} shares in this episode and why it matters to the listener,` : `Say who ${v.guestName} is, as the episode states it, and why they matter to this show's listeners,`,
+                `then one or two specific things ${solo && !find ? v.host : "they"} actually say or share in this episode: a moment, a story, a number, a sharp line of theirs, told in plain words. A real hook for this episode, not a summary of the topic.`,
+                find ? `Call the host "${v.host}". If you can't tell the guest's name for sure, describe them by their role instead of guessing a name.` : solo ? "" : `Name the guest exactly as "${v.guestName}". Call the host "${v.host}".`,
                 `Written fresh for this episode: no stock lines ("this is one you won't want to miss", "stay tuned", "don't miss it" and the like). If it ends on a closer, the closer is about this episode only.`,
                 `Only what the episode itself says: no "best-selling", "award-winning", "#1" or any other claim unless someone in the episode says it. No guesses about titles, ranks or dates.`,
                 `Don't repeat the show's name or the host's full name: the words around it say them. Eighth-grade words, the way a radio host talks.`,
@@ -204,7 +209,7 @@ async function writeStory(v: VoicedBookends, template: string, solo: boolean, li
     return (t && t.type === "tool_use" ? t.input : {}) as { story?: string; has_guest?: boolean };
   };
   let out = await ask("");
-  if (solo && v.soloCheck && out.has_guest !== false) throw new Error("this episode has a guest: add the guest's name and photo, then make the edit again");
+  if (solo && !find && v.soloCheck && out.has_guest !== false) throw new Error("this episode has a guest: add the guest's name and photo, then make the edit again");
   let story = String(out.story ?? "").replace(/\s+/g, " ").trim();
   // Once more if it leaned on a stock line or ran long; a second miss fails the edit rather than read a stock intro.
   const off = (s: string) => !s || STOCK.test(s) || s.split(" ").length > 70;
