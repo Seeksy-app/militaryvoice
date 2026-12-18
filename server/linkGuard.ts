@@ -8,11 +8,12 @@
 // A sign-in code email is never held, only reported.
 import type { Express, RequestHandler } from "express";
 import crypto from "node:crypto";
-import { eq, like } from "drizzle-orm";
+import { desc, eq, like, sql } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { sendReleasedEmail, setLinkGuard, type RawMail } from "./email.js";
 import { slackNote } from "./slack.js";
-import { bioPages, bookings, events, personalStudios, siteSettings, watchPages } from "../shared/schema.js";
+import { bioPages, bookings, events, hostedEpisodes, personalStudios, siteSettings, watchPages } from "../shared/schema.js";
+import { addHealthCheck } from "./health.js";
 import { checkLinks, expressHasGet, linksIn, SITE, type LinkResult, type Lookups, type Routes } from "./linkCheck.js";
 
 const HELD = "mail:held:";
@@ -129,6 +130,36 @@ export function installLinkGuard(app: Express, test?: { routes?: Routes; lookups
   });
 }
 
+// ---- System health: one live sample of each kind of link we email ---------------------------------------------------
+
+/** Tokens hidden, so a health line or a Slack alert never carries a working join or booking link. */
+const shortUrl = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "").replace(/\/(join|b)\/[A-Za-z0-9_-]{6,}/, "/$1/…");
+const RICCOH_HANDLE = "warriorsvoice";
+
+/** Picked read-only each run: Riccoh's Studio link must land on a join page that's really there, the newest join link,
+ *  booking and published episode, and the fixed pages. Nothing is opened that counts or uses anything up. */
+export async function emailLinkSamples(lookups: Lookups): Promise<LinkResult[]> {
+  const one = async <T>(q: Promise<T[]>) => (await q)[0];
+  const studio = await one(db.select({ t: personalStudios.inviteToken }).from(personalStudios).orderBy(desc(personalStudios.id)).limit(1));
+  const booking = await one(db.select({ t: bookings.token, handle: bioPages.handle }).from(bookings).innerJoin(bioPages, sql`lower(${bioPages.email}) = lower(${bookings.hostEmail})`).where(sql`${bioPages.handle} <> ''`).orderBy(desc(bookings.id)).limit(1));
+  const episode = await one(db.select({ id: hostedEpisodes.id }).from(hostedEpisodes).where(eq(hostedEpisodes.status, "published")).orderBy(desc(hostedEpisodes.id)).limit(1));
+  const paths = [
+    `/${RICCOH_HANDLE}/meet`,
+    ...(studio ? [`/my-studio/join/${studio.t}`] : []),
+    `/${RICCOH_HANDLE}/book`,
+    ...(booking ? [`/${booking.handle}/book/b/${booking.t}`] : []),
+    "/host/dashboard/library", "/dash/library",
+    ...(episode ? [`/e/${episode.id}.mp3`] : []),
+    `/${RICCOH_HANDLE}`, `/${RICCOH_HANDLE}/show`,
+    "/help", "/help/studio",
+  ];
+  const r = await checkLinks(paths.map((p) => `${SITE}${p}`), { lookups, open: true }, 9000);
+  // Open the Studio has to end on a join page, not just somewhere.
+  const meet = r[0];
+  if (meet.ok && !/\/my-studio\/join\/:token/.test(meet.why)) r[0] = { ...meet, ok: false, why: `It doesn't land on a Studio join page (${meet.why})` };
+  return r;
+}
+
 // ---- Release ------------------------------------------------------------------------------------------------------
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -178,6 +209,25 @@ export function registerLinkGuardRoutes(app: Express, requireAdmin: RequestHandl
     }
     if (items.length) await slackNote(`:white_check_mark: Released ${sent} held email${sent === 1 ? "" : "s"} ("${items[0].held.mail.subject.slice(0, 120)}")${sent < items.length ? `; ${items.length - sent} didn't go (see Mail → Didn't send)` : ""}.`).catch(() => {});
     res.type("html").send(page("Sent", `<h1>${sent ? `Sent ${sent === 1 ? "it" : `all ${sent}`}.` : "Nothing was sent."}</h1>${sent < items.length ? `<p>${items.length - sent} didn't go: see Admin → Mail → Didn't send.</p>` : ""}`));
+  });
+
+  // System health → Email links (push 2): one live sample of each kind of link we email, on www, every 5 minutes.
+  addHealthCheck({
+    key: "email-links", db: true, name: "Email links", group: "Mail and messages",
+    powers: "Every link in our emails opens a real page: Open the Studio, join links, bookings, dashboard, episodes, SmartLinks, help",
+    run: async () => {
+      const r = await emailLinkSamples(lookups);
+      const dead = r.filter((x) => !x.ok || x.unsure);
+      if (dead.length) return { state: "down", detail: `${dead.length} dead: ${dead.slice(0, 2).map((d) => `${shortUrl(d.url)} (${d.why})`).join("; ")}`.slice(0, 300) };
+      return { state: "ok", detail: `${r.length} links open a real page` };
+    },
+  });
+
+  /** The same samples on demand: run after every push (scripts/link-health.mjs). */
+  app.get("/api/admin/link-health", requireAdmin, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const r = await emailLinkSamples(lookups).catch((err) => [{ url: "", ok: false, why: (err as Error).message }] as LinkResult[]);
+    res.json({ ok: r.every((x) => x.ok && !x.unsure), results: r.map((x) => ({ ...x, url: shortUrl(x.url) })) });
   });
 
   /** Admin: check links or an email's words without sending anything (the health check and tests use the same code). */
