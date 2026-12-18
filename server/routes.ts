@@ -174,7 +174,7 @@ import { registerPromo, noteFoundingTrial } from "./promo.js";
 import { socialTrial, socialBlocked } from "./socialTrial.js";
 import { registerMarathonFounding } from "./marathonFounding.js";
 import { registerShareLogin } from "./shareLogin.js";
-import { registerRecordingIn } from "./recordingIn.js";
+import { registerRecordingIn, guestForRecording } from "./recordingIn.js";
 import { registerBooking } from "./booking.js";
 import { registerBookingTemplates } from "./bookingTemplates.js";
 import { orgMemberEmails, registerOrgs } from "./orgs.js";
@@ -8694,15 +8694,18 @@ export function registerRoutes(app: Express): void {
     }
     let next: { name?: string; photoKey?: string } = {};
     // The guest who answered the invitation closest to this interview; failing that, the one set ahead as "next guest".
-    const invited = await takeAnsweredInvite(email, rec.startedAt, rec.id).catch(() => null);
-    if (invited) next = { name: invited.name, photoKey: invited.photoKey };
+    // First, the guest this very recording was sent in with (Send us a recording, 18 Dec 2026).
+    const sentWith = await guestForRecording(rec.id).catch(() => null);
+    const invited = sentWith ? null : await takeAnsweredInvite(email, rec.startedAt, rec.id).catch(() => null);
+    if (sentWith) next = sentWith;
+    else if (invited) next = { name: invited.name, photoKey: invited.photoKey };
     else { try { next = JSON.parse((await storage.getSetting(`nextguest:${email}`)) ?? "{}"); } catch { next = {}; } }
     const vp = await voicedPreset(email);
     if (next.name && (next.photoKey || (vp?.on && vp.photoOptional))) {
       try {
         const photo = next.photoKey ? Buffer.from(await (await fetch(await signedRecordingUrl(next.photoKey, 600))).arrayBuffer()) : undefined;
         await attachGuest(rec, next.name, photo);
-        if (!invited) await storage.setSetting(`nextguest:${email}`, ""); // used: the next episode needs its own guest
+        if (!invited && !sentWith) await storage.setSetting(`nextguest:${email}`, ""); // used: the next episode needs its own guest
         console.log(`Package: ${rec.id} for ${email} started with guest ${next.name}`);
         return;
       } catch (err) { console.error("Package guest card failed:", (err as Error).message); }
@@ -8776,7 +8779,14 @@ export function registerRoutes(app: Express): void {
     // { solo: true, introText? } (7 Dec 2026): a solo episode, the host's card alone; introText the exact words, else the worker writes them.
     const solo = req.body?.solo === true;
     const introText = typeof req.body?.introText === "string" ? req.body.introText.trim().slice(0, 600) : "";
-    const guestName = solo ? "" : String(req.body?.guestName ?? "").trim().slice(0, 60);
+    // Nothing given: the guest it was sent in with, if any (Send us a recording, 18 Dec 2026).
+    const given = String(req.body?.guestName ?? "").trim().slice(0, 60);
+    const sentWith = !solo && !given && !req.body?.photo ? await guestForRecording(rec.id).catch(() => null) : null;
+    const guestName = solo ? "" : given || sentWith?.name.slice(0, 60) || "";
+    if (sentWith?.photoKey) {
+      const r = await fetch(await signedRecordingUrl(sentWith.photoKey, 600)).catch(() => null);
+      if (r?.ok) req.body = { ...req.body, photo: `data:image/jpeg;base64,${Buffer.from(await r.arrayBuffer()).toString("base64")}` };
+    }
     const m = /^data:image\/(?:jpeg|png|webp);base64,(.+)$/i.exec(String(req.body?.photo ?? ""));
     // A photo-optional show (18 Dec 2026, Bounce Back): a name with no photo is the host-alone card, and with no name
     // either the worker names the guest from the conversation. Other shows still need both.
@@ -9129,7 +9139,9 @@ export function registerRoutes(app: Express): void {
       if (!preset?.on) return res.status(409).json({ message: "This show has no voiced intro yet. Set it up in Settings, Intro & outro." });
       const pv = prev?.voiced;
       const named = typeof b.guestName === "string" ? b.guestName.trim().slice(0, 120) : undefined;
-      const guestName = named ?? pv?.guestName;
+      // The guest it was sent in with (Send us a recording, 18 Dec 2026): no one types them again.
+      const sentWith = await guestForRecording(rec.id).catch(() => null);
+      const guestName = named ?? pv?.guestName ?? sentWith?.name;
       if (guestName === undefined) return res.status(409).json({ message: "Who was the guest? Add their name first." });
       const sameGuest = !!pv && pv.guestName === guestName;
       const oldCard = pv?.cardKey ?? (pv && pv.intro !== false && prev?.introKey && /\.png$/i.test(prev.introKey) ? prev.introKey : undefined);
@@ -9139,6 +9151,7 @@ export function registerRoutes(app: Express): void {
       else {
         // A new guest needs their photo: one the editor uploaded, or the "next guest" set ahead under the same name.
         let photoKey = key(b.guestPhotoKey);
+        if (!photoKey && guestName && sentWith?.photoKey && sentWith.name.toLowerCase() === guestName.toLowerCase()) photoKey = sentWith.photoKey;
         if (!photoKey && guestName) {
           try { const ng = JSON.parse((await storage.getSetting(`nextguest:${email}`)) ?? "{}") as { name?: string; photoKey?: string }; if (ng.name?.trim().toLowerCase() === guestName.toLowerCase()) photoKey = ng.photoKey; } catch { /* none */ }
         }
@@ -9217,6 +9230,8 @@ export function registerRoutes(app: Express): void {
       outro: v ? v.outro !== false && !!preset.outroAudioKey : false,
       cardUrl: await sign(cardKey),
       guestName: v?.guestName ?? null,
+      // The guest it was sent in with (Send us a recording, 18 Dec 2026), for the editor to start from.
+      sentGuest: await guestForRecording(rec.id).then(async (g) => (g ? { name: g.name, photoUrl: await sign(g.photoKey) } : null)).catch(() => null),
       introText: v?.introText ?? null,
       voiceName: INTRO_OUTRO_VOICES.find((x) => x.id === preset.voiceId)?.name ?? "Your voice",
       musicName: preset.bedName || "Your show's music",

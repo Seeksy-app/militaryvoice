@@ -12,6 +12,7 @@ import { db, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { slackNote } from "./slack.js";
 import { seal, open } from "./shareLogin.js";
+import { signedRecordingUrl } from "./recordingStorage.js";
 import { hostedEpisodes, hostedShows, siteSettings } from "../shared/schema.js";
 
 const PREFIX = "recin:";
@@ -36,6 +37,25 @@ interface Row {
   revealedAt?: string;
   /** iv.tag.ciphertext of {link, passcode}; gone once it's in their Library. */
   box?: string;
+  /** Who was on it (18 Dec 2026, Andrew via PM): optional, and with it an optional photo in their own storage (show-assets). */
+  guestName?: string;
+  guestPhotoKey?: string;
+  /** The Library recording it became, once the team marks it in their Library. */
+  recordingId?: number;
+}
+
+const PHOTO_KEY = /^show-assets\/[\w.-]+$/;
+const GUEST = "recguest:";
+/**
+ * The guest a sent-in recording came with, once it's in the Library (18 Dec 2026): the voiced edit's card and its
+ * {guest}/{story} words use it, so nobody types the guest again. The package, the Pōstify editor and Admin read it.
+ */
+export async function guestForRecording(recordingId: number): Promise<{ name: string; photoKey?: string } | null> {
+  if (!Number.isInteger(recordingId) || recordingId <= 0) return null;
+  try {
+    const g = JSON.parse((await storage.getSetting(GUEST + recordingId)) || "null") as { name?: string; photoKey?: string } | null;
+    return g?.name?.trim() ? { name: g.name.trim(), ...(g.photoKey && PHOTO_KEY.test(g.photoKey) ? { photoKey: g.photoKey } : {}) } : null;
+  } catch { return null; }
 }
 
 /** A pasted share link: http(s) only, no spaces. Returns the cleaned link and its site, or null. */
@@ -94,7 +114,7 @@ async function all(): Promise<(Row & { id: string })[]> {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 /** What the podcaster sees of one: never the link or the passcode. */
-const mineView = (r: Row & { id: string }) => ({ id: r.id, showId: r.showId, site: r.site, note: r.note, publishDate: r.publishDate ?? "", status: r.status, createdAt: r.createdAt });
+const mineView = (r: Row & { id: string }) => ({ id: r.id, showId: r.showId, site: r.site, note: r.note, publishDate: r.publishDate ?? "", guestName: r.guestName ?? "", hasGuestPhoto: !!r.guestPhotoKey, status: r.status, createdAt: r.createdAt });
 
 export function registerRecordingIn(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
   const me = (req: Parameters<RequestHandler>[0]) => (getSessionEmail(req) ?? "").trim().toLowerCase();
@@ -117,7 +137,8 @@ export function registerRecordingIn(app: Express, requireHostSession: RequestHan
         .filter((x) => !x.archivedAt)
         .map(async (x) => ({ id: x.id, title: x.title || "Untitled show", nextDate: await suggestedDate(x.id).catch(() => "") })),
     );
-    res.json({ sent: rows.map(mineView), nextDate, shows });
+    // guest: this server takes guestName + guestPhotoKey (18 Dec 2026); the dialog shows its Guest row only when it's here.
+    res.json({ sent: rows.map(mineView), nextDate, shows, guest: true });
   });
 
   app.post("/api/host/recordings-in", requireHostSession, async (req, res) => {
@@ -134,6 +155,15 @@ export function registerRecordingIn(app: Express, requireHostSession: RequestHan
     const note = str(req.body?.note, 300);
     const publishDate = str(req.body?.publishDate, 10);
     if (publishDate && (!/^\d{4}-\d{2}-\d{2}$/.test(publishDate) || !Number.isFinite(Date.parse(publishDate)))) return res.status(400).json({ message: "Pick the publish date from the calendar." });
+    // The guest (optional): a name, and a photo they uploaded first through /api/host/assets/upload-url. A photo needs a name.
+    const guestName = str(req.body?.guestName, 120);
+    const rawKey = str(req.body?.guestPhotoKey, 200);
+    if (rawKey && !PHOTO_KEY.test(rawKey)) return res.status(400).json({ message: "That photo didn't upload. Try adding it again." });
+    if (rawKey && !guestName) return res.status(400).json({ message: "Add the guest's name to go with the photo." });
+    if (rawKey) {
+      const ok = await fetch(await signedRecordingUrl(rawKey, 300), { method: "HEAD" }).then((r) => r.ok, () => false);
+      if (!ok) return res.status(400).json({ message: "That photo didn't upload. Try adding it again." });
+    }
     const mine = (await all()).filter((r) => r.email === email);
     const today = new Date().toISOString().slice(0, 10);
     if (mine.filter((r) => r.createdAt.startsWith(today)).length >= 20) return res.status(429).json({ message: "That's a lot for one day. Please write to us and we'll help." });
@@ -144,11 +174,11 @@ export function registerRecordingIn(app: Express, requireHostSession: RequestHan
       return res.status(503).json({ message: "We can't take this right now. Please write to hello@militaryvoices.ai and we'll find another way." });
     }
     const id = crypto.randomBytes(18).toString("base64url");
-    const row: Row = { email, showId: show?.id ?? 0, showTitle: show ? show.title || "Untitled show" : "", site: checked.site, note, publishDate, hasPasscode: !!passcode, status: "sent", createdAt: new Date().toISOString(), box };
+    const row: Row = { email, showId: show?.id ?? 0, showTitle: show ? show.title || "Untitled show" : "", site: checked.site, note, publishDate, hasPasscode: !!passcode, status: "sent", createdAt: new Date().toISOString(), box, ...(guestName ? { guestName } : {}), ...(rawKey ? { guestPhotoKey: rawKey } : {}) };
     await save(id, row);
     // The team hears which show and where the link points, never the link or the passcode.
     void slackNote(
-      `:inbox_tray: ${row.showTitle || "No show"} (${email}) sent a recording: a ${checked.site} link${passcode ? " with a passcode" : ""}.${publishDate ? ` Publish date: ${publishDate}.` : " No publish date given."}${note ? ` Note: ${note}` : ""}`,
+      `:inbox_tray: ${row.showTitle || "No show"} (${email}) sent a recording: a ${checked.site} link${passcode ? " with a passcode" : ""}.${publishDate ? ` Publish date: ${publishDate}.` : " No publish date given."}${guestName ? ` Guest: ${guestName}${rawKey ? " (with a photo)" : ""}.` : ""}${note ? ` Note: ${note}` : ""}`,
       { label: "Open recordings sent in", url: "/admin-logins" },
     );
     res.json(mineView({ ...row, id }));
@@ -157,7 +187,8 @@ export function registerRecordingIn(app: Express, requireHostSession: RequestHan
   // ── The team's side ────────────────────────────────────────────────────
   app.get("/api/admin/recordings-in", requireAdmin, async (_req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    res.json((await all()).map(({ box, ...r }) => ({ ...r, stored: !!box })));
+    // The guest's photo as a short-lived link for the thumbnail.
+    res.json(await Promise.all((await all()).map(async ({ box, ...r }) => ({ ...r, stored: !!box, guestPhotoUrl: r.guestPhotoKey ? await signedRecordingUrl(r.guestPhotoKey, 3600).catch(() => "") : "" }))));
   });
 
   // The link and passcode. res.send, not res.json: the JSON logger writes every json answer to the server log.
@@ -183,12 +214,20 @@ export function registerRecordingIn(app: Express, requireHostSession: RequestHan
     if (!r) return res.status(404).json({ message: "Not found." });
     const to = String(req.body?.status ?? "");
     if (to !== "sent" && to !== "picked" && to !== "library") return res.status(400).json({ message: "Status is sent, picked or library." });
+    // In their Library, with the Library # it became (optional): the guest it was sent with carries onto that recording.
+    const recId = Number(req.body?.recordingId) || 0;
+    if (to === "library" && recId) {
+      const rec = await storage.getRecording(recId);
+      if (!rec || rec.email.trim().toLowerCase() !== r.email) return res.status(400).json({ message: `Library #${recId} isn't one of their recordings.` });
+      r.recordingId = recId;
+      if (r.guestName) await storage.setSetting(GUEST + recId, JSON.stringify({ name: r.guestName, ...(r.guestPhotoKey ? { photoKey: r.guestPhotoKey } : {}) }));
+    }
     r.status = to;
     const t = new Date().toISOString();
     if (to === "picked") r.pickedAt ||= t;
     if (to === "library") { r.pickedAt ||= t; r.libraryAt = t; delete r.box; }
     await save(id, r);
-    res.json({ ok: true, status: r.status });
+    res.json({ ok: true, status: r.status, recordingId: r.recordingId ?? null, guestCarried: !!(r.recordingId && r.guestName) });
   });
 
   app.delete("/api/admin/recordings-in/:id", requireAdmin, async (req, res) => {

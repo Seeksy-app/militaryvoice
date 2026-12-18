@@ -102,7 +102,10 @@ function loadRecs(){
     if(!rows.length){ recs.innerHTML='<p class="sub">Nothing yet.</p>'; return; }
     recs.innerHTML = rows.map(function(r){
       var st=REC[r.status]||REC.sent;
-      return '<div class="row" data-id="'+esc(r.id)+'"><div class="top"><div><div class="name">'+esc(r.showTitle||'Library (no show)')+' · '+esc(r.site)+'</div><div class="meta">'+esc(r.email)+' · sent '+when(r.createdAt)+(r.hasPasscode?' · has a passcode':'')+(r.publishDate?' · <b>publish '+esc(r.publishDate)+'</b>':' · no publish date')+(r.revealedAt?' · read '+when(r.revealedAt):'')+'</div>'+(r.note?'<div class="meta">'+esc(r.note)+'</div>':'')+'</div><span class="pill '+st[1]+'">'+st[0]+'</span></div><div class="actions">'
+      return '<div class="row" data-id="'+esc(r.id)+'"><div class="top"><div><div class="name">'+esc(r.showTitle||'Library (no show)')+' · '+esc(r.site)+'</div><div class="meta">'+esc(r.email)+' · sent '+when(r.createdAt)+(r.hasPasscode?' · has a passcode':'')+(r.publishDate?' · <b>publish '+esc(r.publishDate)+'</b>':' · no publish date')+(r.revealedAt?' · read '+when(r.revealedAt):'')+'</div>'+(r.note?'<div class="meta">'+esc(r.note)+'</div>':'')
+        +(r.guestName?'<div class="meta" style="display:flex;align-items:center;gap:8px;margin-top:6px">'+(r.guestPhotoUrl?'<img src="'+esc(r.guestPhotoUrl)+'" alt="" style="width:36px;height:36px;border-radius:50%;object-fit:cover">':'')+'<span>Guest: <b>'+esc(r.guestName)+'</b>'+(r.guestPhotoKey?'':' · no photo')+'</span></div>':'')
+        +(r.recordingId?'<div class="meta">Library #'+esc(String(r.recordingId))+(r.guestName?' · guest carried onto it':'')+'</div>':'')
+        +'</div><span class="pill '+st[1]+'">'+st[0]+'</span></div><div class="actions">'
         +(r.stored?'<button class="primary" data-a="show">Show link</button>':'')
         +(r.status==="sent"?'<button data-a="picked">Mark picked up</button>':'')
         +(r.status!=="library"?'<button data-a="library">Mark in their Library</button>':'')
@@ -123,8 +126,17 @@ recs.addEventListener("click", function(ev){
       if(c2) c2.onclick=function(){ navigator.clipboard.writeText(j.passcode); this.textContent="Copied"; };
     });
   } else if(b.dataset.a==="picked"||b.dataset.a==="library"){
-    if(b.dataset.a==="library"&&!confirm("Mark it in their Library? The link and passcode are forgotten.")) return;
-    api("/api/admin/recordings-in/"+id+"/status", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({status:b.dataset.a})}).then(loadRecs);
+    var body={status:b.dataset.a};
+    if(b.dataset.a==="library"){
+      // The Library # it became: the guest it was sent with carries onto that recording, for its voiced intro.
+      var n=prompt("Mark it in their Library? The link and passcode are forgotten.\n\nLibrary # it became (so the guest carries onto it), or leave empty:","");
+      if(n===null) return;
+      if(n.trim()){ if(!/^\d+$/.test(n.trim())){ out.innerHTML='<div class="msg">The Library # is just the number, like 553.</div>'; return; } body.recordingId=Number(n.trim()); }
+    }
+    api("/api/admin/recordings-in/"+id+"/status", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)}).then(function(r){ return r.json(); }).then(function(j){
+      if(j.message){ out.innerHTML='<div class="msg">'+esc(j.message)+'</div>'; return; }
+      loadRecs();
+    });
   } else if(b.dataset.a==="del"){
     if(!confirm("Delete this for good? The link and passcode can't be read again.")) return;
     api("/api/admin/recordings-in/"+id, {method:"DELETE"}).then(loadRecs);
