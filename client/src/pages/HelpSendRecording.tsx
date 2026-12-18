@@ -23,34 +23,47 @@ export default function HelpSendRecording() {
       <HelpArticle
         eyebrow="Help · Your recordings"
         title="Send us a Zoom recording"
-        lead={<>Recorded your show on Zoom? Send us the link and its passcode, and we bring the recording into your Library for&nbsp;you.</>}
-        toc={[["#zoom", "Copy the link and passcode"], ["#open", "Open Send us a recording"], ["#send", "Paste them and send"]]}
+        lead={<>Have the link and passcode for your Zoom recording? Send them to us from your Library, and we bring the recording in for&nbsp;you.</>}
+        toc={[["#sign-in", "Sign in"], ["#library", "Open Library"], ["#send", "Press Send us a recording"], ["#paste", "Paste the link and passcode"], ["#zoom", "Finding them in Zoom"]]}
       >
-        <Step n={1} id="zoom" title="Copy the link and passcode in Zoom">
-          Sign in at zoom.us and open <strong>Recordings</strong>. Next to your recording, press <strong>Share</strong>. Copy the
-          link, and the passcode if it has&nbsp;one.
+        <Step n={1} id="sign-in" title="Sign in to MilitaryVoices">
+          Go to militaryvoices.io and press <strong>Sign in</strong> at the top right. Type your email, then the 6-digit code we
+          send&nbsp;you.
         </Step>
-        <Step n={2} id="open" title="Open Send us a recording">
-          On your MilitaryVoices dashboard, open <strong>Library</strong> and press <strong>Send us a&nbsp;recording</strong>.
+        <Shot src="/help/send-a-recording/sign-in.png" alt="The top right of militaryvoices.io, with the Sign in button circled" medium />
+
+        <Step n={2} id="library" title="Open Library">
+          In the menu on the left, press <strong>Library</strong>. It's right under <strong>Podcast</strong>. On a phone,
+          Library is in the bar at the&nbsp;bottom.
         </Step>
-        <Step n={3} id="send" title="Paste them and send">
-          Paste the link into <strong>Recording link</strong> and the passcode into <strong>Passcode</strong>. Add the episode
-          title if you like, then press <strong>Send&nbsp;recording</strong>.
+        <Shot src="/help/send-a-recording/library-nav.png" alt="The menu on the left: Podcast, then Analytics and Booking page, then Library, circled" narrow />
+
+        <Step n={3} id="send" title="Press Send us a recording">
+          It's at the top of the Library, next to <strong>Connect&nbsp;Zoom</strong>.
         </Step>
-        <img
-          src="/help/send-a-recording/form.png"
-          alt="The Send us a recording form: Recording link, Passcode, Episode title or note, Publish date, and the Send recording button"
-          className="mt-6 w-full rounded-xl border border-border"
-          loading="lazy"
-        />
+        <Shot src="/help/send-a-recording/send-button.png" alt="The top of the Library: Connect Zoom, Send us a recording (circled) and Upload a video" medium />
+
+        <Step n={4} id="paste" title="Paste the link and passcode">
+          Paste your Zoom link into <strong>Recording link</strong> and the passcode into <strong>Passcode</strong>. Add the
+          episode title if you like, then press <strong>Send&nbsp;recording</strong>.
+        </Step>
+        <Shot src="/help/send-a-recording/form.png" alt="The Send us a recording form: Recording link, Passcode, Episode title or note, Publish date, and the Send recording button" />
         <p className="mt-6 text-base leading-relaxed text-foreground/90">
           That's it. Under the form you'll see it go from <strong>Sent</strong> to <strong>Picked up</strong> to{" "}
           <strong>In your Library</strong>. Dropbox and Google Drive links work the same&nbsp;way.
         </p>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Record on Zoom a lot? <Link href="/help/zoom" className="font-medium text-primary hover:underline">Connect your Zoom account</Link>{" "}
-          once, and your cloud recordings come into your Library on their&nbsp;own.
-        </p>
+
+        <section className="mt-12 scroll-mt-24 rounded-2xl border border-border bg-card p-5" id="zoom">
+          <h2 className="text-lg font-bold" style={HEADLINE_FONT}>Where do I find the link and passcode in&nbsp;Zoom?</h2>
+          <p className="mt-2 text-base leading-relaxed text-foreground/90">
+            Sign in at zoom.us and open <strong>Recordings</strong>. Next to your recording, press <strong>Share</strong>. Copy
+            the link, and the passcode if it has&nbsp;one.
+          </p>
+          <p className="mt-3 text-sm text-muted-foreground">
+            Record on Zoom a lot? <Link href="/help/zoom" className="font-medium text-primary hover:underline">Connect your Zoom account</Link>{" "}
+            once, and your cloud recordings come into your Library on their&nbsp;own.
+          </p>
+        </section>
 
         <div className="mt-10">
           <Button asChild className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">
@@ -72,5 +85,13 @@ function Step({ n, id, title, children }: { n: number; id: string; title: string
       </h2>
       <p className="mt-2 pl-11 text-base leading-relaxed text-foreground/90">{children}</p>
     </section>
+  );
+}
+
+function Shot({ src, alt, narrow = false, medium = false }: { src: string; alt: string; narrow?: boolean; medium?: boolean }) {
+  return (
+    <div className="mt-4 sm:pl-11">
+      <img src={src} alt={alt} className={`w-full rounded-xl border border-border ${narrow ? "max-w-[260px]" : medium ? "max-w-[520px]" : ""}`} loading="lazy" />
+    </div>
   );
 }

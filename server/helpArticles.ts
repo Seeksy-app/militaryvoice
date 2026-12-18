@@ -431,14 +431,18 @@ Connect my Zoom
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/send-a-recording ===
 All help Help · Your recordings
 Send us a Zoom recording
-Recorded your show on Zoom? Send us the link and its passcode, and we bring the recording into your Library for you.
-1 Copy the link and passcode in Zoom
-Sign in at zoom.us and open Recordings. Next to your recording, press Share. Copy the link, and the passcode if it has one.
-2 Open Send us a recording
-On your MilitaryVoices dashboard, open Library and press Send us a recording.
-3 Paste them and send
-Paste the link into Recording link and the passcode into Passcode. Add the episode title if you like, then press Send recording.
+Have the link and passcode for your Zoom recording? Send them to us from your Library, and we bring the recording in for you.
+1 Sign in to MilitaryVoices
+Go to militaryvoices.io and press Sign in at the top right. Type your email, then the 6-digit code we send you.
+2 Open Library
+In the menu on the left, press Library. It's right under Podcast. On a phone, Library is in the bar at the bottom.
+3 Press Send us a recording
+It's at the top of the Library, next to Connect Zoom.
+4 Paste the link and passcode
+Paste your Zoom link into Recording link and the passcode into Passcode. Add the episode title if you like, then press Send recording.
 That's it. Under the form you'll see it go from Sent to Picked up to In your Library. Dropbox and Google Drive links work the same way.
+Where do I find the link and passcode in Zoom?
+Sign in at zoom.us and open Recordings. Next to your recording, press Share. Copy the link, and the passcode if it has one.
 Record on Zoom a lot? Connect your Zoom account once, and your cloud recordings come into your Library on their own.
 Open my Library
 
