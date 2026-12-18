@@ -38,7 +38,8 @@ function Rooms({ i }: { i: number }) {
         <img
           key={r.src}
           src={r.src}
-          alt=""
+          alt={`${r.title}: ${r.line}`}
+          aria-hidden={k === i ? undefined : true}
           loading={k === 0 ? "eager" : "lazy"}
           className={`mv-drift absolute inset-0 h-full w-full object-cover transition-opacity duration-[1400ms] ease-in-out ${k === i ? "opacity-100" : "opacity-0"}`}
           style={{ objectPosition: r.pos, animation: k === i ? `mv-drift ${HOLD_MS + 1400}ms linear forwards` : undefined }}

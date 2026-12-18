@@ -218,6 +218,8 @@ import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOut
 import { introProblem } from "../shared/introLine.js";
 import { decideAdvance } from "../shared/showClock.js";
 import type { StageThanks } from "../shared/stageMeta.js";
+import { HELP_PAGES, SITE } from "../shared/siteMeta.js";
+import { registerAgentFiles } from "./agentFiles.js";
 import { registerBioPage, registerBioAgent, claimLivingSqueeze, subscribersFor, publishedBioUrl } from "./bioPage.js";
 import { registerGuests, guestByToken, markGuestJoined, publicGuestsFor } from "./guests.js";
 import { registerGuestInvites, takeAnsweredInvite } from "./guestInvites.js";
@@ -2183,10 +2185,13 @@ export function registerRoutes(app: Express): void {
 </html>`);
   });
 
-  app.get("/sitemap.xml", async (req, res) => {
-    const origin = `${req.protocol}://${req.get("host")}`;
+  app.get("/sitemap.xml", async (_req, res) => {
+    // Always the www address the canonical links name (18 Dec): the bare domain 308s. Home is "/", as its canonical is.
+    const origin = SITE;
     // /black-friday (Founding Members 2026) is listed only while the offer is open: it drops out on its own after 11:59 pm ET Sun 29 Nov 2026 (FOUNDING.endsAt).
-    const staticPaths = ["", "/schedule", "/agenda", "/faq", "/prepare", "/platform", "/about-us", "/events", "/policy", "/terms", "/military-travel-benefits", ...(foundingOpen() ? ["/black-friday"] : [])];
+    // /pricing, /features, /discover, /directory, /for-brands, /help and the help articles: added 18 Dec (Agent Readiness).
+    // /platform and /policy dropped: the same pages as / and /privacy, whose canonical links name those two.
+    const staticPaths = ["/", "/pricing", "/features", "/discover", "/directory", "/for-brands", "/help", ...HELP_PAGES.map((h) => h.path), "/schedule", "/agenda", "/faq", "/prepare", "/about-us", "/events", "/privacy", "/terms", "/military-travel-benefits", ...(foundingOpen() ? ["/black-friday"] : [])];
     let events: { slug: string }[] = [];
     try {
       events = (await storage.listEvents()).filter((e) => e.slug && e.visible);
@@ -2194,7 +2199,7 @@ export function registerRoutes(app: Express): void {
       /* a sitemap is worth serving even if the database is having a moment */
     }
     const urls = [
-      ...staticPaths.map((p) => ({ loc: `${origin}${p}`, priority: p === "" ? "1.0" : "0.7" })),
+      ...staticPaths.map((p) => ({ loc: `${origin}${p}`, priority: p === "/" ? "1.0" : "0.7" })),
       ...events.flatMap((e) => [
         { loc: `${origin}/event/${e.slug}`, priority: "0.9" },
         { loc: `${origin}/event/${e.slug}/agenda`, priority: "0.6" },
@@ -2211,18 +2216,28 @@ export function registerRoutes(app: Express): void {
     );
   });
 
-  app.get("/robots.txt", (req, res) => {
-    const origin = `${req.protocol}://${req.get("host")}`;
+  app.get("/robots.txt", (_req, res) => {
+    const origin = SITE;
     // The studio, the dashboards and the watch page are either private or
     // meaningless without a session — no reason to spend crawl budget on them.
+    // 18 Dec (Agent Readiness): the AI agents are named, so the policy for each is explicit. They share the one
+    // group below: every public page is open to them for search and answers, and only the private areas are closed.
+    const agents = ["GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "Claude-SearchBot", "anthropic-ai", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended", "Bytespider", "CCBot", "meta-externalagent", "Amazonbot", "DuckAssistBot", "MistralAI-User"];
     res.type("text/plain").send(
       [
+        "# MilitaryVoices.io: every public page is open to search engines and AI agents.",
+        "# Closed: signed-in and link-only areas (dashboards, studios, admin, the API). What we are: /llms.txt",
         "User-agent: *",
+        ...agents.map((a) => `User-agent: ${a}`),
         "Allow: /",
         "Disallow: /admin",
         "Disallow: /review",
         "Disallow: /host",
-        "Disallow: /studio",
+        "Disallow: /dash",
+        // /studio and everything under it, but not /studio-platform, a public page (PM, 18 Dec).
+        "Disallow: /studio/",
+        "Disallow: /studio$",
+        "Disallow: /my-studio",
         "Disallow: /watch",
         "Disallow: /api",
         // Military Voices LIVE: productions and client portals are link-only (29 Nov).
@@ -2235,6 +2250,9 @@ export function registerRoutes(app: Express): void {
       ].join("\n"),
     );
   });
+
+  // /llms.txt (18 Dec, Agent Readiness): before the SmartLink route below, which would take "/llms.txt" as a handle.
+  registerAgentFiles(app);
 
   app.get("/api/event", async (req, res) => {
     const slug = typeof req.query.slug === "string" ? req.query.slug : undefined;

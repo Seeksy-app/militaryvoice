@@ -553,6 +553,14 @@ export const VERCEL_REWRITES: VercelRule[] = [
   "destination": "/api"
  },
  {
+  "source": "/llms.txt",
+  "destination": "/api"
+ },
+ {
+  "source": "/(.*\\.(?:txt|xml|json|md|yaml|yml|env|ini|cfg|conf|config|toml|lock|log|bak|old|sql|php|asp|aspx|jsp|cgi|zip|gz|tar|rar|7z))",
+  "destination": "/api"
+ },
+ {
   "source": "/s/(.*)",
   "destination": "/api"
  },

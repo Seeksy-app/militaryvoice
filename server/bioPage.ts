@@ -1086,8 +1086,9 @@ export function registerBioPage(app: Express) {
   app.get("/:handle", async (req, res, next) => {
     const ua = String(req.get("user-agent") ?? "");
     const h = String(req.params.handle).toLowerCase();
-    // /radio has its own preview (server/booth.ts): what's on air now.
-    if (!PREVIEW_BOT.test(ua) || h === "radio") return next();
+    // /radio has its own preview (server/booth.ts): what's on air now. A file name (/llms.txt, /x.json) is never a
+    // handle: it goes on to the 404 for files (server/agentFiles.ts) rather than the app's shell (18 Dec).
+    if (!PREVIEW_BOT.test(ua) || h === "radio" || h.includes(".")) return next();
     const origin = `https://${req.get("host")}`;
     const [row] = handleOk(h) ? await db.select().from(bioPages).where(eq(bioPages.handle, h)).limit(1) : [];
     if (!row || !row.published) {

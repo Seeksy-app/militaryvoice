@@ -2,6 +2,7 @@ import "dotenv/config";
 import express, { Response, NextFunction } from "express";
 import type { Request } from "express";
 import { registerRoutes } from "./routes.js";
+import { registerFileNotFound } from "./agentFiles.js";
 
 export const app = express();
 
@@ -114,6 +115,8 @@ for (const verb of ROUTE_VERBS) {
 }
 
 registerRoutes(app);
+// After every route: a file path nothing answered (/anything.txt, .json…) is a 404, not the app's shell (18 Dec).
+registerFileNotFound(app);
 
 app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
   const status = err.status || err.statusCode || 500;
