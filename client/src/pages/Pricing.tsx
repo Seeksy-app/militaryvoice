@@ -58,7 +58,7 @@ const PLAN_FEATURES: Record<string, Feature[]> = {
     { t: "6 clips an episode instead of 4", tip: "Two more moments from every episode, in every shape." },
     { t: "Room for a weekly show", tip: "A weekly 60-minute show uses 48 credits a month on Pro, so you have room for more." },
     { t: "Extra credits 50¢ each, up to a limit you set", tip: "Run out, and Pōstify keeps going. Extras go on your next bill, never past the limit you set." },
-    { t: "Book a guest", tip: "Search people who have been guests on podcasts, the most-booked first. Invite them onto your show, find their email, or save them for later." },
+    { t: "Find guests", tip: "Search people who have been guests on podcasts, the most-booked first. Invite them onto your show, find their email, or save them for later." },
     { t: "Be a guest", tip: "Find shows that take guests in your field, and have SI help write your pitch." },
     { t: "Discovery Pro included", tip: "Search 800M+ creator profiles for military and veteran guests, partners and sponsors: 100 searches, 25 full profiles and 50 contact emails a month. $50 a month on its own." },
     { t: "Verified creators included", tip: "Creators who've been on a MilitaryVoices event lineup, with their pictures and real numbers, ready to invite as guests or collaborators. $10 a month on its own." },

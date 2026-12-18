@@ -42,7 +42,7 @@ export default function HelpStats() {
 
         <HelpSection n={3} id="upload" title="Upload the files">
           <p><strong>Your show is hosted with us:</strong></p>
-          <HelpStep k="a">In your menu, under <strong>Podcast</strong>, press <strong>Analytics</strong>.</HelpStep>
+          <HelpStep k="a">In your menu, press <strong>Podcast</strong>, then the <strong>Analytics</strong> tab. No show hosted here? Press <strong>Podcast stats</strong> on your Dashboard.</HelpStep>
           <HelpStep k="b">Choose the <strong>Spotify</strong> tab and press <strong>Upload CSVs</strong>.</HelpStep>
           <HelpStep k="c">Pick all the files at once. We tell you which ones we read.</HelpStep>
           <p className="mt-5"><strong>Your show is hosted somewhere else:</strong></p>

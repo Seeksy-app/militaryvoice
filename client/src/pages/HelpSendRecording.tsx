@@ -33,10 +33,10 @@ export default function HelpSendRecording() {
         <Shot src="/help/send-a-recording/sign-in.png" alt="The top right of militaryvoices.io, with the Sign in button circled" medium />
 
         <Step n={2} id="library" title="Open Library">
-          In the menu on the left, press <strong>Library</strong>. It's right under <strong>Podcast</strong>. On a phone,
+          In the menu on the left, press <strong>Library</strong>. It's right under <strong>Guests</strong>. On a phone,
           Library is in the bar at the&nbsp;bottom.
         </Step>
-        <Shot src="/help/send-a-recording/library-nav.png" alt="The menu on the left: Podcast, then Analytics and Booking page, then Library, circled" narrow />
+        <Shot src="/help/send-a-recording/library-nav.png" alt="The menu on the left: Studios, Podcast, then Guests with Invite a guest, Find guests and Be a guest, then Library, circled" narrow />
 
         <Step n={3} id="send" title="Press Send us a recording">
           It's at the top of the Library, next to <strong>Connect&nbsp;Zoom</strong>.
