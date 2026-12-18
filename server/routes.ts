@@ -214,6 +214,7 @@ import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds } from "./hosting.js";
 import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
+import { introProblem } from "../shared/introLine.js";
 import { decideAdvance } from "../shared/showClock.js";
 import type { StageThanks } from "../shared/stageMeta.js";
 import { registerBioPage, registerBioAgent, claimLivingSqueeze, subscribersFor, publishedBioUrl } from "./bioPage.js";
@@ -8790,6 +8791,7 @@ export function registerRoutes(app: Express): void {
     let e: EpisodeEdit | null = null;
     try { e = rec.episodeEdit ? JSON.parse(rec.episodeEdit) : null; } catch { e = null; }
     if (!e || e.status !== "done") return res.status(409).json({ message: "That recording has no finished edit." });
+    if (!Number.isInteger(Number(req.body?.resultId)) || Number(req.body?.resultId) <= 0) return res.status(400).json({ message: "Give resultId: one of this recording's edited copies." });
     const target = await storage.getRecording(Number(req.body?.resultId));
     if (!target || target.status !== "Ready" || target.email.trim().toLowerCase() !== rec.email.trim().toLowerCase() || !new RegExp(`^CLEAN_EDIT_${rec.id}(_|$)`).test(target.egressId)) {
       return res.status(400).json({ message: "That isn't one of this recording's edited copies." });
@@ -8953,13 +8955,25 @@ export function registerRoutes(app: Express): void {
     for (const [k, v] of Object.entries(p.say && typeof p.say === "object" ? p.say : {}).slice(0, 20)) if (txt(k) && txt(v)) say[txt(k)] = txt(v);
     const preset: VoicedPreset = {
       on: !!p.on, voiceId: txt(p.voiceId, 40), model: txt(p.model, 60) || undefined,
-      settings: p.settings && typeof p.settings === "object" ? { stability: num(p.settings.stability, 0, 1) || undefined, similarity_boost: num(p.settings.similarity_boost, 0, 1) || undefined, style: num(p.settings.style, 0, 1) || undefined } : undefined,
+      settings: p.settings && typeof p.settings === "object" ? { stability: num(p.settings.stability, 0, 1) || undefined, similarity_boost: num(p.settings.similarity_boost, 0, 1) || undefined, style: num(p.settings.style, 0, 1) || undefined, speed: num(p.settings.speed, 0.7, 1.2) || undefined, use_speaker_boost: typeof p.settings.use_speaker_boost === "boolean" ? p.settings.use_speaker_boost : undefined } : undefined,
       show: txt(p.show), host: txt(p.host), hostFull: txt(p.hostFull), say,
       bedKey: key(p.bedKey), outroAudioKey: key(p.outroAudioKey) || undefined, cardBgKey: key(p.cardBgKey), logoKey: key(p.logoKey) || undefined, footerLeft: txt(p.footerLeft, 40) || undefined,
       voiceLufs: num(p.voiceLufs, -40, -6), leadDb: num(p.leadDb, -40, 6), underDb: num(p.underDb, -60, 0), swellDb: num(p.swellDb, -40, 6),
       leadSec: num(p.leadSec, 0, 15), fadeSec: num(p.fadeSec, 0, 10), tailSec: num(p.tailSec, 1, 20),
       askGuestByEmail: !!p.askGuestByEmail,
     };
+    // Kept from what's saved unless given (the podcaster sets the words and names in Settings → Intro & outro).
+    const was = await voicedPreset(email);
+    const words = p.introTemplate === undefined ? was?.introTemplate : txt(p.introTemplate, 400) || undefined;
+    if (words) { const w = introProblem(words); if (w) return res.status(400).json({ message: w }); preset.introTemplate = words; }
+    if (was?.bedName) preset.bedName = was.bedName;
+    if (was?.outroName) preset.outroName = was.outroName;
+    // The music cut on the beat to the words (18 Dec 2026): seconds into the bed, its level and the finished loudness.
+    if (p.fit && typeof p.fit === "object") {
+      const f = { vs: num(p.fit.vs, 0, 60), ve: num(p.fit.ve, 0, 120), mend: num(p.fit.mend, 0, 180), tail: num(p.fit.tail, 0, 15), beatSec: num(p.fit.beatSec, 0.25, 2), bedDb: num(p.fit.bedDb, -60, -10), targetLufs: num(p.fit.targetLufs, -40, -10) };
+      if (Object.values(f).some(Number.isNaN) || f.ve <= f.vs + 4 || f.mend < f.ve) return res.status(400).json({ message: "Check fit: vs < ve <= mend, beatSec 0.25–2, bedDb −60 to −10, targetLufs −40 to −10." });
+      preset.fit = f;
+    }
     const bad: string[] = (["voiceId", "show", "host", "hostFull", "bedKey", "cardBgKey"] as const).filter((k) => !preset[k]);
     bad.push(...(["voiceLufs", "leadDb", "underDb", "swellDb", "leadSec", "fadeSec", "tailSec"] as const).filter((k) => Number.isNaN(preset[k])));
     if (bad.length) return res.status(400).json({ message: `Check: ${bad.join(", ")}.` });
@@ -9214,7 +9228,7 @@ export function registerRoutes(app: Express): void {
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`, {
       method: "POST", signal: AbortSignal.timeout(90_000),
       headers: { "xi-api-key": key, "content-type": "application/json" },
-      body: JSON.stringify({ text, model_id: /^[\w.-]{1,60}$/.test(String(b.model_id ?? "")) ? b.model_id : "eleven_multilingual_v2", voice_settings: { stability: Number(vs.stability) || 0.5, similarity_boost: Number(vs.similarity_boost) || 0.8, style: Number(vs.style) || 0 } }),
+      body: JSON.stringify({ text, model_id: /^[\w.-]{1,60}$/.test(String(b.model_id ?? "")) ? b.model_id : "eleven_multilingual_v2", voice_settings: { stability: Number(vs.stability) || 0.5, similarity_boost: Number(vs.similarity_boost) || 0.8, style: Number(vs.style) || 0, ...(Number(vs.speed) >= 0.7 && Number(vs.speed) <= 1.2 ? { speed: Number(vs.speed) } : {}), ...(typeof vs.use_speaker_boost === "boolean" ? { use_speaker_boost: vs.use_speaker_boost } : {}) } }),
     }).catch(() => null);
     if (!r?.ok) return res.status(502).json({ message: `ElevenLabs ${r?.status ?? "unreachable"}` });
     res.setHeader("content-type", "audio/mpeg");
@@ -9260,7 +9274,7 @@ export function registerRoutes(app: Express): void {
     await storage.setEpisodeEdit(rec.id, JSON.stringify({ ...next, at: new Date().toISOString() }));
     res.json({ ok: true });
     // A voiced edit that failed holds its episode off YouTube (never the plain cut instead): the team hears now.
-    if (!req.body?.requeue && e.voiced) await slackNote(`:warning: The intro and outro for "${rec.title || rec.id}" (Library #${rec.id}) couldn't be made: ${String(req.body?.error ?? "no reason given").slice(0, 200)}. Its episode stays off YouTube until they are. Re-run it from Admin (guest card edit), or set the episode's video by hand.`).catch(() => undefined);
+    if (!req.body?.requeue && e.voiced) await slackNote(`:warning: ${e.voiced.preset?.show ? `${e.voiced.preset.show}: ` : ""}the intro for "${rec.title || rec.id}" (Library #${rec.id}) couldn't be made: ${String(req.body?.error ?? "no reason given").slice(0, 200)}. The episode is waiting: it stays a draft and off YouTube until it has its intro. Re-run it from Admin (guest card edit), or give it its intro by hand.`).catch(() => undefined);
   });
 
   // Recommended edits: the worker listens to the episode and says where it

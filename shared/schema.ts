@@ -1875,7 +1875,7 @@ export interface VoicedPreset {
   on: boolean;
   voiceId: string;
   model?: string;
-  settings?: { stability?: number; similarity_boost?: number; style?: number; speed?: number };
+  settings?: { stability?: number; similarity_boost?: number; style?: number; speed?: number; use_speaker_boost?: boolean };
   show: string;
   host: string;
   hostFull: string;
@@ -1899,6 +1899,8 @@ export interface VoicedPreset {
   leadSec: number;
   fadeSec: number;
   tailSec: number;
+  /** The music cut on the beat to fit the words (Bounce Back, 18 Dec 2026); see agent/voicedIntro.ts VoicedBookends.fit. */
+  fit?: { vs: number; ve: number; mend: number; tail: number; beatSec: number; bedDb: number; targetLufs: number };
   /** When no guest is found: email the host to add one (needs Andrew's go), or tell the team on Slack (default). */
   askGuestByEmail?: boolean;
 }

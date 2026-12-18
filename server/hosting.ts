@@ -2187,7 +2187,11 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     }
     const readyToGo = !!(e.audioKey || e.audioUrl) && !e.audioJob;
     const autoShow = stageIn === "final" && e.status === "draft" && readyToGo && !publish ? await ownShow(email, e.showId) : null;
-    const autoGo = !!autoShow?.autoPublish;
+    // A voiced show's episode never goes out without its intro, or with a stock one (PM for Andrew, 18 Dec 2026): while
+    // its voiced edit is queued, being made or failed, it stays a draft. A failed one has already told the team on Slack.
+    const introHeld = (publish && e.status === "draft") || autoShow?.autoPublish ? await ownShow(email, e.showId).then((s) => (s ? videoBookendsPending(e, s) : false)).catch(() => false) : false;
+    if (publish && introHeld) return res.status(409).json({ message: "Its intro and outro are still being made. It can go out as soon as they're ready." });
+    const autoGo = !!autoShow?.autoPublish && !introHeld;
     // Publishing means everywhere at once (Andrew, 23 Nov 2026: Publishing mockup, "Yes, build both"): a show set to post to
     // YouTube "always" sends it there too, when the channel is connected and the episode has video. An "ask" show is left
     // as it was: nothing goes to YouTube it didn't tick. Already on YouTube (from the Library, or before): not again.

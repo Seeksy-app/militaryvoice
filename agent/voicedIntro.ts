@@ -17,7 +17,7 @@ export interface VoicedBookends {
   /** ElevenLabs voice and settings. */
   voiceId: string;
   model?: string;
-  settings?: { stability?: number; similarity_boost?: number; style?: number; speed?: number };
+  settings?: { stability?: number; similarity_boost?: number; style?: number; speed?: number; use_speaker_boost?: boolean };
   /** Show name as spoken, and the host: the short name and the full name. */
   show: string;
   host: string;
@@ -49,6 +49,11 @@ export interface VoicedBookends {
   leadSec: number;
   fadeSec: number;
   tailSec: number;
+  /** A show whose music is cut to fit the words (Bounce Back, 18 Dec 2026: the hand-made #57–62 teasers). The bed is
+   *  the show's own intro music, not looped: a stretch between vs and ve carries the voice, and two bars after vs it is
+   *  cut (or opened) on the beat so the voice ends just before the music's own swell at ve. bedDb: the music's RMS under
+   *  the voice; targetLufs: the finished intro's loudness. When set, the lead/under/swell levels above are not used. */
+  fit?: { vs: number; ve: number; mend: number; tail: number; beatSec: number; bedDb: number; targetLufs: number };
 }
 
 export interface TranscriptLine { speaker: string; text: string; startSec: number; endSec: number }
@@ -87,9 +92,9 @@ export const DEFAULT_INTRO = "Welcome to {show}. Today, {first name} sits down w
 export const DEFAULT_SOLO_INTRO = "Welcome to {show}. Today, {first name} shares {topic}. So here's your host, {full name}.";
 
 /** The pattern with every fill-in but {guest} and {topic} filled. */
-export function fillIntro(template: string, v: { show: string; host: string; hostFull: string; title?: string }, guest?: string, topic?: string): string {
-  const val: Record<string, string | undefined> = { show: v.show, "first name": v.host, "full name": v.hostFull, title: v.title, guest, topic };
-  return template.replace(/\{(show|first name|full name|title|guest|topic)\}/gi, (m, k: string) => val[k.toLowerCase()] ?? m).replace(/\s+/g, " ").trim();
+export function fillIntro(template: string, v: { show: string; host: string; hostFull: string; title?: string }, guest?: string, topic?: string, story?: string): string {
+  const val: Record<string, string | undefined> = { show: v.show, "first name": v.host, "full name": v.hostFull, title: v.title, guest, topic, story };
+  return template.replace(/\{(show|first name|full name|title|guest|topic|story)\}/gi, (m, k: string) => val[k.toLowerCase()] ?? m).replace(/\s+/g, " ").trim();
 }
 
 /** The intro's words: the show's pattern, with the guest and the topic written from the episode itself. */
@@ -100,7 +105,8 @@ export async function writeIntroLine(v: VoicedBookends, lines: TranscriptLine[])
   const own = v.introTemplate?.trim();
   const template = solo ? (own && !/\{guest\}/i.test(own) ? own : DEFAULT_SOLO_INTRO) : own || DEFAULT_INTRO;
   const wants = (k: string) => template.toLowerCase().includes(`{${k}}`);
-  if (!wants("guest") && !wants("topic") && !v.soloCheck) return fillIntro(template, v);
+  if (!wants("guest") && !wants("topic") && !wants("story") && !v.soloCheck) return fillIntro(template, v);
+  if (wants("story")) return writeStory(v, template, solo, lines);
   const key = (process.env.ANTHROPIC_API_KEY || "").trim();
   if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
   // The first twenty minutes say who the guest is and what they came to talk about.
@@ -147,6 +153,69 @@ export async function writeIntroLine(v: VoicedBookends, lines: TranscriptLine[])
   return fillIntro(template, v, guest, topic);
 }
 
+/** Stock lines a weekly intro must never lean on (Andrew, 18 Dec 2026: "custom to the episode"). */
+const STOCK = /\b(won'?t want to miss|don'?t miss (it|this)|stay tuned|you'?re in for a treat|buckle up|without further ado|let'?s dive in|grab your coffee)\b/i;
+
+/**
+ * {story}: the whole middle of the intro, written fresh from this episode (18 Dec 2026, Bounce Back): who the guest is and
+ * why they matter, then one or two things they actually say or share, told plainly. Nothing the episode doesn't say,
+ * no stock lines, and the show and host names left to the words around it.
+ */
+async function writeStory(v: VoicedBookends, template: string, solo: boolean, lines: TranscriptLine[]): Promise<string> {
+  const key = (process.env.ANTHROPIC_API_KEY || "").trim();
+  if (!key) throw new Error("ANTHROPIC_API_KEY is not set.");
+  // The whole conversation: the hook is often past the first twenty minutes.
+  const text = lines.map((l) => `${l.speaker}: ${l.text}`).join("\n").slice(0, 90_000);
+  if (text.length < 200) throw new Error("not enough transcript to write the intro");
+  const [before, after] = fillIntro(template, v, "<guest>", "<topic>", "\u0000").split("\u0000").map((x) => x.trim());
+  const who = solo ? `${v.hostFull}, on their own (no guest)` : `${v.hostFull}, with the guest ${v.guestName}`;
+  const client = new Anthropic({ apiKey: key, timeout: 120_000, maxRetries: 1 });
+  const ask = async (note: string) => {
+    const res = await client.messages.create({
+      model: process.env.INTRO_MODEL || "claude-opus-5",
+      max_tokens: 1200,
+      tool_choice: { type: "tool", name: "intro" },
+      tools: [{
+        name: "intro",
+        description: "The middle of this episode's spoken intro.",
+        input_schema: {
+          type: "object",
+          properties: {
+            ...(solo ? { has_guest: { type: "boolean", description: `True if anyone besides ${v.hostFull} is interviewed or takes part as a guest. Clips the host plays, or callers the host mentions, don't count.` } } : {}),
+            story: {
+              type: "string",
+              description: [
+                `Read aloud between "${before}" and "${after}". Two or three sentences, 35 to 55 words in all.`,
+                solo ? `Say what ${v.host} shares in this episode and why it matters to the listener,` : `Say who ${v.guestName} is, as the episode states it, and why they matter to this show's listeners,`,
+                `then one or two specific things ${solo ? v.host : "they"} actually say or share in this episode: a moment, a story, a number, a sharp line of theirs, told in plain words. A real hook for this episode, not a summary of the topic.`,
+                solo ? "" : `Name the guest exactly as "${v.guestName}". Call the host "${v.host}".`,
+                `Written fresh for this episode: no stock lines ("this is one you won't want to miss", "stay tuned", "don't miss it" and the like). If it ends on a closer, the closer is about this episode only.`,
+                `Only what the episode itself says: no "best-selling", "award-winning", "#1" or any other claim unless someone in the episode says it. No guesses about titles, ranks or dates.`,
+                `Don't repeat the show's name or the host's full name: the words around it say them. Eighth-grade words, the way a radio host talks.`,
+              ].filter(Boolean).join(" "),
+            },
+          },
+          required: solo ? ["has_guest", "story"] : ["story"],
+        },
+      }],
+      messages: [{ role: "user", content: `This is an episode of the podcast "${v.show}": ${who}.${v.title ? ` Its title is "${v.title}".` : ""}${note}\n\nWrite the middle of its spoken intro.\n\nTranscript:\n${text}` }],
+    });
+    const t = res.content.find((c) => c.type === "tool_use");
+    return (t && t.type === "tool_use" ? t.input : {}) as { story?: string; has_guest?: boolean };
+  };
+  let out = await ask("");
+  if (solo && v.soloCheck && out.has_guest !== false) throw new Error("this episode has a guest: add the guest's name and photo, then make the edit again");
+  let story = String(out.story ?? "").replace(/\s+/g, " ").trim();
+  // Once more if it leaned on a stock line or ran long; a second miss fails the edit rather than read a stock intro.
+  const off = (s: string) => !s || STOCK.test(s) || s.split(" ").length > 70;
+  if (off(story)) {
+    out = await ask(` An earlier try ${!story ? "came back empty" : STOCK.test(story) ? "used a stock line" : "ran too long"}: write it again within the rules.`);
+    story = String(out.story ?? "").replace(/\s+/g, " ").trim();
+    if (off(story)) throw new Error("the intro's words came back as a stock line or too long");
+  }
+  return fillIntro(template, v, undefined, undefined, story);
+}
+
 /** The words as the voice should say them (names spelled for pronunciation). */
 export function spoken(v: VoicedBookends, line: string): string {
   let s = line;
@@ -177,6 +246,7 @@ export async function speak(v: VoicedBookends, words: string, out: string, viaSe
  * Returns the finished length in seconds.
  */
 export async function mixIntro(v: VoicedBookends, voiceFile: string, out: string, dir: string): Promise<number> {
+  if (v.fit) return mixFitted(v, v.fit, voiceFile, out, dir);
   const vDur = await durationOf(voiceFile);
   const start = v.leadSec + v.fadeSec;
   const ve = start + vDur;
@@ -207,6 +277,47 @@ export async function mixIntro(v: VoicedBookends, voiceFile: string, out: string
     `[m][v]amix=inputs=2:duration=first:normalize=0,alimiter=limit=0.89:level=false[a]`,
     "-map", "[a]", "-t", end.toFixed(3), "-ar", "48000", out]);
   return end;
+}
+
+/** The music cut to the words on the beat, the voice ending just before the music's own swell (see VoicedBookends.fit). */
+async function mixFitted(v: VoicedBookends, f: NonNullable<VoicedBookends["fit"]>, voiceFile: string, out: string, dir: string): Promise<number> {
+  const L = await durationOf(voiceFile);
+  const b = f.beatSec, bar = 4 * b, region = f.ve - f.vs, need = L + 0.5;
+  let cutAt = f.vs + 2 * bar, aEnd: number, bStart: number, shift: number;
+  if (need <= region) {
+    const d = Math.round((region - need) / b) * b;
+    aEnd = cutAt; bStart = cutAt + d; shift = -d;
+  } else {
+    const e = Math.ceil((need - region) / b) * b;
+    while (cutAt - e < f.vs + 0.5) cutAt += bar;
+    aEnd = cutAt; bStart = cutAt - e; shift = e;
+  }
+  const swell = f.ve + shift;
+  const end = Math.min(swell + f.tail, f.mend + shift);
+  const start = Math.max(0.8, swell - L - 0.3);
+  const flat = path.join(dir, "intro-bed-fitted.wav");
+  await sh("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", v.bedUrl, "-filter_complex",
+    `[0:a]asplit[x][y];[x]atrim=0:${aEnd.toFixed(4)},asetpts=N/SR/TB[a];[y]atrim=${bStart.toFixed(4)},asetpts=N/SR/TB[bb];` +
+    `[a][bb]acrossfade=d=0.12:c1=tri:c2=tri,atrim=0:${end.toFixed(4)},asetpts=N/SR/TB,dynaudnorm=f=200:g=15:p=0.9:m=40[o]`,
+    "-map", "[o]", flat]);
+  const stats = await sh("ffmpeg", ["-hide_banner", "-i", flat, "-af", "astats=metadata=1:reset=0", "-f", "null", "-"]);
+  const rms = Number([...stats.matchAll(/RMS level dB: (-?[\d.]+)/g)].pop()?.[1]);
+  if (!Number.isFinite(rms)) throw new Error("couldn't measure the music");
+  const ms = Math.round(start * 1000);
+  // The music stays at bedDb; the voice (whose level varies from read to read) takes the gain that brings the whole
+  // intro to the approved loudness. Measured once with the voice as it came, then mixed again with that gain on it.
+  const mixWith = async (voiceDb: number, to: string) => sh("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-i", flat, "-i", voiceFile, "-filter_complex",
+    `[0:a]volume=${(f.bedDb - rms).toFixed(2)}dB,afade=t=in:d=0.4,afade=t=out:st=${(end - 2).toFixed(3)}:d=2.0[bed];` +
+    `[1:a]volume=${voiceDb.toFixed(2)}dB,adelay=${ms}|${ms},apad[vv];[bed][vv]amix=inputs=2:normalize=0:duration=first,alimiter=limit=0.95:level=false[o]`,
+    "-map", "[o]", "-ar", "48000", "-ac", "2", to]);
+  const first = path.join(dir, "intro-fitted-raw.wav");
+  await mixWith(0, first);
+  let voiceDb = f.targetLufs - (await lufsOf(first));
+  await mixWith(voiceDb, out);
+  // The music adds a little of its own, so once more if it landed off by more than 0.15.
+  const off = f.targetLufs - (await lufsOf(out));
+  if (Math.abs(off) > 0.15) { voiceDb += off; await mixWith(voiceDb, out); }
+  return durationOf(out);
 }
 
 /** The card as video, with this sound under it, faded in from black (intro) or out to black (outro). */
