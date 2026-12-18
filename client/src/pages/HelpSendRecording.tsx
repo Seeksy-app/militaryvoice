@@ -44,10 +44,11 @@ export default function HelpSendRecording() {
         <Shot src="/help/send-a-recording/send-button.png" alt="The top of the Library: Connect Zoom, Send us a recording (circled) and Upload a video" medium />
 
         <Step n={4} id="paste" title="Paste the link and passcode">
-          Paste your Zoom link into <strong>Recording link</strong> and the passcode into <strong>Passcode</strong>. Add the
-          episode title if you like, then press <strong>Send&nbsp;recording</strong>.
+          Paste your Zoom link into <strong>Recording link</strong> and the passcode into <strong>Passcode</strong>. If you
+          have a photo of your guest, add their name and the photo too. Add the episode title if you like, then press{" "}
+          <strong>Send&nbsp;recording</strong>.
         </Step>
-        <Shot src="/help/send-a-recording/form.png" alt="The Send us a recording form: Recording link, Passcode, Episode title or note, Publish date, and the Send recording button" />
+        <Shot src="/help/send-a-recording/form.png" alt="The Send us a recording form: Recording link, Passcode, Guest’s name, Guest photo, Episode title or note, Publish date, and the Send recording button" />
         <p className="mt-6 text-base leading-relaxed text-foreground/90">
           That's it. Under the form you'll see it go from <strong>Sent</strong> to <strong>Picked up</strong> to{" "}
           <strong>In your Library</strong>. Dropbox and Google Drive links work the same&nbsp;way.
