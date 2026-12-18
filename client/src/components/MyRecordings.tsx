@@ -12,7 +12,7 @@ import { DEFAULT_CLIP_OPTIONS, parseClipOptions, type RecordingRow } from "@shar
 import { RecordingCaptionsDialog } from "@/components/captions/LiveCaptions";
 import { CalendarClock, Captions as CaptionsIcon, Check, Download, Film, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Share2, Sparkles, Trash2, Upload, Video, Wand2, X, Send } from "lucide-react";
 import { PodcastEpisodeGrid, usePodcastEpisodes } from "@/components/PodcastEpisodes";
-import { MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
+import { FolderGrip, MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
 import { seesTwoPeople } from "@/components/LayoutPicker";
 import { Art3D } from "@/components/ui/icon-tile";
 import { howToArt, howToLabel, isHowTo } from "@/lib/howTo";
@@ -323,6 +323,8 @@ export function MyRecordings({
             data-testid={`recording-${r.id}`}
           >
             <div className="relative aspect-video bg-[#050d26]">
+              {/* Top right: the top left carries Working / New, the bottom right the length. */}
+              <FolderGrip lib={lib} className="absolute right-2 top-2 z-10" />
               {r.status === "Ready" ? (
                 playing === r.id ? (
                   <video src={`/api/host/recordings/${r.id}/video`} controls autoPlay playsInline className="h-full w-full bg-black object-contain" />

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
+import { GripVertical } from "lucide-react";
 import QRCode from "qrcode";
 import type { StageThanks } from "@shared/stageMeta";
 import {
@@ -328,7 +329,7 @@ function StyledNameTag({ tile, tag }: { tile: StageTile; tag: NameTagStyle }) {
   );
 }
 
-export function Tile({ tile, muted, namePos = "bottom", fit, contain = false, flat = false, cover = false, bare = false }: { tile: StageTile; muted: boolean; namePos?: "bottom" | "top" | "none"; fit?: string; contain?: boolean; flat?: boolean; cover?: boolean; bare?: boolean }) {
+export function Tile({ tile, muted, namePos = "bottom", fit, contain = false, flat = false, cover = false, bare = false, grip = false }: { tile: StageTile; muted: boolean; /** The swap grip, on the producer console only (never in anything recorded or streamed). */ grip?: boolean; namePos?: "bottom" | "top" | "none"; fit?: string; contain?: boolean; flat?: boolean; cover?: boolean; bare?: boolean }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const nameTag = useContext(NameTagContext);
@@ -436,6 +437,12 @@ export function Tile({ tile, muted, namePos = "bottom", fit, contain = false, fl
       }`}
       style={fitBox(fit)}
     >
+      {/* Drag onto someone to swap: the grip always shows (Andrew, 18 Dec: "always show the drag and drop icon"). */}
+      {grip && (
+        <span className="pointer-events-none absolute left-1.5 top-1.5 z-10 flex h-6 w-5 items-center justify-center rounded-md bg-black/45 text-white/75" aria-hidden data-testid={`stage-grip-${tile.identity}`}>
+          <GripVertical className="h-3.5 w-3.5" />
+        </span>
+      )}
       {/* Cover, weighted to the top third where the face is: a 4:3 camera
           loses a sliver of desk and ceiling, not the top of anyone's head.
           A phone held upright would lose half of itself that way, so a
@@ -563,7 +570,7 @@ function StageLayout({
     onReorder ? `cursor-grab active:cursor-grabbing ${over === t.identity ? "outline outline-4 outline-offset-[-4px] outline-[#3B82F6] rounded-xl" : ""} ${dragging === t.identity ? "opacity-60" : ""}` : "";
   const box = (style: CSSProperties, t: StageTile, opts: { contain?: boolean; flat?: boolean; small?: boolean } = {}) => (
     <div key={t.identity} className={`absolute grid ${dragCls(t)}`} style={style} {...dnd(t)}>
-      <Tile tile={t} muted={muted} namePos={tag} fit="full" contain={opts.contain} flat={opts.flat} />
+      <Tile tile={t} grip={!!onReorder} muted={muted} namePos={tag} fit="full" contain={opts.contain} flat={opts.flat} />
     </div>
   );
   const column = (list: StageTile[], left: number, width: number, top: number, bottom: number, gap: number) => {
@@ -593,7 +600,7 @@ function StageLayout({
     // Edge to edge: every camera fills its share of the frame, no gaps.
     return (
       <div className={`relative grid h-full w-full ${n <= 2 ? "grid-cols-2" : n <= 4 ? "grid-cols-2 grid-rows-2" : "grid-cols-3 grid-rows-2"}`}>
-        {tiles.map((t) => <div key={t.identity} className={`relative grid min-h-0 ${dragCls(t)}`} {...dnd(t)}><Tile tile={t} muted={muted} namePos={tag} fit="full" flat /></div>)}
+        {tiles.map((t) => <div key={t.identity} className={`relative grid min-h-0 ${dragCls(t)}`} {...dnd(t)}><Tile tile={t} grip={!!onReorder} muted={muted} namePos={tag} fit="full" flat /></div>)}
       </div>
     );
   }
@@ -631,7 +638,7 @@ function StageLayout({
     // or more start a second row.
     return (
       <div className="relative grid h-full w-full grid-cols-3 content-center gap-3 p-4">
-        {tiles.map((t) => <div key={t.identity} className={`relative grid aspect-video min-h-0 min-w-0 ${dragCls(t)}`} {...dnd(t)}><Tile tile={t} muted={muted} namePos={tag} fit="wide" contain /></div>)}
+        {tiles.map((t) => <div key={t.identity} className={`relative grid aspect-video min-h-0 min-w-0 ${dragCls(t)}`} {...dnd(t)}><Tile tile={t} grip={!!onReorder} muted={muted} namePos={tag} fit="wide" contain /></div>)}
       </div>
     );
   }
@@ -683,7 +690,7 @@ function StageLayout({
     // Four squares: a 2 by 2 grid, every box the same size (an empty one stays empty).
     return (
       <div className="relative grid h-full w-full grid-cols-2 grid-rows-2 gap-3 p-4">
-        {tiles.slice(0, 4).map((t) => <div key={t.identity} className={`relative grid min-h-0 min-w-0 ${dragCls(t)}`} {...dnd(t)}><Tile tile={t} muted={muted} namePos={tag} fit="wide" contain /></div>)}
+        {tiles.slice(0, 4).map((t) => <div key={t.identity} className={`relative grid min-h-0 min-w-0 ${dragCls(t)}`} {...dnd(t)}><Tile tile={t} grip={!!onReorder} muted={muted} namePos={tag} fit="wide" contain /></div>)}
         {tiles.length > 4 && <div className="hidden">{tiles.slice(4).map((t) => <Tile key={t.identity} tile={t} muted={muted} namePos="none" />)}</div>}
       </div>
     );
@@ -691,7 +698,7 @@ function StageLayout({
   // Contain: side by side, each camera whole inside a 16:9 box, the background around them.
   return (
     <div className={`relative grid h-full w-full gap-3 p-4 ${gridFor(n)}`}>
-      {tiles.map((t) => <div key={t.identity} className={`relative grid min-h-0 min-w-0 ${dragCls(t)}`} {...dnd(t)}><Tile tile={t} muted={muted} namePos={tag} fit="wide" contain /></div>)}
+      {tiles.map((t) => <div key={t.identity} className={`relative grid min-h-0 min-w-0 ${dragCls(t)}`} {...dnd(t)}><Tile tile={t} grip={!!onReorder} muted={muted} namePos={tag} fit="wide" contain /></div>)}
     </div>
   );
 }

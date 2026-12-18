@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ClipRow, HostPostRow, PostMetrics, PostResult, RecordingRow, SocialPlatform } from "@shared/schema";
-import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Download, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X } from "lucide-react";
+import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Download, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X, GripVertical } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
 
 /**
@@ -493,6 +493,8 @@ function Calendar({ posts, launches = [], slots, onOpen, onSlot, onMove, onRemov
                       <span className="block font-semibold tabular-nums">{fmtTime(p.at)}</span>
                       <span className="line-clamp-2">{p.title || "Untitled"}</span>
                     </span>
+                    {/* A post that can move to another day shows its grip, always (Andrew, 18 Dec). */}
+                    {movable(p) && <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-muted-foreground/60" aria-hidden data-testid={`social-cal-grip-${p.id}`} />}
                   </button>
                   {p.status === "scheduled" && p.at > Date.now() && (
                     <button type="button" onClick={() => onRemove(p)} className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm hover:text-destructive group-hover/item:flex" aria-label="Delete from the queue" title="Delete from the queue" data-testid={`social-cal-remove-${p.id}`}><X className="h-3 w-3" /></button>

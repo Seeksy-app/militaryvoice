@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Folder, FolderInput, FolderOpen, FolderPlus, GraduationCap, Library, Pencil, Trash2, X } from "lucide-react";
+import { Check, Folder, FolderInput, FolderOpen, FolderPlus, GraduationCap, GripVertical, Library, Pencil, Trash2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
@@ -81,6 +81,16 @@ export function dragToFolder(lib: Ctx | null, item: Fileable) {
     draggable: true,
     onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData(DRAG, JSON.stringify(item)); e.dataTransfer.effectAllowed = "move"; },
   };
+}
+
+/** The grip on a card that drags onto a folder chip: always there once there's a folder (Andrew, 18 Dec), quiet. */
+export function FolderGrip({ lib, className = "" }: { lib: Ctx | null; className?: string }) {
+  if (!lib || lib.folders.length === 0) return null;
+  return (
+    <span className={`pointer-events-none flex h-6 w-5 items-center justify-center rounded-md bg-black/45 text-white/75 ${className}`} title="Drag onto a folder" aria-hidden data-testid="folder-grip">
+      <GripVertical className="h-3.5 w-3.5" />
+    </span>
+  );
 }
 
 /** The bar: All, each folder (click to open, drop to file), New folder; Rename and Delete for the open one. */

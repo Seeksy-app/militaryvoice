@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Clapperboard } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClipCard, ClipPreview } from "@/components/PostStudio";
-import { MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
+import { FolderGrip, MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
 import type { ClipRow, HostPostRow, RecordingRow } from "@shared/schema";
 
 /**
@@ -55,6 +55,7 @@ export function ClipsLibrary({ clips, posts, recordings, episode, onEpisode, bar
             const st = standing.get(c.id);
             return (
               <div key={c.id} {...dragToFolder(lib, { kind: "clip", id: c.id })} className="relative flex min-w-0 flex-col">
+                <FolderGrip lib={lib} className="absolute left-1.5 top-1.5 z-10" />
                 <ClipCard c={c} onPreview={() => setPlaying(c)} status={st} menuExtra={lib && <MoveToFolder item={{ kind: "clip", id: c.id }} current={c.folderId ?? 0} />} />
                 <p className="mt-1 truncate px-1 text-[11px] text-muted-foreground">{titleOf.get(c.recordingId) ?? ""}</p>
               </div>
