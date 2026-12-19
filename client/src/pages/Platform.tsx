@@ -1,7 +1,8 @@
 import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { NavBar } from "@/components/NavBar";
-import { HeroBackdrop, HeroCard } from "@/components/platform/LiveEventMock";
+import { ProductCards } from "@/components/platform/ProductCards";
+import { STUDIO_HOURS } from "@shared/tokens";
 import { PillarCards } from "@/components/platform/PillarCards";
 import { StudioConsoleMock } from "@/components/platform/StudioConsoleMock";
 import { RealTimePostMock } from "@/components/platform/RealTimePostMock";
@@ -39,6 +40,7 @@ import {
   IdCard,
   Palette,
   Film,
+  Tag,
 } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { useAudienceSnapshot } from "@/components/AudienceReach";
@@ -46,6 +48,39 @@ import { InterestDialog } from "@/components/InterestDialog";
 import { IconTile } from "@/components/ui/icon-tile";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
+
+/** The three things a podcaster does here, said in the hero. */
+const HERO_POINTS = [
+  "Record and go live with your guests, right from your browser",
+  "Get clips with captions in minutes, then post them to every app",
+  "Host your podcast free and send it to Apple, Spotify and the rest",
+];
+
+/**
+ * The hero's picture: the Studio console (our own sample studio, the one drawn lower down the page) with a finished clip
+ * on it. A fixed shape, so nothing moves when it loads. On a phone it's the same picture, scaled to the width.
+ */
+function HeroPicture() {
+  // Drawn on a 700 × 440 board and sized in container units, so the window, its bar and the clip card keep the same
+  // proportions at every width (1cqw = 7px on the full-size board).
+  return (
+    <div className="relative w-full max-w-[700px] [container-type:inline-size]" aria-hidden>
+      <div className="relative aspect-[700/440]">
+        <div className="absolute left-0 top-[5%] w-[94.3%] overflow-hidden rounded-[2cqw] bg-[#0b1430] shadow-[0_30px_70px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.1)]">
+          <div className="flex h-[4.3cqw] items-center gap-[1cqw] bg-[#111a3a] px-[1.7cqw] text-[1.57cqw] text-white/55">
+            {["#ff5f57", "#febc2e", "#28c840"].map((c) => <i key={c} className="block h-[1.43cqw] w-[1.43cqw] rounded-full" style={{ background: c }} />)}
+            <span className="ml-[1.1cqw]">Studio · Main studio</span>
+          </div>
+          <img src="/home/hero-studio.webp" alt="" width={1320} height={736} fetchPriority="high" decoding="async" className="block aspect-[1320/736] w-full" />
+        </div>
+        <div className="absolute left-[79.4%] top-[44.5%] w-[16.9%] overflow-hidden rounded-[1.7cqw] bg-white shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+          <img src="/home/hero-clip.webp" alt="" width={236} height={420} decoding="async" className="block aspect-[236/420] w-full" />
+          <div className="whitespace-nowrap px-[1.4cqw] py-[1cqw] text-[1.71cqw] font-semibold text-[#0b1330]">Ready to post</div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 
 /** What Discovery does, capability by capability. */
@@ -195,115 +230,52 @@ export default function Platform({ pitch = false }: { pitch?: boolean } = {}) {
       ) : (
         <>
       {/* ------------------------------------------------------------- hero */}
-      <section className="relative isolate overflow-hidden bg-[#030b1f] text-white">
-        {/* A room full of people, far back, so the page opens on an event. */}
-        <img src="/platform-hero.jpg" alt="" aria-hidden="true" className="absolute inset-0 -z-20 h-full w-full object-cover object-[center_60%] opacity-[0.16] lg:hidden" />
-        <div aria-hidden="true" className="absolute inset-0 -z-10 lg:hidden bg-[radial-gradient(90%_70%_at_75%_40%,rgba(5,56,119,0.55),transparent_70%),linear-gradient(180deg,rgba(3,11,31,0.55)_0%,rgba(3,11,31,0.92)_70%,#030b1f_100%)]" />
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 opacity-40 lg:hidden" style={{ backgroundImage: "linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)", backgroundSize: "48px 48px", maskImage: "radial-gradient(ellipse 60% 70% at 70% 40%, black, transparent 80%)", WebkitMaskImage: "radial-gradient(ellipse 60% 70% at 70% 40%, black, transparent 80%)" }} />
-        <motion.div aria-hidden="true" className="pointer-events-none absolute -left-24 top-1/3 -z-10 h-96 w-96 rounded-full bg-[#F0A71F] opacity-[0.12] blur-3xl" animate={{ x: [0, 30, 0], y: [0, -20, 0] }} transition={{ duration: 16, repeat: Infinity, ease: "easeInOut" }} />
-
-        <HeroBackdrop />
-
-        <div className="relative mx-auto grid max-w-7xl items-center gap-10 px-4 pb-16 pt-14 sm:px-6 lg:min-h-[660px] lg:pb-24 lg:pt-20">
-          <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }} className="text-center lg:max-w-[44rem] lg:text-left xl:max-w-[48rem]">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#F0A71F]/30 bg-[#F0A71F]/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[#F0A71F]">
-              <Sparkles className="h-3.5 w-3.5" /> Every Moment Is an Opportunity™
-            </div>
-            <h1 className="text-[2.4rem] font-semibold leading-[1.04] tracking-[-0.02em] sm:text-5xl xl:text-[3.3rem]" style={HEADLINE_FONT}>
-              Built for military and veteran
-              <span className="block text-[#F0A71F]">podcasters, creators and event planners.</span>
+      {/* Option A (Andrew, 19 Dec): one story, one button. What a podcaster gets in five seconds, the screen they'll
+          live in, and every product in a row under it. The offer line reads the plans, so it never drifts. */}
+      <section className="relative isolate overflow-hidden bg-[#030b1f] text-white" data-testid="home-hero">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(90%_120%_at_78%_8%,#0a3a86_0%,rgba(10,58,134,0)_60%),linear-gradient(180deg,#02092a_0%,#030b1f_55%,#07204a_100%)]" />
+        <div className="mx-auto grid max-w-[90rem] items-center gap-[26px] px-4 pb-6 pt-[30px] sm:px-6 sm:pb-10 sm:pt-12 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:gap-14 lg:px-[6.5rem] lg:pb-14 lg:pt-[68px]">
+          <div>
+            <h1 className="text-[35px] font-semibold leading-[1.06] tracking-[-0.025em] sm:text-5xl lg:text-[58px] lg:leading-[1.03]" style={HEADLINE_FONT}>
+              <span className="block">Make your show.</span>
+              <span className="block text-[#F0A71F]">We do the rest.</span>
             </h1>
-            <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-white/75 lg:mx-0">
-              Record and go live with your guests, get clips in minutes, and run events with an SI co-host beside you. Then find and verify the people worth putting on your show.
-            </p>
-            <div className="mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center lg:justify-start">
-              <Link href="/host/dashboard?start">
-                <Button size="lg" className="h-12 w-full gap-2 rounded-full bg-[#F0A71F] px-7 text-base font-semibold text-[#1a1200] shadow-[0_10px_30px_rgba(240,167,31,0.35)] hover:bg-[#f5b944] sm:w-auto" data-testid="button-start-free">
-                  Start free <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-              <Link href="/discover">
-                <Button size="lg" variant="outline" className="h-12 w-full gap-2 rounded-full border-white/30 bg-white/5 px-7 text-base text-white backdrop-blur hover:bg-white/15 hover:text-white sm:w-auto" data-testid="button-try-discovery">
-                  <Compass className="h-4 w-4" /> Explore Discovery
-                </Button>
-              </Link>
-            </div>
-            <ul className="mx-auto mt-10 hidden max-w-md grid-cols-3 gap-4 border-t border-white/10 pt-6 text-left sm:grid lg:mx-0">
-              {[
-                ["Live", "to YouTube · more platforms soon"],
-                ["SI", "producer in the green room"],
-                ["800M+", "creators in Discovery"],
-              ].map(([v, l]) => (
-                <li key={v}>
-                  <div className="text-xl font-semibold text-white" style={HEADLINE_FONT}>{v}</div>
-                  <div className="mt-0.5 text-xs leading-snug text-white/55">{l}</div>
+            <p className="mt-3.5 text-[17px] leading-[1.4] text-white/80 sm:mt-[18px] sm:text-xl">The all-in-one home for military and veteran podcasters.</p>
+            <ul className="mt-5 grid gap-3 sm:mt-[26px] sm:gap-3.5">
+              {HERO_POINTS.map((t) => (
+                <li key={t} className="flex gap-3 text-base leading-[1.35] text-white/90 [text-wrap:balance] sm:text-lg">
+                  <span aria-hidden className="mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F0A71F]"><Check className="h-3.5 w-3.5 text-[#1a1200]" strokeWidth={3} /></span>
+                  {t}
                 </li>
               ))}
             </ul>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.7, delay: 0.1 }} className="min-w-0 lg:hidden">
-            <HeroCard />
-          </motion.div>
+            <div className="mt-6 flex flex-col items-stretch gap-3 sm:mt-[30px] sm:flex-row sm:items-center">
+              <Link href="/host/dashboard?start" className="rounded-[10px] bg-[#F0A71F] px-[26px] py-[15px] text-center text-[17px] font-semibold text-[#1a1200] shadow-[0_10px_30px_rgba(240,167,31,0.3)] transition hover:bg-[#f5b944] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-testid="button-start-free">Start free</Link>
+              <Link href="/features" className="rounded-[10px] border-[1.5px] border-white/40 px-6 py-[13.5px] text-center text-[17px] font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-testid="button-see-how">See how it works</Link>
+            </div>
+            <p className="mt-[18px] flex items-start gap-[9px] text-sm text-white/80 sm:text-[15.5px]" data-testid="home-offer">
+              <Tag aria-hidden className="mt-[3px] h-4 w-4 shrink-0 text-[#F0A71F]" />
+              <span className="[text-wrap:balance]"><span className="font-semibold text-[#F0A71F]">Free to start:</span> podcast hosting, a SmartLink page and {STUDIO_HOURS.growth} Studio hours a month.</span>
+            </p>
+          </div>
+          <HeroPicture />
         </div>
+        <ProductCards />
       </section>
-
         </>
       )}
 
-      {/* ---------------------------------------------------------- discovery */}
-      <section id="discovery" className="relative isolate overflow-hidden border-b border-border">
-        <div aria-hidden className="pointer-events-none absolute -right-40 top-10 -z-10 h-[30rem] w-[30rem] rounded-full bg-[#F0A71F]/10 blur-3xl" />
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
-          <div className="mx-auto max-w-4xl text-center">
-            <Kicker>Discovery</Kicker>
-            <h2 className="mt-2 text-3xl font-semibold leading-[1.1] tracking-tight sm:text-[2.75rem]">Find the mil/vet voices worth working with, and see who's really listening</h2>
-            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-              Discovery searches over 800 million creator profiles for veterans, service members and military spouses — creators, podcasters, speakers — and opens each one to the audience behind the number and every brand that has already paid them.
+      {/* ------------------------------------------------------ four pillars */}
+      <section className="border-b border-border">
+        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
+          <div className="max-w-2xl">
+            <Kicker>What it is</Kicker>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">One platform, from the first speaker to the last clip</h2>
+            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
+              Most shows and events are held together by a spreadsheet, a group chat and somebody's memory. Here the show, the event, the clips and the people in it live in one place, and the work that used to eat the week is done for you.
             </p>
-            <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-              <Link href="/discover">
-                <Button size="lg" className="h-12 w-full gap-2 rounded-full bg-[#053877] px-7 text-base font-medium text-white hover:bg-[#0a4a99] sm:w-auto" data-testid="button-open-discovery">
-                  <Compass className="h-4 w-4" /> Explore Discovery <ArrowRight className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
           </div>
-
-          {/* The product, with one profile opened over the results. */}
-          <div className="mt-14">
-            <DiscoveryDemo />
-          </div>
-          <p className="mt-4 text-center text-xs text-muted-foreground">Sample profiles and figures, for illustration.</p>
-
-          {/* What it does */}
-          <div className="mt-16 grid grid-cols-2 gap-x-5 gap-y-9 sm:mt-20 sm:gap-x-8 sm:gap-y-10 lg:grid-cols-4">
-            {DISCOVERY_FEATURES.map(({ icon: Icon, title, body }, i) => (
-              <motion.div key={title} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.4, delay: (i % 4) * 0.06 }}>
-                <IconTile icon={Icon} />
-                <h3 className="mt-4 font-semibold">{title}</h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground sm:text-sm">{body}</p>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Who it's for */}
-          <div className="mt-20 grid gap-5 md:grid-cols-3">
-            {DISCOVERY_FOR.map(({ icon: Icon, who, body, ask }) => (
-              <Link key={who} href="/discover" className="group flex h-full flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
-                  <span className="flex items-center gap-3">
-                    <IconTile icon={Icon} />
-                    <span className="text-lg font-semibold">{who}</span>
-                  </span>
-                  <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
-                  <span className="mt-5 flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-sm">
-                    <Wand2 className="h-4 w-4 shrink-0 text-[#b36b00] dark:text-[#F0A71F]" />
-                    <span className="min-w-0 flex-1 italic leading-snug text-foreground/80">"{ask}"</span>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
-                  </span>
-              </Link>
-            ))}
-          </div>
+          <PillarCards />
         </div>
       </section>
 
@@ -349,20 +321,6 @@ export default function Platform({ pitch = false }: { pitch?: boolean } = {}) {
               ))}
             </ul>
           </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------ four pillars */}
-      <section className="border-b border-border">
-        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-          <div className="max-w-2xl">
-            <Kicker>What it is</Kicker>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">One platform, from the first speaker to the last clip</h2>
-            <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-              Most shows and events are held together by a spreadsheet, a group chat and somebody's memory. Here the show, the event, the clips and the people in it live in one place, and the work that used to eat the week is done for you.
-            </p>
-          </div>
-          <PillarCards />
         </div>
       </section>
 
@@ -492,6 +450,62 @@ export default function Platform({ pitch = false }: { pitch?: boolean } = {}) {
         </div>
       </section>
 
+      {/* ---------------------------------------------------------- discovery */}
+      <section id="discovery" className="relative isolate overflow-hidden border-b border-border">
+        <div aria-hidden className="pointer-events-none absolute -right-40 top-10 -z-10 h-[30rem] w-[30rem] rounded-full bg-[#F0A71F]/10 blur-3xl" />
+        <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:py-24">
+          <div className="mx-auto max-w-4xl text-center">
+            <Kicker>Discovery</Kicker>
+            <h2 className="mt-2 text-3xl font-semibold leading-[1.1] tracking-tight sm:text-[2.75rem]">Find the mil/vet voices worth working with, and see who's really listening</h2>
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              Discovery searches over 800 million creator profiles for veterans, service members and military spouses — creators, podcasters, speakers — and opens each one to the audience behind the number and every brand that has already paid them.
+            </p>
+            <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
+              <Link href="/discover">
+                <Button size="lg" className="h-12 w-full gap-2 rounded-full bg-[#053877] px-7 text-base font-medium text-white hover:bg-[#0a4a99] sm:w-auto" data-testid="button-open-discovery">
+                  <Compass className="h-4 w-4" /> Explore Discovery <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          {/* The product, with one profile opened over the results. */}
+          <div className="mt-14">
+            <DiscoveryDemo />
+          </div>
+          <p className="mt-4 text-center text-xs text-muted-foreground">Sample profiles and figures, for illustration.</p>
+
+          {/* What it does */}
+          <div className="mt-16 grid grid-cols-2 gap-x-5 gap-y-9 sm:mt-20 sm:gap-x-8 sm:gap-y-10 lg:grid-cols-4">
+            {DISCOVERY_FEATURES.map(({ icon: Icon, title, body }, i) => (
+              <motion.div key={title} initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-40px" }} transition={{ duration: 0.4, delay: (i % 4) * 0.06 }}>
+                <IconTile icon={Icon} />
+                <h3 className="mt-4 font-semibold">{title}</h3>
+                <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground sm:text-sm">{body}</p>
+              </motion.div>
+            ))}
+          </div>
+
+          {/* Who it's for */}
+          <div className="mt-20 grid gap-5 md:grid-cols-3">
+            {DISCOVERY_FOR.map(({ icon: Icon, who, body, ask }) => (
+              <Link key={who} href="/discover" className="group flex h-full flex-col rounded-3xl border border-border bg-card p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg">
+                  <span className="flex items-center gap-3">
+                    <IconTile icon={Icon} />
+                    <span className="text-lg font-semibold">{who}</span>
+                  </span>
+                  <p className="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">{body}</p>
+                  <span className="mt-5 flex items-center gap-2 rounded-xl bg-muted/60 px-3 py-2.5 text-sm">
+                    <Wand2 className="h-4 w-4 shrink-0 text-[#b36b00] dark:text-[#F0A71F]" />
+                    <span className="min-w-0 flex-1 italic leading-snug text-foreground/80">"{ask}"</span>
+                    <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                  </span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* -------------------------------------------------------- proof / who */}
       <section className="border-b border-border">
         <div className="mx-auto grid max-w-7xl gap-10 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center">
@@ -506,7 +520,7 @@ export default function Platform({ pitch = false }: { pitch?: boolean } = {}) {
           <div>
             <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">Built by people who put shows on the air</h2>
             <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-              We use MilitaryVoices for our own events. The Podcast Marathon for National Military Podcast Day is one of them: dozens of shows, speakers in every time zone, live and pre-recorded side by side.
+              We use MilitaryVoices for our own events: dozens of shows in one day, speakers in every time zone, live and pre-recorded side by side.
             </p>
             <div className="mt-7 rounded-2xl border border-border bg-card p-6">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Users className="h-3.5 w-3.5 text-[#F0A71F]" /> Who it's for</div>
