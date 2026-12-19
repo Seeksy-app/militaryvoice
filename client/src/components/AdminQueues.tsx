@@ -11,7 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 type Link = { label: string; href: string } | null;
 type Row = { key: string; group: "worker" | "mail" | "social" | "workers" | "more"; name: string; waiting: number | null; inProgress: number | null; oldestMin: number | null; failed24h: number | null; flag: "ok" | "amber" | "red"; rule: string; link: Link };
 type Queues = { checkedAt: string; rows: Row[] };
-type Item = { id: string | number; what: string; state: "waiting" | "in progress" | "stuck" | "failed" | "held"; ageMin: number | null; error: string | null; link: Link; account: { email: string; name: string; show: string } | null };
+type Item = { id: string | number; what: string; state: "waiting" | "in progress" | "stuck" | "failed" | "held"; ageMin: number | null; error: string | null; link: Link; account: { email: string; name: string; show: string } | null; note?: string | null };
 type Detail = { key: string; name: string; items: Item[] };
 
 const NAVY = "#053877";
@@ -83,6 +83,7 @@ function Items({ k, phone }: { k: string; phone?: boolean }) {
             </div>
             <div className="mt-0.5"><Who a={it.account} /></div>
             {it.error && <p className="mt-0.5 break-words" style={{ color: RED }}>{it.error}</p>}
+            {it.note && <p className="mt-0.5 break-words text-[12px] text-[#667085]">{it.note}</p>}
           </li>
         ))}
       </ul>
@@ -95,7 +96,11 @@ function Items({ k, phone }: { k: string; phone?: boolean }) {
       <tbody>
         {items.map((it) => (
           <tr key={it.id} className="border-t border-[#eaecf0] align-top">
-            <td className="truncate px-3 py-1.5">{it.link ? <a href={it.link.href} className="font-semibold hover:underline" style={{ color: NAVY }}>{it.what}</a> : <span className="font-semibold text-[#101828]">{it.what}</span>}</td>
+            <td className="px-3 py-1.5">
+              <div className="truncate">{it.link ? <a href={it.link.href} className="font-semibold hover:underline" style={{ color: NAVY }}>{it.what}</a> : <span className="font-semibold text-[#101828]">{it.what}</span>}</div>
+              {/* What the server knows about why it's waiting (posts: platforms, when, Upload-Post's last word). */}
+              {it.note && <p className="mt-0.5 break-words text-[12px] text-[#667085]">{it.note}</p>}
+            </td>
             <td className="truncate px-3 py-1.5"><Who a={it.account} /></td>
             <td className="px-3 py-1.5 tabular-nums" style={{ color: bad(it.state) ? RED : "#101828" }}>{age(it)}</td>
             <td className="break-words px-3 py-1.5" style={{ color: it.error ? RED : "#475467" }}>{it.error || "—"}</td>
