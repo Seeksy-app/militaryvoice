@@ -358,7 +358,7 @@ export async function queueItems(key: string): Promise<{ key: string; name: stri
 }
 
 /** Off until PM has read the first real results; then this goes true in its own commit. */
-const QUEUES_ALERT = false;
+const QUEUES_ALERT = true;
 
 /** The System health check: red when any queue is red. Counts and queue names only (it goes to Slack). */
 const queuesCheck = () => addHealthCheck({
