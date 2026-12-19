@@ -11,6 +11,7 @@ import {
   type RemoteTrackPublication,
 } from "livekit-client";
 import { readCaption, speakerLabel, type CaptionLine } from "@/components/captions/LiveCaptions";
+import { isOffStage } from "@/components/room/offStage";
 
 // The stage, as an audience sees it. Shared by two very different pages: the
 // headless template LiveKit's recorder films, and the public watch page people
@@ -174,7 +175,14 @@ export function useStageRoom(
     const snapshot = () => {
       const next: StageTile[] = [];
       room.remoteParticipants.forEach((p: RemoteParticipant) => {
-        if (pickRef.current ? !pickRef.current(p.attributes ?? {}) : (p.attributes?.state ?? "") !== "On stage") return;
+        // Never receive anyone backstage or in the green room (PM for Andrew, 19 Dec): with auto-subscribe a viewer's
+        // browser was sent their mic too, silent here but there for anyone with dev tools. The guest's own page also
+        // refuses them at the SFU (room/backstageGuard.ts). Everyone else stays subscribed, so a scene switch is instant.
+        const wanted = !isOffStage(p.attributes);
+        p.trackPublications.forEach((pub: RemoteTrackPublication) => {
+          if (pub.isDesired !== wanted) pub.setSubscribed(wanted);
+        });
+        if (!wanted || (pickRef.current ? !pickRef.current(p.attributes ?? {}) : (p.attributes?.state ?? "") !== "On stage")) return;
         let video: RemoteTrack | null = null;
         let audio: RemoteTrack | null = null;
         let shareAudio: RemoteTrack | null = null;
@@ -207,6 +215,8 @@ export function useStageRoom(
     room
       .on(RoomEvent.ParticipantConnected, snapshot)
       .on(RoomEvent.ParticipantDisconnected, snapshot)
+      .on(RoomEvent.TrackPublished, snapshot)
+      .on(RoomEvent.TrackUnpublished, snapshot)
       .on(RoomEvent.TrackSubscribed, snapshot)
       .on(RoomEvent.TrackUnsubscribed, snapshot)
       .on(RoomEvent.TrackMuted, snapshot)
@@ -223,7 +233,7 @@ export function useStageRoom(
       .on(RoomEvent.Disconnected, () => !cancelled && setConnected(false));
 
     void room
-      .connect(url, token)
+      .connect(url, token, { autoSubscribe: false })
       .then(() => {
         if (cancelled) return;
         readMeta(room.metadata);

@@ -48,6 +48,7 @@ import { NewVersionBar } from "@/components/NewVersionBar";
 import { STUDIO_HOURS_KEY, StudioHoursBar } from "@/components/StudioHoursBar";
 import { EXTRA_CAMS, addExtraCamera, freeCameras, isExtraCam, stopAllExtraCameras, stopExtraCamera, useExtraCams } from "@/components/room/extraCamera";
 import { Select } from "@/components/room/Select";
+import { BackstageGuard } from "@/components/room/backstageGuard";
 
 /** The room is light in both themes, so always the light logo file. */
 const DASHBOARD = "/host/dashboard";
@@ -235,6 +236,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
       style={{ height: "100dvh" }}
     >
       <RoomAudioRenderer />
+      <BackstageGuard />
       <StudioFrame owner={owner} roomName={conn.name} studio={owner ? studio.data : undefined} title={setup.title} meKey={meKeyOf(invite)} onShow={clearPick} reopenGoLive={!!resume} />
     </LiveKitRoom>
   );

@@ -10,6 +10,7 @@ import {
   type RemoteTrackPublication,
 } from "livekit-client";
 import { apiRequest } from "@/lib/queryClient";
+import { guardBackstage } from "@/components/room/backstageGuard";
 
 // Connects a speaker to the LiveKit room behind their studio and publishes the
 // camera and mic they already granted us. Everyone in the room publishes, green
@@ -128,6 +129,8 @@ export function useStudioRoom({ enabled, clientKey, slug, studioId, stream }: Ar
 
       room = new Room({ adaptiveStream: true, dynacast: true });
       roomRef.current = room;
+      // Waiting in the green room is private: only the people in it may receive our tracks, never a viewer.
+      guardBackstage(room);
       const refresh = () => room && snapshot(room);
       room
         .on(RoomEvent.ParticipantConnected, refresh)
