@@ -1042,6 +1042,21 @@ export default function Studio({ slug }: { slug?: string }) {
     return `${when} · your slot has passed`;
   }, [state?.mySlot, zone, now]);
   const onStage = state?.me?.state === "On stage";
+  // Guests start muted in the green room and their mic follows the stage (Andrew, 19 Dec): off while they wait,
+  // on when the crew brings them on, off again when they're taken off. Only a change moves it, so a guest can still
+  // unmute to talk in the green room (only the room hears it) or mute on stage. Crew, admin and desk co-hosts talk freely.
+  const micFollowsStage = joined && Boolean(state?.me) && !isAdmin && !state?.isCrew && !state?.canSelfStage;
+  const micStage = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (!micFollowsStage || !stream) { micStage.current = null; return; }
+    if (micStage.current === onStage) return;
+    const first = micStage.current === null;
+    micStage.current = onStage;
+    if (first && onStage) return;
+    const live = stream.getAudioTracks().some((t) => t.enabled);
+    if (live !== onStage) toggleTrack("audio");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [micFollowsStage, onStage, stream]);
   // Standby rolling with nobody up is not a live show, whatever the flag says.
   const showIsLive =
     state?.studio.status === "Live" && !state?.studio.fallbackPlaying && onAirPeers.length > 0;
