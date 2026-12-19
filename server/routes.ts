@@ -257,7 +257,7 @@ import { registerCreatorCampaigns } from "./creatorCampaigns.js";
 import { registerContactProfile } from "./contactProfile.js";
 import { registerShowMove } from "./showMove.js";
 import { registerAskShow, claimTranscript, followSourcePreview, setFollowSource } from "./askShow.js";
-import { createTokenCheckout, readPaidSession, verifyWebhook, webhookProblem, paidFromEvent, stripeReady, createPlanCheckout, readPlanSession, planStateFrom, createProductionSubscription, readSessionMeta, readSubscription, reportExtraCredits, billingPortal, createAddonCheckout, readAddonSession, addonStateFrom, bundledAddonStatesFrom, readPlanSessionAddons, ensureExtraItem, type PlanState } from "./stripe.js";
+import { createTokenCheckout, readPaidSession, verifyWebhook, webhookProblem, paidFromEvent, stripeReady, createPlanCheckout, readPlanSession, planStateFrom, createProductionSubscription, readSessionMeta, readSubscription, reportExtraCredits, billingPortal, createAddonCheckout, readAddonSession, addonStateFrom, bundledAddonStatesFrom, readPlanSessionAddons, ensureExtraItem, setProductionEndsWithPro, type PlanState, type AddonState } from "./stripe.js";
 import { postableTitle } from "../shared/episodeTitle.js";
 import { foundingOpen, episodeCredits, SHORT_VIDEO_SEC, planOf, PLANS, ADDONS, DEFAULT_OVERAGE_CAP_CENTS, OVERAGE_CAP_CHOICES, type PlanKey, type AddonKey } from "../shared/tokens.js";
 import { setSessionCookie, clearSessionCookie, requireHostSession, getSessionEmail, getSession, setAdminCookie, clearAdminCookie, getAdminEmail } from "./session.js";
@@ -9844,11 +9844,69 @@ export function registerRoutes(app: Express): void {
       await storage.addTokens({ email: state.email, delta: credits, reason: `${plan.name} ${state.interval === "year" ? "yearly" : state.interval === "quarter" ? "quarterly" : "monthly"}: ${credits} credits`, ref: `plan:${inv}` });
     }
   }
-  /** Production on means the post-production package is on for them; off when the subscription stops. */
+  const ADDON_ON = ["active", "trialing", "past_due", "comped"];
+  const productionFlag = async (email: string): Promise<{ on?: boolean; via?: string }> => {
+    try { return JSON.parse((await storage.getSetting(`package:${email}`)) ?? "{}"); } catch { return {}; }
+  };
+  /**
+   * Production on means the post-production package is on for them; off when the subscription stops. Switching it off only
+   * undoes what an add-on switched on: a package an admin turned on (Admin → package, no `via`) stays on.
+   */
   async function applyProduction(a: { email: string; addon: string; status: string }): Promise<void> {
     if (a.addon !== "production") return;
-    const on = ["active", "trialing", "past_due", "comped"].includes(a.status);
-    await storage.setSetting(`package:${a.email.trim().toLowerCase()}`, JSON.stringify({ on, at: new Date().toISOString(), via: "production add-on" }));
+    const email = a.email.trim().toLowerCase();
+    const on = ADDON_ON.includes(a.status);
+    if (!on) {
+      const flag = await productionFlag(email);
+      if (flag.on && flag.via !== "production add-on") { console.log(`Production stays on for ${email}: an admin switched it on, not the add-on`); return; }
+    }
+    await storage.setSetting(`package:${email}`, JSON.stringify({ on, at: new Date().toISOString(), via: "production add-on" }));
+  }
+  /**
+   * A Stripe add-on update, kept unless it's an older subscription ending: that never switches off the one on file
+   * (a newer subscription, Production bundled with Pro, or a comp).
+   */
+  async function takeAddonEvent(a: AddonState): Promise<void> {
+    const have = await storage.getAddon(a.email, a.addon);
+    if (have && ADDON_ON.includes(have.status) && have.subscriptionId !== a.subscriptionId && !ADDON_ON.includes(a.status)) {
+      console.log(`Stripe: ${a.addon} ${a.subscriptionId} (${a.status}) for ${a.email} left alone; ${have.subscriptionId || "a comp"} is the one on file`);
+      return;
+    }
+    await storage.upsertAddon(a);
+    await applyProduction(a);
+  }
+  /**
+   * Production for one host: on (the package flag), how (bought on its own, bundled with Pro, or a comp/admin switch, which has
+   * no Stripe subscription to manage), and whether they can add it now: a paid Pro that's running and no Production by any path.
+   */
+  async function productionFor(email: string, sub: { plan: string; status: string; subscriptionId: string; customerId: string } | undefined) {
+    const on = !!(await productionFlag(email)).on;
+    const row = await storage.getAddon(email, "production");
+    const rowOn = !!row && ADDON_ON.includes(row.status);
+    const paid = rowOn && row!.status !== "comped" && /^sub_/.test(row!.subscriptionId);
+    const via: "addon" | "package" | "comp" | null = !on ? null : paid ? (sub?.subscriptionId && row!.subscriptionId === sub.subscriptionId ? "package" : "addon") : "comp";
+    const paidPro = !!sub && sub.plan === "pro" && ["active", "trialing", "past_due"].includes(sub.status) && !isCompPlan(sub);
+    return { on, via, canAdd: !on && !rowOn && paidPro && stripeReady(), paidPro, rowOn, comp: !!sub && isCompPlan(sub) };
+  }
+  /**
+   * Pro ended (cancelled, lapsed, or no longer Pro): a Production bought on its own stops at the end of the period they paid for
+   * (Andrew, 19 Dec). Pro back on undoes a stop we made. Production bundled with Pro, a comp or an admin switch is never touched.
+   */
+  async function productionFollowsPro(obj: any, state: PlanState, deleted: boolean, wasPro: boolean): Promise<void> {
+    // Only a plan that is or was Pro: a Scale host's Production (bought before 19 Dec's Pro check) is never stopped by this.
+    if (!wasPro) return;
+    const row = await storage.getAddon(state.email, "production");
+    if (!row || !/^sub_/.test(row.subscriptionId) || row.subscriptionId === state.subscriptionId || !["active", "trialing", "past_due"].includes(row.status)) return;
+    const ended = deleted || state.plan !== "pro" || obj?.cancel_at_period_end === true || ["canceled", "unpaid", "incomplete_expired"].includes(state.status);
+    const back = !ended && ["active", "trialing", "past_due"].includes(state.status);
+    if (!ended && !back) return;
+    const r = await setProductionEndsWithPro(row.subscriptionId, ended);
+    if (r.did === "none") return;
+    const until = r.periodEnd ? r.periodEnd.slice(0, 10) : "the end of its period";
+    console.log(r.did === "set"
+      ? `Production for ${state.email} ends ${until} because Pro ended (${state.subscriptionId}; Production ${row.subscriptionId} set to cancel at period end, no refund)`
+      : `Production for ${state.email} carries on: Pro is back (${state.subscriptionId}; Production ${row.subscriptionId} no longer cancels)`);
+    await storage.setSetting(`production:with-pro:${state.email}`, JSON.stringify({ did: r.did, until: r.periodEnd, plan: state.subscriptionId, production: row.subscriptionId, at: new Date().toISOString() }));
   }
   async function canPost(_email: string): Promise<boolean> {
     return true;
@@ -9858,7 +9916,10 @@ export function registerRoutes(app: Express): void {
     const a = await postifyAllowance(getSessionEmail(req) ?? "");
     const plan = a.sub ? planOf(a.sub.plan) : undefined;
     const nextCredits = a.sub ? await nextCreditsAt(a.sub) : null;
+    const prod = await productionFor((getSessionEmail(req) ?? "").trim().toLowerCase(), a.sub);
     res.json({
+      // Plan & billing's Production row and the Intro & outro card: Add Production shows only when canAdd; Manage only for addon/package.
+      production: { on: prod.on, via: prod.via, canAdd: prod.canAdd },
       post: true,
       beta: { unlimited: a.unlimited, used: a.used, limit: a.limit, left: a.unlimited ? null : a.left, maxMinutes: a.maxMinutes, tokens: a.tokens, payments: stripeReady() },
       plan: a.sub && plan ? (() => {
@@ -9929,8 +9990,15 @@ export function registerRoutes(app: Express): void {
     const addon = String(req.body?.addon ?? "") as AddonKey;
     if (!(addon in ADDONS)) return res.status(400).json({ message: "Which add-on?" });
     const have = await storage.getAddon(email, addon);
-    if (have && ["active", "trialing", "past_due"].includes(have.status)) return res.status(409).json({ message: "You already have it. Manage it under Manage billing." });
     const plan = await storage.getSubscription(email);
+    if (addon === "production") {
+      // Production is for a paid Pro, bought once: never a second time by any path (add-on, bundled with Pro, comp or admin).
+      const prod = await productionFor(email, plan);
+      if (prod.on || prod.rowOn) return res.status(409).json({ message: "You already have Production." });
+      if (prod.comp) return res.status(409).json({ message: "Your Pro plan is a gift, so we add Production for you. Ask Alex and we'll set it up." });
+      if (!prod.paidPro) return res.status(409).json({ message: "Production comes with Pro." });
+    }
+    if (have && ["active", "trialing", "past_due"].includes(have.status)) return res.status(409).json({ message: "You already have it. Manage it under Manage billing." });
     try {
       res.json({ url: await createAddonCheckout({ email, addon, origin: originOf(req), customerId: have?.customerId || plan?.customerId || undefined }) });
     } catch (err: any) {
@@ -9972,8 +10040,8 @@ export function registerRoutes(app: Express): void {
     try {
       const state = await readAddonSession(String(req.body?.sessionId ?? ""));
       if (!state || state.email !== email) return res.status(404).json({ message: "We couldn't find that subscription." });
-      await storage.upsertAddon(state);
-      res.json({ addon: ADDONS[state.addon].name });
+      await takeAddonEvent(state);
+      res.json({ addon: ADDONS[state.addon].name, on: ADDON_ON.includes(state.status) });
     } catch (err: any) {
       console.error("Add-on confirm failed:", err?.message);
       res.status(502).json({ message: "We couldn't check that just now. Refresh in a moment." });
@@ -10101,8 +10169,8 @@ export function registerRoutes(app: Express): void {
       }
       if (event.type.startsWith("customer.subscription.")) {
         const addon = addonStateFrom(obj);
-        if (addon) { await storage.upsertAddon(addon); await applyProduction(addon); }
-        for (const a of bundledAddonStatesFrom(obj)) { await storage.upsertAddon(a); await applyProduction(a); }
+        if (addon) await takeAddonEvent(addon);
+        for (const a of bundledAddonStatesFrom(obj)) await takeAddonEvent(a);
       }
       if (event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted" || event.type === "customer.subscription.created") {
         const state = planStateFrom(obj);
@@ -10112,6 +10180,9 @@ export function registerRoutes(app: Express): void {
             email: state.email, plan: state.plan, interval: state.interval, status: state.status, customerId: state.customerId, subscriptionId: state.subscriptionId,
             periodStart: state.periodStart, periodEnd: state.periodEnd, overageCapCents: existing?.overageCapCents ?? DEFAULT_OVERAGE_CAP_CENTS,
           });
+          // Pro ended or came back: a Production bought on its own follows it, at the end of its own paid period.
+          // Last, so a Stripe hiccup here only repeats this (Stripe retries; every step above is an upsert).
+          await productionFollowsPro(obj, state, event.type === "customer.subscription.deleted", existing?.plan === "pro" || state.plan === "pro");
         }
       }
     } catch (err: any) {

@@ -368,10 +368,33 @@ export async function createAddonCheckout(v: { email: string; addon: AddonKey; o
     line_items: [{ price: await addonPrice(v.addon), quantity: 1 }],
     metadata: meta,
     subscription_data: { metadata: meta },
-    success_url: `${v.origin}/discover?addon={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${v.origin}/pricing#discovery`,
+    // Production is bought from Plan & billing (Pro hosts only), and comes back there to switch on; Discovery Pro from Discovery.
+    success_url: v.addon === "production" ? `${v.origin}/host/dashboard/billing?production={CHECKOUT_SESSION_ID}` : `${v.origin}/discover?addon={CHECKOUT_SESSION_ID}`,
+    cancel_url: v.addon === "production" ? `${v.origin}/host/dashboard/billing` : `${v.origin}/pricing#discovery`,
   }));
   return String(s.url);
+}
+
+/**
+ * Production bought on its own ends when Pro ends (Andrew, 19 Dec): at the end of the period they've paid for, never at once
+ * and never refunded. `end: true` sets cancel_at_period_end and marks the subscription, so `end: false` (Pro back on) undoes
+ * only a stop we made, never one the host chose. Only a standalone Production subscription (kind mv_addon) is ever touched.
+ */
+export async function setProductionEndsWithPro(subscriptionId: string, end: boolean): Promise<{ did: "set" | "undone" | "none"; periodEnd: string }> {
+  if (!/^sub_[\w]+$/.test(subscriptionId)) return { did: "none", periodEnd: "" };
+  const sub = await stripe("GET", `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+  const endTs = Number(sub?.current_period_end ?? sub?.items?.data?.[0]?.current_period_end);
+  const periodEnd = endTs ? new Date(endTs * 1000).toISOString() : "";
+  if (sub?.object !== "subscription" || sub.metadata?.kind !== "mv_addon" || sub.metadata?.addon !== "production") return { did: "none", periodEnd };
+  if (!["active", "trialing", "past_due"].includes(String(sub.status))) return { did: "none", periodEnd };
+  if (end) {
+    if (sub.cancel_at_period_end) return { did: "none", periodEnd };
+    await stripe("POST", `/subscriptions/${encodeURIComponent(subscriptionId)}`, { cancel_at_period_end: "true", "metadata[ended_with_pro]": "1" });
+    return { did: "set", periodEnd };
+  }
+  if (!sub.cancel_at_period_end || sub.metadata?.ended_with_pro !== "1") return { did: "none", periodEnd };
+  await stripe("POST", `/subscriptions/${encodeURIComponent(subscriptionId)}`, { cancel_at_period_end: "false", "metadata[ended_with_pro]": "" });
+  return { did: "undone", periodEnd };
 }
 
 export interface AddonState { email: string; addon: AddonKey; status: string; customerId: string; subscriptionId: string; periodEnd: string }
