@@ -9995,7 +9995,7 @@ export function registerRoutes(app: Express): void {
       // Production is for a paid Pro, bought once: never a second time by any path (add-on, bundled with Pro, comp or admin).
       const prod = await productionFor(email, plan);
       if (prod.on || prod.rowOn) return res.status(409).json({ message: "You already have Production." });
-      if (prod.comp) return res.status(409).json({ message: "Your Pro plan is a gift, so we add Production for you. Ask Alex and we'll set it up." });
+      if (prod.comp) return res.status(409).json({ message: "Your Pro plan is a gift, so we switch Production on for you. Ask Alex for it." });
       if (!prod.paidPro) return res.status(409).json({ message: "Production comes with Pro." });
     }
     if (have && ["active", "trialing", "past_due"].includes(have.status)) return res.status(409).json({ message: "You already have it. Manage it under Manage billing." });
