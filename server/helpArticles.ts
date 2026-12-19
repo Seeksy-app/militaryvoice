@@ -8,9 +8,12 @@ Your studio is yours any time. Bring guests in on a link, switch scenes, show yo
 1 Go into your studio
 a Sign in to your dashboard and press Studio in the menu.
 b Check your camera and microphone, and your name as it shows on screen. A title is optional.
-c Press Enter studio. Going in doesn't start anything: you choose when to record and when to go live.
+c Under your camera, Look behind you shows what's in your shot. Tidy up, keep anything private out of view, and avoid a bright window behind you. Turn on Blur to soften your background.
+d Hear how you sound: press Test my sound and say a few words. It plays them back so you hear what your guests will hear. If we couldn't hear you, pick another mic, move closer and press Try again.
+Neither check stops you going in.
+e Press Enter studio. Going in doesn't start anything: you choose when to record and when to go live.
 No picture or sound? Your browser needs your OK. Press the camera icon in the address bar, allow the camera and microphone for this site, then reload the page.
-The bar at the bottom has Mic, Camera, Share (your screen), Invite, Notes, Settings and Leave. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded.
+The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded.
 2 Invite a guest
 Your studio has one invite link. Guests don't need an account. They open the link, type their name, and press Join.
 a In your studio, press Invite guests at the top. It copies your link.
@@ -26,15 +29,18 @@ c Play a video: press Present or invite, then Video file. It plays once, with it
 d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks None under Logo.
 e Your look: pick your logo and its corner, a background colour or picture, and banners. Press Show on a banner to put it on screen; it goes away by itself after its time.
 4 On stage and backstage
-Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest has Send backstage and Bring on stage.
+Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest's card has two buttons: Mute, and Backstage (or On stage when they're backstage).
+A red Muted mark shows on a guest you've muted. Only they can turn their mic back on.
 A guest who's backstage can still hear you and talk to you, but isn't in the recording or the live show. They see "You're backstage" until you bring them on.
+Backstage is private. People watching your live show never get the mic or camera of someone backstage, and neither does your recording. When you bring a guest on, the show picks them up in under half a second, so give them a beat before they speak.
 5 Record
-a Press Record at the top. A red timer shows it's running.
+a Press Record at the top left, beside your studio's name. A red timer shows it's running.
 b While it records, press Mark a clip at the top when something good happens. We'll have a clip of that moment waiting after the show.
 c Press Stop beside the timer when you're done. It's in your Library a minute or two later, named after your show and the date. From there, Pōstify makes the clips and a clean episode. Settings has Open your Library any time.
+When the recording is saved, we email you once: Your studio recording is in your Library, with a button to open it. It goes only to you, never to your guests.
 The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Record again.
 6 Go live
-a In your studio, press Go live + record at the top. Check where it goes and the title of your show, and go. Connect YouTube once first: on Studios, press Connections, pick YouTube and press Connect YouTube. Already in your studio? Press + beside Going to.
+a In your studio, press Go live + record at the top right. Check where it goes and the title of your show, and go. Connect YouTube once first: on Studios, press Connections, pick YouTube and press Connect YouTube. Already in your studio? Press + beside Going to.
 b Also record to my Library is ticked, so going live records too. Untick it to stream only.
 c A red LIVE timer shows you're on, with the red recording timer beside it. Press Watch to see what your audience sees.
 d Press End live to stop. If you're recording too, it asks: End live and stop recording, or End live, keep recording.
@@ -229,6 +235,7 @@ The same menu has downloads for each shape, Download subtitles (.srt), Copy the 
 9 Posting
 Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, tick the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time.
 A whole episode goes to YouTube only. Instagram takes videos up to 15 minutes, and short videos do better on the other apps. So for Instagram, TikTok, Facebook, LinkedIn, X and Threads, post the episode's clips: Choose clips to post → takes you to them.
+A picture: on Social, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up.
 Nothing goes out until you press the button. Everything you've sent or scheduled is on the Social calendar.
 Your podcast can post episodes to YouTube too. See your episodes on YouTube.
 10 Help and contact
@@ -770,6 +777,106 @@ Email us: hello@militaryvoices.ai. We read every message and write back as soon 
 Search the help, or ask Alex: militaryvoices.io/help.
 Your credits, plan and packs are in one place.
 Open Plan & billing
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/features ===
+Go live everywhere Your page, YouTube, Facebook, Twitch and more at once, from the browser.
+Clips for every app Three shapes, captions burned in.
+Know your worth What to ask a brand, with the sums behind it.
+Share with a brand A media kit with your real numbers.
+Pōstify
+Customize everything.
+Every clip, your way.
+Pick animated or classic captions, make them bigger or move them up, and every clip comes in all three shapes for every app. The same clip, your look.
+How Pōstify works
+I went back for my brothers,
+Animated I went back for my brothers,
+Classic I went back for my brothers,
+Bigger I went back for my brothers,
+Higher
+Every clip in 16:9 9:16 1:1
+Live Studio Coming
+Clip from your
+live transcript.
+The transcript writes itself while you talk. Tap the line that landed and it becomes a clip, ready before the show is over.
+How the Studio works
+Live · Transcript, written as you talk
+12:04 Host: So what changed on the second tour?
+12:07 Guest: I went back for my brothers, not for the mission.
+12:11 Guest: And that's the part nobody asks about.
+12:15 Host: What do people get wrong when you come home?
+Clip from 12:07
+"I went back for my brothers…"
+Make the clip
+Podcast Stats and Social Analytics
+Learn what's working
+on every app.
+Downloads counted the way sponsors count them, and what your clips did on every app, on one page you can share with a brand.
+How we count downloads
+Podcast Stats · last 14 days
+3,386 downloads, counted the way sponsors count them
+Apple Podcasts 46%
+Spotify 31%
+YouTube Music 9%
+Other apps 14%
+Social Analytics · views
+Instagram 9,100
+YouTube 4,800
+TikTok 2,350
+Podcast hosting
+Push episodes to
+every podcast app.
+Upload once. Your feed goes to Apple Podcasts, Spotify, YouTube and the rest. Unlimited audio hosting, free.
+How hosting works
+Your podcast · episodes
+Ep. 48 · Coming home to a stranger Nov 24 Published
+Ep. 47 · What I tell new Marines Nov 17 Published
+Ep. 49 · The calls at night Dec 1 Scheduled
+One RSS feed, every app.
+Ask my show
+Your episodes answer
+your listeners.
+Listeners ask a question on your SmartLink page and get an answer from your own episodes, with the moment to play. Any time of day, free on every plan.
+How your SmartLink works
+Your SmartLink · latest episodes
+Ep. 48 · Coming home to a stranger 52 min
+Ep. 47 · What I tell new Marines 47 min
+Ask my show
+What did the guest say about coming home?
+In Ep. 48 the guest says everyone wants the war stories, but nobody asks about the calls at night. They still call two of the people they served with every Sunday. Play from 12:19
+Ask this show a question…
+More in your studio and show
+Check your shot and your sound Before you go in, see what's behind you, blur it with one switch, and hear your own voice played back. How it works
+Backstage stays private A guest you send backstage can still talk with you. Viewers and the recording never get their mic or camera. How it works
+Go live and record in one press Go live + record does both. When you end the live show, it asks if you want to keep recording. How it works
+We email you when it's ready When a studio recording is saved, you get one email with a button to open it in your Library. How it works
+Fix a misspelled name Type the right spelling once. We fix it in the transcript, captions, title, notes and the clips you pick. How it works
+Send us a recording Paste a Zoom share link and we bring the recording into your Library, with your guest's name and photo if you add them. How it works
+Invite a guest, let them pick a time Send an invite with one button. With your booking page on, guests pick a time that suits you both. How it works
+Post a picture, not just clips Your saved pictures sit beside your clips. Pick one, check the caption and post it, or download it. How it works
+Free to start
+Unlimited audio hosting Upload as many episodes as you like, any length. We host the audio and your feed, on every plan, free.
+Your SmartLink page Your own page with your episodes, clips, links and a way for brands to reach you.
+Podcast Stats Downloads counted the way sponsors count them: bots and repeats left out.
+Ask my show Listeners ask your show a question and get an answer from your own episodes.
+Questions
+Is hosting really free?
+Yes. Unlimited audio hosting on every plan, including Growth, which is free. Your feed, your episodes, no cap on uploads.
+Can I bring my show from another host?
+Yes. Paste your current feed and we copy your episodes in. Your listeners keep the feed they have.
+How do you count downloads?
+The way sponsors count them: one per listener per episode per day, with bots and repeat requests left out.
+What does Pōstify cost?
+Clips use credits. Each plan comes with credits every month, and Pōstify shows the cost before you start.
+Do I need to install anything?
+No. The Studio, Pōstify and your stats all run in the browser.
+Will viewers see someone who's backstage?
+No. Viewers and the recording only get the people on stage. Someone backstage can talk with you, but their mic and camera never reach your audience.
+What if a guest's name comes out spelled wrong?
+Open the episode and press Fix a misspelled name. Type the right spelling once, and we fix it in the transcript, captions, title, notes and any clips you tick.
+Can I try my Studio before a guest joins?
+Yes. Add a practice guest: a stand-in picture in a guest's spot, so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live.
+Your show, all in one place.
+Start free See plans and prices
 
 === THE PODCAST MARATHON (yearly event) · www.militaryvoices.io/faq ===
 MilitaryVoices.io — The platform for military voices
