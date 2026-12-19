@@ -69,7 +69,8 @@ app.use((req, res, next) => {
         // status and size only (the status is already on this line), so no credential sits in the logs.
         const secret = /token|key|secret|password|passcode|code|link|invite|rtmp/i;
         // Every admin route (mail threads, sign-in codes, people) is hidden whatever it holds.
-        const hidden = path.startsWith("/api/admin/") || secret.test(path) || /"[^"]*(token|key|secret|password|passcode|code|link|invite|rtmp)[^"]*"\s*:/i.test(body);
+        // Practice guest turns (what the host said, what the guest answered) are never logged (19 Dec plan).
+        const hidden = path.startsWith("/api/admin/") || path.startsWith("/api/practice/") || secret.test(path) || /"[^"]*(token|key|secret|password|passcode|code|link|invite|rtmp)[^"]*"\s*:/i.test(body);
         logLine += hidden ? ` :: [response hidden, ${body.length} bytes]` : ` :: ${body}`;
       }
 
