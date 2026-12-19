@@ -61,10 +61,10 @@ const room = (s: PersonalStudioRow) => `my-${s.id}`;
 const titled = async (s: PersonalStudioRow, picked?: unknown): Promise<PersonalStudioRow> => ({ ...s, name: await studioTitle(s.ownerEmail, s.id, s.name, picked) });
 /** liveEgressId when the show is live on their MilitaryVoices page only (no YouTube or other key on). */
 const PAGE_ONLY = "page";
-// Guests wait backstage (stage = "off") until the host brings them on, once the room UI has the
-// button for it (ROOM_BACKSTAGE=1). Until then they go straight on stage (stage = "on"), as
-// before, so nobody is ever left out of a recording by a control that isn't there yet.
-const GUEST_STAGE = process.env.ROOM_BACKSTAGE === "1" ? "off" : "on";
+// Every guest joins backstage, muted, and the host brings them on stage (Andrew, 19 Dec: "When a guest enters the
+// studio, they should be muted and not on stage. And then the host can add to the stage."). Their page turns the mic
+// off backstage and on when they're brought on (client/src/components/room/backstageGuard.ts).
+const GUEST_STAGE = "off";
 // The title under a name on stage ("Host", "Army veteran, author"), from the setup page.
 const titleOf = (req: Request): { displayTitle?: string } => {
   const t = String(req.body?.title ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
