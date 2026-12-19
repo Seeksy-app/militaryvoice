@@ -27,7 +27,7 @@ export default function HelpPodcast() {
         eyebrow="Help · Your podcast"
         title="Your podcast in Apple Podcasts, Spotify and every app"
         lead={<>When you host your show here, MilitaryVoices.io keeps its <strong>feed</strong>: one web address, listed in your Podcast screen, that every app reads. You give it to Apple and Spotify once. After that, each new episode you publish reaches them on its own, usually within the hour.</>}
-        toc={[["#how", "How it reaches the apps"], ["#ready", "Before the apps will take it"], ["#list", "Listing your show"], ["#youtube", "Your episodes on YouTube"], ["#unlist", "Taking it down"], ["#move", "Moving hosts (the 301)"], ["#support", "Help and contact"]]}
+        toc={[["#how", "How it reaches the apps"], ["#ready", "Before the apps will take it"], ["#list", "Listing your show"], ["#youtube", "Your episodes on YouTube"], ["#fix-name", "Fixing a misspelled name"], ["#unlist", "Taking it down"], ["#move", "Moving hosts (the 301)"], ["#support", "Help and contact"]]}
       >
         <Section n={1} id="how" title="How it reaches the apps">
           <p>Podcast apps don't take uploads. They read your show's <strong>RSS feed</strong>, a list of your episodes that we publish at an address like <code className="rounded bg-muted px-1.5 py-0.5 text-sm">militaryvoices.ai/feed/your-show</code>. You'll find yours at the top of your Podcast screen; press it to copy it.</p>
@@ -87,7 +87,17 @@ export default function HelpPodcast() {
           <p className="mt-2">Your Library and your podcast know about each other. If you already posted a recording to YouTube from your Library, publishing it as a podcast episode won't post it again, and the publish window tells you when it went. It works the other way too. An episode goes to YouTube once: to replace a video, take the old one down in YouTube Studio first, then ask us to post the new&nbsp;one.</p>
         </Section>
 
-        <Section n={5} id="unlist" title="Taking it down">
+        <Section n={5} id="fix-name" title="Fixing a misspelled name">
+          <p>A guest's name can come out spelled a few ways in one episode. Fix it once and it's put right everywhere we keep it for that episode: the transcript, the title and notes, the captions and your clips.</p>
+          <Step k="a" text={<>On your Podcast screen, open the episode and press <strong>Fix a misspelled name</strong>. It shows on episodes that came from a Library recording.</>} />
+          <Step k="b" text={<>Type the right spelling, one name at a time, like a first or last name. We fill it in from the first word of the <strong>Guest</strong> box.</>} />
+          <Step k="c" text={<>We find other spellings in the episode and show the line each one is in. Tick the ones that are the same person. Leave a word unticked if it's a different word. If we missed a spelling, press <strong>Add a spelling we missed</strong> and type it.</>} />
+          <Step k="d" text={<>Read what will change: the transcript, the title and notes, the captions, and each clip. Nothing changes until you press the last button, which shows the count, like <strong>Fix 14 places</strong>.</>} />
+          <p className="mt-4">For each clip, a tick means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Untick a clip and we fix its words only, so the video keeps the old spelling on screen.</p>
+          <p className="mt-3">Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video until you swap in the new one on the <strong>Social</strong> screen. There's no undo once the spellings are merged, so check the ticks before you press the button.</p>
+        </Section>
+
+        <Section n={6} id="unlist" title="Taking it down">
           <p>The apps keep a show listed for as long as they can read its feed, so take it down in the apps first, then here.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li><strong>Apple Podcasts:</strong> in Podcasts Connect, open your show and remove it from Apple Podcasts. It disappears within about a day.</li>
@@ -98,7 +108,7 @@ export default function HelpPodcast() {
           <p className="mt-3">Deleted the wrong one? An episode, or a whole show with its episodes, waits in <strong>Recently deleted</strong> in your account menu for 15 days. <strong>Put it back</strong> and it returns as the same episode, in your feed again. See <Link href="/help/account#deleted" className="font-medium text-primary hover:underline">Recently deleted</Link>.</p>
         </Section>
 
-        <Section n={6} id="move" title="Moving hosts (the 301)">
+        <Section n={7} id="move" title="Moving hosts (the 301)">
           <p>Your listeners follow your feed's address. When a show moves, the old address has to <strong>forward</strong> to the new one with a <strong>301 redirect</strong>, so every app moves over by itself and nobody has to subscribe again.</p>
 
           <p className="mt-5 font-semibold text-foreground">Moving your show here</p>
@@ -112,7 +122,7 @@ export default function HelpPodcast() {
           <Step k="c" text={<>Leave it in place for at least four weeks before deleting the show here, so every app has time to follow.</>} />
         </Section>
 
-        <Section n={7} id="support" title="Help and contact">
+        <Section n={8} id="support" title="Help and contact">
           <ul className="list-disc space-y-2 pl-5">
             <li><strong>Email us:</strong>{" "}<a href={`mailto:${CONTACT}`} className="font-medium text-primary hover:underline">{CONTACT}</a>. We read every message and write back as soon as we can.</li>
             <li><strong>Search the help, or ask Alex:</strong>{" "}<Link href="/help" className="font-medium text-primary hover:underline">militaryvoices.io/help</Link>.</li>
