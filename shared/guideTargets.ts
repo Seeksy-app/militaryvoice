@@ -61,6 +61,13 @@ export const GUIDE_TARGETS: GuideTarget[] = [
       { title: "New episode", at: [t("hosting-new-episode", "Click New episode.")] },
       { title: "Pick the audio", at: [t("new-episode-library", "Pick a recording from your Library."), t("new-episode-drop", "Drop the audio or video file here.")] },
     ] },
+  // Fix a misspelled name (Andrew via PM, 19 Dec: "Yes, build them"): in an episode's panel, under Podcast.
+  { id: "fix-name", label: "Fix a misspelled name", about: "Put a guest's name right everywhere in one episode: the transcript, title, notes, captions and clips.", path: "/host/dashboard/podcast",
+    steps: [
+      pickShow,
+      { title: "Open the episode", optional: true, at: [{ sel: '[data-testid^="hosting-episode-"]', text: "Open the episode with the name to fix." }] },
+      { title: "Fix the name", at: [t("episode-fix-name", "Click Fix a misspelled name.")] },
+    ] },
   { id: "guest-invite", label: "Invite a guest", about: "Invite a guest to be on your show: send them a link with the date, where you'll record, and your questions.", path: "/host/dashboard/guests",
     steps: [
       { title: "Fill it in", at: [t("guest-invite-form", "Add their name and email, when, and where you'll record.")] },

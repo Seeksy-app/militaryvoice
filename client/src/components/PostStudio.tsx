@@ -11,6 +11,7 @@ import { PLANS, QUARTERLY_ONLY, CREDIT_PACKS, OVERAGE_CAP_CHOICES, episodeCredit
 import { CLIP_FORMATS, DEFAULT_CLIP_OPTIONS, parseClipOptions, parseMusicMix, parseEditSuggest, type ClipFormat, type ClipOptions, type EpisodeEdit, type EpisodeMusic, type EditSuggestion, type EditTransition } from "@shared/schema";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { startPlanCheckout, openBillingPortal, startTokenCheckout } from "@/lib/tokens";
 import { PostDialog } from "@/components/PostDialog";
 import { durationOf, uploadToStorage } from "@/lib/upload";
@@ -1735,12 +1736,18 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
   const [title, setTitle] = useState(c.title);
   const [subtitle, setSubtitle] = useState(c.subtitle);
   const [look, setLook] = useState<CaptionLook>(() => readLook(c.captionStyle));
+  // The words that go with the clip when it's posted (Andrew via PM, 18 Dec: "Yes, build them"). "Copy the caption" and a
+  // new post's text read it. On its own it doesn't touch the video, so a caption-only change saves without a remake.
+  const [caption, setCaption] = useState(c.caption ?? "");
   // Three better titles from what's said in it; one click puts one in the box.
   const [ideas, setIdeas] = useState<string[]>([]);
   const [thinking, setThinking] = useState(false);
   useEffect(() => {
-    if (open) { setTitle(c.title); setSubtitle(c.subtitle); setIdeas([]); setLook(readLook(c.captionStyle)); }
-  }, [open, c.title, c.subtitle, c.captionStyle]);
+    if (open) { setTitle(c.title); setSubtitle(c.subtitle); setIdeas([]); setLook(readLook(c.captionStyle)); setCaption(c.caption ?? ""); }
+  }, [open, c.title, c.subtitle, c.captionStyle, c.caption]);
+  const startLook = readLook(c.captionStyle);
+  const videoChanged = title !== c.title || subtitle !== c.subtitle || look.scale !== startLook.scale || (look.pos ?? null) !== (startLook.pos ?? null);
+  const captionChanged = caption !== (c.caption ?? "");
   const suggest = async () => {
     setThinking(true);
     try { setIdeas(((await (await apiRequest("POST", `/api/host/clips/${c.id}/suggest-title`)).json()) as { titles: string[] }).titles); }
@@ -1748,11 +1755,13 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
     finally { setThinking(false); }
   };
   const save = useMutation({
-    mutationFn: async () => (await apiRequest("POST", `/api/host/clips/${c.id}/text`, { title, subtitle, captionStyle: look })).json(),
+    mutationFn: async () => (await apiRequest("POST", `/api/host/clips/${c.id}/text`, videoChanged ? { title, subtitle, captionStyle: look, caption } : { caption })).json(),
     onSuccess: () => {
       onOpenChange(false);
       void qc.invalidateQueries({ queryKey: ["/api/host/clips"] });
-      toast({ title: "Updating the clip", description: "Every shape, with the new words and captions. About a minute." });
+      toast(videoChanged
+        ? { title: "Updating the clip", description: "Every shape, with the new words and captions. About a minute." }
+        : { title: "Caption saved", description: "Copy the caption and new posts use it." });
     },
     onError: (e: Error) => toast({ title: "Couldn't update that", description: e.message, variant: "destructive" }),
   });
@@ -1761,7 +1770,7 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Edit text and captions</DialogTitle>
-          <DialogDescription>The words in the band at the top, and how big the captions are and where they sit. We remake every shape of the clip with them, which takes about a minute.</DialogDescription>
+          <DialogDescription>The words in the band at the top, the size and place of the captions, and the caption for your posts. A change to the video remakes every shape in about a minute.</DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 sm:grid-cols-[1fr_200px]">
         <div className="space-y-4">
@@ -1804,6 +1813,11 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
             </div>
             {(look.scale !== 1 || look.pos !== null) && <button type="button" onClick={() => setLook({ scale: 1, pos: null })} className="text-xs font-semibold text-[#053877] hover:underline dark:text-white">Back to the usual</button>}
           </div>
+          <div>
+            <Label htmlFor={`clip-caption-${c.id}`}>Caption for your posts</Label>
+            <Textarea id={`clip-caption-${c.id}`} className="mt-1 min-h-[96px]" value={caption} maxLength={2200} onChange={(e) => setCaption(e.target.value)} placeholder="What you'd write when you post this clip" data-testid="input-clip-caption" />
+            <p className="mt-1 text-[11px] text-muted-foreground [text-wrap:pretty]">The words that go with the clip when you post it. Copy the caption and new posts use them. This doesn't change the video.</p>
+          </div>
         </div>
         <div>
           <CaptionPreview c={c} title={title} subtitle={subtitle} look={look} />
@@ -1812,8 +1826,8 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={() => save.mutate()} disabled={save.isPending || !title.trim()} className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="button-clip-text-save">
-            {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Update clip
+          <Button onClick={() => save.mutate()} disabled={save.isPending || !title.trim() || (!videoChanged && !captionChanged)} className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="button-clip-text-save">
+            {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} {videoChanged ? "Update clip" : "Save caption"}
           </Button>
         </div>
       </DialogContent>

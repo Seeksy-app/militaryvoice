@@ -27,6 +27,8 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMoveEpisode } from "@/components/MoveEpisode";
+import { FixNameDialog } from "@/components/FixNameDialog";
+import { SpellCheck } from "lucide-react";
 
 /**
  * Podcast: the show hosted on MilitaryVoices. A feed Apple, Spotify and every
@@ -1448,6 +1450,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
   };
   const mover = useMoveEpisode(onMoved);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [fixOpen, setFixOpen] = useState(false);
   const remove = async () => {
     if (!window.confirm(`Delete "${ep.title}"?\n\nIt leaves your feed and your show page right away. Apple Podcasts, Spotify and the other apps drop it the next time they check (usually within hours).${ytState === "sent" || ep.ytLibrary ? "\n\nIt stays on YouTube until you remove it there." : ""}\n\nWe keep a copy for 15 days in Recently deleted, in case you change your mind. After that it's gone for good.`)) return;
     await apiRequest("DELETE", `/api/host/hosting/episodes/${ep.id}`);
@@ -1700,6 +1703,12 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
           <div className="space-y-1 rounded-2xl border border-border bg-card p-2 shadow-sm">
             {ep.live && <a href={`/podcast/${show.slug}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-muted"><ExternalLink className="h-4 w-4 text-muted-foreground" /> Open your show's page</a>}
             {hasAudio && <button type="button" onClick={() => void copy(`${origin}/e/${ep.id}.mp3`, "Audio link")} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-muted" data-testid="episode-copy-audio"><Copy className="h-4 w-4 text-muted-foreground" /> Copy the direct link to the audio</button>}
+            {/* Fix a misspelled name (Andrew via PM, 18 Dec: "Yes, build them"): speech-to-text spells a guest a few ways; one
+                window puts it right everywhere in the episode. Only for an episode made from a recording, which it works on. */}
+            {ep.recordingId && (
+              <button type="button" onClick={() => setFixOpen(true)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-muted" data-testid="episode-fix-name"><SpellCheck className="h-4 w-4 text-muted-foreground" /> Fix a misspelled name</button>
+            )}
+            {ep.recordingId && <FixNameDialog recordingId={ep.recordingId} guest={v.guest || ""} published={ep.live} open={fixOpen} onOpenChange={setFixOpen} onFixed={onSaved} />}
             {/* Move to another show (Andrew, 24 Nov): the same as the Library's "Move episode to". */}
             {shows.length > 1 && (
               <Popover open={moveOpen} onOpenChange={setMoveOpen}>
