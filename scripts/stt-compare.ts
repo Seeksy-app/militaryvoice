@@ -42,7 +42,7 @@ function report(name: string, ms: number, text: string, words: any[], speakers: 
 const dgKey = (process.env.DEEPGRAM_API_KEY || "").trim();
 if (!dgKey) console.log("── Deepgram ── skipped: DEEPGRAM_API_KEY not in .env\n");
 else {
-  const q = new URLSearchParams({ model: "nova-3", smart_format: "true", filler_words: "true", diarize: "true", punctuate: "true" });
+  const q = new URLSearchParams({ model: "nova-3", smart_format: "true", filler_words: "true", diarize: "true", punctuate: "true", mip_opt_out: "true" });
   const t = Date.now();
   const res = await fetch(`https://api.deepgram.com/v1/listen?${q}`, {
     method: "POST",

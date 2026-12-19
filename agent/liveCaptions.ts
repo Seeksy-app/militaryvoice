@@ -103,7 +103,8 @@ class Voice {
       const own = (process.env.DEEPGRAM_API_KEY || "").trim();
       const auth = own ? `Token ${own}` : `Bearer ${(await api<{ token: string }>("POST", "/api/agent/captions/stt-token")).token}`;
       if (!this.wanted()) return;
-      const q = new URLSearchParams({ model: "nova-3", language: "en-US", encoding: "linear16", sample_rate: String(RATE), channels: "1", interim_results: "true", smart_format: "true", punctuate: "true", endpointing: "300" });
+      // mip_opt_out: Deepgram keeps request audio to train its models unless each request opts out (19 Dec, PM).
+      const q = new URLSearchParams({ model: "nova-3", language: "en-US", encoding: "linear16", sample_rate: String(RATE), channels: "1", interim_results: "true", smart_format: "true", punctuate: "true", endpointing: "300", mip_opt_out: "true" });
       for (const k of this.s.keyterms) q.append("keyterm", k);
       const ws = new WebSocket(`wss://api.deepgram.com/v1/listen?${q}`, { headers: { Authorization: auth } });
       ws.on("message", (raw) => this.heard(raw));

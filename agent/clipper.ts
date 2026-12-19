@@ -1026,7 +1026,7 @@ async function transcribeWithDeepgram(file: string, dir: string): Promise<Line[]
   const wav = path.join(dir, "dg.mp3");
   await ffmpeg(["-i", file, "-ac", "1", "-ar", "16000", "-b:a", "48k", "-vn", wav]);
 
-  const q = new URLSearchParams({ model: "nova-3", smart_format: "true", utterances: "true", diarize: "true" });
+  const q = new URLSearchParams({ model: "nova-3", smart_format: "true", utterances: "true", diarize: "true", mip_opt_out: "true" });
   const res = await fetch(`https://api.deepgram.com/v1/listen?${q}`, {
     method: "POST",
     headers: { authorization: `Token ${key}`, "content-type": "audio/mpeg" },
