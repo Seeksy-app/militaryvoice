@@ -5,6 +5,7 @@ import type { CaptionLine } from "@/components/captions/LiveCaptions";
 import { useClipSync } from "@/components/room/clipSound";
 import { useReadyScene } from "@/components/room/mediaReady";
 import { practiceTile, usePractice } from "@/components/room/practiceGuest";
+import { useTalkingGuest } from "@/components/room/PracticeTalk";
 import {
   CARD_TITLE, boxCast, castOf, countdownText, gridColumns, isClipSound, isPlayer, musicCreditOf, roomStageMeta, sceneOf, shownOnStage, studioIdFromRoom,
   type RoomBox, type RoomBoxShape, type RoomCardSlot, type RoomCorner, type RoomLive, type RoomLook, type RoomProfile,
@@ -423,7 +424,9 @@ function ProfileCard({ p, people, bg, logo, color, font }: { p: RoomProfile; peo
 export function RoomStage({ muted = true, onMediaEnded, className = "" }: { muted?: boolean; onMediaEnded?: () => void; className?: string }) {
   // The host's practice guest, on this view only (it's never in the room).
   const pg = usePractice();
-  const guest = useMemo(() => (pg.on ? [practiceTile(pg.face)] : undefined), [pg.on, pg.face]);
+  // While the AI practice guest talks, its face and name, and the speaking ring (approved design, 19 Dec).
+  const talk = useTalkingGuest();
+  const guest = useMemo(() => (pg.on ? [practiceTile(talk?.face ?? pg.face, talk)] : undefined), [pg.on, pg.face, talk?.face, talk?.name, talk?.speaking]);
   const [conn, setConn] = useState<{ url: string; token: string; studioId: number; name: string; lookKey: string } | null>(null);
   useEffect(() => {
     let alive = true;

@@ -6,6 +6,7 @@ import { BlockedHelp, blockedKinds, type Blocked } from "@/components/room/block
 import { useAudioTest } from "@/components/room/audioTest";
 import { useCompactHelp, useHideHelpOnPhone } from "@/lib/helpPlacement";
 import { PRACTICE_NAME, practice, usePractice } from "@/components/room/practiceGuest";
+import { PracticeTalk, endPracticeTalk, practiceCard, usePracticeMe, useTalkingGuest } from "@/components/room/PracticeTalk";
 import { startScreenShare } from "@/components/room/screenShare";
 import { BrandMark } from "@/components/BrandMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +18,7 @@ import {
 import { ConnectionState, DisconnectReason, LocalVideoTrack, Track, type Participant } from "livekit-client";
 import {
   ArrowLeft, Check, Circle, Clapperboard, Copy, ExternalLink, Image as ImageIcon, Loader2, LogOut, MessageSquare, Mic, MicOff, MonitorUp, MoreHorizontal, NotebookPen, Presentation,
-  ArrowDownToLine, ArrowUpToLine, Headphones, RotateCw, ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserPlus, UserRound, Users, Video, VideoOff, X, } from "lucide-react";
+  ArrowDownToLine, ArrowUpToLine, Headphones, RotateCw, ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserPlus, UserRound, Users, Video, VideoOff, Volume2, X, } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { clearStudioReturn, markStudioReturn, saveStudioSetup, takeStudioReturn } from "@/lib/studioReturn";
 import { StudioCaptions } from "@/components/captions/LiveCaptions";
@@ -868,7 +869,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
 
       {sheet && owner && studio && <GoLiveSheet studio={studio} onClose={() => setSheet(false)} onAdd={() => { setSheet(false); setAddDest(true); }} />}
       {addDest && owner && studio && <AddDestinationSheet studio={studio} onClose={() => setAddDest(false)} />}
-      {askPractice && <PracticeAsk what={askPractice} onCancel={() => setAskPractice(null)} onGo={() => { const what = askPractice; setAskPractice(null); practice.set(false); if (what === "record") void record(true); else goLive(); }} />}
+      {askPractice && <PracticeAsk what={askPractice} onCancel={() => setAskPractice(null)} onGo={() => { const what = askPractice; setAskPractice(null); void endPracticeTalk(); practice.set(false); if (what === "record") void record(true); else goLive(); }} />}
+      {owner && <PracticeTalk blocked={rec || live ? "You're recording or live. Practice when the show is over." : null} micId={() => room.getActiveDevice("audioinput")} />}
       {settings && <SettingsSheet owner={owner} onClose={() => setSettings(false)} blur={<><BlurSwitch on={blurOn} state={blurState} onChange={setBlurOn} /><BlurNote state={blurState} /></>} />}
       {endAsk && <EndLiveDialog recording={!!rec} onEnd={(stop) => void endLive(stop)} onCancel={() => setEndAsk(false)} />}
       {leaving && <LeaveDialog live={!!live} onEnd={() => void endAndLeave()} onKeep={() => { setLeaving(false); void go(); }} onCancel={() => { exitTo.current = null; setLeaving(false); }} />}
@@ -1119,14 +1121,15 @@ function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit;
  */
 function PracticeAdd() {
   const pg = usePractice();
+  const { data: me } = usePracticeMe();
   if (pg.on) return null;
   return (
     // On a phone the row has no room for a second card; there it stays in the Present or invite menu.
     <div className="hidden shrink-0 py-1 sm:block">
-      <button type="button" onClick={() => practice.set(true)} className="flex h-[135px] w-32 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#d0d5dd] bg-white px-3 text-center text-[13px] font-semibold text-[#344054] hover:border-[#98a2b3] hover:bg-[#f9fafb] sm:w-44" data-testid="strip-practice-add">
+      <button type="button" onClick={() => (me?.on ? practiceCard.open(me) : practice.set(true))} className="flex h-[135px] w-32 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#d0d5dd] bg-white px-3 text-center text-[13px] font-semibold text-[#344054] hover:border-[#98a2b3] hover:bg-[#f9fafb] sm:w-44" data-testid="strip-practice-add">
         <UserRound className="h-6 w-6 text-[#475467]" />
         <span className="text-balance">Add a practice guest</span>
-        <span className="text-balance text-[12px] font-normal leading-snug text-[#667085]">Try your scenes. Only you see it.</span>
+        <span className="text-balance text-[12px] font-normal leading-snug text-[#667085]">{me?.on ? "Rehearse an interview. Only you hear it." : "Try your scenes. Only you see it."}</span>
       </button>
     </div>
   );
@@ -1149,18 +1152,19 @@ function PracticeOption() {
 /** The practice guest's card in the row: their guide's picture, the name tag, and one click to remove it. */
 function PracticeTile({ scenes }: { scenes: boolean }) {
   const pg = usePractice();
+  const talk = useTalkingGuest();
   if (!pg.on) return null;
   return (
-    <div className={`relative w-44 shrink-0 overflow-hidden rounded-xl border-2 border-dashed bg-white ${scenes ? "border-[#F0A71F]" : "border-[#d0d5dd]"}`} data-testid="strip-practice">
+    <div className={`relative w-44 shrink-0 overflow-hidden rounded-xl border-2 border-dashed bg-white ${scenes ? "border-[#F0A71F]" : "border-[#d0d5dd]"} ${talk?.speaking ? "shadow-[0_0_0_3px_#17b26a]" : ""}`} data-testid="strip-practice">
       <div className="relative aspect-video w-full bg-[#e4e7ec]">
-        <img src={pg.face} alt="" className="h-full w-full object-cover" />
+        <img src={talk?.face ?? pg.face} alt="" className="h-full w-full object-cover" />
         {/* On the picture, so the name below shows in full (it read "Practic…" beside this label). */}
         <span className="absolute bottom-2 left-2 rounded-[3px] bg-[#101828]/90 px-1.5 py-0.5 text-[11px] font-semibold text-white">Not recorded</span>
       </div>
-      <button type="button" onClick={() => practice.set(false)} className="absolute right-2.5 top-2.5 flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-bold text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.25)] hover:bg-[#f2f4f7]" data-testid="practice-remove"><X className="h-3.5 w-3.5" /> Remove</button>
+      <button type="button" onClick={() => { void endPracticeTalk(); practice.set(false); }} className="absolute right-2.5 top-2.5 flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-bold text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.25)] hover:bg-[#f2f4f7]" data-testid="practice-remove"><X className="h-3.5 w-3.5" /> Remove</button>
       <div className="flex h-8 items-center gap-1.5 px-2 text-left text-xs font-semibold">
-        <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
-        <span className="min-w-0 flex-1 truncate">{PRACTICE_NAME}</span>
+        {talk ? <Volume2 className={`h-3.5 w-3.5 shrink-0 ${talk.speaking ? "text-[#079455]" : "text-[#667085]"}`} /> : <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />}
+        <span className="min-w-0 flex-1 truncate">{talk ? `${talk.name} · AI practice guest` : PRACTICE_NAME}</span>
       </div>
     </div>
   );
@@ -1497,6 +1501,7 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: {
   const stop = () => kit.stopPresenting();
 
   const practiceOn = usePractice().on;
+  const { data: practiceMe } = usePracticeMe(owner);
   const item = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-[#101828] hover:bg-[#f2f4f7]";
   const pick = (fn: () => void) => () => { setMenu(""); fn(); };
   return (
@@ -1540,7 +1545,7 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: {
               <button type="button" onClick={pick(onShare)} className={item} data-testid="strip-add-screen"><MonitorUp className="h-[18px] w-[18px]" /> {sharing ? "Stop sharing screen" : "Share screen"}</button>
               {owner && extra.length < EXTRA_CAMS && <button type="button" onClick={() => void openCams()} className={item} data-testid="present-camera"><Video className="h-[18px] w-[18px]" /> Extra camera</button>}
               {owner && <><div className="my-1 h-px bg-[#eaecf0]" /><button type="button" onClick={pick(onInvite)} className={item} data-testid="strip-add-invite"><UserPlus className="h-[18px] w-[18px]" /> Invite guest</button></>}
-              {owner && !practiceOn && <button type="button" onClick={pick(() => practice.set(true))} className={`${item} sm:hidden`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
+              {owner && !practiceOn && <button type="button" onClick={pick(() => (practiceMe?.on ? practiceCard.open(practiceMe) : practice.set(true)))} className={`${item} sm:hidden`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
             </>}
           </div>
         </>

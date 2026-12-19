@@ -44,6 +44,6 @@ export function usePractice(): { on: boolean; face: string; name: string } {
 }
 
 /** The tile the host's own stage view draws for it: a guest with a photo and no camera or mic. */
-export function practiceTile(photoUrl: string): StageTile {
-  return { identity: PRACTICE_ID, name: PRACTICE_NAME, video: null, audio: null, speaking: false, photoUrl };
+export function practiceTile(photoUrl: string, talk?: { name: string; speaking: boolean } | null): StageTile {
+  return { identity: PRACTICE_ID, name: talk ? `${talk.name} · AI practice guest` : PRACTICE_NAME, video: null, audio: null, speaking: !!talk?.speaking, photoUrl };
 }

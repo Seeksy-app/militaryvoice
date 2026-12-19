@@ -91,6 +91,8 @@ async function turn(mine: number, audio: Blob) {
   set({ lines: [...view.lines, { who: "host", text: j.heard }, ...(j.reply ? [{ who: "guest" as const, text: j.reply }] : [])], message: "" });
   if (j.reply) await say(mine, j.reply);
   if (mine !== run) return;
+  // The crisis step-out (server sends PRACTICE_CRISIS_LINE whole): it stays in the transcript and the practice stops.
+  if (typeof j.reply === "string" && j.reply.startsWith(CRISIS_START)) return end(CRISIS_ENDED);
   if (j.ended) return end("You've used this month's practice time.");
   listen(mine);
 }
@@ -139,6 +141,20 @@ export async function startPractice(o: { persona: string; notes?: string; device
   clock = window.setInterval(() => { if (Date.now() >= endsAt) end("That's the end of this practice."); }, 1000);
   listen(mine);
   return { ok: true };
+}
+
+/** The practice stopped after the guest stepped out with the Veterans Crisis Line (the line itself is in the transcript). */
+export const CRISIS_ENDED = "crisis";
+const CRISIS_START = "I'm going to step out of the practice for a moment.";
+
+/** Show the end card (End pressed: stopPractice leaves the phase at idle, but the host still gets Save). */
+export function markEnded(message: string): void {
+  if (view.guest) set({ phase: "ended", message });
+}
+
+/** Done: clear the conversation from the page (nothing of it is kept anywhere). */
+export function closePractice(): void {
+  set({ phase: "idle", lines: [], guest: null, endsAt: 0, message: "" });
 }
 
 function end(message: string) {
