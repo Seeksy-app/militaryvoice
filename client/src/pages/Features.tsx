@@ -197,7 +197,7 @@ const USES: [typeof Mic, string, string][] = [
 // More in your studio and show (Andrew, 19 Dec: "approved"): smaller things that work today, each with its help.
 const MORE: [typeof Mic, string, string, string][] = [
   [ScanFace, "Check your shot and your sound", "Before you go in, see what's behind you, blur it with one switch, and hear your own voice played back.", "/help/studio#enter"],
-  [EyeOff, "Backstage stays private", "A guest you send backstage can still talk with you. Viewers and the recording never get their mic or camera.", "/help/studio#backstage"],
+  [EyeOff, "Backstage stays private", "Guests wait backstage with their mic off until you bring them on. Viewers and the recording never get anyone backstage.", "/help/studio#backstage"],
   [Video, "Go live and record in one press", "Go live + record does both. When you end the live show, it asks if you want to keep recording.", "/help/studio#live"],
   [Mail, "We email you when it's ready", "When a studio recording is saved, you get one email with a button to open it in your Library.", "/help/studio#record"],
   [SpellCheck, "Fix a misspelled name", "Type the right spelling once. We fix it in the transcript, captions, title, notes and the clips you pick.", "/help/podcast#fix-name"],

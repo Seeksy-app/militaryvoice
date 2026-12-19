@@ -1189,7 +1189,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Backstage stays private A guest you send backstage can still talk with you. Viewers and the recording never get their mic or camera. How it works"
+    "Backstage stays private Guests wait backstage with their mic off until you bring them on. Viewers and the recording never get anyone backstage. How it works"
    ],
    [
     "li",
@@ -3347,7 +3347,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest's card has two buttons: Mute, and Backstage (or On stage when they're backstage)."
+    "Guests join backstage with their mic off. Under the stage, each guest's card has two buttons: Mute, and On stage (or Backstage once they're on). Press On stage to bring a guest on, and their mic comes on by itself. Press Backstage to send them back, and their mic goes off."
    ],
    [
     "p",
@@ -3355,7 +3355,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "A guest who's backstage can still hear you and talk to you, but isn't in the recording or the live show. They see \"You're backstage\" until you bring them on."
+    "A guest who's backstage sees \"You're backstage\" until you bring them on. They can hear you, and to talk with you first they press Muted to turn their mic on. Only people in your studio hear them, never your live show or your recording."
    ],
    [
     "p",

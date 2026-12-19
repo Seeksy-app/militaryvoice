@@ -55,9 +55,9 @@ export default function HelpRooms() {
         </HelpSection>
 
         <HelpSection n={4} id="backstage" title="On stage and backstage">
-          <p>Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest's card has two buttons: <strong>Mute</strong>, and <strong>Backstage</strong> (or <strong>On stage</strong> when they're backstage).</p>
+          <p>Guests join backstage with their mic off. Under the stage, each guest's card has two buttons: <strong>Mute</strong>, and <strong>On stage</strong> (or <strong>Backstage</strong> once they're on). Press <strong>On stage</strong> to bring a guest on, and their mic comes on by itself. Press <strong>Backstage</strong> to send them back, and their mic goes off.</p>
           <p className="mt-3">A red <strong>Muted</strong> mark shows on a guest you've muted. Only they can turn their mic back on.</p>
-          <p className="mt-3">A guest who's backstage can still hear you and talk to you, but isn't in the recording or the live show. They see "You're backstage" until you bring them on.</p>
+          <p className="mt-3">A guest who's backstage sees "You're backstage" until you bring them on. They can hear you, and to talk with you first they press <strong>Muted</strong> to turn their mic on. Only people in your studio hear them, never your live show or your recording.</p>
           <p className="mt-3">Backstage is private. People watching your live show never get the mic or camera of someone backstage, and neither does your recording. When you bring a guest on, the show picks them up in under half a second, so give them a beat before they speak.</p>
         </HelpSection>
 
