@@ -171,8 +171,10 @@ export function PrivacyPolicy() {
         </p>
         <p>
           <strong className="text-foreground">What we never do.</strong> We never change, delete or share anything in
-          your Zoom account. We never sell your Zoom data, never use it for advertising, and never share it with anyone
-          beyond the services listed below that run MilitaryVoices.io for us.
+          your Zoom account. We never sell your Zoom data or use it for advertising. We share it only with the services
+          named under{" "}
+          <a className="text-primary hover:underline" href="#who-else">Who else touches it</a>, and only what each
+          needs. For example, a recording you bring in goes to ElevenLabs and Deepgram to be turned into text.
         </p>
         <p>
           <strong className="text-foreground">How long we keep it.</strong> The connection is kept only while Zoom is
@@ -275,16 +277,24 @@ export function PrivacyPolicy() {
         </p>
       </Section>
 
-      <Section heading="Who else touches it">
+      <Section heading="Who else touches it" id="who-else">
         <p>
-          We use a small number of services to run the event, and share only what each needs:{" "}
+          We use a small number of services to run MilitaryVoices.io, and share only what each needs:{" "}
           <strong className="text-foreground">LiveKit</strong> (live audio and video),{" "}
           <strong className="text-foreground">Cloudflare R2</strong> (recordings),{" "}
           <strong className="text-foreground">Supabase</strong> (database and uploaded material),{" "}
           <strong className="text-foreground">Vercel</strong> (hosting),{" "}
-          <strong className="text-foreground">Resend</strong> (email), and{" "}
+          <strong className="text-foreground">Resend</strong> (email),{" "}
+          <strong className="text-foreground">Stripe</strong> (payments), and{" "}
           <strong className="text-foreground">Upload-Post</strong> (only if you ask us to post something to your own
           social accounts).
+        </p>
+        <p>
+          We also use three AI services on the audio and words you give us, and each gets only what its job needs:{" "}
+          <strong className="text-foreground">ElevenLabs</strong> (turns recordings into text, and gives our assistant
+          its voice), <strong className="text-foreground">Deepgram</strong> (live captions and transcripts while you
+          record or go live), and <strong className="text-foreground">Anthropic</strong>, the company that makes Claude
+          (answers your questions, picks clips, and helps write titles and descriptions).
         </p>
         <p>We do not sell your information, and we do not use it for advertising.</p>
       </Section>

@@ -2351,7 +2351,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "What we never do. We never change, delete or share anything in your Zoom account. We never sell your Zoom data, never use it for advertising, and never share it with anyone beyond the services listed below that run MilitaryVoices.io for us."
+    "What we never do. We never change, delete or share anything in your Zoom account. We never sell your Zoom data or use it for advertising. We share it only with the services named under Who else touches it, and only what each needs. For example, a recording you bring in goes to ElevenLabs and Deepgram to be turned into text."
    ],
    [
     "p",
@@ -2443,7 +2443,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "We use a small number of services to run the event, and share only what each needs: LiveKit (live audio and video), Cloudflare R2 (recordings), Supabase (database and uploaded material), Vercel (hosting), Resend (email), and Upload-Post (only if you ask us to post something to your own social accounts)."
+    "We use a small number of services to run MilitaryVoices.io, and share only what each needs: LiveKit (live audio and video), Cloudflare R2 (recordings), Supabase (database and uploaded material), Vercel (hosting), Resend (email), Stripe (payments), and Upload-Post (only if you ask us to post something to your own social accounts)."
+   ],
+   [
+    "p",
+    "We also use three AI services on the audio and words you give us, and each gets only what its job needs: ElevenLabs (turns recordings into text, and gives our assistant its voice), Deepgram (live captions and transcripts while you record or go live), and Anthropic, the company that makes Claude (answers your questions, picks clips, and helps write titles and descriptions)."
    ],
    [
     "p",
