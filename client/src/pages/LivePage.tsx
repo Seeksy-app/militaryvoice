@@ -67,7 +67,6 @@ export default function LivePage({ handle }: { handle: string }) {
   if (q.data === null) return <NotFound />;
   const d = q.data;
   if (!d) return <div className="flex min-h-screen items-center justify-center bg-[#04102b] p-6 text-white/80">Couldn't load the page. Try again in a moment.</div>;
-  const first = d.name.split(/\s+/)[0] || d.name;
 
   return (
     <div className="min-h-screen bg-[#04102b] text-white">
@@ -107,8 +106,8 @@ export default function LivePage({ handle }: { handle: string }) {
             <div className="flex h-full w-full flex-col items-center justify-center gap-2 px-6 text-center" data-testid="live-page-offline">
               {d.on ? (
                 <>
-                  <p className="text-balance text-xl font-bold sm:text-2xl">{first} isn't live right now</p>
-                  <p className="text-balance text-sm text-white/70">This page starts playing by itself the moment {first} goes live. Keep it open, or come back later.</p>
+                  <p className="text-balance text-xl font-bold sm:text-2xl">{d.name} isn't live right now</p>
+                  <p className="text-balance text-sm text-white/70">This page starts playing by itself the moment {d.name} goes live. Keep it open, or come back later.</p>
                 </>
               ) : (
                 <p className="text-balance text-xl font-bold sm:text-2xl">This page is off</p>
