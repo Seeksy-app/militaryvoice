@@ -177,6 +177,7 @@ import { registerMarathonFounding } from "./marathonFounding.js";
 import { registerShareLogin } from "./shareLogin.js";
 import { registerRecordingIn, guestForRecording } from "./recordingIn.js";
 import { registerNameFix, nameFixFor } from "./nameFix.js";
+import { mailStudioRecordingOnce } from "./libraryMail.js";
 import { registerBooking } from "./booking.js";
 import { registerBookingTemplates } from "./bookingTemplates.js";
 import { orgMemberEmails, registerOrgs } from "./orgs.js";
@@ -1665,9 +1666,10 @@ export function registerRoutes(app: Express): void {
       const finished = await storage.finishRecording(egressId, { status: "Ready", url: o.filename || fallbackUrl, durationSec: o.durationSec, sizeBytes: o.size, error: "" });
       if (finished?.eventId) await planSegments(finished.eventId).catch((err) => console.error("Planning segments failed:", err));
       if (finished?.id && agentToken()) await storage.setClipStatus(finished.id, "queued", "");
-      // A recording in their own studio: they hear that it is in their Library.
-      if (finished?.id && finished.email && (await storage.getEventById(finished.eventId))?.occasion === "Personal studio") {
-        const mail = sendImportReadyEmail({ to: finished.email, recordingId: finished.id, title: finished.title, startedAt: finished.startedAt, durationSec: o.durationSec ?? finished.durationSec ?? 0, provider: "studio" }).catch((err) => { console.error("Library email failed:", (err as Error).message); return false; });
+      // A recording in their own studio: they hear that it is in their Library. The webhook does the same; whichever
+      // gets there first sends it, and "libmailed:<id>" keeps the other from sending it again.
+      if (finished?.id) {
+        const mail = mailStudioRecordingOnce(finished).then((r) => r.sent).catch((err) => { console.error("Library email failed:", (err as Error).message); return false; });
         try { waitUntil(mail); } catch { /* not on Vercel */ }
       }
       // Missed callback or not, a Production account's own-studio recording goes to post-production (PM, 7 Dec).
@@ -10919,6 +10921,11 @@ export function registerRoutes(app: Express): void {
         await storage.setClipStatus(finished.id, "queued", "");
       }
       if (ok && finished?.id && !skips) await packageOwnStudio(finished.id);
+      // The owner hears it is in their Library (once per recording; server/libraryMail.ts says what it skips).
+      if (ok && finished?.id && !skips) {
+        const mail = mailStudioRecordingOnce(finished).then((r) => r.sent).catch((err) => { console.error("Library email failed:", (err as Error).message); return false; });
+        try { waitUntil(mail); } catch { /* not on Vercel */ }
+      }
     } catch (err) {
       console.error("Couldn't record the end of egress", info.egressId, err);
     }

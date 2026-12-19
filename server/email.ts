@@ -1171,8 +1171,8 @@ export async function sendImportReadyEmail(v: ImportReadyInput): Promise<boolean
   const length = v.durationSec > 0 ? clockLength(v.durationSec) : "";
   const libraryUrl = `${SITE}/host/dashboard/library`;
   const postifyUrl = `${SITE}/host/dashboard/postify?rec=${encodeURIComponent(String(v.recordingId))}`;
-  const integrationsUrl = stream ? `${SITE}/stream-in` : `${SITE}/host/dashboard/integrations`;
-  const subject = zoom ? "Your Zoom recording is in your Library" : stream ? "Your live stream is in your Library" : radio ? "Your Radio show is in your Library" : studio ? "Your latest episode is in your Library" : "Your recording is in your Library";
+  const integrationsUrl = stream ? `${SITE}/stream-in` : studio ? libraryUrl : `${SITE}/host/dashboard/integrations`;
+  const subject = zoom ? "Your Zoom recording is in your Library" : stream ? "Your live stream is in your Library" : radio ? "Your Radio show is in your Library" : studio ? "Your studio recording is in your Library" : "Your recording is in your Library";
   const footer = stream
     ? { lead: "You're getting this because you streamed in to MilitaryVoices.io.", link: "Your stream key and hours" }
     : radio
