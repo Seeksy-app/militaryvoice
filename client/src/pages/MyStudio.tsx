@@ -436,6 +436,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
                 <input id="studio-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} placeholder={owner ? "Host" : "e.g. Army veteran"} className="mt-1.5 h-11 w-full rounded-xl border border-[#d0d5dd] bg-white px-3 text-[15px] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15 lg:h-12 lg:px-4" />
               </div>
             </div>
+            {owner && <PracticeOption />}
             <button type="button" onClick={() => void enter()} disabled={busy} className="mt-3 flex h-12 w-full lg:mt-6 items-center justify-center gap-2 rounded-xl text-[16px] font-bold text-white shadow-[0_4px_12px_rgba(5,56,119,0.28)] disabled:opacity-70" style={{ background: NAVY }} data-testid="studio-enter">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}{owner ? "Enter studio" : "Join"}
             </button>
@@ -1107,7 +1108,41 @@ function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit;
       {more.right && <button type="button" onClick={() => nudge(1)} aria-label="Show more people" className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#d0d5dd] bg-white text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.18)] hover:bg-[#f9fafb]" data-testid="strip-scroll-right"><ChevronRight className="h-4 w-4" /></button>}
     </div>
       <PresentButton kit={kit} owner={owner} sharing={sharing} canPresent={scenes && owner} onShare={onShare} onInvite={onInvite} />
+      {owner && <PracticeAdd />}
     </div>
+  );
+}
+
+/**
+ * Add a practice guest, always in view for the host (Andrew via PM, 19 Dec: "go with proposed"; it was only in the
+ * Present or invite menu). It's a stand-in picture on the host's page only: no camera, no mic, never recorded or live.
+ */
+function PracticeAdd() {
+  const pg = usePractice();
+  if (pg.on) return null;
+  return (
+    // On a phone the row has no room for a second card; there it stays in the Present or invite menu.
+    <div className="hidden shrink-0 py-1 sm:block">
+      <button type="button" onClick={() => practice.set(true)} className="flex h-[135px] w-32 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#d0d5dd] bg-white px-3 text-center text-[13px] font-semibold text-[#344054] hover:border-[#98a2b3] hover:bg-[#f9fafb] sm:w-44" data-testid="strip-practice-add">
+        <UserRound className="h-6 w-6 text-[#475467]" />
+        <span className="text-balance">Add a practice guest</span>
+        <span className="text-balance text-[12px] font-normal leading-snug text-[#667085]">Try your scenes. Only you see it.</span>
+      </button>
+    </div>
+  );
+}
+
+/** On the way in, the host can bring the practice guest along (same switch as the card in the studio). */
+function PracticeOption() {
+  const pg = usePractice();
+  return (
+    <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[#d0d5dd] bg-white px-3.5 py-3 lg:mt-4" data-testid="setup-practice">
+      <input type="checkbox" checked={pg.on} onChange={(e) => practice.set(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#053877]" />
+      <span className="min-w-0">
+        <span className="block text-[15px] font-semibold text-[#101828]">Bring a practice guest</span>
+        <span className="block text-balance text-[13px] leading-snug text-[#667085]">Try your scenes and layouts before a real guest joins. It's a stand-in picture only you can see. It doesn't talk, and it's never recorded.</span>
+      </span>
+    </label>
   );
 }
 
@@ -1117,12 +1152,15 @@ function PracticeTile({ scenes }: { scenes: boolean }) {
   if (!pg.on) return null;
   return (
     <div className={`relative w-44 shrink-0 overflow-hidden rounded-xl border-2 border-dashed bg-white ${scenes ? "border-[#F0A71F]" : "border-[#d0d5dd]"}`} data-testid="strip-practice">
-      <div className="relative aspect-video w-full bg-[#e4e7ec]"><img src={pg.face} alt="" className="h-full w-full object-cover" /></div>
+      <div className="relative aspect-video w-full bg-[#e4e7ec]">
+        <img src={pg.face} alt="" className="h-full w-full object-cover" />
+        {/* On the picture, so the name below shows in full (it read "Practic…" beside this label). */}
+        <span className="absolute bottom-2 left-2 rounded-[3px] bg-[#101828]/90 px-1.5 py-0.5 text-[11px] font-semibold text-white">Not recorded</span>
+      </div>
       <button type="button" onClick={() => practice.set(false)} className="absolute right-2.5 top-2.5 flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-bold text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.25)] hover:bg-[#f2f4f7]" data-testid="practice-remove"><X className="h-3.5 w-3.5" /> Remove</button>
       <div className="flex h-8 items-center gap-1.5 px-2 text-left text-xs font-semibold">
         <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
         <span className="min-w-0 flex-1 truncate">{PRACTICE_NAME}</span>
-        <span className="shrink-0 text-[11px] font-semibold text-[#667085]">Not recorded</span>
       </div>
     </div>
   );
@@ -1411,7 +1449,6 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: {
   const look = kit.look;
   const onAir = look ? sceneLive(look, kit.live) : undefined;
   const presenting = isPresenting(onAir) && !!onAir!.media;
-  const practiceOn = usePractice().on;
 
   const roomForScene = () => {
     if (!look) return false;
@@ -1459,6 +1496,7 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: {
   };
   const stop = () => kit.stopPresenting();
 
+  const practiceOn = usePractice().on;
   const item = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-[#101828] hover:bg-[#f2f4f7]";
   const pick = (fn: () => void) => () => { setMenu(""); fn(); };
   return (
@@ -1502,7 +1540,7 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: {
               <button type="button" onClick={pick(onShare)} className={item} data-testid="strip-add-screen"><MonitorUp className="h-[18px] w-[18px]" /> {sharing ? "Stop sharing screen" : "Share screen"}</button>
               {owner && extra.length < EXTRA_CAMS && <button type="button" onClick={() => void openCams()} className={item} data-testid="present-camera"><Video className="h-[18px] w-[18px]" /> Extra camera</button>}
               {owner && <><div className="my-1 h-px bg-[#eaecf0]" /><button type="button" onClick={pick(onInvite)} className={item} data-testid="strip-add-invite"><UserPlus className="h-[18px] w-[18px]" /> Invite guest</button></>}
-              {owner && !practiceOn && <button type="button" onClick={pick(() => practice.set(true))} className={item} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Never recorded.</span></span></button>}
+              {owner && !practiceOn && <button type="button" onClick={pick(() => practice.set(true))} className={`${item} sm:hidden`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
             </>}
           </div>
         </>
