@@ -4,6 +4,7 @@
 // fixed, never shown: the sample is mixed here with the same shape the worker uses (agent/voicedIntro.ts mixIntro).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Loader2, Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -123,8 +124,9 @@ export function IntroOutroPanel() {
     return (
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="intro-outro-noprod">
         <p className="rounded-xl border border-dashed border-border px-3.5 py-3 text-sm text-muted-foreground">
-          With Production, every episode gets a spoken intro and outro over your music, on a card with your guest.{" "}
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent("mv:ask-alex", { detail: { question: "What does Production include?" } }))} className="whitespace-nowrap font-semibold text-[#053877] underline-offset-2 hover:underline dark:text-[#8fb5e8]">Ask about Production</button>
+          With the Production add-on, every episode gets a spoken intro and outro over your music, on a card with your guest.{" "}
+          {/* Upgrade goes to the plans (Andrew via PM, 19 Dec): Production is an add-on to Pro, ticked on the Pro card. */}
+          <Link href="/pricing" className="whitespace-nowrap font-bold text-[#053877] underline-offset-2 hover:underline dark:text-[#8fb5e8]" data-testid="intro-outro-upgrade">Upgrade</Link>
         </p>
       </div>
     );
