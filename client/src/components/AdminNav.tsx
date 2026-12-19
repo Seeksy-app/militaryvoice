@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BarChart3, ChevronDown, LayoutDashboard, MonitorPlay, ListOrdered, Users, Handshake, Megaphone, Mail, Contact, DollarSign, Settings2, CalendarDays, DoorOpen, PanelLeftClose, PanelLeftOpen, Film, Compass, BookOpen, BadgeCheck, BookUser, Activity, MessagesSquare, ClipboardList, NotebookPen, Smartphone, KanbanSquare, Building2, Rocket, Plane, Inbox, Send, Workflow, LayoutTemplate, Sparkles } from "lucide-react";
+import { BarChart3, ChevronDown, LayoutDashboard, MonitorPlay, ListOrdered, Users, Handshake, Megaphone, Mail, Contact, DollarSign, Settings2, CalendarDays, DoorOpen, PanelLeftClose, PanelLeftOpen, Film, Compass, BookOpen, BadgeCheck, BookUser, Activity, MessagesSquare, ClipboardList, NotebookPen, Smartphone, KanbanSquare, Building2, Rocket, Plane, Inbox, Send, Workflow, LayoutTemplate, Sparkles, Layers } from "lucide-react";
 
 // The admin's nav, down the left.
 //
@@ -115,6 +115,8 @@ export const TOP_GROUPS: { title: string; items: AdminSection[] }[] = [
       { key: "finances", label: "Finances", icon: DollarSign },
       { key: "aar", label: "AAR", icon: NotebookPen },
       { key: "health", label: "System health", icon: Activity },
+      // Every queue the site runs, read-only (Andrew via PM, 19 Dec 2026).
+      { key: "queues", label: "Queues", icon: Layers },
     ],
   },
 ];

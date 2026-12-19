@@ -52,6 +52,7 @@ import { AdminNav, EVENT_GROUPS, TOP_GROUPS, EVENT_SECTION_KEYS, TOP_SECTION_KEY
 import { MagazineAdmin } from "@/components/MagazineAdmin";
 import Discover from "@/pages/Discover";
 import { AdminHealth, HealthLight } from "@/components/AdminHealth";
+import { AdminQueues } from "@/components/AdminQueues";
 import { CREATE_ON, MvEventPicker, MvEventsList, StudioEventPicker, pickedEvent, useMvEvents } from "@/components/MvEvents";
 import { Directories } from "@/components/Directories";
 import { BonusCreditsButton } from "@/components/BonusCredits";
@@ -5299,6 +5300,9 @@ export default function Admin({ tab, eventId: eventParam }: { tab?: string; even
                   ))}
                   <TabsContent value="health" className="mt-2 lg:mt-0">
                     <AdminHealth />
+                  </TabsContent>
+                  <TabsContent value="queues" className="mt-2 lg:mt-0">
+                    <AdminQueues />
                   </TabsContent>
                   <TabsContent value="team" className="mt-2 lg:mt-0">
                     <TeamCard />
