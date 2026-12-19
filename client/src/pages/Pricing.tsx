@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
@@ -322,11 +322,19 @@ export default function Pricing() {
   const [busy, setBusy] = useState<string | null>(null);
   const [yearly, setYearly] = useState(false);
   const [withDiscovery, setWithDiscovery] = useState<Record<string, boolean>>({});
-  const [withProduction, setWithProduction] = useState(false);
+  // /pricing#production (Andrew via PM, 19 Dec): from "Upgrade" on Intro & outro. Production starts ticked on the Pro
+  // card, and that card is brought into view, so the add-on they came for is the first thing they see.
+  const [wantsProduction] = useState(() => typeof window !== "undefined" && window.location.hash === "#production");
+  const [withProduction, setWithProduction] = useState(wantsProduction);
   const testing = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("test");
   const disc = ADDONS.discovery;
   const prod = ADDONS.production;
   const [contact, setContact] = useState(typeof window !== "undefined" && new URLSearchParams(window.location.search).has("contact"));
+  useEffect(() => {
+    if (!wantsProduction) return;
+    const t = window.setTimeout(() => document.getElementById("production")?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+    return () => window.clearTimeout(t);
+  }, [wantsProduction]);
 
   async function go(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -395,7 +403,7 @@ export default function Pricing() {
 
                 {quarterly ? (
                   /* Production: its own subscription, so it can stop while Pro carries on. */
-                  <label className="mt-5 flex cursor-pointer items-start gap-2.5 rounded-2xl border border-[#F0A71F]/60 bg-[#F0A71F]/[0.08] p-3 text-sm" data-testid="plan-pro-production">
+                  <label id="production" className="mt-5 flex scroll-mt-24 cursor-pointer items-start gap-2.5 rounded-2xl border border-[#F0A71F]/60 bg-[#F0A71F]/[0.08] p-3 text-sm" data-testid="plan-pro-production">
                     <Checkbox checked={withProduction} onCheckedChange={(v) => setWithProduction(v === true)} className="mt-0.5 border-[#b36b00] data-[state=checked]:bg-[#b36b00] data-[state=checked]:text-white" />
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 font-semibold text-[#8a5200] dark:text-[#F0A71F]">+ {prod.name} {cents(prod.cents)}/mo</span>

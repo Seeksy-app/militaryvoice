@@ -126,7 +126,7 @@ export function IntroOutroPanel() {
         <p className="rounded-xl border border-dashed border-border px-3.5 py-3 text-sm text-muted-foreground">
           With the Production add-on, every episode gets a spoken intro and outro over your music, on a card with your guest.{" "}
           {/* Upgrade goes to the plans (Andrew via PM, 19 Dec): Production is an add-on to Pro, ticked on the Pro card. */}
-          <Link href="/pricing" className="whitespace-nowrap font-bold text-[#053877] underline-offset-2 hover:underline dark:text-[#8fb5e8]" data-testid="intro-outro-upgrade">Upgrade</Link>
+          <Link href="/pricing#production" className="whitespace-nowrap font-bold text-[#053877] underline-offset-2 hover:underline dark:text-[#8fb5e8]" data-testid="intro-outro-upgrade">Upgrade</Link>
         </p>
       </div>
     );
