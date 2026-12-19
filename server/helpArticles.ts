@@ -223,6 +223,8 @@ Edit text and captions
 Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it.
 Under Captions, drag Size to make the words bigger or smaller, and pick Where they sit: Top, Middle, Lower third (the usual) or Bottom, or drag the slider to place them exactly. The preview beside it shows the clip as it will look. Then press Update clip; every shape is remade in about a minute.
 Your clip's music stays when it's remade after a trim, new text or new captions.
+Under Caption for your posts, write the words that go with the clip when you post it. Copy the caption, the new-post box and Fill my week all start from it. It saves at once and doesn't make the video again. Posts already out or scheduled keep their own copy of the text.
+A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode (see Fixing a misspelled name). It puts the name right in the clip's words and makes the video again when the name is in it.
 The same menu has downloads for each shape, Download subtitles (.srt), Copy the caption and Delete this clip.
 9 Posting
 Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, tick the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time.
@@ -278,14 +280,22 @@ Kept off YouTube: Undo brings it back.
 Didn't post, with the reason: Try again.
 Never the same video twice
 Your Library and your podcast know about each other. If you already posted a recording to YouTube from your Library, publishing it as a podcast episode won't post it again, and the publish window tells you when it went. It works the other way too. An episode goes to YouTube once: to replace a video, take the old one down in YouTube Studio first, then ask us to post the new one.
-5 Taking it down
+5 Fixing a misspelled name
+A guest's name can come out spelled a few ways in one episode. Fix it once and it's put right everywhere we keep it for that episode: the transcript, the title and notes, the captions and your clips.
+a On your Podcast screen, open the episode and press Fix a misspelled name. It shows on episodes that came from a Library recording.
+b Type the right spelling, one name at a time, like a first or last name. We fill it in from the first word of the Guest box.
+c We find other spellings in the episode and show the line each one is in. Tick the ones that are the same person. Leave a word unticked if it's a different word. If we missed a spelling, press Add a spelling we missed and type it.
+d Read what will change: the transcript, the title and notes, the captions, and each clip. Nothing changes until you press the last button, which shows the count, like Fix 14 places.
+For each clip, a tick means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Untick a clip and we fix its words only, so the video keeps the old spelling on screen.
+Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video until you swap in the new one on the Social screen. There's no undo once the spellings are merged, so check the ticks before you press the button.
+6 Taking it down
 The apps keep a show listed for as long as they can read its feed, so take it down in the apps first, then here.
 Apple Podcasts: in Podcasts Connect, open your show and remove it from Apple Podcasts. It disappears within about a day.
 Spotify: in Spotify for Creators, open your show's settings and remove it from Spotify, or ask Spotify's support to.
 Here: on your Podcast screen, Delete this show. Its feed stops, so any app still reading it drops the show.
 Just want one episode gone? Open it on your Podcast screen and press Delete. It leaves your feed, and the apps drop it the next time they check. Deleting it here doesn't take it off YouTube; remove it in YouTube Studio if you posted it there.
 Deleted the wrong one? An episode, or a whole show with its episodes, waits in Recently deleted in your account menu for 15 days. Put it back and it returns as the same episode, in your feed again. See Recently deleted.
-6 Moving hosts (the 301)
+7 Moving hosts (the 301)
 Your listeners follow your feed's address. When a show moves, the old address has to forward to the new one with a 301 redirect, so every app moves over by itself and nobody has to subscribe again.
 Moving your show here
 a On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice.
@@ -295,7 +305,7 @@ Moving your show away
 a Set up the show at your new host first.
 b Here, open Settings → Redirect, paste the new host's feed into Your new host's feed address and press Move my feed. Your feed then sends every app a 301 to the new address, and tells Apple the new one too.
 c Leave it in place for at least four weeks before deleting the show here, so every app has time to follow.
-7 Help and contact
+8 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 Your feed, your episodes and your downloads are on your Podcast screen.
