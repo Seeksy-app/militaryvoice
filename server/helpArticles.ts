@@ -28,10 +28,12 @@ b Intro and outro video: add them at the top and bottom of the scenes, then pres
 c Play a video: press Present or invite, then Video file. It plays once, with its sound, for everyone in your studio and in the recording, then the stage goes back to your scene. Tick Loop it to keep it going until you stop presenting.
 d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks None under Logo.
 e Your look: pick your logo and its corner, a background colour or picture, and banners. Press Show on a banner to put it on screen; it goes away by itself after its time.
+Try it with a practice guest
+Press Add a practice guest next to Present or invite (on a phone, it's inside that menu), or tick Bring a practice guest before you go in. A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done.
 4 On stage and backstage
-Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest's card has two buttons: Mute, and Backstage (or On stage when they're backstage).
+Guests join backstage with their mic off. Under the stage, each guest's card has two buttons: Mute, and On stage (or Backstage once they're on). Press On stage to bring a guest on, and their mic comes on by itself. Press Backstage to send them back, and their mic goes off.
 A red Muted mark shows on a guest you've muted. Only they can turn their mic back on.
-A guest who's backstage can still hear you and talk to you, but isn't in the recording or the live show. They see "You're backstage" until you bring them on.
+A guest who's backstage sees "You're backstage" until you bring them on. They can hear you, and to talk with you first they press Muted to turn their mic on. Only people in your studio hear them, never your live show or your recording.
 Backstage is private. People watching your live show never get the mic or camera of someone backstage, and neither does your recording. When you bring a guest on, the show picks them up in under half a second, so give them a beat before they speak.
 5 Record
 a Press Record at the top left, beside your studio's name. A red timer shows it's running.
@@ -846,7 +848,7 @@ In Ep. 48 the guest says everyone wants the war stories, but nobody asks about t
 Ask this show a question…
 More in your studio and show
 Check your shot and your sound Before you go in, see what's behind you, blur it with one switch, and hear your own voice played back. How it works
-Backstage stays private A guest you send backstage can still talk with you. Viewers and the recording never get their mic or camera. How it works
+Backstage stays private Guests wait backstage with their mic off until you bring them on. Viewers and the recording never get anyone backstage. How it works
 Go live and record in one press Go live + record does both. When you end the live show, it asks if you want to keep recording. How it works
 We email you when it's ready When a studio recording is saved, you get one email with a button to open it in your Library. How it works
 Fix a misspelled name Type the right spelling once. We fix it in the transcript, captions, title, notes and the clips you pick. How it works
