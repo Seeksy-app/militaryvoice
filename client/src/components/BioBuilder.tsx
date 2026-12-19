@@ -2346,11 +2346,23 @@ function SpotPicker({ value, spots, onPick, taken, testid }: { value: Spot; spot
   );
 }
 
+/** The intro's starting words. A person's page says "I'm Frank"; a show's page ("The Warriors' Voice", "Vets' Corner")
+ *  would say "I'm The." or "I'm Vets'.", so it welcomes them to the show by its full name instead. Only the default:
+ *  whatever the owner types stays theirs. */
+function introScript(name: string): string {
+  const full = name.trim();
+  const first = full.split(/\s+/)[0] || "";
+  const show = /^(the|a|an|my|our)\s/i.test(full) || /['’]s?$/.test(first) || /\b(podcast|show|radio|voices?|hour|cast|network|corner|report|talk|live|tv|media|vets?|veterans?)\b/i.test(full);
+  // "Sgt. Jane Doe" → "Jane", never "I'm Sgt.."
+  const given = full.replace(/^((dr|mr|mrs|ms|sgt|ssgt|msgt|cpl|capt|lt|col|maj|gen|cmdr|chief|sergeant major)\.?\s+)+(\(ret\.?\)\s+)?/i, "").split(/\s+/)[0] || first;
+  const hello = !full ? "Hey, welcome in! I'm the host." : show ? `Hey, welcome to ${full}!` : `Hey, welcome in! I'm ${given}.`;
+  return `${hello} Press play on an episode, and if you've got a question, send me a message. Thanks for stopping by.`;
+}
+
 function IntroCard({ d, st, start, reset, on, setOn, at, setAt, patch }: { d: Page; st: JobState; start: (b: Record<string, unknown>) => void; reset: () => void; on: boolean; setOn: (v: boolean) => void; at: string; setAt: (v: NonNullable<BioTheme["introAt"]>) => void; patch: (p: Partial<BioTheme>, now?: boolean) => void }) {
   const [mode, setMode] = useState<"voice" | "ai">("voice");
   const [voiceKey, setVoiceKey] = useState("");
-  const first = (d.displayName || "").split(/\s+/)[0];
-  const [script, setScript] = useState(`Hey, welcome in! I'm ${first || "the host"}. Press play on an episode, and if you've got a question, send me a message. Thanks for stopping by.`);
+  const [script, setScript] = useState(() => introScript(d.displayName || ""));
   const [voice, setVoice] = useState("Brian");
   const [man, setMan] = useState(true);
   const sample = useRef<HTMLAudioElement | null>(null);

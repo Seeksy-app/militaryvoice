@@ -807,12 +807,12 @@ function IntroBubble({ src, name, handle, says, back, accent, preview, onPlay, a
     return been && back ? back : lines[Math.floor(Math.random() * lines.length)];
   });
   const shown = preview ? lines[0] : say;
-  const first = (name || "").split(/\s+/)[0];
+  const who = (name || "").trim();
   const top = at.startsWith("top");
   const right = at.endsWith("right");
   const play = () => { setOpen(true); setSeen(true); if (!preview) onPlay(); };
   const player = (cls: string) => (
-    <div className={`overflow-hidden rounded-3xl bg-black shadow-2xl ring-2 ring-white/70 ${cls}`} role="dialog" aria-label={`${first || "Their"} hello`} data-testid="bio-intro-player">
+    <div className={`overflow-hidden rounded-3xl bg-black shadow-2xl ring-2 ring-white/70 ${cls}`} role="dialog" aria-label={who ? `Hello from ${who}` : "Their hello"} data-testid="bio-intro-player">
       <video src={src} autoPlay playsInline controls className="aspect-square w-full object-cover" onEnded={() => setOpen(false)} />
       <button type="button" onClick={() => setOpen(false)} className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/60 text-white" aria-label="Close"><X className="h-4 w-4" /></button>
     </div>
@@ -827,7 +827,7 @@ function IntroBubble({ src, name, handle, says, back, accent, preview, onPlay, a
   if (at === "bio") return (
     <div className="mt-4 flex justify-center">
       {open ? <div className="relative w-full max-w-[18rem]">{player("relative")}</div> : (
-        <button type="button" onClick={play} className="group inline-flex items-center gap-2.5 rounded-full py-1 pl-1 pr-4 text-sm font-bold shadow-lg" style={{ background: accent, color: onColor(accent) }} aria-label={`Play ${first || "their"} hello`} data-testid="bio-intro">
+        <button type="button" onClick={play} className="group inline-flex items-center gap-2.5 rounded-full py-1 pl-1 pr-4 text-sm font-bold shadow-lg" style={{ background: accent, color: onColor(accent) }} aria-label={who ? `Play the hello from ${who}` : "Play their hello"} data-testid="bio-intro">
           {face("h-10 w-10")} {shown}
         </button>
       )}
@@ -838,7 +838,7 @@ function IntroBubble({ src, name, handle, says, back, accent, preview, onPlay, a
     <div className={`sticky ${top ? "top-0" : "bottom-0"} z-30 h-0`}>
       <div className="relative mx-auto h-0 max-w-[560px]">
         {open ? player(`absolute ${top ? "top-3" : "bottom-4"} ${right ? "right-3" : "left-3"} w-[min(17rem,calc(100%-5.5rem))]`) : (
-          <button type="button" onClick={play} className={`group absolute flex items-center gap-2 ${top ? "top-3" : "bottom-4"} ${right ? "right-4 flex-row-reverse" : "left-4"}`} aria-label={`Play ${first || "their"} hello`} data-testid="bio-intro">
+          <button type="button" onClick={play} className={`group absolute flex items-center gap-2 ${top ? "top-3" : "bottom-4"} ${right ? "right-4 flex-row-reverse" : "left-4"}`} aria-label={who ? `Play the hello from ${who}` : "Play their hello"} data-testid="bio-intro">
             {face("h-16 w-16")}
             {!seen && <span className="rounded-full px-3 py-1.5 text-xs font-bold shadow-lg" style={{ background: accent, color: onColor(accent) }}>{shown}</span>}
           </button>
