@@ -825,11 +825,11 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             <BarButton label={isScreenShareEnabled ? "Stop share" : "Share"} active={isScreenShareEnabled} onClick={() => void share()}><MonitorUp className="h-[22px] w-[22px]" /></BarButton>
             {owner && <BarButton label="Invite" onClick={copyInvite}><UserPlus className="h-[22px] w-[22px]" /></BarButton>}
             {/* Notes opens a side panel, which only shows at lg and up. */}
-            <BarButton label={notesLabel} wide={owner ? "w-[92px]" : true} active={!rail.hidden && tab === "notes"} green={prompterOn} onClick={() => setTab("notes")}><NotebookPen className="h-[22px] w-[22px]" /></BarButton>
+            <BarButton label={notesLabel} wide={owner ? "min-w-[92px] px-2 whitespace-nowrap" : true} active={!rail.hidden && tab === "notes"} green={prompterOn} onClick={() => setTab("notes")}><NotebookPen className="h-[22px] w-[22px]" /></BarButton>
             <BarButton label="Settings" onClick={() => setSettings(true)}><Settings className="h-[22px] w-[22px]" /></BarButton>
             {owner && v3 && <TipsSwitch onOpen={() => setTab("tips")} />}
             <div className="mx-1 h-9 w-px bg-[#e4e7ec]" />
-            <button type="button" onClick={() => leave()} className="flex h-[58px] w-[54px] flex-col items-center justify-center gap-1 rounded-xl bg-[#fef3f2] text-[11px] font-bold text-[#b42318] hover:bg-[#fee4e2] sm:w-[76px] sm:text-xs" data-testid="my-studio-leave"><LogOut className="h-[22px] w-[22px]" />Leave</button>
+            <button type="button" onClick={() => leave()} className="flex h-[58px] w-[54px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-white text-[11px] font-bold text-[#b42318] shadow-[inset_0_0_0_1.5px_#b42318] hover:bg-[#b42318] hover:text-white sm:w-[76px] sm:text-xs" data-testid="my-studio-leave"><LogOut className="h-[22px] w-[22px]" />Leave</button>
           </div>
         </div>
 
@@ -936,8 +936,8 @@ export function LeaveDialog({ live, onEnd, onKeep, onCancel }: { live: boolean; 
 /** `wide`: only at lg and up (a side panel opens), at the given width if a string. `green`: something it controls is on. */
 function BarButton({ label, onClick, off, active, wide, green, children }: { label: string; onClick: () => void; off?: boolean; active?: boolean; wide?: boolean | string; green?: boolean; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active || off ? true : undefined} className={`${wide ? "hidden lg:flex" : "flex"} relative h-[58px] flex-col items-center justify-center gap-1 rounded-xl text-center text-[11px] font-semibold leading-tight sm:text-xs ${typeof wide === "string" ? wide : "w-[54px] sm:w-[76px]"} ${off ? "bg-[#fef3f2] text-[#b42318]" : green ? "bg-[#ecfdf3] text-[#067647] hover:bg-[#dcfae6]" : active ? "bg-[#eef3fb] text-[#053877]" : "text-[#344054] hover:bg-[#f2f4f7]"}`} data-testid={green ? "bar-prompter-on" : undefined}>
-      {green && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#17b26a]" aria-hidden="true" />}
+    <button type="button" onClick={onClick} aria-pressed={active || off ? true : undefined} className={`${wide ? "hidden lg:flex" : "flex"} relative h-[58px] flex-col items-center justify-center gap-1 rounded-xl text-center text-[11px] font-semibold leading-tight sm:text-xs ${typeof wide === "string" ? wide : "w-[54px] px-1 sm:w-auto sm:min-w-[76px] sm:px-2 sm:whitespace-nowrap"} ${off ? "bg-[#d92d20] text-white hover:bg-[#b42318]" : active ? "bg-[#053877] text-white hover:bg-[#042b5c]" : "text-[#344054] hover:bg-[#f2f4f7]"}`} data-testid={green ? "bar-prompter-on" : undefined}>
+      {green && <span className={`absolute right-2 top-2 h-2 w-2 rounded-full ${active ? "bg-[#17b26a] ring-2 ring-white" : "bg-[#079455]"}`} aria-hidden="true" />}
       {children}{label}{green && <span className="sr-only"> (on)</span>}
     </button>
   );

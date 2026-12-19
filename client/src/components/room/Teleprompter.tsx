@@ -428,8 +428,8 @@ export function PrompterNews({ onOpen }: { onOpen: () => void }) {
   const [seen, setSeen] = useStored<boolean>("mv-news-teleprompter", false);
   if (seen) return null;
   return (
-    <div className="mt-3 hidden w-full max-w-[768px] shrink-0 items-center gap-3 rounded-xl border border-[#c7d7fe] bg-[#eef4ff] px-4 py-2.5 lg:flex" data-testid="prompter-news">
-      <span className="rounded-full bg-[#053877] px-2 py-0.5 text-[11px] font-bold text-white">New</span>
+    <div className="mt-3 hidden w-full max-w-[768px] shrink-0 items-center gap-3 rounded-xl border border-[#d0d5dd] bg-white px-4 py-2.5 lg:flex" data-testid="prompter-news">
+      <span className="shrink-0 text-[13px] font-bold text-[#9A6700]">New</span>
       <p className="min-w-0 flex-1 text-[13px] text-[#1d2939]"><span className="font-bold">Teleprompter.</span> Your notes scroll over your own stage while you talk. Only you see them.</p>
       <button type="button" onClick={() => { setSeen(true); onOpen(); }} className="shrink-0 text-[13px] font-bold text-[#053877] hover:underline">Try it</button>
       <button type="button" onClick={() => setSeen(true)} className="h-8 shrink-0 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd] hover:bg-[#f9fafb]" data-testid="prompter-news-ok">Got it</button>
