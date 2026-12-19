@@ -130,6 +130,10 @@ function statusTable(o: {
 }
 
 const NOW = "to_char(now() at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS')";
+/** A "scheduled" post from before we kept Upload-Post request ids, over 14 days past its time: nothing can check it,
+ *  so it's listed with a note but never counted or flagged (PM, 19 Dec: post 2, 26 Sep). Under 14 days it counts. */
+const LEGACY_POST = "(status = 'scheduled' and coalesce(request_id, '') = '' and scheduled_at < to_char((now() - interval '14 days') at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS'))";
+export const LEGACY_POST_NOTE = "Before we tracked posts; can't be checked here";
 
 export const QUEUES: Def[] = [
   // ---- Worker (the clipper on the Alex VPS) ----
@@ -222,9 +226,9 @@ export const QUEUES: Def[] = [
     // "scheduled" = handed to Upload-Post with a time; it posts them itself, so a past time is only amber (PM, 19 Dec).
     waitAmber: 24 * 60, waitAmberRule: "Upload-Post hasn't confirmed",
     agg: () => sql`select
-        count(*) filter (where status = 'scheduled' and scheduled_at <= ${sql.raw(NOW)})::int as waiting,
+        count(*) filter (where status = 'scheduled' and scheduled_at <= ${sql.raw(NOW)} and not ${sql.raw(LEGACY_POST)})::int as waiting,
         count(*) filter (where status = 'sending')::int as running,
-        max(${mins("scheduled_at")}) filter (where status = 'scheduled' and scheduled_at <= ${sql.raw(NOW)}) as "waitMin",
+        max(${mins("scheduled_at")}) filter (where status = 'scheduled' and scheduled_at <= ${sql.raw(NOW)} and not ${sql.raw(LEGACY_POST)}) as "waitMin",
         max(${mins("coalesce(nullif(scheduled_at, ''), created_at)")}) filter (where status = 'sending') as "runMin",
         count(*) filter (where status = 'failed' and ${ts("coalesce(nullif(scheduled_at, ''), created_at)")} > ${DAY})::int as "failed24h",
         0 as special
@@ -232,12 +236,12 @@ export const QUEUES: Def[] = [
     items: () => sql`select id, coalesce(nullif(title, ''), 'Post') as what,
         case status when 'scheduled' then 'waiting' when 'sending' then 'stuck' else 'failed' end as state,
         ${mins("coalesce(nullif(scheduled_at, ''), created_at)")} as age_min, nullif(error, '') as error, email, null as href,
-        concat_ws(' · ', nullif(platforms, ''), 'for ' || nullif(scheduled_at, ''),
+        case when ${sql.raw(LEGACY_POST)} then ${LEGACY_POST_NOTE} else concat_ws(' · ', nullif(platforms, ''), 'for ' || nullif(scheduled_at, ''),
           case when coalesce(job_id, '') <> '' then 'Upload-Post job set' when coalesce(request_id, '') <> '' then 'Upload-Post request set' else 'no Upload-Post job' end,
-          'last heard: ' || coalesce(nullif(substring(results from '"status":"([a-z_ -]{1,30})"'), ''), case when coalesce(results, '') = '' then 'nothing' else 'no status' end)) as note
+          'last heard: ' || coalesce(nullif(substring(results from '"status":"([a-z_ -]{1,30})"'), ''), case when coalesce(results, '') = '' then 'nothing' else 'no status' end)) end as note
       from host_posts where (status = 'scheduled' and scheduled_at <= ${sql.raw(NOW)}) or status = 'sending'
         or (status = 'failed' and ${ts("coalesce(nullif(scheduled_at, ''), created_at)")} > ${DAY})
-      order by (status = 'failed'), scheduled_at asc limit 10`,
+      order by ${sql.raw(LEGACY_POST)}, (status = 'failed'), scheduled_at asc limit 10`,
   },
   statusTable({ key: "campaign-posts", group: "social", name: "Campaign posts", link: { label: "Social calendar", href: "/admin/social" }, table: "campaign_posts", wait: ["scheduled"], run: ["posting"], waitWhere: `t.scheduled_for <= ${NOW}`, waitAt: "t.scheduled_for", runAt: "t.updated_at", failedAt: "t.updated_at", waitRed: 60, runRed: 30, failedAmber: true, what: "coalesce(nullif(t.kind, ''), 'Post')", error: "t.error", email: null }),
   {
