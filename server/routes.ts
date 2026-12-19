@@ -8454,7 +8454,18 @@ export function registerRoutes(app: Express): void {
       const pos = p === null || p === undefined || p === "" ? null : Math.min(0.95, Math.max(0.05, Number(p)));
       style.captionStyle = scale === 1 && pos === null ? "" : JSON.stringify({ scale: Math.round(scale * 100) / 100, pos: pos === null ? null : Math.round(pos * 1000) / 1000 });
     }
-    const row = await storage.updateClip(clip.id, { ...times, ...style, editTitle: title, editSubtitle: subtitle, editStatus: "queued", editError: "", editAt: new Date().toISOString() });
+    // The words to post with it (the saved caption "Copy the caption", the new-post box, Fill my week and the clip's public page all read this).
+    // It isn't in the video, so changing only it saves at once and the clip isn't remade (19 Dec 2026: Riccoh's wrong name kept coming back from here).
+    const hasCaption = typeof req.body?.caption === "string";
+    const caption = hasCaption ? String(req.body.caption).replace(/\r\n/g, "\n").trim().slice(0, 2200) : clip.caption;
+    const videoChanged = title !== clip.title || subtitle !== clip.subtitle
+      || (times.startSec !== undefined && (times.startSec !== clip.startSec || times.endSec !== clip.endSec))
+      || (style.captionStyle !== undefined && style.captionStyle !== clip.captionStyle);
+    if (hasCaption && !videoChanged) {
+      res.json(caption === clip.caption ? clip : await storage.updateClip(clip.id, { caption }));
+      return;
+    }
+    const row = await storage.updateClip(clip.id, { ...times, ...style, ...(hasCaption ? { caption } : {}), editTitle: title, editSubtitle: subtitle, editStatus: "queued", editError: "", editAt: new Date().toISOString() });
     res.json(row);
   });
 

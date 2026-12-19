@@ -6,19 +6,22 @@
 // caller names. The clip worker burns captions from a fresh speech-to-text pass on every remake, so it cannot read
 // any of that; it reads the saved fix ("namefix:<recording id>") and applies it to the words it burns in.
 //
-//   POST /api/host/recordings/:id/fix-name  { to, variants?, apply?, clipIds? }
-//   - without variants: the likely misspellings found (names in the transcript close to `to`), nothing changed.
-//   - with variants: a preview of every place they appear. Nothing changes until apply is true.
-//   - apply: replaces them, saves the fix for the worker, and re-renders only the clips in clipIds.
+//   POST /api/host/recordings/:id/fix-name  { to, variants?, apply?, clipIds?, wordsOnlyClipIds? }
+//   - without variants: the likely misspellings found (names in the transcript close to `to`), each with the line it is in. Nothing changed.
+//   - with variants (picked, plus any the host typed): a preview of every place they appear. Nothing changes until apply is true.
+//   - apply: replaces them and saves the fix for the worker. A clip in clipIds gets its words fixed and its video made again,
+//     but only when the name is in the video (spoken inside the clip, or in its title or subtitle); a clip in wordsOnlyClipIds
+//     gets its words fixed and keeps its video. Any other clip is left alone.
+//   Only the signed-in host's own recording, and the clips and episodes made from it, can be reached (the 404 below).
 import type { Express, RequestHandler } from "express";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { recordingFamily } from "./hosting.js";
 import { putRecordingObject } from "./recordingStorage.js";
 import { uploadShowAsset } from "./photoStorage.js";
 import { toSrt, toVtt } from "../shared/captions.js";
-import { captionLines, hostedEpisodes, showTranscripts } from "../shared/schema.js";
+import { captionLines, hostedEpisodes, hostPosts, showTranscripts } from "../shared/schema.js";
 
 export const NAMEFIX = "namefix:";
 export interface NameFix { to: string; from: string[] }
@@ -69,6 +72,17 @@ async function readSrt(url: string | null | undefined): Promise<string> {
   try { const r = await fetch(url); return r.ok ? await r.text() : ""; } catch { return ""; }
 }
 
+const EDGE = new RegExp("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}]+$", "gu");
+const stampOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+/** About six words either side of the spelling: "…welcome Laverne to the show…". */
+function snippetAround(text: string, word: string): string {
+  const words = text.replace(/\s+/g, " ").trim().split(" ");
+  const i = words.findIndex((w) => w.replace(EDGE, "") === word || w.includes(word));
+  if (i < 0) return text.slice(0, 70);
+  const from = Math.max(0, i - 6), to = Math.min(words.length, i + 6);
+  return `${from > 0 ? "…" : ""}${words.slice(from, to).join(" ")}${to < words.length ? "…" : ""}`.slice(0, 160);
+}
+
 type Line = [number, number, string, string];
 const parseLines = (s: string | null | undefined): Line[] => { try { const v = JSON.parse(s || "[]"); return Array.isArray(v) ? (v as Line[]) : []; } catch { return []; } };
 
@@ -90,57 +104,79 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
       const eps = ids.length ? await db.select().from(hostedEpisodes).where(inArray(hostedEpisodes.recordingId, ids)) : [];
       const clips = (await Promise.all(ids.map((r) => storage.listClips(r)))).flat();
 
-      // 1. No variants given: the names in the transcript that look like a misspelling of `to`.
+      // 1. No variants given: the names in the transcript that look like a misspelling of `to`, each with the line it is in.
       const given = Array.isArray(req.body?.variants) ? (req.body.variants as unknown[]).filter((x): x is string => typeof x === "string").map((x) => x.trim()).filter(Boolean) : [];
       if (!given.length) {
-        const seen = new Map<string, { count: number; at: string }>();
+        const seen = new Map<string, { count: number; at: string; snippet: string }>();
         const look = (t: string, at: string) => {
           for (const w of t.match(new RegExp("\\p{Lu}[\\p{L}'’-]+", "gu")) ?? []) {
             if (w === to || w.length < 4 || lev(w.toLowerCase(), to.toLowerCase()) > 2) continue;
-            const e = seen.get(w) ?? { count: 0, at };
+            const e = seen.get(w) ?? { count: 0, at, snippet: snippetAround(t, w) };
             e.count++; seen.set(w, e);
           }
         };
-        for (const ls of Array.from(lines.values())) for (const l of ls) look(String(l[3] ?? ""), `${Math.floor(Number(l[0]) / 60)}:${String(Math.floor(Number(l[0]) % 60)).padStart(2, "0")}`);
-        for (const c of caps) look(c.text, `${Math.floor(c.startMs / 60000)}:${String(Math.floor((c.startMs / 1000) % 60)).padStart(2, "0")}`);
+        const haveTranscript = Array.from(lines.values()).some((ls) => ls.length);
+        for (const ls of Array.from(lines.values())) for (const l of ls) look(String(l[3] ?? ""), stampOf(Number(l[0])));
+        if (!haveTranscript) for (const c of caps) look(c.text, stampOf(c.startMs / 1000));
         for (const e of eps) look(`${e.title} ${e.description} ${e.guest}`, "episode");
-        res.json({ to, candidates: Array.from(seen, ([word, v]) => ({ word, count: v.count, firstAt: v.at })).sort((a, b) => b.count - a.count) });
+        res.json({ to, candidates: Array.from(seen, ([word, v]) => ({ spelling: word, word, count: v.count, at: v.at, firstAt: v.at, snippet: v.snippet })).sort((a, b) => b.count - a.count) });
         return;
       }
 
       const fix: NameFix | null = cleanFix({ to, from: given });
       if (!fix) { res.status(400).json({ message: "Pick at least one spelling to change." }); return; }
       const renderClips = req.body?.render !== false;
-      const wantClips = new Set(Array.isArray(req.body?.clipIds) ? (req.body.clipIds as unknown[]).map(Number).filter(Number.isInteger) : []);
-      const mine = clips.filter((c) => wantClips.has(c.id));
-      if (mine.length !== wantClips.size) { res.status(400).json({ message: "One of those clips isn't on this episode." }); return; }
+      const ids2 = (v: unknown) => new Set(Array.isArray(v) ? (v as unknown[]).map(Number).filter(Number.isInteger) : []);
+      const wantClips = ids2(req.body?.clipIds), wordsOnly = ids2(req.body?.wordsOnlyClipIds);
+      Array.from(wordsOnly).forEach((x) => wantClips.delete(x));
+      // Only this host's own clips on this episode: anything else named is refused, never skipped quietly.
+      const own = clips.filter((c) => c.email.trim().toLowerCase() === email);
+      const named = new Set([...Array.from(wantClips), ...Array.from(wordsOnly)]);
+      const mine = own.filter((c) => named.has(c.id));
+      if (mine.length !== named.size) { res.status(400).json({ message: "One of those clips isn't on this episode." }); return; }
 
       // 2. What would change.
+      const hits = (t: unknown) => swapName(String(t ?? ""), fix).n;
       const report = {
         to, variants: fix.from, recordings: ids,
+        published: eps.some((e) => e.status === "published"),
+        counts: { transcript: 0, title: 0, notes: 0, guest: 0, captions: caps.filter((c) => hits(c.text)).length },
+        titleBefore: "", titleAfter: "",
         transcript: [] as { recordingId: number; at: string; was: string }[],
         liveCaptions: caps.filter((c) => swapName(c.text, fix).n).length,
         episodes: [] as { id: number; fields: string[] }[],
-        clips: [] as { id: number; fields: string[]; inTranscriptWindow: boolean; willRender: boolean }[],
+        clips: [] as { id: number; title: string; fields: string[]; inTranscriptWindow: boolean; burned: boolean; willRender: boolean; posts: { postId: number; platform: string; shape: string; state: "scheduled" | "posted"; at: string }[] }[],
+        remakeCredits: 0,
       };
-      const stamp = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
       const hitTimes: [number, number][] = [];
       for (const [rid, ls] of Array.from(lines)) for (const l of ls) {
-        if (swapName(String(l[3] ?? ""), fix).n) { report.transcript.push({ recordingId: rid, at: stamp(Number(l[0])), was: String(l[3]).slice(0, 80) }); hitTimes.push([Number(l[0]), Number(l[1])]); }
+        const n = hits(l[3]);
+        if (n) { report.counts.transcript += n; report.transcript.push({ recordingId: rid, at: stampOf(Number(l[0])), was: String(l[3]).slice(0, 80) }); hitTimes.push([Number(l[0]), Number(l[1])]); }
       }
       for (const e of eps) {
-        const f = (["title", "description", "guest"] as const).filter((k) => swapName(String(e[k] ?? ""), fix).n);
+        const f = (["title", "description", "guest"] as const).filter((k) => hits(e[k]));
         if (f.length) report.episodes.push({ id: e.id, fields: [...f] });
+        report.counts.title += hits(e.title); report.counts.notes += hits(e.description); report.counts.guest += hits(e.guest);
+        if (hits(e.title) && !report.titleBefore) { report.titleBefore = e.title; report.titleAfter = swapName(e.title, fix).text; }
       }
       const srts = new Map<number, string>();
       for (const c of clips) srts.set(c.id, await readSrt(c.subtitlesUrl));
-      for (const c of clips) {
-        const f: string[] = (["title", "subtitle", "caption", "transcript"] as const).filter((k) => swapName(String((c as Record<string, unknown>)[k] ?? ""), fix).n);
-        if (swapName(srts.get(c.id) ?? "", fix).n) f.push("srt");
+      const posts = own.length ? await db.select().from(hostPosts).where(and(eq(hostPosts.email, email), eq(hostPosts.kind, "clip"), inArray(hostPosts.refId, own.map((c) => c.id)))) : [];
+      let clipWords = 0;
+      for (const c of own) {
+        const f: string[] = (["title", "subtitle", "caption", "transcript"] as const).filter((k) => hits((c as Record<string, unknown>)[k]));
+        if (hits(srts.get(c.id))) f.push("srt");
         const inWin = hitTimes.some(([a, z]) => a < c.endSec && z > c.startSec);
-        if (f.length || inWin) report.clips.push({ id: c.id, fields: [...f], inTranscriptWindow: inWin, willRender: wantClips.has(c.id) });
+        // The name is in the video when it's spoken inside the clip (its captions) or written in its title or subtitle.
+        const burned = inWin || hits(c.title) > 0 || hits(c.subtitle) > 0;
+        if (!f.length && !inWin) continue;
+        if (named.has(c.id)) for (const k of ["title", "subtitle", "caption", "transcript"] as const) clipWords += hits((c as Record<string, unknown>)[k]);
+        const mine2 = posts.filter((p) => p.refId === c.id && (p.status === "scheduled" || p.status === "sent")).flatMap((p) =>
+          p.platforms.split(",").map((x) => x.trim()).filter(Boolean).map((platform) => ({ postId: p.id, platform, shape: p.shape, state: (p.status === "scheduled" ? "scheduled" : "posted") as "scheduled" | "posted", at: p.status === "scheduled" ? p.scheduledAt : p.createdAt })));
+        report.clips.push({ id: c.id, title: c.title, fields: [...f], inTranscriptWindow: inWin, burned, willRender: wantClips.has(c.id) && burned && renderClips, posts: mine2 });
       }
-      if (req.body?.apply !== true) { res.json({ preview: true, ...report }); return; }
+      const changed = report.counts.transcript + report.counts.title + report.counts.notes + report.counts.guest + clipWords;
+      if (req.body?.apply !== true) { res.json({ preview: true, changed, ...report }); return; }
 
       // 3. Apply. Transcript, live captions, the .srt/.vtt, episode text, the saved fix for the worker, then the named clips.
       for (const r of recs) {
@@ -167,7 +203,7 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
         const ls = parseLines(st?.lines);
         if (st && ls.some((l) => swapName(String(l[3] ?? ""), fix).n)) await db.update(showTranscripts).set({ lines: JSON.stringify(ls.map((l) => [l[0], l[1], l[2], swapName(String(l[3] ?? ""), fix).text])) }).where(eq(showTranscripts.id, st.id));
       }
-      const queued: number[] = [], skipped: { id: number; why: string }[] = [];
+      const queued: number[] = [], skipped: { id: number; why: string }[] = [], wordsFixed: number[] = [];
       for (const c of mine) {
         const patch: Record<string, string> = {};
         for (const k of ["title", "subtitle", "caption", "transcript"] as const) { const s = swapName(String((c as Record<string, unknown>)[k] ?? ""), fix); if (s.n) patch[k] = s.text; }
@@ -178,12 +214,21 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
           catch (err) { console.error("Fix a name: the clip's .srt wasn't saved:", (err as Error).message); }
         }
         const title = patch.title ?? c.title, subtitle = patch.subtitle ?? c.subtitle;
-        if (!renderClips) { if (Object.keys(patch).length) await storage.updateClip(c.id, patch); continue; }
+        const burned = hitTimes.some(([a, z]) => a < c.endSec && z > c.startSec) || hits(c.title) > 0 || hits(c.subtitle) > 0;
+        const remake = wantClips.has(c.id) && renderClips;
+        if (!remake || !burned) {
+          if (Object.keys(patch).length) await storage.updateClip(c.id, patch);
+          wordsFixed.push(c.id);
+          if (remake && !burned) skipped.push({ id: c.id, why: "the name isn't in its video" });
+          continue;
+        }
         if (c.editStatus === "queued" || c.editStatus === "running") { if (Object.keys(patch).length) await storage.updateClip(c.id, patch); skipped.push({ id: c.id, why: "already being remade" }); continue; }
         await storage.updateClip(c.id, { ...patch, editTitle: title, editSubtitle: subtitle, editStatus: "queued", editError: "", editAt: new Date().toISOString() });
         queued.push(c.id);
       }
-      res.json({ applied: true, ...report, rerendering: queued, skipped });
+      // A scheduled post of a clip being remade still holds the old video until the host swaps it.
+      const swapNeeded = report.clips.filter((c) => queued.includes(c.id)).flatMap((c) => c.posts.filter((p) => p.state === "scheduled").map((p) => ({ clipId: c.id, postId: p.postId, platform: p.platform, shape: p.shape, at: p.at })));
+      res.json({ applied: true, changed, ...report, rerendering: queued, remaking: queued, wordsFixed, skipped, swapNeeded });
     } catch (err) {
       console.error("Fix a name failed:", (err as Error).message);
       res.status(500).json({ message: "Couldn't fix the name just now." });
