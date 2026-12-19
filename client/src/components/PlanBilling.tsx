@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, CreditCard, Loader2, Sparkles, Search, Coins, BadgeCheck, Clock } from "lucide-react";
+import { Check, CreditCard, Loader2, Sparkles, Search, Coins, BadgeCheck, Clock, Clapperboard, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { PLANS, ADDONS, FREE_DISCOVERY, CREDIT_PACKS, STUDIO_HOURS, cents } from "@shared/tokens";
 import { hm, hoursWord, resetDay, useStudioHours } from "@/components/StudioHoursBar";
 import { startPlanCheckout, startAddonCheckout, startTokenCheckout, openBillingPortal } from "@/lib/tokens";
 import { IconTile } from "@/components/ui/icon-tile";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { askAlex } from "@/components/HelpSearch";
 import { CreditsInfo } from "@/components/CreditsInfo";
 import { CreditsLog } from "@/components/CreditsLog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +17,9 @@ type Features = {
   beta: { tokens: number; payments: boolean; unlimited?: boolean };
   /** comp: a gift from us (no Stripe behind it, so no billing page to manage). */
   plan: { key: string; name: string; comp?: boolean; interval: "month" | "year" | "quarter"; credits: number; periodEnd: string; nextCreditsAt?: string | null; status: string } | null;
+  /** The Production add-on. via: bought on its own (addon), with Pro in one checkout (package), or switched on by us (comp).
+   *  canAdd: an active Pro without it, the only host who can check out Production here. */
+  production?: { on: boolean; via: "addon" | "package" | "comp" | null; canAdd: boolean };
 };
 type DiscoverMe = { member: object | null; discoveryPro?: boolean; verifiedLocked?: boolean; withProPlan?: boolean; reveals: { used: number; allowance: number } | null; searches?: { used: number; allowance: number | null } | null; lookups?: { used: number; allowance: number } | null };
 
@@ -31,6 +36,22 @@ export function PlanBilling() {
   const [log, setLog] = useState(false);
   const features = useQuery<Features>({ queryKey: ["/api/host/features"] });
   const me = useQuery<DiscoverMe>({ queryKey: ["/api/discover/me"] });
+  // Back from buying Production (?production=<checkout session>): confirm it with Stripe, then show it on.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const sid = url.searchParams.get("production");
+    if (!sid) return;
+    url.searchParams.delete("production");
+    window.history.replaceState(null, "", url.pathname + url.search);
+    apiRequest("POST", "/api/host/addon/confirm", { sessionId: sid })
+      .then(() => toast({ title: "Production is on", description: "Up to 2 episodes a week. Nothing posts until you've seen it." }))
+      .catch((e: Error) => toast({ title: "Paid, switching it on", description: e.message, variant: "destructive" }))
+      .finally(() => {
+        void queryClient.invalidateQueries({ queryKey: ["/api/host/features"] });
+        void queryClient.invalidateQueries({ queryKey: ["/api/host/voiced"] });
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const go = async (key: string, fn: () => Promise<void>) => {
     setBusy(key);
     try { await fn(); } catch (e) { toast({ title: "That didn't open", description: (e as Error).message?.replace(/^\d+:\s*/, "") || "Try again in a moment.", variant: "destructive" }); setBusy(null); }
@@ -43,6 +64,12 @@ export function PlanBilling() {
   const withPlan = !!me.data?.withProPlan;
   const reveals = me.data?.reveals;
   const spin = (k: string) => busy === k && <Loader2 className="h-4 w-4 animate-spin" />;
+  // Production (PM for Andrew, 19 Dec): on, or Add for a Pro host, or a plain line for Scale. Free hosts buy it on Pricing.
+  const prod = features.data?.production;
+  const scale = onPlan && plan!.key === "creator";
+  // A gifted Pro can't check out Production (no Stripe plan to add it to): we switch it on for them.
+  const giftPro = onPlan && plan!.key === "pro" && !!plan!.comp;
+  const P = ADDONS.production;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5" data-testid="plan-billing">
@@ -138,6 +165,47 @@ export function PlanBilling() {
           <Button onClick={() => void go("discovery", () => startAddonCheckout("discovery"))} disabled={busy !== null} className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="billing-add-discovery">{spin("discovery")} Add {ADDONS.discovery.name}</Button>
         )}
       </section>
+
+      {(prod?.on || prod?.canAdd || scale || giftPro) && (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="billing-production">
+          <div className="flex min-w-0 items-center gap-3">
+            <IconTile icon={Clapperboard} />
+            <div className="min-w-0">
+              {prod?.on ? (
+                <>
+                  <p className="font-semibold">{P.name} · on</p>
+                  <p className="text-pretty text-sm text-muted-foreground">Up to 2 episodes a week, up to 60 minutes each: the intro, outro and music, a guest card, and four clips. Nothing posts until you've seen it.{prod.via === "comp" ? "" : " Production ends when Pro ends."}</p>
+                </>
+              ) : prod?.canAdd ? (
+                <>
+                  <p className="font-semibold">{P.name}</p>
+                  <p className="text-sm">{cents(P.cents)} a month, billed {cents(P.quarterCents)} every 3 months. Production ends when Pro ends.</p>
+                  <p className="mt-1 text-pretty text-sm text-muted-foreground">Up to 2 episodes a week, up to 60 minutes each: we add the intro, outro and music, a guest card, and four clips. Nothing posts until you've seen it. Stop it any time and keep Pro.</p>
+                </>
+              ) : giftPro ? (
+                <>
+                  <p className="font-semibold">{P.name}</p>
+                  <p className="text-pretty text-sm text-muted-foreground">Up to 2 episodes a week, up to 60 minutes each: we add the intro, outro and music, a guest card, and four clips. Your {PLANS.pro.name} plan is a gift, so we switch Production on for you. Ask Alex for it.</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold">{P.name} · {cents(P.cents)}/month, with {PLANS.pro.name}</p>
+                  <p className="text-pretty text-sm text-muted-foreground">Production comes with {PLANS.pro.name}. Move to {PLANS.pro.name} in <strong className="font-semibold text-foreground">Manage billing</strong>, then add Production here.</p>
+                </>
+              )}
+            </div>
+          </div>
+          {prod?.on ? (
+            prod.via === "addon" || prod.via === "package" ? (
+              <Button variant="outline" onClick={() => void go("portal-p", openBillingPortal)} disabled={busy !== null} className="gap-2 rounded-full" data-testid="billing-manage-production">{spin("portal-p")} Manage</Button>
+            ) : null
+          ) : giftPro ? (
+            <Button variant="outline" onClick={() => askAlex("Please switch on Production for my gift Pro plan.")} className="gap-2 rounded-full" data-testid="billing-ask-production">Ask Alex</Button>
+          ) : prod?.canAdd ? (
+            <Button onClick={() => void go("production", () => startAddonCheckout("production"))} disabled={busy !== null} className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="billing-add-production">{spin("production") || <Plus className="h-4 w-4" />} Add {P.name}</Button>
+          ) : null}
+        </section>
+      )}
 
       {/* Verified creators: $10 on its own, included with Pro and Discovery Pro. */}
       {!pro && (
