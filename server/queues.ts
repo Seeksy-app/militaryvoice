@@ -14,10 +14,10 @@ import { addHealthCheck, runHealth } from "./health.js";
 export type QueueGroup = "worker" | "mail" | "social" | "workers" | "more";
 export type QueueFlag = "ok" | "amber" | "red";
 export type QueueRow = { key: string; group: QueueGroup; name: string; waiting: number; inProgress: number; oldestMin: number | null; failed24h: number; flag: QueueFlag; rule: string; link: { label: string; href: string } | null };
-export type QueueItem = { id: number | string; what: string; state: "waiting" | "in progress" | "stuck" | "failed" | "held"; ageMin: number | null; error: string | null; link: { label: string; href: string } | null; account: { email: string; name: string; show: string } | null };
+export type QueueItem = { id: number | string; what: string; state: "waiting" | "in progress" | "stuck" | "failed" | "held"; ageMin: number | null; error: string | null; link: { label: string; href: string } | null; account: { email: string; name: string; show: string } | null; note?: string | null };
 
 type Agg = { waiting: number; running: number; waitMin: number | null; runMin: number | null; failed24h: number; special: number };
-type Raw = { id: number | string; what: string; state: QueueItem["state"]; age_min: number | null; error: string | null; email: string | null; href: string | null };
+type Raw = { id: number | string; what: string; state: QueueItem["state"]; age_min: number | null; error: string | null; email: string | null; href: string | null; note?: string | null };
 
 /** One queue: how to count it, when it's red or amber, and how to list its items. */
 type Def = {
@@ -31,6 +31,8 @@ type Def = {
   failedAmber?: boolean;
   /** Amber when the oldest waiting is over this (minutes), for queues that are slow by nature. */
   waitAmber?: number;
+  /** The words for that amber, when "Waiting over N hours" isn't the point. */
+  waitAmberRule?: string;
   /** `special` counts something that is red the moment there is one (a claim that never finished, a held email). */
   specialRed?: string;
   agg: () => SQL;
@@ -216,7 +218,9 @@ export const QUEUES: Def[] = [
 
   // ---- Social ----
   {
-    key: "posts", group: "social", name: "Scheduled posts", link: { label: "Social calendar", href: "/admin/social" }, waitRed: 60, runRed: 30, failedAmber: true,
+    key: "posts", group: "social", name: "Scheduled posts", link: { label: "Social calendar", href: "/admin/social" }, runRed: 30, failedAmber: true,
+    // "scheduled" = handed to Upload-Post with a time; it posts them itself, so a past time is only amber (PM, 19 Dec).
+    waitAmber: 24 * 60, waitAmberRule: "Upload-Post hasn't confirmed",
     agg: () => sql`select
         count(*) filter (where status = 'scheduled' and scheduled_at <= ${sql.raw(NOW)})::int as waiting,
         count(*) filter (where status = 'sending')::int as running,
@@ -227,7 +231,10 @@ export const QUEUES: Def[] = [
       from host_posts`,
     items: () => sql`select id, coalesce(nullif(title, ''), 'Post') as what,
         case status when 'scheduled' then 'waiting' when 'sending' then 'stuck' else 'failed' end as state,
-        ${mins("coalesce(nullif(scheduled_at, ''), created_at)")} as age_min, nullif(error, '') as error, email, null as href
+        ${mins("coalesce(nullif(scheduled_at, ''), created_at)")} as age_min, nullif(error, '') as error, email, null as href,
+        concat_ws(' · ', nullif(platforms, ''), 'for ' || nullif(scheduled_at, ''),
+          case when coalesce(job_id, '') <> '' then 'Upload-Post job set' when coalesce(request_id, '') <> '' then 'Upload-Post request set' else 'no Upload-Post job' end,
+          'last heard: ' || coalesce(nullif(substring(results from '"status":"([a-z_ -]{1,30})"'), ''), case when coalesce(results, '') = '' then 'nothing' else 'no status' end)) as note
       from host_posts where (status = 'scheduled' and scheduled_at <= ${sql.raw(NOW)}) or status = 'sending'
         or (status = 'failed' and ${ts("coalesce(nullif(scheduled_at, ''), created_at)")} > ${DAY})
       order by (status = 'failed'), scheduled_at asc limit 10`,
@@ -280,7 +287,7 @@ export function flagOf(d: Def, a: Agg): { flag: QueueFlag; rule: string } {
   if (d.specialRed && a.special > 0) return { flag: "red", rule: d.specialRed };
   if (d.runRed !== undefined && a.runMin !== null && a.runMin > d.runRed) return { flag: "red", rule: `In progress over ${d.runRed} min` };
   if (d.waitRed !== undefined && a.waitMin !== null && a.waitMin > d.waitRed) return { flag: "red", rule: `Waiting over ${d.waitRed >= 120 ? `${d.waitRed / 60} hours` : `${d.waitRed} min`}` };
-  if (d.waitAmber !== undefined && a.waitMin !== null && a.waitMin > d.waitAmber) return { flag: "amber", rule: `Waiting over ${d.waitAmber / 60} hours` };
+  if (d.waitAmber !== undefined && a.waitMin !== null && a.waitMin > d.waitAmber) return { flag: "amber", rule: d.waitAmberRule ?? `Waiting over ${d.waitAmber / 60} hours` };
   if (d.failedAmber && a.failed24h > 0) return { flag: "amber", rule: "Failed in the last 24 hours" };
   const parts = [d.specialRed, d.waitRed !== undefined ? `red when waiting over ${d.waitRed} min` : "", d.runRed !== undefined ? `red when in progress over ${d.runRed} min` : ""].filter(Boolean);
   return { flag: "ok", rule: parts.join(" · ") };
@@ -345,7 +352,7 @@ export async function queueItems(key: string): Promise<{ key: string; name: stri
   const raw = list(await rows(d.items())) as unknown as Raw[];
   const items: QueueItem[] = [];
   for (const r of raw.slice(0, 10)) {
-    items.push({ id: typeof r.id === "number" || typeof r.id === "string" ? r.id : String(r.id), what: String(r.what ?? "").slice(0, 160), state: r.state, ageMin: nOrNull(r.age_min), error: r.error ? String(r.error).slice(0, 300) : null, link: r.href ? { label: "Open", href: r.href } : null, account: await accountOf(r.email, cache) });
+    items.push({ id: typeof r.id === "number" || typeof r.id === "string" ? r.id : String(r.id), what: String(r.what ?? "").slice(0, 160), state: r.state, ageMin: nOrNull(r.age_min), error: r.error ? String(r.error).slice(0, 300) : null, link: r.href ? { label: "Open", href: r.href } : null, account: await accountOf(r.email, cache), ...(r.note ? { note: String(r.note).slice(0, 200) } : {}) });
   }
   return { key: d.key, name: d.name, items };
 }
