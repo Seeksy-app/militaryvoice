@@ -7,7 +7,7 @@
 // - Switch: setting practice:mode = { mode: "off" | "admin" | "everyone", dayCapMin }. Off by default; "admin" means an
 //   admin session only (for Andrew to try first).
 // - Time: each turn charges the time since the last one (at most 2 minutes) to practice:used:<email>:<YYYY-MM>, in
-//   seconds, against PRACTICE_MINUTES for their plan; one go lasts at most PRACTICE_SESSION_MAX_MIN. All accounts
+//   seconds (months and days on Eastern time), against PRACTICE_MINUTES for their plan; one go lasts at most PRACTICE_SESSION_MAX_MIN. All accounts
 //   together stop at dayCapMin a day, with one Slack note when it's hit.
 // - Refused while their studio is recording or live, and while anyone else is in their studio (they would hear the
 //   host's half of the practice through the room).
@@ -46,8 +46,11 @@ export async function practiceSwitch(): Promise<Switch> {
 }
 
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
-const month = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 7);
-const day = (ms = Date.now()) => new Date(ms).toISOString().slice(0, 10);
+// Months and days run on Eastern time (PM, 19 Dec): the minutes come back at midnight on the 1st in New York.
+const EASTERN = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+const day = (ms = Date.now()) => EASTERN.format(new Date(ms));
+export const practiceMonth = (ms = Date.now()) => day(ms).slice(0, 7);
+const month = practiceMonth;
 const usedKey = (email: string, ms?: number) => `practice:used:${email}:${month(ms)}`;
 const dayKey = (ms?: number) => `practice:day:${day(ms)}`;
 const monthKey = (ms?: number) => `practice:month:${month(ms)}`;
@@ -108,7 +111,7 @@ async function charge(t: Tok, now = Date.now()): Promise<number> {
     const { dayCapMin } = await practiceSwitch();
     if (today >= dayCapMin * 60 && !(await storage.getSetting(`practice:day-alerted:${day(now)}`).catch(() => null))) {
       await storage.setSetting(`practice:day-alerted:${day(now)}`, "1");
-      void slackNote(`Practice guest: today's cap of ${dayCapMin} minutes across all accounts is used up. New practice is off until tomorrow (UTC).`);
+      void slackNote(`Practice guest: today's cap of ${dayCapMin} minutes across all accounts is used up. New practice is off until midnight Eastern.`);
     }
   }
   return secs;
