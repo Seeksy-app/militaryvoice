@@ -168,6 +168,19 @@ export async function accountFactsFor(email: string, now = Date.now()): Promise<
 /** The rules that go with the facts, the same for chat and email. */
 export const ACCOUNT_RULES = `YOUR ACCOUNT: the facts below are this person's own account, and they are signed in (or wrote from their own verified email). Answer their questions about their own episodes, recordings, clips, posts, bookings and connections from these facts only, plainly and briefly, with the time written out in their time zone. This is read-only: never say you changed, moved, published, cancelled or fixed anything, and never offer to. If the facts don't answer what they asked, don't guess: say "Someone will get back to you as soon as possible." Never mention billing, cards or payments beyond the plan name.`;
 
+/** For a non-pass only: Resend's own words on why, with no address and no message text (every address is blanked). */
+export function whyNotPass(status: number, body: Record<string, unknown> | null): string {
+  const blank = (x: string) => x.replace(/[^\s<>"';()=,]+@[^\s<>"';()=,]+/g, "<addr>").replace(/\s+/g, " ").slice(0, 700);
+  if (!body) return `http=${status || "none"} (no answer from Resend)`;
+  const raw = body.headers as unknown;
+  const list: Array<[string, string]> = Array.isArray(raw)
+    ? raw.map((h) => [String((h as { name?: unknown }).name ?? ""), String((h as { value?: unknown }).value ?? "")] as [string, string])
+    : raw && typeof raw === "object" ? Object.entries(raw as Record<string, unknown>).map(([k, v]) => [k, String(v)] as [string, string]) : [];
+  const ar = list.filter(([k]) => /^(authentication-results|arc-authentication-results|received-spf)$/i.test(k)).map(([k, v]) => `${k}: ${blank(v)}`);
+  const dk = list.filter(([k]) => /^dkim-signature$/i.test(k)).map(([, v]) => (v.match(/\bd=([^;\s]+)/) ?? [])[1] ?? "?");
+  return `fields=[${Object.keys(body).join(",")}] auth=${blank(JSON.stringify(body.authentication ?? null))} headers=${list.length} dkim_signed_by=[${dk.join(",")}] ${ar.length ? ar.join(" | ") : "no authentication-results header"}`;
+}
+
 /**
  * An inbound email is from that person: its From is an account we hold (a show, a recording, a plan or a booking)
  * and Resend checked its DKIM as "pass" (signed by the From address's own domain). SPF is not used: hello@ mail
@@ -177,14 +190,17 @@ export async function senderVerified(fromEmail: string, resendId: string): Promi
   const e = fromEmail.trim().toLowerCase();
   if (!e || !resendId || !process.env.RESEND_API_KEY) return false;
   type Auth = { spf?: string; dkim?: string; dmarc?: string };
-  const auth: Auth | null = await (async () => {
-    try {
-      const r = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(resendId)}`, { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` } });
-      return r.ok ? (((await r.json()) as { authentication?: Auth | null }).authentication ?? null) : null;
-    } catch { return null; } // unverified
-  })();
+  let status = 0;
+  let body: Record<string, unknown> | null = null;
+  try {
+    const r = await fetch(`https://api.resend.com/emails/receiving/${encodeURIComponent(resendId)}`, { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` } });
+    status = r.status;
+    body = r.ok ? ((await r.json()) as Record<string, unknown>) : null;
+  } catch { /* unverified */ }
+  const auth = ((body?.authentication as Auth | null | undefined) ?? null) as Auth | null;
   const known = await hasAccount(e);
   console.log(`Inbound auth ${resendId}: spf=${auth?.spf ?? "?"} dkim=${auth?.dkim ?? "?"} dmarc=${auth?.dmarc ?? "?"} account=${known ? "yes" : "no"}`);
+  if (auth?.dkim !== "pass") console.log(`Inbound auth why ${resendId}: ${whyNotPass(status, body)}`);
   return known && auth?.dkim === "pass";
 }
 
