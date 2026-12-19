@@ -161,6 +161,23 @@ async function hear(audio: Buffer, type: string): Promise<string> {
   return String(j.text ?? "").replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/**
+ * How long each step took, in ms only (PM, 19 Dec): sent back as a Server-Timing header and kept as the last 20 numbers
+ * in practice:timings (no account, no words) so Admin → practice shows them after Andrew's first try.
+ */
+const TIMINGS_KEY = "practice:timings";
+type Timing = { at: string; kind: "turn" | "speak"; scribe?: number; claude?: number; firstByte?: number };
+const serverTiming = (t: Record<string, number | undefined>) => Object.entries(t).filter(([, v]) => typeof v === "number").map(([k, v]) => `${k};dur=${Math.round(v as number)}`).join(", ");
+async function keepTiming(t: Omit<Timing, "at">): Promise<void> {
+  try {
+    const list = JSON.parse((await storage.getSetting(TIMINGS_KEY)) ?? "[]") as Timing[];
+    const row: Timing = { at: new Date().toISOString(), kind: t.kind };
+    for (const k of ["scribe", "claude", "firstByte"] as const) if (typeof t[k] === "number") row[k] = Math.round(t[k] as number);
+    await storage.setSetting(TIMINGS_KEY, JSON.stringify([row, ...(Array.isArray(list) ? list : [])].slice(0, 20)));
+  } catch { /* timing is a nice-to-have */ }
+}
+export async function practiceTimings(): Promise<Timing[]> { try { const v = JSON.parse((await storage.getSetting(TIMINGS_KEY)) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; } }
+
 const hits = new Map<string, number[]>();
 const limited = (k: string, max: number) => {
   const now = Date.now(), recent = (hits.get(k) ?? []).filter((t) => now - t < 3600_000);
@@ -205,10 +222,12 @@ export function registerPracticeGuest(app: Express, requireHostSession: RequestH
     if (audio.length > AUDIO_MAX) return res.status(413).json({ message: "That turn was too long. Try a shorter question." });
     const p = practicePersona(t.p) ?? PRACTICE_PERSONAS[0];
     const type = String(req.body?.type ?? "audio/webm").split(";")[0].slice(0, 40);
+    let scribeMs: number | undefined;
     const [busy, heard] = await Promise.all([
       studioBusy(email),
-      audio.length < 500 ? Promise.resolve("") : hear(audio, type).catch((e) => { console.error("practice hear:", (e as Error).message); return null; }),
+      audio.length < 500 ? Promise.resolve("") : (async () => { const t0 = performance.now(); try { return await hear(audio, type); } catch (e) { console.error("practice hear:", (e as Error).message); return null; } finally { scribeMs = performance.now() - t0; } })(),
     ]);
+    if (scribeMs !== undefined) res.setHeader("Server-Timing", serverTiming({ scribe: scribeMs }));
     if (busy) { await charge(t, now); return res.status(409).json({ message: busy, reason: "studio", ended: true }); }
     await charge(t, now);
     const next = signTok({ ...t, l: now });
@@ -216,7 +235,11 @@ export function registerPracticeGuest(app: Express, requireHostSession: RequestH
     if (heard === null) return res.status(502).json({ message: "I couldn't hear that just now. Try again.", token: next });
     if (!heard) return res.json({ heard: "", reply: "", token: next, minutesLeft: Math.floor(left / 60) });
     try {
+      const c0 = performance.now();
       const reply = await practiceReply(p, notesOf(req.body?.notes), [...cleanHistory(req.body?.history), { role: "user", content: heard.slice(0, 1500) }]);
+      const claudeMs = performance.now() - c0;
+      res.setHeader("Server-Timing", serverTiming({ scribe: scribeMs, claude: claudeMs }));
+      void keepTiming({ kind: "turn", scribe: scribeMs, claude: claudeMs });
       res.json({ heard, reply, token: next, minutesLeft: Math.floor(left / 60), ...(left <= 0 ? { ended: true, reason: "month" } : {}) });
     } catch (e) {
       console.error("practice reply:", (e as Error).message);
@@ -232,15 +255,22 @@ export function registerPracticeGuest(app: Express, requireHostSession: RequestH
     const text = String(req.body?.text ?? "").trim().slice(0, 900);
     if (!text) return res.status(400).json({ message: "Nothing to say." });
     const p = practicePersona(t.p) ?? PRACTICE_PERSONAS[0];
+    const s0 = performance.now();
     const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${p.voiceId}/stream?output_format=mp3_44100_64`, {
       method: "POST", headers: { "xi-api-key": eleven(), "Content-Type": "application/json" },
       body: JSON.stringify({ text, model_id: "eleven_flash_v2_5", voice_settings: { stability: 0.45, similarity_boost: 0.8 } }),
     });
     if (!r.ok || !r.body) { console.error("practice speak", r.status); return res.status(502).json({ message: "The guest's voice isn't working just now." }); }
+    const reader = r.body.getReader();
+    // The first sound: wait for ElevenLabs' first bytes, so the header can say how long the voice took to start.
+    const first = await reader.read();
+    const firstByteMs = performance.now() - s0;
     res.setHeader("Content-Type", "audio/mpeg");
     res.setHeader("Cache-Control", "no-store");
-    const reader = r.body.getReader();
-    for (;;) { const { done, value } = await reader.read(); if (done) break; res.write(Buffer.from(value)); }
+    res.setHeader("Server-Timing", serverTiming({ firstByte: firstByteMs }));
+    void keepTiming({ kind: "speak", firstByte: firstByteMs });
+    if (!first.done && first.value) res.write(Buffer.from(first.value));
+    if (!first.done) for (;;) { const { done, value } = await reader.read(); if (done) break; res.write(Buffer.from(value)); }
     res.end();
   });
 
@@ -254,7 +284,7 @@ export function registerPracticeGuest(app: Express, requireHostSession: RequestH
 
   // ---- the switch (admin) ----
   const usage = async () => ({ todayMin: Math.round((await num(dayKey())) / 60), monthMin: Math.round((await num(monthKey())) / 60) });
-  app.get("/api/admin/practice", requireAdmin, async (_req, res) => res.json({ ...(await practiceSwitch()), ...(await usage()), model: PRACTICE_MODEL }));
+  app.get("/api/admin/practice", requireAdmin, async (_req, res) => res.json({ ...(await practiceSwitch()), ...(await usage()), model: PRACTICE_MODEL, timings: await practiceTimings() }));
   app.patch("/api/admin/practice", requireAdmin, async (req, res) => {
     const cur = await practiceSwitch();
     const mode: Mode = ["off", "admin", "everyone"].includes(req.body?.mode) ? req.body.mode : cur.mode;
