@@ -538,7 +538,9 @@ export function registerSurvey(app: Express, requireAdmin: RequestHandler): void
     const reminded = await sendFoundingReminders().catch((e: Error) => { console.warn("founding reminders:", e.message); return 0; });
     // The Travel page's example flight search: one a day, only when today's isn't in yet (creatorTravel.ts).
     const example = await import("./creatorTravel.js").then((m) => m.travelExampleTick()).catch((e: Error) => { console.warn("travel example:", e.message); return "error"; });
-    res.json({ sent, texted, given, ended: ended.length, reminded, example });
+    // Overdue scheduled posts nobody opened the Calendar for: ask Upload-Post what happened, 20 a run (PM, 19 Dec).
+    const posts = await import("./postReconcile.js").then((m) => m.reconcileOverdue()).catch((e: Error) => { console.warn("post reconcile:", e.message); return null; });
+    res.json({ sent, texted, given, ended: ended.length, reminded, example, posts });
   };
   /**
    * Text everyone from the event who gave us a mobile number and hasn't answered

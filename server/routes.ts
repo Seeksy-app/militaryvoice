@@ -12,6 +12,7 @@ import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, 
 import { registerHelpDesk, openQuestion, askerEmail, learnedForAlex, WAIT_MS, waitingHelpRow } from "./helpDesk.js";
 import { accountFactsFor, ACCOUNT_RULES, registerAccountFactsAdmin } from "./accountFacts.js";
 import { registerGuide } from "./guide.js";
+import { reconcilePost } from "./postReconcile.js";
 import { routineGate, noteRoutine, type DeskMode } from "./inboxDesk.js";
 import { KINDS, effectiveSchedule, cardInput, caption as campaignCaption, isKind, type CampaignContext } from "./campaign.js";
 import { uploadPhoto, uploadShowAsset, signedAssetUpload, listShowAssets } from "./photoStorage.js";
@@ -4061,20 +4062,10 @@ export function registerRoutes(app: Express): void {
     const due = rows.filter((r) => r.requestId && (r.status === "sent" || (r.status === "scheduled" && Date.parse(r.scheduledAt) < Date.now() - 60_000))
       && r.platforms.split(",").filter(Boolean).some((p) => !known(r).some((k) => k.platform === p))
       && Date.now() - Date.parse(r.scheduledAt || r.createdAt) < 14 * 86400_000).slice(0, 6);
+    // The same check the 5-minute cron runs for overdue posts nobody opened (postReconcile.ts, 19 Dec).
     await Promise.all(due.map(async (r) => {
-      try {
-        const { history } = await postHistory(`hp-${r.id}`);
-        if (!history.length) return;
-        const results: PostResult[] = history.map((h) => ({ platform: h.platform, ok: !!h.success, url: h.success && h.post_url && /^https?:/.test(h.post_url) ? h.post_url : "", error: h.error_message ?? "", at: h.upload_timestamp, inbox: h.fallback_to_inbox || undefined }));
-        const failed = results.every((x) => !x.ok);
-        // Upload-Post's own request id (a queued post only gets one when it goes out): per-post analytics use it.
-        const rid = history.find((h) => h.request_id)?.request_id ?? "";
-        const patch = { results: JSON.stringify(results), status: failed ? "failed" : "sent", error: failed ? results[0]?.error ?? "" : "", ...(rid && r.requestId.startsWith("hp-") ? { requestId: rid } : {}) };
-        await storage.updateHostPost(r.id, patch);
-        Object.assign(r, patch);
-      } catch (err) {
-        console.warn(`Post history for hp-${r.id}:`, (err as Error).message);
-      }
+      const patch = await reconcilePost(r);
+      if (patch) Object.assign(r, patch);
     }));
     res.json(rows);
   });
