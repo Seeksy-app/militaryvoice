@@ -28,9 +28,12 @@ export default function HelpRooms() {
         <HelpSection n={1} id="enter" title="Go into your studio">
           <HelpStep k="a">Sign in to your dashboard and press <strong>Studio</strong> in the menu.</HelpStep>
           <HelpStep k="b">Check your camera and microphone, and your name as it shows on screen. A title is optional.</HelpStep>
-          <HelpStep k="c">Press <strong>Enter studio</strong>. Going in doesn't start anything: you choose when to record and when to go live.</HelpStep>
+          <HelpStep k="c">Under your camera, <strong>Look behind you</strong> shows what's in your shot. Tidy up, keep anything private out of view, and avoid a bright window behind you. Turn on <strong>Blur</strong> to soften your background.</HelpStep>
+          <HelpStep k="d"><strong>Hear how you sound:</strong> press <strong>Test my sound</strong> and say a few words. It plays them back so you hear what your guests will hear. If we couldn't hear you, pick another mic, move closer and press <strong>Try again</strong>.</HelpStep>
+          <p className="mt-3">Neither check stops you going in.</p>
+          <HelpStep k="e">Press <strong>Enter studio</strong>. Going in doesn't start anything: you choose when to record and when to go live.</HelpStep>
           <HelpNote>No picture or sound? Your browser needs your OK. Press the camera icon in the address bar, allow the camera and microphone for this site, then reload the page.</HelpNote>
-          <p className="mt-4">The bar at the bottom has Mic, Camera, Share (your screen), Invite, Notes, Settings and Leave. When you leave, you'll see <strong>You've left your studio</strong>. Press <strong>Go back in</strong>, or <strong>Open your Library</strong> to see what you recorded.</p>
+          <p className="mt-4">The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. When you leave, you'll see <strong>You've left your studio</strong>. Press <strong>Go back in</strong>, or <strong>Open your Library</strong> to see what you recorded.</p>
         </HelpSection>
 
         <HelpSection n={2} id="invite" title="Invite a guest">
@@ -55,17 +58,19 @@ export default function HelpRooms() {
           <p>Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest's card has two buttons: <strong>Mute</strong>, and <strong>Backstage</strong> (or <strong>On stage</strong> when they're backstage).</p>
           <p className="mt-3">A red <strong>Muted</strong> mark shows on a guest you've muted. Only they can turn their mic back on.</p>
           <p className="mt-3">A guest who's backstage can still hear you and talk to you, but isn't in the recording or the live show. They see "You're backstage" until you bring them on.</p>
+          <p className="mt-3">Backstage is private. People watching your live show never get the mic or camera of someone backstage, and neither does your recording. When you bring a guest on, the show picks them up in under half a second, so give them a beat before they speak.</p>
         </HelpSection>
 
         <HelpSection n={5} id="record" title="Record">
-          <HelpStep k="a">Press <strong>Record</strong> at the top. A red timer shows it's running.</HelpStep>
+          <HelpStep k="a">Press <strong>Record</strong> at the top left, beside your studio's name. A red timer shows it's running.</HelpStep>
           <HelpStep k="b">While it records, press <strong>Mark a clip</strong> at the top when something good happens. We'll have a clip of that moment waiting after the show.</HelpStep>
           <HelpStep k="c">Press <strong>Stop</strong> beside the timer when you're done. It's in your Library a minute or two later, named after your show and the date. From there, Pōstify makes the clips and a clean episode. <strong>Settings</strong> has <strong>Open your Library</strong> any time.</HelpStep>
+          <p className="mt-3">When the recording is saved, we email you once: <strong>Your studio recording is in your Library</strong>, with a button to open it. It goes only to you, never to your guests.</p>
           <HelpNote>The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Record again.</HelpNote>
         </HelpSection>
 
         <HelpSection n={6} id="live" title="Go live">
-          <HelpStep k="a">In your studio, press <strong>Go live + record</strong> at the top. Check where it goes and the title of your show, and go. Connect YouTube once first: on <strong>Studios</strong>, press <strong>Connections</strong>, pick <strong>YouTube</strong> and press <strong>Connect YouTube</strong>. Already in your studio? Press <strong>+</strong> beside <strong>Going to</strong>.</HelpStep>
+          <HelpStep k="a">In your studio, press <strong>Go live + record</strong> at the top right. Check where it goes and the title of your show, and go. Connect YouTube once first: on <strong>Studios</strong>, press <strong>Connections</strong>, pick <strong>YouTube</strong> and press <strong>Connect YouTube</strong>. Already in your studio? Press <strong>+</strong> beside <strong>Going to</strong>.</HelpStep>
           <HelpStep k="b"><strong>Also record to my Library</strong> is ticked, so going live records too. Untick it to stream only.</HelpStep>
           <HelpStep k="c">A red <strong>LIVE</strong> timer shows you're on, with the red recording timer beside it. Press <strong>Watch</strong> to see what your audience sees.</HelpStep>
           <HelpStep k="d">Press <strong>End live</strong> to stop. If you're recording too, it asks: <strong>End live and stop recording</strong>, or <strong>End live, keep recording</strong>.</HelpStep>

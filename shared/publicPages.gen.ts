@@ -1008,7 +1008,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Go live everywhere Your page, YouTube and Facebook at once, from the browser."
+    "Go live everywhere Your page, YouTube, Facebook, Twitch and more at once, from the browser."
    ],
    [
     "li",
@@ -1178,6 +1178,42 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "p",
     "In Ep. 48 the guest says everyone wants the war stories, but nobody asks about the calls at night. They still call two of the people they served with every Sunday. Play from 12:19"
+   ],
+   [
+    "h2",
+    "More in your studio and show"
+   ],
+   [
+    "li",
+    "Check your shot and your sound Before you go in, see what's behind you, blur it with one switch, and hear your own voice played back. How it works"
+   ],
+   [
+    "li",
+    "Backstage stays private A guest you send backstage can still talk with you. Viewers and the recording never get their mic or camera. How it works"
+   ],
+   [
+    "li",
+    "Go live and record in one press Go live + record does both. When you end the live show, it asks if you want to keep recording. How it works"
+   ],
+   [
+    "li",
+    "We email you when it's ready When a studio recording is saved, you get one email with a button to open it in your Library. How it works"
+   ],
+   [
+    "li",
+    "Fix a misspelled name Type the right spelling once. We fix it in the transcript, captions, title, notes and the clips you pick. How it works"
+   ],
+   [
+    "li",
+    "Send us a recording Paste a Zoom share link and we bring the recording into your Library, with your guest's name and photo if you add them. How it works"
+   ],
+   [
+    "li",
+    "Invite a guest, let them pick a time Send an invite with one button. With your booking page on, guests pick a time that suits you both. How it works"
+   ],
+   [
+    "li",
+    "Post a picture, not just clips Your saved pictures sit beside your clips. Pick one, check the caption and post it, or download it. How it works"
    ],
    [
     "h2",
@@ -3227,7 +3263,19 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Press Enter studio. Going in doesn't start anything: you choose when to record and when to go live."
+    "c Under your camera, Look behind you shows what's in your shot. Tidy up, keep anything private out of view, and avoid a bright window behind you. Turn on Blur to soften your background."
+   ],
+   [
+    "p",
+    "d Hear how you sound: press Test my sound and say a few words. It plays them back so you hear what your guests will hear. If we couldn't hear you, pick another mic, move closer and press Try again."
+   ],
+   [
+    "p",
+    "Neither check stops you going in."
+   ],
+   [
+    "p",
+    "e Press Enter studio. Going in doesn't start anything: you choose when to record and when to go live."
    ],
    [
     "p",
@@ -3235,7 +3283,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "The bar at the bottom has Mic, Camera, Share (your screen), Invite, Notes, Settings and Leave. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded."
+    "The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded."
    ],
    [
     "h2",
@@ -3310,12 +3358,16 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "A guest who's backstage can still hear you and talk to you, but isn't in the recording or the live show. They see \"You're backstage\" until you bring them on."
    ],
    [
+    "p",
+    "Backstage is private. People watching your live show never get the mic or camera of someone backstage, and neither does your recording. When you bring a guest on, the show picks them up in under half a second, so give them a beat before they speak."
+   ],
+   [
     "h2",
     "5 Record"
    ],
    [
     "p",
-    "a Press Record at the top. A red timer shows it's running."
+    "a Press Record at the top left, beside your studio's name. A red timer shows it's running."
    ],
    [
     "p",
@@ -3327,6 +3379,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "When the recording is saved, we email you once: Your studio recording is in your Library, with a button to open it. It goes only to you, never to your guests."
+   ],
+   [
+    "p",
     "The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Record again."
    ],
    [
@@ -3335,7 +3391,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a In your studio, press Go live + record at the top. Check where it goes and the title of your show, and go. Connect YouTube once first: on Studios, press Connections, pick YouTube and press Connect YouTube. Already in your studio? Press + beside Going to."
+    "a In your studio, press Go live + record at the top right. Check where it goes and the title of your show, and go. Connect YouTube once first: on Studios, press Connections, pick YouTube and press Connect YouTube. Already in your studio? Press + beside Going to."
    ],
    [
     "p",
@@ -3872,6 +3928,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "A whole episode goes to YouTube only. Instagram takes videos up to 15 minutes, and short videos do better on the other apps. So for Instagram, TikTok, Facebook, LinkedIn, X and Threads, post the episode's clips: Choose clips to post → takes you to them."
+   ],
+   [
+    "li",
+    "A picture: on Social, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up."
    ],
    [
     "li",
@@ -5621,4 +5681,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/","One platform, from the first speaker to the last clip"],["/","A control room your whole team can run"],["/","Real-time edits and clips"],["/","Post everywhere from one place"],["/","Find the mil/vet voices worth working with, and see who's really listening"],["/","Built by people who put shows on the air"],["/","Got an event coming up?"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Most asked"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/","One platform, from the first speaker to the last clip"],["/","A control room your whole team can run"],["/","Real-time edits and clips"],["/","Post everywhere from one place"],["/","Find the mil/vet voices worth working with, and see who's really listening"],["/","Built by people who put shows on the air"],["/","Got an event coming up?"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Most asked"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];

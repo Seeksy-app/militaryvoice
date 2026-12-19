@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
-import { ArrowRight, BarChart3, BadgeDollarSign, Check, ChevronDown, Info, Mic, Scissors, Sparkles } from "lucide-react";
+import { ArrowRight, BarChart3, BadgeDollarSign, CalendarCheck, Check, ChevronDown, EyeOff, Image as ImageIcon, Inbox, Info, Mail, Mic, ScanFace, Scissors, SpellCheck, Sparkles, Video } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { BrandMark } from "@/components/BrandMark";
@@ -188,10 +188,22 @@ const SECS: Sec[] = [
 
 // Only things that work today.
 const USES: [typeof Mic, string, string][] = [
-  [Mic, "Go live everywhere", "Your page, YouTube and Facebook at once, from the browser."],
+  [Mic, "Go live everywhere", "Your page, YouTube, Facebook, Twitch and more at once, from the browser."],
   [Scissors, "Clips for every app", "Three shapes, captions burned in."],
   [BadgeDollarSign, "Know your worth", "What to ask a brand, with the sums behind it."],
   [BarChart3, "Share with a brand", "A media kit with your real numbers."],
+];
+
+// More in your studio and show (Andrew, 19 Dec: "approved"): smaller things that work today, each with its help.
+const MORE: [typeof Mic, string, string, string][] = [
+  [ScanFace, "Check your shot and your sound", "Before you go in, see what's behind you, blur it with one switch, and hear your own voice played back.", "/help/studio#enter"],
+  [EyeOff, "Backstage stays private", "A guest you send backstage can still talk with you. Viewers and the recording never get their mic or camera.", "/help/studio#backstage"],
+  [Video, "Go live and record in one press", "Go live + record does both. When you end the live show, it asks if you want to keep recording.", "/help/studio#live"],
+  [Mail, "We email you when it's ready", "When a studio recording is saved, you get one email with a button to open it in your Library.", "/help/studio#record"],
+  [SpellCheck, "Fix a misspelled name", "Type the right spelling once. We fix it in the transcript, captions, title, notes and the clips you pick.", "/help/podcast#fix-name"],
+  [Inbox, "Send us a recording", "Paste a Zoom share link and we bring the recording into your Library, with your guest's name and photo if you add them.", "/help/send-a-recording"],
+  [CalendarCheck, "Invite a guest, let them pick a time", "Send an invite with one button. With your booking page on, guests pick a time that suits you both.", "/help/guests"],
+  [ImageIcon, "Post a picture, not just clips", "Your saved pictures sit beside your clips. Pick one, check the caption and post it, or download it.", "/help/postify#post"],
 ];
 
 const FREE: [string, string][] = [
@@ -207,6 +219,8 @@ const FAQ: [string, string][] = [
   ["How do you count downloads?", "The way sponsors count them: one per listener per episode per day, with bots and repeat requests left out."],
   ["What does Pōstify cost?", "Clips use credits. Each plan comes with credits every month, and Pōstify shows the cost before you start."],
   ["Do I need to install anything?", "No. The Studio, Pōstify and your stats all run in the browser."],
+  ["Will viewers see someone who's backstage?", "No. Viewers and the recording only get the people on stage. Someone backstage can talk with you, but their mic and camera never reach your audience."],
+  ["What if a guest's name comes out spelled wrong?", "Open the episode and press Fix a misspelled name. Type the right spelling once, and we fix it in the transcript, captions, title, notes and any clips you tick."],
 ];
 
 function Tip({ children, tip }: { children: ReactNode; tip: string }) {
@@ -263,7 +277,23 @@ export default function Features() {
           ))}
         </div>
 
-        <section className="mt-24 border-t border-border pt-12">
+        <section className="mt-24 border-t border-border pt-12" data-testid="features-more">
+          <h2 className="text-balance text-[28px] font-bold tracking-tight text-[#000741] dark:text-white" style={HEAD}>More in your studio and show</h2>
+          <ul className="mt-6 grid gap-x-10 gap-y-7 sm:grid-cols-2">
+            {MORE.map(([Ic, t, d, href]) => (
+              <li key={t} className="flex items-start gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: NAVY }}><Ic className="h-[18px] w-[18px]" /></span>
+                <span className="min-w-0">
+                  <span className="block text-balance text-[15px] font-semibold">{t}</span>
+                  <span className="mt-0.5 block text-pretty text-[14px] leading-snug text-muted-foreground">{d}</span>
+                  <Link href={href} className="mt-1.5 inline-flex items-center gap-1 text-[14px] font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]">How it works <ArrowRight className="h-3.5 w-3.5" /></Link>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="mt-20 border-t border-border pt-12">
           <h2 className="text-[28px] font-bold tracking-tight text-[#000741] dark:text-white" style={HEAD}>Free to start</h2>
           <ul className="mt-5 grid gap-3 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
             {FREE.map(([t, tip]) => <li key={t} className="flex items-center gap-2"><Check className="h-4 w-4 text-[#067647] dark:text-[#75e0a7]" strokeWidth={3} /><Tip tip={tip}>{t}</Tip></li>)}
