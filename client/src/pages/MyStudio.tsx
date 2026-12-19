@@ -3,6 +3,7 @@ import { TIP_TEXT, useLookCheck, type LookTip } from "@/components/room/lookChec
 import { blurNote, readBlur, saveBlur, useBlur, type BlurState } from "@/components/room/blur";
 import { FRAMING_TIPS, FramingGuide, MicStatus, ScanSweep, mediaProblem } from "@/components/room/CheckIn";
 import { BlockedHelp, blockedKinds, type Blocked } from "@/components/room/blocked";
+import { useAudioTest } from "@/components/room/audioTest";
 import { useCompactHelp, useHideHelpOnPhone } from "@/lib/helpPlacement";
 import { PRACTICE_NAME, practice, usePractice } from "@/components/room/practiceGuest";
 import { startScreenShare } from "@/components/room/screenShare";
@@ -16,7 +17,7 @@ import {
 import { ConnectionState, DisconnectReason, LocalVideoTrack, Track, type Participant } from "livekit-client";
 import {
   ArrowLeft, Check, Circle, Clapperboard, Copy, ExternalLink, Image as ImageIcon, Loader2, LogOut, MessageSquare, Mic, MicOff, MonitorUp, MoreHorizontal, NotebookPen, Presentation,
-  ArrowDownToLine, ArrowUpToLine, ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserPlus, UserRound, Users, Video, VideoOff, X, } from "lucide-react";
+  ArrowDownToLine, ArrowUpToLine, Headphones, RotateCw, ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserPlus, UserRound, Users, Video, VideoOff, X, } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { clearStudioReturn, markStudioReturn, saveStudioSetup, takeStudioReturn } from "@/lib/studioReturn";
 import { StudioCaptions } from "@/components/captions/LiveCaptions";
@@ -259,6 +260,8 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
   const [busy, setBusy] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
+  // The live mic, for Hear how you sound (no second browser prompt).
+  const [micTrack, setMicTrack] = useState<MediaStreamTrack | null>(null);
   // The preview's camera as a LiveKit track, so the same background blur as in the studio can run on it.
   const [preview, setPreview] = useState<LocalVideoTrack | null>(null);
   const [blur, setBlurState] = useState(readBlur);
@@ -287,6 +290,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
           setPreview(cam0);
         }
         setDevices(await navigator.mediaDevices.enumerateDevices());
+        setMicTrack(s.getAudioTracks()[0] ?? null);
         if (mic && s.getAudioTracks().length) {
           ctx = new AudioContext();
           const an = ctx.createAnalyser();
@@ -313,6 +317,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
       stop = true; cancelAnimationFrame(raf); void ctx?.close();
       const t = cam0;
       setPreview(null);
+      setMicTrack(null);
       if (t) void t.stopProcessor().catch(() => {}).finally(() => t.detach());
       stream.current?.getTracks().forEach((x) => x.stop()); stream.current = null;
     };
@@ -381,12 +386,10 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
               </div>
               <MicStatus mic={mic} problem={problem} heard={heard} />
             </div>
-            {(cams.length > 1 || mics.length > 1 || (cam && !problem)) && <div className="mt-2.5 flex flex-wrap items-center gap-2 px-1 sm:mt-3">
+            {(cams.length > 1 || mics.length > 1) && <div className="mt-2.5 flex flex-wrap items-center gap-2 px-1 sm:mt-3">
               {cams.length > 1 && <Select wrap="min-w-[7.5rem] flex-1" aria-label="Camera" className={select} value={camId ?? ""} onChange={(e) => setCamId(e.target.value || undefined)}><option value="">Camera: default</option>{cams.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || "Camera"}</option>)}</Select>}
               {mics.length > 1 && <Select wrap="min-w-[7.5rem] flex-1" aria-label="Microphone" className={select} value={micId ?? ""} onChange={(e) => setMicId(e.target.value || undefined)}><option value="">Mic: default</option>{mics.map((d) => <option key={d.deviceId} value={d.deviceId}>{d.label || "Microphone"}</option>)}</Select>}
-              {cam && !problem && <BlurSwitch on={blur} state={blurState} onChange={setBlur} compact />}
             </div>}
-            <BlurNote state={blurState} />
             {problem && !denied && <p className="mt-3 px-1 text-sm font-medium text-[#b42318]">{problem}</p>}
             {denied && (
               <div className="mt-3 rounded-xl border-2 border-[#d92d20] bg-white px-3.5 py-3 text-sm font-semibold text-[#101828]" role="alert" data-testid="studio-blocked">
@@ -405,6 +408,14 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
                 <p className="text-balance text-sm font-semibold text-[#067647]">You look great. Good light, good framing.</p>
               </div>
             ))}
+            {/* Two quick checks before going in (Riccoh's feedback, Andrew 19 Dec: "go with proposed"): what's behind you, with
+                the blur switch beside it, and how you sound. Neither blocks going in. */}
+            {cam && !problem && (
+              <CheckRow icon={<ImageIcon className="h-5 w-5" />} title="Look behind you" line="What's in the shot? Tidy, nothing private on show, no bright window behind you." testid="check-background"
+                right={<BlurSwitch on={blur} state={blurState} onChange={setBlur} compact />} />
+            )}
+            <BlurNote state={blurState} />
+            {mic && micTrack && <SoundCheck key={micTrack.id} track={micTrack} />}
           </section>
 
           <section className="w-full lg:max-w-[420px] lg:pt-2">
@@ -433,6 +444,56 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
         </main>
       )}
     </div>
+  );
+}
+
+/** One check under the camera on the set-up screen: an icon, what to check, and its control. */
+function CheckRow({ icon, title, line, right, testid, children }: { icon: ReactNode; title: string; line: ReactNode; right?: ReactNode; testid: string; children?: ReactNode }) {
+  return (
+    <div className="mt-2.5 rounded-xl border border-[#e4e7ec] bg-white px-3.5 py-3 sm:mt-3" data-testid={testid}>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f2f4f7] text-[#344054]" aria-hidden>{icon}</span>
+        <div className="min-w-[12rem] flex-1">
+          <p className="text-sm font-semibold text-[#101828]">{title}</p>
+          <div className="text-[13px] text-[#667085] [text-wrap:pretty]">{line}</div>
+        </div>
+        {right && <div className="ml-auto shrink-0">{right}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/**
+ * Hear how you sound (Riccoh: he "wasn't sure his audio was good enough"; Andrew 19 Dec: "go with proposed"): five
+ * seconds from the picked mic, played straight back, then "Sound good?". The Radio check-in's test, on this screen's look.
+ * The host and guests both get it; nothing is uploaded or kept, and going in works without it.
+ */
+function SoundCheck({ track }: { track: MediaStreamTrack }) {
+  const { state, setState, left, run } = useAudioTest(track);
+  const quiet = "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-3 text-[13px] font-semibold text-[#344054] hover:bg-[#f9fafb]";
+  const line = {
+    idle: "Record five seconds, then play it back. Headphones stop echo.",
+    recording: <span className="flex items-center gap-2 font-semibold text-[#101828]" aria-live="polite"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#d92d20]" />Say a few words… <span className="tabular-nums">{left}</span></span>,
+    playing: <span className="flex items-center gap-2 font-semibold text-[#101828]" aria-live="polite"><Play className="h-4 w-4" />Playing it back. This is how you sound.</span>,
+    heard: <span className="font-semibold text-[#101828]">Sound good?</span>,
+    quiet: <span className="font-semibold text-[#b42318]" role="alert">We couldn't hear you. Pick another mic above, move closer, then try again.</span>,
+    good: <span className="flex items-center gap-1.5 font-semibold text-[#067647]"><Check className="h-4 w-4" />You sound good.</span>,
+  }[state];
+  const right = state === "idle" ? <button type="button" onClick={run} className={quiet} data-testid="sound-check-start"><Play className="h-4 w-4" />Test my sound</button>
+    : state === "quiet" ? <button type="button" onClick={run} className={quiet} data-testid="sound-check-again"><RotateCw className="h-4 w-4" />Try again</button>
+    : state === "good" ? <button type="button" onClick={run} className="text-[13px] font-semibold text-[#053877] hover:underline" data-testid="sound-check-again">Test again</button>
+    : undefined;
+  return (
+    <CheckRow icon={<Headphones className="h-5 w-5" />} title="Hear how you sound" line={line} right={right} testid="sound-check">
+      {state === "heard" && (
+        <div className="mt-2.5 flex flex-wrap gap-2 sm:pl-12">
+          <button type="button" onClick={() => setState("good")} className="flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 text-[13px] font-bold text-white sm:flex-none sm:px-4" style={{ background: NAVY }} data-testid="sound-check-good"><Check className="h-4 w-4" />Yes, sounds good</button>
+          <button type="button" onClick={run} className={`${quiet} flex-1 justify-center sm:flex-none`} data-testid="sound-check-again"><RotateCw className="h-4 w-4" />Try again</button>
+          <p className="w-full text-[12.5px] text-[#667085] [text-wrap:pretty]">Not right? Pick another mic above, move closer, or plug in headphones.</p>
+        </div>
+      )}
+    </CheckRow>
   );
 }
 
