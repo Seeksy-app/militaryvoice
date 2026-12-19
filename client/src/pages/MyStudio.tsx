@@ -16,7 +16,7 @@ import {
 import { ConnectionState, DisconnectReason, LocalVideoTrack, Track, type Participant } from "livekit-client";
 import {
   ArrowLeft, Check, Circle, Clapperboard, Copy, ExternalLink, Image as ImageIcon, Loader2, LogOut, MessageSquare, Mic, MicOff, MonitorUp, MoreHorizontal, NotebookPen, Presentation,
-  ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserPlus, UserRound, Users, Video, VideoOff, X, } from "lucide-react";
+  ArrowDownToLine, ArrowUpToLine, ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserPlus, UserRound, Users, Video, VideoOff, X, } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { clearStudioReturn, markStudioReturn, saveStudioSetup, takeStudioReturn } from "@/lib/studioReturn";
 import { StudioCaptions } from "@/components/captions/LiveCaptions";
@@ -666,17 +666,11 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {owner && studio && <ScheduleControl lead={<span className="hidden sm:inline" aria-hidden>·</span>} />}
           </div>
         </div>
+        {/* Record and Live apart, one on each side of the bar (Riccoh: "Frank-proof"; Andrew 19 Dec: "go with proposed"):
+            Record sits by the studio's name, Live stays far right. Same buttons and states, the red Recording kept. */}
         {owner && studio && (
-          // Two starts, one way per job (Andrew, 22 Nov: "you want to go live, or you want just to record, record and go
-          // live"): Record, and Go live (its sheet ticks "Also record to my Library"). Each turns into its own state with its
-          // own Stop or End; the old "Record to your Library" pill and "Not live yet" chip are gone.
-          <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-2.5">
-            {live?.watchUrl && <a href={live.watchUrl} target="_blank" rel="noreferrer" className="hidden items-center gap-1 text-[13px] font-semibold text-[#053877] underline-offset-2 hover:underline lg:flex">Watch <ExternalLink className="h-3.5 w-3.5" /></a>}
-            {/* Live captions (Andrew, 30 Nov): two checks and the last line heard. Hidden until the server has the setting. */}
-            <StudioCaptions room={room} />
-            <button type="button" onClick={copyInvite} aria-label="Invite guests" title="Invite guests" className="hidden h-[42px] items-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-3 text-sm font-semibold hover:bg-[#f9fafb] lg:flex xl:px-4" data-testid="my-studio-invite"><UserPlus className="h-[18px] w-[18px]" /><span className="hidden xl:inline">Invite guests</span></button>
-            {/* Where the show goes, beside Record: each circle one click on or off (25 Nov). */}
-            <DestinationBar studio={studio} live={!!live} onAdd={() => setAddDest(true)} />
+          <div className="flex shrink-0 items-center gap-3 whitespace-nowrap lg:gap-3.5" data-testid="my-studio-record-slot">
+            <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />
             {rec ? (
               <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#fef3f2] ring-1 ring-inset ring-[#fecdca]" data-testid="badge-recording">
                 <span className="flex h-full items-center gap-2 pl-3.5 pr-3 text-sm font-bold tabular-nums text-[#b42318]" role="status" aria-label={`Recording, ${clock(rec.since, now)}`}>
@@ -694,6 +688,20 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
                 {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Circle className="h-2.5 w-2.5 fill-current" />} Record
               </button>
             ) : null}
+          </div>
+        )}
+        {owner && studio && (
+          // Two starts, one way per job (Andrew, 22 Nov: "you want to go live, or you want just to record, record and go
+          // live"): Record, and Go live (its sheet ticks "Also record to my Library"). Each turns into its own state with its
+          // own Stop or End; the old "Record to your Library" pill and "Not live yet" chip are gone.
+          <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-2.5">
+            {live?.watchUrl && <a href={live.watchUrl} target="_blank" rel="noreferrer" className="hidden items-center gap-1 text-[13px] font-semibold text-[#053877] underline-offset-2 hover:underline lg:flex">Watch <ExternalLink className="h-3.5 w-3.5" /></a>}
+            {/* Live captions (Andrew, 30 Nov): two checks and the last line heard. Hidden until the server has the setting. */}
+            <StudioCaptions room={room} />
+            <button type="button" onClick={copyInvite} aria-label="Invite guests" title="Invite guests" className="hidden h-[42px] items-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-3 text-sm font-semibold hover:bg-[#f9fafb] lg:flex xl:px-4" data-testid="my-studio-invite"><UserPlus className="h-[18px] w-[18px]" /><span className="hidden xl:inline">Invite guests</span></button>
+            {/* Where the show goes, beside Record: each circle one click on or off (25 Nov). */}
+            <DestinationBar studio={studio} live={!!live} onAdd={() => setAddDest(true)} />
+            <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />
             {live ? (
               <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#d92d20] text-white" data-testid="badge-live">
                 <span className="flex items-center pl-4 pr-3 text-sm font-extrabold tabular-nums">LIVE {clock(live.since, now)}</span>
@@ -1017,7 +1025,7 @@ function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit;
   }, [measure]);
   useEffect(measure, [cams.length, measure]);
   const nudge = (dir: 1 | -1) => {
-    row.current?.scrollBy({ left: dir * 188, behavior: "smooth" });
+    row.current?.scrollBy({ left: dir * (owner ? 236 : 188), behavior: "smooth" });
     window.setTimeout(measure, 450); // a smooth scroll doesn't always send its last scroll event
   };
   return (
@@ -1096,12 +1104,15 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
     window.addEventListener("keydown", key);
     return () => { window.removeEventListener("resize", close); window.removeEventListener("keydown", key); };
   }, [isOpen]);
+  const tileBtn = "flex h-9 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold disabled:cursor-default";
   const item = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[14px] font-medium text-[#101828] hover:bg-[#f2f4f7] disabled:cursor-default disabled:text-[#98a2b3] disabled:hover:bg-transparent";
   return (
     // StreamYard's tile (Andrew, 21 Nov: "should look like 2nd image"): the picture on top, mic and ⋯
     // in one pill over it, the name underneath. On stage shows as a gold edge, talking as a green ring.
-    <div className={`relative w-44 shrink-0 overflow-hidden rounded-xl border-2 bg-white ${scenes && on ? "border-[#F0A71F]" : "border-[#e4e7ec]"} ${speaking && !muted ? "ring-2 ring-[#12b76a] ring-offset-1" : ""} ${on ? "" : "opacity-70"}`} data-testid="strip-person" data-on-stage={on ? "yes" : "no"}>
-      <div className="relative aspect-video w-full bg-[#e4e7ec]"><MiniFace t={t} /></div>
+    <div className={`relative ${owner ? "w-56" : "w-44"} shrink-0 overflow-hidden rounded-xl border-2 bg-white ${scenes && on ? "border-[#F0A71F]" : "border-[#e4e7ec]"} ${speaking && !muted ? "ring-2 ring-[#12b76a] ring-offset-1" : ""} ${on || owner ? "" : "opacity-70"}`} data-testid="strip-person" data-on-stage={on ? "yes" : "no"}>
+      {/* Backstage dims the picture; for the host only the picture, so the On stage button stays full strength. */}
+      <div className={`relative aspect-video w-full bg-[#e4e7ec] ${!on && owner ? "opacity-60" : ""}`}><MiniFace t={t} /></div>
+      {owner && guest && muted && <span className="absolute left-2.5 top-2.5 flex h-7 items-center gap-1 rounded-md bg-[#d92d20] px-2 text-xs font-bold text-white" data-testid="strip-muted"><MicOff className="h-3.5 w-3.5" />Muted</span>}
       <div className="absolute right-2.5 top-2.5 flex h-7 items-center gap-0.5 rounded-full bg-white px-1 shadow-[0_1px_3px_rgba(16,24,40,0.25)]">
         {cam ? <span className="flex h-6 w-6 items-center justify-center text-[#475467]" aria-label="Extra camera"><Video className="h-4 w-4" /></span>
           : <span className={`flex h-6 w-6 items-center justify-center rounded-full ${muted ? "text-[#d92d20]" : speaking ? "text-[#067647]" : "text-[#475467]"}`} data-testid="strip-mic" aria-label={muted ? "Mic off" : "Mic on"}>{muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</span>}
@@ -1112,8 +1123,29 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
       <div className="flex h-8 items-center gap-1.5 px-2 text-left text-xs font-semibold">
         {cam ? <Video className="h-3.5 w-3.5 shrink-0 text-[#667085]" /> : <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />}
         <span className="min-w-0 flex-1 truncate">{name}{p.isLocal ? " (you)" : ""}</span>
-        {scenes && !on && <span className="shrink-0 text-[11px] font-semibold text-[#667085]" data-testid="strip-backstage">Backstage</span>}
+        {scenes && (on ? (owner && (guest || cam) ? <span className="shrink-0 text-[11px] font-bold text-[#B9770E]" data-testid="strip-onstage">On stage</span> : null)
+          : <span className="shrink-0 text-[11px] font-semibold text-[#667085]" data-testid="strip-backstage">Backstage</span>)}
       </div>
+      {/* The two jobs as buttons you can see (Riccoh: "big, clear buttons to mute guests and bring them in and out";
+          Andrew 19 Dec: "go with proposed"): Mute, and Backstage or On stage. ⋯ keeps Remove. A host can't unmute anyone. */}
+      {owner && (guest || cam) && (!cam || scenes) && (
+        <div className="flex gap-1.5 px-2 pb-2" data-testid="strip-controls">
+          {!cam && (
+            <button type="button" disabled={muted || busy} onClick={() => void act("/api/host/my-studio/mute", `Couldn't mute ${first}`)} className={`${tileBtn} border ${muted ? "border-[#e4e7ec] text-[#98a2b3]" : "border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]"}`} aria-label={muted ? `${name}'s mic is off` : `Mute ${name}`} data-testid="strip-mute">
+              <MicOff className="h-4 w-4" />{muted ? "Mic off" : "Mute"}
+            </button>
+          )}
+          {scenes && (on ? (
+            <button type="button" onClick={() => void kit.backstage(p.identity, true)} className={`${tileBtn} border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label={`Send ${name} backstage`} data-testid="strip-stage-off">
+              <ArrowDownToLine className="h-4 w-4" />Backstage
+            </button>
+          ) : (
+            <button type="button" onClick={() => void kit.backstage(p.identity, false)} className={`${tileBtn} bg-[#F0A71F] text-[#1d1300] hover:brightness-105`} aria-label={`Bring ${name} on stage`} data-testid="strip-stage-on">
+              <ArrowUpToLine className="h-4 w-4" />On stage
+            </button>
+          ))}
+        </div>
+      )}
       {menu && (
         <>
           <button type="button" aria-label="Close" className="fixed inset-0 z-30 cursor-default" onClick={() => setMenu(null)} />
@@ -1128,13 +1160,9 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
                 </div>
               </div>
             ) : <>
-              {scenes && <button type="button" onClick={() => { setMenu(null); void kit.backstage(p.identity, !on); }} className={item}><Users className="h-[18px] w-[18px]" /> {on ? "Send backstage" : "Bring on stage"}</button>}
               {cam ? <>
-                {scenes && <div className="my-1 h-px bg-[#eaecf0]" />}
                 <button type="button" onClick={() => { setMenu(null); void stopExtraCamera(p.identity); }} className={`${item} text-[#b42318]`} data-testid="strip-cam-off"><VideoOff className="h-[18px] w-[18px]" /> Turn off this camera</button>
               </> : <>
-                <button type="button" disabled={muted || busy} onClick={() => void act("/api/host/my-studio/mute", `Couldn't mute ${first}`)} className={item} data-testid="strip-mute"><MicOff className="h-[18px] w-[18px]" /> {muted ? "Their mic is off" : `Mute ${first}'s mic`}</button>
-                <div className="my-1 h-px bg-[#eaecf0]" />
                 <button type="button" onClick={() => setMenu({ ...menu, confirm: true })} className={`${item} text-[#b42318]`} data-testid="strip-remove"><LogOut className="h-[18px] w-[18px]" /> Remove from studio</button>
               </>}
             </>}

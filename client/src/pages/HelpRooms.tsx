@@ -52,7 +52,8 @@ export default function HelpRooms() {
         </HelpSection>
 
         <HelpSection n={4} id="backstage" title="On stage and backstage">
-          <p>Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest has <strong>Send backstage</strong> and <strong>Bring on stage</strong>.</p>
+          <p>Everyone in your studio shows on the stage unless you send them backstage. Under the stage, each guest's card has two buttons: <strong>Mute</strong>, and <strong>Backstage</strong> (or <strong>On stage</strong> when they're backstage).</p>
+          <p className="mt-3">A red <strong>Muted</strong> mark shows on a guest you've muted. Only they can turn their mic back on.</p>
           <p className="mt-3">A guest who's backstage can still hear you and talk to you, but isn't in the recording or the live show. They see "You're backstage" until you bring them on.</p>
         </HelpSection>
 
