@@ -118,6 +118,9 @@ const ctl = "h-9 rounded-md border border-input bg-background px-2.5 text-sm tex
 
 export function IntroOutroPanel() {
   const q = useQuery<Voiced>({ queryKey: QK, queryFn: async () => (await apiRequest("GET", "/api/host/voiced")).json() });
+  // Which way to Production (PM for Andrew, 19 Dec: one rule). Free hosts buy Pro with Production on Pricing; anyone with a
+  // plan (Scale or Pro, paid or gifted) can't check out a second plan, so their way is Plan & billing.
+  const plan = useQuery<{ plan?: { key: string } | null }>({ queryKey: ["/api/host/features"] });
   const d = q.data;
   if (q.isLoading) return <div className="flex h-40 items-center justify-center text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>;
   if (!d || !d.production) {
@@ -126,7 +129,7 @@ export function IntroOutroPanel() {
         <p className="rounded-xl border border-dashed border-border px-3.5 py-3 text-sm text-muted-foreground">
           With the Production add-on, every episode gets a spoken intro and outro over your music, on a card with your guest.{" "}
           {/* Upgrade goes to the plans (Andrew via PM, 19 Dec): Production is an add-on to Pro, ticked on the Pro card. */}
-          <Link href="/pricing#production" className="whitespace-nowrap font-bold text-[#053877] underline-offset-2 hover:underline dark:text-[#8fb5e8]" data-testid="intro-outro-upgrade">Upgrade</Link>
+          <Link href={plan.data?.plan ? "/host/dashboard/billing" : "/pricing#production"} className="whitespace-nowrap font-bold text-[#053877] underline-offset-2 hover:underline dark:text-[#8fb5e8]" data-testid="intro-outro-upgrade">{plan.data?.plan?.key === "pro" ? "Add Production" : "Upgrade"}</Link>
         </p>
       </div>
     );
