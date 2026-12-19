@@ -32,7 +32,21 @@ const TURN_CHARGE_MAX_S = 120;
 const AUDIO_MAX = 2 * 1024 * 1024;
 const TURNS_PER_HOUR = 150;
 /** Participants that are ours and hear nothing of the host's practice worth worrying about. */
-const BOT_PREFIXES = ["captions-", "booth-captions", "listener-", "feed-", "player-"];
+// Our own connections, never a person: captions and listeners, feeds, the media player, and the host page's own
+// hidden "Stage view" (view-<id>-…, roomStage.ts), which blocked Andrew's first try on 19 Dec as "someone else".
+const BOT_PREFIXES = ["captions-", "booth-captions", "listener-", "feed-", "player-", "view-"];
+/** LiveKit participant kinds that are machines, not people: ingress (stream-in), egress (recorder), agents. A phone
+ *  caller (SIP, 3) is a person and counts. */
+const MACHINE_KINDS = new Set([1, 2, 4]);
+
+/** Whether one participant in their studio is someone else who could hear the practice: not the host (any of their
+ *  own tabs or devices joins as role host), not one of our own connections, not a machine. */
+export function countsAsSomeoneElse(p: { identity: string; kind?: number; attributes?: Record<string, string> }): boolean {
+  if (p.attributes?.role === "host") return false;
+  if (BOT_PREFIXES.some((x) => p.identity.startsWith(x))) return false;
+  if (p.kind !== undefined && MACHINE_KINDS.has(Number(p.kind))) return false;
+  return true;
+}
 
 type Mode = "off" | "admin" | "everyone";
 type Switch = { mode: Mode; dayCapMin: number };
@@ -92,10 +106,8 @@ async function studioBusy(email: string): Promise<string | null> {
   if (!s) return null;
   if (s.recordingEgressId || s.liveEgressId) return "You're recording or live. Practice when the show is over.";
   try {
-    const others = (await rooms().listParticipants(`my-${s.id}`)).filter((p) => {
-      const role = (p.attributes as Record<string, string> | undefined)?.role;
-      return role !== "host" && !BOT_PREFIXES.some((x) => p.identity.startsWith(x));
-    });
+    const others = (await rooms().listParticipants(`my-${s.id}`)).filter((p) =>
+      countsAsSomeoneElse({ identity: p.identity, kind: Number(p.kind), attributes: p.attributes as Record<string, string> | undefined }));
     if (others.length) return "Someone else is in your studio. Practice when it's just you.";
   } catch { /* the room isn't up: nobody else is in it */ }
   return null;
