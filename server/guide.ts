@@ -25,6 +25,7 @@ import { runTool } from "./teamDesk.js";
 import { GUIDE_TARGETS, guideTarget } from "../shared/guideTargets.js";
 import { guideById, guideFace, guideOfSettings, isAge, type GuideAge } from "../shared/guides.js";
 import { registerPracticeGuest } from "./practiceGuest.js";
+import { registerQueues } from "./queues.js";
 
 export const ERYN = "DXFkLCBUTmvXpp2QwZjA";
 const OPEN = /\[\[OPEN:([a-z-]+)\]\]/;
@@ -133,6 +134,7 @@ const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 export function registerGuide(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
   // The talking practice guest rides along with the guide (same voice services; off until its admin switch is on).
   registerPracticeGuest(app, requireHostSession, requireAdmin);
+  registerQueues(app, requireAdmin);
   /** Is there a guide on this account? The panel shows only when enabled. */
   /** What the panel shows when the guide is on (also what a pick returns). */
   const onShape = (g: GuideSettings) => ({ enabled: true, guideId: guideOfSettings(g)?.id ?? null, age: guideOfSettings(g)?.age ?? null, name: g.name, avatarUrl: g.avatarUrl, voice: !!eleven(), targets: GUIDE_TARGETS });
