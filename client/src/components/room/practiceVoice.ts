@@ -7,7 +7,7 @@
 // The conversation lives here only; Save downloads it to the host's computer.
 import { useSyncExternalStore } from "react";
 
-export type PracticePhase = "idle" | "starting" | "listening" | "thinking" | "speaking" | "ended" | "error";
+export type PracticePhase = "idle" | "starting" | "listening" | "thinking" | "speaking" | "paused" | "ended" | "error";
 export type PracticeLine = { who: "host" | "guest"; text: string };
 export type PracticeView = { phase: PracticePhase; lines: PracticeLine[]; guest: { id: string; name: string; face: string } | null; endsAt: number; minutesLeft: number | null; message: string };
 
@@ -32,6 +32,7 @@ let player: HTMLAudioElement | null = null;
 let timer: number | undefined;
 let clock: number | undefined;
 let run = 0; // bumps on stop, so late replies from an ended go are dropped
+let paused = false; // backstage: nothing is sent and the guest's voice is muted
 
 const post = async (url: string, body: unknown): Promise<Response> =>
   fetch(url, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -52,6 +53,7 @@ const recType = () => ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find
 /** Listen for one host turn: from now until 0.9 s of quiet after they've spoken. */
 function listen(mine: number) {
   if (mine !== run || !mic) return;
+  if (paused) { set({ phase: "paused" }); return; }
   set({ phase: "listening" });
   const type = recType();
   const chunks: Blob[] = [];
@@ -89,7 +91,8 @@ async function turn(mine: number, audio: Blob) {
   }
   if (!j.heard) return listen(mine);
   set({ lines: [...view.lines, { who: "host", text: j.heard }, ...(j.reply ? [{ who: "guest" as const, text: j.reply }] : [])], message: "" });
-  if (j.reply) await say(mine, j.reply);
+  // Backstage: the reply goes in the transcript, but no voice is made for it (nobody would hear it).
+  if (j.reply && !paused) await say(mine, j.reply);
   if (mine !== run) return;
   // The crisis step-out (server sends PRACTICE_CRISIS_LINE whole): it stays in the transcript and the practice stops.
   if (typeof j.reply === "string" && j.reply.startsWith(CRISIS_START)) return end(CRISIS_ENDED);
@@ -105,6 +108,7 @@ async function say(mine: number, text: string) {
   const url = URL.createObjectURL(await r.blob());
   if (mine !== run) { URL.revokeObjectURL(url); return; }
   player = new Audio(url);
+  player.muted = paused;
   await new Promise<void>((done) => {
     if (!player) return done();
     player.onended = () => done();
@@ -161,9 +165,26 @@ function end(message: string) {
   void stopPractice().then(() => set({ phase: "ended", message }));
 }
 
+/** Backstage pauses the talk (UI/UX, 19 Dec): what the host says isn't sent and the guest's voice is muted. A reply
+ *  already on its way finishes silently, and one that comes back while paused gets no voice. On stage again, it
+ *  listens. The go's time keeps running. */
+export function pausePractice(v: boolean): void {
+  if (paused === v) return;
+  paused = v;
+  // A reply already playing stays muted to its end; the next turn is heard.
+  if (player && v) player.muted = true;
+  if (v) {
+    window.clearInterval(timer);
+    if (rec && rec.state !== "inactive") { rec.onstop = null; rec.stop(); }
+    rec = null;
+    if (view.phase === "listening") set({ phase: "paused" });
+  } else if (view.phase === "paused") listen(run);
+}
+
 /** Stop everything at once: mic copy, the guest's voice, timers. Record and Go live call this first. */
 export async function stopPractice(): Promise<void> {
   run++;
+  // paused isn't reset here: the tile's backstage state owns it (a new go started while backstage stays paused).
   window.clearInterval(timer); window.clearInterval(clock);
   if (rec && rec.state !== "inactive") { rec.onstop = null; rec.stop(); }
   rec = null;

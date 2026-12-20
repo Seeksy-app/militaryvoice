@@ -426,7 +426,7 @@ export function RoomStage({ muted = true, onMediaEnded, className = "" }: { mute
   const pg = usePractice();
   // While the AI practice guest talks, its face and name, and the speaking ring (approved design, 19 Dec).
   const talk = useTalkingGuest();
-  const guest = useMemo(() => (pg.on ? [practiceTile(talk?.face ?? pg.face, talk)] : undefined), [pg.on, pg.face, talk?.face, talk?.name, talk?.speaking]);
+  const guest = useMemo(() => (pg.on && !pg.back ? [practiceTile(talk?.face ?? pg.face, talk)] : undefined), [pg.on, pg.back, pg.face, talk?.face, talk?.name, talk?.speaking]);
   const [conn, setConn] = useState<{ url: string; token: string; studioId: number; name: string; lookKey: string } | null>(null);
   useEffect(() => {
     let alive = true;

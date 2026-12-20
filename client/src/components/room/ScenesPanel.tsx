@@ -38,7 +38,8 @@ function useCast(kit: RoomKit): (s: Scene) => string[] {
     .map((p) => ({ name: p.name || p.identity, host: p.attributes?.role === "host", who: p.attributes?.who ?? p.identity }))
     .sort((a, b) => Number(b.host) - Number(a.host));
   // The practice guest counts in the scene pictures, as it does on the host's stage.
-  if (usePractice().on) roster.push({ name: PRACTICE_NAME, host: false, who: PRACTICE_ID });
+  const pg = usePractice();
+  if (pg.on && !pg.back) roster.push({ name: PRACTICE_NAME, host: false, who: PRACTICE_ID });
   return (s) => roster.filter((p) => p.host || !s.stage?.length || s.stage.includes(p.who)).map((p) => p.name);
 }
 const initials = (name: string) => name.trim().split(/\s+/).map((w) => w[0] ?? "").slice(0, 2).join("").toUpperCase();

@@ -3,9 +3,9 @@
 // says { on:false } for everyone else, and then nothing here shows and the silent stand-in works as before.
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarClock, CircleAlert, Download, FileText, Headphones, Loader2, Mic, ShieldCheck, Square, UserRound, Volume2, X } from "lucide-react";
-import { practice } from "./practiceGuest";
-import { CRISIS_ENDED, closePractice, downloadPractice, markEnded, startPractice, stopPractice, usePracticeTalk } from "./practiceVoice";
+import { ArrowDownToLine, CalendarClock, CircleAlert, Download, FileText, Headphones, Loader2, Mic, ShieldCheck, Square, UserRound, Volume2, X } from "lucide-react";
+import { practice, usePractice } from "./practiceGuest";
+import { CRISIS_ENDED, closePractice, downloadPractice, markEnded, pausePractice, startPractice, stopPractice, usePracticeTalk } from "./practiceVoice";
 
 const NAVY = "#053877";
 const RED = "#b42318";
@@ -263,7 +263,9 @@ function TalkPanel() {
     );
   }
 
-  const st = v.phase === "speaking"
+  const st = v.phase === "paused"
+    ? { icon: ArrowDownToLine, title: `${name} is backstage`, line: `${name === "Your guest" ? "They" : name} can't hear you. Press On stage to keep talking.`, bar: "#fff", ink: "#101828", tint: "#667085" }
+    : v.phase === "speaking"
     ? { icon: Volume2, title: `${name} is talking`, line: `Wait for ${name === "Your guest" ? "them" : name} to finish, then it's your turn.`, bar: "#fff", ink: "#101828", tint: "#079455" }
     : v.phase === "thinking"
       ? { icon: Loader2, title: `${name} is thinking`, line: "A second or two.", bar: "#fff", ink: "#101828", tint: NAVY }
@@ -303,6 +305,9 @@ export function PracticeTalk({ blocked, micId }: { blocked: string | null; micId
   const c = useCard();
   // Leaving the studio stops the guest's voice and the mic copy.
   useEffect(() => () => { void endPracticeTalk(); }, []);
+  // Backstage pauses the talk; on stage again, it listens (Andrew, 19 Dec).
+  const pg = usePractice();
+  useEffect(() => { pausePractice(pg.on && pg.back); }, [pg.on, pg.back]);
   if (!me?.on) return null;
   return (
     <>

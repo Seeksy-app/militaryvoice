@@ -695,10 +695,11 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   // The practice guest is never recorded or streamed: Record and Go live ask to take it off first (Andrew, 24 Nov).
   const [askPractice, setAskPractice] = useState<null | "record" | "live">(null);
   useEffect(() => () => practice.set(false), []);
-  const startRecord = () => { if (practice.isOn()) setAskPractice("record"); else void record(true); };
+  // Only an on-stage practice guest asks first; one backstage isn't drawn, so it doesn't block (19 Dec).
+  const startRecord = () => { if (practice.onStage()) setAskPractice("record"); else void record(true); };
   // Nothing picked to go live to: Go live opens Add a destination instead (the destinations mockup, 25 Nov).
   const goLive = () => { if (studio && !anyDestinationOn(studio)) setAddDest(true); else setSheet(true); };
-  const openLive = () => { if (practice.isOn()) setAskPractice("live"); else goLive(); };
+  const openLive = () => { if (practice.onStage()) setAskPractice("live"); else goLive(); };
   // End live asks once, and says what happens to the recording (Andrew, 17 Dec, option C: "I would not be sure if it was recording").
   const [endAsk, setEndAsk] = useState(false);
   const endLive = async (stopRecording: boolean) => {
@@ -1193,22 +1194,42 @@ function PracticeAdd() {
   );
 }
 
-/** The practice guest's card in the row: their guide's picture, the name tag, and one click to remove it. */
+/**
+ * The practice guest's card in the row, like a person's (Andrew, 19 Dec: "When you remove someone from stage, they should
+ * remain in the back stage"): On stage or Backstage, the same buttons and gold edge as a guest. Backstage keeps it in the
+ * row, off the stage and the scene pictures, and pauses the talking guest. Remove, the smaller button, takes it away.
+ */
 function PracticeTile({ scenes }: { scenes: boolean }) {
   const pg = usePractice();
   const talk = useTalkingGuest();
   if (!pg.on) return null;
+  const on = !pg.back;
+  const name = talk ? `${talk.name} · AI practice guest` : PRACTICE_NAME;
+  const tileBtn = "flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold";
+  const remove = () => { void endPracticeTalk(); practice.set(false); };
   return (
-    <div className={`relative w-44 shrink-0 overflow-hidden rounded-xl border-2 border-dashed bg-white ${scenes ? "border-[#F0A71F]" : "border-[#d0d5dd]"} ${talk?.speaking ? "shadow-[0_0_0_3px_#17b26a]" : ""}`} data-testid="strip-practice">
-      <div className="relative aspect-video w-full bg-[#e4e7ec]">
+    <div className={`relative w-56 shrink-0 overflow-hidden rounded-xl border-2 bg-white ${scenes && on ? "border-[#F0A71F]" : "border-[#e4e7ec]"} ${talk?.speaking && on ? "ring-2 ring-[#12b76a] ring-offset-1" : ""}`} data-testid="strip-practice" data-on-stage={on ? "yes" : "no"}>
+      <div className={`relative aspect-video w-full bg-[#e4e7ec] ${on ? "" : "opacity-60"}`}>
         <img src={talk?.face ?? pg.face} alt="" className="h-full w-full object-cover" />
         {/* On the picture, so the name below shows in full (it read "Practic…" beside this label). */}
         <span className="absolute bottom-2 left-2 rounded-[3px] bg-[#101828]/90 px-1.5 py-0.5 text-[11px] font-semibold text-white">Not recorded</span>
       </div>
-      <button type="button" onClick={() => { void endPracticeTalk(); practice.set(false); }} className="absolute right-2.5 top-2.5 flex h-7 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-bold text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.25)] hover:bg-[#f2f4f7]" data-testid="practice-remove"><X className="h-3.5 w-3.5" /> Remove</button>
       <div className="flex h-8 items-center gap-1.5 px-2 text-left text-xs font-semibold">
-        {talk ? <Volume2 className={`h-3.5 w-3.5 shrink-0 ${talk.speaking ? "text-[#079455]" : "text-[#667085]"}`} /> : <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />}
-        <span className="min-w-0 flex-1 truncate">{talk ? `${talk.name} · AI practice guest` : PRACTICE_NAME}</span>
+        {talk ? <Volume2 className={`h-3.5 w-3.5 shrink-0 ${talk.speaking && on ? "text-[#079455]" : "text-[#667085]"}`} /> : <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />}
+        <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
+        {scenes && (on ? <span className="shrink-0 text-[11px] font-bold text-[#B9770E]">On stage</span> : <span className="shrink-0 text-[11px] font-semibold text-[#667085]" data-testid="practice-backstage">Backstage</span>)}
+      </div>
+      <div className="flex gap-1.5 px-2 pb-2" data-testid="practice-controls">
+        {scenes && (on ? (
+          <button type="button" onClick={() => practice.setBack(true)} className={`${tileBtn} min-w-0 flex-1 border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label="Send the practice guest backstage" data-testid="practice-stage-off">
+            <ArrowDownToLine className="h-4 w-4" />Backstage
+          </button>
+        ) : (
+          <button type="button" onClick={() => practice.setBack(false)} className={`${tileBtn} min-w-0 flex-1 bg-[#F0A71F] text-[#1d1300] hover:brightness-105`} aria-label="Bring the practice guest on stage" data-testid="practice-stage-on">
+            <ArrowUpToLine className="h-4 w-4" />On stage
+          </button>
+        ))}
+        <button type="button" onClick={remove} className={`${tileBtn} ${scenes ? "shrink-0 px-2.5" : "flex-1"} border border-[#e4e7ec] text-[13px] font-semibold text-[#475467] hover:bg-[#f9fafb]`} aria-label="Remove the practice guest" data-testid="practice-remove"><X className="h-3.5 w-3.5" />Remove</button>
       </div>
     </div>
   );

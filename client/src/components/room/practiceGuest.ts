@@ -10,6 +10,9 @@ export const PRACTICE_ID = "guest-practice";
 export const PRACTICE_NAME = "Practice guest";
 
 let on = false;
+/** Backstage (Andrew, 19 Dec: "when you remove someone from stage, they should remain in the back stage"): still in the
+ *  row, not drawn on stage or in the scene pictures, and the talking guest is paused. Off the stage is never removed. */
+let back = false;
 let face = guideFace(DEFAULT_GUIDE, DEFAULT_AGE);
 let guideName = "Lori";
 const subs = new Set<() => void>();
@@ -31,16 +34,21 @@ function loadGuide() {
 
 export const practice = {
   isOn: () => on,
-  set(v: boolean) { if (v) loadGuide(); if (on !== v) { on = v; tell(); } },
+  set(v: boolean) { if (v) loadGuide(); if (on !== v) { on = v; back = false; tell(); } },
+  isBack: () => back,
+  /** On and on stage: what Record and Go live ask about. */
+  onStage: () => on && !back,
+  setBack(v: boolean) { if (on && back !== v) { back = v; tell(); } },
   face: () => face,
   guideName: () => guideName,
 };
 
-export function usePractice(): { on: boolean; face: string; name: string } {
+export function usePractice(): { on: boolean; back: boolean; face: string; name: string } {
   const isOn = useSyncExternalStore(subscribe, () => on);
+  const isBack = useSyncExternalStore(subscribe, () => back);
   const f = useSyncExternalStore(subscribe, () => face);
   const n = useSyncExternalStore(subscribe, () => guideName);
-  return { on: isOn, face: f, name: n };
+  return { on: isOn, back: isBack, face: f, name: n };
 }
 
 /** The tile the host's own stage view draws for it: a guest with a photo and no camera or mic. */
