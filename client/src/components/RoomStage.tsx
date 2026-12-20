@@ -126,7 +126,7 @@ export function RoomPicture({
   const players = tiles.filter((t) => isPlayer(t.identity) && !isClipSound(t.identity));
   // The practice guest (extra) is only here when the host put it on stage, so it's always drawn (pinned).
   const people = [...tiles.filter((t) => !isPlayer(t.identity)), ...(extra ?? []).map((t) => ({ ...t, pinned: true }))];
-  const castPeople = people.map((t) => ({ identity: t.identity, host: /^owner-/.test(t.identity) && !/-cam-/.test(t.identity), who: t.identity, pinned: !!t.pinned }));
+  const castPeople = people.map((t) => ({ identity: t.identity, host: /^owner-/.test(t.identity) && !/-cam-/.test(t.identity), who: t.identity, pinned: !!t.pinned, since: t.since }));
   // Studio v3 drawing only when the server says it's on; otherwise the v2 stage, exactly as before.
   const v3 = live.v3 === true;
   const scene = v3 ? sceneOf(look, live) : undefined;

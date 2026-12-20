@@ -296,7 +296,7 @@ export function sceneOf(look: RoomLook | null, live: RoomLive): RoomScene | unde
 export function castOf(people: CastPerson[], scene: RoomScene | undefined): { drawn: string[]; layout?: string } {
   const list = scene?.stage ?? [];
   const rank = (p: CastPerson) => (p.host ? -1 : (() => { const i = list.indexOf(p.who ?? p.identity); return i < 0 ? 1e6 : i; })());
-  const sorted = [...people].sort((a, b) => rank(a) - rank(b) || a.identity.localeCompare(b.identity));
+  const sorted = [...people].sort((a, b) => rank(a) - rank(b) || cameOn(a) - cameOn(b) || a.identity.localeCompare(b.identity));
   const ordered = sorted.map((p) => p.identity);
   const n = (d: number, lo = 1) => Math.max(lo, Math.min(9, Math.round(Number.isFinite(Number(scene?.people)) ? Number(scene?.people) : d)));
   // Anyone put on stage on purpose (a guest the host pressed On stage, the practice guest) is drawn even past the
@@ -313,8 +313,13 @@ export function castOf(people: CastPerson[], scene: RoomScene | undefined): { dr
   }
 }
 
-/** pinned: put on stage on purpose (a guest the host pressed On stage, the practice guest), so always drawn. */
-type CastPerson = { identity: string; host: boolean; who?: string; pinned?: boolean };
+/**
+ * pinned: put on stage on purpose (a guest the host pressed On stage, the practice guest), so always drawn.
+ * since: when they came on stage (ms). After the scene's own list, seats fill in this order, so the first guest
+ * brought on is Guest 1 (Andrew via UI/UX, 20 Dec); anyone without a time comes after, by identity.
+ */
+type CastPerson = { identity: string; host: boolean; who?: string; pinned?: boolean; since?: number };
+const cameOn = (p: CastPerson) => (Number.isFinite(p.since) ? (p.since as number) : Number.MAX_SAFE_INTEGER);
 
 /**
  * Who fills each box of a scene's own layout. Pinned boxes first (the host, a named person), then
@@ -326,7 +331,7 @@ export function boxCast(people: CastPerson[], scene: RoomScene | undefined): { b
   const boxes = scene?.boxes ?? [];
   const list = scene?.stage ?? [];
   const rank = (p: CastPerson) => (p.host ? -1 : (() => { const i = list.indexOf(p.who ?? p.identity); return i < 0 ? 1e6 : i; })());
-  const ordered = [...people].sort((a, b) => rank(a) - rank(b) || a.identity.localeCompare(b.identity));
+  const ordered = [...people].sort((a, b) => rank(a) - rank(b) || cameOn(a) - cameOn(b) || a.identity.localeCompare(b.identity));
   const used = new Set<string>();
   const byBox: Record<string, string[]> = {};
   for (const b of boxes) {

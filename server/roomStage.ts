@@ -319,7 +319,9 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
     try {
       const people = await rooms().listParticipants(roomOf(got.row));
       if (!people.some((p) => p.identity === identity)) return res.status(404).json({ message: "They've left the studio." });
-      await rooms().updateParticipant(roomOf(got.row), identity, { attributes: { stage: on ? "on" : "off" } });
+      // onStageAt: when they came on, so a scene's seats (Guest 1, Guest 2…) fill in the order people were brought on
+      // (Andrew via UI/UX, 20 Dec). An empty value removes it when they go backstage.
+      await rooms().updateParticipant(roomOf(got.row), identity, { attributes: { stage: on ? "on" : "off", onStageAt: on ? String(Date.now()) : "" } });
     } catch {
       return res.status(502).json({ message: "The studio didn't answer. Try again in a moment." });
     }
