@@ -6,7 +6,7 @@ import { BlockedHelp, blockedKinds, type Blocked } from "@/components/room/block
 import { useAudioTest } from "@/components/room/audioTest";
 import { useCompactHelp, useHideHelpOnPhone } from "@/lib/helpPlacement";
 import { PRACTICE_NAME, practice, usePractice } from "@/components/room/practiceGuest";
-import { PracticeTalk, endPracticeTalk, practiceCard, usePracticeMe, useTalkingGuest } from "@/components/room/PracticeTalk";
+import { PracticeTalk, endPracticeTalk, practiceCard, usePracticeMe, usePracticePanelOpen, useTalkingGuest } from "@/components/room/PracticeTalk";
 import { startScreenShare } from "@/components/room/screenShare";
 import { BrandMark } from "@/components/BrandMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -530,6 +530,9 @@ function PreviewToggle({ on, onClick, label, children }: { on: boolean; onClick:
  * width, or the height left once the bar, the people row and the controls are counted. It was capped at 768px.
  */
 const STAGE_W = "var(--stage-w, min(100%, calc((100dvh - 415px) * 16 / 9)))"; // useStageFit sets --stage-w; the fallback guesses 415px
+/** The stage itself: the whole width, or less when the practice talk card stands beside it (TALK_ROOM, 20 Dec). */
+const STAGE_ONLY_W = `var(--stage-only, ${STAGE_W})`;
+const TALK_ROOM = 360; // the talk card's 344px and a 16px gap
 
 /**
  * The stage gets the height that's left (Andrew, 19 Dec: "the bottom of the icons are cut off"). A fixed 415px guess
@@ -554,7 +557,15 @@ function useStageFit() {
         if (el.dataset.fit !== "stage" && el.dataset.fit !== "gap") used += el.offsetHeight;
       }
       const w = Math.max(Math.min(width, 280), Math.min(width, ((col.clientHeight - used) * 16) / 9));
-      col.style.setProperty("--stage-w", `${Math.floor(w)}px`);
+      // The practice talk card beside the stage (computers, when there's room for a stage of 360px or more): the
+      // stage gives up TALK_ROOM, the row under it keeps the full width. data-dock tells the card where to stand.
+      const dock = col.dataset.talk === "1" && window.innerWidth >= 1024 && width - TALK_ROOM >= 360;
+      const stage = dock ? Math.min(w, width - TALK_ROOM) : w;
+      const block = dock ? Math.min(width, stage + TALK_ROOM) : w;
+      col.style.setProperty("--stage-w", `${Math.floor(block)}px`);
+      col.style.setProperty("--stage-only", `${Math.floor(stage)}px`);
+      col.style.setProperty("--talk-room", `${dock ? Math.floor(block) - Math.floor(stage) : 0}px`);
+      if (col.dataset.dock !== (dock ? "1" : "0")) col.dataset.dock = dock ? "1" : "0";
     };
     const ask = () => { if (!raf) raf = requestAnimationFrame(fit); };
     const ro = new ResizeObserver(ask);
@@ -562,8 +573,11 @@ function useStageFit() {
     const mo = new MutationObserver(() => { watch(); ask(); });
     watch();
     mo.observe(col, { childList: true });
+    const ta = new MutationObserver(ask);
+    ta.observe(col, { attributes: true, attributeFilter: ["data-talk"] });
+    window.addEventListener("resize", ask);
     fit();
-    return () => { ro.disconnect(); mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
+    return () => { ro.disconnect(); mo.disconnect(); ta.disconnect(); window.removeEventListener("resize", ask); if (raf) cancelAnimationFrame(raf); };
   }, [col]);
   return setCol;
 }
@@ -760,6 +774,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   // The owner's exit goes to the Studios page too.
   const exit = () => leave();
   const fitStage = useStageFit();
+  // The practice talk card stands beside the stage on a computer, so the stage and its row move over for it (20 Dec).
+  const talkOpen = usePracticePanelOpen() && owner;
 
   return (
     <div className="flex h-[100dvh] flex-col bg-[#f3f4f7] text-[#101828]" data-testid="my-studio" style={{ fontFamily: INTER }}>
@@ -844,11 +860,11 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
         {setupDialog === "save" && <SaveSetupDialog show={studio?.name ?? ""} showId={studio?.showId ?? null} onClose={() => setSetupDialog("")} />}
         {layoutScene ? <LayoutEditor kit={kit} sceneId={layoutScene.id} onClose={() => setLayoutFor(null)} /> : <>
         {/* Stage column */}
-        <div ref={fitStage} className="flex min-w-0 flex-1 flex-col items-center px-4 pt-5 lg:px-6" data-testid="my-studio-column">
+        <div ref={fitStage} className="flex min-w-0 flex-1 flex-col items-center px-4 pt-5 lg:px-6" data-testid="my-studio-column" data-talk={talkOpen ? "1" : "0"}>
           {owner ? (
             // The host sees exactly what's recorded and streamed (Engineering's RoomStage); guests keep the plain grid.
             // select-none: a drag or Cmd+A painted Chrome's blue selection over the preview (Andrew's "pale blue wash", 30 Nov).
-            <div className="relative shrink-0 select-none rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_W }} data-fit="stage">
+            <div className="relative shrink-0 select-none rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_ONLY_W, marginRight: "var(--talk-room, 0px)" }} data-fit="stage">
               <RoomStage muted onMediaEnded={() => { if (kit.live.playing) kit.play(null); }} />
               {/* The teleprompter: on this screen only, over the preview; the program is drawn elsewhere. */}
               <PrompterOverlay roomKey={noteKey} text={notes} />
@@ -859,7 +875,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
           )}
           {/* Mark a clip just below the stage, right-aligned (Andrew, 26 Nov: "it's below the stage. It doesn't float
               around on the stage"): never over the video or its frame. */}
-          {owner && MARK_CLIP && <div className="mt-2 flex w-full shrink-0 justify-end" style={{ maxWidth: STAGE_W }}><MarkClip recording={!!rec} onStage /></div>}
+          {owner && MARK_CLIP && <div className="mt-2 flex w-full shrink-0 justify-end" style={{ maxWidth: STAGE_ONLY_W, marginRight: "var(--talk-room, 0px)" }} data-testid="clip-row"><MarkClip recording={!!rec} onStage /></div>}
           {owner && <ClipBar kit={kit} />}
           {/* Conversation starters: only what the listener sends, only to the owner, never on air (Studio v2). */}
           {owner && v3 && <div className="w-full shrink-0" style={{ maxWidth: STAGE_W }}><StarterCard /></div>}

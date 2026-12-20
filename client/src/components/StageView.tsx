@@ -109,6 +109,8 @@ export interface StageTile {
   keyed?: boolean;
   /** Shown in their place while their camera is off. */
   photoUrl?: string;
+  /** The photo fills the frame like a camera would (the practice guest: Andrew, 20 Dec, "show the full image"). */
+  photoFill?: boolean;
   /** A host or co-host: placed after the guests. */
   host?: boolean;
 }
@@ -474,7 +476,9 @@ export function Tile({ tile, muted, namePos = "bottom", fit, contain = false, fl
           itself — never a black box. Initials when there is no picture. */}
       {!tile.video && (
         <div className="absolute inset-0 flex items-center justify-center overflow-hidden bg-[#053877]" data-testid="stage-tile-placeholder">
-          {tile.photoUrl ? (
+          {tile.photoUrl && tile.photoFill ? (
+            <img src={tile.photoUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-[50%_25%]" data-testid="stage-tile-photo" />
+          ) : tile.photoUrl ? (
             <>
               <img src={tile.photoUrl} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-2xl" />
               <img src={tile.photoUrl} alt="" className="relative h-[46%] w-auto max-w-[70%] rounded-full object-cover shadow-2xl ring-4 ring-white/20" style={{ aspectRatio: "1 / 1" }} />

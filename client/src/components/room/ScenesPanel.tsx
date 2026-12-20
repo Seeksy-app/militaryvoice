@@ -7,6 +7,7 @@ import { isPlayer, type RoomBoxKind, type RoomBoxShape } from "@shared/roomLook"
 import { LIMITS, PEOPLE_DEFAULT, bgCss, newId, type Asset, type Layout, type RoomKit, type Scene, type SceneType, type Slot } from "./look";
 import { isVideo, mmss, useThumb } from "./thumbs";
 import { PRACTICE_ID, PRACTICE_NAME, usePractice } from "./practiceGuest";
+import { usePracticeTalk } from "./practiceVoice";
 import { Select } from "./Select";
 
 /**
@@ -83,6 +84,10 @@ export function boxesOf(s: Scene, cast: number): MiniBox[] {
  * media's frame, and the people's initials in their boxes.
  */
 function MiniScene({ s, cast, light }: { s: Scene; cast: string[]; light: boolean }) {
+  // The practice guest shows as its photo, as it does on the stage (Andrew, 20 Dec: "show the full image").
+  const pg = usePractice();
+  const talkFace = usePracticeTalk().guest?.face;
+  const practiceFace = talkFace ?? pg.face;
   return (
     <span className="relative block" style={{ width: "calc(128px * var(--scene-scale, 1))", height: "calc(72px * var(--scene-scale, 1))" }} data-testid="scene-thumb">
       {boxesOf(s, cast.length).map((b, j) => {
@@ -92,7 +97,8 @@ function MiniScene({ s, cast, light }: { s: Scene; cast: string[]; light: boolea
         const name = cast[b.i];
         return (
           <span key={j} className={`absolute flex items-center justify-center overflow-hidden rounded-[4px] ${light ? "bg-[#053877] text-white" : "bg-white/90 text-[#053877]"} ${name ? "" : "opacity-45"}`} style={style} title={name} data-testid="mini-person">
-            {name && <span className="text-[10px] font-bold leading-none">{initials(name)}</span>}
+            {name === PRACTICE_NAME ? <img src={practiceFace} alt="" className="h-full w-full object-cover object-[50%_25%]" data-testid="mini-practice" />
+              : name && <span className="text-[10px] font-bold leading-none">{initials(name)}</span>}
           </span>
         );
       })}

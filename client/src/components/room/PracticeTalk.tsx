@@ -1,11 +1,11 @@
 // The talking practice guest's screens (design approved by Andrew via PM, 19 Dec 2026): the start card, the panel
 // while they talk, the end, the month's time used, and the studio refusals. Behind Engineering's switch: /api/practice/me
 // says { on:false } for everyone else, and then nothing here shows and the silent stand-in works as before.
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownToLine, CalendarClock, CircleAlert, Download, FileText, Headphones, Loader2, Mic, ShieldCheck, Square, UserRound, Volume2, X } from "lucide-react";
+import { ArrowDownToLine, CalendarClock, CircleAlert, Download, FileText, Headphones, Loader2, Mic, ShieldCheck, Square, UserPlus, UserRound, Volume2, X } from "lucide-react";
 import { practice, usePractice } from "./practiceGuest";
-import { CRISIS_ENDED, closePractice, downloadPractice, markEnded, pausePractice, startPractice, stopPractice, usePracticeTalk } from "./practiceVoice";
+import { CRISIS_ENDED, beginPractice, closePractice, downloadPractice, markEnded, pausePractice, readyPractice, stopPractice, usePracticeTalk } from "./practiceVoice";
 
 const NAVY = "#053877";
 const RED = "#b42318";
@@ -110,7 +110,7 @@ function Modal({ children, onClose, testid }: { children: React.ReactNode; onClo
   );
 }
 
-/** Start: pick a guest (or paste notes about the real one), headphones, what's sent, then Start practice. */
+/** Start: pick a guest (or paste notes about the real one), headphones, what's sent, then Add to my studio (the talk waits for Start conversation on its card). */
 function StartCard({ me, blocked, micId }: { me: Extract<PracticeMe, { on: true }>; blocked: string | null; micId?: () => string | undefined }) {
   const [pick, setPick] = useState(me.personas[0]?.id ?? "sam");
   const [real, setReal] = useState(false);
@@ -119,13 +119,16 @@ function StartCard({ me, blocked, micId }: { me: Extract<PracticeMe, { on: true 
   const [refused, setRefused] = useState<string | null>(null);
   const stop = blocked ?? refused;
   const close = () => { if (!busy) practiceCard.close(); };
+  // Adds the guest to the studio; the talk (and its minutes) waits for Start conversation on its card (Andrew, 20 Dec).
   const go = async () => {
+    const p = me.personas.find((x) => x.id === pick) ?? me.personas[0];
+    if (!p) return;
     setBusy(true); setRefused(null);
     forReal = real && !!notes.trim(); tell();
-    const r = await startPractice({ persona: pick, notes: forReal ? notes.trim() : undefined, deviceId: micId?.() });
+    await readyPractice({ persona: p.id, notes: forReal ? notes.trim() : undefined, deviceId: micId?.() }, { id: p.id, name: p.name, face: p.face }, me.minutesLeft);
     setBusy(false);
-    if (!r.ok) { closePractice(); setRefused(r.message || "Practice isn't available just now. Try again in a minute."); return; }
     practice.set(true);
+    practice.setBack(false);
     practiceCard.close();
   };
   return (
@@ -190,7 +193,7 @@ function StartCard({ me, blocked, micId }: { me: Extract<PracticeMe, { on: true 
         <div className="flex gap-2">
           <Btn onClick={close}>Cancel</Btn>
           <Btn solid={NAVY} onClick={() => void go()} disabled={!!blocked || busy || (real && !notes.trim())} testid="practice-start">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />} Start practice
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Add to my studio
           </Btn>
         </div>
       </div>
@@ -214,9 +217,50 @@ function CapCard() {
   );
 }
 
-/** While they talk: who's speaking, the transcript, End. After: Save the transcript, or Done. */
-function TalkPanel() {
+/** Whether the talk card is showing: My Studio makes room for it beside the stage. */
+export function usePracticePanelOpen(): boolean {
   const v = usePracticeTalk();
+  return v.phase !== "idle" && !(v.phase === "error" && !v.guest);
+}
+
+const DOCK_W = 344;
+/** On a computer the card stands beside the stage, in the room My Studio leaves for it (Andrew, 20 Dec: "move the card
+ *  ... to the left a bit so it is more visible"): from the stage's top to the Mark a clip row under it, clear of the side
+ *  panel and its tabs and of the row of people. Phones, and windows too small for it, keep it in the corner. */
+function useDock(): React.CSSProperties | undefined {
+  const [st, setSt] = useState<React.CSSProperties>();
+  useLayoutEffect(() => {
+    const col = document.querySelector<HTMLElement>('[data-testid="my-studio-column"]');
+    if (!col) return;
+    let raf = 0;
+    const place = () => {
+      raf = 0;
+      const stage = col.querySelector<HTMLElement>('[data-fit="stage"]');
+      if (col.dataset.dock !== "1" || !stage) { setSt(undefined); return; }
+      const s = stage.getBoundingClientRect();
+      const under = col.querySelector<HTMLElement>('[data-testid="clip-row"]')?.getBoundingClientRect();
+      const bottom = Math.max(s.bottom, under?.bottom ?? 0);
+      setSt({ left: Math.round(s.right + 16), top: Math.round(s.top), width: DOCK_W, maxHeight: Math.max(220, Math.round(bottom - s.top)), right: "auto", bottom: "auto" });
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(place); };
+    place();
+    const ro = new ResizeObserver(ask);
+    ro.observe(col);
+    const stage = col.querySelector<HTMLElement>('[data-fit="stage"]');
+    if (stage) ro.observe(stage);
+    const mo = new MutationObserver(ask);
+    mo.observe(col, { attributes: true, attributeFilter: ["data-dock", "style"] });
+    window.addEventListener("resize", ask);
+    return () => { ro.disconnect(); mo.disconnect(); window.removeEventListener("resize", ask); if (raf) cancelAnimationFrame(raf); };
+  }, []);
+  return st;
+}
+
+/** Before: Start conversation. While they talk: who's speaking, the transcript, End. After: Save the transcript, or Done. */
+function TalkPanel({ blocked }: { blocked: string | null }) {
+  const v = usePracticeTalk();
+  const pg = usePractice();
+  const dock = useDock();
   const real = useForReal();
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }); }, [v.lines.length, v.phase]);
@@ -225,7 +269,7 @@ function TalkPanel() {
   if (v.phase === "idle" || (v.phase === "error" && !v.guest)) return null;
   const name = real ? "Your guest" : v.guest?.name ?? "Your guest";
   const done = () => { closePractice(); practice.set(false); forReal = false; tell(); };
-  const shell = "fixed inset-x-2 bottom-2 z-[70] flex max-h-[70dvh] flex-col overflow-hidden rounded-2xl border border-[#d0d5dd] bg-white shadow-[0_12px_32px_rgba(16,24,40,0.22)] sm:inset-x-auto sm:bottom-24 sm:right-4 sm:w-[380px]";
+  const shell = `fixed z-[70] flex flex-col overflow-hidden rounded-2xl border border-[#d0d5dd] bg-white shadow-[0_12px_32px_rgba(16,24,40,0.22)] ${dock ? "" : "inset-x-2 bottom-2 max-h-[70dvh] sm:inset-x-auto sm:bottom-24 sm:right-4 sm:w-[380px]"}`;
   const transcript = (
     <div ref={box} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-4 py-3" aria-live="polite" data-testid="practice-transcript">
       {v.lines.length === 0 && <p className="text-sm text-[#667085]">What you both say shows here.</p>}
@@ -242,7 +286,7 @@ function TalkPanel() {
     const crisis = v.message === CRISIS_ENDED;
     const capped = v.message === "You've used this month's practice time.";
     return (
-      <div className={shell} role="region" aria-label="AI practice guest" data-testid="practice-panel-ended">
+      <div className={shell} style={dock} role="region" aria-label="AI practice guest" data-testid="practice-panel-ended">
         <div className="flex items-start gap-3 border-b border-[#eaecf0] px-4 py-3">
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-bold text-[#101828]">AI practice guest</p>
@@ -263,6 +307,38 @@ function TalkPanel() {
     );
   }
 
+  const head = (
+    <div className="flex items-center gap-3 border-b border-[#eaecf0] px-4 py-3">
+      {v.guest && <img src={v.guest.face} alt="" className={`h-10 w-10 shrink-0 rounded-full object-cover ${v.phase === "speaking" ? "ring-[3px] ring-[#17b26a] ring-offset-2" : ""}`} />}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-bold text-[#101828]">{name} · AI practice guest</p>
+        <p className="truncate text-xs text-[#475467]">Only you hear them</p>
+      </div>
+      <Btn solid={RED} onClick={() => (v.phase === "ready" ? done() : void stopPractice().then(() => markEnded("That's the end of this practice.")))} testid="practice-end"><Square className="h-4 w-4" /> End</Btn>
+    </div>
+  );
+
+  // Ready: the guest is in the studio, nothing is heard, sent or counted until Start conversation.
+  if (v.phase === "ready") {
+    const why = blocked ?? (pg.back ? `${name === "Your guest" ? "Your guest is" : `${name} is`} backstage. Press On stage on ${name === "Your guest" ? "their" : "the"} card first.` : null);
+    return (
+      <div className={shell} style={dock} role="region" aria-label="AI practice guest" data-testid="practice-panel-ready">
+        {head}
+        <div className="space-y-3 px-4 py-4">
+          <p className="text-pretty text-sm text-[#344054]">Nothing is heard or counted until you start.</p>
+          <button type="button" disabled={!!why} onClick={() => void beginPractice()} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold text-white disabled:opacity-45" style={{ background: NAVY }} data-testid="practice-begin">
+            <Mic className="h-5 w-5" /> Start conversation
+          </button>
+          {why && <p className="text-pretty text-[13px] text-[#475467]" data-testid="practice-begin-why">{why}</p>}
+        </div>
+        <div className="flex items-center justify-between gap-3 border-t border-[#eaecf0] px-4 py-2.5 text-[13px] tabular-nums text-[#475467]">
+          <span>Use headphones</span>
+          <span>{v.minutesLeft !== null ? `${v.minutesLeft} min left this month` : ""}</span>
+        </div>
+      </div>
+    );
+  }
+
   const st = v.phase === "paused"
     ? { icon: ArrowDownToLine, title: `${name} is backstage`, line: `${name === "Your guest" ? "They" : name} can't hear you. Press On stage to keep talking.`, bar: "#fff", ink: "#101828", tint: "#667085" }
     : v.phase === "speaking"
@@ -274,15 +350,8 @@ function TalkPanel() {
         : { icon: Mic, title: "Your turn", line: `Talk when you're ready. ${name === "Your guest" ? "Your guest answers" : `${name} answers`} when you pause.`, bar: NAVY, ink: "#fff", tint: "#fff" };
   const goLeft = v.endsAt ? Math.max(0, Math.ceil((v.endsAt - now) / 60_000)) : null;
   return (
-    <div className={shell} role="region" aria-label="AI practice guest" data-testid="practice-panel">
-      <div className="flex items-center gap-3 border-b border-[#eaecf0] px-4 py-3">
-        {v.guest && <img src={v.guest.face} alt="" className={`h-10 w-10 shrink-0 rounded-full object-cover ${v.phase === "speaking" ? "ring-[3px] ring-[#17b26a] ring-offset-2" : ""}`} />}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-[#101828]">{name}</p>
-          <p className="text-xs text-[#475467]">AI practice guest · only you hear them</p>
-        </div>
-        <Btn solid={RED} onClick={() => void stopPractice().then(() => markEnded("That's the end of this practice."))} testid="practice-end"><Square className="h-4 w-4" /> End</Btn>
-      </div>
+    <div className={shell} style={dock} role="region" aria-label="AI practice guest" data-testid="practice-panel">
+      {head}
       <div className="flex items-center gap-3 border-b border-[#eaecf0] px-4 py-3" style={{ background: st.bar, color: st.ink }} data-testid={`practice-phase-${v.phase}`}>
         <st.icon className={`h-5 w-5 shrink-0 ${st.icon === Loader2 ? "animate-spin" : ""}`} style={{ color: st.tint }} />
         <div className="min-w-0">
@@ -313,7 +382,7 @@ export function PracticeTalk({ blocked, micId }: { blocked: string | null; micId
     <>
       {c === "start" && <StartCard me={me} blocked={blocked} micId={micId} />}
       {c === "cap" && <CapCard />}
-      <TalkPanel />
+      <TalkPanel blocked={blocked} />
     </>
   );
 }

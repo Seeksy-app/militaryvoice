@@ -5,6 +5,8 @@ import { BOX_LIMIT, BOX_MIN, BOX_PRESETS, boxCast, gridColumns, isPlayer } from 
 import { bgCss, newId, type Asset, type Box, type RoomKit, type Scene } from "./look";
 import { BoxThumb, typeOf, peopleOf, TYPES, useAddMedia } from "./ScenesPanel";
 import { Select } from "./Select";
+import { PRACTICE_ID, PRACTICE_NAME, usePractice } from "./practiceGuest";
+import { usePracticeTalk } from "./practiceVoice";
 
 /**
  * The layout editor (StreamYard's, Andrew 21 Nov: "Yes" to the mockup). A scene's ⋯ → Edit layout
@@ -99,9 +101,14 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
 
   // Who would be where right now, so the canvas shows faces rather than empty frames.
   const participants = useParticipants();
-  const people = useMemo(() => participants
+  // The practice guest takes a box too while it's on stage, with its photo (20 Dec), as it does on the stage.
+  const pg = usePractice();
+  const practiceFace = usePracticeTalk().guest?.face ?? pg.face;
+  const practiceIn = pg.on && !pg.back;
+  const people = useMemo(() => [...participants
     .filter((p) => !isPlayer(p.identity, p.attributes) && p.attributes?.stage !== "off")
-    .map((p) => ({ identity: p.identity, name: p.name || p.identity, host: /^owner-/.test(p.identity) && !/-cam-/.test(p.identity), who: p.identity })), [participants]);
+    .map((p) => ({ identity: p.identity, name: p.name || p.identity, host: /^owner-/.test(p.identity) && !/-cam-/.test(p.identity), who: p.identity })),
+    ...(practiceIn ? [{ identity: PRACTICE_ID, name: PRACTICE_NAME, host: false, who: PRACTICE_ID }] : [])], [participants, practiceIn]);
   const cast = boxCast(people, { ...scene, boxes });
   const nameOf = (id: string) => people.find((p) => p.identity === id)?.name ?? "";
 
@@ -247,7 +254,7 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
                 return (
                   <div key={b.id} onPointerDown={(e) => grab(e, b.id, "move")} className="absolute cursor-move" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, zIndex: i + 1 }} data-testid={`layout-box-${b.kind}`} data-selected={on ? "yes" : "no"}>
                     <div className={`relative h-full w-full overflow-hidden [container-type:size] ${b.shape === "circle" ? "rounded-full" : b.shape === "square" ? "" : "rounded-[1.4cqmin]"} ${b.kind === "grid" ? "border-2 border-dashed border-white/70 bg-white/5" : "bg-[#1d3a70]/90"} ${on ? "outline outline-2 outline-offset-0 outline-[#F0A71F]" : "outline outline-1 outline-white/25"}`}>
-                      <BoxPreview box={b} ids={ids} nameOf={nameOf} media={draft.media} />
+                      <BoxPreview box={b} ids={ids} nameOf={nameOf} media={draft.media} practiceFace={practiceFace} />
                     </div>
                     <span className={`pointer-events-none absolute left-1.5 top-1.5 ${on ? "max-w-[calc(100%-46px)]" : "max-w-[calc(100%-12px)]"} truncate rounded bg-[#0a1633]/85 px-1.5 py-0.5 text-[10px] font-bold text-white sm:text-[11px]`}>{label}</span>
                   </div>
@@ -330,10 +337,11 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
 }
 
 /** What a box would show right now: a face, the media, or the grid's people. */
-function BoxPreview({ box, ids, nameOf, media }: { box: Box; ids: string[]; nameOf: (id: string) => string; media: Asset | null }) {
+function BoxPreview({ box, ids, nameOf, media, practiceFace }: { box: Box; ids: string[]; nameOf: (id: string) => string; media: Asset | null; practiceFace: string }) {
   const face = (id: string | null, key?: string) => (
-    <div key={key} className="flex min-h-0 min-w-0 items-center justify-center rounded-[1cqmin] bg-[#2c4a85]/80">
-      {id ? <span className="flex aspect-square h-[42%] max-h-16 items-center justify-center rounded-full bg-[#8ea4cf] text-[clamp(9px,12cqmin,20px)] font-bold text-white">{initials(nameOf(id))}</span>
+    <div key={key} className="relative flex min-h-0 min-w-0 items-center justify-center overflow-hidden rounded-[1cqmin] bg-[#2c4a85]/80">
+      {id === PRACTICE_ID ? <img src={practiceFace} alt="" draggable={false} className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[50%_25%]" data-testid="layout-practice" />
+        : id ? <span className="flex aspect-square h-[42%] max-h-16 items-center justify-center rounded-full bg-[#8ea4cf] text-[clamp(9px,12cqmin,20px)] font-bold text-white">{initials(nameOf(id))}</span>
         : <span className="px-1 text-center text-[clamp(8px,8cqmin,12px)] font-semibold text-white/70">Empty until someone joins</span>}
     </div>
   );

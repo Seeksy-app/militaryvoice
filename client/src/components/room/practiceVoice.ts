@@ -7,7 +7,7 @@
 // The conversation lives here only; Save downloads it to the host's computer.
 import { useSyncExternalStore } from "react";
 
-export type PracticePhase = "idle" | "starting" | "listening" | "thinking" | "speaking" | "paused" | "ended" | "error";
+export type PracticePhase = "idle" | "ready" | "starting" | "listening" | "thinking" | "speaking" | "paused" | "ended" | "error";
 export type PracticeLine = { who: "host" | "guest"; text: string };
 export type PracticeView = { phase: PracticePhase; lines: PracticeLine[]; guest: { id: string; name: string; face: string } | null; endsAt: number; minutesLeft: number | null; message: string };
 
@@ -119,11 +119,29 @@ async function say(mine: number, text: string) {
   player = null;
 }
 
+type StartOpts = { persona: string; notes?: string; deviceId?: string };
+let pending: StartOpts | null = null;
+
+/** The guest is in the studio but nothing has started (Andrew, 20 Dec: "add a start conversation button"): no mic,
+ *  nothing sent, no minutes counted, until beginPractice(). */
+export async function readyPractice(o: StartOpts, guest: { id: string; name: string; face: string }, minutesLeft: number | null): Promise<void> {
+  await stopPractice();
+  pending = o;
+  set({ phase: "ready", lines: [], message: "", guest, endsAt: 0, minutesLeft });
+}
+
+/** Start conversation: the go (and its minutes) starts now. */
+export function beginPractice(): Promise<{ ok: boolean; message?: string }> {
+  return pending ? startPractice(pending) : Promise.resolve({ ok: false });
+}
+
 /** Start a go with a guest: {persona, notes?, deviceId?} (the host's chosen mic). */
-export async function startPractice(o: { persona: string; notes?: string; deviceId?: string }): Promise<{ ok: boolean; message?: string }> {
+export async function startPractice(o: StartOpts): Promise<{ ok: boolean; message?: string }> {
+  const guest = view.guest;
   await stopPractice();
   const mine = ++run;
-  set({ phase: "starting", lines: [], message: "", guest: null });
+  // The guest picked on the start card stays in view while it starts (and on an error, so the card can say why).
+  set({ phase: "starting", lines: [], message: "", guest });
   const r = await post("/api/practice/start", { persona: o.persona }).catch(() => null);
   const j = r ? await r.json().catch(() => ({})) : {};
   if (!r?.ok) { set({ phase: "error", message: j.message || "Practice isn't available just now." }); return { ok: false, message: j.message }; }
@@ -158,6 +176,7 @@ export function markEnded(message: string): void {
 
 /** Done: clear the conversation from the page (nothing of it is kept anywhere). */
 export function closePractice(): void {
+  pending = null;
   set({ phase: "idle", lines: [], guest: null, endsAt: 0, message: "" });
 }
 
@@ -193,7 +212,8 @@ export async function stopPractice(): Promise<void> {
   analyser = null;
   if (ctx) { void ctx.close().catch(() => {}); ctx = null; }
   if (token) { const t = token; token = ""; await post("/api/practice/end", { token: t }).then((r) => r.json()).then((j) => { if (typeof j?.minutesLeft === "number") set({ minutesLeft: j.minutesLeft }); }).catch(() => {}); }
-  if (view.phase !== "idle" && view.phase !== "ended" && view.phase !== "error") set({ phase: "idle" });
+  // Ready stays ready (Start conversation goes from ready to starting without the card blinking away).
+  if (view.phase !== "idle" && view.phase !== "ready" && view.phase !== "ended" && view.phase !== "error") set({ phase: "idle" });
 }
 
 /** Save: the conversation as a text file on the host's computer (nothing is kept on our side). */
