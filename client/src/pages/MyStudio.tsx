@@ -1320,12 +1320,13 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
               <MicOff className="h-4 w-4" />{muted ? "Mic off" : "Mute"}
             </button>
           )}
+          {/* kit.backstage(identity, on): true brings them on stage, false sends them backstage. */}
           {scenes && (on ? (
-            <button type="button" onClick={() => void kit.backstage(p.identity, true)} className={`${tileBtn} border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label={`Send ${name} backstage`} data-testid="strip-stage-off">
+            <button type="button" onClick={() => void kit.backstage(p.identity, false)} className={`${tileBtn} border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label={`Send ${name} backstage`} data-testid="strip-stage-off">
               <ArrowDownToLine className="h-4 w-4" />Backstage
             </button>
           ) : (
-            <button type="button" onClick={() => void kit.backstage(p.identity, false)} className={`${tileBtn} bg-[#F0A71F] text-[#1d1300] hover:brightness-105`} aria-label={`Bring ${name} on stage`} data-testid="strip-stage-on">
+            <button type="button" onClick={() => void kit.backstage(p.identity, true)} className={`${tileBtn} bg-[#F0A71F] text-[#1d1300] hover:brightness-105`} aria-label={`Bring ${name} on stage`} data-testid="strip-stage-on">
               <ArrowUpToLine className="h-4 w-4" />On stage
             </button>
           ))}
