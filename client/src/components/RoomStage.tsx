@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Captions, HiddenVoices, LogoOverlay, NameTagContext, StageGrid, Tile, TickerOverlay, useStageRoom, type NameTagStyle, type RoomMeta, type StageTile } from "@/components/StageView";
 import { apiRequest } from "@/lib/queryClient";
 import type { CaptionLine } from "@/components/captions/LiveCaptions";
+import type { Track } from "livekit-client";
+import { shareLayout, sharePlan } from "@/components/room/shareStage";
 import { useClipSync } from "@/components/room/clipSound";
 import { useReadyScene } from "@/components/room/mediaReady";
 import { practiceTile, usePractice } from "@/components/room/practiceGuest";
@@ -71,6 +73,7 @@ export function RoomPicture({
     url, token, muted, undefined, forRecording,
     (a) => shownOnStage(a, lookRef.current, liveRef.current),
     pickKey,
+    true,
   );
   const onAir = raw as unknown as RoomLive;
   // Captions in the frame only when the host ticks "Put captions in the stream" (off by default; Engineering sets it in the room).
@@ -156,9 +159,23 @@ export function RoomPicture({
   const boxed = v3 && !live.playing && !!scene?.boxes?.length;
   const bc = boxed ? boxCast(people.map((t) => ({ identity: t.identity, host: /^owner-/.test(t.identity) && !/-cam-/.test(t.identity), who: t.identity })), scene) : null;
 
-  const full = boxed && bc ? (
+  // A shared screen goes on stage as its own picture (Andrew, 20 Dec: it had replaced his camera, and his Media box
+  // stayed empty). Anyone shown who shares, the host first. A scene with a Media box puts it there and the cameras
+  // stay put; any other scene, a clip or picture scene included, shows it big with the people stacked beside it.
+  // Cards, the intro and the outro still take the whole frame. Stop sharing and the scene is exactly as it was: none
+  // of this is saved, and the scene on air never changes.
+  const plan = sharePlan<Track, StageTile>({ people, playing: !!live.playing, boxes: boxed ? scene?.boxes : null, boxDrawn: bc?.drawn ?? null, drawn });
+  const share = plan.screen, mediaBox = plan.mediaBox, beside = plan.beside;
+  const logoCorner = String((meta as { logoCorner?: string }).logoCorner ?? "");
+  const logoPlate = (meta as { logoPlate?: string }).logoPlate;
+
+  const full = share && !mediaBox ? (
     <NameTagContext.Provider value={tag}>
-      <BoxStage boxes={scene!.boxes!} byBox={bc.byBox} people={people} media={scene!.media?.url ? scene!.media : null} loop={loop} bg={bg} logo={logo} logoCorner={String((meta as { logoCorner?: string }).logoCorner ?? "")} logoPlate={(meta as { logoPlate?: string }).logoPlate} muted={muted} caption={burnt} />
+      <ShareStage screen={share} people={beside} bg={bg} logo={logo} logoCorner={logoCorner} logoPlate={logoPlate} muted={muted} caption={burnt} />
+    </NameTagContext.Provider>
+  ) : boxed && bc ? (
+    <NameTagContext.Provider value={tag}>
+      <BoxStage boxes={scene!.boxes!} byBox={bc.byBox} people={people} media={scene!.media?.url ? scene!.media : null} screen={share} loop={loop} bg={bg} logo={logo} logoCorner={logoCorner} logoPlate={logoPlate} muted={muted} caption={burnt} />
     </NameTagContext.Provider>
   ) : card ? (
     <RoomCard slot={card.slot as RoomCardSlot} text={card.slot === "countdown" ? countdownText(card, now) : ""} name={name || (raw as RoomMeta).studioName || ""} bg={bg} logo={logo} color={style?.brandColor} font={style?.font} />
@@ -168,7 +185,9 @@ export function RoomPicture({
     <ProfileCard p={scene.profile ?? {}} people={people} bg={bg} logo={logo} color={style?.brandColor} font={style?.font} />
   ) : null;
 
-  const beside = useBesideCorner(root, !!banner);
+  const besideCorner = useBesideCorner(root, !!banner);
+  // Who a full-frame picture draws (everyone else is still heard).
+  const fullDrawn = share && !mediaBox ? plan.drawn : bc ? bc.drawn : [];
 
   return (
     <div ref={root} className="relative h-full w-full" style={{ containerType: "inline-size" }} data-stage-root>
@@ -180,7 +199,7 @@ export function RoomPicture({
           {full}
           {/* The scrolling banner over boxed scenes, cards and profiles too (StageGrid draws its own). */}
           <TickerOverlay text={ticker} />
-          <HiddenVoices tiles={bc ? people.filter((t) => !bc.drawn.includes(t.identity)) : people} muted={muted} />
+          <HiddenVoices tiles={people.filter((t) => !fullDrawn.includes(t.identity))} muted={muted} />
         </>
       ) : (
         <NameTagContext.Provider value={tag}>
@@ -195,7 +214,7 @@ export function RoomPicture({
         </div>
       )}
       {banner && (
-        <div className="pointer-events-none absolute z-30" style={{ left: beside.left ? `max(4%, ${beside.left}px)` : "4%", right: beside.right ? `max(4%, ${beside.right}px)` : "4%", bottom: "9%" }} data-testid="room-banner">
+        <div className="pointer-events-none absolute z-30" style={{ left: besideCorner.left ? `max(4%, ${besideCorner.left}px)` : "4%", right: besideCorner.right ? `max(4%, ${besideCorner.right}px)` : "4%", bottom: "9%" }} data-testid="room-banner">
           <div className="text-white shadow-lg" style={{ background: "rgba(5,56,119,0.96)", borderLeft: "0.7cqw solid #F0A71F", borderRadius: "1cqw", padding: "1.1cqw 2cqw", fontSize: "2.6cqw", fontWeight: 600, lineHeight: 1.25 }}>
             {banner}
           </div>
@@ -310,8 +329,10 @@ function RoomCard({ slot, text, name, bg, logo, color, font }: { slot: RoomCardS
  * top. A box with nobody (or no media) for it isn't drawn. Same tiles, name tags and talking ring
  * as every other layout, so the recording and the stream look like the rest of the show.
  */
-function BoxStage({ boxes, byBox, people, media, loop = true, bg, logo, logoCorner, logoPlate, muted, caption }: {
-  boxes: RoomBox[]; byBox: Record<string, string[]>; people: StageTile[]; media: { url: string; mime?: string } | null; loop?: boolean;
+function BoxStage({ boxes, byBox, people, media, screen = null, loop = true, bg, logo, logoCorner, logoPlate, muted, caption }: {
+  boxes: RoomBox[]; byBox: Record<string, string[]>; people: StageTile[]; media: { url: string; mime?: string } | null;
+  /** A shared screen: it fills the Media box in place of the scene's clip or picture while it's shared. */
+  screen?: Track | null; loop?: boolean;
   bg: string; logo: string; logoCorner: string; logoPlate?: string; muted: boolean; caption?: CaptionLine | null;
 }) {
   const tileOf = (id: string) => people.find((t) => t.identity === id);
@@ -320,11 +341,13 @@ function BoxStage({ boxes, byBox, people, media, loop = true, bg, logo, logoCorn
       <Backdrop bg={bg} />
       {boxes.map((b, i) => {
         const ids = byBox[b.id] ?? [];
-        if (b.kind === "media" ? !media : !ids.length) return null;
+        if (b.kind === "media" ? !media && !screen : !ids.length) return null;
         const style = { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, zIndex: i + 1 };
         return (
           <div key={b.id} className="absolute [container-type:size]" style={style} data-testid={`room-box-${b.kind}`}>
-            {b.kind === "media" && media ? (
+            {b.kind === "media" && screen ? (
+              <Shaped shape={b.shape}><ScreenPicture track={screen} cover={b.fit === "cover"} /></Shaped>
+            ) : b.kind === "media" && media ? (
               <Shaped shape={b.shape}>
                 {(media.mime ?? "").startsWith("image")
                   ? <img src={media.url} alt="" className={`h-full w-full ${b.fit === "cover" ? "object-cover" : "object-contain"}`} />
@@ -338,6 +361,41 @@ function BoxStage({ boxes, byBox, people, media, loop = true, bg, logo, logoCorn
           </div>
         );
       })}
+      {logo && <div className="absolute inset-0 z-[60]"><LogoOverlay url={logo} corner={logoCorner} size={150} plate={logoPlate} /></div>}
+      <div className="absolute inset-0 z-[61]"><Captions caption={caption} /></div>
+    </div>
+  );
+}
+
+/** A shared screen: all of it, never cropped unless its box says cover. Picture only (its sound is the sharer's shareAudio). */
+function ScreenPicture({ track, cover = false }: { track: Track; cover?: boolean }) {
+  const ref = useRef<HTMLVideoElement | null>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    track.attach(el);
+    return () => { track.detach(el); };
+  }, [track]);
+  return <video ref={ref} autoPlay playsInline muted className={`h-full w-full ${cover ? "object-cover" : "object-contain"}`} data-testid="room-screen" />;
+}
+
+/** A scene with no Media box while someone shares: the screen big on the left, the people stacked on the right. */
+function ShareStage({ screen, people, bg, logo, logoCorner, logoPlate, muted, caption }: {
+  screen: Track; people: StageTile[]; bg: string; logo: string; logoCorner: string; logoPlate?: string; muted: boolean; caption?: CaptionLine | null;
+}) {
+  const lay = shareLayout(people.length, !!logo && (!logoCorner || logoCorner === "top-right"));
+  const at = (r: { x: number; y: number; w: number; h: number }) => ({ left: `${r.x * 100}%`, top: `${r.y * 100}%`, width: `${r.w * 100}%`, height: `${r.h * 100}%` });
+  return (
+    <div className="absolute inset-0 overflow-hidden" data-testid="room-share-stage">
+      <Backdrop bg={bg} />
+      <div className="absolute z-[1] [container-type:size]" style={at(lay.screen)}>
+        <Shaped shape="rounded"><ScreenPicture track={screen} /></Shaped>
+      </div>
+      {lay.people.map((r, i) => (
+        <div key={people[i].identity} className="absolute z-[2] [container-type:size]" style={at(r)} data-testid="room-share-person">
+          <Shaped shape="rounded"><Tile tile={people[i]} muted={muted} fit="full" flat /></Shaped>
+        </div>
+      ))}
       {logo && <div className="absolute inset-0 z-[60]"><LogoOverlay url={logo} corner={logoCorner} size={150} plate={logoPlate} /></div>}
       <div className="absolute inset-0 z-[61]"><Captions caption={caption} /></div>
     </div>

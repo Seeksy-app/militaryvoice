@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
+import { videosOf } from "@/components/room/shareStage";
 import { GripVertical } from "lucide-react";
 import QRCode from "qrcode";
 import type { StageThanks } from "@shared/stageMeta";
@@ -102,6 +103,8 @@ export interface StageTile {
   audio: Track | null;
   /** A shared screen's or tab's own sound (Share tab audio), kept apart so it never replaces their voice. */
   shareAudio?: Track | null;
+  /** Their shared screen, apart from their camera (only when the stage asks for it: RoomPicture). */
+  screen?: Track | null;
   /** They switched Show name off on their row in People: no name tag on stage, in the recording or live. */
   hideName?: boolean;
   speaking: boolean;
@@ -133,6 +136,11 @@ export function useStageRoom(
    */
   pick?: (attributes: Record<string, string>) => boolean,
   pickKey?: string,
+  /**
+   * A shared screen as its own picture (Andrew, 20 Dec): `video` is the camera only and `screen` the share. Without
+   * it (the older stages) `video` is whichever video they're sending, as before.
+   */
+  splitScreen = false,
 ) {
   const [tiles, setTiles] = useState<StageTile[]>([]);
   // Seeded from the record, then overwritten by the room's own metadata once
@@ -185,13 +193,12 @@ export function useStageRoom(
           if (pub.isDesired !== wanted) pub.setSubscribed(wanted);
         });
         if (!wanted || (pickRef.current ? !pickRef.current(p.attributes ?? {}) : (p.attributes?.state ?? "") !== "On stage")) return;
-        let video: RemoteTrack | null = null;
+        // A camera switched off still has a track; it just sends black.
+        const { last: video, camera, screen } = videosOf<RemoteTrack>(p.trackPublications.values());
         let audio: RemoteTrack | null = null;
         let shareAudio: RemoteTrack | null = null;
         p.trackPublications.forEach((pub: RemoteTrackPublication) => {
           if (!pub.track) return;
-          // A camera switched off still has a track; it just sends black.
-          if (pub.kind === Track.Kind.Video && !pub.isMuted) video = pub.track;
           // Their mic is their voice; a shared tab's sound is its own track, so it can't take the voice's place.
           if (pub.kind === Track.Kind.Audio) { if (pub.source === Track.Source.ScreenShareAudio) shareAudio = pub.track; else audio = pub.track; }
         });
@@ -201,7 +208,7 @@ export function useStageRoom(
           displayTitle: p.attributes?.displayTitle || "",
           photoUrl: p.attributes?.photoUrl || "",
           host: p.attributes?.role === "studio-host",
-          video, audio, shareAudio, speaking: p.isSpeaking,
+          ...(splitScreen ? { video: camera, screen } : { video }), audio, shareAudio, speaking: p.isSpeaking,
           hideName: p.attributes?.showName === "0",
           // The avatar renders on green — that is the right output for a
           // source meant to be composited, not a shortcoming. It gets keyed

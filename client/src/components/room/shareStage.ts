@@ -1,0 +1,68 @@
+// Where a shared screen goes on stage (Andrew, 20 Dec: his share replaced his camera, and his Media box stayed empty).
+// Pure, so the host's stage, the watch page and the recorder (all RoomPicture) decide it the same way, and it's tested.
+import type { RoomBox } from "@shared/roomLook";
+
+/** People stacked beside a shared screen; anyone past this is still heard. */
+export const SHARE_MAX_PEOPLE = 5;
+
+type Person<S> = { identity: string; screen?: S | null };
+type Rect = { x: number; y: number; w: number; h: number };
+
+/** The host's own picture (not one of their extra cameras). */
+const isHost = (id: string) => /^owner-/.test(id) && !/-cam-/.test(id);
+
+/** Whose shared screen is shown: anyone on stage who is sharing, the host first. */
+export function sharedScreen<S>(people: Person<S>[]): S | null {
+  return (people.find((t) => t.screen && isHost(t.identity)) ?? people.find((t) => t.screen))?.screen ?? null;
+}
+
+/**
+ * What the stage does with a share. `playing` (a card, the intro or the outro) keeps the whole frame and no share is
+ * shown. A scene with a Media box puts the screen in it and draws its boxes as usual (mediaBox). Any other scene, a
+ * clip, picture or profile scene included, shows the screen big with `beside` stacked next to it (the people the scene
+ * draws; nobody = the screen alone); `drawn` is who that picture draws, so everyone else is still heard.
+ * Nothing is saved and the scene on air never changes, so when the share stops the scene is exactly as it was.
+ */
+export function sharePlan<S, P extends Person<S>>(o: { people: P[]; playing: boolean; boxes?: RoomBox[] | null; boxDrawn?: string[] | null; drawn: P[] }):
+  { screen: S | null; mediaBox: boolean; beside: P[]; drawn: string[] } {
+  const screen = o.playing ? null : sharedScreen<S>(o.people);
+  if (!screen) return { screen: null, mediaBox: false, beside: [], drawn: [] };
+  const boxed = !!o.boxes?.length;
+  if (boxed && o.boxes!.some((b) => b.kind === "media")) return { screen, mediaBox: true, beside: [], drawn: o.boxDrawn ?? [] };
+  const pool = boxed ? (o.boxDrawn ?? []).map((id) => o.people.find((t) => t.identity === id)).filter((t): t is P => !!t) : o.drawn;
+  const beside = pool.slice(0, SHARE_MAX_PEOPLE);
+  return { screen, mediaBox: false, beside, drawn: beside.map((t) => t.identity) };
+}
+
+/** Where the screen and the people go while someone shares in a scene with no Media box, as fractions of the frame. */
+export function shareLayout(n: number, logoTopRight: boolean): { screen: Rect; people: Rect[] } {
+  // Nobody beside it: the screen alone, 16:9, centred.
+  if (n <= 0) return { screen: { x: 0.05, y: 0.05, w: 0.9, h: 0.9 }, people: [] };
+  const count = Math.min(n, SHARE_MAX_PEOPLE);
+  const gap = 0.025, x = 0.785, w = 0.19;
+  // Below the logo when it sits top right; each picture 4:3 at most, smaller when there are more of them.
+  const top = logoTopRight ? 0.17 : 0.05, bottom = 0.95;
+  const h = Math.min(w * (16 / 9) * (3 / 4), (bottom - top - gap * (count - 1)) / count);
+  const y0 = top + (bottom - top - (h * count + gap * (count - 1))) / 2;
+  return {
+    // A 16:9 screen exactly fills a box with w === h (the frame is 16:9), so no bars above and below it.
+    screen: { x: 0.025, y: 0.5 - Math.min(0.9, 0.74) / 2, w: 0.74, h: Math.min(0.9, 0.74) },
+    people: Array.from({ length: count }, (_, i) => ({ x, y: y0 + i * (h + gap), w, h })),
+  };
+}
+
+/**
+ * A person's pictures, from their published tracks: `last` is whichever video they send (the older stages' one picture),
+ * `camera` everything but a share, `screen` the share. A muted track (camera off) counts as none.
+ */
+export function videosOf<T>(pubs: Iterable<{ kind: string; source: string; isMuted: boolean; track?: T | null }>): { last: T | null; camera: T | null; screen: T | null } {
+  let last: T | null = null, camera: T | null = null, screen: T | null = null;
+  const list = Array.from(pubs);
+  for (let i = 0; i < list.length; i++) {
+    const pub = list[i];
+    if (!pub.track || pub.kind !== "video" || pub.isMuted) continue;
+    last = pub.track;
+    if (pub.source === "screen_share") screen = pub.track; else camera = pub.track;
+  }
+  return { last, camera, screen };
+}
