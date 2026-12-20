@@ -25,7 +25,11 @@ type Card = {
   scheduledAt?: string | null; tz?: string | null; kind?: ScheduleKind | null;
   /** Its latest recording (Engineering): the card shows a frame from it once the file is ready. */
   recordingId?: number | null;
+  /** Each time it was really used (Engineering): a Record, or a Go live (with or without its recording), newest first. */
+  sessions?: Session[];
 };
+/** A line from the server (server/studioSessions.ts). sec: the recording's length once ready, else start to stop, else null. */
+type Session = { kind: "recorded" | "live"; at: string; endedAt?: string; recordingId?: number; ready?: boolean; sec: number | null };
 type Current = { name: string; usedAt: string; scenes: number; first: Partial<Scene> | null; bg?: Background | null };
 /** `upcoming` is soonest first, past times dropped; `backups` are the "Before <date>" copies for Restore. */
 type Setups = { current: Current | null; setups: Card[]; upcoming?: Card[]; backups?: Card[] };
@@ -44,6 +48,14 @@ function edited(iso: string): string {
   const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/\s?([AP])M$/, (_, x: string) => ` ${x.toLowerCase()}m`);
   const day = d.toDateString() === now.toDateString() ? "today" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) });
   return `Edited ${day}, ${time}`;
+}
+/** "Today, 2:40 pm", "Dec 18, 9:15 am": the same date and time words as Edited. */
+const stamp = (iso: string) => edited(iso).replace(/^Edited t/, "T").replace(/^Edited /, "");
+/** "18 min", "1 hr 4 min"; nothing under a minute or without a length. */
+function length(sec?: number | null): string {
+  const m = Math.round((sec ?? 0) / 60);
+  if (m < 1) return "";
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ""}`;
 }
 const upcoming = (c: Card) => !!c.scheduledAt && Date.parse(c.scheduledAt) > Date.now();
 const editedOf = (c: Card) => c.editedAt || c.usedAt || c.savedAt;
@@ -187,6 +199,41 @@ function Dialog({ title, line, onClose, children, testId }: { title: string; lin
         {children}
       </div>
     </div>
+  );
+}
+
+/**
+ * What a studio was used for (Andrew via PM, 20 Dec: "if a studio is used multiple times, the podcaster can see when it
+ * was used for a session"): each Record or Go live, newest first, with its length and its recording. Edits, tests and
+ * practice runs never show. Three lines, then the rest on a tap. A studio never used shows "Not recorded yet"; one that
+ * aired before the history was kept (21 Dec) says so, so it never argues with its own Aired live mark.
+ */
+function SessionList({ list, status, onAir }: { list?: Session[]; status: Status; onAir: boolean }) {
+  const [all, setAll] = useState(false);
+  if (!list?.length) return <span className="block text-[13px] text-muted-foreground" data-testid="studio-sessions-none">{status === "draft" ? "Not recorded yet" : "Earlier shows aren't listed"}</span>;
+  const shown = all ? list : list.slice(0, 3);
+  return (
+    <span className="block" data-testid="studio-sessions">
+      {shown.map((x, i) => {
+        const m = MARK[x.kind];
+        const len = length(x.sec);
+        return (
+          <span key={`${x.at}-${i}`} className="flex min-w-0 items-center gap-2 py-[3px] text-[13px]" data-testid="studio-session">
+            <span className={`flex w-[84px] shrink-0 items-center gap-1.5 whitespace-nowrap font-semibold ${m.ink}`}><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${m.dot}`} aria-hidden />{m.label}</span>
+            <span className="min-w-0 truncate text-foreground/80">{stamp(x.at)}{len && <span className="text-muted-foreground">{"\u00a0"}·{"\u00a0"}{len}</span>}</span>
+            {onAir && i === 0 && !x.endedAt ? <span className="ml-auto shrink-0 whitespace-nowrap pl-2 font-semibold text-[#b42318] dark:text-[#fda29b]">On now</span> : x.recordingId ? (!x.ready
+              ? <span className="ml-auto shrink-0 whitespace-nowrap pl-2 text-muted-foreground">Getting ready</span>
+              : <a href={`/api/host/recordings/${x.recordingId}/video`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="ml-auto shrink-0 whitespace-nowrap pl-2 font-semibold text-[#053877] hover:underline dark:text-[#c7d7f0]" data-testid="studio-session-watch">Watch</a>)
+              : null}
+          </span>
+        );
+      })}
+      {list.length > 3 && (
+        <button type="button" onClick={(e) => { e.stopPropagation(); setAll(!all); }} onKeyDown={(e) => e.stopPropagation()} className="mt-0.5 text-[13px] font-semibold text-[#053877] hover:underline dark:text-[#c7d7f0]" data-testid="studio-sessions-more">
+          {all ? "Show fewer" : `Show ${plural(list.length - 3, "earlier session")}`}
+        </button>
+      )}
+    </span>
   );
 }
 
@@ -350,6 +397,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
             <span className="flex items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{onAir ? "In your studio" : scheduled ? "Up next" : "Continue"}{status}</span>
             <span className="mt-0.5 block"><Name c={top} cls="text-[17px] sm:text-[21px]" two /></span>
             <span className="mt-1.5 block truncate text-[13px] text-muted-foreground">{scheduled && !onAir ? <When c={top} big /> : meta(top, false)}</span>
+            {top.id && <span className="mt-2.5 block w-full max-w-[420px] border-t border-border pt-2"><SessionList list={top.sessions} status={top.status} onAir={locked && !!top.active} /></span>}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             <span className="flex h-10 items-center gap-1 rounded-full px-4 text-[13.5px] font-bold text-white" style={{ background: NAVY }} data-testid="saved-studio-open">
@@ -384,7 +432,8 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
           <Section>Most recent</Section>
           <div className={box}>
             {rest.map((c) => (
-              <div key={c.id} {...rowProps(c)} className={`flex cursor-pointer items-center gap-3 border-t border-border px-3 py-3 first:border-t-0 sm:gap-4 sm:px-4 ${off(c) ? "cursor-not-allowed opacity-60" : "hover:bg-muted/50"}`} data-testid="saved-studio">
+              <div key={c.id} {...rowProps(c)} className={`cursor-pointer border-t border-border px-3 py-3 first:border-t-0 sm:px-4 ${off(c) ? "cursor-not-allowed opacity-60" : "hover:bg-muted/50"}`} data-testid="saved-studio">
+              <div className="flex items-center gap-3 sm:gap-4">
                 <span className="w-[112px] shrink-0 sm:w-[152px]"><Thumb first={c.first ?? null} bg={c.bg} radius={8} own={own} recordingId={c.recordingId} /></span>
                 <span className="min-w-0 flex-1">
                   <Name c={c} cls="text-[15px]" />
@@ -394,6 +443,8 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
                 {busy === c.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                 <span className="hidden sm:block"><Pill k={pill(c)} /></span>
                 <span className="hidden sm:block"><Actions c={c} /></span>
+              </div>
+              <span className="mt-2 block sm:ml-[168px] sm:mt-1 sm:max-w-[460px]"><SessionList list={c.sessions} status={c.status} onAir={locked && !!c.active} /></span>
               </div>
             ))}
           </div>
