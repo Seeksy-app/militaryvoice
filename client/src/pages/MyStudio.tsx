@@ -740,9 +740,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
         const { stays } = await startScreenShare(localParticipant);
         if (!stays) toast({ title: "Come back to this tab to see your studio", description: "Your share stays on air until you press Stop share." });
       }
-      // Starting a share puts the screen-share scene on air, if there is one.
-      const s = !isScreenShareEnabled && editing ? look?.scenes.find((x) => x.layout === "screen") : undefined;
-      if (s) kit.toScene(s.id);
+      // No scene switch (Andrew, 20 Dec: "it should just move everybody over"): the stage itself puts a share in the
+      // scene's Media box, or the screen big with the people beside it, and goes back to the scene when it stops.
     }
     catch (e) { if ((e as Error).name !== "NotAllowedError") toast({ title: "Couldn't share your screen", description: say(e), variant: "destructive" }); }
   };
