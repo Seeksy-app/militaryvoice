@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { durationOf, uploadToStorage } from "@/lib/upload";
+import { showPatchForTick, youtubeRow, youtubeTickStart } from "@/lib/youtubeTick";
 import { PodcastListens } from "@/components/PodcastStats";
 import type { HostedEpisodeRow, HostedShowRow, HostedSpotRow, PodcastStatsData, RecordingRow } from "@shared/schema";
 import { fillFooter, FOOTER_TOKENS } from "@shared/footer";
@@ -798,16 +799,25 @@ function YouTubeEpisodes({ h, ready, onDone }: { h: Hosted; ready: boolean; onDo
         const post = () => void send(e, later ? "PATCH" : "POST", later ? "" : "/youtube", later ? { youtube: true } : {},
           later ? { title: `Goes to YouTube ${whenOf(e.publishedAt)}` } : { title: "On its way to YouTube", description: "It uploads in the next few minutes." });
         const skip = (on: boolean) => () => void send(e, "POST", "/youtube/skip", { skip: on });
-        let status: string;
+        // The state and its one button come from youtubeRow (lib/youtubeTick.ts, tested); this only words them.
+        const row = youtubeRow({ yt, sent, status: e.status, later, wanted: !!e.youtubeWanted, always });
+        const status = {
+          sent: `On YouTube since ${dateOf(yt.at ?? e.ytLibrary ?? "")}`,
+          skipped: "Kept off YouTube",
+          working: "Posting to YouTube now",
+          later: `Posts ${whenOf(e.publishedAt)}`,
+          soon: "Posting to YouTube in the next few minutes",
+          failed: `Didn't post: ${yt.error || "try again"}`,
+          "draft-always": "Goes up when you publish it",
+          "draft-ask": "Not out yet. Tick YouTube when you publish it.",
+          none: "Not on YouTube",
+        }[row.kind];
         let act: { label: string; run: () => void; quiet?: boolean; channel?: boolean; id: string } | { label: string; href: string } | null = null;
-        if (sent) { status = `On YouTube since ${dateOf(yt.at ?? e.ytLibrary ?? "")}`; if (e.ytUrl) act = { label: "Open", href: e.ytUrl }; }
-        else if (yt.state === "skipped") { status = "Kept off YouTube"; act = { label: "Undo", run: skip(false), quiet: true, id: "undo" }; }
-        else if (yt.state === "working") status = "Posting to YouTube now";
-        else if (e.youtubeWanted && later) { status = `Posts ${whenOf(e.publishedAt)}`; act = { label: "Don't post", run: skip(true), quiet: true, id: "skip" }; }
-        else if (e.youtubeWanted) status = "Posting to YouTube in the next few minutes";
-        else if (yt.state === "failed") { status = `Didn't post: ${yt.error || "try again"}`; act = { label: "Try again", run: post, channel: true, id: "post" }; }
-        else if (e.status !== "published") { status = always ? "Goes up when you publish it" : "Not out yet. Tick YouTube when you publish it."; if (always) act = { label: "Don't post", run: skip(true), quiet: true, id: "skip" }; }
-        else { status = "Not on YouTube"; act = { label: "Post it", run: post, channel: true, id: "post" }; }
+        if (row.action === "open") { if (e.ytUrl) act = { label: "Open", href: e.ytUrl }; }
+        else if (row.action === "undo") act = { label: "Undo", run: skip(false), quiet: true, id: "undo" };
+        else if (row.action === "skip") act = { label: "Don't post", run: skip(true), quiet: true, id: "skip" };
+        else if (row.action === "retry") act = { label: "Try again", run: post, channel: true, id: "post" };
+        else if (row.action === "post") act = { label: "Post it", run: post, channel: true, id: "post" };
         return (
           <li key={e.id} className="flex items-center gap-3 py-2.5" data-testid={`hosting-yt-row-${e.id}`}>
             <span className="min-w-0 flex-1">
@@ -1392,10 +1402,10 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
   const ytState = (() => { try { return ep.youtube ? (JSON.parse(ep.youtube) as { state?: string }).state ?? "" : ""; } catch { return ""; } })();
   // "Audio only" on YouTube: no video tick (one way, Andrew 2 Dec).
   const offerYt = ep.status === "draft" && !!ep.hasVideo && ytState !== "sent" && !ep.ytLibrary && show.youtubeMode !== "audio";
-  // The YouTube tick starts from the show's saved choice (youtubeMode; a show that never chose stays unticked). Publishing
-  // with it ticked makes it the show's choice; unticked leaves just this episode off. Who can see it is the show's too
-  // (youtubePrivacy), changed here. Nothing changes for a show until they publish (Andrew, 23 Nov 2026: "Yes, build both").
-  const ytOn = yt ?? (youtubeReady && show.youtubeMode === "always" && ytState !== "skipped");
+  // The YouTube tick starts from the show's saved choice (youtubeMode "always" = Post my videos in Directories; any other
+  // show starts unticked). The tick is for THIS episode only: it never changes the show's mode (Andrew via PM, 20 Dec 2026,
+  // after a tick had armed Riccoh's #338). Who can see it is the show's (youtubePrivacy), changed here.
+  const ytOn = yt ?? youtubeTickStart({ youtubeReady, mode: show.youtubeMode, ytState });
   const [privacy, setPrivacy] = useState(show.youtubePrivacy || "public");
   const v = { ...ep, ...f } as Ep;
   const set = (k: string, val: unknown) => setF((x) => ({ ...x, [k]: val }));
@@ -1427,11 +1437,9 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
       if (status === "published" && ep.status !== "published" && when === "now") body.publishedAt = new Date().toISOString();
       if (status === "published" && offerYt && youtubeReady) {
         body.youtube = ytOn;
-        // Remembered for the show, before the episode goes (it's posted with the show's privacy). Ticking it sticks
-        // (the next one starts ticked); unticking leaves just this one off, as Directories says.
-        const showPatch: Record<string, unknown> = {};
-        if (ytOn && show.youtubeMode !== "always") showPatch.youtubeMode = "always";
-        if (ytOn && privacy !== show.youtubePrivacy) showPatch.youtubePrivacy = privacy;
+        // Only who can see it is saved on the show, before the episode goes (it's posted with the show's privacy). The
+        // mode is never written here: ticking is for this one episode, unticking leaves just this one off.
+        const showPatch = showPatchForTick({ ytOn, privacy, showPrivacy: show.youtubePrivacy });
         if (Object.keys(showPatch).length) await apiRequest("PATCH", `/api/host/hosting/shows/${show.id}`, showPatch);
       }
       const out = (await (await apiRequest("PATCH", `/api/host/hosting/episodes/${ep.id}`, body)).json()) as Ep & { youtubeError?: string };
