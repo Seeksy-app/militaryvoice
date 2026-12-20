@@ -23,13 +23,15 @@ export function sharedScreen<S>(people: Person<S>[]): S | null {
  * draws; nobody = the screen alone); `drawn` is who that picture draws, so everyone else is still heard.
  * Nothing is saved and the scene on air never changes, so when the share stops the scene is exactly as it was.
  */
-export function sharePlan<S, P extends Person<S>>(o: { people: P[]; playing: boolean; boxes?: RoomBox[] | null; boxDrawn?: string[] | null; drawn: P[] }):
+export function sharePlan<S, P extends Person<S>>(o: { people: P[]; playing: boolean; boxes?: RoomBox[] | null; boxDrawn?: string[] | null; drawn: P[]; extra?: string[] }):
   { screen: S | null; mediaBox: boolean; beside: P[]; drawn: string[] } {
   const screen = o.playing ? null : sharedScreen<S>(o.people);
   if (!screen) return { screen: null, mediaBox: false, beside: [], drawn: [] };
   const boxed = !!o.boxes?.length;
-  if (boxed && o.boxes!.some((b) => b.kind === "media")) return { screen, mediaBox: true, beside: [], drawn: o.boxDrawn ?? [] };
-  const pool = boxed ? (o.boxDrawn ?? []).map((id) => o.people.find((t) => t.identity === id)).filter((t): t is P => !!t) : o.drawn;
+  const extra = o.extra ?? [];
+  // Someone on stage with no box (makeRoom) means the boxes can't hold everyone: the screen goes big with them beside it.
+  if (boxed && !extra.length && o.boxes!.some((b) => b.kind === "media")) return { screen, mediaBox: true, beside: [], drawn: o.boxDrawn ?? [] };
+  const pool = boxed ? [...(o.boxDrawn ?? []), ...extra].map((id) => o.people.find((t) => t.identity === id)).filter((t): t is P => !!t) : o.drawn;
   const beside = pool.slice(0, SHARE_MAX_PEOPLE);
   return { screen, mediaBox: false, beside, drawn: beside.map((t) => t.identity) };
 }
@@ -65,4 +67,18 @@ export function videosOf<T>(pubs: Iterable<{ kind: string; source: string; isMut
     if (pub.source === "screen_share") screen = pub.track; else camera = pub.track;
   }
   return { last, camera, screen };
+}
+
+/**
+ * A scene's own layout when someone put On stage has no box (Andrew, 20 Dec: Teresa was on stage in "Media + me in the
+ * corner" and wasn't drawn). Nothing is saved: the scene's layout comes back as soon as they go backstage.
+ * - none: everyone has a box; draw the scene's boxes.
+ * - beside: the scene has a Media box with something in it, so the media stays big and everyone stacks beside it.
+ * - grid: everyone in one grid.
+ */
+export function makeRoom(o: { boxes: RoomBox[]; boxDrawn: string[]; extra: string[]; hasMedia: boolean }): { mode: "none" | "beside" | "grid"; ids: string[] } {
+  if (!o.extra.length) return { mode: "none", ids: o.boxDrawn };
+  const all = [...o.boxDrawn, ...o.extra];
+  if (o.hasMedia && o.boxes.some((b) => b.kind === "media")) return { mode: "beside", ids: all.slice(0, SHARE_MAX_PEOPLE) };
+  return { mode: "grid", ids: all.slice(0, 9) };
 }

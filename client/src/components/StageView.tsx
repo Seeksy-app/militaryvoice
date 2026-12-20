@@ -105,6 +105,8 @@ export interface StageTile {
   shareAudio?: Track | null;
   /** Their shared screen, apart from their camera (only when the stage asks for it: RoomPicture). */
   screen?: Track | null;
+  /** Put on stage on purpose (a guest the host pressed On stage, the practice guest): drawn in every scene. */
+  pinned?: boolean;
   /** They switched Show name off on their row in People: no name tag on stage, in the recording or live. */
   hideName?: boolean;
   speaking: boolean;
@@ -210,6 +212,7 @@ export function useStageRoom(
           host: p.attributes?.role === "studio-host",
           ...(splitScreen ? { video: camera, screen } : { video }), audio, shareAudio, speaking: p.isSpeaking,
           hideName: p.attributes?.showName === "0",
+          pinned: p.attributes?.role === "guest" && p.attributes?.stage === "on",
           // The avatar renders on green — that is the right output for a
           // source meant to be composited, not a shortcoming. It gets keyed
           // here so she sits on our stage instead of a wall of green.

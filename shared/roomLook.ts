@@ -275,6 +275,9 @@ export function shownOnStage(attrs: Record<string, string>, look: RoomLook | nul
   if (attrs.role === "player") return true;
   if (attrs.stage === "off") return false;
   if (attrs.role === "host") return true;
+  // A guest the host put On stage is shown in every scene (Andrew, 20 Dec: "no matter what scene you're on, if you
+  // want to bring somebody on, you should be able to do that"). Guests join backstage, so "on" was pressed on purpose.
+  if (attrs.role === "guest" && attrs.stage === "on") return true;
   const scene = look?.scenes.find((x) => x.id === live.activeScene) ?? look?.scenes[0];
   const list = scene?.stage ?? [];
   return list.length === 0 || list.includes(attrs.who ?? "");
@@ -290,23 +293,28 @@ export function sceneOf(look: RoomLook | null, live: RoomLive): RoomScene | unde
  * everyone else. single = 1, two = 2, group = its count (3 to 6). media and profile draw nobody
  * (the card or clip fills the frame). Anyone not drawn is still heard, as before.
  */
-export function castOf(people: { identity: string; host: boolean; who?: string }[], scene: RoomScene | undefined): { drawn: string[]; layout?: string } {
+export function castOf(people: CastPerson[], scene: RoomScene | undefined): { drawn: string[]; layout?: string } {
   const list = scene?.stage ?? [];
-  const rank = (p: { identity: string; host: boolean; who?: string }) => (p.host ? -1 : (() => { const i = list.indexOf(p.who ?? p.identity); return i < 0 ? 1e6 : i; })());
-  const ordered = [...people].sort((a, b) => rank(a) - rank(b) || a.identity.localeCompare(b.identity)).map((p) => p.identity);
+  const rank = (p: CastPerson) => (p.host ? -1 : (() => { const i = list.indexOf(p.who ?? p.identity); return i < 0 ? 1e6 : i; })());
+  const sorted = [...people].sort((a, b) => rank(a) - rank(b) || a.identity.localeCompare(b.identity));
+  const ordered = sorted.map((p) => p.identity);
   const n = (d: number, lo = 1) => Math.max(lo, Math.min(9, Math.round(Number.isFinite(Number(scene?.people)) ? Number(scene?.people) : d)));
+  // Anyone put on stage on purpose (a guest the host pressed On stage, the practice guest) is drawn even past the
+  // scene's count (Andrew, 20 Dec). The host stays the scene's choice, so a media-only scene still shows no host camera.
+  const plus = (cut: string[]) => [...cut, ...sorted.filter((p) => p.pinned && !p.host && !cut.includes(p.identity)).map((p) => p.identity)].slice(0, 9);
   switch (scene?.type) {
-    case "single": return { drawn: ordered.slice(0, n(1)), layout: "contain" };
-    case "two": return { drawn: ordered.slice(0, n(2)), layout: "contain" };
-    case "group": return { drawn: ordered.slice(0, n(3)), layout: "cover" };
+    case "single": return { drawn: plus(ordered.slice(0, n(1))), layout: "contain" };
+    case "two": return { drawn: plus(ordered.slice(0, n(2))), layout: "contain" };
+    case "group": return { drawn: plus(ordered.slice(0, n(3))), layout: "cover" };
     // Media: 0 people = the media fills the frame; 1 or more = their tiles beside it.
-    case "media": return { drawn: ordered.slice(0, n(0, 0)) };
+    case "media": return { drawn: plus(ordered.slice(0, n(0, 0))) };
     case "profile": return { drawn: [] };
     default: return { drawn: ordered };
   }
 }
 
-type CastPerson = { identity: string; host: boolean; who?: string };
+/** pinned: put on stage on purpose (a guest the host pressed On stage, the practice guest), so always drawn. */
+type CastPerson = { identity: string; host: boolean; who?: string; pinned?: boolean };
 
 /**
  * Who fills each box of a scene's own layout. Pinned boxes first (the host, a named person), then
@@ -314,7 +322,7 @@ type CastPerson = { identity: string; host: boolean; who?: string };
  * first grid takes everyone left (up to 9). A box with nobody for it stays empty and isn't drawn;
  * anyone in no box is still heard.
  */
-export function boxCast(people: CastPerson[], scene: RoomScene | undefined): { byBox: Record<string, string[]>; drawn: string[] } {
+export function boxCast(people: CastPerson[], scene: RoomScene | undefined): { byBox: Record<string, string[]>; drawn: string[]; extra: string[] } {
   const boxes = scene?.boxes ?? [];
   const list = scene?.stage ?? [];
   const rank = (p: CastPerson) => (p.host ? -1 : (() => { const i = list.indexOf(p.who ?? p.identity); return i < 0 ? 1e6 : i; })());
@@ -336,7 +344,10 @@ export function boxCast(people: CastPerson[], scene: RoomScene | undefined): { b
     const rest = ordered.filter((x) => !used.has(x.identity)).slice(0, 9).map((x) => x.identity);
     if (rest.length) { byBox[grid.id] = rest; rest.forEach((x) => used.add(x)); }
   }
-  return { byBox, drawn: ordered.filter((x) => used.has(x.identity)).map((x) => x.identity) };
+  // Put on stage on purpose but no box left for them (Andrew, 20 Dec): RoomPicture makes room (beside the media, or
+  // everyone in one grid). The scene's own layout isn't changed or saved.
+  const extra = ordered.filter((x) => x.pinned && !x.host && !used.has(x.identity)).map((x) => x.identity);
+  return { byBox, drawn: ordered.filter((x) => used.has(x.identity)).map((x) => x.identity), extra };
 }
 
 /**
