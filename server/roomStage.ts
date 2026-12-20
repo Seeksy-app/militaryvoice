@@ -170,6 +170,26 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /**
+   * Which scene a screen share started on (Andrew, 20 Dec: keep sharing on and move between scenes). The host's stage
+   * sends it once per share (`key` = the share's track id) and `scene: null` when it stops. Scenes with no place for a
+   * share show it only on this scene; the share itself is never touched here.
+   */
+  app.post("/api/host/my-studio/share", requireHostSession, async (req, res) => {
+    const got = await studioOf(req);
+    if (!got) return res.status(404).json({ message: "Open your studio first." });
+    const key = String(req.body?.key ?? "").slice(0, 80);
+    const scene = req.body?.scene == null ? null : String(req.body.scene).slice(0, 40);
+    if (!key) return res.status(400).json({ message: "Which share?" });
+    if (scene) {
+      const look = await readLook(got.row.id);
+      if (look && !look.scenes.some((s) => s.id === scene)) return res.status(400).json({ message: "That scene isn't in your studio." });
+    }
+    const ok = await mergeRoomMeta(roomOf(got.row), { share: scene ? { scene, key, at: Date.now() } : null });
+    if (!ok) return res.status(409).json({ message: "Join your studio first." });
+    res.json({ ok: true });
+  });
+
+  /**
    * Pause, play or start again the clip of the scene on air (the host's player bar). Every copy of the clip
    * follows: the filmed page, the host's preview and the room's sound.
    */

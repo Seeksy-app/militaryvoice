@@ -160,6 +160,12 @@ export interface RoomLive {
   /** Live captions (30 Nov): the studio's two settings, kept here so the watch page and the composite read them. */
   captionsWatch?: boolean;
   captionsBurn?: boolean;
+  /**
+   * A screen share in the room (Andrew, 20 Dec: "We should be able to keep screensharing on, but move to different
+   * scenes"): the scene on air when it started, and the share's track id. A scene with no place for the share shows it
+   * only if it's this scene; the host's stage page writes it (POST /api/host/my-studio/share).
+   */
+  share?: { scene: string; key: string; at: number } | null;
 }
 
 /** Intro or outro: the slot first, then the v3 video shelf. */

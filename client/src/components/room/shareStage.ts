@@ -1,6 +1,6 @@
 // Where a shared screen goes on stage (Andrew, 20 Dec: his share replaced his camera, and his Media box stayed empty).
 // Pure, so the host's stage, the watch page and the recorder (all RoomPicture) decide it the same way, and it's tested.
-import type { RoomBox } from "@shared/roomLook";
+import type { RoomBox, RoomLive, RoomScene } from "@shared/roomLook";
 
 /** People stacked beside a shared screen; anyone past this is still heard. */
 export const SHARE_MAX_PEOPLE = 5;
@@ -34,6 +34,22 @@ export function sharePlan<S, P extends Person<S>>(o: { people: P[]; playing: boo
   const pool = boxed ? [...(o.boxDrawn ?? []), ...extra].map((id) => o.people.find((t) => t.identity === id)).filter((t): t is P => !!t) : o.drawn;
   const beside = pool.slice(0, SHARE_MAX_PEOPLE);
   return { screen, mediaBox: false, beside, drawn: beside.map((t) => t.identity) };
+}
+
+/**
+ * Does the scene on air show the share? (Andrew, 20 Dec: "We should be able to keep screensharing on, but move to
+ * different scenes.") The share stays on in the room; each scene is drawn as it's designed:
+ * - a scene with a place for a share shows it there: a Media box (own layout), or a stock clip scene with no clip;
+ * - any other scene shows it only if it's the scene that was on air when the share started (Share there "moves
+ *   everybody over", as before). Pick another scene and it's drawn exactly as saved, the share hidden, not stopped.
+ * Until the room says where this share started (`live.share` for this track, `key`), the scene on air counts as that
+ * scene, which is how it worked before. No scene (the v2 stage) shows it, as before.
+ */
+export function shareInScene(scene: RoomScene | undefined, share: RoomLive["share"], key: string): boolean {
+  if (!scene) return true;
+  if (scene.boxes?.length ? scene.boxes.some((b) => b.kind === "media") : scene.type === "media" && !scene.media?.url) return true;
+  const startedOn = share && key && share.key === key ? share.scene : scene.id;
+  return startedOn === scene.id;
 }
 
 /** Where the screen and the people go while someone shares in a scene with no Media box, as fractions of the frame. */

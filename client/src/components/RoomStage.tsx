@@ -3,7 +3,7 @@ import { Captions, HiddenVoices, LogoOverlay, NameTagContext, StageGrid, Tile, T
 import { apiRequest } from "@/lib/queryClient";
 import type { CaptionLine } from "@/components/captions/LiveCaptions";
 import type { Track } from "livekit-client";
-import { makeRoom, shareLayout, sharePlan } from "@/components/room/shareStage";
+import { makeRoom, shareInScene, shareLayout, sharePlan, sharedScreen } from "@/components/room/shareStage";
 import { useClipSync } from "@/components/room/clipSound";
 import { useReadyScene } from "@/components/room/mediaReady";
 import { practiceTile, usePractice } from "@/components/room/practiceGuest";
@@ -44,6 +44,7 @@ export function RoomPicture({
   extra,
   onCaptions,
   clean = false,
+  hostView = false,
 }: {
   url: string | null;
   token: string | null;
@@ -61,6 +62,8 @@ export function RoomPicture({
   onCaptions?: (c: { line: CaptionLine | null; own: boolean }) => void;
   /** The recording's copy (record clean): never burn captions in, whatever the room says. */
   clean?: boolean;
+  /** The host's own stage: it tells the room which scene a share started on, and says when a share isn't in this scene. */
+  hostView?: boolean;
 }) {
   const id = studioId ?? studioIdFromRoom(roomOfToken(token));
   const [look, setLook] = useState<RoomLook | null>(null);
@@ -170,7 +173,12 @@ export function RoomPicture({
   // stay put; any other scene, a clip or picture scene included, shows it big with the people stacked beside it.
   // Cards, the intro and the outro still take the whole frame. Stop sharing and the scene is exactly as it was: none
   // of this is saved, and the scene on air never changes.
-  const plan = sharePlan<Track, StageTile>({ people, playing: !!live.playing, boxes: boxed ? scene?.boxes : null, boxDrawn: bc?.drawn ?? null, drawn, extra: bc?.extra });
+  // A share stays on through scene changes; each scene shows it only where it's designed to (shareInScene).
+  const anyShare = sharedScreen<Track>(people);
+  const shareKey = anyShare?.sid ?? "";
+  const inScene = shareInScene(v3 ? scene : undefined, live.share, shareKey);
+  useShareStart(hostView, shareKey, onAir);
+  const plan = sharePlan<Track, StageTile>({ people, playing: !!live.playing || !inScene, boxes: boxed ? scene?.boxes : null, boxDrawn: bc?.drawn ?? null, drawn, extra: bc?.extra });
   const share = plan.screen, mediaBox = plan.mediaBox, beside = plan.beside;
   const logoCorner = String((meta as { logoCorner?: string }).logoCorner ?? "");
   const logoPlate = (meta as { logoPlate?: string }).logoPlate;
@@ -207,7 +215,7 @@ export function RoomPicture({
     <div ref={root} className="relative h-full w-full" style={{ containerType: "inline-size" }} data-stage-root>
       {players.map((t) => <PlayerAudio key={t.identity} tile={t} muted={muted} />)}
       {/* A shared browser tab's own sound (Share tab audio), beside the sharer's voice, for whoever is shown. */}
-      {people.filter((t) => t.shareAudio).map((t) => <PlayerAudio key={`${t.identity}-share`} tile={{ ...t, audio: t.shareAudio ?? null }} muted={muted} />)}
+      {inScene && people.filter((t) => t.shareAudio).map((t) => <PlayerAudio key={`${t.identity}-share`} tile={{ ...t, audio: t.shareAudio ?? null }} muted={muted} />)}
       {full ? (
         <>
           {full}
@@ -227,6 +235,12 @@ export function RoomPicture({
           <p className="rounded-[0.6cqw] text-white/90" style={{ ...fontOf(style?.font), background: "rgba(4,16,43,0.55)", padding: "0.35cqw 0.9cqw", fontSize: "1.25cqw", fontWeight: 500, lineHeight: 1.2, borderLeft: `0.3cqw solid ${style?.brandColor || "#F0A71F"}` }}>{credit}</p>
         </div>
       )}
+      {hostView && anyShare && !inScene && !live.playing && (
+        // The host's own stage only (never the recording or viewers): the share is still on, just not in this scene.
+        <div className="pointer-events-none absolute left-3 top-3 z-50 rounded-md bg-black/70 px-2.5 py-1 text-xs font-medium text-white" data-testid="room-share-hidden">
+          Sharing your screen · not in this scene
+        </div>
+      )}
       {banner && (
         <div className="pointer-events-none absolute z-30" style={{ left: besideCorner.left ? `max(4%, ${besideCorner.left}px)` : "4%", right: besideCorner.right ? `max(4%, ${besideCorner.right}px)` : "4%", bottom: "9%" }} data-testid="room-banner">
           <div className="text-white shadow-lg" style={{ background: "rgba(5,56,119,0.96)", borderLeft: "0.7cqw solid #F0A71F", borderRadius: "1cqw", padding: "1.1cqw 2cqw", fontSize: "2.6cqw", fontWeight: 600, lineHeight: 1.25 }}>
@@ -236,6 +250,29 @@ export function RoomPicture({
       )}
     </div>
   );
+}
+
+/**
+ * The host's stage tells the room which scene a share started on (shareInScene), once per share, and clears it when the
+ * share stops. It waits a moment so the room's own state has arrived (a stage opened mid-share sees the share already
+ * recorded and leaves it), and it never writes for a share the room already has.
+ */
+function useShareStart(on: boolean, key: string, live: RoomLive) {
+  const seen = useRef("");
+  const recorded = live.share?.key ?? "";
+  const scene = live.activeScene ?? "";
+  useEffect(() => {
+    if (!on || !scene) return;
+    const had = seen.current;
+    if (key) seen.current = key;
+    const want = key && recorded !== key ? { scene, key } : !key && had && recorded === had ? { scene: null, key: had } : null;
+    if (!want) return;
+    const t = window.setTimeout(() => {
+      void apiRequest("POST", "/api/host/my-studio/share", want).catch(() => {});
+      if (!key) seen.current = "";
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [on, key, recorded, scene]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /**
@@ -524,7 +561,7 @@ export function RoomStage({ muted = true, onMediaEnded, className = "" }: { mute
 
   return (
     <div className={`relative isolate aspect-video w-full overflow-hidden rounded-2xl bg-[#04102b] ${className}`} data-testid="room-stage">
-      <RoomPicture url={conn?.url ?? null} token={conn?.token ?? null} studioId={conn?.studioId} lookKey={conn?.lookKey ?? null} name={conn?.name} muted={muted} onMediaEnded={onMediaEnded} extra={guest} />
+      <RoomPicture url={conn?.url ?? null} token={conn?.token ?? null} studioId={conn?.studioId} lookKey={conn?.lookKey ?? null} name={conn?.name} muted={muted} onMediaEnded={onMediaEnded} extra={guest} hostView />
     </div>
   );
 }
