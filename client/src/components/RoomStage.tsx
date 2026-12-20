@@ -523,7 +523,7 @@ export function RoomStage({ muted = true, onMediaEnded, className = "" }: { mute
   }, []);
 
   return (
-    <div className={`relative aspect-video w-full overflow-hidden rounded-2xl bg-[#04102b] ${className}`} data-testid="room-stage">
+    <div className={`relative isolate aspect-video w-full overflow-hidden rounded-2xl bg-[#04102b] ${className}`} data-testid="room-stage">
       <RoomPicture url={conn?.url ?? null} token={conn?.token ?? null} studioId={conn?.studioId} lookKey={conn?.lookKey ?? null} name={conn?.name} muted={muted} onMediaEnded={onMediaEnded} extra={guest} />
     </div>
   );
