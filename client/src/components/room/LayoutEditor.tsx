@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useParticipants } from "@livekit/components-react";
-import { Grid2x2, ImageIcon, Redo2, Undo2, Upload, Video, X } from "lucide-react";
+import { Grid2x2, ImageIcon, Redo2, Trash2, Undo2, Upload, Video, X } from "lucide-react";
 import { BOX_LIMIT, BOX_MIN, BOX_PRESETS, boxCast, gridColumns, isPlayer } from "@shared/roomLook";
 import { bgCss, newId, type Asset, type Box, type RoomKit, type Scene } from "./look";
 import { BoxThumb, typeOf, peopleOf, TYPES, useAddMedia } from "./ScenesPanel";
@@ -249,7 +249,7 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
                     <div className={`relative h-full w-full overflow-hidden [container-type:size] ${b.shape === "circle" ? "rounded-full" : b.shape === "square" ? "" : "rounded-[1.4cqmin]"} ${b.kind === "grid" ? "border-2 border-dashed border-white/70 bg-white/5" : "bg-[#1d3a70]/90"} ${on ? "outline outline-2 outline-offset-0 outline-[#F0A71F]" : "outline outline-1 outline-white/25"}`}>
                       <BoxPreview box={b} ids={ids} nameOf={nameOf} media={draft.media} />
                     </div>
-                    <span className="pointer-events-none absolute left-1.5 top-1.5 max-w-[calc(100%-12px)] truncate rounded bg-[#0a1633]/85 px-1.5 py-0.5 text-[10px] font-bold text-white sm:text-[11px]">{label}</span>
+                    <span className={`pointer-events-none absolute left-1.5 top-1.5 ${on ? "max-w-[calc(100%-46px)]" : "max-w-[calc(100%-12px)]"} truncate rounded bg-[#0a1633]/85 px-1.5 py-0.5 text-[10px] font-bold text-white sm:text-[11px]`}>{label}</span>
                   </div>
                 );
               })}
@@ -261,6 +261,11 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
                 return (
                   <div className="pointer-events-none absolute z-[45] outline-dashed outline-1 outline-[#F0A71F]" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }} data-testid="layout-selection">
                     <span className="absolute bottom-1.5 right-1.5 rounded bg-[#F0A71F] px-1.5 py-0.5 text-[10px] font-bold text-[#101828]" data-testid="layout-size">{Math.round(b.w * 100)}% wide</span>
+                    {/* A small black trash can, no background, in the picked box's top right corner (Andrew, 19 Dec: "let's add a trash can when cards
+                        are highlighted", then "much smaller", "top right corner" and "lose the background, make it black"), just inside the corner handle, shown the
+                        whole time it's picked. It takes the box out of this scene's layout only (Undo or ⌘Z brings it back);
+                        the person and their camera stay. The ::before gives it a 44px tap area without making it bigger. */}
+                    <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => remove(b.id)} aria-label="Remove this box from the scene" title="Remove this box (Delete). Undo brings it back." className="pointer-events-auto absolute right-4 top-1.5 flex h-[18px] w-[18px] items-center justify-center text-black hover:opacity-70 before:absolute before:-inset-[13px] before:content-['']" data-testid="layout-trash"><Trash2 className="h-[14px] w-[14px]" strokeWidth={2.25} /></button>
                     {(["nw", "ne", "sw", "se"] as const).map((m) => (
                       <span key={m} onPointerDown={(e) => grab(e, b.id, m)} className={`pointer-events-auto absolute flex h-6 w-6 items-center justify-center ${m === "nw" ? "-left-3 -top-3 cursor-nwse-resize" : m === "ne" ? "-right-3 -top-3 cursor-nesw-resize" : m === "sw" ? "-bottom-3 -left-3 cursor-nesw-resize" : "-bottom-3 -right-3 cursor-nwse-resize"}`} data-testid={`layout-handle-${m}`}>
                         <span className="h-3 w-3 rounded-[3px] border-2 border-[#F0A71F] bg-white shadow" />
