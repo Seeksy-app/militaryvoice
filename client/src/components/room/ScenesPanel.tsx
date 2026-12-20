@@ -445,6 +445,13 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
     window.addEventListener("pointercancel", cancel);
   };
   // The click that ends a drag never puts the scene on air.
+  // v3 with the one editor: Rename is on the card, and a new scene opens the editor once it's in the look.
+  const one = v3 && !!onEditLayout;
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [openNext, setOpenNext] = useState<string | null>(null);
+  useEffect(() => {
+    if (openNext && onEditLayout && look.scenes.some((x) => x.id === openNext)) { setOpenNext(null); onEditLayout(openNext); }
+  }, [openNext, look.scenes, onEditLayout]);
   const pickScene = (id: string) => { if (Date.now() - dragged.current > 400) kit.toScene(id); };
   const add = (type?: SceneType, people?: number, media?: Asset | null, edit = true) => {
     const n = below !== null ? below + 1 : last + 1;
@@ -458,7 +465,7 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
     kit.change((l) => place(l, s, after));
     setPicking(false);
     setBelow(null);
-    setEditing(edit ? s.id : null);
+    if (one) { if (edit) setOpenNext(s.id); } else setEditing(edit ? s.id : null);
   };
   /** An instant scene: last in the list, named for its layout, never on air; a media one opens its editor to pick what it shows. */
   const addInstant = (x: Instant) => {
@@ -467,7 +474,7 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
     kit.change((l) => place(l, s, null));
     setPicking(false);
     setBelow(null);
-    setEditing(x.media ? s.id : null);
+    if (one) { if (x.media) setOpenNext(s.id); } else setEditing(x.media ? s.id : null);
   };
   const duplicate = (s: Scene) => {
     if (look.scenes.length >= LIMITS.scenes) return;
@@ -497,7 +504,8 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
           {drag && drag.to === scenes.length && i === scenes.length - 1 && <DropLine />}
           <SceneCard s={s} kit={kit} v3={v3} cast={castOf(s)} onDragStart={(e, grip) => beginDrag(s.id, e, grip)} onChooseMedia={() => setEditing(s.id)} on={onAir === s.id} next={kit.live.playing?.slot === "countdown" && kit.live.playing.next === s.id} onPick={() => pickScene(s.id)}
             full={look.scenes.length >= LIMITS.scenes}
-            onRename={() => setEditing(editing === s.id ? null : s.id)} onEditLayout={onEditLayout ? () => { setEditing(null); onEditLayout(s.id); } : undefined} onDuplicate={() => duplicate(s)} onAddBelow={() => addBelow(s)} onDelete={look.scenes.length > 1 ? () => remove(s) : undefined} />
+            renaming={renaming === s.id} onRenamed={() => setRenaming(null)}
+            onRename={() => { if (one) { setEditing(null); setRenaming(s.id); } else setEditing(editing === s.id ? null : s.id); }} onEditLayout={onEditLayout ? () => { setEditing(null); onEditLayout(s.id); } : undefined} onDuplicate={() => duplicate(s)} onAddBelow={() => addBelow(s)} onDelete={look.scenes.length > 1 ? () => remove(s) : undefined} />
           {editing === s.id && <SceneEditor s={s} kit={kit} v3={v3} onDelete={look.scenes.length > 1 ? () => remove(s) : undefined} onClose={() => setEditing(null)} />}
           {picking && below === s.n && <div className="mt-3"><TypePicker kit={kit} onPick={add} onClose={() => { setPicking(false); setBelow(null); }} /></div>}
         </div>
@@ -557,7 +565,27 @@ function DropLine({ top = false }: { top?: boolean }) {
   return <span aria-hidden className={`pointer-events-none absolute inset-x-0 z-30 h-[3px] rounded-full bg-[#053877] ${top ? "-top-[7.5px]" : "-bottom-[7.5px]"}`} data-testid="scene-drop-line" />;
 }
 
-function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onChooseMedia, onRename, onEditLayout, onDuplicate, onAddBelow, onDelete }: { s: Scene; kit: RoomKit; v3: boolean; cast: string[]; on: boolean; next: boolean; full: boolean; onPick: () => void; onDragStart: (e: ReactPointerEvent, grip: boolean) => void; onChooseMedia: () => void; onRename: () => void; onEditLayout?: () => void; onDuplicate: () => void; onAddBelow: () => void; onDelete?: () => void }) {
+/** Rename right on the card (v3): Enter or clicking away keeps it, Escape leaves the old name. */
+function RenameField({ s, kit, onDone }: { s: Scene; kit: RoomKit; onDone: () => void }) {
+  const done = useRef(false);
+  const save = (v: string) => {
+    if (done.current) return;
+    done.current = true;
+    const name = v.replace(/\s+/g, " ").trim().slice(0, LIMITS.sceneName);
+    if (name && name !== s.name) kit.change((l) => ({ ...l, scenes: l.scenes.map((x) => (x.id === s.id ? { ...x, name } : x)) }));
+    onDone();
+  };
+  return (
+    <div className="absolute inset-x-0 bottom-0 z-[5] rounded-b-[12px] bg-white px-2 py-1.5">
+      <input autoFocus defaultValue={s.name} maxLength={LIMITS.sceneName} onFocus={(e) => e.currentTarget.select()} aria-label="Scene name"
+        onKeyDown={(e) => { if (e.key === "Enter") save(e.currentTarget.value); if (e.key === "Escape") { done.current = true; onDone(); } }}
+        onBlur={(e) => save(e.currentTarget.value)}
+        className="h-8 w-full rounded-md border border-[#053877] bg-white px-2 text-[13px] font-bold outline-none" data-testid="scene-rename-input" />
+    </div>
+  );
+}
+
+function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onChooseMedia, onRename, onEditLayout, onDuplicate, onAddBelow, onDelete, renaming = false, onRenamed }: { s: Scene; kit: RoomKit; v3: boolean; cast: string[]; on: boolean; next: boolean; full: boolean; renaming?: boolean; onRenamed?: () => void; onPick: () => void; onDragStart: (e: ReactPointerEvent, grip: boolean) => void; onChooseMedia: () => void; onRename: () => void; onEditLayout?: () => void; onDuplicate: () => void; onAddBelow: () => void; onDelete?: () => void }) {
   const look = kit.look!;
   const [menu, setMenu] = useState(false);
   const media = isMediaScene(s);
@@ -593,6 +621,7 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
           <span className="rounded-md bg-[#f2f4f7] px-[7px] py-px text-xs font-semibold text-[#667085]">{s.n}</span>
         </div>
       </button>
+      {renaming && <RenameField s={s} kit={kit} onDone={() => onRenamed?.()} />}
       {/* Drag to reorder (StreamYard's grip, Andrew 24 Nov: he couldn't find the hidden one). Always there, stronger on
           hover; the only way a finger drags, so it's touch-sized and the browser doesn't scroll from it. */}
       <span onPointerDown={(e) => onDragStart(e, true)} title="Drag to reorder" aria-label={`Drag to reorder ${s.name}`} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-2 flex h-9 w-6 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-md bg-white/90 text-[#667085] shadow transition-colors hover:text-[#101828] group-hover:text-[#344054] active:cursor-grabbing" data-testid={`scene-grip-${s.n}`}><GripVertical className="h-4 w-4" /></span>
@@ -608,10 +637,16 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
         <>
           <button type="button" aria-label="Close" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
           {/* Scene ⋯ (StreamYard's own set, Andrew 21 Nov). Nothing here puts a scene on air. */}
-          <div className="absolute inset-x-1.5 top-10 z-20 rounded-xl border border-[#e4e7ec] bg-white p-1 shadow-[0_12px_32px_rgba(16,24,40,0.18)]" data-testid={`scene-menu-list-${s.n}`}>
-            <button type="button" onClick={pick(onRename)} className={item} data-testid="scene-rename"><Pencil className="h-4 w-4" /> {v3 ? "Rename and edit" : "Rename"}</button>
-            {media && <button type="button" onClick={pick(onChooseMedia)} className={item} data-testid="scene-choose-media"><ImageIcon className="h-4 w-4" /> Choose video or picture</button>}
-            {onEditLayout && <button type="button" onClick={pick(onEditLayout)} className={item} data-testid="scene-edit-layout"><LayoutDashboard className="h-4 w-4" /> Edit layout</button>}
+          <div className="absolute left-1.5 top-10 z-20 w-max min-w-[calc(100%-12px)] whitespace-nowrap rounded-xl border border-[#e4e7ec] bg-white p-1 shadow-[0_12px_32px_rgba(16,24,40,0.18)]" data-testid={`scene-menu-list-${s.n}`}>
+            {/* One Edit, one editor (Andrew, 20 Dec: "1" to the picture): Rename on the card, Edit opens the editor on the
+                stage, where the scene's name, what it shows, who's in it and its boxes all are. */}
+            {v3 && onEditLayout ? <>
+              <button type="button" onClick={pick(onRename)} className={item} data-testid="scene-rename"><Pencil className="h-4 w-4" /> Rename</button>
+              <button type="button" onClick={pick(onEditLayout)} className={item} data-testid="scene-edit"><LayoutDashboard className="h-4 w-4" /> Edit</button>
+            </> : <>
+              <button type="button" onClick={pick(onRename)} className={item} data-testid="scene-rename"><Pencil className="h-4 w-4" /> {v3 ? "Rename and edit" : "Rename"}</button>
+              {media && <button type="button" onClick={pick(onChooseMedia)} className={item} data-testid="scene-choose-media"><ImageIcon className="h-4 w-4" /> Choose video or picture</button>}
+            </>}
             <button type="button" onClick={pick(onDuplicate)} disabled={full} title={full ? "9 scenes is the most" : undefined} className={item} data-testid="scene-duplicate"><Copy className="h-4 w-4" /> Duplicate</button>
             <button type="button" onClick={pick(onAddBelow)} disabled={full} title={full ? "9 scenes is the most" : undefined} className={item} data-testid="scene-add-below"><Plus className="h-4 w-4" /> Add scene below</button>
             {onDelete && <><div className="my-1 h-px bg-[#eaecf0]" /><button type="button" onClick={pick(onDelete)} className={`${item} text-[#b42318]`} data-testid="scene-delete"><Trash2 className="h-4 w-4" /> Delete scene</button></>}

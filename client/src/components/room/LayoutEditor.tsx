@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useParticipants } from "@livekit/components-react";
-import { Grid2x2, ImageIcon, Redo2, Trash2, Undo2, Upload, Video, X } from "lucide-react";
+import { Grid2x2, ImageIcon, MonitorUp, Redo2, Trash2, Undo2, Upload, Video, X } from "lucide-react";
 import { BOX_LIMIT, BOX_MIN, BOX_PRESETS, boxCast, gridColumns, isPlayer } from "@shared/roomLook";
-import { bgCss, newId, type Asset, type Box, type RoomKit, type Scene } from "./look";
+import { LIMITS, bgCss, newId, type Asset, type Box, type RoomKit, type Scene } from "./look";
 import { BoxThumb, typeOf, peopleOf, TYPES, useAddMedia } from "./ScenesPanel";
 import { Select } from "./Select";
-import { PRACTICE_ID, PRACTICE_NAME, usePractice } from "./practiceGuest";
+import { PRACTICE_ID, PRACTICE_NAME, practice, usePractice } from "./practiceGuest";
 import { usePracticeTalk } from "./practiceVoice";
 
 /**
@@ -14,7 +14,7 @@ import { usePracticeTalk } from "./practiceVoice";
  * and a camera grid (everyone else). Drag to move, a corner to resize, gold lines when it snaps.
  * Everything here is a draft: nothing changes on air, or in the saved look, until Done.
  */
-type Draft = { boxes: Box[]; media: Asset | null };
+type Draft = { boxes: Box[]; media: Asset | null; name: string };
 type Mode = "move" | "nw" | "ne" | "sw" | "se";
 type Guide = { axis: "x" | "y"; at: number };
 
@@ -41,7 +41,7 @@ function seed(s: Scene): Box[] {
 export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId: string; onClose: () => void }) {
   const look = kit.look!;
   const scene = look.scenes.find((s) => s.id === sceneId)!;
-  const [draft, setDraft] = useState<Draft>(() => ({ boxes: seed(scene), media: scene.media ?? null }));
+  const [draft, setDraft] = useState<Draft>(() => ({ boxes: seed(scene), media: scene.media ?? null, name: scene.name }));
   const [sel, setSel] = useState<string | null>(null);
   const past = useRef<Draft[]>([]);
   const future = useRef<Draft[]>([]);
@@ -51,6 +51,9 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
   const canvas = useRef<HTMLDivElement>(null);
   const draftRef = useRef(draft);
   draftRef.current = draft;
+  // The boxes it opened with. A stock scene (no boxes of its own) keeps its standard layout unless the boxes changed:
+  // renaming it, or ticking who's in it, doesn't turn it into a custom layout.
+  const seeded = useRef(JSON.stringify(draft.boxes));
 
   /** Every change goes through here, so Undo can take it back. */
   const commit = (next: Draft) => {
@@ -82,6 +85,13 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
   const full = boxes.length >= BOX_LIMIT;
   const hasMedia = boxes.some((b) => b.kind === "media");
   const hasGrid = boxes.some((b) => b.kind === "grid");
+  /** A shared screen is a Media box with no clip or picture: a share fills it, and with nobody sharing it isn't drawn. */
+  const addScreen = () => {
+    if (full || hasMedia) return;
+    const b: Box = { id: newId(), kind: "media", x: 0.03, y: 0.06, w: 0.64, h: 0.88, shape: "rounded", fit: "contain" };
+    commit({ ...draftRef.current, media: null, boxes: [...draftRef.current.boxes, b] });
+    setSel(b.id);
+  };
   const add = (kind: Box["kind"]) => {
     if (full) return;
     const k = boxes.filter((b) => b.kind === kind).length;
@@ -110,6 +120,14 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
     .map((p) => ({ identity: p.identity, name: p.name || p.identity, host: /^owner-/.test(p.identity) && !/-cam-/.test(p.identity), who: p.identity })),
     ...(practiceIn ? [{ identity: PRACTICE_ID, name: PRACTICE_NAME, host: false, who: PRACTICE_ID }] : [])], [participants, practiceIn]);
   const cast = boxCast(people, { ...scene, boxes });
+  // Who's in it: everyone in the studio, host first, with the same On stage switch as their card (it acts at once, like
+  // the card; the boxes wait for Done). Anyone on stage is drawn, whatever the scene.
+  const everyone = [...participants
+    .filter((p) => !isPlayer(p.identity, p.attributes))
+    .map((p) => { const host = /^owner-/.test(p.identity) && !/-cam-/.test(p.identity); return { identity: p.identity, name: p.name || p.identity, host, on: host || kit.isOnStage(p.identity, p.attributes?.stage) }; })
+    .sort((a, b) => Number(b.host) - Number(a.host)),
+    ...(pg.on ? [{ identity: PRACTICE_ID, name: pg.name || PRACTICE_NAME, host: false, on: !pg.back }] : [])];
+  const setOn = (id: string, on: boolean) => { if (id === PRACTICE_ID) practice.setBack(!on); else void kit.backstage(id, on); };
   const nameOf = (id: string) => people.find((p) => p.identity === id)?.name ?? "";
 
   const done = () => {
@@ -119,7 +137,9 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
         scenes: l.scenes.map((s) => {
           if (s.id !== sceneId) return s;
           const { boxes: _old, ...rest } = s;
-          return { ...rest, ...(draft.boxes.length ? { boxes: draft.boxes } : {}), ...(draft.boxes.some((b) => b.kind === "media") || typeOf(s) === "media" ? { media: draft.media } : {}) };
+          const name = draft.name.replace(/\s+/g, " ").trim().slice(0, LIMITS.sceneName) || s.name;
+          const stock = !s.boxes?.length && JSON.stringify(draft.boxes) === seeded.current;
+          return { ...rest, name, ...(draft.boxes.length && !stock ? { boxes: draft.boxes } : {}), ...(draft.boxes.some((b) => b.kind === "media") || typeOf(s) === "media" ? { media: draft.media } : {}) };
         }),
       }));
     }
@@ -250,7 +270,7 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
               {boxes.map((b, i) => {
                 const on = b.id === sel;
                 const ids = cast.byBox[b.id] ?? [];
-                const label = b.kind === "media" ? "Media · slides, clip or picture" : b.kind === "grid" ? "Camera grid · everyone else, in turn" : `Camera · ${b.who === "host" ? "You" : b.who === "next" || !b.who ? "Next guest" : nameOf(b.who) || "Someone not here yet"}`;
+                const label = b.kind === "media" ? (draft.media ? "Media · clip or picture" : "Shared screen") : b.kind === "grid" ? "Camera grid · everyone else, in turn" : `Camera · ${b.who === "host" ? "You" : b.who === "next" || !b.who ? "Next guest" : nameOf(b.who) || "Someone not here yet"}`;
                 return (
                   <div key={b.id} onPointerDown={(e) => grab(e, b.id, "move")} className="absolute cursor-move" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, zIndex: i + 1 }} data-testid={`layout-box-${b.kind}`} data-selected={on ? "yes" : "no"}>
                     <div className={`relative h-full w-full overflow-hidden [container-type:size] ${b.shape === "circle" ? "rounded-full" : b.shape === "square" ? "" : "rounded-[1.4cqmin]"} ${b.kind === "grid" ? "border-2 border-dashed border-white/70 bg-white/5" : "bg-[#1d3a70]/90"} ${on ? "outline outline-2 outline-offset-0 outline-[#F0A71F]" : "outline outline-1 outline-white/25"}`}>
@@ -287,16 +307,17 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
             </div>
             {/* Tools: right under the frame, so the scene, its boxes and Done sit with what they change (PM, 1 Dec). */}
             <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#e4e7ec] bg-white p-2 shadow-[0_1px_2px_rgba(16,24,40,0.05)]" data-testid="layout-tools">
-              <p className="mr-1 min-w-0 truncate px-1 text-[13px] font-bold" title={`Editing: ${scene.name}`}><span className="hidden min-[1400px]:inline">Editing: </span>{scene.name}</p>
+              <p className="mr-1 min-w-0 max-w-[45%] truncate px-1 text-[13px] font-bold sm:max-w-[150px]" title={`Editing: ${draft.name}`}><span className="sr-only">Editing: </span>{draft.name}</p>
               {/* On a phone the boxes take the second row, so the scene name, Undo and Done share the first. */}
               <div className="order-last flex w-full flex-wrap items-center gap-1.5 sm:order-none sm:w-auto">
                 <button type="button" onClick={() => add("camera")} disabled={full} title={full ? "9 boxes is the most" : "One person's camera"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-camera"><Video className="h-4 w-4" /> Camera</button>
-                <button type="button" onClick={() => add("media")} disabled={full || hasMedia} title={hasMedia ? "One media box per scene" : "Slides, a clip or a picture"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-media"><ImageIcon className="h-4 w-4" /> Media</button>
+                <button type="button" onClick={() => add("media")} disabled={full || hasMedia} title={hasMedia ? "One media or shared screen box per scene" : "A clip or a picture"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-media"><ImageIcon className="h-4 w-4" /> Media</button>
+                <button type="button" onClick={addScreen} disabled={full || hasMedia} title={hasMedia ? "One media or shared screen box per scene" : "Whoever shares their screen shows here"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-screen"><MonitorUp className="h-4 w-4" /> Shared screen</button>
                 <button type="button" onClick={() => add("grid")} disabled={full || hasGrid} title={hasGrid ? "One camera grid per scene" : "Everyone else, in turn"} className={`${tool} bg-[#eef3fb] text-[#053877] hover:bg-[#e0e9f7]`} data-testid="layout-add-grid"><Grid2x2 className="h-4 w-4" /> Camera grid</button>
               </div>
               <div className="ml-auto flex items-center gap-1.5">
-                <button type="button" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (⌘Z)" className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-undo"><Undo2 className="h-4 w-4" /><span className="hidden min-[1400px]:inline">Undo</span></button>
-                <button type="button" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (⇧⌘Z)" className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-redo"><Redo2 className="h-4 w-4" /><span className="hidden min-[1400px]:inline">Redo</span></button>
+                <button type="button" onClick={undo} disabled={!past.current.length} aria-label="Undo" title="Undo (⌘Z)" className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-undo"><Undo2 className="h-4 w-4" /><span className="sr-only">Undo</span></button>
+                <button type="button" onClick={redo} disabled={!future.current.length} aria-label="Redo" title="Redo (⇧⌘Z)" className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-redo"><Redo2 className="h-4 w-4" /><span className="sr-only">Redo</span></button>
                 <span className="mx-0.5 h-6 w-px bg-[#e4e7ec]" />
                 <button type="button" onClick={cancel} className={`${tool} text-[#344054] hover:bg-[#f2f4f7]`} data-testid="layout-cancel">Cancel</button>
                 <button type="button" onClick={done} className="h-9 rounded-lg bg-[#053877] px-4 text-[13px] font-bold text-white hover:bg-[#04306a]" data-testid="layout-done">Done</button>
@@ -315,10 +336,23 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
         {selected ? (
           <BoxPanel key={selected.id} box={selected} people={people} media={draft.media} kit={kit} onSet={(p) => setBox(selected.id, p)} onMedia={(m) => commit({ ...draftRef.current, media: m })} onFront={() => toFront(selected.id)} onBack={() => toBack(selected.id)} onDelete={() => remove(selected.id)} onClose={() => setSel(null)} />
         ) : (
-          <div>
-            <p className="text-[15px] font-bold">Your layout</p>
-            <p className="mt-1 text-[13px] leading-snug text-[#667085]">Tap a box to change it. Drag it to move it, or a corner to resize it.</p>
-            {boxes.length > 0 && <button type="button" onClick={() => { commit({ ...draftRef.current, boxes: [] }); setSel(null); }} className="mt-3 text-[13px] font-semibold text-[#053877] underline-offset-2 hover:underline" data-testid="layout-standard">Use the standard layout instead</button>}
+          <div data-testid="layout-scene-panel">
+            <p className="text-[15px] font-bold">Scene {scene.n}</p>
+            <label className="mt-3 block text-[13px] font-semibold text-[#344054]" htmlFor="layout-name">Name</label>
+            <input id="layout-name" value={draft.name} maxLength={LIMITS.sceneName} onChange={(e) => commit({ ...draftRef.current, name: e.target.value })} className="mt-1.5 h-10 w-full rounded-lg border border-[#d0d5dd] bg-white px-3 text-sm outline-none focus:border-[#053877]" data-testid="layout-name" />
+            <p className="mt-4 text-[13px] font-semibold text-[#344054]">Who's in it</p>
+            <ul className="mt-1" data-testid="layout-who-list">
+              {everyone.map((p) => (
+                <li key={p.identity} className="flex items-center gap-2.5 border-b border-[#f2f4f7] py-2 last:border-0">
+                  <input type="checkbox" checked={p.on} disabled={p.host} onChange={(e) => setOn(p.identity, e.target.checked)} aria-label={p.host ? `${p.name}, host, always on stage` : `${p.name} on stage`} className="h-4 w-4 shrink-0 accent-[#053877] disabled:opacity-60" data-testid={`layout-who-${p.identity}`} />
+                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[#101828]">{p.host ? `${p.name} (you)` : p.name}</span>
+                  <span className="shrink-0 text-[12px] text-[#667085]">{p.host ? "Host" : p.on ? "On stage" : "Backstage"}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-1.5 text-[12px] leading-snug text-[#667085]">Ticked is on stage, and on stage is always shown. This changes right away, like the buttons on their card.</p>
+            <p className="mt-4 text-[13px] leading-snug text-[#667085]">Tap a box to change it. Drag it to move it, or a corner to resize it.</p>
+            {boxes.length > 0 && <button type="button" onClick={() => { commit({ ...draftRef.current, boxes: [] }); setSel(null); }} className="mt-2 text-[13px] font-semibold text-[#053877] underline-offset-2 hover:underline" data-testid="layout-standard">Use the standard layout instead</button>}
           </div>
         )}
         <div className="mt-5 hidden rounded-xl border border-[#fde9b8] bg-[#fffaeb] p-4 lg:block">
@@ -346,7 +380,7 @@ function BoxPreview({ box, ids, nameOf, media, practiceFace }: { box: Box; ids: 
     </div>
   );
   if (box.kind === "media") {
-    if (!media) return <div className="flex h-full w-full items-center justify-center p-2 text-center text-[clamp(9px,7cqmin,13px)] font-semibold text-white/80">Nothing to show yet. Pick or upload it under Media.</div>;
+    if (!media) return <div className="flex h-full w-full flex-col items-center justify-center gap-[2cqmin] p-2 text-center text-[clamp(9px,7cqmin,13px)] font-semibold text-white/80"><MonitorUp className="h-[clamp(14px,14cqmin,32px)] w-[clamp(14px,14cqmin,32px)]" aria-hidden />A shared screen shows here</div>;
     return (media.mime ?? "").startsWith("image")
       ? <img src={media.url} alt="" draggable={false} className={`pointer-events-none h-full w-full ${box.fit === "cover" ? "object-cover" : "object-contain"}`} />
       : <video src={media.url} muted playsInline className={`pointer-events-none h-full w-full ${box.fit === "cover" ? "object-cover" : "object-contain"}`} />;
@@ -378,7 +412,9 @@ function BoxPanel({ box, people, media, kit, onSet, onMedia, onFront, onBack, on
   onSet: (p: Partial<Box>) => void; onMedia: (m: Asset | null) => void; onFront: () => void; onBack: () => void; onDelete: () => void; onClose: () => void;
 }) {
   const look = kit.look!;
-  const title = box.kind === "camera" ? "Camera box" : box.kind === "media" ? "Media box" : "Camera grid";
+  // A Media box shows a clip or picture, or, with none, a shared screen (Andrew, 20 Dec: one editor, "Shared screen" beside the rest).
+  const [shows, setShows] = useState<"screen" | "clip">(media ? "clip" : "screen");
+  const title = box.kind === "camera" ? "Camera box" : box.kind === "media" ? (shows === "screen" ? "Shared screen" : "Media box") : "Camera grid";
   const label = "mt-4 block text-[13px] font-semibold text-[#344054]";
   const guests = people.filter((p) => !p.host);
   const all = [...(look.videos ?? []).map((v) => v.asset), ...(look.backgrounds ?? []), ...look.logos, ...(media ? [media] : [])].filter((a, i, xs) => xs.findIndex((b) => b.id === a.id) === i);
@@ -409,7 +445,20 @@ function BoxPanel({ box, people, media, kit, onSet, onMedia, onFront, onBack, on
       )}
       {box.kind === "media" && (
         <>
-          <label className={label} htmlFor="box-media">Media</label>
+          <p className={label}>This box shows</p>
+          <div className="mt-1.5 space-y-1.5" role="radiogroup" aria-label="This box shows">
+            {([["screen", "Shared screen", "Whoever shares, you first"], ["clip", "A clip or picture", "Pick one from Media, or upload"]] as const).map(([id, name, line]) => (
+              <button key={id} type="button" role="radio" aria-checked={shows === id} onClick={() => { setShows(id); if (id === "screen") onMedia(null); }}
+                className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left ${shows === id ? "border-[#053877] bg-[#f2f6fc] ring-1 ring-[#053877]" : "border-[#d0d5dd] bg-white hover:bg-[#f9fafb]"}`} data-testid={`layout-shows-${id}`}>
+                <span className={`h-4 w-4 shrink-0 rounded-full border-[1.5px] ${shows === id ? "border-[5px] border-[#053877]" : "border-[#98a2b3]"}`} aria-hidden />
+                <span className="min-w-0"><span className={`block text-[13px] ${shows === id ? "font-bold" : "font-semibold"} text-[#101828]`}>{name}</span><span className="block text-[12px] leading-snug text-[#667085]">{line}</span></span>
+              </button>
+            ))}
+          </div>
+          {shows === "screen" ? (
+            <p className="mt-2 text-[12px] leading-snug text-[#667085]" data-testid="layout-screen-note">Press Share at the bottom of your studio and your screen fills this box. With nobody sharing, it isn't shown.</p>
+          ) : <>
+          <label className={label} htmlFor="box-media">Clip or picture</label>
           {upload.el}
           {upload.panel ? <div className="mt-1.5">{upload.panel}</div> : all.length === 0 ? (
             // Nothing in this Studio yet: lead with the upload (Andrew, 1 Dec: "upload media if there are none").
@@ -427,7 +476,8 @@ function BoxPanel({ box, people, media, kit, onSet, onMedia, onFront, onBack, on
               <button type="button" onClick={upload.choose} className="mt-2 flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white text-[13px] font-semibold text-[#053877] hover:bg-[#f9fafb]" data-testid="layout-media-upload"><Upload className="h-4 w-4" /> Upload media</button>
             </>
           )}
-          <p className="mt-1.5 text-[12px] leading-snug text-[#667085]">Slides you present in this scene show here too. Empty, it's left out of the recording.</p>
+          <p className="mt-1.5 text-[12px] leading-snug text-[#667085]">A screen you share shows here instead while you share.</p>
+          </>}
         </>
       )}
       {box.kind === "grid" && <p className="mt-3 text-[13px] leading-snug text-[#475467]">Fills itself with everyone on stage who isn't in another box, in order, and makes room as people join (up to 9).</p>}
