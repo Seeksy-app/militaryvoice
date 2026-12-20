@@ -84,6 +84,7 @@ export function schemaFingerprint(): string {
   parts.push("bootstrap:crm-tables-v4");
   parts.push("bootstrap:studio-v2");
   parts.push("bootstrap:broadcasts-v2");
+  parts.push("bootstrap:rls-new-tables-v1");
   return createHash("sha1").update(parts.join("|")).digest("hex").slice(0, 16);
 }
 
@@ -150,7 +151,28 @@ export async function ensureSchema(sql: Sql): Promise<SchemaSyncReport> {
   }
 
   await realignSequences(sql);
+  await rlsOnNewTables(sql);
   return report;
+}
+
+/**
+ * Row level security on every public table we own that doesn't have it yet (the 20 Dec lockdown, PM/Andrew). Nothing
+ * reads tables through Supabase's Data API: the app connects as the owner, which RLS without FORCE never limits, so
+ * this changes nothing the app sees. It keeps a new table (here or one made lazily elsewhere) from showing up as
+ * "RLS disabled" in Supabase's advisor. Tables that already have it are left alone (no lock taken).
+ */
+async function rlsOnNewTables(sql: Sql): Promise<void> {
+  try {
+    const rows = (await sql.unsafe(
+      `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)`,
+    )) as { relname: string }[];
+    for (const { relname } of rows) {
+      await sql.unsafe(`ALTER TABLE "${relname.replace(/"/g, '""')}" ENABLE ROW LEVEL SECURITY`);
+    }
+  } catch (err) {
+    console.warn("Couldn't switch row level security on for new tables:", (err as Error).message);
+  }
 }
 
 /**
