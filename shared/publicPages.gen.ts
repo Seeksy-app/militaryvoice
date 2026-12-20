@@ -3347,7 +3347,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Press Add a practice guest next to Present or invite (on a phone, it's inside that menu), or tick Bring a practice guest before you go in. A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done."
+    "Press Add a practice guest next to Present or invite (on a phone, it's inside that menu). A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done."
    ],
    [
     "h2",

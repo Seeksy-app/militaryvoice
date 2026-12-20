@@ -29,7 +29,7 @@ c Play a video: press Present or invite, then Video file. It plays once, with it
 d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks None under Logo.
 e Your look: pick your logo and its corner, a background colour or picture, and banners. Press Show on a banner to put it on screen; it goes away by itself after its time.
 Try it with a practice guest
-Press Add a practice guest next to Present or invite (on a phone, it's inside that menu), or tick Bring a practice guest before you go in. A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done.
+Press Add a practice guest next to Present or invite (on a phone, it's inside that menu). A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done.
 4 On stage and backstage
 Guests join backstage with their mic off. Under the stage, each guest's card has two buttons: Mute, and On stage (or Backstage once they're on). Press On stage to bring a guest on, and their mic comes on by itself. Press Backstage to send them back, and their mic goes off.
 A red Muted mark shows on a guest you've muted. Only they can turn their mic back on.

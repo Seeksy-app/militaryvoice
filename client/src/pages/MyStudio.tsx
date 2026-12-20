@@ -437,7 +437,6 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
                 <input id="studio-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} placeholder={owner ? "Host" : "e.g. Army veteran"} className="mt-1.5 h-11 w-full rounded-xl border border-[#d0d5dd] bg-white px-3 text-[15px] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15 lg:h-12 lg:px-4" />
               </div>
             </div>
-            {owner && <PracticeOption />}
             <button type="button" onClick={() => void enter()} disabled={busy} className="mt-3 flex h-12 w-full lg:mt-6 items-center justify-center gap-2 rounded-xl text-[16px] font-bold text-white shadow-[0_4px_12px_rgba(5,56,119,0.28)] disabled:opacity-70" style={{ background: NAVY }} data-testid="studio-enter">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}{owner ? "Enter studio" : "Join"}
             </button>
@@ -570,7 +569,7 @@ function useStageFit() {
 }
 
 /** Hide the practice guest (Andrew, 19 Dec: "allow users to hide the practice; and have the toggle on/off in Settings").
- *  Kept on this computer; shown until they hide it. Hidden means no card, no menu item and no "Bring a practice guest". */
+ *  Kept on this computer; shown until they hide it. Hidden means no card and no menu item. */
 const PRACTICE_HIDDEN = "mv-studio-practice-hidden";
 const practiceShownSubs = new Set<() => void>();
 const practiceShown = {
@@ -1191,22 +1190,6 @@ function PracticeAdd() {
         <span className="text-balance text-[12px] font-normal leading-snug text-[#667085]">{me?.on ? "Rehearse an interview. Only you hear it." : "Try your scenes. Only you see it."}</span>
       </button>
     </div>
-  );
-}
-
-/** On the way in, the host can bring the practice guest along (same switch as the card in the studio). */
-function PracticeOption() {
-  const pg = usePractice();
-  const shown = usePracticeShown();
-  if (!shown) return null;
-  return (
-    <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[#d0d5dd] bg-white px-3.5 py-3 lg:mt-4" data-testid="setup-practice">
-      <input type="checkbox" checked={pg.on} onChange={(e) => practice.set(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#053877]" />
-      <span className="min-w-0">
-        <span className="block text-[15px] font-semibold text-[#101828]">Bring a practice guest</span>
-        <span className="block text-balance text-[13px] leading-snug text-[#667085]">Try your scenes and layouts before a real guest joins. It's a stand-in picture only you can see. It doesn't talk, and it's never recorded.</span>
-      </span>
-    </label>
   );
 }
 

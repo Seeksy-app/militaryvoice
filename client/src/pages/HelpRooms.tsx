@@ -53,7 +53,7 @@ export default function HelpRooms() {
           <HelpStep k="d"><strong>Your name on screen:</strong> open <strong>People</strong> and use your own row. Change the name, or switch <strong>Show my name</strong> off. To hide the show's logo, the host opens <strong>Media</strong> and picks <strong>None</strong> under Logo.</HelpStep>
           <HelpStep k="e"><strong>Your look:</strong> pick your logo and its corner, a background colour or picture, and banners. Press <strong>Show</strong> on a banner to put it on screen; it goes away by itself after its time.</HelpStep>
           <HelpSub>Try it with a practice guest</HelpSub>
-          <p className="mt-2">Press <strong>Add a practice guest</strong> next to <strong>Present or invite</strong> (on a phone, it's inside that menu), or tick <strong>Bring a practice guest</strong> before you go in. A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press <strong>Record</strong> or <strong>Go live + record</strong> with it in, we ask you to remove it first. Press <strong>Remove</strong> on its card when you're done.</p>
+          <p className="mt-2">Press <strong>Add a practice guest</strong> next to <strong>Present or invite</strong> (on a phone, it's inside that menu). A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press <strong>Record</strong> or <strong>Go live + record</strong> with it in, we ask you to remove it first. Press <strong>Remove</strong> on its card when you're done.</p>
         </HelpSection>
 
         <HelpSection n={4} id="backstage" title="On stage and backstage">
