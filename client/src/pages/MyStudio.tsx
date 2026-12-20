@@ -800,30 +800,6 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {owner && studio && <ScheduleControl lead={<span className="hidden sm:inline" aria-hidden>·</span>} />}
           </div>
         </div>
-        {/* Record and Live apart, one on each side of the bar (Riccoh: "Frank-proof"; Andrew 19 Dec: "go with proposed"):
-            Record sits by the studio's name, Live stays far right. Same buttons and states, the red Recording kept. */}
-        {owner && studio && (
-          <div className="flex shrink-0 items-center gap-3 whitespace-nowrap lg:gap-3.5" data-testid="my-studio-record-slot">
-            <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />
-            {rec ? (
-              <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#fef3f2] ring-1 ring-inset ring-[#fecdca]" data-testid="badge-recording">
-                <span className="flex h-full items-center gap-2 pl-3.5 pr-3 text-sm font-bold tabular-nums text-[#b42318]" role="status" aria-label={`Recording, ${clock(rec.since, now)}`}>
-                  <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#d92d20]" /><span className="hidden sm:inline">Recording</span> {clock(rec.since, now)}
-                </span>
-                {/* Stop is here live or not, now the Recording panel is gone (Andrew, 17 Dec: "we have them at the top"). */}
-                <button type="button" onClick={() => { if (window.confirm(live ? "Stop recording? Your live show keeps going." : "Stop recording? It goes to your Library, ready for clips.")) void record(false); }} disabled={busy !== ""} className="flex h-full items-center gap-1.5 border-l border-[#fecdca] px-3.5 text-sm font-bold text-[#b42318] hover:bg-[#fee4e2] disabled:opacity-60" data-testid="my-studio-stop-record">
-                  {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3 w-3 fill-current" />} Stop
-                </button>
-              </div>
-            ) : saving ? (
-              <SavingRecording since={saving.since} stoppedAt={saving.stoppedAt} onDone={doneSaving} />
-            ) : studio.canRecord ? (
-              <button type="button" onClick={startRecord} disabled={busy !== ""} className="flex h-[42px] items-center gap-2 rounded-xl border border-[#fda29b] bg-white px-4 text-sm font-bold text-[#b42318] hover:bg-[#fef3f2] disabled:opacity-60" data-testid="my-studio-record">
-                {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Circle className="h-2.5 w-2.5 fill-current" />} Record
-              </button>
-            ) : null}
-          </div>
-        )}
         {owner && studio && (
           // Two starts, one way per job (Andrew, 22 Nov: "you want to go live, or you want just to record, record and go
           // live"): Record, and Go live (its sheet ticks "Also record to my Library"). Each turns into its own state with its
@@ -833,9 +809,30 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {/* Live captions (Andrew, 30 Nov): two checks and the last line heard. Hidden until the server has the setting. */}
             <StudioCaptions room={room} />
             <button type="button" onClick={copyInvite} aria-label="Invite guests" title="Invite guests" className="hidden h-[42px] items-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-3 text-sm font-semibold hover:bg-[#f9fafb] lg:flex xl:px-4" data-testid="my-studio-invite"><UserPlus className="h-[18px] w-[18px]" /><span className="hidden xl:inline">Invite guests</span></button>
-            {/* Where the show goes, beside Record: each circle one click on or off (25 Nov). */}
+            {/* Where the show goes, just before Record and Go live: each circle one click on or off (25 Nov). */}
             <DestinationBar studio={studio} live={!!live} onAdd={() => setAddDest(true)} />
             <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />
+            {/* Record beside Go live + record (Andrew, 20 Dec: "why is record not located by live+record"): the two starts
+                together at the right, after where the show goes. Same buttons and states, the red Recording kept. */}
+            <div className="flex shrink-0 items-center" data-testid="my-studio-record-slot">
+              {rec ? (
+                <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#fef3f2] ring-1 ring-inset ring-[#fecdca]" data-testid="badge-recording">
+                  <span className="flex h-full items-center gap-2 pl-3.5 pr-3 text-sm font-bold tabular-nums text-[#b42318]" role="status" aria-label={`Recording, ${clock(rec.since, now)}`}>
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#d92d20]" /><span className="hidden sm:inline">Recording</span> {clock(rec.since, now)}
+                  </span>
+                  {/* Stop is here live or not, now the Recording panel is gone (Andrew, 17 Dec: "we have them at the top"). */}
+                  <button type="button" onClick={() => { if (window.confirm(live ? "Stop recording? Your live show keeps going." : "Stop recording? It goes to your Library, ready for clips.")) void record(false); }} disabled={busy !== ""} className="flex h-full items-center gap-1.5 border-l border-[#fecdca] px-3.5 text-sm font-bold text-[#b42318] hover:bg-[#fee4e2] disabled:opacity-60" data-testid="my-studio-stop-record">
+                    {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3 w-3 fill-current" />} Stop
+                  </button>
+                </div>
+              ) : saving ? (
+                <SavingRecording since={saving.since} stoppedAt={saving.stoppedAt} onDone={doneSaving} />
+              ) : studio.canRecord ? (
+                <button type="button" onClick={startRecord} disabled={busy !== ""} className="flex h-[42px] items-center gap-2 rounded-xl border border-[#fda29b] bg-white px-4 text-sm font-bold text-[#b42318] hover:bg-[#fef3f2] disabled:opacity-60" data-testid="my-studio-record">
+                  {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Circle className="h-2.5 w-2.5 fill-current" />} Record
+                </button>
+              ) : null}
+            </div>
             {live ? (
               <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#d92d20] text-white" data-testid="badge-live">
                 <span className="flex items-center pl-4 pr-3 text-sm font-extrabold tabular-nums">LIVE {clock(live.since, now)}</span>
