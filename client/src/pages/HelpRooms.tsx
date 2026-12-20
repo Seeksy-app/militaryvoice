@@ -33,7 +33,7 @@ export default function HelpRooms() {
           <p className="mt-3">Neither check stops you going in.</p>
           <HelpStep k="e">Press <strong>Enter studio</strong>. Going in doesn't start anything: you choose when to record and when to go live.</HelpStep>
           <HelpNote>No picture or sound? Your browser needs your OK. Press the camera icon in the address bar, allow the camera and microphone for this site, then reload the page.</HelpNote>
-          <p className="mt-4">The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. When you leave, you'll see <strong>You've left your studio</strong>. Press <strong>Go back in</strong>, or <strong>Open your Library</strong> to see what you recorded.</p>
+          <p className="mt-4">The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. Press <strong>Share</strong> and your screen goes on stage in whatever scene is on: in the scene's Media box if it has one, or big with everyone beside it. Press <strong>Stop share</strong> and the scene comes back as it was. When you leave, you'll see <strong>You've left your studio</strong>. Press <strong>Go back in</strong>, or <strong>Open your Library</strong> to see what you recorded.</p>
         </HelpSection>
 
         <HelpSection n={2} id="invite" title="Invite a guest">

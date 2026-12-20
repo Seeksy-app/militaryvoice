@@ -3283,7 +3283,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded."
+    "The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. Press Share and your screen goes on stage in whatever scene is on: in the scene's Media box if it has one, or big with everyone beside it. Press Stop share and the scene comes back as it was. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded."
    ],
    [
     "h2",
