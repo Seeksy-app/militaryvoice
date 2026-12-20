@@ -13,6 +13,8 @@ let on = false;
 /** Backstage (Andrew, 19 Dec: "when you remove someone from stage, they should remain in the back stage"): still in the
  *  row, not drawn on stage or in the scene pictures, and the talking guest is paused. Off the stage is never removed. */
 let back = false;
+/** When it last came on stage (ms), so it takes its seat in turn with real guests (seats fill in on-stage order). */
+let since = 0;
 let face = guideFace(DEFAULT_GUIDE, DEFAULT_AGE);
 let guideName = "Lori";
 const subs = new Set<() => void>();
@@ -34,11 +36,12 @@ function loadGuide() {
 
 export const practice = {
   isOn: () => on,
-  set(v: boolean) { if (v) loadGuide(); if (on !== v) { on = v; back = false; tell(); } },
+  set(v: boolean) { if (v) loadGuide(); if (on !== v) { on = v; back = false; since = v ? Date.now() : 0; tell(); } },
   isBack: () => back,
   /** On and on stage: what Record and Go live ask about. */
   onStage: () => on && !back,
-  setBack(v: boolean) { if (on && back !== v) { back = v; tell(); } },
+  setBack(v: boolean) { if (on && back !== v) { back = v; if (!v) since = Date.now(); tell(); } },
+  since: () => since,
   face: () => face,
   guideName: () => guideName,
 };
@@ -53,5 +56,5 @@ export function usePractice(): { on: boolean; back: boolean; face: string; name:
 
 /** The tile the host's own stage view draws for it: a guest with a photo and no camera or mic. */
 export function practiceTile(photoUrl: string, talk?: { name: string; speaking: boolean } | null): StageTile {
-  return { identity: PRACTICE_ID, name: talk ? `${talk.name} · AI practice guest` : PRACTICE_NAME, video: null, audio: null, speaking: !!talk?.speaking, photoUrl, photoFill: true };
+  return { identity: PRACTICE_ID, name: talk ? `${talk.name} · AI practice guest` : PRACTICE_NAME, video: null, audio: null, speaking: !!talk?.speaking, photoUrl, photoFill: true, since: since || undefined };
 }

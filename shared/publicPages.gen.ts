@@ -3323,7 +3323,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a Scenes are what viewers see. People are who's in the room. Click a scene card, or press its number key (1 to 9), to put it on stage. The one on stage says ON STAGE, and each card says who's on it. Press + New scene and pick its type. A Media presentation asks what it shows: a clip, a picture or a shared screen. To change a scene, press ⋯ on its card: Rename changes its name right there, and Edit opens it on the stage, where you set its name, what its Media box shows (your shared screen, or a clip or picture), who's on stage, and drag its boxes. Shared screen adds a box your screen fills when you press Share."
+    "a Scenes are what viewers see. People are who's in the room. Click a scene card, or press its number key (1 to 9), to put it on stage. The one on stage says ON STAGE, and each card says who's on it. Press + New scene and pick its type. A Media presentation asks what it shows: a clip, a picture or a shared screen. To change a scene, press ⋯ on its card: Rename changes its name right there, and Edit opens it on the stage, where you set its name, what its Media box shows (your shared screen, or a clip or picture), its seats (Host, Guest 1, Guest 2… filled in order by whoever is on stage, so one scene works with any guest), and drag its boxes. Shared screen adds a box your screen fills when you press Share."
    ],
    [
     "p",

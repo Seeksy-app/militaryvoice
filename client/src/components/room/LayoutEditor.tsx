@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useParticipants } from "@livekit/components-react";
-import { Grid2x2, ImageIcon, MonitorUp, Redo2, Trash2, Undo2, Upload, Video, X } from "lucide-react";
+import { Check, Grid2x2, ImageIcon, MonitorUp, Redo2, Trash2, Undo2, Upload, Video, X } from "lucide-react";
 import { BOX_LIMIT, BOX_MIN, BOX_PRESETS, boxCast, gridColumns, isPlayer } from "@shared/roomLook";
 import { LIMITS, bgCss, newId, type Asset, type Box, type RoomKit, type Scene } from "./look";
 import { BoxThumb, typeOf, peopleOf, TYPES, useAddMedia } from "./ScenesPanel";
@@ -113,21 +113,44 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
   const participants = useParticipants();
   // The practice guest takes a box too while it's on stage, with its photo (20 Dec), as it does on the stage.
   const pg = usePractice();
-  const practiceFace = usePracticeTalk().guest?.face ?? pg.face;
+  const talk = usePracticeTalk().guest;
+  const practiceFace = talk?.face ?? pg.face;
+  // The name its tile shows (the persona talking, e.g. Sam), never the account's own guide (20 Dec: it said Lori).
+  const practiceName = talk?.name ?? PRACTICE_NAME;
   const practiceIn = pg.on && !pg.back;
   const people = useMemo(() => [...participants
     .filter((p) => !isPlayer(p.identity, p.attributes) && p.attributes?.stage !== "off")
-    .map((p) => ({ identity: p.identity, name: p.name || p.identity, host: /^owner-/.test(p.identity) && !/-cam-/.test(p.identity), who: p.identity })),
-    ...(practiceIn ? [{ identity: PRACTICE_ID, name: PRACTICE_NAME, host: false, who: PRACTICE_ID }] : [])], [participants, practiceIn]);
+    // since: when they came on stage, as the stage reads it (StageView), so each seat's hint is who the stage puts there.
+    .map((p) => ({ identity: p.identity, name: p.name || p.identity, host: /^owner-/.test(p.identity) && !/-cam-/.test(p.identity), who: p.identity, since: Number(p.attributes?.onStageAt) || p.joinedAt?.getTime() || undefined })),
+    ...(practiceIn ? [{ identity: PRACTICE_ID, name: practiceName, host: false, who: PRACTICE_ID, since: practice.since() || undefined }] : [])], [participants, practiceIn, practiceName]);
   const cast = boxCast(people, { ...scene, boxes });
-  // Who's in it: everyone in the studio, host first, with the same On stage switch as their card (it acts at once, like
-  // the card; the boxes wait for Done). Anyone on stage is drawn, whatever the scene.
-  const everyone = [...participants
-    .filter((p) => !isPlayer(p.identity, p.attributes))
-    .map((p) => { const host = /^owner-/.test(p.identity) && !/-cam-/.test(p.identity); return { identity: p.identity, name: p.name || p.identity, host, on: host || kit.isOnStage(p.identity, p.attributes?.stage) }; })
-    .sort((a, b) => Number(b.host) - Number(a.host)),
-    ...(pg.on ? [{ identity: PRACTICE_ID, name: pg.name || PRACTICE_NAME, host: false, on: !pg.back }] : [])];
-  const setOn = (id: string, on: boolean) => { if (id === PRACTICE_ID) practice.setBack(!on); else void kit.backstage(id, on); };
+  // Who's in it (Andrew, 20 Dec: "guest 1, guest 2, so it can be a preset without knowing what guest it might be"): the
+  // scene's camera boxes are its seats, in the order the stage fills them (boxCast): the host's box, or the first open
+  // box when there isn't one, then the other boxes, named ones first. Guest 1, Guest 2… go to whoever is on stage in
+  // that order, so the scene works with any guest. Ticking adds a seat, unticking takes one away (saved on Done). It
+  // never takes anyone off stage: someone on stage with no seat is still shown (the stage makes room).
+  const cams = boxes.filter((b) => b.kind === "camera");
+  const open = (b: Box) => !b.who || b.who === "next";
+  const hostBox = cams.find((b) => b.who === "host") ?? cams.find(open);
+  const guestBoxes = [...cams.filter((b) => !open(b)), ...cams.filter(open)].filter((b) => b !== hostBox);
+  const grid = boxes.find((b) => b.kind === "grid");
+  const slotOf = (id: string) => (id === hostBox?.id ? "Host" : (() => { const k = guestBoxes.findIndex((b) => b.id === id); return k < 0 ? "" : `Guest ${k + 1}`; })());
+  const hasMediaBox = boxes.some((b) => b.kind === "media");
+  const addSeat = (host: boolean) => {
+    if (full) return;
+    const k = guestBoxes.length;
+    // A new seat lines up with the camera boxes already there: same size, stacked above the top one (beside it when
+    // there's no room above), so "Media + me in the corner" grows a neat column.
+    const top = [...cams].sort((a, b) => a.y - b.y)[0];
+    const gap = 0.02;
+    const stack = top ? (top.y - top.h - gap >= 0.03 ? { x: top.x, y: round(top.y - top.h - gap), w: top.w, h: top.h }
+      : top.x - top.w - gap >= 0.03 ? { x: round(top.x - top.w - gap), y: top.y, w: top.w, h: top.h } : null) : null;
+    const at = host ? (hasMediaBox || cams.length ? { x: 0.71, y: 0.64, w: 0.24, h: 0.24 } : { x: 0.03, y: 0.05, w: 0.94, h: 0.9 })
+      : stack ?? (hasMediaBox ? { x: 0.71, y: 0.64, w: 0.24, h: 0.24 } : { x: round(0.35 + 0.04 * k), y: round(0.3 + 0.04 * k), w: 0.3, h: 0.3 });
+    commit({ ...draftRef.current, boxes: [...draftRef.current.boxes, { id: newId(), kind: "camera", who: host ? "host" : "next", ...at, shape: "rounded", fit: "cover" }] });
+  };
+  const dropSeat = (id: string) => { commit({ ...draftRef.current, boxes: draftRef.current.boxes.filter((b) => b.id !== id) }); if (sel === id) setSel(null); };
+  const onStageNow = people.filter((p) => !p.host && !cast.drawn.includes(p.identity));
   const nameOf = (id: string) => people.find((p) => p.identity === id)?.name ?? "";
 
   const done = () => {
@@ -270,7 +293,7 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
               {boxes.map((b, i) => {
                 const on = b.id === sel;
                 const ids = cast.byBox[b.id] ?? [];
-                const label = b.kind === "media" ? (draft.media ? "Media · clip or picture" : "Shared screen") : b.kind === "grid" ? "Camera grid · everyone else, in turn" : `Camera · ${b.who === "host" ? "You" : b.who === "next" || !b.who ? "Next guest" : nameOf(b.who) || "Someone not here yet"}`;
+                const label = b.kind === "media" ? (draft.media ? "Media · clip or picture" : "Shared screen") : b.kind === "grid" ? "Camera grid · everyone else, in turn" : `Camera · ${slotOf(b.id) || "Guest"}${ids[0] ? ` · ${nameOf(ids[0])}` : ""}`;
                 return (
                   <div key={b.id} onPointerDown={(e) => grab(e, b.id, "move")} className="absolute cursor-move" style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%`, zIndex: i + 1 }} data-testid={`layout-box-${b.kind}`} data-selected={on ? "yes" : "no"}>
                     <div className={`relative h-full w-full overflow-hidden [container-type:size] ${b.shape === "circle" ? "rounded-full" : b.shape === "square" ? "" : "rounded-[1.4cqmin]"} ${b.kind === "grid" ? "border-2 border-dashed border-white/70 bg-white/5" : "bg-[#1d3a70]/90"} ${on ? "outline outline-2 outline-offset-0 outline-[#F0A71F]" : "outline outline-1 outline-white/25"}`}>
@@ -342,15 +365,16 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
             <input id="layout-name" value={draft.name} maxLength={LIMITS.sceneName} onChange={(e) => commit({ ...draftRef.current, name: e.target.value })} className="mt-1.5 h-10 w-full rounded-lg border border-[#d0d5dd] bg-white px-3 text-sm outline-none focus:border-[#053877]" data-testid="layout-name" />
             <p className="mt-4 text-[13px] font-semibold text-[#344054]">Who's in it</p>
             <ul className="mt-1" data-testid="layout-who-list">
-              {everyone.map((p) => (
-                <li key={p.identity} className="flex items-center gap-2.5 border-b border-[#f2f4f7] py-2 last:border-0">
-                  <input type="checkbox" checked={p.on} disabled={p.host} onChange={(e) => setOn(p.identity, e.target.checked)} aria-label={p.host ? `${p.name}, host, always on stage` : `${p.name} on stage`} className="h-4 w-4 shrink-0 accent-[#053877] disabled:opacity-60" data-testid={`layout-who-${p.identity}`} />
-                  <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[#101828]">{p.host ? `${p.name} (you)` : p.name}</span>
-                  <span className="shrink-0 text-[12px] text-[#667085]">{p.host ? "Host" : p.on ? "On stage" : "Backstage"}</span>
-                </li>
-              ))}
+              <Seat label="Host" hint={hostBox || grid ? `${people.find((p) => p.host)?.name ?? "You"} (you)` : "not in this scene"} checked={!!hostBox || !!grid} disabled={!!grid || guestBoxes.length > 0 || (!hostBox && full)}
+                onChange={(v) => (v ? addSeat(true) : hostBox && dropSeat(hostBox.id))} testid="layout-seat-host" />
+              {guestBoxes.map((b, k) => {
+                const id = cast.byBox[b.id]?.[0];
+                return <Seat key={b.id} label={`Guest ${k + 1}`} hint={id ? nameOf(id) : open(b) ? "empty until someone joins" : `${nameOf(b.who!) || "a past guest"}, when they're here`} checked onChange={() => dropSeat(b.id)} testid={`layout-seat-${k + 1}`} />;
+              })}
+              {!grid && guestBoxes.length < 4 && !full && <Seat label={`Guest ${guestBoxes.length + 1}`} hint="add a seat" checked={false} onChange={() => addSeat(false)} testid={`layout-seat-${guestBoxes.length + 1}`} />}
+              {grid && <li className="py-2 text-[13px] text-[#475467]" data-testid="layout-seat-grid"><span className="font-semibold text-[#101828]">Camera grid</span> · everyone else on stage</li>}
             </ul>
-            <p className="mt-1.5 text-[12px] leading-snug text-[#667085]">Ticked is on stage, and on stage is always shown. This changes right away, like the buttons on their card.</p>
+            <p className="mt-1.5 text-[12px] leading-snug text-[#667085]">Guests fill the seats in order, so this scene works with whoever comes on. Anyone else you bring on stage is shown too{onStageNow.length ? ` (now: ${onStageNow.map((p) => p.name).join(", ")})` : ""}.</p>
             <p className="mt-4 text-[13px] leading-snug text-[#667085]">Tap a box to change it. Drag it to move it, or a corner to resize it.</p>
             {boxes.length > 0 && <button type="button" onClick={() => { commit({ ...draftRef.current, boxes: [] }); setSel(null); }} className="mt-2 text-[13px] font-semibold text-[#053877] underline-offset-2 hover:underline" data-testid="layout-standard">Use the standard layout instead</button>}
           </div>
@@ -493,5 +517,19 @@ function BoxPanel({ box, people, media, kit, onSet, onMedia, onFront, onBack, on
       </div>
       <button type="button" onClick={onDelete} className="mt-5 text-[13px] font-semibold text-[#b42318] hover:underline" data-testid="layout-delete">Delete this box</button>
     </div>
+  );
+}
+
+/** One seat in Who's in it: Host, Guest 1, Guest 2… with who fills it now as a small hint. */
+function Seat({ label, hint, checked, disabled, onChange, testid }: { label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void; testid: string }) {
+  return (
+    <li className="border-b border-[#f2f4f7] last:border-0">
+      <label className={`flex items-center gap-2.5 py-2 ${disabled ? "" : "cursor-pointer"}`}>
+        <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className={`h-4 w-4 shrink-0 accent-[#053877] ${disabled && checked ? "sr-only" : ""}`} data-testid={testid} />
+        {disabled && checked && <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] bg-[#053877] text-white" aria-hidden><Check className="h-3 w-3" strokeWidth={3} /></span>}
+        <span className="shrink-0 text-[13px] font-semibold text-[#101828]">{label}</span>
+        <span className={`min-w-0 truncate text-[12px] ${checked ? "text-[#475467]" : "text-[#98a2b3]"}`}>· {hint}</span>
+      </label>
+    </li>
   );
 }
