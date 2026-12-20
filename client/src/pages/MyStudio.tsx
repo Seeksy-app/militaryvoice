@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { TIP_TEXT, useLookCheck, type LookTip } from "@/components/room/lookCheck";
 import { blurNote, readBlur, saveBlur, useBlur, type BlurState } from "@/components/room/blur";
 import { FRAMING_TIPS, FramingGuide, MicStatus, ScanSweep, mediaProblem } from "@/components/room/CheckIn";
@@ -530,7 +530,60 @@ function PreviewToggle({ on, onClick, label, children }: { on: boolean; onClick:
  * The stage as big as the room allows (Andrew, 22 Nov: "make the viewer a little bit larger"): the column's
  * width, or the height left once the bar, the people row and the controls are counted. It was capped at 768px.
  */
-const STAGE_W = "min(100%, calc((100dvh - 415px) * 16 / 9))"; // 415: header, Mark a clip row, people, controls
+const STAGE_W = "var(--stage-w, min(100%, calc((100dvh - 415px) * 16 / 9)))"; // useStageFit sets --stage-w; the fallback guesses 415px
+
+/**
+ * The stage gets the height that's left (Andrew, 19 Dec: "the bottom of the icons are cut off"). A fixed 415px guess
+ * missed rows that come and go (Mark a clip, Starters, Backstage, the hours and new-version bars), so the control bar
+ * fell off the bottom. This measures every other row in the stage column and sizes the stage to fit, never under 280px.
+ */
+function useStageFit() {
+  const [col, setCol] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!col) return;
+    let raf = 0;
+    const px = (v: string) => parseFloat(v) || 0;
+    const fit = () => {
+      raf = 0;
+      const cs = getComputedStyle(col);
+      const width = col.clientWidth - px(cs.paddingLeft) - px(cs.paddingRight);
+      let used = px(cs.paddingTop) + px(cs.paddingBottom);
+      for (const el of Array.from(col.children) as HTMLElement[]) {
+        const s = getComputedStyle(el);
+        if (s.display === "none" || s.position === "absolute" || s.position === "fixed") continue;
+        used += px(s.marginTop) + px(s.marginBottom);
+        if (el.dataset.fit !== "stage" && el.dataset.fit !== "gap") used += el.offsetHeight;
+      }
+      const w = Math.max(Math.min(width, 280), Math.min(width, ((col.clientHeight - used) * 16) / 9));
+      col.style.setProperty("--stage-w", `${Math.floor(w)}px`);
+    };
+    const ask = () => { if (!raf) raf = requestAnimationFrame(fit); };
+    const ro = new ResizeObserver(ask);
+    const watch = () => { ro.disconnect(); ro.observe(col); for (const el of Array.from(col.children) as HTMLElement[]) if (el.dataset.fit !== "stage") ro.observe(el); };
+    const mo = new MutationObserver(() => { watch(); ask(); });
+    watch();
+    mo.observe(col, { childList: true });
+    fit();
+    return () => { ro.disconnect(); mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
+  }, [col]);
+  return setCol;
+}
+
+/** Hide the practice guest (Andrew, 19 Dec: "allow users to hide the practice; and have the toggle on/off in Settings").
+ *  Kept on this computer; shown until they hide it. Hidden means no card, no menu item and no "Bring a practice guest". */
+const PRACTICE_HIDDEN = "mv-studio-practice-hidden";
+const practiceShownSubs = new Set<() => void>();
+const practiceShown = {
+  get: () => { try { return localStorage.getItem(PRACTICE_HIDDEN) !== "1"; } catch { return true; } },
+  set(v: boolean) {
+    try { if (v) localStorage.removeItem(PRACTICE_HIDDEN); else localStorage.setItem(PRACTICE_HIDDEN, "1"); } catch { /* private mode: this visit only */ }
+    if (!v) { void endPracticeTalk(); practice.set(false); }
+    practiceShownSubs.forEach((f) => f());
+  },
+};
+function usePracticeShown() {
+  return useSyncExternalStore((f) => { practiceShownSubs.add(f); return () => { practiceShownSubs.delete(f); }; }, practiceShown.get);
+}
 
 /** The right panel (Andrew, 24 Nov: "I like the hide panel better", no dragging): a fixed width, a wider icon rail so
  *  every label fits whole, and a "Hide panel" tab on its edge that folds it down to the rail. Kept per computer. */
@@ -706,6 +759,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   };
   // The owner's exit goes to the Studios page too.
   const exit = () => leave();
+  const fitStage = useStageFit();
 
   return (
     <div className="flex h-[100dvh] flex-col bg-[#f3f4f7] text-[#101828]" data-testid="my-studio" style={{ fontFamily: INTER }}>
@@ -790,11 +844,11 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
         {setupDialog === "save" && <SaveSetupDialog show={studio?.name ?? ""} showId={studio?.showId ?? null} onClose={() => setSetupDialog("")} />}
         {layoutScene ? <LayoutEditor kit={kit} sceneId={layoutScene.id} onClose={() => setLayoutFor(null)} /> : <>
         {/* Stage column */}
-        <div className="flex min-w-0 flex-1 flex-col items-center px-4 pt-5 lg:px-6">
+        <div ref={fitStage} className="flex min-w-0 flex-1 flex-col items-center px-4 pt-5 lg:px-6" data-testid="my-studio-column">
           {owner ? (
             // The host sees exactly what's recorded and streamed (Engineering's RoomStage); guests keep the plain grid.
             // select-none: a drag or Cmd+A painted Chrome's blue selection over the preview (Andrew's "pale blue wash", 30 Nov).
-            <div className="relative shrink-0 select-none rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_W }}>
+            <div className="relative shrink-0 select-none rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_W }} data-fit="stage">
               <RoomStage muted onMediaEnded={() => { if (kit.live.playing) kit.play(null); }} />
               {/* The teleprompter: on this screen only, over the preview; the program is drawn elsewhere. */}
               <PrompterOverlay roomKey={noteKey} text={notes} />
@@ -820,7 +874,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
           <PeopleStrip kit={kit} owner={owner} sharing={isScreenShareEnabled} onShare={() => void share()} onInvite={copyInvite} />
           {/* Below lg the bar sits above Ask Alex (bottom right on every page) so nothing is covered. At lg it stands 40px up
               (Andrew, 24 Nov: his dictation bar sits at the bottom of the screen and covered it). */}
-          <div className="mb-[84px] mt-auto flex items-center gap-0.5 rounded-[18px] border border-[#e4e7ec] bg-white px-1.5 py-2 shadow-[0_8px_24px_rgba(16,24,40,0.1)] sm:gap-1.5 sm:px-3 lg:mb-10" data-testid="my-studio-controls">
+          <div className="min-h-0 flex-1" data-fit="gap" aria-hidden />
+          <div className="mb-[calc(84px+env(safe-area-inset-bottom))] mt-3 flex shrink-0 items-center gap-0.5 rounded-[18px] border border-[#e4e7ec] bg-white px-1.5 py-2 shadow-[0_8px_24px_rgba(16,24,40,0.1)] sm:gap-1.5 sm:px-3 lg:mb-10" data-testid="my-studio-controls">
             <BarButton label={isMicrophoneEnabled ? "Mic" : "Muted"} off={!isMicrophoneEnabled} onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}>{isMicrophoneEnabled ? <Mic className="h-[22px] w-[22px]" /> : <MicOff className="h-[22px] w-[22px]" />}</BarButton>
             <BarButton label={isCameraEnabled ? "Camera" : "Camera off"} off={!isCameraEnabled} onClick={() => void localParticipant.setCameraEnabled(!isCameraEnabled)}>{isCameraEnabled ? <Video className="h-[22px] w-[22px]" /> : <VideoOff className="h-[22px] w-[22px]" />}</BarButton>
             <BarButton label={isScreenShareEnabled ? "Stop share" : "Share"} active={isScreenShareEnabled} onClick={() => void share()}><MonitorUp className="h-[22px] w-[22px]" /></BarButton>
@@ -1012,7 +1067,7 @@ function Stage({ kit, scene, fallbackLogo }: { kit: RoomKit; scene?: Scene; fall
   if (!cams.length && !screens.length) body = <div className="flex h-full items-center justify-center text-center text-[15px] font-semibold text-white/80">No one is on the stage in this scene</div>;
 
   return (
-    <div className="relative shrink-0 overflow-hidden rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_W, aspectRatio: "16 / 9", background }} data-testid="my-studio-stage">
+    <div className="relative shrink-0 overflow-hidden rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_W, aspectRatio: "16 / 9", background }} data-fit="stage" data-testid="my-studio-stage">
       <div className={`absolute inset-x-[4.5%] top-[12.5%] transition-[bottom] duration-300 ${banner ? "bottom-[17%]" : "bottom-[8%]"}`}>{body}</div>
       {logo && <img src={logo} alt="Your show's logo" className={`absolute h-[11%] max-h-[50px] w-auto rounded-md object-contain ${corner.startsWith("b") ? (banner ? "bottom-[17%]" : "bottom-4") : "top-2"} ${corner.endsWith("l") ? "left-4" : "right-4"}`} />}
       {banner && <div className="absolute bottom-[3%] left-[4.5%] max-w-[80%] truncate rounded-lg bg-[#053877] px-4 py-2 text-[15px] font-bold text-white shadow-[0_6px_18px_rgba(0,0,0,0.3)]" data-testid="stage-banner">{banner.text}</div>}
@@ -1122,10 +1177,14 @@ function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit;
 function PracticeAdd() {
   const pg = usePractice();
   const { data: me } = usePracticeMe();
-  if (pg.on) return null;
+  const shown = usePracticeShown();
+  const { toast } = useToast();
+  if (pg.on || !shown) return null;
+  const hide = () => { practiceShown.set(false); toast({ title: "Practice guest hidden", description: "Bring it back any time in Settings." }); };
   return (
     // On a phone the row has no room for a second card; there it stays in the Present or invite menu.
-    <div className="hidden shrink-0 py-1 sm:block">
+    <div className="relative hidden shrink-0 py-1 sm:block">
+      <button type="button" onClick={hide} aria-label="Hide the practice guest" title="Hide. Bring it back in Settings." className="absolute right-1.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full text-[#667085] hover:bg-[#f2f4f7] hover:text-[#344054]" data-testid="strip-practice-hide"><X className="h-4 w-4" /></button>
       <button type="button" onClick={() => (me?.on ? practiceCard.open(me) : practice.set(true))} className="flex h-[135px] w-32 flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-[#d0d5dd] bg-white px-3 text-center text-[13px] font-semibold text-[#344054] hover:border-[#98a2b3] hover:bg-[#f9fafb] sm:w-44" data-testid="strip-practice-add">
         <UserRound className="h-6 w-6 text-[#475467]" />
         <span className="text-balance">Add a practice guest</span>
@@ -1138,6 +1197,8 @@ function PracticeAdd() {
 /** On the way in, the host can bring the practice guest along (same switch as the card in the studio). */
 function PracticeOption() {
   const pg = usePractice();
+  const shown = usePracticeShown();
+  if (!shown) return null;
   return (
     <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-[#d0d5dd] bg-white px-3.5 py-3 lg:mt-4" data-testid="setup-practice">
       <input type="checkbox" checked={pg.on} onChange={(e) => practice.set(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#053877]" />
@@ -1502,6 +1563,7 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: {
 
   const practiceOn = usePractice().on;
   const { data: practiceMe } = usePracticeMe(owner);
+  const practiceShownNow = usePracticeShown();
   const item = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-[#101828] hover:bg-[#f2f4f7]";
   const pick = (fn: () => void) => () => { setMenu(""); fn(); };
   return (
@@ -1545,7 +1607,7 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: {
               <button type="button" onClick={pick(onShare)} className={item} data-testid="strip-add-screen"><MonitorUp className="h-[18px] w-[18px]" /> {sharing ? "Stop sharing screen" : "Share screen"}</button>
               {owner && extra.length < EXTRA_CAMS && <button type="button" onClick={() => void openCams()} className={item} data-testid="present-camera"><Video className="h-[18px] w-[18px]" /> Extra camera</button>}
               {owner && <><div className="my-1 h-px bg-[#eaecf0]" /><button type="button" onClick={pick(onInvite)} className={item} data-testid="strip-add-invite"><UserPlus className="h-[18px] w-[18px]" /> Invite guest</button></>}
-              {owner && !practiceOn && <button type="button" onClick={pick(() => (practiceMe?.on ? practiceCard.open(practiceMe) : practice.set(true)))} className={`${item} sm:hidden`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
+              {owner && !practiceOn && practiceShownNow && <button type="button" onClick={pick(() => (practiceMe?.on ? practiceCard.open(practiceMe) : practice.set(true)))} className={`${item} sm:hidden`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
             </>}
           </div>
         </>
@@ -1882,6 +1944,7 @@ function SettingsSheet({ owner, onClose, blur }: { owner: boolean; onClose: () =
         <DevicePick kind="audioinput" label="Microphone" />
         <DevicePick kind="audiooutput" label="Speakers" />
       </div>
+      {owner && <PracticeShownSwitch />}
       {/* The Recording panel's Library link lives here now (Andrew, 17 Dec: "Leave it in the studio as well"). */}
       {owner && (
         <a href="/host/dashboard/library" target="_blank" rel="noreferrer" className="mt-5 flex items-center justify-between rounded-xl border border-[#e4e7ec] px-4 py-3 text-[15px] font-semibold hover:bg-[#f9fafb]" data-testid="settings-library">
@@ -1891,6 +1954,22 @@ function SettingsSheet({ owner, onClose, blur }: { owner: boolean; onClose: () =
       )}
       <button type="button" onClick={onClose} className="mt-6 h-11 w-full rounded-xl text-[15px] font-bold text-white" style={{ background: NAVY }}>Done</button>
     </Sheet>
+  );
+}
+
+/** Settings' on/off for the practice guest (Andrew, 19 Dec): off hides it everywhere in the studio, on brings it back. */
+function PracticeShownSwitch() {
+  const on = usePracticeShown();
+  return (
+    <div className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-[#e4e7ec] px-4 py-3" data-testid="settings-practice">
+      <span className="min-w-0">
+        <span className="block text-[15px] font-semibold">Show the practice guest</span>
+        <span className="block text-pretty text-[13px] text-[#475467]">Rehearse or try your scenes. Only you see it.</span>
+      </span>
+      <button type="button" role="switch" aria-checked={on} aria-label="Show the practice guest" onClick={() => practiceShown.set(!on)} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-[#053877]" : "bg-[#d0d5dd]"}`} data-testid="settings-practice-switch">
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      </button>
+    </div>
   );
 }
 
