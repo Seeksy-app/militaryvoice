@@ -2225,6 +2225,21 @@ export const helpQuestions = pgTable("help_questions", {
 }, (t) => [index("help_questions_status_idx").on(t.status)]);
 export type HelpQuestionRow = typeof helpQuestions.$inferSelect;
 
+/**
+ * The team's emailed answer to an Ask Alex question, also put in that person's chat (Andrew, 21 Dec 2026: "we send an
+ * email, and follow up with the answer in the chat. And pop-up the chat."). One per Mail row; only a session signed in
+ * as `email` can read it (server/helpReplies.ts). seenAt is set when they close the chat it popped open.
+ */
+export const helpChatReplies = pgTable("help_chat_replies", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  inboundId: integer("inbound_id").notNull().unique(),
+  question: text("question").notNull().default(""),
+  text: text("text").notNull(),
+  createdAt: text("created_at").notNull(),
+  seenAt: text("seen_at").notNull().default(""),
+}, (t) => [index("help_chat_replies_email_idx").on(t.email)]);
+
 // A visitor who asked the help chat to talk to a person.
 export const helpRequests = pgTable("help_requests", {
   id: serial("id").primaryKey(),

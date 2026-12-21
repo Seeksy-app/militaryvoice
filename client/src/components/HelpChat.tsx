@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { apiRequest } from "@/lib/queryClient";
 import { Turnstile, useTurnstileSiteKey } from "@/components/Turnstile";
 import { GuideSettingsRoot, LoriGuide, useGuide } from "@/components/LoriGuide";
+import { onAirPath, teamReplyText, useTeamReplies } from "@/lib/teamReplies";
 import { X, Send, User, Check, Loader2 } from "lucide-react";
 
 // The help bubble. Ask a question, get an answer from what we know about the
@@ -104,6 +105,14 @@ function AlexChat() {
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [msgs, mode, open]);
+
+  // The team's emailed answer to a question asked here: into the chat, which pops open with it once (lib/teamReplies).
+  const { seen } = useTeamReplies(askedCompact || onAirPath(location), (fresh) => {
+    setMsgs((m) => [...m, ...fresh.map((r) => ({ role: "assistant" as const, content: teamReplyText(r) }))]);
+    setMode("chat");
+    setOpen(true);
+  });
+  const close = () => { setOpen(false); seen(); };
 
   const ask = useMutation({
     mutationFn: async (history: Msg[]) =>
@@ -222,7 +231,7 @@ function AlexChat() {
                 <p className="text-[11px] text-white/80">{cfg?.agent === false ? "We'll get back to you by email" : "Answers now · checks with the team when unsure"}</p>
               </div>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="rounded-full p-1 hover:bg-white/10" aria-label="Close help" data-testid="button-help-close">
+            <button type="button" onClick={close} className="rounded-full p-1 hover:bg-white/10" aria-label="Close help" data-testid="button-help-close">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -241,7 +250,7 @@ function AlexChat() {
                       {m.role === "assistant" ? (
                         <>
                           <AnswerBody text={m.content} />
-                          <AnswerActions actions={m.actions} onGo={() => setOpen(false)} />
+                          <AnswerActions actions={m.actions} onGo={close} />
                         </>
                       ) : m.content}
                     </div>
@@ -338,7 +347,7 @@ function AlexChat() {
               </span>
               <p className="text-sm font-semibold text-foreground">Sent. Someone will get back to you as soon as possible.</p>
               <p className="text-xs text-muted-foreground">We'll reply to {email}. You can close this.</p>
-              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => { setMode("chat"); setOpen(false); }}>
+              <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => { setMode("chat"); close(); }}>
                 Done
               </Button>
             </div>

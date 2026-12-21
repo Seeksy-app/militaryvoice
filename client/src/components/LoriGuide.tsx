@@ -1,4 +1,5 @@
-import { useHelpDocked } from "@/lib/helpPlacement";
+import { useHelpCompact, useHelpDocked } from "@/lib/helpPlacement";
+import { onAirPath, teamReplyText, useTeamReplies } from "@/lib/teamReplies";
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -117,6 +118,13 @@ export function LoriGuide({ g, compact = false }: { g: Extract<GuideMe, { enable
   const hear = (text: string) => { if (voiceOn && g.voice && speakOn()) void say(text, audio, setSpeaking); };
   const hush = () => { audio.current?.pause(); setSpeaking(false); };
   const add = (m: Msg) => { setMsgs((x) => [...x, m]); if (m.role === "assistant") hear(m.content); };
+  // The team's emailed answer to a question asked here: into the chat, which pops open with it once (lib/teamReplies).
+  const roomAsked = useHelpCompact();
+  const { seen } = useTeamReplies(roomAsked || onAirPath(location), (fresh) => {
+    setMsgs((x) => [...x, ...fresh.map((r) => ({ role: "assistant" as const, content: teamReplyText(r) }))]);
+    setForm("");
+    setOpen(true);
+  });
 
   const send = async (said?: string) => {
     const text = (said ?? draft).trim();
@@ -172,6 +180,7 @@ export function LoriGuide({ g, compact = false }: { g: Extract<GuideMe, { enable
     setMsgs((x) => x.map((y) => (y === m ? { ...y, answered: true } : y)));
     if (!t) return;
     setOpen(false);
+    seen();
     setShowing(true);
     if (location !== t.path) navigate(t.path);
     window.setTimeout(() => showGuide(t.steps, () => setShowing(false), { name: g.name, avatarUrl: g.avatarUrl }), 500);
@@ -254,7 +263,7 @@ export function LoriGuide({ g, compact = false }: { g: Extract<GuideMe, { enable
               <Face g={g} size={`h-10 w-10 text-base ${speaking ? "ring-4 ring-[#F0A71F]/60" : ""}`} />
               <div className="min-w-0"><p className="text-sm font-semibold">{g.name} · AI guide</p><p className="truncate text-[11px] text-white/80">{rec === "listening" ? "Listening… stops when you pause" : rec === "hearing" ? "Getting that…" : speaking ? "Speaking" : busy ? "Thinking…" : "Shows you where to click. You make every click."}</p></div>
             </div>
-            <button type="button" onClick={() => { hush(); setOpen(false); }} className="rounded-full p-1.5 hover:bg-white/10" aria-label="Close"><X className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { hush(); setOpen(false); seen(); }} className="rounded-full p-1.5 hover:bg-white/10" aria-label="Close"><X className="h-4 w-4" /></button>
           </div>
 
           <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-sm leading-relaxed">

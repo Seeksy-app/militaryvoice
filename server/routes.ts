@@ -14,6 +14,7 @@ import { afterReport, afterStop, parseClean } from "./cleanRuns.js";
 import { beatClean, claimCleanJob } from "./cleanJobs.js";
 import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, type HelpTurn } from "./help.js";
 import { registerHelpDesk, openQuestion, askerEmail, learnedForAlex, WAIT_MS, waitingHelpRow } from "./helpDesk.js";
+import { registerHelpReplies, keepChatReply } from "./helpReplies.js";
 import { accountFactsFor, ACCOUNT_RULES, registerAccountFactsAdmin } from "./accountFacts.js";
 import { registerGuide } from "./guide.js";
 import { reconcilePost } from "./postReconcile.js";
@@ -7676,6 +7677,7 @@ export function registerRoutes(app: Express): void {
   registerSurvey(app, requireAdmin);
   registerSms(app, requireAdmin);
   registerHelpDesk(app, requireAdmin);
+  registerHelpReplies(app, requireAdmin);
   registerAccountFactsAdmin(app, requireAdmin);
   registerGuide(app, requireHostSession, requireAdmin);
   registerSceneLog(app, requireAdmin);
@@ -10943,6 +10945,8 @@ export function registerRoutes(app: Express): void {
     if (!id) return res.status(502).json({ message: "The mail provider didn't accept it." });
     const now = new Date().toISOString();
     await storage.updateInbound(row.id, { status: "sent", archived: true, repliedAt: now, replyResendId: id, replyFrom: from, replyText: text });
+    // An Ask Alex question: the same answer in their chat too, which pops open with it (Andrew, 21 Dec 2026).
+    await keepChatReply(row, text).catch((err) => console.error("Reply sent but not put in their chat:", err));
     try {
       const featured = await storage.getFeaturedEvent();
       await storage.recordOneOffSend({ eventId: featured?.id ?? null, subject, bodyText: text, sender: from === "riccoh" ? "member:1" : "team", banner: "podcasters", email: row.fromEmail, resendId: id });
