@@ -137,7 +137,7 @@ const READ_SYSTEM = `You read one piece a podcaster published so an email writer
 - summary: 2 or 3 plain sentences. Its first sentence must stand on its own.
 - ideas: the separate points or stories told, one full sentence each, with the detail that makes it concrete.
 - quotes: up to 6 lines worth repeating, copied exactly, word for word, 6 to 40 words each, from what was said. Never join two places or tidy the wording.
-- links: only web addresses written in the notes that a reader would want (books, guests, groups, resources), with a short name. Leave out follow-me, subscribe, sponsor and donation links.
+- links: only web addresses written in the notes that a reader would want (books, guests, groups, resources), with a short name. Leave out follow-me, subscribe, sponsor, donation and music-licence links.
 - score: 0 to 100, how much substance there is for an email.`;
 const READ_SCHEMA = obj({ summary: str, ideas: list(str), quotes: list(str), links: list(obj({ url: str, title: str })), score: { type: "integer" } });
 
