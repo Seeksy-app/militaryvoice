@@ -1,7 +1,7 @@
 import { useRadioSwitch } from "@/lib/radioSwitch";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eye, FileText, Inbox, Loader2, MessageSquareText, PencilLine, Send, Trash2 } from "lucide-react";
+import { CalendarDays, Check, CircleAlert, ChevronLeft, ChevronRight, Copy, Eye, FileText, Inbox, Loader2, MessageSquareText, PencilLine, Send, Trash2 } from "lucide-react";
 import { Link, useSearch } from "wouter";
 import { CAL_NAME, CalIcon } from "@/components/booking/bookingUi";
 import type { BookingSetup } from "@shared/booking";
@@ -27,6 +27,15 @@ const isNew = (g: Invite) => g.status === "answered" && g.answersSeenAt === "";
 /** An ISO time as a datetime-local value, in this browser's time zone. */
 const localInput = (iso: string) => { const d = new Date(iso); return iso && !isNaN(+d) ? new Date(+d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : ""; };
 const clean = (qs: string[]) => qs.map((q) => q.trim()).filter(Boolean);
+/** The form as kept in this browser between visits. */
+type Kept = { f: { guestName: string; guestEmail: string; linkedin: string; when: string; zoomLink: string; note: string }; questions: string[]; where: Where | ""; linkLater: boolean; bookIt: boolean; bookingId: number | null; forShow: number | null; noteOpen: boolean; qsOpen: boolean; using: { id: number; name: string; note: string; questions: string[] } | null; draft: { id: number; at: string } | null; base: string; showId: number | null; briefId: number | null };
+const keptBody = (k: Kept) => ({ showId: k.showId, guestName: k.f.guestName, guestEmail: k.f.guestEmail, linkedin: k.f.linkedin, where: k.where, bookingId: k.bookingId, whenIso: k.f.when ? new Date(k.f.when).toISOString() : "", zoomLink: k.f.zoomLink, linkLater: k.linkLater, note: k.f.note, questions: clean(k.questions ?? []), includeBooking: k.bookIt, briefId: k.briefId });
+/** "at 3:42 PM" today, "Dec 20 at 3:42 PM" before. */
+const savedAt = (iso: string) => {
+  const d = new Date(iso); if (isNaN(d.getTime())) return "";
+  const t = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString() ? `at ${t}` : `${d.toLocaleDateString([], { month: "short", day: "numeric" })} at ${t}`;
+};
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const savedOn = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? "" : d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
 
@@ -256,17 +265,17 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   };
   const draftBody = () => ({ showId: pickedShow, guestName: f.guestName, guestEmail: f.guestEmail, linkedin: f.linkedin, where, bookingId: pickedBooking, whenIso: f.when ? new Date(f.when).toISOString() : "", zoomLink: f.zoomLink, linkLater, note: f.note, questions: asked, includeBooking: bookIt, briefId: briefHere?.id ?? null });
   const saveDraft = useMutation({
-    mutationFn: async (v: { snap: string; then?: () => void }) => {
+    mutationFn: async (v: { snap: string; then?: () => void; quiet?: boolean }) => {
       const body = draftBody(), fresh = () => apiRequest("POST", "/api/host/guest-invite-drafts", body);
       // Sent or deleted in another tab meanwhile: what's typed here is saved as a new draft, never lost.
       const r = draft ? await apiRequest("PUT", `/api/host/guest-invite-drafts/${draft.id}`, body).catch((e) => { if (statusOf(e) === 404) return fresh(); throw e; }) : await fresh();
       return { d: (await r.json()) as Draft, v };
     },
     onSuccess: ({ d, v }) => {
-      setDraft({ id: d.id, at: d.updatedAt }); setBase(v.snap); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] });
-      toast({ title: "Draft saved", description: "Find it under Drafts, at the top of this page." }); v.then?.();
+      setDraft({ id: d.id, at: d.updatedAt }); setBase(v.snap); setAutoErr(""); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] });
+      if (!v.quiet) toast({ title: "Draft saved", description: "Find it under Drafts, at the top of this page." }); v.then?.();
     },
-    onError: (e) => toast({ title: "Couldn't save your draft", description: say(e), variant: "destructive" }),
+    onError: (e, v) => { if (v.quiet) setAutoErr(say(e)); else toast({ title: "Couldn't save your draft", description: say(e), variant: "destructive" }); },
   });
   /** Leaving a half-filled form for another one: save it, drop it, or stay. */
   const leaving = (go: () => void) => {
@@ -283,7 +292,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
     setDraft({ id: d.id, at: d.updatedAt }); setBase(JSON.stringify([next, clean(d.questions), w, d.linkLater, d.includeBooking, show]));
     setSub("new"); intoView("guest-invite-new");
   });
-  const delDraft = useMutation({ mutationFn: async (id: number) => apiRequest("DELETE", `/api/host/guest-invite-drafts/${id}`), onSuccess: (_r, id) => { if (draft?.id === id) { setDraft(null); setBase(""); } void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] }); }, onError: (e) => toast({ title: "Couldn't delete that", description: say(e), variant: "destructive" }) });
+  const delDraft = useMutation({ mutationFn: async (id: number) => apiRequest("DELETE", `/api/host/guest-invite-drafts/${id}`), onSuccess: (_r, id) => { if (draft?.id === id) reset(); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] }); }, onError: (e) => toast({ title: "Couldn't delete that", description: say(e), variant: "destructive" }) });
   const send = useMutation({
     mutationFn: async () => {
       const whenIso = f.when && !withBooking ? new Date(f.when).toISOString() : "";
@@ -305,6 +314,54 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
       if (statusOf(e) === 409) { void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] }); } toast({ title: "Couldn't send that", description: say(e), variant: "destructive" }); },
   });
   const del = useMutation({ mutationFn: async (id: number) => apiRequest("DELETE", `/api/host/guest-invites/${id}`), onSuccess: () => void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }) });
+  // Nothing typed here is ever lost (Riccoh, 21 Dec: eight questions gone when he left the page). Every change is kept
+  // in this browser, for this account, and comes back on the next visit. Real work (words typed, not just a choice
+  // picked) is also saved as one draft a few seconds after they stop typing: the first save makes it, later ones update
+  // it, Send turns it into the invitation. Leaving the page saves it once more.
+  const acct = useQuery<{ email?: string }>({ queryKey: ["/api/host/dashboard"], retry: false });
+  const keepKey = acct.data?.email ? `mv-invite-form:${acct.data.email.toLowerCase()}` : "";
+  const worth = !!(f.guestName.trim() || f.guestEmail.trim() || f.linkedin.trim() || f.zoomLink.trim() || f.note.trim() || asked.length);
+  const [kept, setKept] = useState(false);
+  useEffect(() => {
+    if (!keepKey || kept) return;
+    setKept(true);
+    let k: Kept | null = null;
+    try { k = JSON.parse(localStorage.getItem(keepKey) || "null"); } catch { k = null; }
+    if (!k?.f) return;
+    const fromFind = !!prefill?.name;
+    // Opened from Invite to my show: that guest fills the form. Work kept from before goes to Drafts, if it isn't there yet.
+    if (fromFind) { if (!k.draft) void apiRequest("POST", "/api/host/guest-invite-drafts", keptBody(k)).then(() => qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] })).catch(() => {}); return; }
+    setF(k.f); setQuestions(k.questions ?? []); setWhere(k.where ?? ""); setLinkLater(!!k.linkLater); setBookIt(k.bookIt ?? true); setBookingId(k.bookingId ?? null);
+    if (many && k.forShow && shows.some((x) => x.id === k!.forShow)) setForShow(k.forShow);
+    setNoteOpen(!!k.noteOpen); setQsOpen(!!k.qsOpen); setUsing(k.using ?? null);
+    if (k.draft) { setDraft(k.draft); setBase(k.base ?? ""); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keepKey]);
+  useEffect(() => {
+    if (!kept || !keepKey) return;
+    try {
+      if (!worth) localStorage.removeItem(keepKey);
+      else localStorage.setItem(keepKey, JSON.stringify({ f, questions, where, linkLater, bookIt, bookingId, forShow, noteOpen, qsOpen, using, draft, base, showId: pickedShow, briefId: briefHere?.id ?? null } satisfies Kept));
+    } catch { /* private mode or full: the draft on our side still has it */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kept, keepKey, worth, formNow, questions, noteOpen, qsOpen, using, draft, base, bookingId]);
+  const [autoErr, setAutoErr] = useState("");
+  useEffect(() => {
+    if (!kept || !dirty || !worth || saveDraft.isPending || send.isPending) return;
+    const t = setTimeout(() => saveDraft.mutate({ snap: formNow, quiet: true }), 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kept, dirty, worth, formNow, saveDraft.isPending, send.isPending]);
+  // Leaving (closing the tab, reloading, switching apps on a phone, another page here): the draft gets what's typed.
+  // With no draft yet, the copy in this browser has it, and the next visit saves it.
+  const flush = useRef(() => {});
+  flush.current = () => { if (draft && dirty && worth && !send.isPending) void fetch(`/api/host/guest-invite-drafts/${draft.id}`, { method: "PUT", keepalive: true, credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(draftBody()) }).catch(() => {}); };
+  useEffect(() => {
+    const go = () => flush.current();
+    const hid = () => { if (document.visibilityState === "hidden") go(); };
+    window.addEventListener("pagehide", go); document.addEventListener("visibilitychange", hid);
+    return () => { window.removeEventListener("pagehide", go); document.removeEventListener("visibilitychange", hid); go(); };
+  }, []);
   const emailPreview = <InvitePreview who={sender.data?.who ?? "Your host"} show={sender.data?.show ?? ""} studioLink={sender.data?.studioLink ?? ""} guestName={f.guestName} when={withBooking ? "" : f.when} where={where} link={f.zoomLink.trim()} linkLater={linkLater && !withBooking} note={f.note} bookingUrl={withBooking ? sender.data?.booking?.url ?? "" : ""} />;
   const copy = async (link: string) => { try { await navigator.clipboard.writeText(link); toast({ title: "Link copied" }); } catch { toast({ title: link }); } };
 
@@ -545,7 +602,12 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
                 <Button className={SQ} type="button" variant="ghost" size="sm" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} aria-label={`Remove question ${i + 1}`}><Trash2 className="h-4 w-4" /></Button>
               </div>
             ))}
-            {questions.length < 10 && <Button type="button" variant="outline" size="sm" className={SQ} onClick={() => setQuestions((qs) => [...qs, ""])} data-testid="guest-invite-add-question">+ Add a question</Button>}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              {questions.length < 10 && <Button type="button" variant="outline" size="sm" className={SQ} onClick={() => setQuestions((qs) => [...qs, ""])} data-testid="guest-invite-add-question">+ Add a question</Button>}
+              {asked.length > 0 && (using && JSON.stringify(asked) === JSON.stringify(using.questions)
+                ? <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground" data-testid="invite-questions-in-template"><Check className="h-4 w-4 text-emerald-600" />In your template {using.name}</span>
+                : <button type="button" onClick={() => setNaming(true)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="invite-questions-template"><FileText className="h-4 w-4" />Save these questions as a template</button>)}
+            </div>
           </div>
           )}
           {(!(noteOpen || f.note) || !(qsOpen || questions.length > 0)) && (
@@ -558,8 +620,13 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
           {(where === "studio" || isOutside(where)) && <div className="sm:col-span-2"><WatchLinkCard note="send it to your guest so they can share it" testId="invite-watch" /></div>}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-3 border-t border-border pt-4 sm:col-span-2">
             <Button type="submit" disabled={send.isPending || saveDraft.isPending || !f.guestName.trim() || !f.guestEmail.trim()} className="rounded-[6px] h-11 shrink-0 bg-[#F0A71F] px-6 text-[15px] font-bold text-[#1d1300] hover:bg-[#e09612]" data-testid="guest-invite-submit">{send.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Send invite</Button>
-            <Button type="button" variant="outline" className="rounded-[6px] h-11 shrink-0 px-5 text-[15px] font-semibold" disabled={!typed || saveDraft.isPending || send.isPending || (!!draft && !dirty)} onClick={() => saveDraft.mutate({ snap: formNow })} data-testid="invite-save-draft">{saveDraft.isPending ? "Saving…" : draft && !dirty ? "Draft saved" : "Save draft"}</Button>
+            <Button type="button" variant="outline" className="rounded-[6px] h-11 shrink-0 px-5 text-[15px] font-semibold" disabled={!typed || saveDraft.isPending || send.isPending || (!!draft && !dirty)} onClick={() => saveDraft.mutate({ snap: formNow })} data-testid="invite-save-draft">{saveDraft.isPending && !saveDraft.variables?.quiet ? "Saving…" : "Save draft"}</Button>
             <button type="button" onClick={() => setNaming(true)} disabled={!(where || f.note.trim() || asked.length)} className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold sm:px-1 text-[#053877] hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline dark:text-[#8fb5e8]" data-testid="invite-save-template"><FileText className="h-4 w-4" />Save as template</button>
+            {autoErr ? (
+              <p className="flex basis-full items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300 [text-wrap:pretty]" data-testid="invite-saved-at"><CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" />{autoErr} Until then, what you typed stays in this browser.</p>
+            ) : draft && (
+              <p className="inline-flex basis-full items-center gap-1.5 text-xs text-muted-foreground sm:ml-auto sm:basis-auto" data-testid="invite-saved-at">{saveDraft.isPending ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Saving…</> : <><Check className="h-3.5 w-3.5 text-emerald-600" />Saved {savedAt(draft.at)}</>}</p>
+            )}
           </div>
           <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-center sm:gap-4">
             <div className="min-w-0 flex-1 text-xs text-muted-foreground" data-testid="invite-sender">
