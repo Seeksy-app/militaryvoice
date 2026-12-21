@@ -102,7 +102,7 @@ export function emailShell(o: {
         <tr><td style="padding:14px 32px 4px;color:#374151;font-size:16px;line-height:1.65;">${o.body}</td></tr>
         ${cta ? `<tr><td style="padding:14px 32px 6px;">${cta}</td></tr>` : ""}
         ${o.secondary ? `<tr><td style="padding:6px 32px 8px;">${o.secondary}</td></tr>` : ""}
-        <tr><td style="padding:16px 32px 28px;color:#6b7280;font-size:13px;line-height:1.6;">${o.footerNote ?? "Questions? Reply to this email and a human will read it."}</td></tr>
+        <tr><td style="padding:16px 32px 28px;color:#6b7280;font-size:13px;line-height:1.6;">${o.footerNote ?? "Questions? Reply to this email. Someone will get back to you as soon as possible."}</td></tr>
         <tr><td style="background:#053877;padding:20px 32px;">
           <img src="${SITE}/logo-wave.png" width="54" alt="" style="display:block;border:0;margin:0 0 8px;">
           <p style="margin:0;color:#ffffff;font-size:14px;font-weight:700;">MilitaryVoices.io</p>
@@ -763,7 +763,7 @@ function nudgeShell(opts: { eyebrow: string; heading: string; body: string; cta?
     heading: opts.heading,
     body: opts.body,
     cta: opts.cta,
-    footerNote: "You're getting this because you hold a slot on MilitaryVoices.io. Reply to this email and a human will read it.",
+    footerNote: "You're getting this because you hold a slot on MilitaryVoices.io. Reply to this email, and someone will get back to you as soon as possible.",
   });
 }
 
@@ -899,7 +899,7 @@ async function sendDxRecordedReminder(kind: "final" | "onair", v: DxReminderInpu
     heading: kind === "final" ? `You're on in two days, ${escapeHtml(first)}` : escapeHtml(subject),
     body,
     cta,
-    footerNote: "You're getting this because you booked a time on MilitaryVoices Radio. Reply and a person will read it.",
+    footerNote: "You're getting this because you booked a time on MilitaryVoices Radio. Reply, and someone will get back to you as soon as possible.",
   });
   return sendRawEmail({ kind: kind === "final" ? "dxReminderFinal" : "dxReminderOnAir", to: v.to, subject, html, text });
 }
@@ -944,7 +944,7 @@ export async function sendDxReminder(kind: "final" | "onair", v: DxReminderInput
     heading: final ? `You're on in two days, ${escapeHtml(first)}` : `Your Radio show is open, ${escapeHtml(first)}`,
     body,
     cta: final ? { href: v.pageUrl, label: "Get your graphics and link" } : { href: v.boothUrl, label: "Enter Radio" },
-    footerNote: "You're getting this because you booked a time on MilitaryVoices Radio. Reply and a person will read it.",
+    footerNote: "You're getting this because you booked a time on MilitaryVoices Radio. Reply, and someone will get back to you as soon as possible.",
   });
   const text = final
     ? `Hi ${first},\n\n${v.show} is on MilitaryVoices Radio: ${v.whenLabel}. You're live at ${v.liveLabel}, after the station's 3-minute intro.\n\nWhat you'll do: ${v.about || "not set yet"}. You can change it from your dashboard.\n\nYour graphics, caption and link: ${v.pageUrl}\n\nOn the day, your Radio show opens an hour before your time: find Radio in your dashboard menu, and be in it 10 minutes before you're live.`

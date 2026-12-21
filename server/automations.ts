@@ -41,7 +41,7 @@ export const RECIPES: Record<string, { name: string; trigger: string; steps: Ste
         delayHours: 0, banner: "welcome",
         subject: "Welcome to MilitaryVoices.io, {{First_Name}}",
         preheader: "Here's what you can do first, and it's all free",
-        bodyText: "Hi {{First_Name}},\n\nWelcome aboard. MilitaryVoices.io is built for military and veteran creators, and everything below is free.\n\n- **Your SmartLink:** one link for your bio, with your podcast, videos and a way to collect emails\n- **Podcast hosting:** your show, your feed, every directory\n- **Discovery:** find guests to book, and shows to be a guest on\n\n[[Open my dashboard]](https://www.militaryvoices.io/host/dashboard)\n\nReply to this email if you get stuck. A real person reads every one.",
+        bodyText: "Hi {{First_Name}},\n\nWelcome aboard. MilitaryVoices.io is built for military and veteran creators, and everything below is free.\n\n- **Your SmartLink:** one link for your bio, with your podcast, videos and a way to collect emails\n- **Podcast hosting:** your show, your feed, every directory\n- **Discovery:** find guests to book, and shows to be a guest on\n\n[[Open my dashboard]](https://www.militaryvoices.io/host/dashboard)\n\nReply to this email if you get stuck, and someone will get back to you as soon as possible.",
       },
       {
         delayHours: 48, banner: "podcasters",
@@ -91,7 +91,7 @@ export const RECIPES: Record<string, { name: string; trigger: string; steps: Ste
         delayHours: 0, banner: "welcome",
         subject: "Two fields and you're in",
         preheader: "Your name, and what you're here for. Your photo can wait",
-        bodyText: "Hi there,\n\nYou started a free MilitaryVoices.io account yesterday but didn't quite get in. It's two fields: your name, and what you're here for. Your photo can wait.\n\nOnce you're in, the free Growth plan gives you a SmartLink for your bio, podcast hosting on every app, and your first episode of Pōstify clips free.\n\n[[Finish setting up]](https://www.militaryvoices.io/host/dashboard)\n\nIf something stopped you, reply and tell us. A real person reads every one.",
+        bodyText: "Hi there,\n\nYou started a free MilitaryVoices.io account yesterday but didn't quite get in. It's two fields: your name, and what you're here for. Your photo can wait.\n\nOnce you're in, the free Growth plan gives you a SmartLink for your bio, podcast hosting on every app, and your first episode of Pōstify clips free.\n\n[[Finish setting up]](https://www.militaryvoices.io/host/dashboard)\n\nIf something stopped you, reply and tell us. Someone will get back to you as soon as possible.",
       },
     ],
   },

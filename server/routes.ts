@@ -13834,7 +13834,7 @@ How to get in:
 2. Open the green room: ${green}. As crew you're let in without a slot, and you can take scenes from the rail on the right.
 3. The day's running order is at ${PUBLIC_ORIGIN}/agenda.
 
-Reply to this email with any question and a person will answer.
+Reply to this email with any question, and someone will get back to you as soon as possible.
 
 The ${eventName} team`;
     const html = `<p>${esc(first)},</p>
@@ -13846,7 +13846,7 @@ The ${eventName} team`;
   <li>The day's running order is on the <a href="${PUBLIC_ORIGIN}/agenda">agenda</a>.</li>
 </ol>
 <p style="margin:22px 0"><a href="${green}" style="background:#053877;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:700;display:inline-block">Open the green room</a></p>
-<p>Reply to this email with any question and a person will answer.</p>
+<p>Reply to this email with any question, and someone will get back to you as soon as possible.</p>
 <p>The ${esc(eventName)} team</p>`;
     const id = await sendOneOffEmail({ kind: "crew-invite", to, subject, text, html: emailShell({ banner: EMAIL_BANNERS.podcasters, eyebrow: `${eventName} · crew`, heading: subject, body: html }) });
     if (id) {
