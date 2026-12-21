@@ -34,7 +34,7 @@ export function GuestsScreen({ view, onInvite }: { view: GuestsView; /** Find gu
     if (p?.name) setPrefill((x) => ({ name: p!.name!, email: p!.email ?? "", n: (x?.n ?? 0) + 1 }));
   }, [view]);
   return (
-    <section className="pb-24 pt-6" data-testid={`guests-${view}`}>
+    <section className="pb-24" data-testid={`guests-${view}`}>
       {TITLE[view] && <h1 className="mb-5 text-balance text-xl font-bold text-foreground">{TITLE[view]}</h1>}
       <div>
         {view === "invite" && <GuestInvites prefill={prefill} shows={shows.map((x) => ({ id: x.id, title: x.title }))} showId={main?.id} />}
