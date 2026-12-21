@@ -266,7 +266,7 @@ export function FixNameDialog({ recordingId, guest, published, open, onOpenChang
                             <span className="block text-xs text-muted-foreground [text-wrap:pretty]">{on ? "Fix the words and make the video again (about 1 minute)" : "Fix the words only. The video keeps the old spelling on screen."}</span>
                             {c.posts.map((p, i) => (
                               <span key={i} className="mt-0.5 block text-xs text-muted-foreground [text-wrap:pretty]">
-                                {p.state === "posted" ? `Already posted on ${platformName(p.platform)}: stays as it is` : `Scheduled ${dayOf(p.at)} on ${platformName(p.platform)}: keeps the old video until you swap it`}
+                                {p.state === "posted" ? `Already posted on ${platformName(p.platform)}: stays as it is` : `Scheduled ${dayOf(p.at)} on ${platformName(p.platform)}: keeps the old video. Delete it from the queue in Social and post the new clip again`}
                               </span>
                             ))}
                           </label>
@@ -289,7 +289,7 @@ export function FixNameDialog({ recordingId, guest, published, open, onOpenChang
                   <ul className="mt-1 space-y-0.5 text-muted-foreground">
                     {done.swapNeeded.map((p, i) => <li key={i}>Scheduled {dayOf(p.at)} on {platformName(p.platform)}</li>)}
                   </ul>
-                  <p className="mt-1 text-xs text-muted-foreground">Open it in Social to swap in the new video once it's ready.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Once the new video is ready, open it in Social, press Delete from queue, then post the new clip again.</p>
                 </div>
               )}
               {!done.remaking.length && !done.swapNeeded.length && <p className="text-muted-foreground">Everything is up to date.</p>}

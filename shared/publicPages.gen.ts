@@ -3140,7 +3140,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video until you swap in the new one on the Social screen. There's no undo once the spellings are merged, so check the ticks before you press the button."
+    "Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the Social screen, press Delete from queue, then post the fixed clip again. There's no undo once the spellings are merged, so check the ticks before you press the button."
    ],
    [
     "h2",

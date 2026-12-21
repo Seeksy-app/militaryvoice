@@ -94,7 +94,7 @@ export default function HelpPodcast() {
           <Step k="c" text={<>We find other spellings in the episode and show the line each one is in. Tick the ones that are the same person. Leave a word unticked if it's a different word. If we missed a spelling, press <strong>Add a spelling we missed</strong> and type it.</>} />
           <Step k="d" text={<>Read what will change: the transcript, the title and notes, the captions, and each clip. Nothing changes until you press the last button, which shows the count, like <strong>Fix 14 places</strong>.</>} />
           <p className="mt-4">For each clip, a tick means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Untick a clip and we fix its words only, so the video keeps the old spelling on screen.</p>
-          <p className="mt-3">Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video until you swap in the new one on the <strong>Social</strong> screen. There's no undo once the spellings are merged, so check the ticks before you press the button.</p>
+          <p className="mt-3">Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the <strong>Social</strong> screen, press <strong>Delete from queue</strong>, then post the fixed clip again. There's no undo once the spellings are merged, so check the ticks before you press the button.</p>
         </Section>
 
         <Section n={6} id="scheduled" title="Recordings you have scheduled">
