@@ -29,7 +29,9 @@ export default function HelpGuests() {
           <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Invite a guest</strong>.</HelpStep>
           <HelpStep k="b">Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview.</HelpStep>
           <HelpStep k="c">Want them to pick the time? Tick <strong>Let them pick a time from your booking page</strong>. The line above the form says if your booking page is on, with a link to its settings.</HelpStep>
-          <HelpStep k="d">Your sent invitations, and their answers, are under <strong>Sent invitations</strong> at the top right.</HelpStep>
+          <HelpStep k="d">Ask the same questions each time? Press <strong>Save as template</strong> and name it. Next time, pick it from <strong>Use a template</strong> at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.</HelpStep>
+          <HelpStep k="e">Not ready to send? Press <strong>Save draft</strong>. It waits under <strong>Drafts</strong> at the top of the page until you press <strong>Finish and send</strong>.</HelpStep>
+          <HelpStep k="f">When your guest answers, we email you their answers. They're also under <strong>Your invitations</strong>: press <strong>See answers</strong> next to their name.</HelpStep>
         </HelpSection>
 
         <HelpSection n={2} id="booking" title="Your booking page and calendar">

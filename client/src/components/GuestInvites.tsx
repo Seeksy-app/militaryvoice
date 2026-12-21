@@ -1,8 +1,8 @@
 import { useRadioSwitch } from "@/lib/radioSwitch";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eye, Inbox, Loader2, Send, Trash2 } from "lucide-react";
-import { Link } from "wouter";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Copy, Eye, FileText, Inbox, Loader2, MessageSquareText, PencilLine, Send, Trash2 } from "lucide-react";
+import { Link, useSearch } from "wouter";
 import { CAL_NAME, CalIcon } from "@/components/booking/bookingUi";
 import type { BookingSetup } from "@shared/booking";
 import { Button } from "@/components/ui/button";
@@ -17,10 +17,18 @@ import { CopyField } from "@/components/OwnEncoder";
 import { WatchLinkCard } from "@/components/WatchLink";
 import { otherLinkCopy } from "@shared/guestWhere";
 import { canLookUp } from "@shared/guestBrief";
+import { AskDialog, SQ, SaveTemplateDialog, TemplateMenu, WHERE, say, statusOf, type Asking, type InviteTemplate } from "@/components/InviteTemplates";
 import { BriefAsk, BriefCard, useBriefAllowance, useStartBrief } from "@/components/GuestBrief";
 
-type Invite = { id: number; briefId?: number | null; guestName: string; guestEmail: string; whenText: string; zoomLink: string; note: string; status: "invited" | "answered"; answers: Record<string, string> & { custom?: { q: string; a: string }[] }; hasPhoto: boolean; whenIso?: string; linkedinUrl?: string; invitedAt: string; answeredAt: string; usedRec: number; link: string };
-const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, "") || "Try again in a moment.";
+type Invite = { id: number; briefId?: number | null; guestName: string; guestEmail: string; whenText: string; zoomLink: string; note: string; status: "invited" | "answered"; answers: Record<string, string> & { custom?: { q: string; a: string }[] }; hasPhoto: boolean; whenIso?: string; linkedinUrl?: string; invitedAt: string; answeredAt: string; usedRec: number; link: string; /** When the host opened their answers; "" = new to them. */ answersSeenAt?: string; /** Our last try at their email didn't go, so they haven't got it. */ notSent?: boolean };
+/** An invitation saved before it's sent (Andrew, 21 Dec 2026: "the ability to save a draft invite"). Saved just as typed. */
+type Draft = { id: number; showId: number | null; guestName: string; guestEmail: string; linkedin: string; where: Where | ""; bookingId: number | null; whenIso: string; zoomLink: string; linkLater: boolean; note: string; questions: string[]; includeBooking: boolean; /** It's on its way right now, from another tab. */ sending?: boolean; briefId: number | null; updatedAt: string };
+const isNew = (g: Invite) => g.status === "answered" && g.answersSeenAt === "";
+/** An ISO time as a datetime-local value, in this browser's time zone. */
+const localInput = (iso: string) => { const d = new Date(iso); return iso && !isNaN(+d) ? new Date(+d - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16) : ""; };
+const clean = (qs: string[]) => qs.map((q) => q.trim()).filter(Boolean);
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const savedOn = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? "" : d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString("en-US", { month: "short", day: "numeric" }); };
 
 /** "name@gmail.om" and the like: a big mail provider with the wrong ending. Returns the fixed address, or "". */
 const typoFix = (email: string) => {
@@ -29,8 +37,8 @@ const typoFix = (email: string) => {
 };
 
 /** Where an invitation stands. Once its day has passed (or its photo is on a recording) it's Done, answered or not. */
-type State = "waiting" | "answered" | "done";
-const stateOf = (g: Invite): State => (g.usedRec > 0 || (g.whenIso && Date.parse(g.whenIso) < Date.now()) ? "done" : g.status === "answered" ? "answered" : "waiting");
+type State = "unsent" | "waiting" | "answered" | "done";
+const stateOf = (g: Invite): State => (g.usedRec > 0 || (g.whenIso && Date.parse(g.whenIso) < Date.now()) ? "done" : g.status === "answered" ? "answered" : g.notSent ? "unsent" : "waiting");
 const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
 /** "Wed, Dec 2 · 6:30 PM": short enough to never be cut off. */
 const shortWhen = (g: Invite) => (g.whenIso ? new Date(g.whenIso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).replace(/, (\d+:\d+)/, " · $1").replace(/^(\w+), /, "$1, ") : g.whenText);
@@ -44,9 +52,11 @@ const OUTSIDE: Record<"streamyard" | "restream" | "obs", { name: string; link: s
   obs: { name: "OBS", link: "Link your guest joins with", steps: "In OBS, open Settings → Stream and set Service to Custom. Paste these two." },
 };
 const isOutside = (w: Where | ""): w is keyof typeof OUTSIDE => w in OUTSIDE;
+const headBtn = "inline-flex h-10 items-center gap-2 rounded-[6px] border border-border bg-card px-3.5 text-sm font-semibold shadow-sm hover:bg-muted";
 const selCls = "h-9 w-full rounded-md border border-input bg-background pl-3 text-sm";
 
 const STATUS: Record<State, { label: string; dot: string }> = {
+  unsent: { label: "The email didn't go", dot: "bg-red-600" },
   waiting: { label: "Waiting for them", dot: "bg-amber-500" },
   answered: { label: "Answered", dot: "bg-emerald-500" },
   done: { label: "Done", dot: "bg-slate-400" },
@@ -55,6 +65,20 @@ function StatusTag({ st }: { st: State }) {
   // A dot and plain words, no pastel fill (Andrew, 25 Nov: picked A).
   const s = STATUS[st];
   return <span className="inline-flex basis-full items-center gap-2 text-sm font-medium text-foreground/80 sm:basis-auto sm:pr-1"><span className={`h-2 w-2 rounded-full ${s.dot}`} />{s.label}</span>;
+}
+
+/** One line that grows until all of it shows: a template fills in whole questions, and on a phone they were cut off. */
+function GrowBox({ value, onChange, ...rest }: { value: string; onChange: (v: string) => void } & Omit<React.ComponentProps<typeof Textarea>, "value" | "onChange">) {
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    let w = 0;
+    const fit = () => { el.style.height = "auto"; el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`; };
+    fit();
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; fit(); } });
+    ro.observe(el); return () => ro.disconnect();
+  }, [value]);
+  return <Textarea ref={box} rows={1} value={value} onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, " "))} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} className="min-h-9 resize-none overflow-hidden py-1.5" {...rest} />;
 }
 
 /** Where the booking page and calendar are set up (Integrations, in the account menu, since 18 Dec). */
@@ -94,10 +118,23 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   const [f, setF] = useState({ guestName: "", guestEmail: "", linkedin: "", when: "", zoomLink: "", note: "" });
   // Two sub-tabs (Andrew, 24 Nov): the form first, so a long list never buries it; the list with its own filter.
   const [sub, setSub] = useState<"new" | "list">("new");
-  const [filter, setFilter] = useState<"all" | State>("all");
-  const all = list.data ?? [];
-  const count = (k: "all" | State) => (k === "all" ? all.length : all.filter((g) => stateOf(g) === k).length);
-  const shown = filter === "all" ? all : all.filter((g) => stateOf(g) === filter);
+  const [filter, setFilter] = useState<"all" | "drafts" | State>("all");
+  const drafts = useQuery<Draft[]>({ queryKey: ["/api/host/guest-invite-drafts"], retry: false, queryFn: async () => (await apiRequest("GET", "/api/host/guest-invite-drafts")).json() });
+  const draftRows = drafts.data ?? [];
+  // One guest's answers by their address, /host/dashboard/guests?answers=<id>: the "See their answers" button in the email.
+  // ?invite=<id> too: the first emails with that button went out with it (21 Dec).
+  const [linked, setLinked] = useState<Invite | null>(null);
+  const [lost, setLost] = useState(false);
+  const all = [...(linked && !(list.data ?? []).some((g) => g.id === linked.id) ? [linked] : []), ...(list.data ?? [])];
+  // Answers not opened yet lead the list, and stay put once they are (so a row never jumps away as it opens).
+  const fresh = useRef(new Set<number>());
+  all.forEach((g) => { if (isNew(g)) fresh.current.add(g.id); });
+  const newOnes = all.filter(isNew);
+  const count = (k: "all" | "drafts" | State) => (k === "all" ? all.length + draftRows.length : k === "drafts" ? draftRows.length : all.filter((g) => stateOf(g) === k).length);
+  const shown = (filter === "all" ? all : all.filter((g) => stateOf(g) === filter));
+  // First what needs them: an email that didn't go, then new answers.
+  const lead = [...shown.filter((g) => stateOf(g) === "unsent"), ...shown.filter((g) => stateOf(g) !== "unsent" && fresh.current.has(g.id))];
+  const rest = shown.filter((g) => !lead.includes(g));
   // On Zoom the guest needs the link from somewhere: pasted here, or the host sends it in an email of their own.
   const [linkLater, setLinkLater] = useState(false);
   const [needLink, setNeedLink] = useState(false);
@@ -117,11 +154,32 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   const coming = radioOn ? bookings.data ?? [] : [];
   const pickedBooking = where === "booth" ? bookingId ?? coming[0]?.id ?? null : null;
   const [open, setOpen] = useState<number | null>(null);
+  const seen = useMutation({ mutationFn: async (id: number) => apiRequest("POST", `/api/host/guest-invites/${id}/answers-seen`) });
+  const showAnswers = (g: Invite) => {
+    setOpen(g.id);
+    if (!isNew(g)) return;
+    const at = new Date().toISOString();
+    qc.setQueryData<Invite[]>(["/api/host/guest-invites"], (rows) => rows?.map((x) => (x.id === g.id ? { ...x, answersSeenAt: at } : x)));
+    setLinked((x) => (x?.id === g.id ? { ...x, answersSeenAt: at } : x));
+    seen.mutate(g.id);
+  };
+  const intoView = (id: string) => setTimeout(() => document.querySelector(`[data-testid='${id}']`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  const search = useSearch();
+  useEffect(() => {
+    const at = new URLSearchParams(search), id = Number(at.get("answers") || at.get("invite"));
+    if (!id || !list.data) return;
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    setSub("list"); setFilter("all"); setLost(false);
+    const here = list.data.find((g) => g.id === id);
+    if (here) { showAnswers(here); intoView(`guest-invite-${id}`); return; }
+    apiRequest("GET", `/api/host/guest-invites/${id}`).then((r) => r.json()).then((g: Invite) => { setLinked(g); showAnswers(g); intoView(`guest-invite-${id}`); }).catch(() => setLost(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, list.data]);
   const [fixing, setFixing] = useState<{ id: number; email: string } | null>(null);
   const resend = useMutation({
     mutationFn: async (v: { id: number; email: string }) => (await apiRequest("POST", `/api/host/guest-invites/${v.id}/resend`, { guestEmail: v.email })).json(),
     onSuccess: (_d, v) => { setFixing(null); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); toast({ title: "Sent again", description: `The invitation is on its way to ${v.email}.` }); },
-    onError: (e) => toast({ title: "Couldn't send that", description: say(e), variant: "destructive" }),
+    onError: (e) => { void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); toast({ title: "Couldn't send that", description: say(e), variant: "destructive" }); },
   });
   const [questions, setQuestions] = useState<string[]>([]);
   // The note and own questions open from their "+ Add…" links; the email preview starts open (Andrew, 26 Nov).
@@ -161,22 +219,134 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
   const briefOn = !!allowance.data?.on;
   const briefHere = brief && brief.name.toLowerCase() === f.guestName.trim().toLowerCase() ? brief : null;
   const lookUp = () => startBrief.mutate({ guestName: f.guestName.trim(), guestEmail: f.guestEmail.trim(), linkedin: f.linkedin.trim(), showId: pickedShow });
+  // Templates and drafts (Andrew, 21 Dec). `using`: the template in the form, as it was filled in, so picking another one
+  // only asks when the host has typed something of their own. `base`: the form as last saved or cleared.
+  const [using, setUsing] = useState<{ id: number; name: string; note: string; questions: string[] } | null>(null);
+  const [draft, setDraft] = useState<{ id: number; at: string } | null>(null);
+  const [ask, setAsk] = useState<Asking | null>(null);
+  const [naming, setNaming] = useState(false);
+  const [late, setLate] = useState(false);
+  const asked = clean(questions);
+  const formNow = JSON.stringify([f, asked, where, linkLater, bookIt, pickedShow]);
+  const [base, setBase] = useState("");
+  const typed = !!(f.guestName.trim() || f.guestEmail.trim() || f.linkedin.trim() || f.when || f.zoomLink.trim() || f.note.trim() || asked.length || where);
+  // Only a template in it, nothing of this guest's: nothing to lose.
+  const onlyTemplate = !draft && !!using && !(f.guestName.trim() || f.guestEmail.trim() || f.linkedin.trim() || f.when || f.zoomLink.trim()) && f.note === using.note && JSON.stringify(asked) === JSON.stringify(using.questions);
+  const dirty = typed && !onlyTemplate && formNow !== base;
+  const passed = !!f.when && !withBooking && where !== "booth" && Date.parse(f.when) < Date.now();
+  const reset = () => { setBrief(null); setBriefErr(""); setF({ guestName: "", guestEmail: "", linkedin: "", when: "", zoomLink: "", note: "" }); setQuestions([]); setNoteOpen(false); setQsOpen(false); setWhere(""); setNeedWhere(false); setLinkLater(false); setNeedLink(false); setLate(false); setBookIt(true); setUsing(null); setDraft(null); setBase(""); };
+  const fields = { showId: pickedShow, where: where === "booth" ? "" : where, note: f.note, questions: asked, includeBooking: bookIt };
+  const fillFrom = (t: InviteTemplate, keep: boolean) => {
+    const mine = keep ? asked : [];
+    const both = [...mine, ...t.questions.filter((q) => !mine.some((m) => m.toLowerCase() === q.trim().toLowerCase()))];
+    const note = keep && f.note.trim() ? f.note : t.note;
+    setQuestions(both.slice(0, 10)); setF((x) => ({ ...x, note })); setNoteOpen(false); setQsOpen(false);
+    if (t.where) { setWhere(t.where as Where); setNeedWhere(false); setNeedLink(false); }
+    if (t.showId && shows.some((x) => x.id === t.showId)) setForShow(t.showId);
+    setBookIt(t.includeBooking);
+    setUsing({ id: t.id, name: t.name, note, questions: both.slice(0, 10) });
+    if (both.length > 10) toast({ title: "An invite holds 10 questions", description: `We left out the last ${both.length - 10 === 1 ? "one" : both.length - 10} from ${t.name}.` });
+  };
+  const useTemplate = (t: InviteTemplate) => {
+    const ownQs = asked.length > 0 && JSON.stringify(asked) !== JSON.stringify(using?.questions ?? []);
+    const ownNote = !!f.note.trim() && f.note !== (using?.note ?? "");
+    if (!ownQs && !ownNote) return fillFrom(t, false);
+    const what = ownQs && ownNote ? "note and questions" : ownQs ? "questions" : "note";
+    setAsk({ title: `Keep the ${what} you typed?`, body: ownQs ? `We can add the ones from ${t.name} under yours.` : `${t.name} may have a note of its own.`, actions: [{ label: ownQs ? "Keep mine and add these" : "Keep mine", tone: "main", run: () => fillFrom(t, true) }, { label: "Use the template's instead", run: () => fillFrom(t, false) }] });
+  };
+  const draftBody = () => ({ showId: pickedShow, guestName: f.guestName, guestEmail: f.guestEmail, linkedin: f.linkedin, where, bookingId: pickedBooking, whenIso: f.when ? new Date(f.when).toISOString() : "", zoomLink: f.zoomLink, linkLater, note: f.note, questions: asked, includeBooking: bookIt, briefId: briefHere?.id ?? null });
+  const saveDraft = useMutation({
+    mutationFn: async (v: { snap: string; then?: () => void }) => {
+      const body = draftBody(), fresh = () => apiRequest("POST", "/api/host/guest-invite-drafts", body);
+      // Sent or deleted in another tab meanwhile: what's typed here is saved as a new draft, never lost.
+      const r = draft ? await apiRequest("PUT", `/api/host/guest-invite-drafts/${draft.id}`, body).catch((e) => { if (statusOf(e) === 404) return fresh(); throw e; }) : await fresh();
+      return { d: (await r.json()) as Draft, v };
+    },
+    onSuccess: ({ d, v }) => {
+      setDraft({ id: d.id, at: d.updatedAt }); setBase(v.snap); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] });
+      toast({ title: "Draft saved", description: "Find it under Drafts, at the top of this page." }); v.then?.();
+    },
+    onError: (e) => toast({ title: "Couldn't save your draft", description: say(e), variant: "destructive" }),
+  });
+  /** Leaving a half-filled form for another one: save it, drop it, or stay. */
+  const leaving = (go: () => void) => {
+    if (!dirty) return go();
+    setAsk({ title: "Save this invite first?", body: "You've typed things that aren't saved yet.", actions: [{ label: "Save as a draft", tone: "main", run: () => saveDraft.mutate({ snap: formNow, then: go }) }, { label: "Don't save", run: go }] });
+  };
+  const openDraft = (d: Draft) => leaving(() => {
+    reset();
+    const w = d.where === "booth" && !coming.some((b) => b.id === d.bookingId) ? "" : d.where;
+    const next = { guestName: d.guestName, guestEmail: d.guestEmail, linkedin: d.linkedin, when: localInput(d.whenIso), zoomLink: d.zoomLink, note: d.note };
+    const show = many ? (d.showId && shows.some((x) => x.id === d.showId) ? d.showId : pickedShow) : null;
+    setF(next); setQuestions(d.questions); setWhere(w); setLinkLater(d.linkLater); setBookIt(d.includeBooking); setBookingId(d.bookingId); setForShow(show);
+    if (d.briefId) setBrief({ id: d.briefId, name: d.guestName });
+    setDraft({ id: d.id, at: d.updatedAt }); setBase(JSON.stringify([next, clean(d.questions), w, d.linkLater, d.includeBooking, show]));
+    setSub("new"); intoView("guest-invite-new");
+  });
+  const delDraft = useMutation({ mutationFn: async (id: number) => apiRequest("DELETE", `/api/host/guest-invite-drafts/${id}`), onSuccess: (_r, id) => { if (draft?.id === id) { setDraft(null); setBase(""); } void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] }); }, onError: (e) => toast({ title: "Couldn't delete that", description: say(e), variant: "destructive" }) });
   const send = useMutation({
     mutationFn: async () => {
       const whenIso = f.when && !withBooking ? new Date(f.when).toISOString() : "";
       const whenText = withBooking ? "" : whenLabel(f.when);
-      return (await apiRequest("POST", "/api/host/guest-invites", { guestName: f.guestName, guestEmail: f.guestEmail, linkedin: f.linkedin.trim(), whenText, whenIso, zoomLink: byLink && (withBooking || !linkLater) ? f.zoomLink.trim() : "", linkLater: byLink && !withBooking && linkLater, ...(withBooking ? { includeBooking: true } : {}), note: f.note, ...(where === "booth" ? { where: "booth", bookingId: pickedBooking } : where === "studio" ? { where: "studio" } : isOutside(where) ? { where } : {}), questions: questions.map((q) => q.trim()).filter(Boolean), ...(pickedShow ? { showId: pickedShow } : {}), ...(briefHere ? { briefId: briefHere.id } : {}) })).json();
+      return (await apiRequest("POST", "/api/host/guest-invites", { guestName: f.guestName, guestEmail: f.guestEmail, linkedin: f.linkedin.trim(), whenText, whenIso, zoomLink: byLink && (withBooking || !linkLater) ? f.zoomLink.trim() : "", linkLater: byLink && !withBooking && linkLater, ...(withBooking ? { includeBooking: true } : {}), note: f.note, ...(where === "booth" ? { where: "booth", bookingId: pickedBooking } : where === "studio" ? { where: "studio" } : isOutside(where) ? { where } : {}), questions: asked, ...(pickedShow ? { showId: pickedShow } : {}), ...(briefHere ? { briefId: briefHere.id } : {}), ...(draft ? { draftId: draft.id } : {}) })).json();
     },
     onSuccess: (sent: { id?: number }) => {
       if (!briefHere && briefOn && sent?.id && canLookUp(f.guestName, f.guestEmail, f.linkedin) && allowance.data?.left !== 0) afterSend.mutate({ guestName: f.guestName.trim(), guestEmail: f.guestEmail.trim(), linkedin: f.linkedin.trim(), showId: pickedShow, inviteId: sent.id });
-      setBrief(null); setBriefErr("");
-      setF({ guestName: "", guestEmail: "", linkedin: "", when: "", zoomLink: "", note: "" }); setQuestions([]); setNoteOpen(false); setQsOpen(false); setWhere(""); setNeedWhere(false); setLinkLater(false); setNeedLink(false); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); toast({ title: "Invitation sent", description: "They'll get an email from you through MilitaryVoices.io, and you'll hear when they answer." });
+      reset(); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] }); toast({ title: "Invitation sent", description: "They'll get an email from you through MilitaryVoices.io. We email you their answers, and they stay under Your invitations." });
     },
-    onError: (e) => toast({ title: "Couldn't send that", description: say(e), variant: "destructive" }),
+    onError: (e) => {
+      // It's saved without its email: go to it there. A second Send on the form would add this guest twice.
+      const kept = (e as { body?: { invite?: Invite } }).body?.invite;
+      if (statusOf(e) === 502 && kept?.id) {
+        qc.setQueryData<Invite[]>(["/api/host/guest-invites"], (rows) => [kept, ...(rows ?? []).filter((x) => x.id !== kept.id)]); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] });
+        reset(); setFilter("all"); setSub("list"); setFixing({ id: kept.id, email: kept.guestEmail }); intoView(`guest-invite-${kept.id}`);
+        toast({ title: "The email didn't go", description: "Your invitation is saved. Check their email address, then press Send now.", variant: "destructive" }); return;
+      }
+      if (statusOf(e) === 409) { void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invite-drafts"] }); } toast({ title: "Couldn't send that", description: say(e), variant: "destructive" }); },
   });
   const del = useMutation({ mutationFn: async (id: number) => apiRequest("DELETE", `/api/host/guest-invites/${id}`), onSuccess: () => void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }) });
   const emailPreview = <InvitePreview who={sender.data?.who ?? "Your host"} show={sender.data?.show ?? ""} studioLink={sender.data?.studioLink ?? ""} guestName={f.guestName} when={withBooking ? "" : f.when} where={where} link={f.zoomLink.trim()} linkLater={linkLater && !withBooking} note={f.note} bookingUrl={withBooking ? sender.data?.booking?.url ?? "" : ""} />;
   const copy = async (link: string) => { try { await navigator.clipboard.writeText(link); toast({ title: "Link copied" }); } catch { toast({ title: link }); } };
+
+  const inviteRow = (g: Invite) => { const st = stateOf(g); return (
+    <li key={g.id} className="rounded-xl border border-border bg-card p-4" data-testid={`guest-invite-${g.id}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        {g.hasPhoto ? <img src={`/api/host/guest-invites/${g.id}/photo`} alt="" className="h-12 w-12 rounded-full object-cover" /> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#053877]/10 text-sm font-bold text-[#053877] dark:bg-white/10 dark:text-white" aria-hidden>{initials(g.guestName)}</div>}
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold">{g.guestName}</p>
+          <p className="flex flex-wrap gap-x-1 text-xs text-muted-foreground"><span className="max-w-full truncate" title={g.guestEmail}>{g.guestEmail}</span>{g.whenIso || g.whenText ? <span className="whitespace-nowrap">· {st === "done" ? `Was on ${shortWhen(g)}` : shortWhen(g)}</span> : null}</p>
+        </div>
+        {/* On a phone the status and buttons take their own line under the name (24 Nov). */}
+        <div className="flex w-full flex-wrap items-center gap-2 pl-[3.75rem] sm:w-auto sm:pl-0">
+        {isNew(g) ? <span className="inline-flex basis-full items-center gap-2 text-sm font-bold text-emerald-700 dark:text-emerald-400 sm:basis-auto sm:pr-1" data-testid={`invite-new-${g.id}`}><span className="h-2 w-2 rounded-full bg-emerald-500" />New answers</span> : <StatusTag st={st} />}
+        {(st === "waiting" || st === "unsent") && <Button type="button" variant="outline" size="sm" className={st === "unsent" ? `${SQ} border-[#053877] bg-[#053877] text-white hover:bg-[#04295a] hover:text-white` : SQ} onClick={() => setFixing(fixing?.id === g.id ? null : { id: g.id, email: g.guestEmail })} data-testid={`guest-invite-resend-${g.id}`}>{st === "unsent" ? "Send it again" : "Fix email or resend"}</Button>}
+        {g.briefId && <Button className={SQ} type="button" variant="outline" size="sm" onClick={() => setOpenBrief(openBrief === g.id ? null : g.id)} data-testid={`guest-invite-brief-${g.id}`}>{openBrief === g.id ? "Hide brief" : "Guest brief"}</Button>}
+        {g.status === "answered" && <Button type="button" variant="outline" size="sm" className={isNew(g) ? "rounded-[6px] border-[#053877] bg-[#053877] text-white hover:bg-[#04295a] hover:text-white" : SQ} aria-expanded={open === g.id} onClick={() => (open === g.id ? setOpen(null) : showAnswers(g))} data-testid={`invite-answers-${g.id}`}>{open === g.id ? "Hide answers" : "See answers"}</Button>}
+        {st !== "done" && <Button type="button" variant="ghost" size="sm" className="rounded-[6px] h-9 w-9 p-0" onClick={() => void copy(g.link)} aria-label="Copy their link"><Copy className="h-4 w-4" /></Button>}
+        <Button type="button" variant="ghost" size="sm" className="rounded-[6px] h-9 w-9 p-0" onClick={() => setAsk({ title: "Delete this invitation?", body: g.status === "answered" ? `${g.guestName}'s answers go with it. You can't get them back.` : "Their link stops working.", actions: [{ label: "Delete invitation", tone: "danger", run: () => del.mutate(g.id) }, { label: "Keep it", run: () => {} }] })} aria-label="Delete this invitation"><Trash2 className="h-4 w-4" /></Button>
+        </div>
+      </div>
+      {fixing?.id === g.id && (
+        <form className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3" onSubmit={(e) => { e.preventDefault(); resend.mutate(fixing); }}>
+          <Input type="email" value={fixing.email} onChange={(e) => setFixing({ id: g.id, email: e.target.value })} className="h-9 max-w-xs" aria-label="Their email" required />
+          <Button className={SQ} type="submit" size="sm" disabled={resend.isPending}>{resend.isPending ? "Sending…" : stateOf(g) === "unsent" ? "Send now" : "Send it again"}</Button>
+          {typoFix(fixing.email) && <span className="text-xs text-amber-800">Did you mean <button type="button" onClick={() => setFixing({ id: g.id, email: typoFix(fixing.email) })} className="font-semibold underline">{typoFix(fixing.email)}</button>?</span>}
+        </form>
+      )}
+      {openBrief === g.id && g.briefId && <div className="mt-3 border-t border-border pt-3"><BriefCard id={g.briefId} onGone={() => setOpenBrief(null)} /></div>}
+      {open === g.id && (
+        <dl className="mt-3 space-y-3 border-t border-border pt-3 text-sm" data-testid={`invite-answers-open-${g.id}`}>
+          {/* The host's own questions lead: those are the ones they typed and look for. */}
+          {(g.answers.custom ?? []).filter((c) => c.q).map((c, i) => (
+            <div key={`c${i}`} className="max-w-3xl"><dt className="font-semibold [text-wrap:pretty]">{c.q}</dt><dd className={`mt-0.5 whitespace-pre-line break-words ${c.a ? "" : "text-muted-foreground"}`}>{c.a || "They left this one empty."}</dd></div>
+          ))}
+          {([["title", "What they do"], ["bio", "Bio"], ["topics", "Topics"], ["links", "Where to find them"], ["avoid", "Rather not discuss"]] as const).filter(([k]) => g.answers[k]).map(([k, label]) => (
+            <div key={k} className="max-w-3xl"><dt className="font-semibold">{label}</dt><dd className="mt-0.5 whitespace-pre-line break-words">{g.answers[k]}</dd></div>
+          ))}
+        </dl>
+      )}
+    </li>
+  ); };
 
   return (
     <div className="space-y-6" data-testid="guest-invites">
@@ -186,17 +356,25 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
         <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
           <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
             <h1 className="text-2xl font-bold tracking-tight text-[#000741] dark:text-white">Invite a guest</h1>
-            <p className="mt-0.5 text-sm text-muted-foreground [text-wrap:pretty]">{withBooking ? "We email them from you. They pick a time, answer a few questions, and join with one link." : "We email them from you. They answer a few questions, send their photo, and join with one link."}</p>
+            <p className="mt-0.5 text-sm text-muted-foreground [text-wrap:pretty]">{withBooking ? "We email them from you. They pick a time, answer a few questions, and join with one link. Their answers come to your email and to Your invitations." : "We email them from you. They answer a few questions, send their photo, and join with one link. Their answers come to your email and to Your invitations."}</p>
           </div>
-          <button type="button" onClick={() => setSub("list")} className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-sm font-semibold shadow-sm hover:bg-muted" data-testid="invite-sub-list">
-            <Inbox className="h-4 w-4 text-muted-foreground" />Sent invitations{all.length > 0 && <span className="tabular-nums text-muted-foreground">{all.length}</span>}<ChevronRight className="h-4 w-4 text-muted-foreground" />
-          </button>
+          <div className="flex flex-wrap gap-2">
+            {draftRows.length > 0 && <button type="button" onClick={() => { setFilter("drafts"); setSub("list"); }} className={headBtn} data-testid="invite-drafts"><PencilLine className="h-4 w-4 text-muted-foreground" />Drafts<span className="tabular-nums text-muted-foreground">{draftRows.length}</span></button>}
+            <button type="button" onClick={() => { setFilter("all"); setSub("list"); }} className={headBtn} data-testid="invite-sub-list"><Inbox className="h-4 w-4 text-muted-foreground" />Your invitations{all.length > 0 && <span className="tabular-nums text-muted-foreground">{all.length}</span>}<ChevronRight className="h-4 w-4 text-muted-foreground" /></button>
+          </div>
         </div>
       ) : (
         <div>
           <button type="button" onClick={() => setSub("new")} className="-ml-1 inline-flex items-center gap-0.5 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="invite-sub-new"><ChevronLeft className="h-4 w-4" />Invite a guest</button>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#000741] dark:text-white">Sent invitations</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#000741] dark:text-white">Your invitations</h1>
         </div>
+      )}
+      {sub === "new" && newOnes.length > 0 && (
+        <button type="button" onClick={() => { setFilter("all"); setSub("list"); showAnswers(newOnes[0]); intoView(`guest-invite-${newOnes[0].id}`); }} className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-2.5 text-left text-sm shadow-sm hover:bg-muted" data-testid="invite-new-answers">
+          <MessageSquareText className="h-4 w-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+          <span className="min-w-0 flex-1 font-semibold [text-wrap:pretty]">{newOnes.length === 1 ? `${newOnes[0].guestName} answered your questions` : `${newOnes.length} guests answered your questions`}</span>
+          <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap font-semibold text-[#053877] dark:text-[#8fb5e8]">See answers<ChevronRight className="h-4 w-4" /></span>
+        </button>
       )}
       {sub === "new" && (saved.data?.length ?? 0) > 0 && (
         <div data-testid="guest-saved">
@@ -210,8 +388,8 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
                   <p className="truncate font-semibold">{c.name}</p>
                   <p className="truncate text-xs text-muted-foreground">{[c.title, c.org].filter(Boolean).join(" · ") || c.url}</p>
                 </div>
-                <Button type="button" size="sm" onClick={() => { setF((x) => ({ ...x, guestName: c.name, note: x.note || (c.url ? `Found you here: ${c.url}` : "") })); unsave.mutate(c.id); document.querySelector("[data-testid='guest-invite-form']")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Invite</Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => unsave.mutate(c.id)} aria-label={`Remove ${c.name}`}><Trash2 className="h-4 w-4" /></Button>
+                <Button className={SQ} type="button" size="sm" onClick={() => { setF((x) => ({ ...x, guestName: c.name, note: x.note || (c.url ? `Found you here: ${c.url}` : "") })); unsave.mutate(c.id); document.querySelector("[data-testid='guest-invite-form']")?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>Invite</Button>
+                <Button className={SQ} type="button" variant="ghost" size="sm" onClick={() => unsave.mutate(c.id)} aria-label={`Remove ${c.name}`}><Trash2 className="h-4 w-4" /></Button>
               </li>
             ))}
           </ul>
@@ -219,54 +397,39 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
       )}
       {sub === "list" && (
       <div data-testid="guest-invites-list">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Show">
-          {([["all", "All"], ["waiting", "Waiting"], ["answered", "Answered"], ["done", "Done"]] as const).map(([k, l]) => (
-            <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={filter === k} className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-sm font-semibold ${filter === k ? "border-[#053877] bg-[#053877] text-white" : "border-border hover:bg-muted"}`} data-testid={`invite-filter-${k}`}>{l} <span className={`tabular-nums ${filter === k ? "text-white/75" : "text-muted-foreground"}`}>{count(k)}</span></button>
+        {/* Plain words with a line under the one that's on (no pills, Andrew), and Drafts with its count (21 Dec). */}
+        <div className="flex gap-x-3.5 border-b border-border sm:gap-x-6" role="group" aria-label="Show">
+          {/* Six don't fit a phone: there, an unsent one is simply first in the list. */}
+          {([["all", "All"], ["unsent", "Not sent"], ["drafts", "Drafts"], ["waiting", "Waiting"], ["answered", "Answered"], ["done", "Done"]] as const).filter(([k]) => k !== "unsent" || filter === k || count(k) > 0).map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setFilter(k)} aria-pressed={filter === k} className={`-mb-px h-10 items-center gap-1 whitespace-nowrap ${k === "unsent" ? "hidden sm:inline-flex" : "inline-flex"} border-b-2 text-[13px] font-semibold sm:gap-1.5 sm:text-sm ${filter === k ? "border-[#053877] text-[#053877] dark:border-[#8fb5e8] dark:text-[#8fb5e8]" : "border-transparent text-foreground/75 hover:text-foreground"}`} data-testid={`invite-filter-${k}`}>{l}<span className="font-medium tabular-nums text-muted-foreground">{count(k)}</span></button>
           ))}
         </div>
-        {!all.length && <p className="mt-6 text-sm text-muted-foreground">No invitations yet. <button type="button" onClick={() => setSub("new")} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Invite a guest</button></p>}
-        {(
+        {lost && <p className="mt-4 text-sm" role="status" data-testid="invite-lost">We couldn't find that guest's answers. The invitation may have been deleted, or it's in another account.</p>}
+        {list.isError && <p className="mt-4 text-sm">We couldn't get your invitations. <button type="button" onClick={() => void list.refetch()} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Try again</button></p>}
+        {drafts.isError && (filter === "all" || filter === "drafts") && <p className="mt-4 text-sm">We couldn't get your drafts. <button type="button" onClick={() => void drafts.refetch()} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Try again</button></p>}
+        {filter !== "drafts" && lead.length > 0 && <ul className="mt-4 space-y-3">{lead.map(inviteRow)}</ul>}
+        {(filter === "all" || filter === "drafts") && draftRows.length > 0 && (
           <ul className="mt-4 space-y-3">
-            {shown.map((g) => { const st = stateOf(g); return (
-              <li key={g.id} className="rounded-xl border border-border bg-card p-4" data-testid={`guest-invite-${g.id}`}>
-                <div className="flex flex-wrap items-center gap-3">
-                  {g.hasPhoto ? <img src={`/api/host/guest-invites/${g.id}/photo`} alt="" className="h-12 w-12 rounded-full object-cover" /> : <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#053877]/10 text-sm font-bold text-[#053877] dark:bg-white/10 dark:text-white" aria-hidden>{initials(g.guestName)}</div>}
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold">{g.guestName}</p>
-                    <p className="flex flex-wrap gap-x-1 text-xs text-muted-foreground"><span className="max-w-full truncate" title={g.guestEmail}>{g.guestEmail}</span>{g.whenIso || g.whenText ? <span className="whitespace-nowrap">· {st === "done" ? `Was on ${shortWhen(g)}` : shortWhen(g)}</span> : null}</p>
-                  </div>
-                  {/* On a phone the status and buttons take their own line under the name (24 Nov). */}
-                  <div className="flex w-full flex-wrap items-center gap-2 pl-[3.75rem] sm:w-auto sm:pl-0">
-                  <StatusTag st={st} />
-                  {st === "waiting" && <Button type="button" variant="outline" size="sm" onClick={() => setFixing(fixing?.id === g.id ? null : { id: g.id, email: g.guestEmail })} data-testid={`guest-invite-resend-${g.id}`}>Fix email or resend</Button>}
-                  {st !== "done" && <Button type="button" variant="ghost" size="sm" className="h-9 w-9 p-0" onClick={() => void copy(g.link)} aria-label="Copy their link"><Copy className="h-4 w-4" /></Button>}
-                  {g.briefId && <Button type="button" variant="outline" size="sm" onClick={() => setOpenBrief(openBrief === g.id ? null : g.id)} data-testid={`guest-invite-brief-${g.id}`}>{openBrief === g.id ? "Hide brief" : "Guest brief"}</Button>}
-                  {g.status === "answered" && <Button type="button" variant="outline" size="sm" onClick={() => setOpen(open === g.id ? null : g.id)}>{open === g.id ? "Hide answers" : "See answers"}</Button>}
-                  <Button type="button" variant="ghost" size="sm" className="h-9 w-9 p-0" onClick={() => del.mutate(g.id)} aria-label="Delete this invitation"><Trash2 className="h-4 w-4" /></Button>
-                  </div>
+            {draftRows.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-[#98a2b3] bg-card p-4 dark:border-white/30" data-testid={`invite-draft-${d.id}`}>
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground" aria-hidden>{d.guestName.trim() ? <span className="text-sm font-bold">{initials(d.guestName)}</span> : <PencilLine className="h-4 w-4" />}</div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{d.guestName.trim() || "No guest yet"}</p>
+                  <p className="truncate text-xs text-muted-foreground">{[d.guestEmail.trim() || (d.guestName.trim() ? "No email yet" : ""), WHERE[d.where] ?? "", d.questions.length ? plural(d.questions.length, "question") : "", d.note.trim() ? "a note" : ""].filter(Boolean).join(" · ") || "Just started"}</p>
                 </div>
-                {fixing?.id === g.id && (
-                  <form className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3" onSubmit={(e) => { e.preventDefault(); resend.mutate(fixing); }}>
-                    <Input type="email" value={fixing.email} onChange={(e) => setFixing({ id: g.id, email: e.target.value })} className="h-9 max-w-xs" aria-label="Their email" required />
-                    <Button type="submit" size="sm" disabled={resend.isPending}>{resend.isPending ? "Sending…" : "Send it again"}</Button>
-                    {typoFix(fixing.email) && <span className="text-xs text-amber-800">Did you mean <button type="button" onClick={() => setFixing({ id: g.id, email: typoFix(fixing.email) })} className="font-semibold underline">{typoFix(fixing.email)}</button>?</span>}
-                  </form>
-                )}
-                {openBrief === g.id && g.briefId && <div className="mt-3 border-t border-border pt-3"><BriefCard id={g.briefId} onGone={() => setOpenBrief(null)} /></div>}
-                {open === g.id && (
-                  <dl className="mt-3 space-y-2 border-t border-border pt-3 text-sm">
-                    {([["title", "What they do"], ["bio", "Bio"], ["topics", "Topics"], ["links", "Where to find them"], ["avoid", "Rather not discuss"]] as const).filter(([k]) => g.answers[k]).map(([k, label]) => (
-                      <div key={k}><dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</dt><dd className="whitespace-pre-line">{g.answers[k]}</dd></div>
-                    ))}
-                    {(g.answers.custom ?? []).filter((c) => c.a).map((c, i) => (
-                      <div key={`c${i}`}><dt className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{c.q}</dt><dd className="whitespace-pre-line">{c.a}</dd></div>
-                    ))}
-                  </dl>
-                )}
+                <div className="flex w-full flex-wrap items-center gap-2 pl-[3.75rem] sm:w-auto sm:pl-0">
+                  <span className="basis-full text-sm text-muted-foreground sm:basis-auto sm:pr-1">{d.sending ? "Sending now" : `Draft, saved ${savedOn(d.updatedAt)}`}</span>
+                  <Button className={SQ} type="button" variant="outline" size="sm" disabled={d.sending} onClick={() => openDraft(d)} data-testid={`invite-draft-open-${d.id}`}>Finish and send</Button>
+                  <Button type="button" variant="ghost" size="sm" className="rounded-[6px] h-9 w-9 p-0" onClick={() => setAsk({ title: "Delete this draft?", body: "You can't get it back.", actions: [{ label: "Delete draft", tone: "danger", run: () => delDraft.mutate(d.id) }, { label: "Keep it", run: () => {} }] })} aria-label="Delete this draft"><Trash2 className="h-4 w-4" /></Button>
+                </div>
               </li>
-            ); })}
+            ))}
           </ul>
         )}
+        {filter === "drafts" && !draftRows.length && !drafts.isError && !drafts.isLoading && <p className="mt-6 text-sm text-muted-foreground [text-wrap:pretty]" data-testid="invite-no-drafts">No drafts. Press <b className="text-foreground">Save draft</b> on an invite to finish it later.</p>}
+        {filter !== "drafts" && !all.length && !draftRows.length && !list.isError && !list.isLoading && <p className="mt-6 text-sm text-muted-foreground">No invitations yet. <button type="button" onClick={() => setSub("new")} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Invite a guest</button></p>}
+        {filter !== "all" && filter !== "drafts" && all.length > 0 && !shown.length && <p className="mt-6 text-sm text-muted-foreground">None here right now.</p>}
+        {filter !== "drafts" && rest.length > 0 && <ul className="mt-3 space-y-3">{rest.map(inviteRow)}</ul>}
       </div>
       )}
 
@@ -276,7 +439,12 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
       <div className="min-w-0 space-y-3">
       <BookingLine setup={setup.data} />
       <div className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
-        <form data-testid="guest-invite-form" className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); const fix = typoFix(f.guestEmail); if (!where) { setNeedWhere(true); document.getElementById("gi-f-where")?.focus(); return; } if (fix && window.confirm(`Is ${f.guestEmail} right? It looks like it should end in .com (${fix}).\n\nOK sends it to ${f.guestEmail}. Cancel lets you fix it.`) === false) return; if (byLink && !withBooking && !f.zoomLink.trim() && !linkLater) { setNeedLink(true); document.getElementById("gi-f-zoom")?.focus(); return; } send.mutate(); }}>
+        {/* Outside the form, so Save in here never sends the invitation. */}
+        <div className="mb-4 flex flex-col gap-x-4 gap-y-2.5 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <TemplateMenu using={using} onUse={useTemplate} onRenamed={(t) => setUsing((u) => (u?.id === t.id ? { ...u, name: t.name } : u))} onDeleted={(id) => setUsing((u) => (u?.id === id ? null : u))} />
+          {draft && <p className="flex shrink-0 flex-wrap items-center gap-x-3 text-[13px] text-muted-foreground" data-testid="invite-draft-line"><span>{dirty ? "Draft, with changes not saved" : `Draft, saved ${savedOn(draft.at)}`}</span><button type="button" onClick={() => leaving(reset)} className="font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="invite-start-new">Start a new invite</button></p>}
+        </div>
+        <form data-testid="guest-invite-form" className="grid grid-cols-1 gap-x-4 gap-y-3.5 sm:grid-cols-2 [&>*]:min-w-0" onSubmit={(e) => { e.preventDefault(); const fix = typoFix(f.guestEmail); if (!where) { setNeedWhere(true); document.getElementById("gi-f-where")?.focus(); return; } if (fix && window.confirm(`Is ${f.guestEmail} right? It looks like it should end in .com (${fix}).\n\nOK sends it to ${f.guestEmail}. Cancel lets you fix it.`) === false) return; if (passed) { setLate(true); document.getElementById("gi-f-when")?.focus(); return; } if (byLink && !withBooking && !f.zoomLink.trim() && !linkLater) { setNeedLink(true); document.getElementById("gi-f-zoom")?.focus(); return; } send.mutate(); }}>
           {many && (
             <div className="flex flex-col gap-1.5 sm:col-span-2" data-testid="invite-show">
               <Label htmlFor="gi-f-show">For which show?</Label>
@@ -309,7 +477,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
               </Select>
             </div>
           ) : withBooking ? null : (
-            <div className="flex flex-col gap-1.5"><Label htmlFor="gi-f-when">When is the interview?</Label><Input id="gi-f-when" type="datetime-local" value={f.when} onChange={set("when")} />{byLink && !f.when && <p className="text-xs text-amber-800" data-testid="invite-when-nudge">Add the day and time so your guest knows when to join.</p>}</div>
+            <div className="flex flex-col gap-1.5"><Label htmlFor="gi-f-when">When is the interview?</Label><Input id="gi-f-when" type="datetime-local" value={f.when} onChange={(e) => { set("when")(e); setLate(false); }} aria-invalid={late && passed} />{passed && <p className={`text-xs font-medium ${late ? "text-red-700 dark:text-red-400" : "text-amber-800 dark:text-amber-300"}`} role={late ? "alert" : undefined} data-testid="invite-when-passed">That time has passed. Pick a new one.</p>}{byLink && !f.when && <p className="text-xs text-amber-800" data-testid="invite-when-nudge">Add the day and time so your guest knows when to join.</p>}</div>
           )}
           {where !== "booth" && (
             <label htmlFor="gi-f-book" className={`flex items-start gap-3 rounded-xl border border-border p-3.5 sm:col-span-2 ${bookingOn ? "cursor-pointer" : ""}`} data-testid="invite-booking">
@@ -361,7 +529,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
               ) : streamIn.data && !streamIn.data.configured ? (
                 <p className="text-sm text-muted-foreground">Streaming in isn't switched on yet. Your invitation still goes out.</p>
               ) : (
-                <Button type="button" variant="outline" size="sm" className="rounded-full" disabled={getKey.isPending || streamIn.isLoading} onClick={() => getKey.mutate()} data-testid="invite-get-key">{getKey.isPending ? "Setting up…" : "Get my stream key"}</Button>
+                <Button type="button" variant="outline" size="sm" className={SQ} disabled={getKey.isPending || streamIn.isLoading} onClick={() => getKey.mutate()} data-testid="invite-get-key">{getKey.isPending ? "Setting up…" : "Get my stream key"}</Button>
               )}
               <p className="text-xs text-muted-foreground">Already added it? You're set: the same key works every time. {where === "streamyard" && "StreamYard lists Custom RTMP on its paid plans. "}<a href="/stream-in" target="_blank" rel="noreferrer" className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Your stream key page</a></p>
             </div>
@@ -370,14 +538,14 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
           {(qsOpen || questions.length > 0) && (
           <div className="space-y-3 rounded-xl border border-border/70 p-4 sm:col-span-2" data-testid="guest-invite-questions">
             <Label>Your own questions for the guest (optional)</Label>
-            <p className="text-xs text-muted-foreground">We already ask their name, bio, topics, links and photo. Add anything else you want to know before the interview.</p>
+            <p className="text-xs text-muted-foreground">We already ask their name, bio, topics, links and photo. Add anything else you want to know before the interview. Their answers come to your email and to <b className="font-semibold text-foreground">Your invitations</b>.</p>
             {questions.map((q, i) => (
               <div key={i} className="flex items-center gap-2">
-                <Input value={q} onChange={(e) => setQuestions((qs) => qs.map((x, j) => (j === i ? e.target.value : x)))} maxLength={300} placeholder="For example: What's the story you've never told on a podcast?" aria-label={`Question ${i + 1}`} autoFocus={i === questions.length - 1 && !q} />
-                <Button type="button" variant="ghost" size="sm" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} aria-label={`Remove question ${i + 1}`}><Trash2 className="h-4 w-4" /></Button>
+                <GrowBox value={q} onChange={(v) => setQuestions((qs) => qs.map((x, j) => (j === i ? v : x)))} maxLength={300} placeholder="For example: What's the story you've never told on a podcast?" aria-label={`Question ${i + 1}`} autoFocus={i === questions.length - 1 && !q} />
+                <Button className={SQ} type="button" variant="ghost" size="sm" onClick={() => setQuestions((qs) => qs.filter((_, j) => j !== i))} aria-label={`Remove question ${i + 1}`}><Trash2 className="h-4 w-4" /></Button>
               </div>
             ))}
-            {questions.length < 10 && <Button type="button" variant="outline" size="sm" className="rounded-full" onClick={() => setQuestions((qs) => [...qs, ""])} data-testid="guest-invite-add-question">+ Add a question</Button>}
+            {questions.length < 10 && <Button type="button" variant="outline" size="sm" className={SQ} onClick={() => setQuestions((qs) => [...qs, ""])} data-testid="guest-invite-add-question">+ Add a question</Button>}
           </div>
           )}
           {(!(noteOpen || f.note) || !(qsOpen || questions.length > 0)) && (
@@ -388,8 +556,12 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
           )}
           {/* Where people watch the show (25 Nov: "Yes, build it", the watch page for everyone): a studio or stream-in show plays there. */}
           {(where === "studio" || isOutside(where)) && <div className="sm:col-span-2"><WatchLinkCard note="send it to your guest so they can share it" testId="invite-watch" /></div>}
-          <div className="flex flex-col gap-3 border-t border-border pt-4 sm:col-span-2 sm:flex-row sm:items-center sm:gap-4">
-            <Button type="submit" disabled={send.isPending || !f.guestName.trim() || !f.guestEmail.trim()} className="h-11 shrink-0 rounded-full bg-[#F0A71F] px-6 text-[15px] font-bold text-[#1d1300] hover:bg-[#e09612]" data-testid="guest-invite-submit">{send.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Send invite</Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-3 border-t border-border pt-4 sm:col-span-2">
+            <Button type="submit" disabled={send.isPending || saveDraft.isPending || !f.guestName.trim() || !f.guestEmail.trim()} className="rounded-[6px] h-11 shrink-0 bg-[#F0A71F] px-6 text-[15px] font-bold text-[#1d1300] hover:bg-[#e09612]" data-testid="guest-invite-submit">{send.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />}Send invite</Button>
+            <Button type="button" variant="outline" className="rounded-[6px] h-11 shrink-0 px-5 text-[15px] font-semibold" disabled={!typed || saveDraft.isPending || send.isPending || (!!draft && !dirty)} onClick={() => saveDraft.mutate({ snap: formNow })} data-testid="invite-save-draft">{saveDraft.isPending ? "Saving…" : draft && !dirty ? "Draft saved" : "Save draft"}</Button>
+            <button type="button" onClick={() => setNaming(true)} disabled={!(where || f.note.trim() || asked.length)} className="inline-flex h-11 items-center gap-1.5 text-sm font-semibold sm:px-1 text-[#053877] hover:underline disabled:cursor-not-allowed disabled:text-muted-foreground disabled:no-underline dark:text-[#8fb5e8]" data-testid="invite-save-template"><FileText className="h-4 w-4" />Save as template</button>
+          </div>
+          <div className="flex flex-col gap-2 sm:col-span-2 sm:flex-row sm:items-center sm:gap-4">
             <div className="min-w-0 flex-1 text-xs text-muted-foreground" data-testid="invite-sender">
               {editSlug === null ? (
                 <p className="[text-wrap:pretty]">From <b className="text-foreground">{sender.data?.address ?? "…"}</b>. Replies come to you. {!sender.data?.fromShow && <button type="button" onClick={() => setEditSlug(sender.data?.slug ?? "")} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]" data-testid="invite-sender-edit">Change</button>}</p>
@@ -398,8 +570,8 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
                   <span>From</span>
                   <Input value={editSlug} onChange={(e) => setEditSlug(e.target.value.toLowerCase())} className="h-8 w-48" maxLength={30} data-testid="invite-sender-input" />
                   <span>@militaryvoices.ai</span>
-                  <Button type="button" size="sm" className="h-8 rounded-full" disabled={saveSlug.isPending || editSlug.trim().length < 3} onClick={() => saveSlug.mutate()}>Save</Button>
-                  <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => setEditSlug(null)}>Cancel</Button>
+                  <Button type="button" size="sm" className="rounded-[6px] h-8" disabled={saveSlug.isPending || editSlug.trim().length < 3} onClick={() => saveSlug.mutate()}>Save</Button>
+                  <Button type="button" size="sm" variant="ghost" className="rounded-[6px] h-8" onClick={() => setEditSlug(null)}>Cancel</Button>
                 </div>
               )}
             </div>
@@ -412,6 +584,8 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
       <div className="hidden xl:sticky xl:top-6 xl:block xl:self-start">{emailPreview}</div>
       </div>
       </>}
+      <AskDialog ask={ask} onClose={() => setAsk(null)} />
+      <SaveTemplateDialog open={naming} onClose={() => setNaming(false)} fields={fields} using={using} onSaved={(t) => setUsing({ id: t.id, name: t.name, note: f.note, questions: asked })} />
     </div>
   );
 }

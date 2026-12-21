@@ -3515,7 +3515,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Your sent invitations, and their answers, are under Sent invitations at the top right."
+    "d Ask the same questions each time? Press Save as template and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link."
+   ],
+   [
+    "p",
+    "e Not ready to send? Press Save draft. It waits under Drafts at the top of the page until you press Finish and send."
+   ],
+   [
+    "p",
+    "f When your guest answers, we email you their answers. They're also under Your invitations: press See answers next to their name."
    ],
    [
     "h2",

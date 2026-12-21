@@ -322,7 +322,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "Invite a guest onto your podcast",
     summary: "Under Guests, press Invite a guest: we email them from you, and they answer a few questions. Your booking page is set up in Integrations.",
     href: "/help/guests#invite",
-    keywords: "invite a guest guests menu booking page pick a time invitation sent invitations questions photo interview",
+    keywords: "invite a guest guests menu booking page pick a time invitation sent invitations your invitations questions answers see answers template save draft drafts photo interview",
     audience: "podcasters",
     category: "grow",
   },

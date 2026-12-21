@@ -113,7 +113,7 @@ export async function takeAnsweredInvite(ownerEmail: string, nearIso: string, re
   return { name: String(pick.guest_name), photoKey: String(pick.photo_key) };
 }
 
-/** Where a host reads one guest's answers: Guests, Sent invitations, that guest open. */
+/** Where a host reads one guest's answers: Guests, Your invitations, that guest open. */
 export const answersUrl = (inviteId: number) => `${ORIGIN}/host/dashboard/guests?answers=${inviteId}`;
 
 export function registerGuestInvites(app: Express, requireHostSession: RequestHandler) {
