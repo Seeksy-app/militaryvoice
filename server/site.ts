@@ -19,6 +19,7 @@ import { REVIEW_EMAIL } from "../shared/review.js";
 import { buildShareCard } from "./shareCard.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 import { spotifyForFeed } from "./directories.js";
+import { linksIn } from "./newsletterPlan.js";
 
 const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
@@ -45,7 +46,7 @@ function plain(html: string): string {
 const slugOf = (title: string) => title.toLowerCase().normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60).replace(/-+$/, "") || "episode";
 const rssKey = (guid: string) => "r" + crypto.createHash("sha1").update(guid).digest("hex").slice(0, 8);
 
-type Ep = SiteEpisode & { notes: string; transcriptKey: string };
+type Ep = SiteEpisode & { notes: string; transcriptKey: string; /** The web addresses in the notes, before the tags came out. */ links: string[] };
 type Show = { title: string; description: string; author: string; artworkUrl: string; appleUrl: string; spotifyUrl: string; feedUrl: string; pageUrl: string; episodes: Ep[] };
 
 // The show behind a page, with every episode's notes: read at most every 30 minutes per server.
@@ -77,7 +78,7 @@ async function buildShow(row: BioPageRow): Promise<Show | null> {
             key, slug: `${slugOf(decode(e.title))}-${key}`, title: decode(e.title), publishedAt: e.publishedAt, durationSec: e.durationSec,
             audio: `${FEED_ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? (e.mime.startsWith("video") ? "mp4" : "m4a") : "mp3"}`,
             artworkUrl: ownEpisodeArt(e) || hosted.artworkUrl, summary: notes.slice(0, 220), episodeNumber: e.episodeNumber, season: e.season,
-            hasTranscript: false, notes, transcriptKey: `hosted:${e.id}`,
+            hasTranscript: false, notes, transcriptKey: `hosted:${e.id}`, links: linksIn(e.description),
           };
         }),
       };
@@ -105,7 +106,7 @@ async function buildShow(row: BioPageRow): Promise<Show | null> {
       return {
         key, slug: `${slugOf(decode(it.title))}-${key}`, title: decode(it.title), publishedAt: it.published, durationSec: it.duration, audio: it.url,
         artworkUrl: it.image || f.artwork, summary: notes.slice(0, 220), episodeNumber: it.episode, season: it.season,
-        hasTranscript: false, notes, transcriptKey: `rss:${it.guid}`.slice(0, 400),
+        hasTranscript: false, notes, transcriptKey: `rss:${it.guid}`.slice(0, 400), links: linksIn(it.notes),
       };
     }),
   };
@@ -119,13 +120,23 @@ async function pageFor(handle: string): Promise<BioPageRow | null> {
   return row;
 }
 
+/** For the newsletter writer: a podcaster's own show with every episode's notes, and its public address ("" when their
+ *  page or show site isn't up, so nothing links to a page that isn't there). */
+export async function showOf(email: string): Promise<{ show: Show | null; base: string }> {
+  await schemaIsReady();
+  const [row] = await db.select().from(bioPages).where(eq(bioPages.email, email)).limit(1);
+  if (!row) return { show: null, base: "" };
+  const up = row.published && row.handle && (await storage.getSetting(offKey(row.id))) !== "1";
+  return { show: await showFor(row), base: up ? `${ORIGIN}/${row.handle}/show` : "" };
+}
+
 /** Which of these episodes have a finished transcript. */
 async function transcribed(email: string): Promise<Set<string>> {
   const rows = await db.select({ key: showTranscripts.episodeKey }).from(showTranscripts).where(and(eq(showTranscripts.email, email), eq(showTranscripts.status, "done")));
   return new Set(rows.map((r) => r.key));
 }
 
-const bare = ({ notes: _n, transcriptKey: _t, ...e }: Ep): SiteEpisode => e;
+const bare = ({ notes: _n, transcriptKey: _t, links: _l, ...e }: Ep): SiteEpisode => e;
 
 export function registerSite(app: Express): void {
   /** The whole site in one read: the show, every episode (without full notes), clips, the host. */

@@ -1,0 +1,124 @@
+// The newsletter writer, end to end, with a stand-in for Claude (nothing is spent, nothing is sent).
+//   npx tsx scripts/newsletter-test.ts                    the rules only, no database
+//   NL_TEST_DB=postgres://…/nl_test npx tsx scripts/…     also the routes, on a throwaway local database
+import express from "express";
+import { TEMPLATES, checkedAnalysis, checkedText, composeIssue, isVerbatim, itemsFor, linksIn, planIssue, type Item, type Source } from "../server/newsletterPlan.js";
+
+let pass = 0, fail = 0;
+const ok = (name: string, cond: unknown, seen?: unknown) => { if (cond) pass++; else { fail++; console.log("FAIL", name, seen === undefined ? "" : JSON.stringify(seen)); } };
+const ago = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
+const talk = "Speaker 1: Welcome back. Today we talk about filing a claim after you leave the service. Speaker one here has done it twice.\nSpeaker 2: The first thing I tell every veteran is to keep a copy of everything you send them. I filed in 2014 and waited 11 months.\nSpeaker 1: And that changed how you help people now, at the county office on Main Street.";
+const item = (o: Partial<Item> = {}): Item => ({ key: "hosted:1", kind: "episode", title: "Filing your claim", url: "https://www.militaryvoices.io/test/show/filing-h1", publishedAt: ago(2), notes: "How to file a claim, and the mistakes to avoid. Free checklist: https://example.org/checklist and more help from the county office.", transcript: talk, links: ["https://example.org/checklist"], ...o });
+const good = { summary: "A guide to filing a claim after service. It covers what to keep.", ideas: ["Keep a copy of everything you send."], quotes: ["The first thing I tell every veteran is to keep a copy of everything you send them."], links: [{ url: "https://example.org/checklist", title: "Free checklist" }], score: 80 };
+const t = (id: string) => TEMPLATES.find((x) => x.id === id)!;
+
+// Checks against the source
+ok("a real line is verbatim, whatever the punctuation", isVerbatim("the first thing I tell every veteran — is to keep a copy", talk));
+ok("a tidied line is not", !isVerbatim("The first thing I tell all veterans is to keep a copy", talk));
+ok("a short scrap is not a quote", !isVerbatim("keep a copy", talk));
+const a = checkedAnalysis({ ...good, quotes: [...good.quotes, "Never give up on the claim, no matter what they say to you."], links: [...good.links, { url: "https://made-up.example/book", title: "A book" }], score: 900 }, item());
+ok("made-up quotes are dropped", a.quotes.length === 1, a.quotes);
+ok("links not in the notes are dropped", a.links.length === 1 && a.links[0].url === "https://example.org/checklist", a.links);
+ok("score is held to 100", a.score === 100);
+ok("a broken answer gives an empty analysis", checkedAnalysis("nonsense", item()).quotes.length === 0);
+ok("a quote across a change of speaker's label still needs the words together", !isVerbatim("waited 11 months Speaker 1 and that changed", talk.replace(/^[^\n:]{1,40}: /gm, "")));
+ok("links come out of HTML once each", linksIn('<a href="https://x.org/a?b=1&amp;c=2">x</a> https://x.org/a?b=1&c=2, https://y.org.').join() === "https://x.org/a?b=1&c=2,https://y.org");
+const src: Source = { item: item(), analysis: a };
+const c = checkedText('He waited 11 months in 2014.\n\nHe said "you should never trust the first letter they send".\n\nIt took 37 calls. See [this](https://evil.example/x) or https://evil.example/y {{Last_Name}}', [src]);
+ok("a paragraph with an invented quote is taken out", !c.text.includes("never trust") && c.checks.some((x) => x.includes("quote")), c);
+ok("web addresses and merge tags are taken out", !/evil|\{\{/.test(c.text) && c.text.includes("See this or"), c.text);
+ok("a number not in the source is flagged, the real ones aren't", c.checks.some((x) => x.includes("37") && !x.includes("2014") && !x.includes("11")), c.checks);
+
+// Blocks with nothing behind them
+const thin: Source = { item: item({ notes: "", transcript: "", links: [] }), analysis: null };
+const p0 = planIssue(t("podcast-companion"), [thin]);
+ok("no source: nothing to write, and it says so", !p0.ready && p0.blocks.every((b) => b.block.make === "button") && p0.leftOut.length === 4, p0.leftOut);
+const noExtras = planIssue(t("podcast-companion"), [{ item: item(), analysis: { ...a, quotes: [], links: [] } }]);
+ok("no quote and no links: only those two are left out", noExtras.ready && noExtras.leftOut.map((l) => l.block).join() === "Moments worth hearing,Mentioned in this episode", noExtras.leftOut);
+const mixed = planIssue(t("minimal-digest"), [thin, src]);
+ok("a digest writes only from the ones with a source", mixed.blocks.filter((b) => b.block.make === "write").every((b) => b.from.length === 1 && b.from[0] === src));
+ok("no page: no button", planIssue(t("spotlight-qa"), [{ item: item({ url: "" }), analysis: a }]).leftOut.some((l) => l.block === "Hear the whole thing"));
+
+// What an issue is about
+const many = [item({ key: "a", publishedAt: ago(40) }), item({ key: "b", publishedAt: ago(3) }), item({ key: "p", kind: "post", publishedAt: ago(1) })];
+ok("newest episode, not a newer post", itemsFor(t("podcast-companion"), many)[0].key === "b");
+ok("the one they picked", itemsFor(t("podcast-companion"), many, { episode: "a" })[0].key === "a");
+ok("a pick that isn't theirs is nothing", itemsFor(t("podcast-companion"), many, { episode: "zzz" }).length === 0);
+ok("a digest keeps to its days", itemsFor(t("minimal-digest"), many).map((i) => i.key).join() === "p,b");
+
+// The email
+const plan = planIssue(t("podcast-companion"), [src]);
+const mail = composeIssue(plan.blocks, { hero: "What do you do first?", notes: "" });
+ok("an empty answer leaves the block out", mail.leftOut.some((l) => l.block === "What's in it") && !mail.body.includes("What's in it"));
+ok("greeting, quote, link and button in the editor's format", mail.body.startsWith("Hi {{First_Name}},") && mail.body.includes("> “The first thing") && mail.body.includes("- [Free checklist](https://example.org/checklist)") && mail.body.endsWith("[[Listen to the episode]](https://www.militaryvoices.io/test/show/filing-h1)"), mail.body);
+
+const DB = process.env.NL_TEST_DB;
+if (DB) {
+  if (!/@?(localhost|127\.0\.0\.1)[:/]/.test(DB)) throw new Error("NL_TEST_DB must be on this machine.");
+  // POSTGRES_URL wins over DATABASE_URL, so all three point at the throwaway one.
+  process.env.POSTGRES_URL = process.env.POSTGRES_PRISMA_URL = process.env.DATABASE_URL = DB;
+  delete process.env.ANTHROPIC_API_KEY;
+  delete process.env.RESEND_API_KEY;
+  const { db, storage, schemaIsReady } = await import("../server/storage.js");
+  const { sql, eq } = await import("drizzle-orm");
+  const s = await import("../shared/schema.js");
+  const { registerNewsletter, useAsk } = await import("../server/newsletter.js");
+  const { requireHostSession, shortHostSession, setAdminCookie, getAdminEmail } = await import("../server/session.js");
+  const [{ d }] = (await db.execute(sql`SELECT current_database() AS d`)) as unknown as { d: string }[];
+  if (d !== "nl_test") throw new Error(`Wrong database: ${d}`);
+  await schemaIsReady();
+  const rls = (await db.execute(sql`SELECT relname, relrowsecurity AS on FROM pg_class WHERE relname IN ('newsletter_items','newsletter_issues')`)) as unknown as { on: boolean }[];
+  ok("both tables are made, with row level security on", rls.length === 2 && rls.every((r) => r.on), rls);
+
+  const host = "host@example.com", other = "other@example.com", at = new Date().toISOString();
+  const [show] = await db.insert(s.hostedShows).values({ email: host, slug: "test-show", title: "The Test Show", createdAt: at } as any).returning();
+  await db.insert(s.bioPages).values({ email: host, handle: "test", published: true, createdAt: at, updatedAt: at } as any);
+  const ep = (o: object) => ({ showId: show.id, title: "Filing your claim", description: `<p>${item().notes.replace("https://example.org/checklist", '<a href="https://example.org/checklist">the checklist</a>')}</p>`, notesFormat: "html", audioUrl: "https://example.org/a.mp3", status: "published", publishedAt: ago(2), createdAt: at, ...o });
+  const [e1] = await db.insert(s.hostedEpisodes).values(ep({}) as any).returning();
+  const [e2] = await db.insert(s.hostedEpisodes).values(ep({ title: "Bare one", description: "", publishedAt: ago(1) }) as any).returning();
+  await db.insert(s.hostedEpisodes).values(ep({ title: "Not out yet", status: "draft" }) as any);
+  await db.insert(s.showTranscripts).values({ email: host, episodeKey: `hosted:${e1.id}`, title: "x", audioUrl: "x", status: "done", lines: JSON.stringify(talk.split("\n").map((l, i) => [i * 10, i * 10 + 9, l.slice(0, 9), l.slice(11)])), createdAt: at });
+
+  const app = express(); app.use(express.json());
+  registerNewsletter(app, requireHostSession, (req, res, next) => (getAdminEmail(req) ? next() : res.status(401).end()));
+  const server = app.listen(0); const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  let admin = ""; setAdminCookie({ append: (_: string, v: string) => { admin = v.split(";")[0]; } } as any, "admin@example.com");
+  const call = async (path: string, who: string, body?: object, asAdmin = true) => { const r = await fetch(base + path, { method: body ? "POST" : "GET", headers: { "Content-Type": "application/json", cookie: [who && shortHostSession(who), asAdmin && admin].filter(Boolean).join("; ") }, body: body && JSON.stringify(body) }); return { status: r.status, j: (await r.json().catch(() => ({}))) as any }; };
+
+  const asked: { system: string; prompt: string }[] = [];
+  let writes: any = { subject: "Before you file", preheader: "Keep a copy", blocks: [{ key: "hero", text: "What do you do first?" }, { key: "notes", text: "Keep copies. It took 11 months." }] };
+  useAsk(async (q) => { asked.push(q); if (writes instanceof Error) throw writes; return { data: q.system.startsWith("You read") ? good : writes, input: 1000, output: 200 }; });
+
+  ok("off by default, even for an admin", (await call("/api/host/newsletter", host)).j.on === false && (await call("/api/host/newsletter/draft", host, { template: "podcast-companion" })).status === 404 && asked.length === 0);
+  ok("signed out is refused", (await call("/api/host/newsletter", "", undefined, false)).status === 401);
+  ok("only an admin flips the switch", (await call("/api/admin/newsletter/mode", host, { mode: "everyone" }, false)).status === 401 && (await call("/api/admin/newsletter/mode", host, { mode: "admin" })).j.mode === "admin");
+  ok("admin mode stays closed to a podcaster alone", (await call("/api/host/newsletter", host, undefined, false)).j.on === false);
+  const g = (await call("/api/host/newsletter", host)).j;
+  ok("lists their published episodes and whether each can be written from", g.on && g.episodes.length === 2 && g.episodes.find((e: any) => e.key === `hosted:${e1.id}`).ready && !g.episodes.find((e: any) => e.key === `hosted:${e2.id}`).ready, g.episodes);
+  const pick = { template: "podcast-companion", episode: `hosted:${e1.id}` };
+  const dry = await call("/api/host/newsletter/draft", host, { ...pick, check: true });
+  ok("a check costs nothing", dry.j.items?.[0].ready && dry.j.items[0].links === 1 && asked.length === 0, dry);
+  ok("a bare title is refused before any spend", (await call("/api/host/newsletter/draft", host, { ...pick, episode: `hosted:${e2.id}` })).status === 400 && asked.length === 0);
+  ok("someone else can't write from it", (await call("/api/host/newsletter/draft", other, pick)).status === 400 && asked.length === 0);
+
+  const one = await call("/api/host/newsletter/draft", host, pick);
+  ok("writes a campaign draft, theirs, unsent", one.status === 200 && one.j.campaign.status === "draft" && one.j.campaign.ownerEmail === host && one.j.campaign.sentAt === "" && one.j.campaign.subject === "Before you file", one);
+  ok("with the button to its public page", /\[\[Listen to the episode\]\]\(https:\/\/[^)]+\/test\/show\/filing-your-claim-h\d+\)$/.test(one.j.campaign?.bodyText ?? ""), one.j.campaign?.bodyText);
+  ok("one read, one write", asked.length === 2, asked.length);
+  await call("/api/host/newsletter/draft", host, pick);
+  ok("the second time the read is free", asked.length === 3, asked.length);
+  writes = { subject: "x", preheader: "", blocks: [] };
+  const before = (await db.select().from(s.creatorCampaigns)).length;
+  ok("nothing worth writing: no draft, and it says so", (await call("/api/host/newsletter/draft", host, pick)).status === 400 && (await db.select().from(s.creatorCampaigns)).length === before);
+  writes = new Error("down");
+  ok("the AI being down is a plain message", (await call("/api/host/newsletter/draft", host, pick)).status === 502);
+  await call("/api/host/newsletter/draft", host, pick);
+  ok("five a day", (await call("/api/host/newsletter/draft", host, pick)).status === 429);
+  const cost = (await call("/api/admin/newsletter", host)).j.issues;
+  ok("tokens and dollars per draft", cost.length === 5 && cost[4].inputTokens === 2000 && cost[4].outputTokens === 400 && cost[4].dollars === 0.008, cost[4]);
+  ok("no email left the building", (await db.select().from(s.creatorCampaignSends)).length === 0 && (await db.select().from(s.creatorCampaigns).where(eq(s.creatorCampaigns.status, "draft"))).length === before);
+  void storage;
+  server.close();
+}
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

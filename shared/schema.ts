@@ -937,6 +937,41 @@ export const creatorCampaigns = pgTable("creator_campaigns", {
 }, (t) => [index("creator_campaigns_owner_idx").on(t.ownerEmail)]);
 export type CreatorCampaignRow = typeof creatorCampaigns.$inferSelect;
 
+/**
+ * The newsletter writer (21 Dec 2026, server/newsletter.ts): what the AI took from one episode or post, kept so each is
+ * read (and paid for) once. Server-only, like every table: RLS goes on by itself (schemaSync).
+ */
+export const newsletterItems = pgTable("newsletter_items", {
+  id: serial("id").primaryKey(),
+  ownerEmail: text("owner_email").notNull(),
+  /** hosted:<episode id>, rss:<guid>, or <platform>:<post id>. */
+  itemKey: text("item_key").notNull(),
+  /** What it was read from (notes, transcript and the prompt's version): when that changes, it's read again. */
+  sig: text("sig").notNull(),
+  /** Analysis (server/newsletterPlan.ts) as JSON, already checked against the source. */
+  analysis: text("analysis").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [uniqueIndex("newsletter_items_key").on(t.ownerEmail, t.itemKey)]);
+
+/** One draft the newsletter writer made: it becomes an ordinary creator campaign (campaignId), theirs to edit and send. */
+export const newsletterIssues = pgTable("newsletter_issues", {
+  id: serial("id").primaryKey(),
+  ownerEmail: text("owner_email").notNull(),
+  template: text("template").notNull(),
+  /** Item keys it was written from, as JSON. */
+  items: text("items").notNull().default("[]"),
+  /** Blocks left out for want of a source, and things to check, as JSON. */
+  leftOut: text("left_out").notNull().default("[]"),
+  checks: text("checks").notNull().default("[]"),
+  campaignId: integer("campaign_id").notNull().default(0),
+  /** writing | done | failed */
+  status: text("status").notNull().default("writing"),
+  model: text("model").notNull().default(""),
+  inputTokens: integer("input_tokens").notNull().default(0),
+  outputTokens: integer("output_tokens").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+}, (t) => [index("newsletter_issues_owner_idx").on(t.ownerEmail)]);
+
 export const creatorCampaignSends = pgTable("creator_campaign_sends", {
   id: serial("id").primaryKey(),
   campaignId: integer("campaign_id").notNull(),

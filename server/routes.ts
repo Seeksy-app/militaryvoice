@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { registerNewsletter } from "./newsletter.js";
 import express from "express";
 import type { Express, Request, Response, NextFunction, RequestHandler } from "express";
 import crypto from "node:crypto";
@@ -7625,6 +7626,7 @@ export function registerRoutes(app: Express): void {
   registerShowMove(app, requireAdmin);
   registerTrash(app, requireHostSession);
   registerMyStudio(app, requireHostSession, { youtubeToken, requireAdmin });
+  registerNewsletter(app, requireHostSession, requireAdmin);
   // Conversation starters: the hidden listener on the Alex VPS (agent/starters.ts) asks these with the agent token.
   registerStarters(app, requireAgent, requireAdmin);
   // Live captions (30 Nov): the captions worker on the Alex VPS (agent/liveCaptions.ts), the host's two settings, the .srt/.vtt.
