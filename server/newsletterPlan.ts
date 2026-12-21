@@ -43,8 +43,8 @@ export const TEMPLATES: Template[] = [
     id: "podcast-companion", name: "Podcast Companion", about: "episode", days: 7,
     description: "Your latest episode for people who haven't listened yet: what it's about, the best lines and everything mentioned.",
     blocks: [
-      { key: "hero", title: "This episode", make: "write", kinds: EP, pick: "latest", count: 1, words: 60, heading: false, main: true, how: "Introduce the episode with the specific question it answers or story it tells. Never 'a new episode is out'." },
-      { key: "notes", title: "What's in it", make: "write", kinds: EP, pick: "latest", count: 1, words: 150, heading: true, how: "Notes that stand on their own: what the episode covers, in order, for someone who may never press play." },
+      { key: "hero", title: "This episode", make: "write", kinds: EP, pick: "latest", count: 1, words: 60, heading: false, main: true, how: "Tell a fan why this one is worth their time: the specific question it answers or story it tells. Never 'a new episode is out'." },
+      { key: "notes", title: "What's in it for you", make: "write", kinds: EP, pick: "latest", count: 1, words: 80, heading: true, how: "One or two things a fan can use, picked from anywhere in the episode, a short paragraph each, said to them as you. Say the idea itself. Don't describe the episode, list its topics or walk through it in order." },
       { key: "moments", title: "Moments worth hearing", make: "quotes", kinds: EP, pick: "latest", count: 1, words: 0, heading: true, how: "" },
       { key: "mentioned", title: "Mentioned in this episode", make: "links", kinds: EP, pick: "latest", count: 1, words: 0, heading: true, how: "" },
       { key: "listen", title: "Listen", make: "button", kinds: EP, pick: "latest", count: 1, words: 0, heading: false, how: "Listen to the episode" },
@@ -87,12 +87,12 @@ export function itemsFor(t: Template, items: Item[], opt: { pick?: string[]; day
   const byDate = (a: Item, b: Item) => time(b.publishedAt) - time(a.publishedAt);
   const all = [...items].sort(byDate);
   const eps = all.filter((i) => i.kind === "episode");
-  const posts = all.filter((i) => i.kind === "post");
+  const posts = all.filter((i) => i.kind === "post" && !isMemorial(i));
   const takesPosts = t.blocks.some((b) => b.kinds.includes("post"));
   if (opt.pick?.length) {
     const mine = (list: Item[]) => list.filter((i) => opt.pick!.includes(i.key));
     if (t.about === "episode") { const one = mine(eps)[0]; return one ? [one, ...(takesPosts ? mine(posts).slice(0, 3) : [])] : []; }
-    return mine(all).slice(0, 10);
+    return mine(all).filter((i) => !isMemorial(i)).slice(0, 10);
   }
   const nowMs = opt.now ?? Date.now();
   const lately = (i: Item) => time(i.publishedAt) >= nowMs - (opt.days ?? t.days) * 86_400_000 && time(i.publishedAt) <= nowMs;
@@ -104,6 +104,21 @@ export function itemsFor(t: Template, items: Item[], opt: { pick?: string[]; day
 }
 
 // ---- posts ----
+
+const LOSS = new RegExp([
+  "(?:lost|gave|laid down|took) (?:his|her|their) (?:own )?li(?:fe|ves)", "loss of (?:a|an|our|my|his|her|their|the)\\b", "passed away", "passing of", "rest in (?:peace|power)", "in (?:loving )?memor(?:y|iam)", "memorial",
+  "the fallen", "(?:our|all) fallen", "fallen (?:soldier|marine|sailor|airm[ae]n|guardian|hero|warrior|comrade|brother|sister|friend|service|service ?member|veteran)", "killed in action", "ultimate sacrifice", "gold star (?:famil|mother|father|spouse|wife|son|daughter)",
+  "funeral", "condolence", "mourn(?:s|ed|ing)?\\b", "griev(?:e|es|ed|ing)\\b", "grief", "died\\b", "deaths? of", "suicide", "gone too soon", "never forgotten", "final salute", "remembrance", "pow ?/? ?mia",
+].map((p) => `\\b(?:${p})`).join("|"), "i");
+/**
+ * A post about someone who died. It never goes in a casual list or a cheerful hello, picked or not: it deserves words of
+ * its own, and those are the host's to write. Leaving out one too many is the safe side, and a picked one is always named.
+ */
+export const isMemorial = (i: Item) => i.kind === "post" && (LOSS.test(`${i.title}\n${i.notes}`.replace(/[’‘]/g, "'")) || /\b(?:RIP|KIA)\b/.test(i.notes));
+
+/** Older than this isn't "lately". */
+const LATELY_DAYS = 30;
+export const isOld = (i: Item, now = Date.now()) => time(i.publishedAt) < now - LATELY_DAYS * 86_400_000;
 
 const plainPost = (s: string) => s
   .replace(/@\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\{hashtag\|\\?#\|([^}]+)\}/g, "#$1") // LinkedIn's way of writing names and hashtags
@@ -197,7 +212,21 @@ export function linksIn(html: string): string[] {
   return found.filter((u) => { if (/[()]/.test(u)) return false; const k = sameUrl(u); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 40);
 }
 
+/** At most n, taken evenly from first to last, both kept. Cutting the end off is how half an episode went missing (21 Dec 2026). */
+export function spread<T>(all: T[], n: number): T[] {
+  return all.length <= n ? all : Array.from({ length: n }, (_, i) => all[Math.round((i * (all.length - 1)) / (n - 1))]);
+}
+/** A long transcript in at most about `room` characters: its start, middle and end, cut at spaces, with the gaps marked. */
+export function across(text: string, room: number): string {
+  if (text.length <= room) return text;
+  const size = Math.floor(room / 3);
+  const piece = (from: number) => text.slice(from ? text.indexOf(" ", from) + 1 : 0, from + size).replace(/\s+\S*$/, "");
+  const end = text.slice(text.indexOf(" ", text.length - size) + 1);
+  return [piece(0), piece(Math.floor((text.length - size) / 2)), end].join("\n[…]\n");
+}
+
 const strings = (v: unknown, n: number) => (Array.isArray(v) ? v : []).map((x) => String(x ?? "").replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, n);
+const MAX_IDEAS = 16;
 /** What the AI said about an item, keeping only what's really in it: quotes word for word, links from the notes. */
 export function checkedAnalysis(raw: any, item: Item): Analysis {
   const said = [item.notes, spoken(item)].join("\n");
@@ -213,19 +242,26 @@ export function checkedAnalysis(raw: any, item: Item): Analysis {
   const score = Number(raw?.score);
   return {
     summary: String(raw?.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 600),
-    ideas: strings(raw?.ideas, 8).map((x) => x.slice(0, 400)),
+    ideas: spread(strings(raw?.ideas, 60), MAX_IDEAS).map((x) => x.slice(0, 400)),
     quotes: strings(raw?.quotes, 8).map((q) => q.replace(/^["“”']+|["“”']+$/g, "").trim()).filter((q) => q.length <= 320 && isVerbatim(q, said)).slice(0, 3),
     links: links.slice(0, 6),
     score: Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 0,
   };
 }
 
+/** Sentences, not split at "7 a.m.", "the U.S. Army" or "Sgt. Lee". */
+const sentences = (p: string) => p.split(/(?<=[^.\s]{2}[.!?]["”)]?)(?<!\b(?:Dr|Mr|Mrs|Ms|St|Jr|Sr|vs|No|Pvt|Pfc|Cpl|Sgt|Lt|Capt|Maj|Col|Gen|Adm|Cmdr|Rev)\.)\s+/);
+/** "The last part is…", "It ends with…": how an episode is put together, which the writer gets wrong. */
+const ENDING = /\b(?:the|its|his|her|their|my|our) (?:last|final|closing) (?:part|section|chapter|segment|topic|idea|point|third|half|stretch|minutes)\b|\b(?:ends?|closes?|finish(?:es)?|wraps? up|concludes?) (?:with|on|by)\b/i;
+/** The host's own life, feelings or plans. */
+const ABOUT_ME = /\b(?:I|we)(?:'(?:m|ve|d|ll|re)| am| was| were| are| have| had| will| would)?(?: (?:just|still|always|never|really|also|often|truly|so|been|being|\w+ly))* (?:serv|felt\b|feel|lov|hop(?:e|ing)|wish|remember|learn|grew|thought|think|believ|plan|struggl|enlist|deploy|join|retir|wanted|excited|proud|grateful|thankful|honored|humbled|thrilled|glad|happy|going to\b|looking forward|can't wait)\w*|\bwhen I was\b|\bmy (?:own )?(?:wife|husband|spouse|son|daughter|kids?|children|family|mom|dad|mother|father|service|career|time in|unit|deployment|life|favou?rite)\b/i;
+
 /**
  * A written block, checked against its own sources. A paragraph quoting words nobody said is taken out; a link or web
  * address is reduced to its words (links come only from the links block); a number that isn't in the source stays, with a
  * note to check it (it may have been spoken as words).
  */
-export function checkedText(text: string, from: Source[]): { text: string; checks: string[] } {
+export function checkedText(text: string, from: Source[], now = Date.now()): { text: string; checks: string[] } {
   const src = from.map((s) => sourceText(s.item)).join("\n");
   const known = new Set((`${src}\n${from.map((s) => s.item.publishedAt.slice(0, 10)).join("\n")}`.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]/g, "")));
   const checks: string[] = [];
@@ -236,10 +272,21 @@ export function checkedText(text: string, from: Source[]): { text: string; check
       const bad = Array.from(p.matchAll(/["“]([^"“”]+)["”]/g), (m) => m[1]).find((q) => words(q).split(" ").length >= 5 && !isVerbatim(q, src));
       if (bad) checks.push(`We took out a paragraph with a quote that isn't in the source: “${bad.slice(0, 90)}”`);
       return !bad;
-    });
+    })
+    .map((p) => sentences(p).filter((s) => {
+      const line = s.replace(/[’‘]/g, "'");
+      const said = (m: RegExpMatchArray) => ` ${words(src)} `.includes(` ${words(m[0])} `);
+      const end = line.match(ENDING), me = line.match(ABOUT_ME);
+      if (end && !said(end)) { checks.push(`We took out a line about how it ends, which the source doesn't say: “${s.slice(0, 90)}”`); return false; }
+      if (me && !said(me)) { checks.push(`We took out a line about you that isn't in the source: “${s.slice(0, 90)}”`); return false; }
+      // Someone says it in the episode, but it may have been a guest.
+      if (me && !from.every((f) => f.item.kind === "post")) checks.push(`Check this is true of you: “${s.slice(0, 90)}”`);
+      return true;
+    }).join(" ")).filter(Boolean);
   const out = paras.join("\n\n");
   const odd = Array.from(new Set((out.match(/\d[\d,.]*\d/g) ?? []).filter((n) => !known.has(n.replace(/[,.]/g, "")))));
   if (odd.length) checks.push(`Check ${odd.length === 1 ? "this number" : "these numbers"}, not found in the source: ${odd.slice(0, 6).join(", ")}`);
+  if (from.some((s) => isOld(s.item, now)) && /\b(?:lately|recently|this week|this month|just (?:put out|released|dropped|posted|published)|(?:brand )?new episode|latest)\b/i.test(out)) checks.push("This says something is recent, and part of what it's about is more than a month old.");
   return { text: out, checks };
 }
 
@@ -272,7 +319,9 @@ export function composeIssue(plan: Planned[], written: Record<string, string>): 
     } else {
       text = `[[${block.how}]](${from[0].item.url})`;
     }
-    parts.push(block.heading ? `## ${block.title}\n\n${text}` : text);
+    // "Lately" only when all of it is.
+    const title = from.some((s) => isOld(s.item)) ? block.title.replace(/ lately$/, "") : block.title;
+    parts.push(block.heading ? `## ${title}\n\n${text}` : text);
   }
   return { body: parts.join("\n\n"), leftOut, checks };
 }

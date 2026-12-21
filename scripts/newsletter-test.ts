@@ -2,7 +2,7 @@
 //   npx tsx scripts/newsletter-test.ts                    the rules only, no database
 //   NL_TEST_DB=postgres://…/nl_test npx tsx scripts/…     also the routes, on a throwaway local database
 import express from "express";
-import { postItem, suggest, tidyPosts, TEMPLATES, checkedAnalysis, checkedText, composeIssue, isVerbatim, itemsFor, linksIn, planIssue, type Item, type Source } from "../server/newsletterPlan.js";
+import { across, isMemorial, spread, postItem, suggest, tidyPosts, TEMPLATES, checkedAnalysis, checkedText, composeIssue, isVerbatim, itemsFor, linksIn, planIssue, type Item, type Source } from "../server/newsletterPlan.js";
 
 let pass = 0, fail = 0;
 const ok = (name: string, cond: unknown, seen?: unknown) => { if (cond) pass++; else { fail++; console.log("FAIL", name, seen === undefined ? "" : JSON.stringify(seen)); } };
@@ -65,10 +65,48 @@ ok("next issue: the new episode first", suggest(flood, new Set())?.template === 
 ok("next issue: posts alone make a digest, used ones don't count", suggest(flood, new Set(["e", "x:0"]))?.template === "minimal-digest" && !suggest(flood, new Set(["e", "x:0"]))?.items.includes("x:0"));
 ok("nothing new: no suggestion", suggest(flood, new Set(flood.map((i) => i.key))) === null);
 
+// The whole episode, not its first half (OCS, 21 Dec)
+const parts = Array.from({ length: 15 }, (_, i) => `Part ${i + 1} has its own point.`);
+ok("15 ideas in, 15 kept", checkedAnalysis({ ...good, ideas: parts }, item()).ideas.join() === parts.join());
+const forty = checkedAnalysis({ ...good, ideas: Array.from({ length: 40 }, (_, i) => `n${i}`) }, item()).ideas;
+ok("too many are thinned evenly, first and last kept", forty.length === 16 && forty[0] === "n0" && forty[15] === "n39" && forty.filter((x) => Number(x.slice(1)) >= 20).length === 8, forty);
+ok("thinning never repeats one", new Set(spread(parts, 14)).size === 14);
+const long = Array.from({ length: 9000 }, (_, i) => `w${i}`).join(" "), some = across(long, 30_000);
+ok("a long transcript is read from start to end", some.length < 30_050 && some.startsWith("w0 ") && some.endsWith(" w8999") && some.split("[…]").length === 3 && / w4500 /.test(some), some.length);
+ok("a short one is left whole", across(talk, 30_000) === talk);
+
+// The host's voice, and nothing made up about them
+const checkOne = (x: string, s2: Source[] = [src]) => checkedText(x, s2);
+const lastPart = checkOne("The last part is the philosophy of command. Keep a copy of everything.");
+ok("the line that was wrong is taken out, the rest stays", lastPart.text === "Keep a copy of everything." && lastPart.checks[0]?.includes("how it ends"), lastPart);
+ok("so is every way of saying it", ["It ends with a checklist.", "The episode closes on a story.", "In the final section, they talk money.", "It wraps up with advice."].every((x) => checkOne(x).text === ""));
+ok("kept when the source says it", checkOne("The last part is the hearing.", [{ item: item({ notes: `${item().notes} The last part is the hearing.` }), analysis: a }]).text === "The last part is the hearing.");
+ok("a feeling, a past or a plan nobody mentioned is taken out", ["I love this one.", "I'm so proud of this episode.", "When I was in Iraq, I kept copies.", "I've been thinking about this all week.", "My wife told me the same.", "I’m really looking forward to the next one.", "We hope you like it."].every((x) => checkOne(x).text === "" && checkOne(x).checks.length === 1), ["I love this one.", "I'm so proud of this episode.", "When I was in Iraq, I kept copies.", "I've been thinking about this all week.", "My wife told me the same.", "I’m really looking forward to the next one.", "We hope you like it."].filter((x) => checkOne(x).text));
+const plainI = "I put this one out for anyone filing a claim. On my show you'll hear why a copy matters. Keep one of everything.";
+ok("plain first person stays, with nothing to check", checkOne(plainI).text === plainI && checkOne(plainI).checks.length === 0, checkOne(plainI));
+const guest = checkOne("I served two tours.", [{ item: item({ transcript: `${talk}\nSpeaker 2: I served two tours.` }), analysis: a }]);
+ok("said in the episode, but maybe by a guest: kept, with a note", guest.text === "I served two tours." && guest.checks[0]?.startsWith("Check this is true of you"), guest);
+ok("sentences aren't cut at a.m., U.S. or a rank", checkOne("Call at 7 a.m. ET. Ask the U.S. Army. It ends with Sgt. Lee calling back. Keep a copy.").text === "Call at 7 a.m. ET. Ask the U.S. Army. Keep a copy.", checkOne("Call at 7 a.m. ET. Ask the U.S. Army. It ends with Sgt. Lee calling back. Keep a copy.").text);
+ok("bold questions and paragraphs survive", checkOne("**What do you keep?**\n\nA copy of everything.").text === "**What do you keep?**\n\nA copy of everything.");
+
+// Posts about a loss, and older ones
+const loss = (text: string) => isMemorial(li({ text }));
+ok("a post about a loss is known", ["Honoring the U.S. Soldiers who lost their lives.", "Rest in peace, brother.", "RIP Sgt. Lee", "He passed away on Sunday.", "Today we remember the fallen.", "In memory of my friend", "She died in 2009.", "Gold Star families"].every(loss), ["Honoring the U.S. Soldiers who lost their lives.", "Rest in peace, brother.", "RIP Sgt. Lee", "He passed away on Sunday.", "Today we remember the fallen.", "In memory of my friend", "She died in 2009.", "Gold Star families"].filter((x) => !loss(x)));
+ok("an ordinary one isn't", !["I studied for the test.", "He embodied the job.", "Rip the bandage off and file.", "I've fallen behind on email.", "Filing a grievance with the VA", "Take your life back after service.", "What do brands see when they look you up?"].some(loss), ["I studied for the test.", "He embodied the job.", "Rip the bandage off and file.", "I've fallen behind on email.", "Filing a grievance with the VA", "Take your life back after service."].filter(loss));
+ok("an episode about a loss is still an episode", !isMemorial(item({ title: "The day he died" })));
+const sad = { ...li({ text: "Honoring the U.S. Soldiers who lost their lives." }), key: "x:sad" };
+ok("a loss is in no layout, picked or not", itemsFor(t("podcast-companion"), [item(), sad]).length === 1 && itemsFor(t("minimal-digest"), [sad]).length === 0 && itemsFor(t("minimal-digest"), [sad, li()], { pick: ["x:sad", "linkedin:1"] }).length === 1 && itemsFor(t("podcast-companion"), [item(), sad], { pick: ["hosted:1", "x:sad"] }).length === 1);
+ok("and is never suggested", suggest([sad], new Set()) === null);
+const listed = (d: number) => composeIssue(planIssue(t("podcast-companion"), [src, { item: { ...li(), publishedAt: ago(1) }, analysis: null }, { item: { ...li(), publishedAt: ago(d) }, analysis: null }]).blocks, { hero: "Hi.", notes: "" }).body;
+ok("lately, when it is", listed(20).includes("## Also from me lately\n"));
+ok("a plain heading when one of them is old", listed(98).includes("## Also from me\n") && !listed(98).includes("lately"), listed(98));
+const oldEp: Source = { item: item({ publishedAt: ago(700) }), analysis: a };
+ok("calling an old one new is flagged", checkOne("Here is my latest.", [oldEp]).checks.length === 1 && checkOne("Here is my latest.").checks.length === 0);
+
 // The email
 const plan = planIssue(t("podcast-companion"), [src]);
 const mail = composeIssue(plan.blocks, { hero: "What do you do first?", notes: "" });
-ok("an empty answer leaves the block out", mail.leftOut.some((l) => l.block === "What's in it") && !mail.body.includes("What's in it"));
+ok("an empty answer leaves the block out", mail.leftOut.some((l) => l.block === "What's in it for you") && !mail.body.includes("What's in it"));
 ok("greeting, quote, link and button in the editor's format", mail.body.startsWith("Hi {{First_Name}},") && mail.body.includes("> “The first thing") && mail.body.includes("- [Free checklist](https://example.org/checklist)") && mail.body.endsWith("[[Listen to the episode]](https://www.militaryvoices.io/test/show/filing-h1)"), mail.body);
 
 const DB = process.env.NL_TEST_DB;
@@ -121,7 +159,8 @@ if (DB) {
 
   const asked: { system: string; prompt: string }[] = [];
   let writes: any = { subject: "Before you file", preheader: "Keep a copy", blocks: [{ key: "hero", text: "What do you do first?" }, { key: "notes", text: "Keep copies. It took 11 months." }] };
-  useAsk(async (q) => { asked.push(q); if (writes instanceof Error) throw writes; return { data: q.system.startsWith("You read") ? good : writes, input: 1000, output: 200 }; });
+  let reads2: any = good;
+  useAsk(async (q) => { asked.push(q); if (writes instanceof Error) throw writes; return { data: q.system.startsWith("You read") ? reads2 : writes, input: 1000, output: 200 }; });
 
   ok("off by default, even for an admin", (await call("/api/host/newsletter", host)).j.on === false && (await call("/api/host/newsletter/draft", host, { template: "podcast-companion" })).status === 404 && asked.length === 0);
   ok("signed out is refused", (await call("/api/host/newsletter", "", undefined, false)).status === 401);
@@ -155,6 +194,19 @@ if (DB) {
   ok("one read, one write", asked.length === 2, asked.length);
   await call("/api/host/newsletter/draft", host, pick);
   ok("the second time the read is free", asked.length === 3, asked.length);
+  // What was kept under the old reading rules is read again, whole.
+  const crypto = await import("node:crypto");
+  const [, title, notes, said2] = asked.find((q) => q.system.startsWith("You read"))!.prompt.match(/Title: (.*)\nPublished: .*\n\nNotes:\n([\s\S]*)\n\nWeb addresses in the notes:[\s\S]*\n\nTranscript:\n([\s\S]*)\n<\/source>/)!;
+  const sigOf = (v: string) => crypto.createHash("sha256").update([v, "claude-sonnet-5-5", title, notes, said2].join("\u0000")).digest("hex").slice(0, 32);
+  const [kept] = await db.select().from(s.newsletterItems);
+  ok("a reading kept under the first rules doesn't match any more", kept.sig === sigOf("2") && kept.sig !== sigOf("1"));
+  await db.update(s.newsletterItems).set({ sig: sigOf("1") });
+  reads2 = { ...good, ideas: parts }; asked.length = 0;
+  const again = await call("/api/host/newsletter/draft", host, { ...pick, items: [...pick.items, "facebook:cut-off-id"] });
+  ok("an older reading is done again, and the writer gets every part", asked.length === 2 && parts.every((x) => asked[1].prompt.includes(x)), asked[1]?.prompt.slice(0, 900));
+  ok("a pick we can't find is said, not dropped quietly", again.j.checks?.some((x: string) => x.includes("couldn't find 1 of the 3")), again.j.checks);
+  await db.update(s.newsletterIssues).set({ createdAt: ago(3) }).where(eq(s.newsletterIssues.id, 1));
+  asked.length = 3;
   writes = { subject: "Lately", preheader: "", blocks: [{ key: "intro", text: "One thing from me lately." }, { key: "learned", text: "Write everything down." }] };
   const only = await call("/api/host/newsletter/draft", host, { template: "minimal-digest", items: ["linkedin:55"] });
   ok("a digest from posts alone: one ask, nothing to read first", only.status === 200 && asked.length === 4 && asked[3].prompt.includes("A LinkedIn post by the host") && !only.j.leftOut.some((l: any) => l.block === "What I put out"), only.j);
@@ -165,7 +217,7 @@ if (DB) {
   ok("the AI being down is a plain message", (await call("/api/host/newsletter/draft", host, pick)).status === 502);
   ok("five a day", (await call("/api/host/newsletter/draft", host, pick)).status === 429);
   const cost = (await call("/api/admin/newsletter", host)).j.issues;
-  ok("tokens and dollars per draft", cost.length === 5 && cost[4].inputTokens === 2000 && cost[4].outputTokens === 400 && cost[4].dollars === 0.008, cost[4]);
+  ok("tokens and dollars per draft", cost.length === 6 && cost[5].inputTokens === 2000 && cost[5].outputTokens === 400 && cost[5].dollars === 0.008, cost);
   ok("no email left the building", (await db.select().from(s.creatorCampaignSends)).length === 0 && (await db.select().from(s.creatorCampaigns).where(eq(s.creatorCampaigns.status, "draft"))).length === before);
   void storage;
   server.close();
