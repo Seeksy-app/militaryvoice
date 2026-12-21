@@ -2,7 +2,7 @@
 //   npx tsx scripts/newsletter-test.ts                    the rules only, no database
 //   NL_TEST_DB=postgres://…/nl_test npx tsx scripts/…     also the routes, on a throwaway local database
 import express from "express";
-import { across, isMemorial, spread, postItem, suggest, tidyPosts, TEMPLATES, checkedAnalysis, checkedText, composeIssue, isVerbatim, itemsFor, linksIn, planIssue, type Item, type Source } from "../server/newsletterPlan.js";
+import { across, isMemorial, spread, postItem, suggest, tidyPosts, TEMPLATES, checkedAnalysis, checkedText, composeIssue, repeats, hasSource, isVerbatim, itemsFor, linksIn, planIssue, type Item, type Source } from "../server/newsletterPlan.js";
 
 let pass = 0, fail = 0;
 const ok = (name: string, cond: unknown, seen?: unknown) => { if (cond) pass++; else { fail++; console.log("FAIL", name, seen === undefined ? "" : JSON.stringify(seen)); } };
@@ -88,6 +88,32 @@ const guest = checkOne("I served two tours.", [{ item: item({ transcript: `${tal
 ok("said in the episode, but maybe by a guest: kept, with a note", guest.text === "I served two tours." && guest.checks[0]?.startsWith("Check this is true of you"), guest);
 ok("sentences aren't cut at a.m., U.S. or a rank", checkOne("Call at 7 a.m. ET. Ask the U.S. Army. It ends with Sgt. Lee calling back. Keep a copy.").text === "Call at 7 a.m. ET. Ask the U.S. Army. Keep a copy.", checkOne("Call at 7 a.m. ET. Ask the U.S. Army. It ends with Sgt. Lee calling back. Keep a copy.").text);
 ok("bold questions and paragraphs survive", checkOne("**What do you keep?**\n\nA copy of everything.").text === "**What do you keep?**\n\nA copy of everything.");
+
+// The second draft's faults (OCS, 21 Dec)
+const book: Source = { item: item({ title: "Chapter 4", notes: "Narrated by a guest reader.", transcript: "Speaker 1: Speed is the essence of war. There's only one principle of war, he said. We can win quickly against a larger foe with minimal casualties and limited support. Any decision is generally better than no decision. A good plan violently executed now is better than a perfect plan executed next week. Maneuver warfare is a way of thinking in and about war that should shape our every action. Pitting strength against weakness reduces casualties." }), analysis: { ...a, quotes: ["Any decision is generally better than no decision", "a good plan violently executed now is better than a perfect plan executed next week", "Maneuver warfare is a way of thinking in and about war that should shape our every action"], links: [] } };
+const gone = (x: string, why: string, s2 = book) => { const r = checkOne(x, [s2]); return r.text === "" && r.checks.length === 1 && r.checks[0].includes(why); };
+const starts = ["It starts with a sergeant major's one principle of war.", "The chapter opens with a story.", "This episode kicks off with Sun Tzu."];
+ok("how it starts is taken out", starts.every((x) => gone(x, "how it starts")), starts.filter((x) => !gone(x, "how it starts")));
+ok("kept when the source says it", checkOne("It starts with a phone call.", [{ item: item({ notes: `${item().notes} It starts with a phone call.` }), analysis: a }]).text !== "");
+const pitch = ["If you want to know how Marines think, this is the source.", "It's a must-listen.", "This one is worth your time.", "You won't want to miss it.", "You’ll love this one.", "It's one of the most important books on war.", "This is the best episode on command."];
+ok("praise the source doesn't give is taken out", pitch.every((x) => gone(x, "praises it")), pitch.filter((x) => !gone(x, "praises it")));
+const fair = ["Any decision is generally better than none.", "Find the best way through and take it.", "Keep one of everything, and ask what your boss wants.", "What is the source of the delay?", "Start with the paperwork."];
+ok("plain advice isn't praise or order", fair.every((x) => checkOne(x, [book]).text === x && !checkOne(x, [book]).checks.length), fair.map((x) => checkOne(x, [book])).filter((r) => r.checks.length));
+const strong = checkOne("How do you beat a bigger enemy quickly, without paying for it in casualties?", [book]);
+ok("a claim stronger than the source is named, with the source's words", strong.text !== "" && strong.checks.length === 1 && strong.checks[0].includes("“minimal casualties”"), strong);
+ok("one as strong as the source isn't", !checkOne("You can win with minimal casualties, and no time to waste.", [book]).checks.length && !checkOne("They did it without casualties.", [{ item: item({ notes: "They did it without any casualties, and with fewer casualties than last time, by moving at night and keeping quiet." }), analysis: a }]).checks.length);
+const draft2 = "Any decision is generally better than none. So a good plan carried out hard and now beats a perfect plan next week.\n\nIntent lasts longer than the task.";
+const lines = (notes: string, s2: Source) => composeIssue(planIssue(t("podcast-companion"), [s2]).blocks, { hero: "How do Marines fight?", notes });
+ok("a quote that repeats a takeaway is left out, the rest stay", (lines(draft2, book).body.match(/^> /gm) ?? []).length === 1 && lines(draft2, book).body.includes("> “Maneuver warfare"), lines(draft2, book).body);
+ok("with nothing repeated, all three stay", (lines("Ask for the purpose.", book).body.match(/^> /gm) ?? []).length === 3);
+const all3 = lines(`${draft2} Maneuver warfare is a way of thinking that should shape every action.`, book);
+ok("all of them repeats: no quotes block, and it says why", !all3.body.includes("Moments worth hearing") && all3.leftOut.some((l) => l.why.includes("already")), all3);
+ok("two quotes that say the same count once", repeats("A good plan executed now is better than a perfect plan", ["a good plan violently executed now is better than a perfect plan executed next week"]));
+ok("six quotes are kept to choose from", checkedAnalysis({ ...good, quotes: ["Speed is the essence of war", "There's only one principle of war", "Any decision is generally better than no decision", "a good plan violently executed now", "Pitting strength against weakness reduces casualties", "shape our every action pitting strength", "Maneuver warfare is a way of thinking"] }, book.item).quotes.length === 6);
+const bare = { ...li({ text: "MilitaryVoices Radio · Monday, Nov 16" }), key: "youtube:1", where: "YouTube" }, tags = { ...li({ text: `Hello ${"#veterans #military #podcast ".repeat(6)}` }), key: "x:tags" };
+ok("a title or hashtags alone aren't words", !hasSource(bare) && !hasSource(tags) && hasSource(li()));
+ok("so they aren't chosen", itemsFor(t("podcast-companion"), [item(), bare, tags]).length === 1 && itemsFor(t("minimal-digest"), [item(), bare, tags]).length === 1 && !suggest([item(), bare], new Set())?.items.includes("youtube:1"));
+ok("unless they pick them", itemsFor(t("podcast-companion"), [item(), bare], { pick: ["hosted:1", "youtube:1"] }).length === 2);
 
 // Posts about a loss, and older ones
 const loss = (text: string) => isMemorial(li({ text }));
@@ -199,7 +225,7 @@ if (DB) {
   const [, title, notes, said2] = asked.find((q) => q.system.startsWith("You read"))!.prompt.match(/Title: (.*)\nPublished: .*\n\nNotes:\n([\s\S]*)\n\nWeb addresses in the notes:[\s\S]*\n\nTranscript:\n([\s\S]*)\n<\/source>/)!;
   const sigOf = (v: string) => crypto.createHash("sha256").update([v, "claude-sonnet-5-5", title, notes, said2].join("\u0000")).digest("hex").slice(0, 32);
   const [kept] = await db.select().from(s.newsletterItems);
-  ok("a reading kept under the first rules doesn't match any more", kept.sig === sigOf("2") && kept.sig !== sigOf("1"));
+  ok("a reading kept under the first rules doesn't match any more", kept.sig === sigOf("3") && kept.sig !== sigOf("2"));
   await db.update(s.newsletterItems).set({ sig: sigOf("1") });
   reads2 = { ...good, ideas: parts }; asked.length = 0;
   const again = await call("/api/host/newsletter/draft", host, { ...pick, items: [...pick.items, "facebook:cut-off-id"] });
@@ -210,6 +236,12 @@ if (DB) {
   writes = { subject: "Lately", preheader: "", blocks: [{ key: "intro", text: "One thing from me lately." }, { key: "learned", text: "Write everything down." }] };
   const only = await call("/api/host/newsletter/draft", host, { template: "minimal-digest", items: ["linkedin:55"] });
   ok("a digest from posts alone: one ask, nothing to read first", only.status === 200 && asked.length === 4 && asked[3].prompt.includes("A LinkedIn post by the host") && !only.j.leftOut.some((l: any) => l.block === "What I put out"), only.j);
+  ok("the writer's told not to sell, overstate or say how it starts", ["Don't praise, rate or sell it", "exactly as strong as the source", "how it starts or ends", "name them once in the whole email"].every((x) => asked[1].system.includes(x)));
+  const said3 = asked.length;
+  writes = { subject: "A must-listen on claims", preheader: "Keep a copy of everything.", blocks: [{ key: "hero", text: "What do you do first?" }, { key: "notes", text: "" }] };
+  await db.update(s.newsletterIssues).set({ createdAt: ago(3) }).where(eq(s.newsletterIssues.id, 2));
+  const sold = await call("/api/host/newsletter/draft", host, { template: "podcast-companion", items: pick.items });
+  ok("the subject follows the same rules, and falls back to the title", sold.status === 200 && sold.j.campaign.subject === "Filing your claim" && sold.j.campaign.preheader === "Keep a copy of everything." && sold.j.checks.some((x: string) => x.includes("praises it")) && asked.length === said3 + 1, sold.j);
   writes = { subject: "x", preheader: "", blocks: [] };
   const before = (await db.select().from(s.creatorCampaigns)).length;
   ok("nothing worth writing: no draft, and it says so", (await call("/api/host/newsletter/draft", host, pick)).status === 400 && (await db.select().from(s.creatorCampaigns)).length === before);
@@ -217,7 +249,7 @@ if (DB) {
   ok("the AI being down is a plain message", (await call("/api/host/newsletter/draft", host, pick)).status === 502);
   ok("five a day", (await call("/api/host/newsletter/draft", host, pick)).status === 429);
   const cost = (await call("/api/admin/newsletter", host)).j.issues;
-  ok("tokens and dollars per draft", cost.length === 6 && cost[5].inputTokens === 2000 && cost[5].outputTokens === 400 && cost[5].dollars === 0.008, cost);
+  ok("tokens and dollars per draft", cost.length === 7 && cost[6].inputTokens === 2000 && cost[6].outputTokens === 400 && cost[6].dollars === 0.008, cost);
   ok("no email left the building", (await db.select().from(s.creatorCampaignSends)).length === 0 && (await db.select().from(s.creatorCampaigns).where(eq(s.creatorCampaigns.status, "draft"))).length === before);
   void storage;
   server.close();

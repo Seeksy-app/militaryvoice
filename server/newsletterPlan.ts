@@ -43,7 +43,7 @@ export const TEMPLATES: Template[] = [
     id: "podcast-companion", name: "Podcast Companion", about: "episode", days: 7,
     description: "Your latest episode for people who haven't listened yet: what it's about, the best lines and everything mentioned.",
     blocks: [
-      { key: "hero", title: "This episode", make: "write", kinds: EP, pick: "latest", count: 1, words: 60, heading: false, main: true, how: "Tell a fan why this one is worth their time: the specific question it answers or story it tells. Never 'a new episode is out'." },
+      { key: "hero", title: "This episode", make: "write", kinds: EP, pick: "latest", count: 1, words: 60, heading: false, main: true, how: "The specific question it answers or story it tells, put to a fan in a few lines. Let the question do the work: don't praise it or say why to listen. Never 'a new episode is out'." },
       { key: "notes", title: "What's in it for you", make: "write", kinds: EP, pick: "latest", count: 1, words: 80, heading: true, how: "One or two things a fan can use, picked from anywhere in the episode, a short paragraph each, said to them as you. Say the idea itself. Don't describe the episode, list its topics or walk through it in order." },
       { key: "moments", title: "Moments worth hearing", make: "quotes", kinds: EP, pick: "latest", count: 1, words: 0, heading: true, how: "" },
       { key: "mentioned", title: "Mentioned in this episode", make: "links", kinds: EP, pick: "latest", count: 1, words: 0, heading: true, how: "" },
@@ -74,14 +74,14 @@ export const TEMPLATES: Template[] = [
 ];
 export const templateOf = (id: unknown) => TEMPLATES.find((t) => t.id === id);
 
-/** Enough words to write from: a transcript, or notes that say something. A bare title is not a source. */
-export const hasSource = (i: Item) => i.transcript.trim().length >= 200 || i.notes.trim().length >= 80;
+/** Enough words to write from: a transcript, or notes that say something. A bare title, or a post's hashtags and links, is not a source. */
+export const hasSource = (i: Item) => i.transcript.trim().length >= 200 || (i.kind === "post" ? i.notes.replace(/https?:\/\/\S+|#[^\s#]+/g, " ").replace(/\s+/g, " ") : i.notes).trim().length >= 80;
 
 const time = (iso: string) => Date.parse(iso) || 0;
 /**
  * What an issue is about, newest first. Their own picks are used exactly as picked. Otherwise: an episode layout takes
  * the newest episode and the best few posts of its days; a window layout takes up to 4 episodes and fills to 10 with
- * posts, so someone who posts a lot doesn't push their own episodes out.
+ * posts, so someone who posts a lot doesn't push their own episodes out. A post with only a title is in when they pick it.
  */
 export function itemsFor(t: Template, items: Item[], opt: { pick?: string[]; days?: number; now?: number } = {}): Item[] {
   const byDate = (a: Item, b: Item) => time(b.publishedAt) - time(a.publishedAt);
@@ -96,8 +96,7 @@ export function itemsFor(t: Template, items: Item[], opt: { pick?: string[]; day
   }
   const nowMs = opt.now ?? Date.now();
   const lately = (i: Item) => time(i.publishedAt) >= nowMs - (opt.days ?? t.days) * 86_400_000 && time(i.publishedAt) <= nowMs;
-  // Posts that say something come before a bare title or a line of hashtags.
-  const some = (n: number) => posts.filter(lately).sort((a, b) => Number(hasSource(b)) - Number(hasSource(a)) || byDate(a, b)).slice(0, n).sort(byDate);
+  const some = (n: number) => posts.filter((i) => lately(i) && hasSource(i)).slice(0, n);
   if (t.about === "episode") return eps[0] ? [eps[0], ...(takesPosts ? some(3) : [])] : [];
   const mine = eps.filter(lately).slice(0, 4);
   return [...mine, ...some(10 - mine.length)];
@@ -172,7 +171,7 @@ const WHY: Record<Make, string> = {
   write: "There's no transcript or notes to write it from.",
   quotes: "We found no line we could quote word for word.",
   links: "The notes have no links.",
-  list: "Nothing to list from that time.",
+  list: "No post to list: none picked, or none from that time with more than a title.",
   button: "There's no public page to link to.",
 };
 
@@ -243,7 +242,7 @@ export function checkedAnalysis(raw: any, item: Item): Analysis {
   return {
     summary: String(raw?.summary ?? "").replace(/\s+/g, " ").trim().slice(0, 600),
     ideas: spread(strings(raw?.ideas, 60), MAX_IDEAS).map((x) => x.slice(0, 400)),
-    quotes: strings(raw?.quotes, 8).map((q) => q.replace(/^["“”']+|["“”']+$/g, "").trim()).filter((q) => q.length <= 320 && isVerbatim(q, said)).slice(0, 3),
+    quotes: strings(raw?.quotes, 8).map((q) => q.replace(/^["“”']+|["“”']+$/g, "").trim()).filter((q) => q.length <= 320 && isVerbatim(q, said)).slice(0, 6),
     links: links.slice(0, 6),
     score: Number.isFinite(score) ? Math.max(0, Math.min(100, Math.round(score))) : 0,
   };
@@ -253,6 +252,21 @@ export function checkedAnalysis(raw: any, item: Item): Analysis {
 const sentences = (p: string) => p.split(/(?<=[^.\s]{2}[.!?]["”)]?)(?<!\b(?:Dr|Mr|Mrs|Ms|St|Jr|Sr|vs|No|Pvt|Pfc|Cpl|Sgt|Lt|Capt|Maj|Col|Gen|Adm|Cmdr|Rev)\.)\s+/);
 /** "The last part is…", "It ends with…": how an episode is put together, which the writer gets wrong. */
 const ENDING = /\b(?:the|its|his|her|their|my|our) (?:last|final|closing) (?:part|section|chapter|segment|topic|idea|point|third|half|stretch|minutes)\b|\b(?:ends?|closes?|finish(?:es)?|wraps? up|concludes?) (?:with|on|by)\b/i;
+/** "It starts with…": the same, and it's often the second or third thing. */
+const STARTING = /\b(?:it|this|we|(?:the|this) (?:episode|chapter|reading|show|story|conversation|interview|one)) (?:starts?|opens?|begins?|kicks?)(?: (?:off|out|up))? (?:with|on|by)\b/i;
+/** Selling it: the writer's opinion of the episode, which no source gives. */
+const PITCH = /\b(?:this|it)(?: one)?(?:'s| is) (?:the|your) (?:source|place|guide|go-to|answer|real deal)\b|\bthe (?:single )?(?:best|definitive|ultimate|perfect|go-to) (?:episode|source|guide|place|introduction|book|listen|resource|way to (?:learn|understand|hear))\b|\bone of the (?:best|greatest|most (?:important|powerful|useful|influential))\b|\bmust[- ](?:listen|read|hear|watch)\b|\b(?:don't|won't|wouldn't) want to miss\b|\b(?:can't|don't|never) miss\b|\bworth (?:your time|every minute|(?:a|the) listen|listening to|hearing)\b|\byou(?:'ll| will) love\b|\b(?:game|life)[- ]chang\w+/i;
+const SOFTER = "minimal|minimum|minimi[sz]\\w+|fewer|fewest|less|limited|lower|reduc\\w+";
+/** "Without casualties" where the source only says "minimal casualties": the source's own words, or "". */
+function overstated(line: string, src: string): string {
+  for (const m of Array.from(line.matchAll(/\b(?:without|no|zero)\b([^.?!,;:]{0,60})/gi))) {
+    for (const w of words(m[1]).split(" ").filter((x) => x.length >= 5 && /^[a-z]+$/.test(x))) {
+      const soft = words(src).match(new RegExp(`\\b(?:${SOFTER}) (?:\\w+ )?${w}\\b`));
+      if (soft && !new RegExp(`\\b(?:without|no|zero) (?:\\w+ ){0,4}${w}\\b`).test(words(src))) return soft[0];
+    }
+  }
+  return "";
+}
 /** The host's own life, feelings or plans. */
 const ABOUT_ME = /\b(?:I|we)(?:'(?:m|ve|d|ll|re)| am| was| were| are| have| had| will| would)?(?: (?:just|still|always|never|really|also|often|truly|so|been|being|\w+ly))* (?:serv|felt\b|feel|lov|hop(?:e|ing)|wish|remember|learn|grew|thought|think|believ|plan|struggl|enlist|deploy|join|retir|wanted|excited|proud|grateful|thankful|honored|humbled|thrilled|glad|happy|going to\b|looking forward|can't wait)\w*|\bwhen I was\b|\bmy (?:own )?(?:wife|husband|spouse|son|daughter|kids?|children|family|mom|dad|mother|father|service|career|time in|unit|deployment|life|favou?rite)\b/i;
 
@@ -276,9 +290,13 @@ export function checkedText(text: string, from: Source[], now = Date.now()): { t
     .map((p) => sentences(p).filter((s) => {
       const line = s.replace(/[’‘]/g, "'");
       const said = (m: RegExpMatchArray) => ` ${words(src)} `.includes(` ${words(m[0])} `);
-      const end = line.match(ENDING), me = line.match(ABOUT_ME);
+      const start = line.match(STARTING), end = line.match(ENDING), pitch = line.match(PITCH), me = line.match(ABOUT_ME);
+      if (start && !said(start)) { checks.push(`We took out a line about how it starts, which the source doesn't say: “${s.slice(0, 90)}”`); return false; }
+      if (pitch && !said(pitch)) { checks.push(`We took out a line that praises it, which the source doesn't: “${s.slice(0, 90)}”`); return false; }
       if (end && !said(end)) { checks.push(`We took out a line about how it ends, which the source doesn't say: “${s.slice(0, 90)}”`); return false; }
       if (me && !said(me)) { checks.push(`We took out a line about you that isn't in the source: “${s.slice(0, 90)}”`); return false; }
+      const soft = overstated(line, src);
+      if (soft) checks.push(`This is stronger than the source, which says “${soft}”: “${s.slice(0, 90)}”`);
       // Someone says it in the episode, but it may have been a guest.
       if (me && !from.every((f) => f.item.kind === "post")) checks.push(`Check this is true of you: “${s.slice(0, 90)}”`);
       return true;
@@ -293,20 +311,34 @@ export function checkedText(text: string, from: Source[], now = Date.now()): { t
 const label = (s: string) => s.replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
 const firstSentence = (s: string) => (s.match(/^.{20,220}?[.!?](?=\s|$)/)?.[0] ?? s.slice(0, 200)).trim();
 
+const SMALL = new Set("that this with from they them their there these those which when what than then have been were will would your into about only some more most just also very such each should could because".split(" "));
+const gist = (s: string) => new Set(words(s).split(" ").filter((w) => w.length >= 4 && !SMALL.has(w)).map((w) => w.replace(/s$/, "").slice(0, 6)));
+/** Says what one of these sentences already said: half its telling words are in it. */
+export function repeats(quote: string, said: string[]): boolean {
+  const q = Array.from(gist(quote));
+  return q.length > 0 && said.some((s) => { const g = gist(s); return q.filter((w) => g.has(w)).length * 2 >= q.length; });
+}
+
 /** The whole email body, in the campaign editor's own plain format. Blocks whose words didn't survive are left out too. */
 export function composeIssue(plan: Planned[], written: Record<string, string>): { body: string; leftOut: LeftOut[]; checks: string[] } {
   const parts = ["Hi {{First_Name}},"];
   const leftOut: LeftOut[] = [];
   const checks: string[] = [];
+  // Every written block first: a quote mustn't repeat any of them, above it or below.
+  const wrote = new Map(plan.filter((p) => p.block.make === "write").map((p) => [p.block.key, checkedText(String(written[p.block.key] ?? ""), p.from)]));
+  const said = Array.from(wrote.values()).flatMap((c) => c.text.split(/\n+/).flatMap(sentences));
   for (const { block, from } of plan) {
     let text = "";
     if (block.make === "write") {
-      const c = checkedText(String(written[block.key] ?? ""), from);
+      const c = wrote.get(block.key)!;
       checks.push(...c.checks);
       text = c.text;
       if (!text) { leftOut.push({ block: block.title, why: "The source didn't say enough to write it." }); continue; }
     } else if (block.make === "quotes") {
-      text = from.flatMap((s) => s.analysis!.quotes).slice(0, 3).map((q) => `> “${q}”`).join("\n\n");
+      const kept: string[] = [];
+      for (const q of from.flatMap((s) => s.analysis!.quotes)) if (kept.length < 3 && !repeats(q, [...said, ...kept])) kept.push(q);
+      text = kept.map((q) => `> “${q}”`).join("\n\n");
+      if (!text) { leftOut.push({ block: block.title, why: "The lines worth quoting are already in what's written." }); continue; }
     } else if (block.make === "links") {
       const seen = new Set<string>();
       text = from.flatMap((s) => s.analysis!.links).filter((l) => !seen.has(l.url) && seen.add(l.url)).slice(0, 8).map((l) => `- [${label(l.title)}](${l.url})`).join("\n");
