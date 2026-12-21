@@ -19,7 +19,8 @@ import { storage } from "./storage.js";
 import { getSessionEmail, personEmail } from "./session.js";
 import { KNOWLEDGE, CHECKING, GET_BACK } from "./help.js";
 import { learnedForAlex } from "./helpDesk.js";
-import { GET_BACK_LINE, OTHERS_RULE, OWN_ACCOUNT_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
+import { logQuestion } from "./helpKb.js";
+import { GET_BACK_LINE, OTHERS_PRIVATE_LINE, OTHERS_RULE, OWN_ACCOUNT_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
 
 const NOT_SURE = "I'm not sure about that one. Leave a note and someone will get back to you as soon as possible.";
 import { runTool } from "./teamDesk.js";
@@ -215,10 +216,16 @@ export function registerGuide(app: Express, requireHostSession: RequestHandler, 
       } catch { /* the answer matters more than the log */ }
       // Don't-know path (PM, 21 Nov): no "let me check with the team" wait for a guide. The server sends the
       // line itself and the client shows the leave-a-note form under it.
-      if (out.handoff && !out.sensitive) return res.json({ text: NOT_SURE, handoff: true });
+      const ask = turns[turns.length - 1].content, page = String(req.body?.page ?? "");
+      if (out.handoff && !out.sensitive) {
+        await logQuestion({ question: ask, answer: NOT_SURE, page, surface: "guide", outcome: "handed_off", signedIn: true });
+        return res.json({ text: NOT_SURE, handoff: true });
+      }
+      await logQuestion({ question: ask, answer: out.text, page, surface: "guide", outcome: out.sensitive ? "private" : out.text.includes(OTHERS_PRIVATE_LINE) ? "refused" : "knew", signedIn: true });
       const target = out.open ? guideTarget(out.open) : undefined;
       res.json({ text: out.text, handoff: out.handoff, ...(target ? { offer: { id: target.id, label: target.label } } : {}), ...(out.rename ? { name: out.rename } : {}) });
     } catch (err) {
+      await logQuestion({ question: turns[turns.length - 1].content, page: String(req.body?.page ?? ""), surface: "guide", outcome: "failed", signedIn: true });
       console.error("guide chat failed:", (err as Error).message);
       res.json({ text: "I couldn't reach my notes just now. Leave your question and someone will get back to you as soon as possible.", handoff: true });
     }

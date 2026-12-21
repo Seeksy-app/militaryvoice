@@ -9,6 +9,7 @@ import crypto from "node:crypto";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { personEmail } from "./session.js";
+import { learn } from "./helpKb.js";
 import { slackNote } from "./slack.js";
 import { onTextReply, sendSms, toE164 } from "./sms.js";
 import { helpQuestions, inboundEmails, podcasterProfiles, type HelpQuestionRow } from "../shared/schema.js";
@@ -26,26 +27,9 @@ export async function deskPhone(): Promise<string> {
   return toE164((await storage.getSetting(PHONE_SETTING)) ?? "");
 }
 
-// What the team taught Alex (PM for Andrew, 20 Nov: "Alex learns it"): every answered question is kept
-// here and read on every chat, so next time she answers it herself. Edit or delete on /admin/help-desk.
-const LEARNED_SETTING = "help-learned";
-const LEARNED_MAX = 150;
-export type Learned = { id: string; q: string; a: string; at: string; by: string };
-export async function listLearned(): Promise<Learned[]> {
-  try { const v = JSON.parse((await storage.getSetting(LEARNED_SETTING)) ?? "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
-}
-const saveLearned = (items: Learned[]) => storage.setSetting(LEARNED_SETTING, JSON.stringify(items.slice(-LEARNED_MAX)));
-async function learn(q: string, a: string, by: string): Promise<void> {
-  const items = await listLearned();
-  items.push({ id: crypto.randomBytes(6).toString("hex"), q: q.slice(0, 600), a: a.slice(0, 2000), at: now(), by });
-  await saveLearned(items);
-}
-/** For Alex's system prompt: the team's answers, newest last. Empty when there are none. */
-export async function learnedForAlex(): Promise<string> {
-  const items = await listLearned();
-  if (!items.length) return "";
-  return `TEAM ANSWERS (the team answered these for visitors before; they are true, use them when the same question comes up, in your own words):\n${items.map((x) => `Q: ${x.q}\nA: ${x.a}`).join("\n\n")}`;
-}
+// What the team taught Alex (PM for Andrew, 20 Nov: "Alex learns it"): every answered question goes into the KB
+// (help_kb, server/helpKb.ts, since 21 Dec) and is read on every chat. Edit or delete on /admin/help-desk.
+export { learnedForAlex } from "./helpKb.js";
 
 /** Past its 5 minutes with no answer: timed out, and into Mail as Needs a reply. Returns the row as it now stands. */
 async function settle(q: HelpQuestionRow): Promise<HelpQuestionRow> {
@@ -143,7 +127,7 @@ async function answer(id: number, text: string, by: string): Promise<HelpQuestio
   const cur = await settle(q);
   const [out] = await db.update(helpQuestions).set({ answer: text.slice(0, 4000), answeredBy: by, answeredAt: now(), ...(cur.status === "open" ? { status: "answered" } : {}) })
     .where(and(eq(helpQuestions.id, id), eq(helpQuestions.answer, ""))).returning();
-  if (out && out.question) await learn(out.question, out.answer, by).catch((e) => console.error("[help-desk] learn", e));
+  if (out && out.question) await learn(out.question, out.answer, by, out.id).catch((e) => console.error("[help-desk] learn", e));
   return out ?? null;
 }
 
@@ -193,26 +177,7 @@ export function registerHelpDesk(app: Express, requireAdmin: RequestHandler): vo
     res.json({ question: adminView(out), shown: out.status === "answered" });
   });
 
-  /** What Alex has learned from the team's answers. */
-  app.get("/api/admin/help/learned", requireAdmin, async (_req, res) => {
-    res.setHeader("Cache-Control", "no-store");
-    res.json({ items: (await listLearned()).reverse() });
-  });
-  app.put("/api/admin/help/learned/:id", requireAdmin, async (req, res) => {
-    const q = String(req.body?.q ?? "").trim(), a = String(req.body?.a ?? "").trim();
-    if (!q || !a) return res.status(400).json({ message: "Both the question and the answer are needed." });
-    const items = await listLearned();
-    const it = items.find((x) => x.id === req.params.id);
-    if (!it) return res.status(404).json({ message: "Not found." });
-    it.q = q.slice(0, 600); it.a = a.slice(0, 2000);
-    await saveLearned(items);
-    res.json({ item: it });
-  });
-  app.delete("/api/admin/help/learned/:id", requireAdmin, async (req, res) => {
-    const items = await listLearned();
-    await saveLearned(items.filter((x) => x.id !== req.params.id));
-    res.json({ ok: true });
-  });
+  // What Alex has learned (/api/admin/help/learned) is served by server/helpKb.ts now.
 
   /** Where the "Alex needs help" texts go. */
   app.get("/api/admin/help/phone", requireAdmin, async (_req, res) => {

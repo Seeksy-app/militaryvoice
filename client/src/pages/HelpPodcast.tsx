@@ -139,7 +139,7 @@ export default function HelpPodcast() {
             <li><strong>Email us:</strong>{" "}<a href={`mailto:${CONTACT}`} className="font-medium text-primary hover:underline">{CONTACT}</a>. We read every message and write back as soon as we can.</li>
             <li><strong>Search the help, or ask Alex:</strong>{" "}<Link href="/help" className="font-medium text-primary hover:underline">militaryvoices.io/help</Link>.</li>
           </ul>
-          <p className="mt-3">If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.</p>
+          <p className="mt-3">If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.</p>
         </Section>
 
         <div className="mt-12 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-5">

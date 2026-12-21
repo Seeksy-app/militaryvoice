@@ -2226,6 +2226,58 @@ export const helpQuestions = pgTable("help_questions", {
 export type HelpQuestionRow = typeof helpQuestions.$inferSelect;
 
 /**
+ * What Alex and every agent know beyond the help articles (Andrew, 21 Dec 2026: "Alex and every agent must know the whole
+ * platform"). Replaces the help-learned setting (no cap). Agents read only entries that are general: an answer written
+ * to one person (an email reply, a help desk answer) comes in flagged needsGeneral, and stays out of what Alex reads
+ * until the team writes the general version (PUT /api/admin/help/kb/:id). `original` keeps the words as first sent.
+ */
+export const helpKb = pgTable("help_kb", {
+  id: serial("id").primaryKey(),
+  /** The question in the asker's words. */
+  question: text("question").notNull(),
+  /** The answer agents use, once general. */
+  answer: text("answer").notNull(),
+  /** The reply as it went to the one person, when this came from one. */
+  original: text("original").notNull().default(""),
+  needsGeneral: boolean("needs_general").notNull().default(false),
+  /** The page or feature it's about. */
+  page: text("page").notNull().default(""),
+  /** team (help desk answer) | email (a reply on Mail) | help (a help page) | admin (written straight in) */
+  source: text("source").notNull().default("admin"),
+  by: text("by").notNull().default(""),
+  /** The Mail row whose reply it came from: one entry per reply. */
+  inboundId: integer("inbound_id").unique(),
+  questionId: integer("question_id"),
+  /** The help-learned item it was moved from: moved once. */
+  legacyId: text("legacy_id").unique(),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull().default(""),
+}, (t) => [index("help_kb_question_idx").on(t.questionId)]);
+export type HelpKbRow = typeof helpKb.$inferSelect;
+
+/**
+ * Every question asked of Ask Alex or a guide: lean, one row each (no transcripts, no address). knew = answered from
+ * what she has; handed_off = "let me check" / the email form; private = money, legal, press, complaints; refused =
+ * another account's private details; failed = no answer came.
+ * kbId is set once a KB entry covers it, so the gap list is the handed-off rows with no kbId.
+ */
+export const helpLog = pgTable("help_log", {
+  id: serial("id").primaryKey(),
+  question: text("question").notNull(),
+  answer: text("answer").notNull().default(""),
+  page: text("page").notNull().default(""),
+  /** alex | guide */
+  surface: text("surface").notNull().default("alex"),
+  /** knew | handed_off | private | refused (someone else's private details) | failed */
+  outcome: text("outcome").notNull(),
+  signedIn: boolean("signed_in").notNull().default(false),
+  questionId: integer("question_id"),
+  kbId: integer("kb_id"),
+  createdAt: text("created_at").notNull(),
+}, (t) => [index("help_log_created_idx").on(t.createdAt), index("help_log_question_idx").on(t.questionId)]);
+export type HelpLogRow = typeof helpLog.$inferSelect;
+
+/**
  * The team's emailed answer to an Ask Alex question, also put in that person's chat (Andrew, 21 Dec 2026: "we send an
  * email, and follow up with the answer in the chat. And pop-up the chat."). One per Mail row; only a session signed in
  * as `email` can read it (server/helpReplies.ts). seenAt is set when they close the chat it popped open.

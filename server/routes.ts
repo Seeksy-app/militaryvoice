@@ -15,6 +15,8 @@ import { beatClean, claimCleanJob } from "./cleanJobs.js";
 import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, type HelpTurn } from "./help.js";
 import { registerHelpDesk, openQuestion, askerEmail, learnedForAlex, WAIT_MS, waitingHelpRow } from "./helpDesk.js";
 import { registerHelpReplies, keepChatReply } from "./helpReplies.js";
+import { registerHelpKb, kbFromReply, logQuestion } from "./helpKb.js";
+import { OTHERS_PRIVATE_LINE } from "./answerRules.js";
 import { accountFactsFor, ACCOUNT_RULES, registerAccountFactsAdmin } from "./accountFacts.js";
 import { registerGuide } from "./guide.js";
 import { reconcilePost } from "./postReconcile.js";
@@ -7678,6 +7680,7 @@ export function registerRoutes(app: Express): void {
   registerSms(app, requireAdmin);
   registerHelpDesk(app, requireAdmin);
   registerHelpReplies(app, requireAdmin);
+  registerHelpKb(app, requireAdmin);
   registerAccountFactsAdmin(app, requireAdmin);
   registerGuide(app, requireHostSession, requireAdmin);
   registerSceneLog(app, requireAdmin);
@@ -10947,6 +10950,8 @@ export function registerRoutes(app: Express): void {
     await storage.updateInbound(row.id, { status: "sent", archived: true, repliedAt: now, replyResendId: id, replyFrom: from, replyText: text });
     // An Ask Alex question: the same answer in their chat too, which pops open with it (Andrew, 21 Dec 2026).
     await keepChatReply(row, text).catch((err) => console.error("Reply sent but not put in their chat:", err));
+    // And it closes the loop: the help desk question is answered, and the reply goes into the KB for a general version.
+    await kbFromReply(row, text, from).catch((err) => console.error("Reply sent but not put in the KB:", err));
     try {
       const featured = await storage.getFeaturedEvent();
       await storage.recordOneOffSend({ eventId: featured?.id ?? null, subject, bodyText: text, sender: from === "riccoh" ? "member:1" : "team", banner: "podcasters", email: row.fromEmail, resendId: id });
@@ -12057,17 +12062,23 @@ export function registerRoutes(app: Express): void {
       if (req.body?.page === "/watch") await logWatchChat(turns[turns.length - 1].content, String((out as { text?: string }).text ?? "")).catch((e) => console.error("watch log:", e));
       // Not sure: Alex checks with the team live (the chat waits on the answer), unless it's money,
       // legal, press or a complaint, which only ever get "someone will get back to you".
+      // Every question goes in the log (Andrew, 21 Dec 2026), before replying: a serverless function stops once it has.
+      const logged = { question: turns[turns.length - 1].content, page: String(req.body?.page ?? ""), surface: "alex" as const, signedIn: !!asker };
       if (out.handoff && !out.sensitive) {
         if (req.body?.canWait === true) {
           const q = await openQuestion({ turns, page: String(req.body?.page ?? ""), email: askerEmail(req) });
+          await logQuestion({ ...logged, answer: CHECKING, outcome: "handed_off", questionId: q.id });
           res.json({ text: CHECKING, handoff: false, waiting: q.token, waitSec: WAIT_MS / 1000 });
           return;
         }
+        await logQuestion({ ...logged, answer: GET_BACK, outcome: "handed_off" });
         res.json({ text: GET_BACK, handoff: true });
         return;
       }
+      await logQuestion({ ...logged, answer: out.text, outcome: out.sensitive ? "private" : out.text.includes(OTHERS_PRIVATE_LINE) ? "refused" : "knew" });
       res.json({ text: out.text, handoff: out.handoff, ...(out.actions ? { actions: out.actions } : {}) });
     } catch (err) {
+      await logQuestion({ question: turns[turns.length - 1].content, page: String(req.body?.page ?? ""), surface: "alex", signedIn: !!askerEmail(req), outcome: "failed" });
       console.error("help chat failed:", (err as Error).message);
       res.json({ text: "I couldn't reach my notes just now. Leave your email and someone will get back to you as soon as possible.", handoff: true });
     }
