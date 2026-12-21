@@ -19,7 +19,7 @@ import { brandFromArt } from "./siteColors.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 import { bioEvents, bioPages, bioSubscribers, hostedShows, listenerQuestions, podcasterProfiles, siteConfigs, type BioPageRow } from "../shared/schema.js";
 import { parseBrands } from "../shared/bio.js";
-import { SITE_TEMPLATES, DEFAULT_SITE, cleanSite, type ListenLink, type SiteConfig, type SiteDraftSaved, type SiteEditorState, type SiteLook } from "../shared/siteConfig.js";
+import { SITE_TEMPLATES, DEFAULT_SITE, cleanSite, cleanListenUrl, type ListenLink, type SiteConfig, type SiteDraftSaved, type SiteEditorState, type SiteLook } from "../shared/siteConfig.js";
 
 const ORIGIN = SITE_ORIGIN;
 export const SITE_WRITE_MODEL = "claude-sonnet-5-5";
@@ -89,8 +89,8 @@ const DIR_NAMES: Record<string, string> = {
 export async function directoryLinksFor(row: BioPageRow, show: ShowLite | null): Promise<ListenLink[]> {
   const out: ListenLink[] = [];
   const add = (id: string, label: string, url: string) => {
-    const u = String(url || "").trim();
-    if (/^https:\/\/[^\s/]+\.[^\s/]+/i.test(u) && !out.some((l) => l.url === u || l.id === id)) out.push({ id, label, url: u });
+    const u = cleanListenUrl(String(url || ""));
+    if (u && !out.some((l) => l.url === u || l.id === id)) out.push({ id, label, url: u });
   };
   let dirs: Record<string, { state?: string; url?: string }> = {};
   if (show?.feedUrl) {

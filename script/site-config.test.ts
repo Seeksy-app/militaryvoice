@@ -3,7 +3,7 @@
 // Run: npx tsx --test script/site-config.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanSite, DEFAULT_SITE, SITE_LIMITS } from "../shared/siteConfig.js";
+import { cleanListenUrl, cleanSite, DEFAULT_SITE, SITE_LIMITS } from "../shared/siteConfig.js";
 import { brandFromPixels, contrast, PAPER } from "../server/siteColors.js";
 
 test("a patch changes only the fields it names", () => {
@@ -95,4 +95,20 @@ test("colors from a cover: a mostly-grey cover with a bold stripe takes the stri
   assert.ok(b);
   const [r, , bl] = [1, 3, 5].map((i) => parseInt(b!.accent.slice(i, i + 2), 16));
   assert.ok(bl > r, `accent ${b!.accent} should be blue`);
+});
+
+test("a listen link pasted from an email is unwrapped, or dropped when it can't be", () => {
+  const real = "https://music.amazon.com/podcasts/abc-123/the-next-watch";
+  const enc = "https://q4k0kx5j.r.us-east-1.awstrack.me/L0/" + encodeURIComponent(real) + "/1/0100019abc-def-000000/Zx9_sig=412";
+  assert.equal(cleanListenUrl(enc), real);
+  const plain = "https://q4k0kx5j.r.us-east-1.awstrack.me/L0/" + real + "/1/0100019abc-def-000000/Zx9_sig=412";
+  assert.equal(cleanListenUrl(plain), real);
+  assert.equal(cleanListenUrl("https://www.google.com/url?q=" + encodeURIComponent(real) + "&sa=D"), real);
+  assert.equal(cleanListenUrl("https://l.facebook.com/l.php?u=" + encodeURIComponent(real)), real);
+  assert.equal(cleanListenUrl("https://abc.awstrack.me/nothing-here"), "", "a tracker with no address in it is dropped");
+  assert.equal(cleanListenUrl("https://u1234.ct.sendgrid.net/ls/click?upn=xyz"), "", "an opaque tracker is dropped");
+  assert.equal(cleanListenUrl(real), real, "a plain link is untouched");
+  assert.equal(cleanListenUrl("http://music.amazon.com/x"), "", "http is refused");
+  const out = cleanSite({ listen: [{ id: "a", label: "Amazon Music", url: enc }, { id: "b", label: "Tracked", url: "https://abc.awstrack.me/zzz" }] }, DEFAULT_SITE);
+  assert.deepEqual(out.listen.map((l) => l.url), [real]);
 });

@@ -69,6 +69,40 @@ export const DEFAULT_SITE: SiteConfig = {
 };
 
 /**
+ * Listen links pasted from an email arrive wrapped in a click tracker (awstrack.me, a Google or Facebook redirect, a
+ * mail-scanner rewrite). Unwrap the ones that carry the real address; a tracker we cannot unwrap is dropped (""), never
+ * shown to listeners. Anything else that is https passes through unchanged. Pure.
+ */
+export function cleanListenUrl(raw: string): string {
+  let u = String(raw || "").trim();
+  const OPAQUE = /^https:\/\/([^/]+\.)?(awstrack\.me|sendgrid\.net|list-manage\.com|mandrillapp\.com|urldefense\.com|safelinks\.protection\.outlook\.com)(\/|$)/i;
+  for (let i = 0; i < 3; i++) {
+    let next = "";
+    try {
+      const x = new URL(u);
+      const h = x.hostname.toLowerCase();
+      const host = (d: string) => h === d || h.endsWith("." + d);
+      if (host("awstrack.me")) {
+        // https://<id>.awstrack.me/L0/<address, percent-encoded or plain>/1/<message>/<signature>
+        const at = (x.pathname + x.search).indexOf("/L0/");
+        if (at >= 0) {
+          const rest = (x.pathname + x.search).slice(at + 4);
+          const first = rest.split("/")[0];
+          next = /%2f/i.test(first) ? decodeURIComponent(first) : rest.replace(/\/\d+\/[^/]+\/[^/]+\/?$/, "");
+        }
+      } else if (host("google.com") && x.pathname === "/url") next = x.searchParams.get("q") || x.searchParams.get("url") || "";
+      else if (host("facebook.com") && x.pathname === "/l.php") next = x.searchParams.get("u") || "";
+      else if (host("safelinks.protection.outlook.com")) next = x.searchParams.get("url") || "";
+      else if (host("urldefense.com")) { const m = /\/v3\/__(.+?)__;/.exec(x.pathname + x.search); if (m) next = m[1]; }
+    } catch { return ""; }
+    if (!next) break;
+    u = next.trim();
+  }
+  if (!/^https:\/\/[^\s/]+\.[^\s/]+/i.test(u) || OPAQUE.test(u)) return "";
+  return u;
+}
+
+/**
  * A patch of a config, cleaned and laid over `base`: unknown fields are dropped, text is cut to its limit, colors must be
  * #rrggbb, links must be https, and at most SITE_LIMITS.listen of them. Only the fields sent change. Pure: the editor uses
  * it for its own limits and the server for the truth. `poweredBy` is NOT decided here (the server checks the plan).
@@ -85,9 +119,9 @@ export function cleanSite(patch: unknown, base: SiteConfig): SiteConfig {
     listen = [];
     for (const raw of p.listen.slice(0, SITE_LIMITS.listen)) {
       const l = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-      const url = text(l.url, SITE_LIMITS.url, "").trim();
+      const url = text(cleanListenUrl(typeof l.url === "string" ? l.url : ""), SITE_LIMITS.url, "").trim();
       const label = text(l.label, SITE_LIMITS.label, "").trim();
-      if (!/^https:\/\/[^\s/]+\.[^\s/]+/i.test(url) || !label) continue;
+      if (!url || !label) continue;
       let id = text(l.id, 24, "").replace(/[^a-z0-9_-]/gi, "");
       if (!id || seen.has(id)) id = `l${listen.length + 1}${Math.random().toString(36).slice(2, 6)}`;
       seen.add(id);

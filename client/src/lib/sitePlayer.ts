@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-// One player for a whole show website (12 Oct 2026, moved here 22 Dec so every template shares it).
+// One player for a whole show website (12 Oct 2026, moved here 21 Dec so every template shares it).
 // Kept outside React so it keeps playing as listeners move between the home page and episodes.
 export const hms = (sec: number) => { const s = Math.max(0, Math.round(sec)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; };
 export type Track = { slug: string; title: string; audio: string; artworkUrl: string };

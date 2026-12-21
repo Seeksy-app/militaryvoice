@@ -8,7 +8,7 @@ import { hms, usePlayer } from "@/lib/sitePlayer";
 import { GuestForm, PreviewBar } from "@/pages/ShowSite";
 
 /**
- * Template 2, "Warm" (22 Dec 2026, from Andrew's The Next Watch mockup): cream paper, serif headlines, one bold accent
+ * Template 2, "Warm" (21 Dec 2026, from Andrew's The Next Watch mockup): cream paper, serif headlines, one bold accent
  * that comes from the host's brand colors, a hero with Play latest episode, a player that follows you from page to
  * page, latest episodes as cards, About, Listen, and "Powered by Military Voices" (paid plans can turn that off).
  * Everything it shows comes from the host's published settings (d.site); episodes come from their show as before.
