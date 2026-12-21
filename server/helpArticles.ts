@@ -599,7 +599,9 @@ Guests in your menu has three pages: Invite a guest, Find guests and Be a guest.
 a In the menu, under Guests, press Invite a guest.
 b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview.
 c Want them to pick the time? Tick Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
-d Your sent invitations, and their answers, are under Sent invitations at the top right.
+d Ask the same questions each time? Press Save as template and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.
+e Not ready to send? Press Save draft. It waits under Drafts at the top of the page until you press Finish and send.
+f When your guest answers, we email you their answers. They're also under Your invitations: press See answers next to their name.
 2 Your booking page and calendar
 a Press your name at the top of the menu, then Integrations. Find Calendar & booking page. The Settings link on Invite a guest goes straight there.
 b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
