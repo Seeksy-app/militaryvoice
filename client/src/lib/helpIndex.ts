@@ -322,7 +322,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "Your podcast website",
     summary: "Website, under SmartLink: pick a look, preview it, Apply, change your words and colors, then Publish site.",
     href: "/help/smartlink#website",
-    keywords: "website podcast website show site template classic warm bold publish preview apply colors logo listen links write it for me powered by domain web address",
+    keywords: "website podcast website show site template classic warm bold publish preview apply colors logo listen links write it for me powered by domain web address newsletter signup sign up audience email list dark light publish discard minute",
     audience: "podcasters",
     category: "grow",
   },

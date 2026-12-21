@@ -609,11 +609,11 @@ It comes from Your show via MilitaryVoices, and replies come to you. Your SmartL
 5 Your podcast website
 Every SmartLink comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves.
 a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you.
-b Pick a look at the top: Classic, Warm or Bold. The preview shows it with your real site. Press Apply to keep it, or Cancel.
+b Pick a look at the top. Classic is the first look: your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. The preview shows it with your real site. Press Apply to keep it, or Cancel.
 c Change your words, colors, logo, main picture and listen links on the left. Short on words? Press Write it for me under About, then Use this or Keep mine. Use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit.
 d See it on a computer or a phone with Desktop and Mobile, and look at an episode page with Episode. On a phone, press Preview.
-e Press Publish site. Until then, visitors see your site as it was.
-Your changes save as you go. Changed your mind? Discard changes puts back what's live. Taking off "Powered by Military Voices" comes with Scale and Pro. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way.
+e Press Publish site. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change.
+Your changes save as you go. Changed your mind? Discard changes puts back what's live. When someone signs up for your newsletter on your site, they land in Audience on your email list, and you'll see a note in your SmartLink messages. Nothing is sent to them until you write to your list. Taking off "Powered by Military Voices" comes with Scale and Pro, and your own web address (like yourshow.com) is coming later. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way.
 6 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.

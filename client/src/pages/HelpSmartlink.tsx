@@ -70,11 +70,11 @@ export default function HelpSmartlink() {
         <HelpSection n={5} id="website" title="Your podcast website">
           <p>Every SmartLink comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves.</p>
           <HelpStep k="a">In the menu, under <strong>SmartLink</strong>, press <strong>Website</strong>. Your show's name, about and listen links are filled in for you.</HelpStep>
-          <HelpStep k="b">Pick a look at the top: <strong>Classic</strong>, <strong>Warm</strong> or <strong>Bold</strong>. The preview shows it with your real site. Press <strong>Apply</strong> to keep it, or <strong>Cancel</strong>.</HelpStep>
+          <HelpStep k="b">Pick a look at the top. <strong>Classic</strong> is the first look: your cover art with a clean list of episodes. <strong>Warm</strong> is cream paper with a book-style headline. <strong>Bold</strong> is a dark page with big headlines and your cover art large. The preview shows it with your real site. Press <strong>Apply</strong> to keep it, or <strong>Cancel</strong>.</HelpStep>
           <HelpStep k="c">Change your words, colors, logo, main picture and listen links on the left. Short on words? Press <strong>Write it for me</strong> under About, then <strong>Use this</strong> or <strong>Keep mine</strong>. Use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit.</HelpStep>
           <HelpStep k="d">See it on a computer or a phone with <strong>Desktop</strong> and <strong>Mobile</strong>, and look at an episode page with <strong>Episode</strong>. On a phone, press <strong>Preview</strong>.</HelpStep>
-          <HelpStep k="e">Press <strong>Publish site</strong>. Until then, visitors see your site as it was.</HelpStep>
-          <HelpNote>Your changes save as you go. Changed your mind? <strong>Discard changes</strong> puts back what's live. Taking off "Powered by Military Voices" comes with Scale and Pro. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way.</HelpNote>
+          <HelpStep k="e">Press <strong>Publish site</strong>. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change.</HelpStep>
+          <HelpNote>Your changes save as you go. Changed your mind? <strong>Discard changes</strong> puts back what's live. When someone signs up for your newsletter on your site, they land in <strong>Audience</strong> on your email list, and you'll see a note in your SmartLink messages. Nothing is sent to them until you write to your list. Taking off "Powered by Military Voices" comes with Scale and Pro, and your own web address (like yourshow.com) is coming later. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way.</HelpNote>
         </HelpSection>
 
         <HelpContact n={6} />

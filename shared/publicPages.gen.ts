@@ -5159,7 +5159,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b Pick a look at the top: Classic, Warm or Bold. The preview shows it with your real site. Press Apply to keep it, or Cancel."
+    "b Pick a look at the top. Classic is the first look: your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. The preview shows it with your real site. Press Apply to keep it, or Cancel."
    ],
    [
     "p",
@@ -5171,11 +5171,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "e Press Publish site. Until then, visitors see your site as it was."
+    "e Press Publish site. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change."
    ],
    [
     "p",
-    "Your changes save as you go. Changed your mind? Discard changes puts back what's live. Taking off \"Powered by Military Voices\" comes with Scale and Pro. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way."
+    "Your changes save as you go. Changed your mind? Discard changes puts back what's live. When someone signs up for your newsletter on your site, they land in Audience on your email list, and you'll see a note in your SmartLink messages. Nothing is sent to them until you write to your list. Taking off \"Powered by Military Voices\" comes with Scale and Pro, and your own web address (like yourshow.com) is coming later. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way."
    ],
    [
     "h2",
