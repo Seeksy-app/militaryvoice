@@ -334,14 +334,15 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
 
       {/* Top: the name, where it stands, and the two things that change what visitors see. */}
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1">
+        {/* Phones: the title and its line take the full width; the buttons get their own row below. */}
+        <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <h1 className="text-balance text-xl font-bold text-foreground">Website</h1>
-          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-            <span className="truncate">{draft.showName || st.show?.title || address}</span>
-            <span aria-hidden>·</span>
-            <span className={dirty || !st.everPublished ? "font-medium text-foreground" : ""} data-testid="website-status">{status}</span>
-            {saving === "saving" && <span className="flex items-center gap-1 text-xs"><Loader2 className="h-3 w-3 animate-spin" />Saving</span>}
-            {saving === "saved" && <span className="text-xs" data-testid="website-saved">Saved</span>}
+          <p className="mt-0.5 flex min-w-0 items-center gap-x-2 text-sm text-muted-foreground" data-testid="website-subline">
+            <span className="min-w-0 truncate" data-testid="website-showname">{draft.showName || st.show?.title || address}</span>
+            <span aria-hidden className="shrink-0">·</span>
+            <span className={`shrink-0 whitespace-nowrap ${dirty || !st.everPublished ? "font-medium text-foreground" : ""}`} data-testid="website-status">{status}</span>
+            {saving === "saving" && <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs"><Loader2 className="h-3 w-3 animate-spin" />Saving</span>}
+            {saving === "saved" && <span className="shrink-0 text-xs" data-testid="website-saved">Saved</span>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
