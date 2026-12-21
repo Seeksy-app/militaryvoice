@@ -82,6 +82,8 @@ test("no agent treats 'any money matter' as off limits any more; each carries th
   assert.ok(p.includes(OTHERS_PRIVATE_LINE));
   assert.match(p, /Don't hand it off and don't suggest the team might share it/);
   assert.match(p, /Don't deflect a platform question/);
+  // "Where's my episode on YouTube?" handed off live on 21 Dec: a general answer comes first, signed out or not.
+  assert.match(p, /"My" alone doesn't make it an account question: when the knowledge answers it in general/);
   assert.doesNotMatch(p, /a specific person's booking or account/);
   assert.match(p, /Never offer a person, a human or a call/);
 });
