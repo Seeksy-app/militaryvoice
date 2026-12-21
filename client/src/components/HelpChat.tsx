@@ -320,6 +320,13 @@ function AlexChat() {
                 if (email.includes("@") && question.trim() && (!siteKey || human)) handoff.mutate();
               }}
             >
+              {/* A money question: where it's done (the Plan & billing button) stays in sight above the form (21 Dec 2026). */}
+              {(() => { const last = msgs[msgs.length - 1]; return last?.role === "assistant" && last.actions?.length ? (
+                <div className="rounded-2xl bg-muted px-3.5 py-2.5 text-sm leading-relaxed text-foreground" data-testid="help-handoff-pointer">
+                  <AnswerBody text={last.content.replace("Someone will get back to you as soon as possible.", "").trim()} />
+                  <AnswerActions actions={last.actions} onGo={close} />
+                </div>
+              ) : null; })()}
               <div>
                 <p className="text-sm font-semibold text-foreground">Leave your question with us</p>
                 <p className="text-xs text-muted-foreground">Someone will get back to you as soon as possible.</p>

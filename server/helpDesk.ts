@@ -8,7 +8,7 @@ import type { Express, Request, RequestHandler } from "express";
 import crypto from "node:crypto";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
-import { getSessionEmail } from "./session.js";
+import { personEmail } from "./session.js";
 import { slackNote } from "./slack.js";
 import { onTextReply, sendSms, toE164 } from "./sms.js";
 import { helpQuestions, inboundEmails, podcasterProfiles, type HelpQuestionRow } from "../shared/schema.js";
@@ -240,4 +240,5 @@ export function registerHelpDesk(app: Express, requireAdmin: RequestHandler): vo
 }
 
 /** For /api/help/chat: who's asking, when we know. */
-export const askerEmail = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
+// The person themselves only: an admin viewing as them gets no account facts and files no question in their name.
+export const askerEmail = (req: Request) => personEmail(req);

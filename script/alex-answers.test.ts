@@ -61,3 +61,96 @@ test("the prompt carries the shape rules and the canned answers", () => {
   assert.ok(p.includes(QUICK_ANSWERS[0].a));
   assert.ok(KNOWLEDGE.length > 1000);
 });
+
+// ---- What Alex and every agent may answer (Andrew, 21 Dec 2026; server/answerRules.ts) ----
+import fs from "node:fs";
+import { answerHelp, GET_BACK } from "../server/help.js";
+import { OTHERS_PRIVATE_LINE } from "../server/answerRules.js";
+import { deskSensitive } from "../server/inboxDesk.js";
+import { personEmail, setSessionCookie, setAdminCookie } from "../server/session.js";
+
+const src = (f: string) => fs.readFileSync(new URL(`../server/${f}`, import.meta.url), "utf8");
+
+test("no agent treats 'any money matter' as off limits any more; each carries the same three rules", () => {
+  for (const f of ["help.ts", "guide.ts", "inbox.ts"]) {
+    assert.doesNotMatch(src(f), /any money matter/, f);
+    for (const r of ["PLATFORM_RULE", "moneyRule(", "OTHERS_RULE"]) assert.ok(src(f).includes(r), `${f} lacks ${r}`);
+  }
+  const p = systemPromptForTest();
+  assert.match(p, /Public plan prices, what each plan includes, and credits are platform facts/);
+  assert.match(p, /Plan & billing page, with \[\[GO:billing\]\]/);
+  assert.ok(p.includes(OTHERS_PRIVATE_LINE));
+  assert.match(p, /Don't hand it off and don't suggest the team might share it/);
+  assert.match(p, /Don't deflect a platform question/);
+  assert.doesNotMatch(p, /a specific person's booking or account/);
+  assert.match(p, /Never offer a person, a human or a call/);
+});
+
+// The model stands in: what it "says" comes back through answerHelp's own handling, as the chat would get it.
+async function asAlex(says: string) {
+  const real = globalThis.fetch, key = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = "test-key";
+  globalThis.fetch = (async () => Response.json({ id: "msg_test", type: "message", role: "assistant", model: "claude-opus-5", stop_reason: "end_turn", stop_sequence: null, content: [{ type: "text", text: says }], usage: { input_tokens: 1, output_tokens: 1 } })) as typeof fetch;
+  try { return await answerHelp([{ role: "user", content: "a question" }], { taken: 0, total: 0 }); }
+  finally { globalThis.fetch = real; if (key === undefined) delete process.env.ANTHROPIC_API_KEY; else process.env.ANTHROPIC_API_KEY = key; }
+}
+
+test("a refund: where it's done, the Plan & billing button, then the approved line and a hand-off", async () => {
+  const out = await asAlex("Refunds are on your **Plan & billing** page.\n[[GO:billing]]\n[[PRIVATE]]");
+  assert.equal(out.handoff, true);
+  assert.match(out.text, /Plan & billing/);
+  assert.ok(out.text.endsWith(GET_BACK), out.text);
+  assert.deepEqual(out.actions?.map((a) => a.guide), ["billing"]);
+  const said = await asAlex("Your invoices are on your **Plan & billing** page. Someone will get back to you as soon as possible.\n[[GO:billing]]\n[[PRIVATE]]");
+  assert.equal(said.text.split(GET_BACK).length, 2, "the line once, not twice");
+});
+
+test("legal, complaints and press: the approved line alone", async () => {
+  const out = await asAlex(`${GET_BACK}\n[[PRIVATE]]`);
+  assert.equal(out.text, GET_BACK);
+  assert.equal(out.handoff, true);
+  assert.equal(out.actions, undefined);
+});
+
+test("someone else's numbers: refused plainly, not handed off", async () => {
+  const out = await asAlex(OTHERS_PRIVATE_LINE);
+  assert.equal(out.handoff, false);
+  assert.equal(out.text, OTHERS_PRIVATE_LINE);
+  assert.doesNotMatch(out.text, /get back to you|check with the team/i);
+});
+
+test("a how-to and a price: answered, no hand-off", async () => {
+  const howTo = await asAlex("1. Open **Library**.\n2. Press **Make clips**.\n[[GO:library]]");
+  assert.equal(howTo.handoff, false);
+  const price = await asAlex("Scale is $19 a month and Pro is $49 a month.\n[[GO:billing]]");
+  assert.equal(price.handoff, false);
+  assert.match(price.text, /\$19 a month/);
+});
+
+test("the Inbox desk: a price question is routine, money details are not", () => {
+  assert.equal(deskSensitive("Pro is $49 a month and includes 90 credits.", "How much is Pro? Is it $49?"), null);
+  assert.equal(deskSensitive("Here are the steps.", "What does Scale cost per month?"), null);
+  for (const theirs of ["I want a refund", "Where's my invoice?", "I was charged twice", "How do I change my payment method?", "When is my payout?", "Can I get a discount?"]) {
+    assert.ok(deskSensitive("Here are the steps.", theirs), theirs);
+  }
+  for (const reply of ["We've issued your refund.", "Your billing date moved.", "Use promo code VET."]) assert.ok(deskSensitive(reply, "hi"), reply);
+});
+
+test("their account only to them: an admin viewing as them isn't the person", () => {
+  process.env.SESSION_SECRET ||= "test-secret-for-this-run-only";
+  const jar: string[] = [];
+  const res = { setHeader: (_n: string, v: string) => jar.push(v), append: (_n: string, v: string) => jar.push(v) } as never;
+  const cookie = (set: () => void) => { jar.length = 0; set(); return jar[0].split(";")[0]; };
+  const host = cookie(() => setSessionCookie(res, "host@example.com"));
+  const sameAdmin = cookie(() => setAdminCookie(res, "host@example.com"));
+  const otherAdmin = cookie(() => setAdminCookie(res, "team@example.com"));
+  const req = (...c: string[]) => ({ headers: { cookie: c.join("; ") } }) as never;
+  assert.equal(personEmail(req(host)), "host@example.com");
+  assert.equal(personEmail(req(host, sameAdmin)), "host@example.com");
+  assert.equal(personEmail(req(host, otherAdmin)), "", "viewing as");
+  assert.equal(personEmail(req()), "");
+  // Alex's account facts and question filing, the guide's account facts and the chat replies all go by it.
+  assert.match(src("helpDesk.ts"), /export const askerEmail = \(req: Request\) => personEmail\(req\);/);
+  assert.match(src("guide.ts"), /personEmail\(req\) === email\s*\?\s*runTool\("account_status"/);
+  assert.match(src("helpReplies.ts"), /const owner = \(req: Request\) => personEmail\(req\);/);
+});

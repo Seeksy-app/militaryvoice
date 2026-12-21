@@ -203,6 +203,17 @@ export function arriveCarry(res: Response, carry: string): number {
   return n;
 }
 
+/**
+ * The person themselves: the signed-in address, unless an admin signed in as someone else is viewing as them (Andrew,
+ * 21 Dec 2026: an admin viewing as an account isn't that person). For anything that answers about, or speaks for, one
+ * account: Alex's account facts, the guide's, and the answers kept for their chat. "" when it isn't them.
+ */
+export function personEmail(req: Request): string {
+  const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
+  const admin = (getAdminEmail(req) ?? "").trim().toLowerCase();
+  return email && (!admin || admin === email) ? email : "";
+}
+
 export function getAdminEmail(req: Request): string | null {
   const cookies = parseCookies(req.headers.cookie);
   const token = cookies[ADMIN_COOKIE_NAME];

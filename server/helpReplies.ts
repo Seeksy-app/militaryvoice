@@ -8,7 +8,7 @@
 import type { Express, Request, RequestHandler } from "express";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, schemaIsReady } from "./storage.js";
-import { getAdminEmail, getSessionEmail } from "./session.js";
+import { getSessionEmail, personEmail } from "./session.js";
 import { helpChatReplies, inboundEmails } from "../shared/schema.js";
 
 const EMAIL = /^[^@\s:<>]+@[^@\s:<>]+\.[^@\s:<>]+$/;
@@ -31,11 +31,7 @@ export async function keepChatReply(row: { id: number; toAddr: string; subject: 
 }
 
 /** Whose replies this browser may see: the signed-in person, and nobody viewing as them. */
-function owner(req: Request): string {
-  const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
-  const admin = (getAdminEmail(req) ?? "").trim().toLowerCase();
-  return email && (!admin || admin === email) ? email : "";
-}
+const owner = (req: Request) => personEmail(req);
 
 export function registerHelpReplies(app: Express, requireAdmin: RequestHandler): void {
   /** The chat, on each page and every minute or so: answers not yet seen. { signedIn: false } tells it to stop asking. */

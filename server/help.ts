@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { EventRow } from "../shared/schema.js";
 import { HELP_ARTICLES, QUICK_ANSWERS } from "./helpArticles.js";
 import { GUIDE_TARGETS, guideTarget } from "../shared/guideTargets.js";
+import { GET_BACK_LINE, OTHERS_RULE, OWN_ACCOUNT_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
 
 // The help chat. A visitor asks; Claude answers from what we actually know
 // about the site, and hands off to a person the moment it can't. No third
@@ -10,7 +11,7 @@ import { GUIDE_TARGETS, guideTarget } from "../shared/guideTargets.js";
 const HANDOFF = "[[HUMAN]]";
 const PRIVATE = "[[PRIVATE]]";
 export const CHECKING = "Hold on, let me check with the team.";
-export const GET_BACK = "Someone will get back to you as soon as possible.";
+export const GET_BACK = GET_BACK_LINE;
 
 export function isHelpAgentConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
@@ -206,8 +207,12 @@ Rules:
 - Answer exactly what was asked, first, and stop. Asked "when", give the time; asked "who", the name. No background they didn't ask for (who someone is, what the event is), no extra suggestions. One or two short sentences unless it's a how-to or they ask for more.
 ${SHAPE}
 - Use the on-screen labels exactly as the knowledge gives them. Say "SI" (never "AI") for our own smart features, and write Pōstify with the ō.
-- If the question is about a charge, refund, payment or any money matter, a legal matter, a complaint, or press: reply with exactly "Someone will get back to you as soon as possible." and end your reply with the exact token ${PRIVATE} on its own.
-- If it's about a specific person's booking or account, a partnership, or anything the knowledge doesn't cover, or the visitor asks for the team: reply with exactly "Hold on, let me check with the team." and end your reply with the exact token ${HANDOFF} on its own.
+${PLATFORM_RULE}
+${moneyRule(", with [[GO:billing]] on its own line", `End your reply with the exact token ${PRIVATE} on its own.`)}
+- A legal matter, a complaint, or press: reply with exactly "${GET_BACK_LINE}" and end your reply with the exact token ${PRIVATE} on its own.
+${OTHERS_RULE}
+${OWN_ACCOUNT_RULE(`when a YOUR ACCOUNT section follows, they are signed in as that account: answer from it. With no YOUR ACCOUNT section you can't see their account: reply with exactly "Hold on, let me check with the team." and end with the exact token ${HANDOFF} on its own.`)}
+- A partnership, anything the knowledge doesn't cover, or they ask for the team: reply with exactly "Hold on, let me check with the team." and end your reply with the exact token ${HANDOFF} on its own.
 - Never offer a person, a human or a call.
 - Never invent facts, dates, prices or policies. Never ask for passwords or codes.
 
@@ -256,7 +261,14 @@ export async function answerHelp(
   const sensitive = text.includes(PRIVATE);
   const handoff = sensitive || text.includes(HANDOFF);
   text = text.replace(PRIVATE, "").replace(HANDOFF, "").trim();
-  if (sensitive) return { text: GET_BACK, handoff: true, sensitive: true };
+  // Money: what she said (where it's done, and the Plan & billing button), always ending on the approved line.
+  // Legal, complaints and press: the approved line alone.
+  if (sensitive) {
+    const shaped = shapeAnswer(text);
+    const words = shaped.text.includes(GET_BACK) ? shaped.text : [shaped.text, GET_BACK].filter(Boolean).join(" ");
+    const billing = shaped.actions.filter((a) => a.guide === "billing");
+    return { text: words, handoff: true, sensitive: true, ...(billing.length ? { actions: billing } : {}) };
+  }
   if (handoff) return { text: text.replace(GO, "").replace(READ, "").trim() || CHECKING, handoff };
   const shaped = shapeAnswer(text);
   return { text: shaped.text || CHECKING, handoff, ...(shaped.actions.length ? { actions: shaped.actions } : {}) };

@@ -30,11 +30,15 @@ export type DeskMode = "off" | "dry" | "on";
 /** Free mail: a domain entry here would hold every customer who uses it, so the hold list refuses these as domains. */
 const FREE_MAIL = new Set(["gmail.com", "googlemail.com", "yahoo.com", "ymail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "mac.com", "aol.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "comcast.net", "att.net", "verizon.net"]);
 
-/** The reply never touches money, law, press or a promise of a person, whatever the model called it. ("Press" alone is a
- *  button in a how-to, so only press release / press kit / the press count.) */
-const REPLY_SENSITIVE = /\$\s?\d|\b(price|prices|pricing|cost|costs|fee|fees|paid|pay|paying|payment|refund|invoice|bill|billing|charge|charged|discount|coupon|promo code|offer|deal|contract|agreement|legal|lawyer|attorney|press release|press kit|the press|media inquiry|journalist|reporter|interview request|riverside|andrew|rymsha|a person|a human|someone will call|guarantee|subscription|cancel your|upgrade)\b/i;
-/** Their message: money, law, press, complaints, or Riverside go to Andrew no matter how plain the answer looks. */
-const INBOUND_SENSITIVE = /\$\s?\d|\b(price|pricing|how much|cost|refund|invoice|billing|charged|charge me|discount|coupon|contract|legal|lawyer|attorney|lawsuit|sue|press release|press kit|the press|media inquiry|journalist|reporter|riverside|andrew|complain|complaint|disappointed|unacceptable|terrible|angry|frustrated|scam|cancel my|unsubscribe me|delete my account)\b/i;
+// Money here means their money details, not prices (Andrew, 21 Dec 2026: public plan prices are platform facts and get
+// answered; billing, payment methods, payouts, refunds, invoices and price exceptions go to the team). server/answerRules.ts
+/** The reply never touches their money details, law, press or a promise of a person, whatever the model called it.
+ *  ("Press" alone is a button in a how-to, so only press release / press kit / the press count.) */
+const REPLY_SENSITIVE = /\b(paid|paying|payment|payments|payout|payouts|refund|refunds|invoice|invoices|bill|billing|charge|charged|chargeback|credit card|your card|discount|coupon|promo code|special offer|deal|contract|agreement|legal|lawyer|attorney|press release|press kit|the press|media inquiry|journalist|reporter|interview request|riverside|andrew|rymsha|a person|a human|someone will call|guarantee|subscription|cancel your|upgrade)\b/i;
+/** Their message: their money details, law, press, complaints, or Riverside go to Andrew no matter how plain the answer looks. */
+const INBOUND_SENSITIVE = /\b(refund|refunds|invoice|invoices|billing|billed|charged|charge me|chargeback|double charged|payment method|payment failed|my card|credit card|payout|payouts|get paid|discount|coupon|promo code|cheaper|contract|legal|lawyer|attorney|lawsuit|sue|press release|press kit|the press|media inquiry|journalist|reporter|riverside|andrew|complain|complaint|disappointed|unacceptable|terrible|angry|frustrated|scam|cancel my|unsubscribe me|delete my account)\b/i;
+/** The first sensitive words in a routine reply or the message it answers, or null. */
+export const deskSensitive = (reply: string, theirs: string): string | null => reply.match(REPLY_SENSITIVE)?.[0] ?? theirs.match(INBOUND_SENSITIVE)?.[0] ?? null;
 
 const today = () => new Date().toISOString().slice(0, 10);
 const isEmail = (s: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s);
@@ -89,7 +93,7 @@ export async function routineGate(row: InboundEmailRow, text: string, category: 
   if (row.replyFrom === "team" || row.replyFrom === "riccoh") return { mode, refuse: "Someone on the team already answered this one." };
   if (await storage.getSetting(`send-key:last:${row.id}`).catch(() => null)) return { mode, refuse: "This message already had a reply with the key." };
   const theirs = `${row.subject}\n${row.bodyText}`.slice(0, 6000);
-  const hit = text.match(REPLY_SENSITIVE)?.[0] ?? theirs.match(INBOUND_SENSITIVE)?.[0];
+  const hit = deskSensitive(text, theirs);
   if (hit) return { mode, refuse: `Touches "${hit}": money, legal, press, complaints and anything in Andrew's name go to him.` };
   // A routine reply links only to our own site: an email can't talk the desk into sending someone else's link.
   const foreign = (text.match(/https?:\/\/[^\s<>()"']+/gi) ?? []).find((u) => !/^https?:\/\/([a-z0-9-]+\.)*militaryvoices?\.(io|ai)(\/|$)/i.test(u));

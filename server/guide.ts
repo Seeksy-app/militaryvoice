@@ -16,9 +16,10 @@
 import Anthropic from "@anthropic-ai/sdk";
 import express, { type Express, type Request, type RequestHandler } from "express";
 import { storage } from "./storage.js";
-import { getSessionEmail } from "./session.js";
+import { getSessionEmail, personEmail } from "./session.js";
 import { KNOWLEDGE, CHECKING, GET_BACK } from "./help.js";
 import { learnedForAlex } from "./helpDesk.js";
+import { GET_BACK_LINE, OTHERS_RULE, OWN_ACCOUNT_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
 
 const NOT_SURE = "I'm not sure about that one. Leave a note and someone will get back to you as soon as possible.";
 import { runTool } from "./teamDesk.js";
@@ -85,7 +86,11 @@ How to answer:
 - Use the on-screen labels exactly as the knowledge gives them. Write Pōstify with the ō. Say "SI" (never "AI") for the platform's own smart features; you yourself are an "AI guide".
 - When one of the pages below does what they want, end with the exact token [[OPEN:<id>]] on its own. Don't ask "Want me to open it?" in your words: the card under your reply asks that. Offer one page at a time, only from this list, and only when it helps with what they asked: never offer to connect or set up something their account already has. You never click, change, pay, send, post or delete anything yourself: you open the page and point, and they do it. If they ask you to do one of those, say "That part's yours to press, but I can show you where it is." and offer the page. Never say "I'll do it for you" or "let me click".
 - If they ask you to go by another name ("call you Sam"), say you'd be glad to, and end with the token [[NAME:<the name>]].
-- If the question is about a charge, refund, payment or any money matter, a legal matter, a complaint, or press: reply with exactly "Someone will get back to you as soon as possible." and end with the exact token ${PRIVATE} on its own.
+${PLATFORM_RULE}
+${moneyRule(" (end with [[OPEN:billing]])", `End with the exact token ${PRIVATE} on its own.`)}
+- A legal matter, a complaint, or press: reply with exactly "${GET_BACK_LINE}" and end with the exact token ${PRIVATE} on its own.
+${OTHERS_RULE}
+${OWN_ACCOUNT_RULE("THIS ACCOUNT below is theirs and they are signed in as it: answer from it. When it says the account can't be shown, don't guess about it.")}
 - If you don't know, or it needs something you can't see or do, or they ask for the team: reply with exactly "Hold on, let me check with the team." and end with the exact token ${HANDOFF} on its own.
 - Never offer a person, a human or a call. Never ask for passwords or codes.
 
@@ -95,6 +100,9 @@ ${GUIDE_TARGETS.map((x) => `- ${x.id}: ${x.label}: ${x.about}`).join("\n")}
 KNOWLEDGE:
 ${KNOWLEDGE}`;
 }
+
+/** What the guide sees instead of the account while an admin views as them. */
+export const VIEW_AS_ACCOUNT = "The account can't be shown here: someone from the team is viewing as this person.";
 
 type Turn = { role: "user" | "assistant"; content: string };
 export async function guideAnswer(turns: Turn[], g: GuideSettings, account: string, learned: string): Promise<{ text: string; handoff: boolean; sensitive: boolean; open?: string; rename?: string }> {
@@ -117,7 +125,8 @@ export async function guideAnswer(turns: Turn[], g: GuideSettings, account: stri
   const open = text.match(OPEN)?.[1];
   const rename = cleanName(text.match(NAME)?.[1]);
   text = text.replace(PRIVATE, "").replace(HANDOFF, "").replace(OPEN, "").replace(NAME, "").trim();
-  if (sensitive) return { text: GET_BACK, handoff: true, sensitive: true };
+  // Money: where it's done (and the Plan & billing page), always ending on the approved line. Legal, complaints, press: the line alone.
+  if (sensitive) return { text: text.includes(GET_BACK) ? text : [text, GET_BACK].filter(Boolean).join(" "), handoff: true, sensitive: true, ...(open === "billing" ? { open } : {}) };
   return { text: text || CHECKING, handoff, sensitive: false, ...(open && guideTarget(open) ? { open } : {}), ...(rename ? { rename } : {}) };
 }
 
@@ -190,7 +199,10 @@ export function registerGuide(app: Express, requireHostSession: RequestHandler, 
     if (!turns.length || turns[turns.length - 1].role !== "user") return res.status(400).json({ message: "Ask something first." });
     try {
       const [account, learned] = await Promise.all([
-        runTool("account_status", { email }, { who: `guide:${email}`, draft: null, links: [] }).catch(() => "{}"),
+        // Their account only to them: an admin viewing as them gets none of it (Andrew, 21 Dec 2026).
+        personEmail(req) === email
+          ? runTool("account_status", { email }, { who: `guide:${email}`, draft: null, links: [] }).catch(() => "{}")
+          : Promise.resolve(VIEW_AS_ACCOUNT),
         learnedForAlex().catch(() => ""),
       ]);
       const out = await guideAnswer(turns, g, account, learned);

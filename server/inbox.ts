@@ -11,6 +11,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { storage } from "./storage.js";
 import { KNOWLEDGE } from "./help.js";
 import { accountFactsFor, ACCOUNT_RULES, senderVerified } from "./accountFacts.js";
+import { OTHERS_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
 import type { InboundEmailRow } from "../shared/schema.js";
 
 export interface InboundDraft {
@@ -152,6 +153,9 @@ Rules:
 - Use only the facts in the context. Never invent times, links, names or promises.
 - Never say a change is done. Say what will happen and who will confirm ("I'll move you and confirm by tomorrow").
 - If they ask to cancel, acknowledge it kindly, do not argue, and say someone on the team will confirm.
+${PLATFORM_RULE}
+${moneyRule(" (https://www.militaryvoices.io/host/dashboard/billing)", 'Set "needsPerson" to true.')}
+${OTHERS_RULE}
 - If they ask a question you cannot answer from the context, say someone will get back to them as soon as possible. Never promise "a person", "a human", a call, or a time ("shortly", "today").
 - Give times in Eastern and, when the sender's signature shows another zone, in theirs too.
 - Address them by first name if known. End with the signature line only.
