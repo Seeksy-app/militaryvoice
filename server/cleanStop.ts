@@ -8,7 +8,7 @@
 import type { Express, RequestHandler } from "express";
 import { and, eq } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
-import { recordings, type CleanResult } from "../shared/schema.js";
+import { recordings } from "../shared/schema.js";
 
 const KEY = (id: number) => `clean-stopped:${id}`;
 const isStopped = async (id: number) => Boolean(await storage.getSetting(KEY(id)));
@@ -19,13 +19,17 @@ async function swap(id: number, was: string, next: string): Promise<boolean> {
   return rows.length === 1;
 }
 
-/** What a worker says about a clean. False when it was stopped: then nothing more is done with it. */
-export async function saveCleanReport(rec: { id: number; clean: string }, out: CleanResult): Promise<boolean> {
+/**
+ * What a worker says about a clean, worked out from the state as it is right now (`next`; null: nothing to change).
+ * False when it was stopped: then nothing more is done with it.
+ */
+export async function saveCleanReport(rec: { id: number; clean: string }, next: (was: string) => object | null): Promise<boolean> {
   await schemaIsReady();
   let was = rec.clean;
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     if (await isStopped(rec.id)) return false;
-    if (await swap(rec.id, was, JSON.stringify(out))) return true;
+    const to = next(was);
+    if (!to || await swap(rec.id, was, JSON.stringify(to))) return true;
     // Changed since we read it: look again, in case it was the stop.
     const [row] = await db.select({ clean: recordings.clean }).from(recordings).where(eq(recordings.id, rec.id)).limit(1);
     if (!row) return false;

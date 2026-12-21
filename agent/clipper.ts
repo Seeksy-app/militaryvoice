@@ -57,6 +57,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { textPath, fitSize, textWidth } from "../server/textPath.js";
 import { cutList, snapToAudio, keepRanges, selectGraph, envelope, type Word } from "./refine.js";
+import { cleanPicture, soundGraph, watchFfmpeg } from "./cleanVideo.js";
 import { captionTrack, type CaptionStyle, type TimedWord } from "./wordCaptions.js";
 import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
@@ -1460,14 +1461,24 @@ async function uploadBig(file: string, contentType: string): Promise<string> {
  */
 async function cleanEpisode(job: Job, source: string, dir: string, keepVideo?: string): Promise<{ start: number; end: number }[] | null> {
   if ((process.env.CLEAN_EPISODE ?? "1") === "0") return null;
-  const report = (b: Record<string, unknown>) => api("POST", `/api/agent/clip-jobs/${job.recordingId}/clean`, b).catch(() => {});
+  // Every step counts as progress, or the 25-minute watchdog counts from the last clip (recording 567, 21 Dec).
+  const alive = () => { lastProgress.set(job.recordingId, Date.now()); };
+  const report = (b: Record<string, unknown>) => { alive(); return api("POST", `/api/agent/clip-jobs/${job.recordingId}/clean`, b).catch(() => {}); };
+  let pct = 0;
+  // In hand: told to the site every minute, and handed back by release() if this worker stops part-way.
+  cleaning.add(job.recordingId);
+  const beat = setInterval(() => { api("POST", `/api/agent/clip-jobs/${job.recordingId}/clean/beat`, { pct: Math.round(pct) }).catch(() => {}); }, 60_000);
+  /** An ffmpeg whose own progress keeps the job alive. */
+  const watched = (args: string[], moved: (at: { sec: number; frames: number }) => void = () => {}) => slot(() => { alive(); return watchFfmpeg(args, (at) => { alive(); moved(at); }); });
+  const graphFlag = process.env.FFMPEG_GRAPH_FLAG || "-filter_complex_script";
+  const took = (from: number) => `${Math.round((Date.now() - from) / 1000)}s`;
   try {
-    await report({ status: "running" });
+    await report({ status: "running", start: true });
     console.log(`[${job.recordingId}] cleaning the episode…`);
     const words = await wordsFor(source, dir);
     if (!words.length) throw new Error("no word timings to clean with");
     const pcmFile = path.join(dir, "clean.pcm");
-    await ffmpeg(["-i", source, "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", pcmFile]);
+    await watched(["-i", source, "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", pcmFile]);
     const env = envelope(await fs.readFile(pcmFile));
     await fs.rm(pcmFile, { force: true });
     const duration = env.length * 0.01;
@@ -1481,11 +1492,16 @@ async function cleanEpisode(job: Job, source: string, dir: string, keepVideo?: s
       return null;
     }
 
-    // Audio: one pass, only the sound.
+    // The sound: one pass makes the MP3, and the track the video gets.
+    const hasVideo = /Video:/.test(await run("ffprobe", ["-hide_banner", "-i", source]).catch((e: Error) => e.message));
+    const picture = (process.env.CLEAN_VIDEO ?? "1") !== "0" && hasVideo && duration <= 2 * 3600;
     const audioGraph = path.join(dir, "clean-audio.txt");
-    await fs.writeFile(audioGraph, keeps.map((k, i) => `[0:a]atrim=start=${k.start.toFixed(3)}:end=${k.end.toFixed(3)},asetpts=PTS-STARTPTS[a${i}]`).join(";") + ";" + keeps.map((_, i) => `[a${i}]`).join("") + `concat=n=${keeps.length}:v=0:a=1[a]`);
+    await fs.writeFile(audioGraph, soundGraph(keeps, picture));
     const mp3 = path.join(dir, `${job.recordingId}-clean.mp3`);
-    await ffmpeg(["-i", source, "-filter_complex_script", audioGraph, "-map", "[a]", "-c:a", "libmp3lame", "-b:a", "192k", mp3]);
+    const sound = path.join(dir, "clean-sound.m4a");
+    let from = Date.now();
+    await watched(["-i", source, graphFlag, audioGraph, "-map", "[mp3]", "-c:a", "libmp3lame", "-b:a", "192k", mp3, ...(picture ? ["-map", "[snd]", "-c:a", "aac", "-b:a", "160k", sound] : [])]);
+    console.log(`[${job.recordingId}]   clean sound made in ${took(from)}`);
     const audioKey = await uploadBig(mp3, "audio/mpeg");
     await fs.rm(mp3, { force: true });
     console.log(`[${job.recordingId}]   clean audio uploaded`);
@@ -1493,14 +1509,21 @@ async function cleanEpisode(job: Job, source: string, dir: string, keepVideo?: s
 
     // Video, 720p — the heavy part, and optional.
     let videoKey: string | undefined;
-    const hasVideo = /Video:/.test(await run("ffprobe", ["-hide_banner", "-i", source]).catch((e: Error) => e.message));
-    if ((process.env.CLEAN_VIDEO ?? "1") !== "0" && hasVideo && duration <= 2 * 3600) {
-      const graph = path.join(dir, "clean-video.txt");
-      // One pass over the episode (selectGraph), not a branch per cut: the
-      // trim-per-cut graph ran a 61-minute episode at 100% CPU for over an hour.
-      await fs.writeFile(graph, selectGraph(keeps));
+    if (picture) {
       const mp4 = path.join(dir, `${job.recordingId}-clean.mp4`);
-      await ffmpeg(["-i", source, "-filter_complex_script", graph, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", process.env.CLEAN_PRESET || "superfast", "-crf", "23", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", mp4]);
+      from = Date.now();
+      try {
+        // One slot is left for whoever else is waiting: a long episode never holds every ffmpeg.
+        const side = Math.max(1, Math.min(4, FFMPEG_SLOTS - 1));
+        await cleanPicture({ source, sound, keeps, dir, out: mp4, side, threads: Math.max(1, Math.ceil(cpuLimit() / side)), preset: process.env.CLEAN_PRESET || "superfast", go: watched, pct: (n) => { pct = n; } });
+      } catch (err) {
+        console.warn(`[${job.recordingId}]   the video in parts didn't work (${(err as Error).message}), making it in one pass`);
+        const graph = path.join(dir, "clean-video.txt");
+        await fs.writeFile(graph, selectGraph(keeps));
+        await watched(["-i", source, graphFlag, graph, "-map", "[v]", "-map", "[a]", "-c:v", "libx264", "-preset", process.env.CLEAN_PRESET || "superfast", "-crf", "23", "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", mp4], (at) => { pct = Math.min(100, (at.sec / Math.max(1, duration - removed)) * 100); });
+      }
+      console.log(`[${job.recordingId}]   clean video made in ${took(from)}`);
+      alive();
       videoKey = await uploadBig(mp4, "video/mp4");
       if (keepVideo) await fs.copyFile(mp4, keepVideo);
       await fs.rm(mp4, { force: true });
@@ -1516,6 +1539,9 @@ async function cleanEpisode(job: Job, source: string, dir: string, keepVideo?: s
     console.warn(`[${job.recordingId}] clean episode failed: ${(err as Error).message}`);
     await report({ status: "failed", error: (err as Error).message });
     return null;
+  } finally {
+    clearInterval(beat);
+    cleaning.delete(job.recordingId);
   }
 }
 
@@ -3433,6 +3459,8 @@ async function handle(job: Job): Promise<void> {
 const holding = new Set<number>();
 /** Episode edits in hand: a redeploy mid-edit hands those back too. */
 const editing = new Set<number>();
+/** Clean episodes in hand: handed back too, so one cut off is made again, or marked failed, never left "running". */
+const cleaning = new Set<number>();
 
 /** Which machine this is, in its notes: "vps" on the Alex VPS (WORKER_NAME), "render" on Render. */
 const WORKER = (process.env.WORKER_NAME || (process.env.RENDER ? "render" : os.hostname())).slice(0, 40);
@@ -3462,8 +3490,10 @@ async function release(why = "stopping"): Promise<void> {
   await api("POST", "/api/agent/worker-note", { text: `${WORKER}: ${why} · holding ${[...holding].join(", ") || "nothing"} · ${memoryNote()}` }).catch(() => {});
   const ids = [...holding];
   const edits = [...editing];
+  const cleans = [...cleaning];
   holding.clear();
   editing.clear();
+  cleaning.clear();
   await Promise.all([
     ...ids.map(async (id) => {
       console.log(`\nhanding #${id} back to the queue…`);
@@ -3471,6 +3501,10 @@ async function release(why = "stopping"): Promise<void> {
         console.error(`could not release #${id}: ${(err as Error).message} — it will be reclaimed in 10 minutes`),
       );
     }),
+    // A restart for new code isn't the episode's fault; only a stall counts towards giving up on it.
+    ...cleans.map((id) => api("POST", `/api/agent/clip-jobs/${id}/clean/stop`, { counted: why === "stalled" }).catch((err) =>
+      console.error(`could not release #${id}'s clean episode: ${(err as Error).message} — it will be reclaimed in 15 minutes`),
+    )),
     ...edits.map(async (id) => {
       console.log(`\nhanding #${id}'s edit back to the queue…`);
       await api("POST", `/api/agent/episode-edits/${id}/failed`, { requeue: true }).catch((err) =>

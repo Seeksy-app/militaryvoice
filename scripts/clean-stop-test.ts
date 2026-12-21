@@ -14,6 +14,7 @@ const ok = (name: string, cond: unknown, seen?: unknown) => { if (cond) pass++; 
 const { db, storage, schemaIsReady } = await import("../server/storage.js");
 const { sql, eq, like } = await import("drizzle-orm");
 const { recordings } = await import("../shared/schema.js");
+const { claimCleanJob } = await import("../server/cleanJobs.js");
 const [{ d }] = (await db.execute(sql`SELECT current_database() AS d`)) as unknown as { d: string }[];
 if (d !== "nl_test") throw new Error(`Wrong database: ${d}`);
 await schemaIsReady();
@@ -41,12 +42,14 @@ ok("stopped", s.status === 200 && s.j.ok && s.j.id === r.id && s.j.title === "St
 const after = await get(r.id);
 ok("only the clean's state changed", after.clean === "" && JSON.stringify({ ...after, clean: 0 }) === JSON.stringify({ ...before, clean: 0 }), after);
 ok("what it was is kept aside", JSON.parse((await storage.getSetting(`clean-stopped:${r.id}`))!).was === before.clean);
-ok("no worker picks it up again", (await storage.claimCleanJob()) === undefined);
+ok("no worker picks it up again", (await claimCleanJob()) === undefined);
 ok("another recording's clean isn't touched", (await get(other.id)).clean === other.clean);
 ok("stopping twice is fine", (await stop(r.id)).j.was === "stopped");
 
 const late = [await agent(`/api/agent/clip-jobs/${r.id}/clean`, { status: "running", audioKey: "clean/b.mp3" }), await agent(`/api/agent/clip-jobs/${r.id}/clean`, done), await agent(`/api/agent/clip-jobs/${r.id}/clean`, { status: "failed", error: "x" })];
 ok("late reports are taken and ignored", late.every((x) => x.status === 200 && x.j.stopped === true), late);
+const gone = await agent(`/api/agent/clip-jobs/${r.id}/clean/stop`, {}), beat = await agent(`/api/agent/clip-jobs/${r.id}/clean/beat`, { pct: 40 });
+ok("nor does a worker shutting down, or its beat, bring it back", gone.j.stopped === true && beat.status === 200 && (await get(r.id)).clean === "", gone);
 ok("so there's no state and no Library copy", (await get(r.id)).clean === "" && (await copies()) === 0);
 
 // An ordinary one still works, which also shows the copy would have been filed
@@ -58,13 +61,13 @@ ok("nor one that isn't being made, nor one that isn't there", (await stop(bare.i
 
 // Clean again, after a stop
 ok("clean again puts it back", (await asAdmin(`/api/admin/recordings/${r.id}/reclean`)).status === 200 && JSON.parse((await get(r.id)).clean).status === "queued");
-ok("a worker gets it", (await storage.claimCleanJob())?.id === r.id);
+ok("a worker gets it", (await claimCleanJob())?.id === r.id);
 await agent(`/api/agent/clip-jobs/${r.id}/clean`, { status: "running" });
 await agent(`/api/agent/clip-jobs/${r.id}/clean`, done);
 ok("and it finishes as usual", JSON.parse((await get(r.id)).clean).status === "done" && (await copies()) === 2);
 // Queued, stopped, then clipped again: the clean that follows the clips counts
 const q = await add({ status: "queued", at: ago(1) }, { layoutSuggestion: "{}" });
-ok("a queued one can be stopped", (await stop(q.id)).j.was === "queued" && (await storage.claimCleanJob()) === undefined);
+ok("a queued one can be stopped", (await stop(q.id)).j.was === "queued" && (await claimCleanJob()) === undefined);
 await asAdmin(`/api/admin/recordings/${q.id}/reclip`);
 const job = await agent("/api/agent/clip-jobs/claim", {});
 ok("clipping it again allows its clean", job.j.job?.recordingId === q.id && !(await agent(`/api/agent/clip-jobs/${q.id}/clean`, done)).j.stopped && JSON.parse((await get(q.id)).clean).status === "done", job);
@@ -78,5 +81,13 @@ for (let i = 0; i < 25; i++) {
   if (st.status === 200 ? row.clean !== "" || filed : JSON.parse(row.clean).status !== "done" || filed !== 1) { clash++; console.log("clash", st.status, row.clean, filed); }
 }
 ok("a stop and a finish at the same moment never half-happen", clash === 0, clash);
+let back = 0;
+for (let i = 0; i < 25; i++) {
+  const x = await add({ status: "running", at: ago(1), since: ago(9), tries: 1 });
+  const [st] = await Promise.all([stop(x.id), agent(`/api/agent/clip-jobs/${x.id}/clean/stop`, {}), agent(`/api/agent/clip-jobs/${x.id}/clean/beat`, { pct: 50 })]);
+  const row = await get(x.id);
+  if (st.status === 200 ? row.clean !== "" : !["queued", "running"].includes(JSON.parse(row.clean || "{}").status)) { back++; console.log("back", st.status, row.clean); }
+}
+ok("a stop that worked stays stopped while the worker shuts down", back === 0, back);
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -1659,6 +1659,10 @@ export interface CleanResult {
   /** The stretches of the original kept, [start, end] seconds — to place original times in the clean episode. */
   keeps?: [number, number][];
   error?: string;
+  /** While it's being made: when this run first started, how many tries it's had, how much of the video is done (server/cleanRuns.ts). */
+  since?: string;
+  tries?: number;
+  pct?: number;
   at: string;
 }
 

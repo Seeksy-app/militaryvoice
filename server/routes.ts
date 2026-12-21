@@ -10,6 +10,8 @@ import sharp from "sharp";
 import { storage, db } from "./storage.js";
 import { sql } from "drizzle-orm";
 import { requireHuman, turnstileSiteKey } from "./turnstile.js";
+import { afterReport, afterStop, parseClean } from "./cleanRuns.js";
+import { beatClean, claimCleanJob } from "./cleanJobs.js";
 import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, type HelpTurn } from "./help.js";
 import { registerHelpDesk, openQuestion, askerEmail, learnedForAlex, WAIT_MS, waitingHelpRow } from "./helpDesk.js";
 import { accountFactsFor, ACCOUNT_RULES, registerAccountFactsAdmin } from "./accountFacts.js";
@@ -7925,7 +7927,7 @@ export function registerRoutes(app: Express): void {
     // Its clips are being made again, and a clean episode follows them.
     if (rec) await allowClean(rec.id).catch((err) => console.error("Couldn't allow the clean again:", err));
     if (!rec) {
-      rec = await storage.claimCleanJob();
+      rec = await claimCleanJob();
       cleanOnly = Boolean(rec);
     }
     // Nothing to clip: an episode for Ask my show to learn (transcribe).
@@ -8241,7 +8243,7 @@ export function registerRoutes(app: Express): void {
       at: new Date().toISOString(),
     };
     // Stopped by us meanwhile: no state, no copy, no notice (cleanStop.ts).
-    if (!(await saveCleanReport(rec, out))) return res.json({ ok: true, stopped: true });
+    if (!(await saveCleanReport(rec, (was) => afterReport(parseClean(was), out, b.start === true)))) return res.json({ ok: true, stopped: true });
     // The clean episode goes straight into the Library, as its own recording
     // beside the original (which is never touched). Pōstify is for clips.
     if (status === "done" && out.videoKey && rec.email) {
@@ -8252,6 +8254,22 @@ export function registerRoutes(app: Express): void {
       const cut = Math.round((out.removedSec ?? 0) / 60);
       pushAfter(rec.email, { title: "Your clean episode is ready", body: `${rec.title || "Your episode"}${cut ? `, ${cut} minute${cut === 1 ? "" : "s"} shorter` : ""}. It's in your Library.`, url: "/host/dashboard/recordings", tag: `clean-${rec.id}` });
     }
+  });
+
+  /** "Still on it", every minute while a worker has a clean episode in hand. */
+  app.post("/api/agent/clip-jobs/:id/clean/beat", requireAgent, async (req, res) => {
+    await beatClean(Number(req.params.id), Math.max(0, Math.min(100, Math.round(Number(req.body?.pct) || 0))));
+    res.json({ ok: true });
+  });
+
+  /** The worker is stopping with a clean episode in hand: queue it again, or fail it when it has been cut off too often. */
+  app.post("/api/agent/clip-jobs/:id/clean/stop", requireAgent, async (req, res) => {
+    const rec = await storage.getRecording(Number(req.params.id));
+    if (!rec) return res.status(404).json({ message: "No such recording." });
+    let next: ReturnType<typeof afterStop> = null;
+    const kept = await saveCleanReport(rec, (was) => (next = afterStop(parseClean(was), req.body?.counted === true)));
+    if (!kept) return res.json({ ok: true, stopped: true });
+    res.json({ ok: true, status: (next as ReturnType<typeof afterStop>)?.status ?? null });
   });
 
   /** Keep the clean episode: saved as its own recording next to the original. */

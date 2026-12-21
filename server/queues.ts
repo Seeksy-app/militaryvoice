@@ -42,14 +42,17 @@ type Def = {
 // ---- SQL helpers: times are ISO text columns; job blobs are JSON text with "status" and "at" ----
 const ts = (col: string) => sql.raw(`nullif(${col}, '')::timestamptz`);
 const mins = (col: string) => sql.raw(`floor(extract(epoch from (now() - nullif(${col}, '')::timestamptz)) / 60)::int`);
-const jstat = (col: string) => sql.raw(`substring(${col} from '"status":"([a-z_]+)"')`);
-const jat = (col: string) => `substring(${col} from '"at":"([^"]+)"')`;
+// ": ?": a blob Postgres itself rewrote has a space after the colon.
+const jstat = (col: string) => sql.raw(`substring(${col} from '"status": ?"([a-z_]+)"')`);
+const jat = (col: string) => `substring(${col} from '"at": ?"([^"]+)"')`;
+/** When the run first started, which a retry or a minute-by-minute "still on it" doesn't move. */
+const jsince = (col: string) => `coalesce(substring(${col} from '"since": ?"([^"]+)"'), ${jat(col)})`;
 const jerr = (col: string) => sql.raw(`substring(${col} from '"error":"([^"]{0,200})')`);
 const DAY = sql`now() - interval '24 hours'`;
 
 /** A recording job kept as JSON in one column of recordings (episode edits, clean, music, suggest). */
-function recJob(key: string, name: string, col: string, waitRed: number, runRed: number): Def {
-  const st = jstat(col), at = jat(col);
+function recJob(key: string, name: string, col: string, waitRed: number, runRed: number, at = jat(col)): Def {
+  const st = jstat(col);
   return {
     key, group: "worker", name, link: { label: "Recordings & clips", href: "/admin/clips" }, waitRed, runRed, failedAmber: true,
     agg: () => sql`select
@@ -156,7 +159,7 @@ export const QUEUES: Def[] = [
   },
   recJob("edits", "Episode edits (intro and outro too)", "episode_edit", 60, 30),
   statusTable({ key: "clip-edits", group: "worker", name: "Clip text edits", link: { label: "Recordings & clips", href: "/admin/clips" }, table: "clips", col: "edit_status", wait: ["queued"], run: ["running"], waitAt: "t.edit_at", runAt: "t.edit_at", waitRed: 30, runRed: 15, failedAmber: true, what: "coalesce(nullif(t.title, ''), 'Clip')", error: "t.edit_error", email: "t.email" }),
-  recJob("clean", "Clean episode", "clean", 180, 60),
+  recJob("clean", "Clean episode", "clean", 180, 45, jsince("clean")),
   recJob("music", "Music mix", "music_mix", 30, 30),
   recJob("suggest", "Suggest edits", "edit_suggest", 30, 30),
   statusTable({ key: "imports", group: "worker", name: "Zoom and link imports", link: { label: "Recordings & clips", href: "/admin/clips" }, table: "recordings", wait: ["Importing"], run: [], waitAt: "t.started_at", runAt: "t.import_claimed_at", failedAt: "t.started_at", waitRed: 60, what: "coalesce(nullif(t.title, ''), 'Import')", error: "t.error", email: "t.email" }),
