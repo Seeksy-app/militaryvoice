@@ -7624,7 +7624,7 @@ export function registerRoutes(app: Express): void {
   registerContactProfile(app, requireAdmin);
   registerShowMove(app, requireAdmin);
   registerTrash(app, requireHostSession);
-  registerMyStudio(app, requireHostSession, { youtubeToken });
+  registerMyStudio(app, requireHostSession, { youtubeToken, requireAdmin });
   // Conversation starters: the hidden listener on the Alex VPS (agent/starters.ts) asks these with the agent token.
   registerStarters(app, requireAgent, requireAdmin);
   // Live captions (30 Nov): the captions worker on the Alex VPS (agent/liveCaptions.ts), the host's two settings, the .srt/.vtt.

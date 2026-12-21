@@ -20,7 +20,7 @@ import { wakeCaptions } from "./captionsWake.js";
 import { bumpLookRev, noteMusicOnAir, registerRoomStage, roomTemplateUrl, useRoomKit, v3For } from "./roomStage.js";
 import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
 import { inviteShow, ownerShows, studioShow, studioShowKey, studioTitle, studioTypedTitle, studioTypedTitleKey, TYPED_TITLE_MAX } from "./hostShows.js";
-import { markStudioStatus, registerStudioSetups } from "./studioSetups.js";
+import { endStudioSession, markStudioStatus, registerStudioSetups } from "./studioSetups.js";
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
 import { SITE_ORIGIN } from "./origins.js";
 
@@ -94,6 +94,8 @@ async function settle(s: PersonalStudioRow): Promise<PersonalStudioRow> {
  * the "first seen empty" time is kept in settings between passes.
  */
 const EMPTY_GRACE_MS = 2 * 60_000;
+/** The earlier of two start times, skipping an empty one. */
+const earliest = (...times: string[]) => times.filter(Boolean).sort()[0] ?? "";
 const realPerson = (identity: string) => /^(owner|guest)-/.test(identity);
 const emptyKey = (id: number) => `studio-empty:${id}`;
 export async function runStudioEmptyPass(nowMs = Date.now()): Promise<{ running: number; waiting: number[]; ended: number[] }> {
@@ -117,6 +119,8 @@ export async function runStudioEmptyPass(nowMs = Date.now()): Promise<{ running:
     const recorded = !!s.recordingEgressId;
     if (live) await stopEgressById(s.liveEgressId).catch(() => {});
     if (recorded) await stopEgressById(s.recordingEgressId).catch(() => {});
+    // The session ended when the studio emptied, not two minutes later.
+    await endStudioSession(s.id, live ? "live" : "recorded", earliest(s.liveSince, s.recordingSince), since).catch((e) => console.warn("[studios] ended:", (e as Error).message));
     const [after] = await db.update(personalStudios).set({ ...(live ? { liveEgressId: "", liveSince: "", liveWatchUrl: "" } : {}), ...(recorded ? { recordingEgressId: "", recordingSince: "" } : {}) }).where(eq(personalStudios.id, s.id)).returning();
     if (after) await syncStudioMeter(after);
     await storage.setSetting(key, "");
@@ -137,9 +141,9 @@ export async function roomInviteLink(email: string): Promise<string> {
   return `${ORIGIN}/my-studio/join/${s.inviteToken}`;
 }
 
-export function registerMyStudio(app: Express, requireHostSession: RequestHandler, deps: { youtubeToken: (email: string) => Promise<string | null> }) {
+export function registerMyStudio(app: Express, requireHostSession: RequestHandler, deps: { youtubeToken: (email: string) => Promise<string | null>; requireAdmin: RequestHandler }) {
   registerRoomStage(app, requireHostSession);
-  registerStudioSetups(app, requireHostSession);
+  registerStudioSetups(app, requireHostSession, deps.requireAdmin);
   // Podcasting's saved look is read through its key, and a save refreshes any room that is live.
   useRoomKit({ roomLookKey });
   onLookSaved((studioId, look) => bumpLookRev(studioId, look.rev));
@@ -377,10 +381,12 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         void noteMusicOnAir(s.id);
         // The studio they're in shows Recorded on the Studios page (28 Nov), and carries this recording so its card can
         // show a frame from it (UI/UX via PM, 30 Nov). Never holds up or fails the recording.
-        void markStudioStatus(s.id, "recorded", rec.id).catch((e) => console.warn("[studios] recorded:", (e as Error).message));
+        await markStudioStatus(s.id, "recorded", rec.id, !!s.liveEgressId).catch((e) => console.warn("[studios] recorded:", (e as Error).message));
         await syncStudioMeter(s);
       } else if (!on && s.recordingEgressId) {
         await stopEgressById(s.recordingEgressId).catch(() => {});
+        // While they're live the line is the live show's, and it ends with it.
+        if (!s.liveEgressId) await endStudioSession(s.id, "recorded", s.recordingSince).catch((e) => console.warn("[studios] ended:", (e as Error).message));
         [s] = await db.update(personalStudios).set({ recordingEgressId: "", recordingSince: "" }).where(eq(personalStudios.id, s.id)).returning();
         await syncStudioMeter(s);
       }
@@ -428,10 +434,12 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         [s] = await db.update(personalStudios).set({ liveEgressId: egressId, liveSince: now(), liveWatchUrl: watchUrl }).where(eq(personalStudios.id, s.id)).returning();
         await syncStudioMeter(s);
         // The studio they're in shows Live on the Studios page (28 Nov). Never holds up or fails going live.
-        void markStudioStatus(s.id, "live").catch((e) => console.warn("[studios] live:", (e as Error).message));
+        await markStudioStatus(s.id, "live", undefined, !!s.recordingEgressId).catch((e) => console.warn("[studios] live:", (e as Error).message));
       } else if (!on && s.liveEgressId) {
         if (s.liveEgressId !== PAGE_ONLY) await stopEgressById(s.liveEgressId).catch(() => {});
         linkedinStop(email);
+        // A line that began as a recording and then went live started before liveSince.
+        await endStudioSession(s.id, "live", earliest(s.liveSince, s.recordingSince)).catch((e) => console.warn("[studios] ended:", (e as Error).message));
         [s] = await db.update(personalStudios).set({ liveEgressId: "", liveSince: "", liveWatchUrl: "" }).where(eq(personalStudios.id, s.id)).returning();
         await syncStudioMeter(s);
       }

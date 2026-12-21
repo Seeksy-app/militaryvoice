@@ -5,7 +5,9 @@
 // it's already saved, so nothing is lost. Never while the studio is live or recording. Guests never see any of it.
 import type { Express, Request, RequestHandler } from "express";
 import crypto from "node:crypto";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
+import { addSession, closeSession, matchPast, sessionLines, type PastRecording, type Session } from "./studioSessions.js";
+import { recordings } from "../shared/schema.js";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { assetsOf, clean, freshLook, getLook, saveLook, type Look } from "./roomKit.js";
@@ -28,6 +30,8 @@ type Setup = {
   editedAt?: string;
   /** Its latest recording, so the Studios page can show a frame from it (UI/UX via PM, 30 Nov). The newest wins. */
   recordingId?: number;
+  /** Each time it was really used (21 Dec): a Record or a Go live, newest first. See studioSessions.ts. */
+  sessions?: Session[];
 };
 const MAX = 60;
 const UNTITLED = "Untitled studio";
@@ -70,13 +74,20 @@ async function syncActive(studioId: number, cur?: Look): Promise<Setup[]> {
  * Recorded or Live on the studio the room is in (called when a recording or Go live starts). A status only moves up:
  * a studio that went live stays Live after a later recording.
  */
-export async function markStudioStatus(studioId: number, status: Exclude<Status, "draft">, recordingId?: number): Promise<void> {
+export async function markStudioStatus(studioId: number, status: Exclude<Status, "draft">, recordingId?: number, otherRunning = false): Promise<void> {
   const list = await syncActive(studioId);
   const id = await getActive(studioId);
   if (!list.some((x) => x.id === id)) return;
   const rec = recordingId ? { recordingId } : {};
-  await writeAll(studioId, list.map((x) => (x.id === id && RANK[status] > RANK[x.status ?? "draft"] ? { ...x, ...rec, status, usedAt: now() } : x.id === id ? { ...x, ...rec, usedAt: now() } : x)));
+  const at = now();
+  await writeAll(studioId, list.map((x) => (x.id !== id ? x : { ...x, ...rec, ...(RANK[status] > RANK[x.status ?? "draft"] ? { status } : {}), sessions: addSession(x.sessions, status, at, recordingId, otherRunning), usedAt: at })));
 }
+/** Record or Go live stopped: the open line it started (no earlier than `since`) gets its end time. */
+export async function endStudioSession(studioId: number, kind: Session["kind"], since: string, endedAt = now()): Promise<void> {
+  const next = closeSession(await readAll(studioId), kind, since, endedAt);
+  if (next) await writeAll(studioId, next);
+}
+const pastOf = (r: typeof recordings.$inferSelect): PastRecording => ({ id: r.id, title: r.title, status: r.status, durationSec: r.durationSec, startedAt: new Date(r.startedAt ?? 0).toISOString(), hidden: !!r.libraryHidden });
 /** The show the studio is set to now (null for hosts with one show or none): setups are kept per show. */
 const showOf = async (s: PersonalStudioRow) => (await studioShow(s.ownerEmail, s.id, s.name).catch(() => null))?.id ?? null;
 const mine = (list: Setup[], show: number | null) => list.filter((x) => x.showId === null || show === null || x.showId === show);
@@ -156,7 +167,43 @@ export async function openStudioOf(email: string): Promise<{ active: { id: strin
   return { active: x ? { id: x.id, scheduledAt: x.scheduledAt ?? "" } : null, ids: list.map((y) => y.id) };
 }
 
-export function registerStudioSetups(app: Express, requireHostSession: RequestHandler): void {
+export function registerStudioSetups(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
+  /**
+   * Past recordings tied to saved studios (21 Dec). A dry run (the default) only counts; `apply` "exact" or "all"
+   * writes. The rule is matchPast in studioSessions.ts. Past live shows were never logged, so none are made up.
+   */
+  app.post("/api/admin/studio-sessions/backfill", requireAdmin, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const owner = String(req.body?.email ?? "").trim().toLowerCase();
+    const apply = req.body?.apply === "exact" || req.body?.apply === "all" ? (req.body.apply as "exact" | "all") : null;
+    const s = owner ? await studioOf(owner) : undefined;
+    if (!s) return res.status(404).json({ message: "No studio for that account." });
+    if (apply && (s.liveEgressId || s.recordingEgressId)) return res.status(409).json({ message: "They're live or recording. Try after the show." });
+    const rows = await db.select().from(recordings).where(and(eq(recordings.email, owner), eq(recordings.studioId, 0), eq(recordings.eventId, 0)));
+    // Only what My Studio itself recorded (not uploads or imports), and nothing that failed.
+    const past = rows.filter((r) => r.url.includes(`personal/${s.id}/`) && r.status !== "Failed").map(pastOf);
+    const list = await readAll(s.id);
+    const out = matchPast(list, past);
+    const use = out.matches.filter((m) => apply === "all" || m.rule === "exact");
+    if (apply && use.length) {
+      await writeAll(s.id, list.map((x) => {
+        const add = use.filter((m) => m.setupId === x.id).map((m): Session => ({ kind: "recorded", at: m.rec.startedAt, recordingId: m.rec.id }));
+        return add.length ? { ...x, sessions: [...(x.sessions ?? []), ...add].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 50) } : x;
+      }));
+    }
+    res.json({
+      applied: apply ? use.length : 0,
+      studios: list.filter((x) => !x.auto).length,
+      recordings: past.length,
+      alreadyListed: out.listed,
+      exact: out.matches.filter((m) => m.rule === "exact").length,
+      byName: out.matches.filter((m) => m.rule === "name").length,
+      unmatched: out.unmatched.length,
+      perStudio: list.map((x) => ({ name: x.name, dates: out.matches.filter((m) => m.setupId === x.id).map((m) => `${m.rec.startedAt.slice(0, 10)} ${m.rule}`) })).filter((x) => x.dates.length),
+      unmatchedList: out.unmatched.map((r) => `${r.startedAt.slice(0, 10)} ${r.title}`),
+    });
+  });
+
   const studio = async (req: Request, res: import("express").Response, change = false) => {
     const s = await studioOf(me(req));
     if (!s) { res.status(404).json({ message: "Open your studio first." }); return null; }
@@ -183,16 +230,20 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const named = list.find((x) => x.id === active) ?? list.find((x) => !x.auto && sameScenes(x.look, was));
     const rows = list.filter((x) => !x.auto);
     const t = Date.now();
+    const ids = Array.from(new Set(list.flatMap((x) => [x.recordingId ?? 0, ...(x.sessions ?? []).map((y) => y.recordingId ?? 0)]).filter(Boolean)));
+    // Only their own recordings.
+    const recs = ids.length ? (await db.select().from(recordings).where(and(inArray(recordings.id, ids), eq(recordings.email, s.ownerEmail.trim().toLowerCase())))).map(pastOf) : [];
+    const full = (x: Setup) => ({ ...card(x), sessions: sessionLines(x.sessions, x.recordingId, recs) });
     res.json({
       // current.id: the saved studio the card names (rename it with PATCH /setups/:id); null for "Last time" (save it
       // with POST /setups).
       current: cur.rev > 0 ? { id: named?.id ?? null, name: named?.name ?? "Last time", usedAt: at, scenes: cur.scenes.length, clips: cur.videos?.length ?? 0, first: card({ look: was } as Setup).first, bg: card({ look: was } as Setup).bg } : null,
       // Every row, the "Before <date>" copies too (auto: true), so a page that filters them itself keeps working;
       // `backups` is the same copies on their own, newest first.
-      setups: list.map((x) => ({ ...card(x), active: x.id === active })),
-      backups: list.filter((x) => x.auto).sort((a, b) => b.savedAt.localeCompare(a.savedAt)).map((x) => ({ ...card(x), showId: x.showId })),
+      setups: list.map((x) => ({ ...full(x), active: x.id === active })),
+      backups: list.filter((x) => x.auto).sort((a, b) => b.savedAt.localeCompare(a.savedAt)).map((x) => ({ ...full(x), showId: x.showId })),
       // "Up next" is upcoming[0], "Coming up" the rest. A time that has passed drops out here but stays on its card.
-      upcoming: rows.filter((x) => x.scheduledAt && Date.parse(x.scheduledAt) > t).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!)).map((x) => ({ ...card(x), active: x.id === active })),
+      upcoming: rows.filter((x) => x.scheduledAt && Date.parse(x.scheduledAt) > t).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!)).map((x) => ({ ...full(x), active: x.id === active })),
     });
   });
 
@@ -423,7 +474,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const taken = new Set(list.filter((y) => y.showId === x.showId).map((y) => y.name));
     // A copy is new: it reads "Edited today, <now>" on the Studios page, not the original's last edit (UI/UX, 29 Nov).
     const t = now();
-    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: t, usedAt: t, editedAt: t, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined, recordingId: undefined };
+    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: t, usedAt: t, editedAt: t, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined, recordingId: undefined, sessions: undefined };
     await writeAll(s.id, [...list, copy]);
     res.json({ setup: card(copy) });
   });
