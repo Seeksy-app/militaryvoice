@@ -702,6 +702,10 @@ export function hostScreenPath(screen: Screen): string {
   return slug ? `/host/dashboard/${slug}` : "/host/dashboard";
 }
 
+/** Two names for one show? Case, a leading "The", apostrophes and spacing don't count. */
+const showKey = (t: string) => t.toLowerCase().replace(/['‘’`]/g, "").replace(/^\s*the\s+/, "").replace(/[^a-z0-9]+/g, " ").trim();
+const sameShowName = (a: string, b: string) => !!showKey(a) && showKey(a) === showKey(b);
+
 export default function HostDashboard({ tab }: { tab?: string } = {}) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -1205,7 +1209,11 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   // The show this account has now: its hosted show (one that isn't moving away), so a move or a rename shows in the
   // account card and the greeting without anyone editing the profile's own show name (Andrew, 23 Nov: "the profile
   // title is still not changing").
-  const showName = (hostingMine?.shows ?? []).find((h) => h.show?.title && !h.show.newFeedUrl)?.show?.title?.trim() || profile?.podcastName || "";
+  // With two or more shows, the one their SmartLink is for (Riccoh, 21 Dec: the card said Devil Dawg, his SmartLink is
+  // The Warriors' Voice): the title that matches the profile's show name, give or take "The", apostrophes and spacing.
+  const ownShows = (hostingMine?.shows ?? []).filter((h) => h.show?.title && !h.show.newFeedUrl);
+  const linkShow = ownShows.find((h) => sameShowName(h.show!.title!, profile?.podcastName ?? "")) ?? ownShows[0];
+  const showName = linkShow?.show?.title?.trim() || profile?.podcastName || "";
   const account = data ? {
     name: showName || profile?.hostName || data.email,
     email: data.email,
