@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { registerNewsletter } from "./newsletter.js";
+import { allowClean, registerCleanStop, saveCleanReport } from "./cleanStop.js";
 import express from "express";
 import type { Express, Request, Response, NextFunction, RequestHandler } from "express";
 import crypto from "node:crypto";
@@ -7921,6 +7922,8 @@ export function registerRoutes(app: Express): void {
     }
     // Nothing to clip: maybe a clean episode to (re)make on its own.
     let cleanOnly = false;
+    // Its clips are being made again, and a clean episode follows them.
+    if (rec) await allowClean(rec.id).catch((err) => console.error("Couldn't allow the clean again:", err));
     if (!rec) {
       rec = await storage.claimCleanJob();
       cleanOnly = Boolean(rec);
@@ -8237,7 +8240,8 @@ export function registerRoutes(app: Express): void {
       error: b.error ? String(b.error).slice(0, 300) : undefined,
       at: new Date().toISOString(),
     };
-    await storage.setClean(rec.id, JSON.stringify(out));
+    // Stopped by us meanwhile: no state, no copy, no notice (cleanStop.ts).
+    if (!(await saveCleanReport(rec, out))) return res.json({ ok: true, stopped: true });
     // The clean episode goes straight into the Library, as its own recording
     // beside the original (which is never touched). Pōstify is for clips.
     if (status === "done" && out.videoKey && rec.email) {
@@ -10380,6 +10384,7 @@ export function registerRoutes(app: Express): void {
     }
     if (paid === "no") return res.status(402).json({ message: needCredits(allowance) });
     if (paid === "limit") return res.status(402).json({ message: OVER_LIMIT });
+    await allowClean(rec.id);
     await storage.setClean(rec.id, JSON.stringify({ ...prev, status: "queued", at: new Date().toISOString() }));
     res.json({ ok: true });
   });
@@ -10390,9 +10395,11 @@ export function registerRoutes(app: Express): void {
     if (!rec || rec.status !== "Ready" || rec.clipStatus !== "done") return res.status(409).json({ message: "Clip it first." });
     let prev: Record<string, unknown> = {};
     try { prev = rec.clean ? JSON.parse(rec.clean) : {}; } catch { prev = {}; }
+    await allowClean(rec.id);
     await storage.setClean(rec.id, JSON.stringify({ ...prev, status: "queued", at: new Date().toISOString() }));
     res.json({ ok: true });
   });
+  registerCleanStop(app, requireAdmin);
 
   /** Point the Library's clean copy at the current clean file (after a re-clean made before the copy followed it). */
   app.post("/api/admin/recordings/:id/clean/copy", requireAdmin, async (req, res) => {
