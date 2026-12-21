@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, FileText, Handshake, Loader2, Pause, Play, Rss, Search, X } from "lucide-react";
@@ -9,6 +9,7 @@ import { onColor, standOut } from "@shared/bio";
 import type { SocialPlatform } from "@shared/schema";
 import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "@shared/site";
 import { SpotifyFollow } from "@/components/SpotifyFollow";
+import { hms, usePlayer } from "@/lib/sitePlayer";
 
 /**
  * The free podcast website (12 Oct 2026): militaryvoices.io/<handle>/show, and a page for
@@ -22,7 +23,6 @@ const SUB = "#5b6475";
 const LINE = "rgba(11,16,32,0.10)";
 const SOFT = "#f5f7fb";
 
-const hms = (sec: number) => { const s = Math.max(0, Math.round(sec)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, "0")}:${String(x).padStart(2, "0")}` : `${m}:${String(x).padStart(2, "0")}`; };
 const mins = (sec: number) => (sec >= 60 ? `${Math.round(sec / 60)} min` : sec ? `${sec} sec` : "");
 const dateOf = (iso: string) => { const t = Date.parse(iso); return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""; };
 
@@ -32,41 +32,6 @@ function Linked({ text }: { text: string }) {
   return <>{parts.map((p, i) => (/^https?:\/\//.test(p) ? <a key={i} href={p} target="_blank" rel="noopener noreferrer nofollow" className="break-words underline underline-offset-2">{p}</a> : p))}</>;
 }
 
-// ---- One player for the whole site --------------------------------------------------------
-// Kept outside React so it keeps playing as listeners move between the home page and episodes.
-type Track = { slug: string; title: string; audio: string; artworkUrl: string };
-type Snap = { track: Track | null; playing: boolean; at: number; dur: number };
-type Player = Snap & { play: (t: Track, from?: number) => void; toggle: () => void; seek: (s: number) => void };
-let snap: Snap = { track: null, playing: false, at: 0, dur: 0 };
-const subs = new Set<() => void>();
-let audio: HTMLAudioElement | null = null;
-const emit = (next: Partial<Snap>) => { snap = { ...snap, ...next }; subs.forEach((f) => f()); };
-function el(): HTMLAudioElement {
-  if (audio) return audio;
-  const a = new Audio();
-  a.preload = "metadata";
-  a.addEventListener("play", () => emit({ playing: true }));
-  a.addEventListener("pause", () => emit({ playing: false }));
-  a.addEventListener("ended", () => emit({ playing: false }));
-  a.addEventListener("timeupdate", () => emit({ at: a.currentTime }));
-  a.addEventListener("loadedmetadata", () => emit({ dur: Number.isFinite(a.duration) ? a.duration : 0 }));
-  audio = a;
-  return a;
-}
-const actions = {
-  play: (t: Track, from?: number) => {
-    const a = el();
-    if (snap.track?.audio !== t.audio) { a.src = t.audio; emit({ track: t, at: 0, dur: 0 }); }
-    if (typeof from === "number") a.currentTime = from;
-    void a.play().catch(() => {});
-  },
-  toggle: () => { const a = el(); if (!snap.track) return; if (a.paused) void a.play().catch(() => {}); else a.pause(); },
-  seek: (s: number) => { el().currentTime = s; },
-};
-function usePlayer(): Player {
-  const s = useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => snap, () => snap);
-  return { ...s, ...actions };
-}
 const PlayerProvider = ({ children }: { children: ReactNode }) => <>{children}</>;
 
 function PlayerBar({ accent, handle }: { accent: string; handle: string }) {
@@ -178,18 +143,44 @@ function SectionTitle({ id, children, accent }: { id: string; children: ReactNod
 }
 
 // ---- Home -----------------------------------------------------------------------------
+/** A host's private preview of their draft: ?preview=<key>&template=<n> is handed on to the data and kept on the page's links. */
+export function previewQs(): string {
+  const now = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+  const keep = new URLSearchParams();
+  for (const k of ["preview", "template"]) { const v = now.get(k); if (v) keep.set(k, v); }
+  const out = keep.toString();
+  return out ? `?${out}` : "";
+}
+/** The bar over a private preview, and the "don't index this" mark on it. */
+export function PreviewBar() {
+  useEffect(() => {
+    const m = document.createElement("meta");
+    m.name = "robots"; m.content = "noindex, nofollow";
+    document.head.appendChild(m);
+    return () => { m.remove(); };
+  }, []);
+  return <div className="sticky top-0 z-50 bg-[#0b1020] px-4 py-2 text-center text-[13px] font-semibold text-white" data-testid="site-preview-bar">Preview of your draft. Visitors can't see this yet.</div>;
+}
+const Spinner = () => <div className="flex min-h-screen items-center justify-center bg-white"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>;
+// The Warm template (template 2) loads only for sites that picked it, so the Classic page stays as light as it was.
+const WarmHome = lazy(() => import("@/pages/ShowSiteWarm").then((m) => ({ default: m.WarmHome })));
+const WarmEpisode = lazy(() => import("@/pages/ShowSiteWarm").then((m) => ({ default: m.WarmEpisode })));
+const useWarm = (site?: { legacy: boolean; template: number }) => !!site && !site.legacy && site.template === 2;
+
 export default function ShowSite({ handle }: { handle: string }) {
   const h = handle.toLowerCase();
+  const qs = previewQs();
   const q = useQuery<SitePublic | null>({
-    queryKey: ["/api/public/site", h],
-    queryFn: async () => { const r = await fetch(`/api/public/site/${encodeURIComponent(h)}`); return r.ok ? r.json() : null; },
+    queryKey: ["/api/public/site", h, qs],
+    queryFn: async () => { const r = await fetch(`/api/public/site/${encodeURIComponent(h)}${qs}`); return r.ok ? r.json() : null; },
     retry: false,
   });
   const d = q.data;
-  useEffect(() => { if (d) document.title = `${d.show?.title || d.name} · Podcast`; }, [d?.handle]);
-  if (q.isLoading) return <div className="flex min-h-screen items-center justify-center bg-white"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>;
+  useEffect(() => { if (d) document.title = `${d.site?.showName || d.show?.title || d.name} · Podcast`; }, [d?.handle, d?.site?.showName]);
+  if (q.isLoading) return <Spinner />;
   if (!d) return <NotFound />;
-  return <PlayerProvider><Home d={d} /></PlayerProvider>;
+  if (useWarm(d.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><WarmHome d={d} qs={qs} /></Suspense></PlayerProvider>;
+  return <PlayerProvider>{d.site?.preview && <PreviewBar />}<Home d={d} /></PlayerProvider>;
 }
 
 function Home({ d }: { d: SitePublic }) {
@@ -381,7 +372,7 @@ function Clip({ c }: { c: SitePublic["clips"][number] }) {
   );
 }
 
-function GuestForm({ handle, accent }: { handle: string; accent: string }) {
+export function GuestForm({ handle, accent }: { handle: string; accent: string }) {
   const [f, setF] = useState({ name: "", email: "", topic: "", about: "", links: "", website: "" });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -420,21 +411,23 @@ function GuestForm({ handle, accent }: { handle: string; accent: string }) {
 // ---- One episode ------------------------------------------------------------------------
 export function ShowEpisode({ handle, slug }: { handle: string; slug: string }) {
   const h = handle.toLowerCase();
+  const qs = previewQs();
   const site = useQuery<SitePublic | null>({
-    queryKey: ["/api/public/site", h],
-    queryFn: async () => { const r = await fetch(`/api/public/site/${encodeURIComponent(h)}`); return r.ok ? r.json() : null; },
+    queryKey: ["/api/public/site", h, qs],
+    queryFn: async () => { const r = await fetch(`/api/public/site/${encodeURIComponent(h)}${qs}`); return r.ok ? r.json() : null; },
     retry: false,
   });
   const q = useQuery<SiteEpisodeFull | null>({
-    queryKey: ["/api/public/site", h, "episode", slug],
-    queryFn: async () => { const r = await fetch(`/api/public/site/${encodeURIComponent(h)}/episode/${encodeURIComponent(slug)}`); return r.ok ? r.json() : null; },
+    queryKey: ["/api/public/site", h, "episode", slug, qs],
+    queryFn: async () => { const r = await fetch(`/api/public/site/${encodeURIComponent(h)}/episode/${encodeURIComponent(slug)}${qs}`); return r.ok ? r.json() : null; },
     retry: false,
   });
-  useEffect(() => { if (q.data) document.title = `${q.data.title} · ${q.data.show?.title || q.data.name}`; }, [q.data?.key]);
+  useEffect(() => { if (q.data) document.title = `${q.data.title} · ${q.data.site?.showName || q.data.show?.title || q.data.name}`; }, [q.data?.key]);
   useEffect(() => { window.scrollTo(0, 0); }, [slug]);
-  if (q.isLoading || site.isLoading) return <div className="flex min-h-screen items-center justify-center bg-white"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>;
+  if (q.isLoading || site.isLoading) return <Spinner />;
   if (!q.data || !site.data) return <NotFound />;
-  return <PlayerProvider><Episode e={q.data} d={site.data} /></PlayerProvider>;
+  if (useWarm(q.data.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><WarmEpisode e={q.data} d={site.data} qs={qs} /></Suspense></PlayerProvider>;
+  return <PlayerProvider>{q.data.site?.preview && <PreviewBar />}<Episode e={q.data} d={site.data} /></PlayerProvider>;
 }
 
 function Episode({ e, d }: { e: SiteEpisodeFull; d: SitePublic }) {
