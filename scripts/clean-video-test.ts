@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cleanPicture, pictureParts, soundGraph, watchFfmpeg, FPS } from "../agent/cleanVideo.js";
+import { cleanPicture, intoClean, keptFrames, pictureParts, soundGraph, toStore, watchFfmpeg, FPS } from "../agent/cleanVideo.js";
 import { selectGraph } from "../agent/refine.js";
 import { afterClaim, afterReport, afterStop, GAVE_UP, type CleanState } from "../server/cleanRuns.js";
 
@@ -28,6 +28,18 @@ const joined = parts.flatMap((p) => frames(["-ss", p.ss.toFixed(6), "-t", p.len.
 ok("several parts", parts.length === 7, parts.length);
 ok("same number of frames", whole.length === joined.length, [whole.length, joined.length]);
 ok("every frame the same as one pass", whole.every((h, i) => h === joined[i]), whole.findIndex((h, i) => h !== joined[i]));
+
+// ---- Where a time in the original lands in the clean copy ----
+// 116 short stretches, starting and ending between frames as real cuts do, always rounding the same way.
+const many = Array.from({ length: 116 }, (_, i) => ({ start: i * 0.5 + 0.015, end: i * 0.5 + 0.35 }));
+const all = frames(["-i", file("src.mp4"), "-filter_complex", "[0:v]fps=30,scale=-2:720[v]", "-map", "[v]"]);
+const cut = pictureParts(many).flatMap((p) => frames(["-ss", p.ss.toFixed(6), "-t", p.len.toFixed(6), "-i", file("src.mp4"), "-an", "-filter_complex", p.graph, "-map", "[v]", "-frames:v", String(p.frames)]));
+const asStored = toStore(keptFrames(many)).map(([start, end]) => ({ start, end }));
+/** How many of the stretches' middle frames are where the map says. */
+const placed = (map: { start: number; end: number }[]) => many.filter((k) => { const n = Math.round((k.start + k.end) / 2 * FPS); return cut[Math.floor(intoClean((n + 0.5) / FPS, map) * FPS)] === all[n]; }).length;
+ok("each frame has its own picture", new Set(all).size > all.length * 0.95, [new Set(all).size, all.length]);
+ok("the stored map finds every moment", placed(asStored) === many.length, placed(asStored));
+ok("the map before the snap did not", placed(many) < many.length / 2, placed(many));
 
 // ---- The whole step: sound and picture made and joined ----
 const long = [...keeps, { start: 57.4, end: 60 }];

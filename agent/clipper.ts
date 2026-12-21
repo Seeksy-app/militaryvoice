@@ -57,7 +57,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { textPath, fitSize, textWidth } from "../server/textPath.js";
 import { cutList, snapToAudio, keepRanges, selectGraph, envelope, type Word } from "./refine.js";
-import { cleanPicture, soundGraph, watchFfmpeg } from "./cleanVideo.js";
+import { cleanPicture, intoClean, keptFrames, snapTo, soundGraph, toStore, watchFfmpeg } from "./cleanVideo.js";
 import { captionTrack, type CaptionStyle, type TimedWord } from "./wordCaptions.js";
 import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
@@ -941,6 +941,16 @@ export function fixNameIn(words: TimedWord[], fix?: { to: string; from: string[]
   return words.map((w) => ({ ...w, text: w.text.replace(re, (m) => (m === fix.to ? m : m.length > 1 && m === m.toUpperCase() && m !== m.toLowerCase() ? fix.to.toUpperCase() : fix.to)) }));
 }
 
+/**
+ * Carry on with the cleaned video in place of the original. Its word times were read before the cuts, so they go too:
+ * the captions read the clean file again (about a cent), or they run late by everything cut so far, 2.3 s by the end
+ * of a 44-second clip (21 Dec).
+ */
+export async function useClean(source: string, cleanFile: string): Promise<void> {
+  await fs.copyFile(cleanFile, source);
+  scribeWordsFor.delete(source);
+}
+
 /** Word timings for a file: from the Scribe read the job already made, or a fresh one. */
 export async function wordsFor(file: string, dir: string): Promise<Word[]> {
   if (!scribeWordsFor.has(file)) await transcribeWithScribe(file, dir);
@@ -1531,10 +1541,11 @@ async function cleanEpisode(job: Job, source: string, dir: string, keepVideo?: s
     }
     // The kept stretches, so times in the original (chapters, clips) can be
     // placed exactly in the clean one.
-    const kept = keeps.map((k) => [Math.round(k.start * 100) / 100, Math.round(k.end * 100) / 100]);
+    const made = picture ? keptFrames(keeps) : snapTo(keeps, 300);
+    const kept = toStore(made);
     await report({ status: "done", audioKey, videoKey, fillers: count("filler") + count("noise"), falseStarts: count("false-start"), pauses: count("silence") + count("lead") + count("tail"), removedSec: Math.round(removed), durationSec: Math.round(duration), keeps: kept });
     console.log(`[${job.recordingId}] clean episode done`);
-    return keeps;
+    return made;
   } catch (err) {
     console.warn(`[${job.recordingId}] clean episode failed: ${(err as Error).message}`);
     await report({ status: "failed", error: (err as Error).message });
@@ -1543,17 +1554,6 @@ async function cleanEpisode(job: Job, source: string, dir: string, keepVideo?: s
     clearInterval(beat);
     cleaning.delete(job.recordingId);
   }
-}
-
-/** Times in the original, placed in the cleaned video (a time inside a cut lands where the cut closed). */
-function intoClean(t: number, keeps: { start: number; end: number }[]): number {
-  let before = 0;
-  for (const k of keeps) {
-    if (t < k.start) return before;
-    if (t <= k.end) return before + (t - k.start);
-    before += k.end - k.start;
-  }
-  return before;
 }
 
 /**
@@ -3311,7 +3311,7 @@ async function handle(job: Job): Promise<void> {
       const keeps = await cleanEpisode(job, source, dir, cleanFile);
       cleanedAlready = true;
       if (keeps && (await fs.stat(cleanFile).then(() => true, () => false))) {
-        await fs.copyFile(cleanFile, source);
+        await useClean(source, cleanFile);
         lines = lines.map((l) => ({ ...l, startSec: intoClean(l.startSec, keeps), endSec: intoClean(l.endSec, keeps) })).filter((l) => l.endSec > l.startSec);
         const d = Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", source]).catch(() => "")).trim());
         if (d > 0) wholeEnd = Math.floor(d * 100) / 100;

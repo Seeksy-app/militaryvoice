@@ -53,6 +53,26 @@ const inside = (spans: Span[], half: number) => tree(spans.map((k) => `between(t
 export const snapTo = (keeps: Span[], per: number): Span[] =>
   keeps.map((k) => ({ start: Math.round(k.start * per) / per, end: Math.round(k.end * per) / per })).filter((k) => k.end > k.start);
 
+/**
+ * The stretches the clean video really has: whole frames, as it was cut. This is the map to keep and to move times
+ * with. The cuts as first worked out are up to half a frame away at each end, which over a few hundred cuts put
+ * captions as much as 0.4 s off (21 Dec).
+ */
+export const keptFrames = (keeps: Span[]): Span[] => snapTo(keeps, FPS);
+/** The same, small enough to store: a hundredth of a millisecond, so rounding never adds up to anything. */
+export const toStore = (keeps: Span[]): [number, number][] => keeps.map((k) => [Math.round(k.start * 1e5) / 1e5, Math.round(k.end * 1e5) / 1e5]);
+
+/** Times in the original, placed in the clean copy (a time inside a cut lands where the cut closed). */
+export function intoClean(t: number, keeps: Span[]): number {
+  let before = 0;
+  for (const k of keeps) {
+    if (t < k.start) return before;
+    if (t <= k.end) return before + (t - k.start);
+    before += k.end - k.start;
+  }
+  return before;
+}
+
 /** One pass over the sound: [mp3] cut where the cuts really are (to 1/300 s), and [snd] on the picture's frames, to go with it. */
 export function soundGraph(keeps: Span[], withPicture: boolean): string {
   const cut = (spans: Span[]) => `aselect='${inside(spans, 0.5 / 300)}',asetpts=N/SR/TB`;
