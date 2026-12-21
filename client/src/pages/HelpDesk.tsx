@@ -16,7 +16,9 @@ type Q = {
   status: "open" | "answered" | "timed_out"; answer: string; answeredBy: string; answeredAt: string; createdAt: string; late: boolean;
 };
 type List = { questions: Q[]; waitSec: number; phoneSet: boolean };
-type Learned = { id: string; q: string; a: string; at: string; by: string };
+// needsGeneral (Engineering's KB, 21 Dec): an answer kept exactly as written to one person. Alex doesn't use it until
+// someone writes the general version; saving an edit clears it.
+type Learned = { id: string; q: string; a: string; at: string; by: string; needsGeneral?: boolean; source?: "team" | "email" | "admin" };
 
 const ET = "America/New_York";
 const when = (iso: string) => new Date(iso).toLocaleString("en-US", { timeZone: ET, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -87,11 +89,12 @@ function LearnedRow({ it }: { it: Learned }) {
   };
   if (edit) return (
     <li className="space-y-2 p-4">
-      <Input value={q} onChange={(e) => setQ(e.target.value)} className="text-sm font-semibold" />
-      <Textarea value={a} onChange={(e) => setA(e.target.value)} rows={3} className="text-sm" />
+      <Input value={q} onChange={(e) => setQ(e.target.value)} className="text-sm font-semibold border-slate-300 bg-white text-slate-900 placeholder:text-slate-400" />
+      <Textarea value={a} onChange={(e) => setA(e.target.value)} rows={3} className="text-sm border-slate-300 bg-white text-slate-900 placeholder:text-slate-400" />
+      {it.needsGeneral && <p className="text-xs text-slate-600" data-testid={`helpdesk-general-hint-${it.id}`}>Write it for anyone: no names or account details. Save comes on once you change the answer, and then Alex uses it.</p>}
       <div className="flex gap-2">
-        <Button size="sm" className="rounded-full bg-[#053877]" onClick={save} disabled={!q.trim() || !a.trim()}>Save</Button>
-        <Button size="sm" variant="ghost" onClick={() => { setEdit(false); setQ(it.q); setA(it.a); }}>Cancel</Button>
+        <Button size="sm" className="rounded-full bg-[#053877]" onClick={save} disabled={!q.trim() || !a.trim() || (!!it.needsGeneral && a.trim() === it.a.trim())}>Save</Button>
+        <Button size="sm" variant="ghost" className="text-slate-700 hover:bg-slate-100 hover:text-slate-900" onClick={() => { setEdit(false); setQ(it.q); setA(it.a); }}>Cancel</Button>
       </div>
       {err && <p className="text-xs text-red-600">{err}</p>}
     </li>
@@ -99,9 +102,15 @@ function LearnedRow({ it }: { it: Learned }) {
   return (
     <li className="flex items-start gap-3 p-4" data-testid={`helpdesk-learned-${it.id}`}>
       <div className="min-w-0 flex-1">
+        {it.needsGeneral && (
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-amber-800" data-testid={`helpdesk-needs-general-${it.id}`}>
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-600" aria-hidden />Needs a general version
+          </p>
+        )}
         <p className="text-sm font-semibold text-slate-900">{it.q}</p>
         <p className="mt-1 text-sm text-slate-700">{it.a}</p>
         <p className="mt-1 text-xs text-slate-500">{when(it.at)}</p>
+        {it.needsGeneral && <p className="mt-1 text-xs text-slate-600">Alex won't use this until it's written for anyone: no names or account details. Press the pencil to write it.</p>}
         {err && <p className="text-xs text-red-600">{err}</p>}
       </div>
       <button type="button" onClick={() => setEdit(true)} className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Edit"><Pencil className="h-4 w-4" /></button>
@@ -177,10 +186,10 @@ export default function HelpDesk() {
         )}
 
         <h2 className="mt-10 text-sm font-bold uppercase tracking-wide text-slate-500">What Alex has learned ({learned?.items.length ?? 0})</h2>
-        <p className="mt-1 text-xs text-slate-500">She reads these on every chat. Edit or delete any that are wrong.</p>
+        <p className="mt-1 text-xs text-slate-500">She reads these on every chat. Edit or delete any that are wrong.{(() => { const n = learned?.items.filter((x) => x.needsGeneral).length ?? 0; return n ? ` ${n} ${n === 1 ? "needs" : "need"} a general version first; ${n === 1 ? "it's" : "they're"} at the top.` : ""; })()}</p>
         <ul className="mt-2 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
           {!learned?.items.length && <li className="p-4 text-sm text-slate-500">Nothing yet. Each answer you give lands here.</li>}
-          {learned?.items.map((it) => <LearnedRow key={it.id} it={it} />)}
+          {[...(learned?.items ?? [])].sort((x, y) => Number(!!y.needsGeneral) - Number(!!x.needsGeneral)).map((it) => <LearnedRow key={it.id} it={it} />)}
         </ul>
 
         <h2 className="mt-10 text-sm font-bold uppercase tracking-wide text-slate-500">Recent</h2>
