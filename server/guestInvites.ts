@@ -8,7 +8,7 @@ import multer from "multer";
 import sharp from "sharp";
 import { sql } from "drizzle-orm";
 import { db, storage } from "./storage.js";
-import { getSessionEmail } from "./session.js";
+import { getAdminEmail, getSessionEmail } from "./session.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { sendInterviewInvite, sendInterviewAnswered } from "./email.js";
 import { boothGuestKey, bookingTimes } from "./booth.js";
@@ -92,6 +92,11 @@ function ensure(): Promise<void> {
     await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS link_kind TEXT NOT NULL DEFAULT ''`);
     // Which of the host's studios (a saved row's id, studioSetups.ts) it was sent from; '' = none (the dashboard, or older).
     await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS studio_setup TEXT NOT NULL DEFAULT ''`);
+    // When the host opened the answers ('' = new). Everyone who answered before this counts as read (21 Dec): the rows
+    // already here take the date, and new ones start empty.
+    await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS answers_seen_at TEXT NOT NULL DEFAULT '2026-12-21T00:00:00.000Z', ALTER COLUMN answers_seen_at SET DEFAULT ''`);
+    // 1 = our last try at the invitation email didn't go, so this guest hasn't got it.
+    await db.execute(sql`ALTER TABLE guest_invites ADD COLUMN IF NOT EXISTS not_sent INTEGER NOT NULL DEFAULT 0`);
     // The guest brief (26 Nov): guest_briefs, and brief_id here.
     await ensureBriefs();
   })());
@@ -109,7 +114,7 @@ export async function takeAnsweredInvite(ownerEmail: string, nearIso: string, re
 }
 
 /** Where a host reads one guest's answers: Guests, Sent invitations, that guest open. */
-export const answersUrl = (inviteId: number) => `${ORIGIN}/host/dashboard/guests?invite=${inviteId}`;
+export const answersUrl = (inviteId: number) => `${ORIGIN}/host/dashboard/guests?answers=${inviteId}`;
 
 export function registerGuestInvites(app: Express, requireHostSession: RequestHandler) {
   registerInviteSaved(app, requireHostSession);
@@ -117,7 +122,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
   const view = (r: Record<string, unknown>) => {
     let answers: Record<string, string> = {}; try { answers = JSON.parse(String(r.answers || "{}")); } catch { answers = {}; }
     let questions: string[] = []; try { questions = JSON.parse(String(r.questions || "[]")); } catch { questions = []; }
-    return { id: r.id, questions, guestName: r.guest_name, guestEmail: r.guest_email, whenText: r.when_text, whenIso: r.when_iso, linkedinUrl: r.linkedin_url ?? "", zoomLink: r.zoom_link, linkLater: Number(r.link_later ?? 0) === 1, includeBooking: Number(r.include_booking ?? 0) === 1, note: r.note, showId: Number(r.show_id ?? 0) || null, status: r.status, answers, hasPhoto: !!r.photo_key, invitedAt: r.invited_at, answeredAt: r.answered_at, usedRec: r.used_rec, briefId: Number(r.brief_id ?? 0) || null, link: `${ORIGIN}/guest-invite/${r.token}` };
+    return { id: r.id, questions, guestName: r.guest_name, guestEmail: r.guest_email, whenText: r.when_text, whenIso: r.when_iso, linkedinUrl: r.linkedin_url ?? "", zoomLink: r.zoom_link, linkLater: Number(r.link_later ?? 0) === 1, includeBooking: Number(r.include_booking ?? 0) === 1, note: r.note, showId: Number(r.show_id ?? 0) || null, status: r.status, answers, hasPhoto: !!r.photo_key, invitedAt: r.invited_at, answeredAt: r.answered_at, answersSeenAt: r.answered_at ? String(r.answers_seen_at ?? "") : "", notSent: Number(r.not_sent ?? 0) === 1, usedRec: r.used_rec, briefId: Number(r.brief_id ?? 0) || null, link: `${ORIGIN}/guest-invite/${r.token}` };
   };
 
   app.get("/api/host/guest-invites", requireHostSession, async (req, res) => {
@@ -253,6 +258,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
       throw e;
     }
     if (!ok && draftId) await undo(owner, draftId, Number(r.id));
+    if (!ok && !draftId) { await db.execute(sql`update guest_invites set not_sent=1 where id=${Number(r.id)}`); r.not_sent = 1; }
     if (!ok) return res.status(502).json({ message: "The email didn't go. Try again in a moment.", ...(draftId ? {} : { invite: view(r) }) });
     // It's gone out: whatever happens to the draft now, the guest has their email.
     if (draftId) await dropDraft(owner, draftId).catch((e) => console.error("[guest-invites] sent, but its draft is still there:", (e as Error).message));
@@ -277,8 +283,27 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     // Sent with the booking page: the one-call-to-action version again, while the page is still on.
     const book = Number(u.include_booking ?? 0) === 1 ? await bookingLinkIfOn(owner) : "";
     const ok = await sendInterviewInvite({ fromLocal: await senderFor(owner, show), to, guestName: String(u.guest_name), hostName: profile?.hostName ?? "", hostEmail: owner, show: show?.title || (profile?.podcastName ?? ""), whenText: String(u.when_text), zoomLink: String(u.zoom_link), linkLater: Number(u.link_later ?? 0) === 1, where: String(u.link_kind ?? ""), note: String(u.note), link: `${ORIGIN}/guest-invite/${u.token}`, bookingUrl: book && `${book}?invite=${u.token}` });
+    // Didn't go: to a new address the guest has nothing, and to the same one they still have what they had before.
+    const notSent = ok ? 0 : to !== String(r.guest_email) ? 1 : Number(r.not_sent ?? 0);
+    await db.execute(sql`update guest_invites set not_sent=${notSent}, invited_at=${ok ? now : String(r.invited_at)} where id=${Number(r.id)}`);
     if (!ok) return res.status(502).json({ message: "The email didn't go. Try again in a moment." });
-    res.json(view(u));
+    res.json(view({ ...u, not_sent: 0 }));
+  });
+
+  /** One invitation, for a link that opens it (the list stops at 100). Digits only, so /next and the others keep theirs. */
+  app.get(/^\/api\/host\/guest-invites\/(\d{1,9})$/, requireHostSession, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    await ensure();
+    const [r] = rows(await db.execute(sql`select * from guest_invites where id=${Number(req.params[0])} and owner_email=${mine(req)}`));
+    if (!r) return res.status(404).json({ message: "No such invitation." });
+    res.json(view(r));
+  });
+  /** The host has opened the answers. Not when it's us looking at their account. */
+  app.post("/api/host/guest-invites/:id/answers-seen", requireHostSession, async (req, res) => {
+    await ensure();
+    const admin = (getAdminEmail(req) ?? "").trim().toLowerCase();
+    if (!admin || admin === mine(req)) await db.execute(sql`update guest_invites set answers_seen_at=${new Date().toISOString()} where id=${Number(req.params.id) || 0} and owner_email=${mine(req)} and answered_at<>'' and answers_seen_at=''`);
+    res.json({ ok: true });
   });
 
   app.delete("/api/host/guest-invites/:id", requireHostSession, async (req, res) => {
@@ -402,7 +427,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     let asked: string[] = []; try { asked = JSON.parse(String(r.questions || "[]")); } catch { asked = []; }
     const custom = asked.map((q, i) => ({ q, a: str(req.body?.[`q${i}`], 2000) }));
     const answers = { custom, name, title: str(req.body?.title, 120), bio: str(req.body?.bio, 1500), topics: str(req.body?.topics, 1200), links: str(req.body?.links, 600), avoid: str(req.body?.avoid, 600) };
-    await db.execute(sql`update guest_invites set status='answered', guest_name=${name}, answers=${JSON.stringify(answers)}, photo_key=${photoKey}, answered_at=${new Date().toISOString()} where id=${Number(r.id)}`);
+    await db.execute(sql`update guest_invites set status='answered', guest_name=${name}, answers=${JSON.stringify(answers)}, photo_key=${photoKey}, answered_at=${new Date().toISOString()}, answers_seen_at='' where id=${Number(r.id)}`);
     const summary = [`${name}${answers.title ? `, ${answers.title}` : ""}`, ...custom.filter((c) => c.a).map((c) => `${c.q}\n${c.a}`), answers.bio && `About: ${answers.bio}`, answers.topics && `Topics: ${answers.topics}`, answers.links && `Links: ${answers.links}`, answers.avoid && `Please avoid: ${answers.avoid}`].filter(Boolean).join("\n");
     const profile = await storage.getProfileByEmail(String(r.owner_email));
     const show = await inviteShow(String(r.owner_email), r.show_id);

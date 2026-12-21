@@ -30,7 +30,7 @@ const s = await import("../shared/schema.js");
 const [{ d }] = (await db.execute(sql`SELECT current_database() AS d`)) as unknown as { d: string }[];
 if (d !== "nl_test") throw new Error(`Wrong database: ${d}`);
 await schemaIsReady();
-const { requireHostSession, shortHostSession } = await import("../server/session.js");
+const { requireHostSession, shortHostSession, setAdminCookie } = await import("../server/session.js");
 const { registerGuestInvites } = await import("../server/guestInvites.js");
 const { registerGuestBrief } = await import("../server/guestBrief.js");
 const app = express(); app.use(express.json());
@@ -50,7 +50,12 @@ ok("both tables are made, with row level security on", rls.length === 2 && rls.e
 await storage.upsertProfile(host, { hostName: "Sam Host", podcastName: "The Test Show" } as any);
 const [a, b] = await db.insert(s.hostedShows).values([{ email: host, slug: "test-show", title: "The Test Show", createdAt: at }, { email: host, slug: "second-show", title: "Second Show", createdAt: at }] as any).returning();
 const [theirs] = await db.insert(s.hostedShows).values({ email: other, slug: "their-show", title: "Their Show", createdAt: at } as any).returning();
-await call("GET", I);
+// The table as it is on the live site before this version, with one guest who has answered
+await db.execute(sql`CREATE TABLE guest_invites (id SERIAL PRIMARY KEY, token TEXT NOT NULL UNIQUE, owner_email TEXT NOT NULL, guest_email TEXT NOT NULL, guest_name TEXT NOT NULL DEFAULT '', when_text TEXT NOT NULL DEFAULT '', when_iso TEXT NOT NULL DEFAULT '', zoom_link TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'invited', answers TEXT NOT NULL DEFAULT '', photo_key TEXT NOT NULL DEFAULT '', used_rec INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, invited_at TEXT NOT NULL DEFAULT '', answered_at TEXT NOT NULL DEFAULT '')`);
+await db.execute(sql`insert into guest_invites (token, owner_email, guest_email, status, created_at, answered_at) values ('old1', ${host}, 'old@guest.example', 'answered', ${at}, ${at})`);
+const old = (await call("GET", I)).j[0];
+ok("answers from before this version count as read", !!old.answersSeenAt && old.notSent === false, old);
+await db.execute(sql`delete from guest_invites`);
 
 // ---- templates ----
 const form = { showId: b.id, where: "zoom", note: "Thanks for coming on.", questions: ["What did you do?", " ", "What's next?"], includeBooking: true };
@@ -63,8 +68,8 @@ const dup = await call("POST", T, { name: "weekly GUEST", note: "x" });
 ok("a second with that name is refused, naming the first", dup.status === 409 && dup.j.id === t1.j.id, dup);
 const over = await call("PUT", `${T}/${t1.j.id}`, { ...form, note: "New note", includeBooking: false, where: "nonsense" });
 ok("saving over it changes it and keeps its name", over.status === 200 && over.j.name === "Weekly guest" && over.j.note === "New note" && over.j.includeBooking === false && over.j.where === "" && (await n("guest_invite_templates")) === 1, over);
-const t2 = await call("POST", T, { name: "Another", showId: theirs.id, questions: Array.from({ length: 14 }, (_, i) => `Q${i}`) });
-ok("at most 10 questions, and never someone else's show", t2.j.questions.length === 10 && t2.j.showId === null, t2);
+const t2 = await call("POST", T, { name: "Another", where: "booth", showId: theirs.id, questions: Array.from({ length: 14 }, (_, i) => `Q${i}`) });
+ok("at most 10 questions, never someone else's show, and no booth", t2.j.questions.length === 10 && t2.j.showId === null && t2.j.where === "", t2);
 ok("renaming to a name in use is refused", (await call("PATCH", `${T}/${t2.j.id}`, { name: "Weekly guest" })).j.id === t1.j.id);
 const ren = await call("PATCH", `${T}/${t2.j.id}`, { name: "Quick chat", note: "sneaky" });
 ok("renaming changes only the name", ren.j.name === "Quick chat" && ren.j.note === "" && ren.j.questions.length === 10, ren);
@@ -148,7 +153,18 @@ const plain = await call("POST", I, { ...send, draftId: undefined });
 ok("an invite with no draft still sends", plain.status === 201 && sent.length === 3, plain);
 mail = "fail";
 const lost = await call("POST", I, { ...send, draftId: undefined });
-ok("and when its email fails it behaves as it did", lost.status === 502 && !!lost.j.invite, lost);
+ok("and when its email fails, the invitation says so", lost.status === 502 && lost.j.invite?.notSent === true && (await call("GET", `${I}/${lost.j.invite.id}`)).j.notSent === true && plain.j.notSent === false, lost);
+const was = lost.j.invite;
+await call("POST", `${I}/${was.id}/resend`, {});
+ok("still so after another try fails", (await call("GET", `${I}/${was.id}`)).j.notSent === true);
+await call("POST", `${I}/${plain.j.id}/resend`, {});
+const same2 = (await call("GET", `${I}/${plain.j.id}`)).j;
+ok("one that went keeps its date when sending it again fails", same2.notSent === false && same2.invitedAt === plain.j.invitedAt, same2);
+await call("POST", `${I}/${plain.j.id}/resend`, { guestEmail: "new@guest.example" });
+ok("but a new address that failed has nothing yet", (await call("GET", `${I}/${plain.j.id}`)).j.notSent === true);
+mail = "ok";
+const re = await call("POST", `${I}/${was.id}/resend`, {});
+ok("and sending it again clears it", re.status === 200 && re.j.notSent === false && (await call("GET", `${I}/${was.id}`)).j.notSent === false && sent.length === 4, re);
 mail = "ok";
 
 // ---- "See their answers" ----
@@ -157,7 +173,21 @@ await db.execute(sql`update guest_invites set photo_key='show-assets/x.jpg' wher
 const ans = await fetch(`${base}/api/public/guest-invite/${token}`, { method: "POST", body: fd });
 await new Promise((r) => setTimeout(r, 300));
 const told = sent.find((m) => /answered your interview questions/.test(m.subject));
-ok("the answers email opens that guest's answers", ans.status === 200 && told?.to[0] === host && told.html.includes(`/host/dashboard/guests?invite=${inv.id}"`) && told.text.includes(`/host/dashboard/guests?invite=${inv.id}`) && !told.html.includes("/host/dashboard/podcast"), told?.text);
+ok("the answers email opens that guest's answers", ans.status === 200 && told?.to[0] === host && told.html.includes(`/host/dashboard/guests?answers=${inv.id}"`) && told.text.includes(`/host/dashboard/guests?answers=${inv.id}`) && !told.html.includes("/host/dashboard/podcast"), told?.text);
+
+const one = async (who = host) => call("GET", `${I}/${inv.id}`, undefined, who);
+const n1 = await one();
+ok("new answers show as new, and one invitation opens on its own", n1.status === 200 && n1.j.status === "answered" && n1.j.answersSeenAt === "" && n1.j.answers.custom[0].a === "Lots.", n1);
+ok("another account can't open it or mark it", (await one(other)).status === 404 && (await call("POST", `${I}/${inv.id}/answers-seen`, {}, other)).j.ok && (await one()).j.answersSeenAt === "");
+let adminCookie = ""; setAdminCookie({ append: (_: string, v: string) => { adminCookie = v.split(";")[0]; } } as any, "staff@example.com");
+await fetch(`${base}${I}/${inv.id}/answers-seen`, { method: "POST", headers: { cookie: `${shortHostSession(host)}; ${adminCookie}` } });
+ok("we don't mark them read when we look at the account", !!adminCookie && (await one()).j.answersSeenAt === "");
+await call("POST", `${I}/${inv.id}/answers-seen`, {});
+ok("the host opening them does", !!(await one()).j.answersSeenAt);
+const fd2 = new FormData(); fd2.set("name", "Pat Guest"); fd2.set("consent", "yes"); fd2.set("q0", "More.");
+await fetch(`${base}/api/public/guest-invite/${token}`, { method: "POST", body: fd2 });
+ok("answering again makes them new", (await one()).j.answersSeenAt === "");
+ok("the other addresses still answer", (await call("GET", `${I}/bookings`)).status !== 404 && (await call("GET", `${I}/sender`)).status === 200);
 
 // ---- limits ----
 await db.execute(sql`insert into guest_invite_drafts (owner_email, token, form, created_at, updated_at) select ${host}, 't' || g, '{}', ${at}, ${at} from generate_series(1, 50) g`);

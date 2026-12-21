@@ -30,7 +30,7 @@ const showIn = (shows: Mine, id: unknown) => (shows.has(num(id)) ? num(id) : 0);
 
 // ---- templates ----
 const templateFields = (b: Record<string, unknown>, shows: Mine) => ({
-  showId: showIn(shows, b.showId), whereKind: where(b.where), note: str(b.note, 1200),
+  showId: showIn(shows, b.showId), whereKind: where(b.where) === "booth" ? "" : where(b.where), note: str(b.note, 1200),
   questions: JSON.stringify(list(b.questions)), includeBooking: b.includeBooking === true ? 1 : 0,
 });
 const templateView = (r: typeof templates.$inferSelect, shows: Mine) => ({
@@ -62,7 +62,7 @@ const isFree = () => or(eq(drafts.sendingAt, ""), lt(drafts.sendingAt, new Date(
 
 const GONE = "This draft has already been sent or deleted.";
 const SENDING = "This invitation is being sent now. Give it a moment.";
-const UNSURE = "This invitation may already have gone out. Look for your guest in Sent invitations: if they didn't get it, press Send again there.";
+const UNSURE = "This invitation may already have gone out. Look for your guest in Sent invitations: if they didn't get it, send it again from there.";
 
 export type Hold = { ok: true; token: string } | { ok: false; code: "draft-gone" | "draft-sending" | "draft-unsure"; message: string };
 /** Take hold of a draft to send it. Only one send can: a second tap, or another tab, is told so and sends nothing. */
