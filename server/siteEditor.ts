@@ -19,6 +19,7 @@ import { brandFromArt } from "./siteColors.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 import { bioEvents, bioPages, bioSubscribers, hostedShows, listenerQuestions, podcasterProfiles, siteConfigs, type BioPageRow } from "../shared/schema.js";
 import { parseBrands } from "../shared/bio.js";
+import { SERVER_OWNED_DIRECTORIES } from "./hostDirectories.js";
 import { SITE_TEMPLATES, DEFAULT_SITE, cleanSite, cleanListenUrl, type ListenLink, type SiteConfig, type SiteDraftSaved, type SiteEditorState, type SiteLook } from "../shared/siteConfig.js";
 
 const ORIGIN = SITE_ORIGIN;
@@ -327,5 +328,45 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
     if (m !== "off" && m !== "admin" && m !== "everyone") return res.status(400).json({ message: "off, admin, only or everyone." });
     await storage.setSetting(MODE_KEY, m);
     res.json({ mode: m });
+  });
+
+  // ---- admin: a show's server-owned Directory entries (Listen Notes) ----
+  /** Counts only, no addresses: how the server-owned Listen Notes entry stands across shows that aren't AI-voiced. */
+  app.get("/api/admin/hosting/directory-audit", requireAdmin, async (_req, res) => {
+    const rows = await db.select({ id: hostedShows.id, aiVoice: hostedShows.aiVoice, directories: hostedShows.directories }).from(hostedShows);
+    const by: Record<string, number> = { live: 0, submitted: 0, rejected: 0, none: 0 };
+    const noneWithHostListings: number[] = [];
+    const submittedIds: number[] = [];
+    let skipped = 0;
+    for (const r of rows) {
+      if (r.aiVoice) { skipped++; continue; }
+      let d: Record<string, { state?: string }> = {};
+      try { d = JSON.parse(r.directories || "{}") ?? {}; } catch { d = {}; }
+      const st = d.listennotes?.state;
+      if (st === "live" || st === "submitted" || st === "rejected") by[st]++; else { by.none++; if (Object.keys(d).length) noneWithHostListings.push(r.id); }
+      if (st === "submitted") submittedIds.push(r.id);
+    }
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ shows: rows.length, aiVoiceSkipped: skipped, listennotes: by, noneButHostSavedListings: noneWithHostListings, submitted: submittedIds });
+  });
+  /** Put one server-owned entry back as it was: { key: "listennotes", state: "rejected"|"submitted"|"live", url: "", at: "<ISO time>" }. Other keys stay as stored. */
+  app.post("/api/admin/hosting/shows/:id/directory-entry", requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const key = String(req.body?.key ?? "");
+    const state = String(req.body?.state ?? "");
+    const url = typeof req.body?.url === "string" ? req.body.url.trim() : "";
+    const at = String(req.body?.at ?? "");
+    if (!(SERVER_OWNED_DIRECTORIES as readonly string[]).includes(key)) return res.status(400).json({ message: `key must be one of: ${SERVER_OWNED_DIRECTORIES.join(", ")}.` });
+    if (!["rejected", "submitted", "live"].includes(state)) return res.status(400).json({ message: "state must be rejected, submitted or live." });
+    if (!Number.isFinite(Date.parse(at))) return res.status(400).json({ message: "at must be an ISO time." });
+    if (url && !/^https:\/\/[^\s]+$/.test(url)) return res.status(400).json({ message: "url must be https or empty." });
+    const [show] = await db.select().from(hostedShows).where(eq(hostedShows.id, id)).limit(1);
+    if (!show) return res.status(404).json({ message: "No such show." });
+    let d: Record<string, unknown> = {};
+    try { d = JSON.parse(show.directories || "{}") ?? {}; } catch { d = {}; }
+    const before = d[key] ?? null;
+    d[key] = { state, url, at };
+    await db.update(hostedShows).set({ directories: JSON.stringify(d), updatedAt: new Date().toISOString() }).where(eq(hostedShows.id, id));
+    res.json({ ok: true, show: id, key, before, after: d[key] });
   });
 }

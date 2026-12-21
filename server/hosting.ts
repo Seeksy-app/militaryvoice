@@ -1,4 +1,5 @@
 import { resolveFeed } from "./podcastIntake.js";
+import { cleanDirectories } from "./hostDirectories.js";
 import type { Express, Request } from "express";
 import crypto from "node:crypto";
 import multer from "multer";
@@ -1792,14 +1793,8 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       ...(typeof b.language === "string" && /^[a-z]{2}(-[a-z]{2})?$/i.test(b.language) ? { language: b.language.toLowerCase() } : {}),
       // Directories: each app's state and link. Apple's and Spotify's links also fill the follow buttons.
       ...(b.directories && typeof b.directories === "object" ? (() => {
-        const clean: Record<string, { state: string; url: string; at: string }> = {};
-        for (const [k, raw] of Object.entries(b.directories as Record<string, Record<string, unknown>>).slice(0, 20)) {
-          if (!/^[a-z]{2,20}$/.test(k) || !raw || typeof raw !== "object") continue;
-          const state = ["submitted", "live"].includes(String(raw.state)) ? String(raw.state) : "";
-          // The app's page for the show; never their own feed.
-          const url = typeof raw.url === "string" && /^https:\/\/[^\s]+$/.test(raw.url.trim()) && !/militaryvoices\.(ai|io)/i.test(raw.url) ? raw.url.trim().slice(0, 500) : "";
-          if (state || url) clean[k] = { state: url ? "live" : state, url, at: typeof raw.at === "string" ? raw.at.slice(0, 40) : now() };
-        }
+        // Server-owned entries (Listen Notes) stay exactly as stored, whatever the body sends: see server/hostDirectories.ts.
+        const clean = cleanDirectories(b.directories, s.directories, now());
         const apple = clean.apple?.url && /^https:\/\/podcasts\.apple\.com\//.test(clean.apple.url) ? { appleUrl: clean.apple.url } : {};
         const spotify = clean.spotify?.url && /^https:\/\/open\.spotify\.com\//.test(clean.spotify.url) ? { spotifyUrl: clean.spotify.url } : {};
         return { directories: JSON.stringify(clean), ...apple, ...spotify };
