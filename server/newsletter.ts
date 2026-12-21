@@ -6,7 +6,8 @@
 //
 // - Switch: setting newsletter:mode = "off" (the default), "admin" (an admin session on top of the host's) or
 //   "everyone". While it's off no route here can reach the AI.
-// - Social posts join as more items (kind "post") once we can read them; see postsOf.
+// - Posts: read live from the accounts they've connected (posted through us or not), words and links only, remembered
+//   for 30 minutes and never stored. LinkedIn only as a company page; nothing else is read or posted there.
 import type { Express, Request, RequestHandler } from "express";
 import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
@@ -14,8 +15,10 @@ import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getAdminEmail, getSessionEmail } from "./session.js";
 import { showOf } from "./site.js";
+import { accountPosts, isUploadPostConfigured, parseSocialAccounts, type SocialPlatform } from "./uploadPost.js";
+import { accountsWithoutFacebookIfOff } from "./facebookOff.js";
 import { creatorCampaigns, newsletterIssues, newsletterItems, showTranscripts } from "../shared/schema.js";
-import { TEMPLATES, checkedAnalysis, composeIssue, hasSource, itemsFor, planIssue, templateOf, type Analysis, type Item, type Planned, type Source } from "./newsletterPlan.js";
+import { TEMPLATES, checkedAnalysis, composeIssue, hasSource, itemsFor, planIssue, postAnalysis, postItem, suggest, templateOf, tidyPosts, type Analysis, type Item, type Planned, type Source } from "./newsletterPlan.js";
 
 export const NEWSLETTER_MODEL = "claude-sonnet-5-5";
 /** Dollars per million tokens (Anthropic's price page, 21 Dec 2026). */
@@ -81,8 +84,45 @@ async function episodesOf(email: string): Promise<{ items: Item[]; done: Set<str
   const rows = items.length ? await db.select({ k: showTranscripts.episodeKey }).from(showTranscripts).where(and(eq(showTranscripts.email, email), eq(showTranscripts.status, "done"), inArray(showTranscripts.episodeKey, items.map((i) => i.key)))) : [];
   return { items, done: new Set(rows.map((r) => r.k)), showName: show?.title ?? "" };
 }
-/** Posts from their connected accounts: waiting on a test read (PM, 21 Dec), so none yet. */
-async function postsOf(_email: string): Promise<Item[]> { return []; }
+const NETWORK: Record<SocialPlatform, string> = { instagram: "Instagram", tiktok: "TikTok", youtube: "YouTube", x: "X", linkedin: "LinkedIn", facebook: "Facebook", threads: "Threads" };
+type Posts = { items: Item[]; accounts: { platform: string; name: string; posts: number; note: string }[] };
+const postCache = new Map<string, { at: number; posts: Posts }>();
+/** Their newest posts on every account they've connected. One account failing is noted and never stops the rest. */
+async function postsOf(email: string): Promise<Posts> {
+  const hit = postCache.get(email);
+  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.posts;
+  const profile = isUploadPostConfigured() ? await storage.getProfileByEmail(email).catch(() => undefined) : undefined;
+  if (!profile?.uploadPostUsername) return { items: [], accounts: [] };
+  const linked = await accountsWithoutFacebookIfOff(email, parseSocialAccounts(profile.socialAccounts));
+  let failed = false;
+  const read = await Promise.all(linked.map(async (a) => {
+    const where = NETWORK[a.platform];
+    const account = { platform: a.platform as string, name: a.displayName || a.username || where, posts: 0, note: "" };
+    if (a.platform === "linkedin" && !a.pageId) return { items: [] as Item[], account: { ...account, note: "LinkedIn only lets us read company pages, not personal profiles." } };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const raw = await Promise.race([accountPosts(profile.uploadPostUsername, a.platform, a.pageId), new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error("timed out")), 12_000); })]);
+      const items = raw.map((p) => postItem(a.platform, where, p)).filter((p): p is Item => !!p);
+      return { items, account: { ...account, posts: items.length } };
+    } catch (err) {
+      failed = true;
+      console.warn(`Newsletter: reading ${a.platform} posts failed:`, (err as Error).message);
+      return { items: [] as Item[], account: { ...account, note: `We couldn't read ${where} just now.` } };
+    } finally { clearTimeout(timer); }
+  }));
+  const posts = { items: read.flatMap((r) => r.items), accounts: read.map((r) => r.account) };
+  // A read that failed is tried again after 5 minutes, not on every click.
+  postCache.set(email, { at: Date.now() - (failed ? 25 * 60_000 : 0), posts });
+  return posts;
+}
+/** Everything they could write from, and what earlier drafts already used. */
+async function everything(email: string) {
+  const [eps, posts, past] = await Promise.all([
+    episodesOf(email), postsOf(email),
+    db.select({ items: newsletterIssues.items, at: newsletterIssues.createdAt }).from(newsletterIssues).where(and(eq(newsletterIssues.ownerEmail, email), eq(newsletterIssues.status, "done"))).orderBy(desc(newsletterIssues.id)).limit(50),
+  ]);
+  return { ...eps, posts: tidyPosts(posts.items, eps.items), accounts: posts.accounts, used: new Set(past.flatMap((p) => JSON.parse(p.items) as string[])), lastAt: past[0]?.at ?? "" };
+}
 async function withTranscripts(email: string, items: Item[]): Promise<Item[]> {
   const keys = items.filter((i) => i.kind === "episode").map((i) => i.key);
   if (!keys.length) return items;
@@ -105,6 +145,7 @@ const READ_SCHEMA = obj({ summary: str, ideas: list(str), quotes: list(str), lin
 async function read(email: string, items: Item[], used: Usage): Promise<Source[]> {
   return Promise.all(items.map(async (item): Promise<Source> => {
     if (!hasSource(item)) return { item, analysis: null };
+    if (item.kind === "post") return { item, analysis: postAnalysis(item) };
     const sig = crypto.createHash("sha256").update([READ_VERSION, NEWSLETTER_MODEL, item.title, item.notes, item.transcript].join("\u0000")).digest("hex").slice(0, 32);
     const mine = and(eq(newsletterItems.ownerEmail, email), eq(newsletterItems.itemKey, item.key));
     const [kept] = await db.select().from(newsletterItems).where(mine).limit(1);
@@ -137,7 +178,7 @@ async function write(showName: string, plan: Planned[], used: Usage): Promise<{ 
 - More than one person may be talking. If you can't tell who said something, say it was talked about.
 - Plain words, short sentences, blank lines between paragraphs. No hype, no "dive in", no "in today's world", no emojis. Don't repeat one block in another.
 - subject: up to 60 characters, about what's in this issue. preheader: up to 90 characters, adds to the subject.`,
-    prompt: `${sources.map((s) => `<source number="${no.get(s.item.key)}">\nTitle: ${s.item.title}\nPublished: ${s.item.publishedAt.slice(0, 10)}\nSummary: ${s.analysis!.summary}\nPoints:\n${s.analysis!.ideas.map((i) => `- ${i}`).join("\n")}\nNotes: ${s.item.notes.slice(0, 3000)}\n${s.item.transcript ? `What was said (from the start):\n${s.item.transcript.slice(0, room)}\n` : ""}</source>`).join("\n\n")}\n\nWrite these blocks:\n${todo.map((p) => `- key "${p.block.key}" (${p.block.title}), about ${p.block.words} words, from source ${p.from.map((s) => no.get(s.item.key)).join(", ")}: ${p.block.how}`).join("\n")}`,
+    prompt: `${sources.map((s) => s.item.kind === "post" ? `<source number="${no.get(s.item.key)}">\nA ${s.item.where ?? "social"} post by the host, ${s.item.publishedAt.slice(0, 10)}:\n${s.item.notes}\n</source>` : `<source number="${no.get(s.item.key)}">\nTitle: ${s.item.title}\nPublished: ${s.item.publishedAt.slice(0, 10)}\nSummary: ${s.analysis!.summary}\nPoints:\n${s.analysis!.ideas.map((i) => `- ${i}`).join("\n")}\nNotes: ${s.item.notes.slice(0, 3000)}\n${s.item.transcript ? `What was said (from the start):\n${s.item.transcript.slice(0, room)}\n` : ""}</source>`).join("\n\n")}\n\nWrite these blocks:\n${todo.map((p) => `- key "${p.block.key}" (${p.block.title}), about ${p.block.words} words, from source ${p.from.map((s) => no.get(s.item.key)).join(", ")}: ${p.block.how}`).join("\n")}`,
   });
   used.input += r.input; used.output += r.output;
   const text: Record<string, string> = {};
@@ -147,21 +188,28 @@ async function write(showName: string, plan: Planned[], used: Usage): Promise<{ 
 }
 
 export function registerNewsletter(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
-  /** Off, or what the "Write it from my episodes" picker shows. Costs nothing. */
+  /** Off, or everything the newsletter screen shows before a draft: the suggested next issue, their episodes and posts
+   *  (used: an earlier draft had it), and each connected account with why it couldn't be read. Costs nothing. */
   app.get("/api/host/newsletter", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!(await allowed(req))) return res.json({ on: false });
-    const { items, done } = await episodesOf(me(req));
+    const { items, done, posts, accounts, used, lastAt } = await everything(me(req));
+    // A transcript counts as something to write from without loading it here.
+    const known = items.map((i) => (done.has(i.key) ? { ...i, transcript: "x".repeat(200) } : i));
     res.json({
       on: true,
+      next: suggest([...known, ...posts], used),
+      lastAt,
+      accounts,
       templates: TEMPLATES.map(({ id, name, description, about, days }) => ({ id, name, description, about, days })),
-      episodes: items.slice(0, 20).map((i) => ({ key: i.key, title: i.title, publishedAt: i.publishedAt, transcript: done.has(i.key), ready: done.has(i.key) || hasSource(i) })),
+      episodes: items.slice(0, 20).map((i) => ({ key: i.key, title: i.title, publishedAt: i.publishedAt, transcript: done.has(i.key), ready: done.has(i.key) || hasSource(i), used: used.has(i.key) })),
+      posts: posts.slice(0, 40).map((i) => ({ key: i.key, where: i.where, title: i.title, url: i.url, publishedAt: i.publishedAt, ready: hasSource(i), used: used.has(i.key) })),
     });
   });
 
   /**
-   * Write a draft: { template, episode?, days? }. Saves a campaign draft and returns it, with the blocks left out for
-   * want of a source and anything to check. { check: true } stops before the AI and says what it would read.
+   * Write a draft: { template, items?, days? }; items are the keys they picked, used exactly. Saves a campaign draft and
+   * returns it with what it was drawn from, the blocks left out for want of a source and anything to check. { check: true } stops before the AI and says what it would read.
    */
   app.post("/api/host/newsletter/draft", requireHostSession, async (req, res) => {
     if (!(await allowed(req))) return res.status(404).json({ message: "The newsletter writer isn't on yet." });
@@ -170,11 +218,12 @@ export function registerNewsletter(app: Express, requireHostSession: RequestHand
     const t = templateOf(req.body?.template);
     if (!t) return res.status(400).json({ message: "Pick a layout first." });
     const days = [7, 14, 30].includes(Number(req.body?.days)) ? Number(req.body.days) : undefined;
-    const { items: episodes, showName } = await episodesOf(email);
-    const items = await withTranscripts(email, itemsFor(t, [...episodes, ...(await postsOf(email))], { episode: req.body?.episode ? String(req.body.episode) : undefined, days }));
-    if (!items.length) return res.status(400).json({ message: t.about === "episode" ? "We couldn't find that episode." : "Nothing came out in that time. Try a longer stretch." });
+    const pick = Array.isArray(req.body?.items) ? req.body.items.slice(0, 20).map(String) : undefined;
+    const { items: episodes, posts, accounts, showName } = await everything(email);
+    const items = await withTranscripts(email, itemsFor(t, [...episodes, ...posts], { pick, days }));
+    if (!items.length) return res.status(400).json({ message: t.about === "episode" ? "Pick an episode for this layout." : pick?.length ? "We couldn't find what you picked. Open the list again." : "Nothing came out in that time. Try a longer stretch." });
     if (!items.some(hasSource)) return res.status(400).json({ message: "There's no transcript or notes to write from yet. Add notes to the episode first." });
-    if (req.body?.check === true) return res.json({ items: items.map((i) => ({ key: i.key, title: i.title, transcript: i.transcript.length, notes: i.notes.length, links: i.links.length, ready: hasSource(i) })) });
+    if (req.body?.check === true) return res.json({ items: items.map((i) => ({ key: i.key, kind: i.kind, title: i.title, transcript: i.transcript.length, notes: i.notes.length, links: i.links.length, ready: hasSource(i) })) });
 
     const today = await db.select({ n: sql<number>`count(*)::int` }).from(newsletterIssues).where(and(eq(newsletterIssues.ownerEmail, email), gte(newsletterIssues.createdAt, new Date(Date.now() - 86_400_000).toISOString())));
     if (today[0].n >= PER_DAY) return res.status(429).json({ message: `That's ${PER_DAY} drafts today. Try again tomorrow.` });
@@ -192,13 +241,14 @@ export function registerNewsletter(app: Express, requireHostSession: RequestHand
       }
       const leftOut = [...plan.leftOut, ...made.leftOut];
       const checks = [...made.checks];
+      if (!pick && t.blocks.some((b) => b.kinds.includes("post"))) checks.push(...accounts.filter((a) => a.note).map((a) => a.note));
       for (const i of items) {
         if (i.kind === "episode" && !i.transcript && hasSource(i)) checks.push(`“${i.title}” has no transcript, so this comes from its notes.`);
         if (i.transcript.length >= TRANSCRIPT_MAX) checks.push(`“${i.title}” is very long: the last part wasn't read.`);
       }
       const [campaign] = await db.insert(creatorCampaigns).values({ ownerEmail: email, subject: w.subject || items[0].title.slice(0, 150), preheader: w.preheader, bodyText: made.body, status: "draft", createdAt: now(), updatedAt: now() }).returning();
       await finish({ status: "done", campaignId: campaign.id, leftOut: JSON.stringify(leftOut), checks: JSON.stringify(checks) });
-      res.json({ campaign, leftOut, checks });
+      res.json({ campaign, leftOut, checks, drawnFrom: items.map((i) => ({ key: i.key, kind: i.kind, where: i.where ?? "Podcast", title: i.title, url: i.url, publishedAt: i.publishedAt })) });
     } catch (err) {
       console.error("Newsletter draft failed:", (err as Error).message);
       await finish({ status: "failed" }).catch(() => {});

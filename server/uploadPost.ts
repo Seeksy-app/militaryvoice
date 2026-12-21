@@ -394,6 +394,19 @@ export async function withLinkedinPage(username: string, accounts: SocialAccount
   }
 }
 
+/** One post on a connected account, whether or not it went out through us. */
+export interface AccountPost { id: string; text: string; url: string; at: string }
+/**
+ * An account's newest posts, words and links only. LinkedIn: company pages only (LinkedIn doesn't let apps list a
+ * person's own posts), and always name the page: without one Upload-Post reads the first page the login manages.
+ */
+export async function accountPosts(username: string, platform: SocialPlatform, pageId?: string): Promise<AccountPost[]> {
+  if (platform === "linkedin" && !pageId) return [];
+  const q = new URLSearchParams({ user: username, platform, limit: "20", ...(platform === "linkedin" ? { page_urn: pageId! } : {}) });
+  const res = await call<{ media?: { id?: unknown; caption?: unknown; permalink?: unknown; timestamp?: unknown }[] }>("GET", `/uploadposts/media?${q}`);
+  return (res?.media ?? []).map((m) => ({ id: String(m.id ?? ""), text: String(m.caption ?? ""), url: String(m.permalink ?? ""), at: String(m.timestamp ?? "") })).filter((m) => m.id);
+}
+
 export interface PublishResult {
   ok: boolean;
   raw: unknown;

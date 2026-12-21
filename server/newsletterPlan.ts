@@ -20,6 +20,8 @@ export type Item = {
   transcript: string;
   /** The web addresses in the notes. The only links the writer may use. */
   links: string[];
+  /** A post's network, as people say it: "LinkedIn". */
+  where?: string;
 };
 export type Analysis = { summary: string; ideas: string[]; quotes: string[]; links: { url: string; title: string }[]; score: number };
 export type Source = { item: Item; analysis: Analysis | null };
@@ -46,6 +48,7 @@ export const TEMPLATES: Template[] = [
       { key: "moments", title: "Moments worth hearing", make: "quotes", kinds: EP, pick: "latest", count: 1, words: 0, heading: true, how: "" },
       { key: "mentioned", title: "Mentioned in this episode", make: "links", kinds: EP, pick: "latest", count: 1, words: 0, heading: true, how: "" },
       { key: "listen", title: "Listen", make: "button", kinds: EP, pick: "latest", count: 1, words: 0, heading: false, how: "Listen to the episode" },
+      { key: "posts", title: "Also from me lately", make: "list", kinds: ["post"], pick: "all", count: 3, words: 0, heading: true, how: "" },
     ],
   },
   {
@@ -62,10 +65,10 @@ export const TEMPLATES: Template[] = [
     id: "minimal-digest", name: "Minimal Digest", about: "window", days: 14,
     description: "Short and simple: a quick hello, what you put out lately, and what's worth taking from it.",
     blocks: [
-      { key: "intro", title: "Hello", make: "write", kinds: ANY, pick: "all", count: 8, words: 50, heading: false, how: "Two or three sentences on what came out lately and what ties it together. Say nothing about the writer's week, mood or plans: we don't know them." },
-      { key: "published", title: "What I put out", make: "list", kinds: ANY, pick: "all", count: 8, words: 0, heading: true, main: true, how: "" },
+      { key: "intro", title: "Hello", make: "write", kinds: ANY, pick: "all", count: 10, words: 50, heading: false, how: "Two or three sentences on what came out lately and what ties it together. Say nothing about the writer's week, mood or plans: we don't know them." },
+      { key: "published", title: "What I put out", make: "list", kinds: ANY, pick: "all", count: 10, words: 0, heading: true, main: true, how: "" },
       { key: "learned", title: "Worth taking away", make: "write", kinds: ANY, pick: "best", count: 3, words: 90, heading: true, how: "The two or three most useful ideas from these, one short paragraph each." },
-      { key: "mentioned", title: "Links I mentioned", make: "links", kinds: ANY, pick: "all", count: 8, words: 0, heading: true, how: "" },
+      { key: "mentioned", title: "Links I mentioned", make: "links", kinds: EP, pick: "all", count: 10, words: 0, heading: true, how: "" },
     ],
   },
 ];
@@ -75,17 +78,67 @@ export const templateOf = (id: unknown) => TEMPLATES.find((t) => t.id === id);
 export const hasSource = (i: Item) => i.transcript.trim().length >= 200 || i.notes.trim().length >= 80;
 
 const time = (iso: string) => Date.parse(iso) || 0;
-/** What an issue is about, newest first: the picked (or newest) episode, or everything in the last `days` days. */
-export function itemsFor(t: Template, items: Item[], opt: { episode?: string; days?: number; now?: number } = {}): Item[] {
-  const all = [...items].sort((a, b) => time(b.publishedAt) - time(a.publishedAt));
-  if (t.about === "episode") {
-    const eps = all.filter((i) => i.kind === "episode");
-    const one = opt.episode ? eps.find((i) => i.key === opt.episode) : eps[0];
-    return one ? [one] : [];
+/**
+ * What an issue is about, newest first. Their own picks are used exactly as picked. Otherwise: an episode layout takes
+ * the newest episode and the best few posts of its days; a window layout takes up to 4 episodes and fills to 10 with
+ * posts, so someone who posts a lot doesn't push their own episodes out.
+ */
+export function itemsFor(t: Template, items: Item[], opt: { pick?: string[]; days?: number; now?: number } = {}): Item[] {
+  const byDate = (a: Item, b: Item) => time(b.publishedAt) - time(a.publishedAt);
+  const all = [...items].sort(byDate);
+  const eps = all.filter((i) => i.kind === "episode");
+  const posts = all.filter((i) => i.kind === "post");
+  const takesPosts = t.blocks.some((b) => b.kinds.includes("post"));
+  if (opt.pick?.length) {
+    const mine = (list: Item[]) => list.filter((i) => opt.pick!.includes(i.key));
+    if (t.about === "episode") { const one = mine(eps)[0]; return one ? [one, ...(takesPosts ? mine(posts).slice(0, 3) : [])] : []; }
+    return mine(all).slice(0, 10);
   }
   const nowMs = opt.now ?? Date.now();
-  const from = nowMs - (opt.days ?? t.days) * 86_400_000;
-  return all.filter((i) => time(i.publishedAt) >= from && time(i.publishedAt) <= nowMs).slice(0, 8);
+  const lately = (i: Item) => time(i.publishedAt) >= nowMs - (opt.days ?? t.days) * 86_400_000 && time(i.publishedAt) <= nowMs;
+  // Posts that say something come before a bare title or a line of hashtags.
+  const some = (n: number) => posts.filter(lately).sort((a, b) => Number(hasSource(b)) - Number(hasSource(a)) || byDate(a, b)).slice(0, n).sort(byDate);
+  if (t.about === "episode") return eps[0] ? [eps[0], ...(takesPosts ? some(3) : [])] : [];
+  const mine = eps.filter(lately).slice(0, 4);
+  return [...mine, ...some(10 - mine.length)];
+}
+
+// ---- posts ----
+
+const plainPost = (s: string) => s
+  .replace(/@\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/\{hashtag\|\\?#\|([^}]+)\}/g, "#$1") // LinkedIn's way of writing names and hashtags
+  .replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim();
+/** What a post is about without a title of its own: its first line, cut at a word. */
+function postTitle(text: string): string {
+  const line = text.replace(/https?:\/\/\S+/g, "").split("\n").map((l) => l.replace(/(^|\s)#[^\s#]+/g, " ").replace(/\s+/g, " ").trim()).find(Boolean) ?? "";
+  if (line.length <= 90) return line;
+  // A sentence end, not the dot in "7 a.m. ET".
+  const first = line.match(/^.{18,88}?[^.\s]{2}[.!?](?=\s)/)?.[0];
+  return first ?? `${line.slice(0, 88).replace(/\s+\S*$/, "")}…`;
+}
+export function postItem(platform: string, where: string, p: { id: string; text: string; url: string; at: string }): Item | null {
+  const notes = plainPost(p.text).slice(0, 3000);
+  const title = postTitle(notes);
+  if (!title || !time(p.at)) return null;
+  return { key: `${platform}:${p.id}`.slice(0, 200), kind: "post", where, title, url: /^https:\/\/[^\s()]+$/.test(p.url) ? p.url : "", publishedAt: new Date(time(p.at)).toISOString(), notes, transcript: "", links: [] };
+}
+/** The same post on several networks counts once (the fullest wording wins), and one that's only an episode's title is that episode. */
+export function tidyPosts(posts: Item[], episodes: Item[]): Item[] {
+  const titles = new Set(episodes.map((e) => words(e.title)));
+  const seen = new Set<string>();
+  return [...posts].sort((a, b) => b.notes.length - a.notes.length)
+    .filter((p) => { const k = words(p.notes).slice(0, 60); if (titles.has(words(p.notes)) || seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => time(b.publishedAt) - time(a.publishedAt));
+}
+/** A post is short enough to be its own summary, so reading one costs nothing. Longer posts rank higher, always under a full episode. */
+export const postAnalysis = (i: Item): Analysis => ({ summary: i.notes.replace(/\s+/g, " ").slice(0, 600), ideas: [], quotes: [], links: [], score: Math.min(50, Math.round(words(i.notes).split(" ").length / 3)) });
+
+/** The next issue, suggested for free: what's come out since the last one, and the layout that fits it. */
+export function suggest(items: Item[], used: Set<string>, now = Date.now()): { template: string; items: string[]; fresh: number } | null {
+  const fresh = items.filter((i) => !used.has(i.key) && time(i.publishedAt) <= now && time(i.publishedAt) >= now - 30 * 86_400_000);
+  const t = TEMPLATES[fresh.some((i) => i.kind === "episode" && hasSource(i)) ? 0 : 2];
+  const from = itemsFor(t, fresh.filter((i) => i.kind === "post" || hasSource(i)), { days: 30, now });
+  return from.some(hasSource) ? { template: t.id, items: from.map((i) => i.key), fresh: fresh.length } : null;
 }
 
 export type LeftOut = { block: string; why: string };
@@ -104,7 +157,7 @@ const WHY: Record<Make, string> = {
   write: "There's no transcript or notes to write it from.",
   quotes: "We found no line we could quote word for word.",
   links: "The notes have no links.",
-  list: "Nothing came out in that time.",
+  list: "Nothing to list from that time.",
   button: "There's no public page to link to.",
 };
 
@@ -213,6 +266,7 @@ export function composeIssue(plan: Planned[], written: Record<string, string>): 
     } else if (block.make === "list") {
       text = from.map((s) => {
         const name = s.item.url ? `[${label(s.item.title)}](${s.item.url})` : label(s.item.title);
+        if (s.item.kind === "post") return `- ${name}${s.item.where ? ` (${s.item.where})` : ""}`;
         return `- ${name}${s.analysis?.summary ? `: ${firstSentence(s.analysis.summary)}` : ""}`;
       }).join("\n");
     } else {
