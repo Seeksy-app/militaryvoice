@@ -2,7 +2,7 @@
 // Run: npx tsx --test script/scheduled-recordings.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildScheduled, type BuildIn } from "../server/scheduledRecordings.js";
+import { buildScheduled, showByName, type BuildIn } from "../server/scheduledRecordings.js";
 
 const NOW = Date.parse("2026-12-21T15:00:00.000Z");
 const WV = { id: 11, slug: "warriors-voice", title: "The Warriors' Voice" };
@@ -118,4 +118,41 @@ test("coming ones first, soonest first; a missed one sits under them", () => {
 test("nothing scheduled, nothing shown; a bad time is skipped", () => {
   assert.equal(buildScheduled(base()).length, 0);
   assert.equal(buildScheduled(base({ setups: [setup({ scheduledAt: "soon" })], invites: [invite({ whenIso: "Tuesday" })] })).length, 0);
+});
+
+test("a show name matches leniently: Warriors' Voice is The Warriors' Voice (the 22 Dec live miss)", () => {
+  const shows = [DD, WV] as never[];
+  assert.equal(showByName(shows, "Warriors' Voice")?.id, 11);
+  assert.equal(showByName(shows, "warriors voice")?.id, 11);
+  assert.equal(showByName(shows, "The Warriors\u2019 Voice")?.id, 11);
+  assert.equal(showByName(shows, "My studio", "Warriors' Voice")?.id, 11);
+  assert.equal(showByName(shows, "Some other show"), null);
+  assert.equal(showByName(shows, ""), null);
+});
+
+test("Riccoh, 22 Dec: his session, the booking for it, and two other bookings: three rows, each under The Warriors' Voice only", () => {
+  const rows = buildScheduled(base({
+    studioShowId: 11, nameShow: WV as never, bookingTz: "America/Chicago",
+    setups: [setup()],
+    bookings: [
+      { id: 2, guestName: "Chas Henry", start: at22, inviteId: 0 },
+      { id: 3, guestName: "Ronald Perez", start: "2026-12-23T00:30:00.000Z", inviteId: 0 },
+      { id: 5, guestName: "Rodney Lawson", start: "2026-12-23T21:00:00.000Z", inviteId: 0 },
+    ],
+  }));
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.map((r) => r.showId), [11, 11, 11]);
+  assert.equal(rows[0].setupId, "2d66d5f661");
+  assert.equal(rows[0].guest, "Chas Henry");
+  assert.deepEqual(rows.slice(1).map((r) => r.guest), ["Ronald Perez", "Rodney Lawson"]);
+  assert.deepEqual(rows.slice(1).map((r) => r.where), ["booking", "booking"]);
+  assert.ok(rows.every((r) => r.tz === "America/Chicago" && r.state === "scheduled"));
+});
+
+test("a booking an hour or less from a session is that session; a different guest an hour apart is not merged into a named row", () => {
+  const near = buildScheduled(base({ studioShowId: 11, setups: [setup()], bookings: [{ id: 2, guestName: "Chas Henry", start: iso(Date.parse(at22) + 20 * 60_000), inviteId: 0 }] }));
+  assert.equal(near.length, 1);
+  assert.equal(near[0].guest, "Chas Henry");
+  const named = buildScheduled(base({ studioShowId: 11, setups: [setup()], invites: [invite({ studioSetup: "2d66d5f661" })], bookings: [{ id: 2, guestName: "Pat Lee", start: at22, inviteId: 0 }] }));
+  assert.equal(named.length, 2);
 });

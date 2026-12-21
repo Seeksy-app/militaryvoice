@@ -70,6 +70,13 @@ const DEFAULT_TZ = "America/New_York";
 const ROOM_LINK = "/my-studio/join/";
 const MAX_ROWS = 30;
 
+/** Two names for one show? Case, a leading "The", apostrophes and spacing don't count (client/src/lib/showName.ts, the invite form). */
+export const showKey = (t: string) => String(t ?? "").toLowerCase().replace(/['\u2018\u2019`]/g, "").replace(/^\s*the\s+/, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** The first of their shows named by the first of `names` that matches one. */
+export function showByName(shows: Show[], ...names: (string | null | undefined)[]): Show | null {
+  for (const n of names) { const k = showKey(n ?? ""); const hit = k ? shows.find((x) => showKey(x.title) === k) : undefined; if (hit) return hit; }
+  return null;
+}
 const ms = (iso: string) => Date.parse(iso);
 const sane = (iso: string) => Number.isFinite(ms(iso));
 
@@ -124,8 +131,9 @@ export function buildScheduled(i: BuildIn): ScheduledRow[] {
     const at = ms(b.start);
     const state = live(at);
     if (!state || recorded(at)) continue;
-    // A booking the same moment as a row above is that recording.
-    if (out.some((x) => Math.abs(ms(x.at) - at) <= SAME_SESSION && x.guest && x.guest === b.guestName)) continue;
+    // A booking within an hour of a row above is that recording (the Next guest rule): it names the guest if the row has none.
+    const same = out.find((x) => Math.abs(ms(x.at) - at) <= SAME_SESSION && (!x.guest || x.guest === b.guestName));
+    if (same) { if (!same.guest) same.guest = b.guestName; continue; }
     out.push({
       key: `booking:${b.id}`, showId: pick(i.studioShowId, i.nameShow?.id), title: b.guestName ? `Recording with ${b.guestName}` : "Recording", guest: b.guestName,
       at: new Date(at).toISOString(), tz: i.bookingTz || DEFAULT_TZ, state, setupId: null, inviteId: null, where: "booking",
@@ -150,7 +158,9 @@ export async function scheduledFor(emailIn: string): Promise<ScheduledRow[]> {
 
   const sched = await scheduledSetupsOf(email).catch(() => null);
   const setups: SetupIn[] = (sched?.setups ?? []).map((x) => ({ id: x.id, name: x.name, showId: x.showId, scheduledAt: x.scheduledAt, tz: x.tz }));
-  const studioShowId = sched ? (await studioShow(email, sched.studioId, sched.studioName).catch(() => null))?.id ?? null : null;
+  const profile = await storage.getProfileByEmail(email).catch(() => undefined);
+  // The studio's show: the one picked, else matched by name (the studio's, then their SmartLink's show name, leniently).
+  const studioShowId = sched ? (await studioShow(email, sched.studioId, sched.studioName).catch(() => null))?.id ?? showByName(shows, sched.studioName, profile?.podcastName)?.id ?? null : null;
 
   const invites: InviteIn[] = (await db.execute(sql`select id, guest_name, when_iso, show_id, studio_setup, zoom_link, used_rec from guest_invites where owner_email=${email} and when_iso <> '' and when_iso > ${since}`).then(rows).catch(() => []))
     .map((r) => ({ id: Number(r.id), guestName: String(r.guest_name ?? ""), whenIso: String(r.when_iso ?? ""), showId: Number(r.show_id ?? 0), studioSetup: String(r.studio_setup ?? ""), zoomLink: String(r.zoom_link ?? ""), usedRec: Number(r.used_rec ?? 0) }));
@@ -163,8 +173,7 @@ export async function scheduledFor(emailIn: string): Promise<ScheduledRow[]> {
     .where(and(eq(recordings.email, email), ne(recordings.status, "Failed"), eq(recordings.libraryHidden, false), gte(recordings.startedAt, since))).catch(() => []))
     .map((r) => ({ startedAt: r.startedAt }));
 
-  const profile = await storage.getProfileByEmail(email).catch(() => undefined);
-  const nameShow = await showFor(email, "", profile?.podcastName).catch(() => null);
+  const nameShow = showByName(shows, profile?.podcastName) ?? await showFor(email, "", profile?.podcastName).catch(() => null);
 
   return buildScheduled({ now, shows, nameShow, studioShowId, setups, invites, bookings: booked, bookingTz: page?.tz ?? "", recordings: recs });
 }
