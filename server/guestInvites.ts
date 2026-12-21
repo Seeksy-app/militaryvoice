@@ -18,6 +18,7 @@ import { openStudioOf } from "./studioSetups.js";
 import { inviteShow, showFor, type Show } from "./hostShows.js";
 import { buildShareCard } from "./shareCard.js";
 import { attachBrief, deleteBriefOf, ensureBriefs } from "./guestBrief.js";
+import { draftBecame, dropDraft, holdDraft, letGo, registerInviteSaved } from "./inviteSaved.js";
 import { bookingLinkIfOn } from "./booking.js";
 import { SITE_ORIGIN } from "./origins.js";
 
@@ -107,7 +108,11 @@ export async function takeAnsweredInvite(ownerEmail: string, nearIso: string, re
   return { name: String(pick.guest_name), photoKey: String(pick.photo_key) };
 }
 
+/** Where a host reads one guest's answers: Guests, Sent invitations, that guest open. */
+export const answersUrl = (inviteId: number) => `${ORIGIN}/host/dashboard/guests?invite=${inviteId}`;
+
 export function registerGuestInvites(app: Express, requireHostSession: RequestHandler) {
+  registerInviteSaved(app, requireHostSession);
   const mine = (req: Parameters<RequestHandler>[0]) => (getSessionEmail(req) ?? "").trim().toLowerCase();
   const view = (r: Record<string, unknown>) => {
     let answers: Record<string, string> = {}; try { answers = JSON.parse(String(r.answers || "{}")); } catch { answers = {}; }
@@ -175,6 +180,11 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     res.json({ slug, address: `${slug}@militaryvoices.ai`, replyTo: email });
   });
 
+  /** A draft's email didn't go: no invitation is left behind, and the draft is theirs again. */
+  const undo = async (owner: string, draftId: number, inviteId: number) => {
+    if (inviteId) await db.execute(sql`delete from guest_invites where id=${inviteId} and owner_email=${owner}`);
+    await letGo(owner, draftId);
+  };
   app.post("/api/host/guest-invites", requireHostSession, async (req, res) => {
     await ensure();
     const owner = mine(req);
@@ -217,21 +227,35 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     const count = Number(rows(await db.execute(sql`select count(*)::int n from guest_invites where owner_email=${owner} and created_at > ${new Date(Date.now() - 24 * 3600_000).toISOString()}`))[0]?.n ?? 0);
     if (count >= 20) return res.status(429).json({ message: "That's a lot of invitations today. Try again tomorrow." });
     const profile = await storage.getProfileByEmail(owner);
-    const token = crypto.randomBytes(18).toString("base64url");
+    // From a draft: every check above has passed, so take hold of it. A second tap stops here.
+    const draftId = Number(req.body?.draftId) || 0;
+    const hold = draftId ? await holdDraft(owner, draftId) : null;
+    if (hold && !hold.ok) return res.status(409).json({ code: hold.code, message: hold.message });
+    const token = hold?.ok ? hold.token : crypto.randomBytes(18).toString("base64url");
     const now = new Date().toISOString();
-    const [r] = rows(await db.execute(sql`insert into guest_invites (token, owner_email, guest_email, guest_name, when_text, when_iso, zoom_link, link_later, note, questions, created_at, invited_at) values (${token}, ${owner}, ${guestEmail}, ${guestName}, ${whenText}, ${whenIso}, ${zoomLink}, ${linkLater ? 1 : 0}, ${note}, ${JSON.stringify(questions)}, ${now}, ${now}) returning *`));
-    if (show) { await db.execute(sql`update guest_invites set show_id=${show.id} where id=${Number(r.id)}`); r.show_id = show.id; }
-    // Sent from inside a studio: that studio (one of theirs), so Next guest shows it there only.
-    const setupId = str(req.body?.studioSetupId, 40);
-    if (setupId && (await openStudioOf(owner)).ids.includes(setupId)) { await db.execute(sql`update guest_invites set studio_setup=${setupId} where id=${Number(r.id)}`); r.studio_setup = setupId; }
-    if (linkedinUrl) { await db.execute(sql`update guest_invites set linkedin_url=${linkedinUrl} where id=${Number(r.id)}`); r.linkedin_url = linkedinUrl; }
-    if (linkKind) { await db.execute(sql`update guest_invites set link_kind=${linkKind} where id=${Number(r.id)}`); r.link_kind = linkKind; }
-    if (bookingUrl) { await db.execute(sql`update guest_invites set include_booking=1 where id=${Number(r.id)}`); r.include_booking = 1; }
-    // A brief looked up on the form goes with the invite (it's the host's alone; nothing of it is in the email).
-    const briefId = Number(req.body?.briefId) || 0;
-    if (briefId) { await attachBrief(owner, Number(r.id), briefId); r.brief_id = briefId; }
-    const ok = await sendInterviewInvite({ fromLocal: await senderFor(owner, show), to: guestEmail, guestName, hostName: profile?.hostName ?? "", hostEmail: owner, show: boothShow || show?.title || (profile?.podcastName ?? ""), whenText, zoomLink, linkLater, where: linkKind, note, link: `${ORIGIN}/guest-invite/${token}`, bookingUrl: bookingUrl && `${bookingUrl}?invite=${token}` });
-    if (!ok) return res.status(502).json({ message: "The email didn't go. Try again in a moment.", invite: view(r) });
+    let r: Record<string, unknown> = {}, ok = false;
+    try {
+      [r] = rows(await db.execute(sql`insert into guest_invites (token, owner_email, guest_email, guest_name, when_text, when_iso, zoom_link, link_later, note, questions, created_at, invited_at) values (${token}, ${owner}, ${guestEmail}, ${guestName}, ${whenText}, ${whenIso}, ${zoomLink}, ${linkLater ? 1 : 0}, ${note}, ${JSON.stringify(questions)}, ${now}, ${now}) returning *`));
+      if (draftId) await draftBecame(owner, draftId, Number(r.id));
+      if (show) { await db.execute(sql`update guest_invites set show_id=${show.id} where id=${Number(r.id)}`); r.show_id = show.id; }
+      // Sent from inside a studio: that studio (one of theirs), so Next guest shows it there only.
+      const setupId = str(req.body?.studioSetupId, 40);
+      if (setupId && (await openStudioOf(owner)).ids.includes(setupId)) { await db.execute(sql`update guest_invites set studio_setup=${setupId} where id=${Number(r.id)}`); r.studio_setup = setupId; }
+      if (linkedinUrl) { await db.execute(sql`update guest_invites set linkedin_url=${linkedinUrl} where id=${Number(r.id)}`); r.linkedin_url = linkedinUrl; }
+      if (linkKind) { await db.execute(sql`update guest_invites set link_kind=${linkKind} where id=${Number(r.id)}`); r.link_kind = linkKind; }
+      if (bookingUrl) { await db.execute(sql`update guest_invites set include_booking=1 where id=${Number(r.id)}`); r.include_booking = 1; }
+      // A brief looked up on the form goes with the invite (it's the host's alone; nothing of it is in the email).
+      const briefId = Number(req.body?.briefId) || 0;
+      if (briefId) { await attachBrief(owner, Number(r.id), briefId); r.brief_id = briefId; }
+      ok = await sendInterviewInvite({ fromLocal: await senderFor(owner, show), to: guestEmail, guestName, hostName: profile?.hostName ?? "", hostEmail: owner, show: boothShow || show?.title || (profile?.podcastName ?? ""), whenText, zoomLink, linkLater, where: linkKind, note, link: `${ORIGIN}/guest-invite/${token}`, bookingUrl: bookingUrl && `${bookingUrl}?invite=${token}` });
+    } catch (e) {
+      if (draftId) await undo(owner, draftId, Number(r.id));
+      throw e;
+    }
+    if (!ok && draftId) await undo(owner, draftId, Number(r.id));
+    if (!ok) return res.status(502).json({ message: "The email didn't go. Try again in a moment.", ...(draftId ? {} : { invite: view(r) }) });
+    // It's gone out: whatever happens to the draft now, the guest has their email.
+    if (draftId) await dropDraft(owner, draftId).catch((e) => console.error("[guest-invites] sent, but its draft is still there:", (e as Error).message));
     res.status(201).json(view(r));
   });
 
@@ -382,7 +406,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     const summary = [`${name}${answers.title ? `, ${answers.title}` : ""}`, ...custom.filter((c) => c.a).map((c) => `${c.q}\n${c.a}`), answers.bio && `About: ${answers.bio}`, answers.topics && `Topics: ${answers.topics}`, answers.links && `Links: ${answers.links}`, answers.avoid && `Please avoid: ${answers.avoid}`].filter(Boolean).join("\n");
     const profile = await storage.getProfileByEmail(String(r.owner_email));
     const show = await inviteShow(String(r.owner_email), r.show_id);
-    void sendInterviewAnswered({ to: String(r.owner_email), guestName: name, show: show?.title || (profile?.podcastName ?? ""), summary, link: `${ORIGIN}/host/dashboard/podcast` }).catch(() => undefined);
+    void sendInterviewAnswered({ to: String(r.owner_email), guestName: name, show: show?.title || (profile?.podcastName ?? ""), summary, link: answersUrl(Number(r.id)) }).catch(() => undefined);
     res.json({ ok: true });
   });
 }

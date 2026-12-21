@@ -972,6 +972,45 @@ export const newsletterIssues = pgTable("newsletter_issues", {
   createdAt: text("created_at").notNull(),
 }, (t) => [index("newsletter_issues_owner_idx").on(t.ownerEmail)]);
 
+/**
+ * Invite a guest, saved for later (21 Dec 2026, Andrew; server/inviteSaved.ts). A template is the part of an invite
+ * that's the same every time. It has no column for a guest, a date or a meeting link, so none can end up on the next
+ * guest's invite.
+ */
+export const guestInviteTemplates = pgTable("guest_invite_templates", {
+  id: serial("id").primaryKey(),
+  ownerEmail: text("owner_email").notNull(),
+  name: text("name").notNull(),
+  /** The name in small letters: one of each per account. */
+  nameKey: text("name_key").notNull(),
+  showId: integer("show_id").notNull().default(0),
+  whereKind: text("where_kind").notNull().default(""),
+  note: text("note").notNull().default(""),
+  questions: text("questions").notNull().default("[]"),
+  includeBooking: integer("include_booking").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [uniqueIndex("guest_invite_templates_name").on(t.ownerEmail, t.nameKey)]);
+
+/**
+ * An invite that isn't sent yet, exactly as the form was left. Its own table, not a kind of guest_invites, so nothing
+ * that reads invitations (the daily count, Next guest, reminders, the guest's page, the extension) can meet one.
+ */
+export const guestInviteDrafts = pgTable("guest_invite_drafts", {
+  id: serial("id").primaryKey(),
+  ownerEmail: text("owner_email").notNull(),
+  /** The guest's private link once it's sent. The same one on every try, so an email we thought had failed still works. */
+  token: text("token").notNull(),
+  /** The form (DraftForm, server/inviteSaved.ts) as JSON. */
+  form: text("form").notNull().default("{}"),
+  briefId: integer("brief_id").notNull().default(0),
+  /** When a send took hold of it ('' = nobody is sending it), and the invitation that send made. */
+  sendingAt: text("sending_at").notNull().default(""),
+  inviteId: integer("invite_id").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [index("guest_invite_drafts_owner_idx").on(t.ownerEmail)]);
+
 export const creatorCampaignSends = pgTable("creator_campaign_sends", {
   id: serial("id").primaryKey(),
   campaignId: integer("campaign_id").notNull(),

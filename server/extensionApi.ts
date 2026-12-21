@@ -120,9 +120,9 @@ async function whatsNew(email: string) {
       at: String(r.created_at), url: `${SITE}/host/dashboard/page`,
     });
   }
-  for (const r of rowsOf(await db.execute(sql`select guest_name, answered_at from guest_invites where owner_email=${email} and status='answered' and answered_at <> '' order by answered_at desc limit 5`).catch(() => []))) {
+  for (const r of rowsOf(await db.execute(sql`select id, guest_name, answered_at from guest_invites where owner_email=${email} and status='answered' and answered_at <> '' order by answered_at desc limit 5`).catch(() => []))) {
     if (!recent(r.answered_at)) continue;
-    items.push({ kind: "answered", title: `${String(r.guest_name || "Your guest")} answered your questions`, sub: "Their bio, topics and photo are in", at: String(r.answered_at), url: `${SITE}/host/dashboard/podcast` });
+    items.push({ kind: "answered", title: `${String(r.guest_name || "Your guest")} answered your questions`, sub: "Their bio, topics and photo are in", at: String(r.answered_at), url: `${SITE}/host/dashboard/guests?invite=${Number(r.id)}` });
   }
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 4);
 }

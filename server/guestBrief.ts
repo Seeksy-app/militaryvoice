@@ -13,7 +13,7 @@
 import type { Express, Request, RequestHandler } from "express";
 import Anthropic from "@anthropic-ai/sdk";
 import { sql, eq } from "drizzle-orm";
-import { db, storage } from "./storage.js";
+import { db, schemaIsReady, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { postifySubscriptions } from "../shared/schema.js";
 import { lnSearchEpisodes, spendListenNotes, isListenNotesConfigured, type LnEpisode } from "./listenNotes.js";
@@ -41,6 +41,8 @@ const liNorm = (u: string) => {
 let ready: Promise<void> | null = null;
 export function ensureBriefs(): Promise<void> {
   return (ready ??= (async () => {
+    // guest_invite_drafts is in the schema, and the look-ups below read it.
+    await schemaIsReady();
     await db.execute(sql`CREATE TABLE IF NOT EXISTS guest_briefs (
       id SERIAL PRIMARY KEY, owner_email TEXT NOT NULL, guest_name TEXT NOT NULL DEFAULT '', guest_email TEXT NOT NULL DEFAULT '',
       linkedin TEXT NOT NULL DEFAULT '', show_id INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'running', run_id TEXT NOT NULL DEFAULT '',
@@ -243,12 +245,13 @@ function view(r: Row) {
   return { id: Number(r.id), status: String(r.status), guestName: String(r.guest_name), result, notes: String(r.notes ?? ""), error: r.status === "failed" ? "We couldn't finish the look-up. Try again in a little while." : "" };
 }
 
-/** An invite and its brief go together: deleting the invite deletes the brief unless another invite still uses it. */
+/** An invite and its brief go together: deleting the invite deletes the brief unless another invite, or a draft, still uses it. */
 export async function deleteBriefOf(owner: string, briefId: number): Promise<void> {
   if (!briefId) return;
   await ensureBriefs();
   const still = rows(await db.execute(sql`select 1 from guest_invites where owner_email=${owner} and brief_id=${briefId} limit 1`));
-  if (!still.length) await db.execute(sql`delete from guest_briefs where id=${briefId} and owner_email=${owner}`);
+  const drafted = rows(await db.execute(sql`select 1 from guest_invite_drafts where owner_email=${owner} and brief_id=${briefId} limit 1`));
+  if (!still.length && !drafted.length) await db.execute(sql`delete from guest_briefs where id=${briefId} and owner_email=${owner}`);
 }
 
 /** Link a brief to the invite just sent (only the host's own). */
@@ -299,7 +302,7 @@ export function registerGuestBrief(app: Express, requireHostSession: RequestHand
     if (name.length < 3 || !/\s/.test(name)) return res.status(400).json({ message: "Add their first and last name to look them up." });
     if (!workDomain(email) && !li) return res.status(400).json({ message: "Add their LinkedIn, or a work email, so we look up the right person." });
     // Old look-ups nobody sent go after 30 days.
-    await db.execute(sql`delete from guest_briefs where owner_email=${owner} and created_at < ${new Date(Date.now() - KEEP_MS).toISOString()} and not exists (select 1 from guest_invites i where i.brief_id=guest_briefs.id)`);
+    await db.execute(sql`delete from guest_briefs where owner_email=${owner} and created_at < ${new Date(Date.now() - KEEP_MS).toISOString()} and not exists (select 1 from guest_invites i where i.brief_id=guest_briefs.id) and not exists (select 1 from guest_invite_drafts d where d.brief_id=guest_briefs.id)`);
     const since = new Date(Date.now() - KEEP_MS).toISOString();
     const held = rows(await db.execute(sql`select * from guest_briefs where owner_email=${owner} and status<>'failed' and created_at >= ${since} and lower(guest_name)=${name.toLowerCase()} and ((${email} <> '' and guest_email=${email}) or (${li} <> '' and linkedin ilike ${`%${li.replace("linkedin.com/in/", "/in/")}%`})) order by id desc limit 1`))[0];
     if (held) {
@@ -345,6 +348,7 @@ export function registerGuestBrief(app: Express, requireHostSession: RequestHand
     const owner = mine(req);
     const id = Number(req.params.id);
     await db.execute(sql`update guest_invites set brief_id=0 where owner_email=${owner} and brief_id=${id}`);
+    await db.execute(sql`update guest_invite_drafts set brief_id=0 where owner_email=${owner} and brief_id=${id}`);
     await db.execute(sql`delete from guest_briefs where id=${id} and owner_email=${owner}`);
     res.json({ ok: true });
   });
