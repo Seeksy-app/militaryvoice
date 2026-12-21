@@ -603,7 +603,7 @@ Guests: invite one, find one, or be one
 Guests in your menu has three pages: Invite a guest, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.
 1 Invite a guest
 a In the menu, under Guests, press Invite a guest.
-b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview.
+b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your SmartLink is for.
 c Want them to pick the time? Tick Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
 d Ask the same questions each time? Press Save these questions as a template under your questions, or Save as template at the bottom, and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.
 e Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and Saved with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under Drafts at the top of the page until you press Finish and send. Save draft saves it right away.

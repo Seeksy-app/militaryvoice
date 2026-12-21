@@ -3536,7 +3536,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview."
+    "b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your SmartLink is for."
    ],
    [
     "p",

@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { smartLinkShow } from "@/lib/showName";
 import { GuestInvites } from "@/components/GuestInvites";
 import { GuestFinder, ShowFinder, INVITE_KEY } from "@/components/DiscoverPodcasts";
 
@@ -20,6 +21,9 @@ export function GuestsScreen({ view, onInvite }: { view: GuestsView; /** Find gu
   const q = useQuery<Resp>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json() });
   const shows = (q.data?.shows ?? []).map((x) => x.show);
   const first = shows[0];
+  // Invite a guest starts on their SmartLink's show when they have two or more (Riccoh, 21 Dec: it started on Devil Dawg).
+  const profile = useQuery<{ podcastName?: string } | null>({ queryKey: ["/api/host/profile"], retry: false });
+  const main = smartLinkShow(shows, profile.data?.podcastName);
   // Invite to my show (from Find guests, or a profile in Search profiles) leaves the person in the session: their name,
   // and their email if it was found. n refills the same person.
   const [prefill, setPrefill] = useState<{ name: string; email: string; n: number } | undefined>(undefined);
@@ -33,7 +37,7 @@ export function GuestsScreen({ view, onInvite }: { view: GuestsView; /** Find gu
     <section className="pb-24 pt-6" data-testid={`guests-${view}`}>
       {TITLE[view] && <h1 className="mb-5 text-balance text-xl font-bold text-foreground">{TITLE[view]}</h1>}
       <div>
-        {view === "invite" && <GuestInvites prefill={prefill} shows={shows.map((x) => ({ id: x.id, title: x.title }))} showId={first?.id} />}
+        {view === "invite" && <GuestInvites prefill={prefill} shows={shows.map((x) => ({ id: x.id, title: x.title }))} showId={main?.id} />}
         {view === "find" && <GuestFinder showTitle={first?.title ?? ""} onInvite={onInvite} />}
         {view === "be" && <ShowFinder topics={[first?.category, first?.subcategory].filter(Boolean) as string[]} />}
       </div>
