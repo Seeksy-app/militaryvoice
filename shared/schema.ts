@@ -913,6 +913,8 @@ export const bioSubscribers = pgTable(
     createdAt: text("created_at").notNull(),
     /** When they unsubscribed from this creator's emails (their list only). Empty: still on it. */
     unsubscribedAt: text("unsubscribed_at").notNull().default(""),
+    /** Where they signed up: "" = the SmartLink's Stay in touch, "website" = the podcast website's signup box. */
+    source: text("source").notNull().default(""),
   },
   (t) => ({ onePerPage: uniqueIndex("bio_subscribers_page_email_unique").on(t.pageId, t.email) }),
 );
@@ -4393,3 +4395,23 @@ export const eventFallbacks = pgTable("event_fallbacks", {
   lastAt: text("last_at").notNull().default(""),
 }, (t) => [uniqueIndex("event_fallbacks_area_day_idx").on(t.area, t.day)]);
 export type EventFallbackRow = typeof eventFallbacks.$inferSelect;
+
+/**
+ * The podcast website's settings (21 Dec 2026, Andrew via PM: "Podcast Website"): one row per SmartLink page, only once a host
+ * saves a change. No row = the Classic site as it was, published. `draft` and `published` are SiteConfig JSON
+ * (shared/siteConfig.ts); `published` is "" until their first Publish. The private preview key is made from the server secret
+ * and the page; `draftToken` is only a rotation value ("" = the first key) for replacing a key that got shared.
+ * Server-only (RLS on); written by server/siteEditor.ts.
+ */
+export const siteConfigs = pgTable("site_configs", {
+  id: serial("id").primaryKey(),
+  pageId: integer("page_id").notNull(),
+  ownerEmail: text("owner_email").notNull(),
+  draft: text("draft").notNull().default(""),
+  published: text("published").notNull().default(""),
+  draftToken: text("draft_token").notNull().default(""),
+  publishedAt: text("published_at").notNull().default(""),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [uniqueIndex("site_configs_page_idx").on(t.pageId)]);
+export type SiteConfigRow = typeof siteConfigs.$inferSelect;

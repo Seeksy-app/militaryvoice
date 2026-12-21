@@ -7658,7 +7658,7 @@ export function registerRoutes(app: Express): void {
   registerPlatformAnalytics(app, requireAdmin);
   registerFinances(app, requireAdmin);
   registerWorldLabs(app, requireAdmin);
-  registerSite(app);
+  registerSite(app, requireHostSession, requireAdmin);
   registerGtm(app, requireAdmin);
   registerSocialImages(app, requireHostSession, requireAdmin);
   registerFacebookOff(app, requireAdmin);

@@ -1,0 +1,98 @@
+// The podcast website's settings rules (21 Dec 2026): what a host can send, how it is cleaned, and the colors taken from a cover.
+// The routes themselves are checked against a throwaway database (see the notes in server/siteEditor.ts).
+// Run: npx tsx --test script/site-config.test.ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { cleanSite, DEFAULT_SITE, SITE_LIMITS } from "../shared/siteConfig.js";
+import { brandFromPixels, contrast, PAPER } from "../server/siteColors.js";
+
+test("a patch changes only the fields it names", () => {
+  const base = { ...DEFAULT_SITE, showName: "The Next Watch", about: "Stories." };
+  const out = cleanSite({ about: "New words." }, base);
+  assert.equal(out.showName, "The Next Watch");
+  assert.equal(out.about, "New words.");
+  assert.deepEqual(out.sections, base.sections);
+});
+
+test("unknown fields are dropped and the version is fixed", () => {
+  const out = cleanSite({ admin: true, v: 9, __proto__: { x: 1 } }, DEFAULT_SITE) as unknown as Record<string, unknown>;
+  assert.equal(out.v, 1);
+  assert.equal("admin" in out, false);
+});
+
+test("text is cut to its limit, and a headline is one line", () => {
+  const out = cleanSite({ showName: "x".repeat(500), about: "y".repeat(5000), headline: "Good stories\n\ndon't end" }, DEFAULT_SITE);
+  assert.equal(out.showName.length, SITE_LIMITS.showName);
+  assert.equal(out.about.length, SITE_LIMITS.about);
+  assert.equal(out.headline, "Good stories don't end");
+});
+
+test("colors must be #rrggbb: a bad one keeps the old color", () => {
+  const out = cleanSite({ colors: { accent: "#C2410C", ink: "red", sand: "#fff", paper: 12 } }, DEFAULT_SITE);
+  assert.equal(out.colors.accent, "#c2410c");
+  assert.equal(out.colors.ink, DEFAULT_SITE.colors.ink);
+  assert.equal(out.colors.sand, DEFAULT_SITE.colors.sand);
+  assert.equal(out.colors.paper, DEFAULT_SITE.colors.paper);
+});
+
+test("listen links: https only, a label and an address, no duplicate ids, at most 12", () => {
+  const links = [
+    { id: "a", label: "Apple Podcasts", url: "https://podcasts.apple.com/x" },
+    { id: "a", label: "Spotify", url: "https://open.spotify.com/show/x" },
+    { id: "b", label: "Plain http", url: "http://example.com" },
+    { id: "c", label: "", url: "https://example.com" },
+    { id: "d", label: "Script", url: "javascript:alert(1)" },
+    ...Array.from({ length: 20 }, (_, i) => ({ id: `n${i}`, label: `L${i}`, url: `https://example.com/${i}` })),
+  ];
+  const out = cleanSite({ listen: links }, DEFAULT_SITE).listen;
+  assert.equal(out.length <= SITE_LIMITS.listen, true);
+  assert.deepEqual(out.slice(0, 2).map((l) => l.label), ["Apple Podcasts", "Spotify"]);
+  assert.equal(new Set(out.map((l) => l.id)).size, out.length);
+  assert.equal(out.some((l) => !l.url.startsWith("https://")), false);
+});
+
+test("a patch without listen keeps the links; an empty list clears them", () => {
+  const base = cleanSite({ listen: [{ label: "Apple", url: "https://podcasts.apple.com/x" }] }, DEFAULT_SITE);
+  assert.equal(cleanSite({ about: "hi" }, base).listen.length, 1);
+  assert.equal(cleanSite({ listen: [] }, base).listen.length, 0);
+});
+
+test("logo and hero: https or one of our own paths, nothing else", () => {
+  assert.equal(cleanSite({ logoUrl: "https://cdn.example.com/a.png" }, DEFAULT_SITE).logoUrl, "https://cdn.example.com/a.png");
+  assert.equal(cleanSite({ logoUrl: "/uploads/a.png" }, DEFAULT_SITE).logoUrl, "/uploads/a.png");
+  assert.equal(cleanSite({ heroUrl: "javascript:alert(1)" }, DEFAULT_SITE).heroUrl, "");
+  assert.equal(cleanSite({ heroUrl: "data:image/png;base64,AAAA" }, DEFAULT_SITE).heroUrl, "");
+});
+
+test("template is 1, 2 or 3; anything else keeps the old one", () => {
+  assert.equal(cleanSite({ template: 2 }, DEFAULT_SITE).template, 2);
+  assert.equal(cleanSite({ template: 7 }, { ...DEFAULT_SITE, template: 3 }).template, 3);
+  assert.equal(cleanSite({ template: "2" }, DEFAULT_SITE).template, 2);
+});
+
+/** A 64x64 picture of one color, as RGBA bytes. */
+const solid = (r: number, g: number, b: number, a = 255) => { const px = new Uint8Array(64 * 64 * 4); for (let i = 0; i < px.length; i += 4) { px[i] = r; px[i + 1] = g; px[i + 2] = b; px[i + 3] = a; } return px; };
+
+test("colors from a cover: a burnt-orange cover gives an orange accent that reads on paper", () => {
+  const b = brandFromPixels(solid(200, 85, 30));
+  assert.ok(b);
+  assert.ok(contrast(b!.accent, PAPER) >= 4.5, `accent ${b!.accent} is too light on paper`);
+  const [r, g, bl] = [1, 3, 5].map((i) => parseInt(b!.accent.slice(i, i + 2), 16));
+  assert.ok(r > g && g > bl, `accent ${b!.accent} should be orange`);
+  assert.equal(b!.paper, PAPER);
+});
+
+test("colors from a cover: a grey, white or see-through cover has no brand color", () => {
+  assert.equal(brandFromPixels(solid(128, 128, 128)), null);
+  assert.equal(brandFromPixels(solid(250, 250, 250)), null);
+  assert.equal(brandFromPixels(solid(200, 85, 30, 0)), null);
+});
+
+test("colors from a cover: a mostly-grey cover with a bold stripe takes the stripe", () => {
+  const px = solid(120, 120, 120);
+  for (let i = 0; i < px.length / 4 / 3; i++) { px[i * 4] = 20; px[i * 4 + 1] = 90; px[i * 4 + 2] = 200; }
+  const b = brandFromPixels(px);
+  assert.ok(b);
+  const [r, , bl] = [1, 3, 5].map((i) => parseInt(b!.accent.slice(i, i + 2), 16));
+  assert.ok(bl > r, `accent ${b!.accent} should be blue`);
+});

@@ -4,7 +4,7 @@
 // the media kit. Built from what's already here: the SmartLink, the show (hosted here or its
 // feed), Pōstify clips and the transcripts Ask my show made. Free on every plan; the
 // podcaster can switch it off (site-off:<page id> in site_settings).
-import type { Express } from "express";
+import type { Express, RequestHandler } from "express";
 import crypto from "node:crypto";
 import { and, desc, eq, like, ne } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
@@ -20,6 +20,7 @@ import { buildShareCard } from "./shareCard.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 import { spotifyForFeed } from "./directories.js";
 import { linksIn } from "./newsletterPlan.js";
+import { previewOk, registerSiteEditor, siteLookFor } from "./siteEditor.js";
 
 const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
@@ -120,6 +121,27 @@ async function pageFor(handle: string): Promise<BioPageRow | null> {
   return row;
 }
 
+/**
+ * The page for a request: what visitors can reach, or (with the host's private ?preview=<key>) the page even before it is
+ * published or while its site is off, so the editor can show the draft. A wrong key is just a visitor.
+ */
+async function pageForView(req: import("express").Request, handle: string): Promise<{ row: BioPageRow; preview: boolean } | null> {
+  const key = typeof req.query.preview === "string" ? req.query.preview : "";
+  if (key) {
+    await schemaIsReady();
+    const [any] = await db.select().from(bioPages).where(eq(bioPages.handle, handle.toLowerCase())).limit(1);
+    if (any && (await previewOk(any, key))) return { row: any, preview: true };
+  }
+  const row = await pageFor(handle);
+  return row ? { row, preview: false } : null;
+}
+/** A private preview is never cached and never indexed. */
+function privately(res: import("express").Response): void {
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader("X-Robots-Tag", "noindex, nofollow");
+}
+const templateOf = (req: import("express").Request) => Number(req.query.template) || undefined;
+
 /** For the newsletter writer: a podcaster's own show with every episode's notes, and its public address ("" when their
  *  page or show site isn't up, so nothing links to a page that isn't there). */
 export async function showOf(email: string): Promise<{ show: Show | null; base: string }> {
@@ -138,11 +160,13 @@ async function transcribed(email: string): Promise<Set<string>> {
 
 const bare = ({ notes: _n, transcriptKey: _t, links: _l, ...e }: Ep): SiteEpisode => e;
 
-export function registerSite(app: Express): void {
+export function registerSite(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
+  registerSiteEditor(app, requireHostSession, requireAdmin, { showFor, pageFor });
   /** The whole site in one read: the show, every episode (without full notes), clips, the host. */
   app.get("/api/public/site/:handle", async (req, res) => {
-    const row = await pageFor(String(req.params.handle));
-    if (!row) return res.status(404).json({ message: "No such site." });
+    const view = await pageForView(req, String(req.params.handle));
+    if (!view) return res.status(404).json({ message: "No such site." });
+    const { row, preview } = view;
     const [show, profile, have, made] = await Promise.all([
       showFor(row),
       storage.getProfileByEmail(row.email).catch(() => undefined),
@@ -165,15 +189,18 @@ export function registerSite(app: Express): void {
       clips: made.map((c) => ({ id: c.id, title: c.editTitle || c.title, caption: c.caption, url: c.url, verticalUrl: c.verticalUrl, squareUrl: c.squareUrl })),
       brandsOn: parseBrands(row.brands).on,
       askEnabled: row.askEnabled,
+      site: await siteLookFor(row, show, { preview, template: preview ? templateOf(req) : undefined }),
     };
-    res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300");
+    // A minute at the edge (it was five): what a host publishes shows up for visitors within about a minute.
+    if (preview) privately(res); else res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60");
     res.json(out);
   });
 
   /** One episode: its full notes and transcript, and the ones either side. */
   app.get("/api/public/site/:handle/episode/:slug", async (req, res) => {
-    const row = await pageFor(String(req.params.handle));
-    if (!row) return res.status(404).json({ message: "No such site." });
+    const view = await pageForView(req, String(req.params.handle));
+    if (!view) return res.status(404).json({ message: "No such site." });
+    const { row, preview } = view;
     const show = await showFor(row);
     const want = String(req.params.slug);
     const key = /-(h\d+|r[0-9a-f]{8})$/.exec(want)?.[1] ?? want;
@@ -189,8 +216,9 @@ export function registerSite(app: Express): void {
       newer: i > 0 ? { slug: eps[i - 1].slug, title: eps[i - 1].title } : null,
       older: i < eps.length - 1 ? { slug: eps[i + 1].slug, title: eps[i + 1].title } : null,
       show: show ? { title: show.title, artworkUrl: show.artworkUrl } : null, name: row.displayName, color: parseTheme(row.theme).color,
+      site: await siteLookFor(row, show, { preview, template: preview ? templateOf(req) : undefined }),
     };
-    res.setHeader("Cache-Control", "public, max-age=60, s-maxage=300");
+    if (preview) privately(res); else res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60");
     res.json(out);
   });
 
@@ -239,6 +267,7 @@ export function registerSite(app: Express): void {
     return show?.episodes.find((e) => e.key === key) ?? null;
   };
   const sitePreview = async (req: import("express").Request, res: import("express").Response, next: import("express").NextFunction) => {
+    if (req.query.preview) { privately(res); return next(); } // a host's private draft preview: never a link card, never indexed
     if (!bot(req)) return next();
     const row = await pageFor(String(req.params.handle)).catch(() => null);
     if (!row) return next();

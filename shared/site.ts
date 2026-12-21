@@ -1,4 +1,5 @@
 // The free podcast website at militaryvoices.io/<handle>/show (12 Oct 2026).
+import type { SiteLook } from "./siteConfig.js";
 
 export interface SiteEpisode {
   /** h<hosted episode id> or r<8 hex of the feed guid>. */
@@ -34,6 +35,8 @@ export interface SitePublic {
   /** Their media kit is on (the Sponsors section links to it). */
   brandsOn: boolean;
   askEnabled: boolean;
+  /** The host's website settings (21 Dec): the published ones, or the draft on a private preview. `legacy` = draw the Classic site. */
+  site: SiteLook;
 }
 
 export interface SiteEpisodeFull extends SiteEpisode {
@@ -45,4 +48,5 @@ export interface SiteEpisodeFull extends SiteEpisode {
   show: { title: string; artworkUrl: string } | null;
   name: string;
   color: string;
+  site: SiteLook;
 }
