@@ -441,10 +441,16 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
                   <span className="mt-1 flex items-center justify-between gap-2 sm:hidden"><Pill k={pill(c)} /><Actions c={c} /></span>
                 </span>
                 {busy === c.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
-                <span className="hidden sm:block"><Pill k={pill(c)} /></span>
+                {/* On a wide page the sessions sit in the space between the name and the icons (Andrew, 21 Dec). Each line
+                    names its own kind, so the status mark shows only when there are no lines. Narrower, they go below. */}
+                <span className="hidden w-[380px] shrink-0 xl:block 2xl:w-[560px]"><span className="block max-w-[400px]">
+                  {c.sessions?.length ? <SessionList list={c.sessions} status={c.status} onAir={locked && !!c.active} />
+                    : <span className="flex items-center gap-2 text-[13px]"><span className={`flex w-[84px] shrink-0 items-center gap-1.5 whitespace-nowrap font-semibold ${MARK[pill(c)].ink}`}><span className={`h-1.5 w-1.5 shrink-0 rounded-full ${MARK[pill(c)].dot}`} aria-hidden />{MARK[pill(c)].label}</span><SessionList list={c.sessions} status={c.status} onAir={false} /></span>}
+                </span></span>
+                <span className="hidden sm:block xl:hidden"><Pill k={pill(c)} /></span>
                 <span className="hidden sm:block"><Actions c={c} /></span>
               </div>
-              <span className="mt-2 block sm:ml-[168px] sm:mt-1 sm:max-w-[460px]"><SessionList list={c.sessions} status={c.status} onAir={locked && !!c.active} /></span>
+              <span className="mt-2 block sm:ml-[168px] sm:mt-1 sm:max-w-[460px] xl:hidden"><SessionList list={c.sessions} status={c.status} onAir={locked && !!c.active} /></span>
               </div>
             ))}
           </div>
