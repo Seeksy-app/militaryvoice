@@ -313,10 +313,11 @@ const firstSentence = (s: string) => (s.match(/^.{20,220}?[.!?](?=\s|$)/)?.[0] ?
 
 const SMALL = new Set("that this with from they them their there these those which when what than then have been were will would your into about only some more most just also very such each should could because".split(" "));
 const gist = (s: string) => new Set(words(s).split(" ").filter((w) => w.length >= 4 && !SMALL.has(w)).map((w) => w.replace(/s$/, "").slice(0, 6)));
-/** Says what one of these sentences already said: half its telling words are in it. */
+/** Says what these sentences already said: half its telling words are in one of them, or more than half in one and the next. */
 export function repeats(quote: string, said: string[]): boolean {
   const q = Array.from(gist(quote));
-  return q.length > 0 && said.some((s) => { const g = gist(s); return q.filter((w) => g.has(w)).length * 2 >= q.length; });
+  const share = (s: string) => { const g = gist(s); return q.filter((w) => g.has(w)).length / q.length; };
+  return q.length > 0 && said.some((s, i) => share(s) >= 0.5 || (i + 1 < said.length && share(`${s} ${said[i + 1]}`) > 0.5));
 }
 
 /** The whole email body, in the campaign editor's own plain format. Blocks whose words didn't survive are left out too. */
