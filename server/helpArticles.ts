@@ -65,6 +65,7 @@ If a change doesn't save, you'll see Couldn't save that. Check your internet, th
 9 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Your studio is one press away: Studio, in your dashboard menu.
 Open my studio
 
@@ -119,6 +120,7 @@ Sign in with the same email you booked with. A guest uses the guest link they we
 8 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Your Radio show and your times are on your dashboard.
 Open my dashboard
 
@@ -171,6 +173,7 @@ Deleting one version (a clean or edited copy) leaves the original and its clips 
 7 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Your recordings, clips and versions are all in your Library.
 Open my Library
 
@@ -249,6 +252,7 @@ Your podcast can post episodes to YouTube too. See your episodes on YouTube.
 10 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Pick an episode to edit, or see the clips Pōstify made.
 Open Pōstify
 
@@ -323,6 +327,7 @@ c Leave it in place for at least four weeks before deleting the show here, so ev
 8 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Your feed, your episodes and your downloads are on your Podcast screen.
 Open my Podcast screen
 
@@ -450,6 +455,7 @@ The full detail, and your rights over your data, are in our privacy policy.
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 The small print: privacy policy and terms of service.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Ready? It takes about a minute.
 Connect my Zoom
 
@@ -552,6 +558,7 @@ The full detail is in what we access and store.
 8 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 It takes a minute. Your next Zoom call comes in on its own.
 Connect Zoom
 
@@ -594,6 +601,7 @@ It comes from Your show via MilitaryVoices, and replies come to you. Your SmartL
 5 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Edit your page and see it change on the phone beside it.
 Open my SmartLink
 
@@ -640,6 +648,7 @@ Your saved guests are in Search profiles too, under Saved.
 7 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Invite a guest, Find guests and Be a guest are under Guests in your menu.
 Find a guest
 
@@ -679,6 +688,7 @@ Hosted with someone other than Buzzsprout? Connecting more hosts is coming. Once
 6 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Your downloads, plays and listens are on the Analytics tab of your Podcast page.
 Open my Analytics
 
@@ -732,6 +742,7 @@ Not with their own logins yet. An account belongs to one email address, and each
 8 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Your plan, credits and Discovery Pro are in one place.
 Open Plan & billing
 
@@ -785,6 +796,7 @@ Your credits left show at the top of Pōstify and in Plan & billing (press your 
 8 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
+If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
 Your credits, plan and packs are in one place.
 Open Plan & billing
 
