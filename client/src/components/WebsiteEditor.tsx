@@ -1,0 +1,545 @@
+// Website: the podcast website editor (21 Dec 2026, Andrew via PM: "Podcast Website, a free site for every MV podcaster";
+// his The Next Watch editor is the target, PodcastAI's Website screen the flow: pick a template, preview it on the real site,
+// Apply, then Publish). Podcasting owns the server and the public site (shared/siteConfig.ts is the contract); this is the
+// editor screen, its nav entry and the dashboard card.
+//
+// The draft saves as they type (no Save button). Visitors see only what was published: nothing changes for them until
+// Publish site. The preview is the real site drawing the draft, private to them. GET /api/host/site/editor answers 404
+// while the editor isn't open to an account (site-editor:mode): then there is no nav entry, no card and no screen.
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { IconType } from "react-icons";
+import { SiApplepodcasts, SiAudible, SiCastbox, SiDeezer, SiIheartradio, SiOvercast, SiPatreon, SiPocketcasts, SiPodcastaddict, SiRss, SiSpotify, SiSubstack, SiYoutube, SiYoutubemusic } from "react-icons/si";
+import { Check, Copy, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Plus, Smartphone, Trash2, Wand2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/hooks/use-toast";
+import { apiRequest, apiUpload } from "@/lib/queryClient";
+import { SITE_EDITOR_KEY, fetchSiteEditor, useSiteEditor } from "@/lib/siteEditor";
+import { SITE_LIMITS, type ListenLink, type SiteConfig, type SiteEditorState, type SiteSections, type SiteTemplate } from "@shared/siteConfig";
+
+type Err = Error & { status?: number; body?: { message?: string; upgrade?: boolean } };
+const said = (e: unknown, fallback: string) => {
+  const b = (e as Err)?.body;
+  return (b && typeof b === "object" && b.message) || fallback;
+};
+
+// ── Listen links: the brand's own mark from Simple Icons, picked from the address. No mark for one we don't know. ──
+const MARKS: { test: RegExp; icon: IconType; color: string; name: string }[] = [
+  { test: /podcasts\.apple\.com|itunes\.apple\.com/i, icon: SiApplepodcasts, color: "#9933CC", name: "Apple Podcasts" },
+  { test: /open\.spotify\.com|spotify\.link/i, icon: SiSpotify, color: "#1ED760", name: "Spotify" },
+  { test: /music\.youtube\.com/i, icon: SiYoutubemusic, color: "#FF0000", name: "YouTube Music" },
+  { test: /youtube\.com|youtu\.be/i, icon: SiYoutube, color: "#FF0000", name: "YouTube" },
+  { test: /iheart\.com/i, icon: SiIheartradio, color: "#C6002B", name: "iHeartRadio" },
+  { test: /pocketcasts\.com|pca\.st/i, icon: SiPocketcasts, color: "#F43E37", name: "Pocket Casts" },
+  { test: /overcast\.fm/i, icon: SiOvercast, color: "#FC7E0F", name: "Overcast" },
+  { test: /castbox\.fm/i, icon: SiCastbox, color: "#F55B23", name: "Castbox" },
+  { test: /podcastaddict\.com/i, icon: SiPodcastaddict, color: "#F4842D", name: "Podcast Addict" },
+  { test: /deezer\.com/i, icon: SiDeezer, color: "#A238FF", name: "Deezer" },
+  { test: /audible\./i, icon: SiAudible, color: "#F8991C", name: "Audible" },
+  { test: /patreon\.com/i, icon: SiPatreon, color: "#000000", name: "Patreon" },
+  { test: /substack\.com/i, icon: SiSubstack, color: "#FF6719", name: "Substack" },
+  { test: /\/(feed|rss)(\/|\.xml|$)|\.rss$|feeds\./i, icon: SiRss, color: "#FFA500", name: "RSS feed" },
+];
+const markFor = (url: string) => MARKS.find((m) => m.test.test(url));
+function ListenMark({ url }: { url: string }) {
+  const m = markFor(url);
+  if (!m) return <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-border bg-background"><Globe className="h-4 w-4 text-muted-foreground" aria-hidden /></span>;
+  const I = m.icon;
+  return <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] border border-black/10 bg-white" title={m.name}><I className="h-[18px] w-[18px]" style={{ color: m.color }} aria-hidden /></span>;
+}
+const httpsOk = (u: string) => /^https:\/\/[^\s/]+\.[^\s/]+/i.test(u.trim());
+const newId = () => `l${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
+
+// ── Template thumbnails: each look drawn small, so the strip loads at once (the full look is the preview). ──
+function Thumb({ id }: { id: SiteTemplate }) {
+  if (id === 2) return (
+    <span className="flex h-full w-full flex-col gap-1 bg-[#faf7f2] p-1.5">
+      <span className="h-1 w-8 rounded-[1px] bg-[#1c2430]" />
+      <span className="mt-0.5 flex gap-1"><span className="flex flex-1 flex-col gap-[3px]"><span className="h-1.5 w-full rounded-[1px] bg-[#1c2430]" /><span className="h-1.5 w-3/4 rounded-[1px] bg-[#1c2430]" /><span className="mt-0.5 h-1.5 w-6 rounded-[1px] bg-[#c4501a]" /></span><span className="h-8 w-8 rounded-[2px] bg-[#d9c3a3]" /></span>
+      <span className="mt-auto h-1 w-full rounded-[1px] bg-[#e8dcc4]" />
+    </span>
+  );
+  if (id === 3) return (
+    <span className="flex h-full w-full flex-col gap-1 bg-[#0d0d0f] p-1.5">
+      <span className="h-1 w-6 rounded-[1px] bg-white/80" />
+      <span className="mt-0.5 h-2.5 w-full rounded-[1px] bg-white" />
+      <span className="h-2.5 w-2/3 rounded-[1px] bg-white" />
+      <span className="mt-auto flex gap-1"><span className="h-3 flex-1 rounded-[1px] bg-[#e11d48]" /><span className="h-3 flex-1 rounded-[1px] bg-white/25" /></span>
+    </span>
+  );
+  return (
+    <span className="flex h-full w-full flex-col gap-1 bg-[#0b1a33] p-1.5">
+      <span className="flex items-center gap-1"><span className="h-3 w-3 rounded-full bg-white/70" /><span className="h-1 w-8 rounded-[1px] bg-white/70" /></span>
+      <span className="mt-0.5 h-5 w-full rounded-[2px] bg-[#053877]" />
+      <span className="flex gap-1"><span className="h-2 flex-1 rounded-[1px] bg-white/25" /><span className="h-2 flex-1 rounded-[1px] bg-white/25" /></span>
+    </span>
+  );
+}
+
+// ── The preview: the real site in a frame, drawn at a desktop width and scaled to fit, or at phone width. ──
+const DESKTOP_W = 1280;
+const PHONE_W = 390;
+function PreviewFrame({ src, device, testid }: { src: string; device: "desktop" | "mobile"; testid: string }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+  // Two frames: the new one loads hidden and takes over once drawn, so a save never flashes the preview white.
+  const [shown, setShown] = useState(src);
+  const [next, setNext] = useState<string | null>(null);
+  useEffect(() => { if (src !== shown) setNext(src); }, [src, shown]);
+  const frameW = device === "desktop" ? DESKTOP_W : PHONE_W;
+  const scale = size.w ? Math.min(1, (size.w - (device === "mobile" ? 32 : 0)) / frameW) : 0;
+  const frameH = size.h && scale ? (size.h - (device === "mobile" ? 32 : 0)) / scale : 0;
+  const frame = (url: string, hidden: boolean, onLoad?: () => void) => (
+    <iframe
+      key={url}
+      src={url}
+      title="Your website preview"
+      onLoad={onLoad}
+      className={`absolute left-0 top-0 origin-top-left border-0 bg-white ${hidden ? "pointer-events-none opacity-0" : ""}`}
+      style={{ width: frameW, height: frameH, transform: `scale(${scale})` }}
+      data-testid={hidden ? `${testid}-next` : testid}
+    />
+  );
+  return (
+    <div ref={box} className={`relative h-full w-full overflow-hidden ${device === "mobile" ? "bg-muted/40" : ""}`}>
+      {scale > 0 && (
+        <div className={`absolute ${device === "mobile" ? "top-4 overflow-hidden rounded-[18px] border border-border shadow-sm" : "left-0 top-0"}`} style={device === "mobile" ? { left: (size.w - frameW * scale) / 2, width: frameW * scale, height: frameH * scale } : { width: size.w, height: size.h }}>
+          {frame(shown, false)}
+          {next && frame(next, true, () => { setShown(next); setNext(null); })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Seg<T extends string>({ value, options, onChange, label }: { value: T; options: { v: T; label: string; icon?: ReactNode; disabled?: boolean; title?: string; testid: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="inline-flex overflow-hidden rounded-[6px] border border-input" role="tablist" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.v} type="button" role="tab" aria-selected={value === o.v} disabled={o.disabled} title={o.title} onClick={() => onChange(o.v)}
+          className={`flex items-center gap-1.5 px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-40 ${value === o.v ? "bg-[#053877] font-semibold text-white" : "text-foreground hover:bg-muted"}`}
+          data-testid={o.testid}>{o.icon}{o.label}</button>
+      ))}
+    </div>
+  );
+}
+
+function Field({ label, hint, children, htmlFor }: { label: string; hint?: ReactNode; children: ReactNode; htmlFor?: string }) {
+  return (
+    <div className="border-b border-border py-4">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-sm font-semibold text-foreground">{label}</label>
+      {children}
+      {hint && <p className="mt-1.5 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+const COLOR_NAMES: { k: keyof SiteConfig["colors"]; name: string }[] = [
+  { k: "accent", name: "Accent" }, { k: "ink", name: "Text" }, { k: "sand", name: "Sand" }, { k: "paper", name: "Paper" },
+];
+const SECTIONS: { k: keyof SiteSections; name: string; hint: string }[] = [
+  { k: "latest", name: "Latest episodes", hint: "Your newest episodes, with a play button on each." },
+  { k: "guests", name: "Be a guest", hint: "A form for people who want on your show. It lands in your SmartLink Messages." },
+  { k: "newsletter", name: "Newsletter signup", hint: "An email box. Signups join your Audience list." },
+  { k: "sponsors", name: "Sponsors and media kit", hint: "A link to your media kit, for brands." },
+];
+
+type Patch = Partial<SiteConfig>;
+
+export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const q = useSiteEditor();
+  const st = q.data;
+  const [draft, setDraft] = useState<SiteConfig | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [rev, setRev] = useState(0);
+  const [trying, setTrying] = useState<SiteTemplate | null>(null);
+  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  const [page, setPage] = useState<"home" | "episode">("home");
+  const [phonePreview, setPhonePreview] = useState(false);
+  const [busy, setBusy] = useState<"" | "publish" | "revert" | "write" | "logoUrl" | "heroUrl" | "on">("");
+  const [suggestion, setSuggestion] = useState("");
+  const [copied, setCopied] = useState(false);
+  const pending = useRef<Patch>({});
+  const timer = useRef<number | undefined>(undefined);
+  const fileFor = useRef<"logoUrl" | "heroUrl">("logoUrl");
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  // The draft is theirs once loaded: a refetch never overwrites what they're typing (only Publish or Discard reload it).
+  useEffect(() => {
+    if (st && !draft) { setDraft(st.draft); setDirty(st.dirty); }
+  }, [st, draft]);
+
+  // The newest episode, for the Episode tab.
+  const pub = useQuery<{ episodes?: { slug: string }[] }>({
+    queryKey: ["/api/public/site", st?.handle ?? ""],
+    queryFn: async () => (await apiRequest("GET", `/api/public/site/${encodeURIComponent(st!.handle)}`)).json(),
+    enabled: !!st?.handle,
+    retry: false,
+    staleTime: 5 * 60_000,
+  });
+  const epSlug = pub.data?.episodes?.[0]?.slug ?? "";
+
+  const flush = async () => {
+    window.clearTimeout(timer.current);
+    const body = pending.current;
+    if (!Object.keys(body).length) return true;
+    pending.current = {};
+    setSaving("saving");
+    try {
+      const r = await (await apiRequest("PUT", "/api/host/site/draft", body)).json() as { dirty: boolean };
+      setDirty(r.dirty);
+      setSaving("saved");
+      setRev((n) => n + 1);
+      return true;
+    } catch (e) {
+      setSaving("error");
+      toast({ title: "Couldn't save that", description: said(e, "Check your connection and try again."), variant: "destructive" });
+      return false;
+    }
+  };
+  // Save before they leave the screen.
+  useEffect(() => () => { void flush(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const change = (p: Patch, wait = 700) => {
+    setDraft((d) => (d ? { ...d, ...p } : d));
+    setDirty(true);
+    // Listen links go up only when whole (https and a name); a half-typed one stays on screen until it is.
+    const send: Patch = { ...p };
+    if (p.listen) send.listen = p.listen.filter((l) => l.label.trim() && httpsOk(l.url));
+    pending.current = { ...pending.current, ...send };
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => { void flush(); }, wait);
+  };
+
+  const reload = async () => {
+    const fresh = await qc.fetchQuery<SiteEditorState>({ queryKey: SITE_EDITOR_KEY, queryFn: fetchSiteEditor, staleTime: 0 });
+    setDraft(fresh.draft);
+    setDirty(fresh.dirty);
+    setRev((n) => n + 1);
+  };
+
+  const publish = async () => {
+    setBusy("publish");
+    try {
+      if (!(await flush())) return;
+      await apiRequest("POST", "/api/host/site/publish");
+      await reload();
+      toast({ title: "Your website is live", description: st?.url.replace(/^https?:\/\/(www\.)?/, "") });
+    } catch (e) {
+      toast({ title: "Couldn't publish", description: said(e, "Try again in a moment."), variant: "destructive" });
+    } finally { setBusy(""); }
+  };
+  const revert = async () => {
+    setBusy("revert");
+    try {
+      window.clearTimeout(timer.current);
+      pending.current = {};
+      await apiRequest("POST", "/api/host/site/revert");
+      setTrying(null);
+      await reload();
+    } catch (e) {
+      toast({ title: "Couldn't discard your changes", description: said(e, "Try again in a moment."), variant: "destructive" });
+    } finally { setBusy(""); }
+  };
+  const turnOn = async () => {
+    setBusy("on");
+    try { await apiRequest("POST", "/api/host/site", { on: true }); await qc.invalidateQueries({ queryKey: SITE_EDITOR_KEY }); }
+    catch (e) { toast({ title: "Couldn't turn it on", description: said(e, "Try again in a moment."), variant: "destructive" }); }
+    finally { setBusy(""); }
+  };
+  const writeAbout = async () => {
+    setBusy("write");
+    try {
+      const r = await (await apiRequest("POST", "/api/host/site/write-about")).json() as { text: string };
+      setSuggestion(r.text);
+      void qc.invalidateQueries({ queryKey: SITE_EDITOR_KEY });
+    } catch (e) {
+      toast({ title: "Couldn't write it", description: said(e, "Try again in a moment."), variant: "destructive" });
+    } finally { setBusy(""); }
+  };
+  const pickImage = (k: "logoUrl" | "heroUrl") => { fileFor.current = k; fileInput.current?.click(); };
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    const k = fileFor.current;
+    setBusy(k);
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const r = await (await apiUpload("POST", "/api/host/bio/image/family", fd)).json() as { url: string };
+      change({ [k]: r.url }, 0);
+    } catch (e) {
+      toast({ title: "Couldn't use that picture", description: said(e, "Try a JPG or PNG."), variant: "destructive" });
+    } finally { setBusy(""); if (fileInput.current) fileInput.current.value = ""; }
+  };
+
+  if (q.isLoading) return <section className="flex items-center gap-2 pb-24 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading your website…</section>;
+  if (!st || !draft) return (
+    <section className="pb-24" data-testid="website-closed">
+      <h1 className="mb-2 text-xl font-bold text-foreground">Website</h1>
+      <p className="text-sm text-muted-foreground">Your website editor isn't open on your account yet.</p>
+    </section>
+  );
+
+  const tmplName = (id: SiteTemplate) => st.templates.find((t) => t.id === id)?.name ?? `Template ${id}`;
+  const address = st.url.replace(/^https?:\/\/(www\.)?/, "");
+  const base = trying ? `${st.previewUrlFor}${trying}` : st.previewUrl;
+  const src = (() => {
+    if (!base) return "";
+    const u = new URL(base, window.location.origin);
+    if (page === "episode" && epSlug) u.pathname = u.pathname.replace(/\/show\/?$/, `/show/${epSlug}`);
+    u.searchParams.set("r", String(rev));
+    // Always from this address: the site may only be framed by its own origin (frame-ancestors 'self').
+    return `${window.location.origin}${u.pathname}${u.search}`;
+  })();
+  const status = !st.everPublished ? "Not published yet" : dirty ? "Changes not published" : "Published";
+  const listen = draft.listen;
+  const missing = st.directoryLinks.filter((d) => !listen.some((l) => l.url.trim().replace(/\/$/, "") === d.url.replace(/\/$/, "")));
+  const setListen = (next: ListenLink[]) => change({ listen: next });
+
+  const preview = (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+        <Seg label="Page" value={page} onChange={setPage} options={[
+          { v: "home", label: "Home", testid: "website-page-home" },
+          { v: "episode", label: "Episode", disabled: !epSlug, title: epSlug ? undefined : "Your first episode shows here once it's out", testid: "website-page-episode" },
+        ]} />
+        <Seg label="Device" value={device} onChange={setDevice} options={[
+          { v: "desktop", label: "Desktop", icon: <Monitor className="h-4 w-4" />, testid: "website-device-desktop" },
+          { v: "mobile", label: "Mobile", icon: <Smartphone className="h-4 w-4" />, testid: "website-device-mobile" },
+        ]} />
+      </div>
+      <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-card">
+        {src ? <PreviewFrame src={src} device={device} testid="website-preview" /> : <p className="p-6 text-sm text-muted-foreground">Your preview shows here once your podcast is set&nbsp;up.</p>}
+      </div>
+    </div>
+  );
+
+  return (
+    <section className="pb-24" data-testid="website-editor">
+      <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} data-testid="website-file" />
+
+      {/* Top: the name, where it stands, and the two things that change what visitors see. */}
+      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-balance text-xl font-bold text-foreground">Website</h1>
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            <span className="truncate">{draft.showName || st.show?.title || address}</span>
+            <span aria-hidden>·</span>
+            <span className={dirty || !st.everPublished ? "font-medium text-foreground" : ""} data-testid="website-status">{status}</span>
+            {saving === "saving" && <span className="flex items-center gap-1 text-xs"><Loader2 className="h-3 w-3 animate-spin" />Saving</span>}
+            {saving === "saved" && <span className="text-xs" data-testid="website-saved">Saved</span>}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={() => { setDevice("mobile"); setPhonePreview(true); }} data-testid="website-phone-preview">Preview</Button>
+          {dirty && st.everPublished && <Button type="button" variant="ghost" size="sm" onClick={revert} disabled={!!busy} data-testid="website-discard">{busy === "revert" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Discard changes</Button>}
+          {st.everPublished && <Button type="button" variant="outline" size="sm" asChild><a href={st.url} target="_blank" rel="noreferrer" data-testid="website-view">View site<ExternalLink className="h-3.5 w-3.5" /></a></Button>}
+          <Button type="button" size="sm" className="bg-[#053877] text-white hover:bg-[#022a5c]" onClick={publish} disabled={!!busy || (st.everPublished && !dirty)} data-testid="website-publish">
+            {busy === "publish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Publish site
+          </Button>
+        </div>
+      </div>
+
+      {!st.on && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm" data-testid="website-off">
+          <span>Your website is turned off, so visitors can't see it.</span>
+          <Button type="button" size="sm" variant="outline" onClick={turnOn} disabled={!!busy}>{busy === "on" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Turn it on</Button>
+        </div>
+      )}
+
+      {/* Templates: pick one to see it on your real site; Apply puts it in the draft. */}
+      <div className="mb-5 rounded-lg border border-border bg-card p-3" data-testid="website-templates">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex gap-2.5 overflow-x-auto pb-0.5">
+            {st.templates.map((t) => {
+              const current = draft.template === t.id && !trying;
+              const looking = trying === t.id;
+              return (
+                <button key={t.id} type="button" onClick={() => setTrying(t.id === draft.template ? null : t.id)} aria-pressed={current || looking} title={t.blurb}
+                  className={`w-[104px] shrink-0 rounded-[6px] border p-1 text-left transition-colors ${looking ? "border-[#053877] ring-2 ring-[#053877]/40" : current ? "border-[#053877]" : "border-border hover:border-foreground/40"}`}
+                  data-testid={`website-template-${t.id}`}>
+                  <span className="block h-[58px] overflow-hidden rounded-[4px]"><Thumb id={t.id} /></span>
+                  <span className="mt-1 flex items-center justify-between px-0.5 text-xs font-semibold text-foreground">{t.name}{draft.template === t.id && <Check className="h-3.5 w-3.5 text-[#053877] dark:text-[#8fb5e8]" aria-label="In use" />}</span>
+                </button>
+              );
+            })}
+          </div>
+          {trying ? (
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2.5" data-testid="website-trying">
+              <p className="max-w-[300px] text-right text-xs text-muted-foreground">Previewing {tmplName(trying)} with your real site. Visitors see nothing until you publish.</p>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setTrying(null)} data-testid="website-template-cancel">Cancel</Button>
+              <Button type="button" size="sm" className="bg-[#053877] text-white hover:bg-[#022a5c]" onClick={() => { change({ template: trying }, 0); setTrying(null); }} data-testid="website-template-apply">Apply</Button>
+            </div>
+          ) : (
+            <p className="ml-auto max-w-[300px] text-right text-xs text-muted-foreground">Pick a look to preview it with your real&nbsp;site.</p>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
+        <div className="min-w-0 border-t border-border">
+          <Field label="Show name" htmlFor="ws-name">
+            <Input id="ws-name" value={draft.showName} maxLength={SITE_LIMITS.showName} onChange={(e) => change({ showName: e.target.value })} data-testid="website-name" />
+          </Field>
+          <Field label="Headline" htmlFor="ws-headline" hint="The big line at the top. Leave it empty to show your show's name.">
+            <Input id="ws-headline" value={draft.headline} maxLength={SITE_LIMITS.headline} placeholder="One line about your show" onChange={(e) => change({ headline: e.target.value })} data-testid="website-headline" />
+          </Field>
+          <Field label="About" htmlFor="ws-about">
+            <Textarea id="ws-about" rows={5} value={draft.about} maxLength={SITE_LIMITS.about} onChange={(e) => change({ about: e.target.value })} data-testid="website-about" />
+            {suggestion ? (
+              <div className="mt-2 rounded-[6px] border border-border bg-muted/40 p-3" data-testid="website-suggestion">
+                <p className="whitespace-pre-line text-sm text-foreground">{suggestion}</p>
+                <div className="mt-2 flex gap-2">
+                  <Button type="button" size="sm" className="bg-[#053877] text-white hover:bg-[#022a5c]" onClick={() => { change({ about: suggestion }, 0); setSuggestion(""); }} data-testid="website-suggestion-use">Use this</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setSuggestion("")} data-testid="website-suggestion-keep">Keep mine</Button>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-2 flex items-center gap-2.5">
+                <Button type="button" size="sm" variant="outline" onClick={writeAbout} disabled={!!busy || st.writesLeft <= 0} data-testid="website-write">
+                  {busy === "write" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}Write it for me
+                </Button>
+                <span className="text-xs text-muted-foreground">{st.writesLeft > 0 ? `${st.writesLeft} left today` : "That's all for today"}</span>
+              </div>
+            )}
+          </Field>
+
+          <Field label="Brand colors" hint="Your accent shows on buttons and links. Click a color to change it.">
+            <div className="flex gap-3" data-testid="website-colors">
+              {COLOR_NAMES.map(({ k, name }) => (
+                <label key={k} className="flex cursor-pointer flex-col items-center gap-1 text-xs text-muted-foreground">
+                  <span className="relative block h-10 w-10 overflow-hidden rounded-[6px] border border-black/15 shadow-sm" style={{ background: draft.colors[k] }}>
+                    <input type="color" value={draft.colors[k]} onChange={(e) => change({ colors: { ...draft.colors, [k]: e.target.value } }, 900)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label={`${name} color`} data-testid={`website-color-${k}`} />
+                  </span>
+                  {name}
+                </label>
+              ))}
+            </div>
+          </Field>
+
+          {(["logoUrl", "heroUrl"] as const).map((k) => (
+            <Field key={k} label={k === "logoUrl" ? "Logo" : "Main picture"} hint={k === "logoUrl" ? "Without one, your cover art shows." : "Without one, your SmartLink cover photo shows."}>
+              <div className="flex items-center gap-3">
+                <span className={`block shrink-0 overflow-hidden rounded-[6px] border border-border bg-muted bg-cover bg-center ${k === "logoUrl" ? "h-12 w-12" : "h-12 w-20"}`} style={{ backgroundImage: `url(${draft[k] || (k === "logoUrl" ? st.show?.artworkUrl ?? "" : st.fallbackHeroUrl)})` }} data-testid={`website-${k}-thumb`} />
+                <Button type="button" size="sm" variant="outline" onClick={() => pickImage(k)} disabled={!!busy} data-testid={`website-${k}-upload`}>
+                  {busy === k ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageUp className="h-3.5 w-3.5" />}{draft[k] ? "Replace" : "Upload"}
+                </Button>
+                {draft[k] && <Button type="button" size="sm" variant="ghost" onClick={() => change({ [k]: "" }, 0)} data-testid={`website-${k}-remove`}>Remove</Button>}
+              </div>
+            </Field>
+          ))}
+
+          <Field label="Listen links" hint="Each one is a button on your site, with the app's own logo.">
+            <div className="space-y-2" data-testid="website-listen">
+              {listen.map((l, i) => {
+                const bad = l.url.trim() !== "" && !httpsOk(l.url);
+                return (
+                  <div key={l.id} className="flex items-start gap-2" data-testid="website-listen-row">
+                    <ListenMark url={l.url} />
+                    <div className="grid min-w-0 flex-1 gap-1.5 sm:grid-cols-[136px_minmax(0,1fr)]">
+                      <Input value={l.label} maxLength={SITE_LIMITS.label} placeholder="Button name" aria-label="Button name" className="h-8"
+                        onChange={(e) => setListen(listen.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} data-testid="website-listen-label" />
+                      <Input value={l.url} maxLength={SITE_LIMITS.url} placeholder="https://" aria-label="Link" className={`h-8 ${bad ? "border-destructive" : ""}`} inputMode="url"
+                        onChange={(e) => {
+                          const url = e.target.value;
+                          const m = markFor(url);
+                          setListen(listen.map((x, j) => (j === i ? { ...x, url, label: x.label || (m?.name ?? "") } : x)));
+                        }} data-testid="website-listen-url" />
+                      {bad && <p className="text-xs text-destructive sm:col-span-2">Use the full address, starting with https://</p>}
+                    </div>
+                    <button type="button" onClick={() => setListen(listen.filter((_, j) => j !== i))} className="mt-1.5 shrink-0 text-foreground hover:text-destructive" aria-label={`Remove ${l.label || "this link"}`} data-testid="website-listen-remove"><Trash2 className="h-4 w-4" /></button>
+                  </div>
+                );
+              })}
+              <div className="flex flex-wrap gap-x-4 gap-y-1 pt-1">
+                {listen.length < SITE_LIMITS.listen && <button type="button" onClick={() => setListen([...listen, { id: newId(), label: "", url: "" }])} className="flex items-center gap-1 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="website-listen-add"><Plus className="h-4 w-4" />Add a link</button>}
+                {missing.length > 0 && listen.length < SITE_LIMITS.listen && (
+                  <button type="button" onClick={() => setListen([...listen, ...missing.slice(0, SITE_LIMITS.listen - listen.length).map((d) => ({ ...d, id: newId() }))])} className="flex items-center gap-1 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="website-listen-directory">
+                    <Plus className="h-4 w-4" />Add from my Directory ({missing.length})
+                  </button>
+                )}
+              </div>
+            </div>
+          </Field>
+
+          <Field label="On your site">
+            <div className="divide-y divide-border" data-testid="website-sections">
+              {SECTIONS.map(({ k, name, hint }) => (
+                <label key={k} className="flex cursor-pointer items-start justify-between gap-4 py-2.5 first:pt-0">
+                  <span><span className="block text-sm font-medium text-foreground">{name}</span><span className="block text-xs text-muted-foreground">{hint}</span></span>
+                  <Switch checked={draft.sections[k]} onCheckedChange={(v) => change({ sections: { ...draft.sections, [k]: v } }, 0)} aria-label={name} data-testid={`website-section-${k}`} />
+                </label>
+              ))}
+              <div className="flex items-start justify-between gap-4 py-2.5" data-testid="website-powered">
+                <span>
+                  <span className="flex items-center gap-1.5 text-sm font-medium text-foreground">{!st.plan.canRemovePoweredBy && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Paid plans" />}Powered by Military Voices</span>
+                  {st.plan.canRemovePoweredBy
+                    ? <span className="block text-xs text-muted-foreground">The small line at the foot of your site.</span>
+                    : <span className="block text-xs text-muted-foreground">{st.plan.upgradeLine} <button type="button" onClick={onBilling} className="font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="website-upgrade">Upgrade</button></span>}
+                </span>
+                <Switch checked={draft.poweredBy || !st.plan.canRemovePoweredBy} disabled={!st.plan.canRemovePoweredBy} onCheckedChange={(v) => change({ poweredBy: v }, 0)} aria-label="Powered by Military Voices" data-testid="website-powered-switch" />
+              </div>
+            </div>
+          </Field>
+
+          <Field label="Site address" hint={st.plan.canCustomDomain ? "Your own web address, like yourshow.com, is coming soon." : <span className="inline-flex items-center gap-1"><Lock className="h-3 w-3" aria-hidden />Your own web address, like yourshow.com, is coming soon on Scale and Pro.</span>}>
+            <div className="flex items-center gap-2">
+              <Input value={address} readOnly className="h-9 bg-muted/40 text-muted-foreground" aria-label="Your site's address" data-testid="website-address" />
+              <Button type="button" size="sm" variant="outline" aria-label="Copy the address" onClick={() => { void navigator.clipboard?.writeText(st.url); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }} data-testid="website-copy">
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+          </Field>
+
+          <p className="pt-4 text-sm text-muted-foreground">New episodes appear on your site by&nbsp;themselves.</p>
+        </div>
+
+        <div className="hidden min-w-0 lg:block">
+          <div className="sticky top-4 h-[calc(100vh-2rem)] max-h-[900px]">{preview}</div>
+        </div>
+      </div>
+
+      {phonePreview && (
+        <div className="fixed inset-0 z-[60] flex flex-col bg-background p-3 lg:hidden" role="dialog" aria-label="Preview your website" data-testid="website-phone-sheet">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-sm font-semibold">Preview</span>
+            <button type="button" onClick={() => setPhonePreview(false)} className="rounded-[6px] p-1.5 hover:bg-muted" aria-label="Close the preview" data-testid="website-phone-close"><X className="h-5 w-5" /></button>
+          </div>
+          <div className="min-h-0 flex-1">{preview}</div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** The dashboard card: their site is made already; it shows until they publish their own. */
+export function WebsiteReadyCard({ onOpen }: { onOpen: () => void }) {
+  const q = useSiteEditor();
+  const st = q.data;
+  if (!st || (st.everPublished && !st.prefilled)) return null;
+  const address = st.url.replace(/^https?:\/\/(www\.)?/, "");
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm" data-testid="website-ready-card">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#053877] text-white"><Globe className="h-5 w-5" aria-hidden /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold text-foreground">Your website is ready</p>
+        <p className="truncate text-xs text-muted-foreground">Pick a look, check your words, and publish it at {address}</p>
+      </div>
+      <Button type="button" size="sm" className="bg-[#053877] text-white hover:bg-[#022a5c]" onClick={onOpen} data-testid="website-ready-open">Open the editor</Button>
+    </div>
+  );
+}

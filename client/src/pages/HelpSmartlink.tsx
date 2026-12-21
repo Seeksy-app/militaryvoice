@@ -23,7 +23,7 @@ export default function HelpSmartlink() {
         eyebrow="Help · SmartLink"
         title="Your SmartLink: the top of your page and your talking intro"
         lead={<>Your SmartLink is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press <strong>SmartLink</strong> in the menu to edit it; the phone beside the editor shows your changes as you make them.</>}
-        toc={[["#hero", "The Hero top"], ["#intro", "Your talking intro"], ["#voices", "Picking a voice"], ["#fans", "Email your fans"], ["#support", "Help and contact"]]}
+        toc={[["#hero", "The Hero top"], ["#intro", "Your talking intro"], ["#voices", "Picking a voice"], ["#fans", "Email your fans"], ["#website", "Your podcast website"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="hero" title="The Hero top">
           <p>Hero puts your photo right across the top of your page, with your name over it.</p>
@@ -67,7 +67,17 @@ export default function HelpSmartlink() {
           <HelpNote>It comes from <strong>Your show via MilitaryVoices</strong>, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.</HelpNote>
         </HelpSection>
 
-        <HelpContact n={5} />
+        <HelpSection n={5} id="website" title="Your podcast website">
+          <p>Every SmartLink comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves.</p>
+          <HelpStep k="a">In the menu, under <strong>SmartLink</strong>, press <strong>Website</strong>. Your show's name, about and listen links are filled in for you.</HelpStep>
+          <HelpStep k="b">Pick a look at the top: <strong>Classic</strong>, <strong>Warm</strong> or <strong>Bold</strong>. The preview shows it with your real site. Press <strong>Apply</strong> to keep it, or <strong>Cancel</strong>.</HelpStep>
+          <HelpStep k="c">Change your words, colors, logo, main picture and listen links on the left. Short on words? Press <strong>Write it for me</strong> under About, then <strong>Use this</strong> or <strong>Keep mine</strong>. Use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit.</HelpStep>
+          <HelpStep k="d">See it on a computer or a phone with <strong>Desktop</strong> and <strong>Mobile</strong>, and look at an episode page with <strong>Episode</strong>. On a phone, press <strong>Preview</strong>.</HelpStep>
+          <HelpStep k="e">Press <strong>Publish site</strong>. Until then, visitors see your site as it was.</HelpStep>
+          <HelpNote>Your changes save as you go. Changed your mind? <strong>Discard changes</strong> puts back what's live. Taking off "Powered by Military Voices" comes with Scale and Pro. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way.</HelpNote>
+        </HelpSection>
+
+        <HelpContact n={6} />
 
         <HelpCta icon={Globe} text="Edit your page and see it change on the phone beside it." label="Open my SmartLink" href="/host/dashboard/page" />
       </HelpArticle>

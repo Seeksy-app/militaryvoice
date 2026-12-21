@@ -89,6 +89,7 @@ import { PromotionScreen } from "@/components/PromotionScreen";
 import { SocialScreen } from "@/components/SocialScreen";
 import { Travel } from "@/components/Travel";
 import { GuestsScreen } from "@/components/GuestsScreen";
+import { WebsiteEditor, WebsiteReadyCard } from "@/components/WebsiteEditor";
 import { ClipsScreen } from "@/components/ClipsScreen";
 import { GreenRoomScreen } from "@/components/GreenRoomScreen";
 import { ZoomConnect } from "@/components/ZoomConnect";
@@ -644,7 +645,7 @@ function BackToEvent({ onGo }: { onGo: (s: "events") => void }) {
 }
 
 /** The screens the dashboard nav switches between, and their URLs. */
-const SCREENS = ["dashboard", "editProfile", "events", "promotion", "greenroom", "discovery", "verified", "recordings", "integrations", "contacts", "pro", "claim", "cohost", "analytics", "postify", "social", "podcast", "page", "billing", "trash", "studio", "fans", "myevents", "organization", "requests", "opportunities", "calendar", "podcaststats", "travel", "clips", "booking", "findguests", "beguest"] as const;
+const SCREENS = ["dashboard", "editProfile", "events", "promotion", "greenroom", "discovery", "verified", "recordings", "integrations", "contacts", "pro", "claim", "cohost", "analytics", "postify", "social", "podcast", "page", "billing", "trash", "studio", "fans", "myevents", "organization", "requests", "opportunities", "calendar", "podcaststats", "travel", "clips", "booking", "findguests", "beguest", "website"] as const;
 type Screen = (typeof SCREENS)[number];
 
 /** /host/dashboard/<slug> ⇄ screen. Home has no slug; the rest are lowercase. */
@@ -670,6 +671,7 @@ const SCREEN_SLUG: Record<Screen, string> = {
   booking: "guests",
   findguests: "find-guests",
   beguest: "be-a-guest",
+  website: "website",
   podcast: "podcast",
   page: "page",
   greenroom: "green-room",
@@ -1541,6 +1543,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
           <GuestsScreen view="invite" onInvite={() => goTo("booking")} />
         ) : screen === "findguests" ? (
           <GuestsScreen view="find" onInvite={() => goTo("booking")} />
+        ) : screen === "website" ? (
+          <WebsiteEditor onBilling={() => goTo("billing")} />
         ) : screen === "beguest" ? (
           <GuestsScreen view="be" onInvite={() => goTo("booking")} />
         ) : screen === "travel" ? (
@@ -1812,6 +1816,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                     const next: Shortcut | null = step ? { key: `todo-${step.key}`, art: "sparkles", title: step.label, tag: step.tag, hint: "Your next step", go: () => goToStep(step) } : null;
                     return (
                       <>
+                      <WebsiteReadyCard onOpen={() => goTo("website")} />
                       <Shortcuts catalog={catalog} offer={["brands"]} defaults={[...(planner ? ["myevents"] : []), ...(podcasting ? ["podcast", "episode"] : []), "live", "clips", "page", ...(podcasting && brandsFit?.on ? ["brands"] : [])]} next={next} pinned={yourDiscovery} />
                       <YourDiscoverySheet open={myDiscOpen} onOpenChange={setMyDiscOpen} free={discoverMe?.free} onFind={() => { setMyDiscOpen(false); goTo("discovery"); }} onConnect={() => { setMyDiscOpen(false); goTo("integrations"); }} />
                       {/* Go live: our room, or their own software with our stream key. Both land in the Library. */}

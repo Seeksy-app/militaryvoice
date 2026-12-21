@@ -606,7 +606,15 @@ b Press New email. Start from a personal note, an announcement or a newsletter, 
 c Add blocks (text, heading, picture, button, callout, divider) and watch the email on the right, on a phone or a computer. Press Send me a test to see it in your own inbox.
 d Press Review & send, then Send now or Schedule.
 It comes from Your show via MilitaryVoices, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.
-5 Help and contact
+5 Your podcast website
+Every SmartLink comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves.
+a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you.
+b Pick a look at the top: Classic, Warm or Bold. The preview shows it with your real site. Press Apply to keep it, or Cancel.
+c Change your words, colors, logo, main picture and listen links on the left. Short on words? Press Write it for me under About, then Use this or Keep mine. Use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit.
+d See it on a computer or a phone with Desktop and Mobile, and look at an episode page with Episode. On a phone, press Preview.
+e Press Publish site. Until then, visitors see your site as it was.
+Your changes save as you go. Changed your mind? Discard changes puts back what's live. Taking off "Powered by Military Voices" comes with Scale and Pro. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way.
+6 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.

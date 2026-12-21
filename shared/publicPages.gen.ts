@@ -5147,7 +5147,39 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "5 Help and contact"
+    "5 Your podcast website"
+   ],
+   [
+    "p",
+    "Every SmartLink comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves."
+   ],
+   [
+    "p",
+    "a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you."
+   ],
+   [
+    "p",
+    "b Pick a look at the top: Classic, Warm or Bold. The preview shows it with your real site. Press Apply to keep it, or Cancel."
+   ],
+   [
+    "p",
+    "c Change your words, colors, logo, main picture and listen links on the left. Short on words? Press Write it for me under About, then Use this or Keep mine. Use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit."
+   ],
+   [
+    "p",
+    "d See it on a computer or a phone with Desktop and Mobile, and look at an episode page with Episode. On a phone, press Preview."
+   ],
+   [
+    "p",
+    "e Press Publish site. Until then, visitors see your site as it was."
+   ],
+   [
+    "p",
+    "Your changes save as you go. Changed your mind? Discard changes puts back what's live. Taking off \"Powered by Military Voices\" comes with Scale and Pro. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way."
+   ],
+   [
+    "h2",
+    "6 Help and contact"
    ],
    [
     "li",
@@ -5156,6 +5188,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Search the help, or ask Alex: militaryvoices.io/help."
+   ],
+   [
+    "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
    ],
    [
     "p",

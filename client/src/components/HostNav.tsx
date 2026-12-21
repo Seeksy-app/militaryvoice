@@ -8,14 +8,15 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { LogoLockup } from "@/components/Logo";
 import { useTheme, type ThemeMode } from "@/lib/theme";
 import { GetTheApp } from "@/components/GetTheApp";
-import { LayoutDashboard, CalendarCheck, Plus, Podcast, Clapperboard, Film, Upload, Globe, ChevronRight, ChevronDown, UserRound, CalendarDays, Link2, Users, Mail, MonitorPlay, Lock, LifeBuoy, Mic2, Compass, Wand2, ChevronsUpDown, LogOut, Library, Share2, Headphones, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor, Check, MoreHorizontal, BadgeCheck, CalendarClock, CreditCard, Trash2, Video, Radio, Building2, Send, Inbox, SlidersHorizontal, Menu, Plane, Scissors, ExternalLink, UserSearch, BadgeDollarSign } from "lucide-react";
+import { AppWindow, LayoutDashboard, CalendarCheck, Plus, Podcast, Clapperboard, Film, Upload, Globe, ChevronRight, ChevronDown, UserRound, CalendarDays, Link2, Users, Mail, MonitorPlay, Lock, LifeBuoy, Mic2, Compass, Wand2, ChevronsUpDown, LogOut, Library, Share2, Headphones, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor, Check, MoreHorizontal, BadgeCheck, CalendarClock, CreditCard, Trash2, Video, Radio, Building2, Send, Inbox, SlidersHorizontal, Menu, Plane, Scissors, ExternalLink, UserSearch, BadgeDollarSign } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NotificationsMenuItem } from "@/components/Notifications";
 import { Link } from "wouter";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { GuideMenuItem, useGuideName } from "@/components/LoriGuide";
+import { useSiteEditor } from "@/lib/siteEditor";
 
-export type HostScreen = "dashboard" | "editProfile" | "events" | "integrations" | "promotion" | "greenroom" | "recordings" | "contacts" | "pro" | "cohost" | "analytics" | "postify" | "social" | "discovery" | "verified" | "podcast" | "page" | "billing" | "trash" | "studio" | "fans" | "myevents" | "organization" | "requests" | "opportunities" | "calendar" | "podcaststats" | "travel" | "clips" | "booking" | "findguests" | "beguest";
+export type HostScreen = "dashboard" | "editProfile" | "events" | "integrations" | "promotion" | "greenroom" | "recordings" | "contacts" | "pro" | "cohost" | "analytics" | "postify" | "social" | "discovery" | "verified" | "podcast" | "page" | "billing" | "trash" | "studio" | "fans" | "myevents" | "organization" | "requests" | "opportunities" | "calendar" | "podcaststats" | "travel" | "clips" | "booking" | "findguests" | "beguest" | "website";
 
 interface Item {
   key: HostScreen;
@@ -142,6 +143,8 @@ export function HostNav({
   ];
   // MilitaryVoices Radio booth joins the menu once they've booked (not as a button on pages, Andrew 20 Oct):
   // their next time's booth, which opens an hour before it.
+  // Website shows only for accounts the editor is open to (the server answers 404 for the rest).
+  const siteEditor = useSiteEditor(!brand);
   const dx = useQuery<{ bookings: { id: number; startAtUtc: string; endAtUtc: string }[] }>({ queryKey: ["/api/dx/mine"], retry: false, staleTime: 60_000 });
   const [tick, setTick] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setTick(Date.now()), 30_000); return () => clearInterval(t); }, []);
@@ -188,6 +191,8 @@ export function HostNav({
       items: [
         { key: "dashboard", label: "Dashboard", hint: "Your home base: your events, your audience and what to do next", icon: LayoutDashboard },
         { key: "page", label: "SmartLink", hint: "Your SmartLink at militaryvoices.io/you: your podcast, links, messages from listeners, and a media kit for brands", icon: Globe },
+        // Website (21 Dec 2026, Andrew via PM: "Podcast Website"): the podcast website editor, under SmartLink. Only where it's open.
+        ...(siteEditor.data ? [{ key: "website" as const, label: "Website", hint: "Your podcast website: pick a look, edit your words and colors, then publish", icon: AppWindow }] : []),
         ...(nextBooth ? [{ key: "dashboard" as const, label: "Radio", hint: "Your MilitaryVoices Radio show: it opens an hour before your time", icon: Radio, href: `/booth/${nextBooth.id}`, status: boothStatus }] : []),
         ...(cohostHours > 0 ? [{ key: "cohost" as const, label: "Co-host dashboard", hint: `The ${cohostHours} ${cohostHours === 1 ? "hour" : "hours"} you're co-hosting at the desk, and who's on with you`, icon: Mic2 }] : []),
         // The new nav (Andrew, 18 Dec 2026: "Yes, build it"): Studios above Podcast, the guest jobs in their own group,

@@ -319,6 +319,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "grow",
   },
   {
+    title: "Your podcast website",
+    summary: "Website, under SmartLink: pick a look, preview it, Apply, change your words and colors, then Publish site.",
+    href: "/help/smartlink#website",
+    keywords: "website podcast website show site template classic warm bold publish preview apply colors logo listen links write it for me powered by domain web address",
+    audience: "podcasters",
+    category: "grow",
+  },
+  {
     title: "Email your fans",
     summary: "Write to everyone who signed up on your SmartLink: blocks, a live preview, a test to yourself, then send or schedule.",
     href: "/help/smartlink#fans",
