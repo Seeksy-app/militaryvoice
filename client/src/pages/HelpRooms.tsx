@@ -23,7 +23,7 @@ export default function HelpRooms() {
         eyebrow="Help · Studio"
         title="Your studio: record and go live with guests"
         lead={<>Your studio is yours any time. Bring guests in on a link, switch scenes, show your logo and banners, record, and go live if you like. What you record lands in your Library, ready for Pōstify.</>}
-        toc={[["#enter", "Go into your studio"], ["#invite", "Invite a guest"], ["#scenes", "Scenes and your look"], ["#backstage", "On stage and backstage"], ["#record", "Record"], ["#live", "Go live"], ["#keys", "Streaming keys"], ["#support", "Help and contact"]]}
+        toc={[["#enter", "Go into your studio"], ["#invite", "Invite a guest"], ["#scenes", "Scenes and your look"], ["#backstage", "On stage and backstage"], ["#record", "Record"], ["#live", "Go live"], ["#keys", "Streaming keys"], ["#saves", "What saves by itself"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="enter" title="Go into your studio">
           <HelpStep k="a">Sign in to your dashboard and press <strong>Studio</strong> in the menu.</HelpStep>
@@ -90,7 +90,15 @@ export default function HelpRooms() {
           <p className="mt-3">{radioOn ? "On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio." : "On a live event day, your slot goes out from the green room, not your studio."} See <a href="/prepare" className="font-medium text-primary hover:underline">the podcaster guide</a>.</p>
         </HelpSection>
 
-        <HelpContact n={8} />
+        <HelpSection n={8} id="saves" title="What saves by itself">
+          <p>There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:</p>
+          <HelpStep k="a"><strong>Notes and teleprompter:</strong> your notes save as you type, and <strong>Saved</strong> shows when they're in. Scripts you save stay with that studio.</HelpStep>
+          <HelpStep k="b"><strong>Your look:</strong> scenes, logo, backgrounds, videos, sounds and music save a moment after each change.</HelpStep>
+          <HelpStep k="c"><strong>Your files:</strong> pictures, videos and sounds you upload stay in your studio. So does your slide deck.</HelpStep>
+          <HelpNote>If a change doesn't save, you'll see <strong>Couldn't save that</strong>. Check your internet, then make the change again.</HelpNote>
+        </HelpSection>
+
+        <HelpContact n={9} />
 
         <HelpCta icon={Video} text="Your studio is one press away: Studio, in your dashboard menu." label="Open my studio" href="/my-studio" />
       </HelpArticle>

@@ -1947,7 +1947,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "10 articles"
+    "11 articles"
    ],
    [
     "p",
@@ -1982,6 +1982,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Go live to YouTube or Facebook from your studio",
     "/help/studio#live"
+   ],
+   [
+    "li",
+    "What your studio saves by itself",
+    "/help/studio#saves"
    ],
    [
     "li",
@@ -3455,7 +3460,31 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "8 Help and contact"
+    "8 What saves by itself"
+   ],
+   [
+    "p",
+    "There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:"
+   ],
+   [
+    "p",
+    "a Notes and teleprompter: your notes save as you type, and Saved shows when they're in. Scripts you save stay with that studio."
+   ],
+   [
+    "p",
+    "b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change."
+   ],
+   [
+    "p",
+    "c Your files: pictures, videos and sounds you upload stay in your studio. So does your slide deck."
+   ],
+   [
+    "p",
+    "If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again."
+   ],
+   [
+    "h2",
+    "9 Help and contact"
    ],
    [
     "li",
@@ -3515,11 +3544,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Ask the same questions each time? Press Save as template and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link."
+    "d Ask the same questions each time? Press Save these questions as a template under your questions, or Save as template at the bottom, and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link."
    ],
    [
     "p",
-    "e Not ready to send? Press Save draft. It waits under Drafts at the top of the page until you press Finish and send."
+    "e Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and Saved with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under Drafts at the top of the page until you press Finish and send. Save draft saves it right away."
    ],
    [
     "p",

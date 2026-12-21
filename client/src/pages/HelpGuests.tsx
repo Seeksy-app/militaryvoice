@@ -29,8 +29,8 @@ export default function HelpGuests() {
           <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Invite a guest</strong>.</HelpStep>
           <HelpStep k="b">Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview.</HelpStep>
           <HelpStep k="c">Want them to pick the time? Tick <strong>Let them pick a time from your booking page</strong>. The line above the form says if your booking page is on, with a link to its settings.</HelpStep>
-          <HelpStep k="d">Ask the same questions each time? Press <strong>Save as template</strong> and name it. Next time, pick it from <strong>Use a template</strong> at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.</HelpStep>
-          <HelpStep k="e">Not ready to send? Press <strong>Save draft</strong>. It waits under <strong>Drafts</strong> at the top of the page until you press <strong>Finish and send</strong>.</HelpStep>
+          <HelpStep k="d">Ask the same questions each time? Press <strong>Save these questions as a template</strong> under your questions, or <strong>Save as template</strong> at the bottom, and name it. Next time, pick it from <strong>Use a template</strong> at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.</HelpStep>
+          <HelpStep k="e">Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and <strong>Saved</strong> with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under <strong>Drafts</strong> at the top of the page until you press <strong>Finish and send</strong>. <strong>Save draft</strong> saves it right away.</HelpStep>
           <HelpStep k="f">When your guest answers, we email you their answers. They're also under <strong>Your invitations</strong>: press <strong>See answers</strong> next to their name.</HelpStep>
         </HelpSection>
 

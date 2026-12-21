@@ -183,6 +183,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "create",
   },
   {
+    title: "What your studio saves by itself",
+    summary: "Notes, teleprompter scripts, scenes, logo, backgrounds, videos, sounds, music, uploads and slides all save on their own and open on any computer.",
+    href: "/help/studio#saves",
+    keywords: "save saved autosave automatically saved teleprompter notes script media scenes logo background music sounds slides uploads lose lost any computer couldn't save that",
+    audience: "podcasters",
+    category: "create",
+  },
+  {
     title: "Add a streaming key",
     summary: "In Go live, press Add a key: a name, the server (rtmp://) and the key. Switch each on or off on the Studio screen.",
     href: "/help/studio#keys",
@@ -322,7 +330,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "Invite a guest onto your podcast",
     summary: "Under Guests, press Invite a guest: we email them from you, and they answer a few questions. Your booking page is set up in Integrations.",
     href: "/help/guests#invite",
-    keywords: "invite a guest guests menu booking page pick a time invitation sent invitations your invitations questions answers see answers template save draft drafts photo interview",
+    keywords: "invite a guest guests menu booking page pick a time invitation sent invitations your invitations questions answers see answers template save draft drafts autosave saved automatically lost questions reload photo interview",
     audience: "podcasters",
     category: "grow",
   },

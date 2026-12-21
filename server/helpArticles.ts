@@ -56,7 +56,13 @@ b Follow its steps, paste the server (it starts rtmp:// or rtmps://) and the str
 c In Connections, each key has a switch to turn it on or off for your next Go live. Remove takes it away.
 You can add up to six. Go live needs at least one place to go: YouTube or a key.
 On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
-8 Help and contact
+8 What saves by itself
+There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:
+a Notes and teleprompter: your notes save as you type, and Saved shows when they're in. Scripts you save stay with that studio.
+b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change.
+c Your files: pictures, videos and sounds you upload stay in your studio. So does your slide deck.
+If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again.
+9 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 Your studio is one press away: Studio, in your dashboard menu.
@@ -599,8 +605,8 @@ Guests in your menu has three pages: Invite a guest, Find guests and Be a guest.
 a In the menu, under Guests, press Invite a guest.
 b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview.
 c Want them to pick the time? Tick Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
-d Ask the same questions each time? Press Save as template and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.
-e Not ready to send? Press Save draft. It waits under Drafts at the top of the page until you press Finish and send.
+d Ask the same questions each time? Press Save these questions as a template under your questions, or Save as template at the bottom, and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.
+e Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and Saved with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under Drafts at the top of the page until you press Finish and send. Save draft saves it right away.
 f When your guest answers, we email you their answers. They're also under Your invitations: press See answers next to their name.
 2 Your booking page and calendar
 a Press your name at the top of the menu, then Integrations. Find Calendar & booking page. The Settings link on Invite a guest goes straight there.
