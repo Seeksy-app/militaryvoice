@@ -331,8 +331,10 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
   });
 
   // ---- admin: a show's server-owned Directory entries (Listen Notes) ----
+  // Same rule as the Directory admin routes: a studio-crew session may not use these.
+  const adminOnly: RequestHandler = (req, res, next) => ((req as { studioHost?: unknown }).studioHost ? void res.status(403).json({ message: "Admins only." }) : next());
   /** Counts only, no addresses: how the server-owned Listen Notes entry stands across shows that aren't AI-voiced. */
-  app.get("/api/admin/hosting/directory-audit", requireAdmin, async (_req, res) => {
+  app.get("/api/admin/hosting/directory-audit", requireAdmin, adminOnly, async (_req, res) => {
     const rows = await db.select({ id: hostedShows.id, aiVoice: hostedShows.aiVoice, directories: hostedShows.directories }).from(hostedShows);
     const by: Record<string, number> = { live: 0, submitted: 0, rejected: 0, none: 0 };
     const noneWithHostListings: number[] = [];
@@ -350,7 +352,7 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
     res.json({ shows: rows.length, aiVoiceSkipped: skipped, listennotes: by, noneButHostSavedListings: noneWithHostListings, submitted: submittedIds });
   });
   /** Put one server-owned entry back as it was: { key: "listennotes", state: "rejected"|"submitted"|"live", url: "", at: "<ISO time>" }. Other keys stay as stored. */
-  app.post("/api/admin/hosting/shows/:id/directory-entry", requireAdmin, async (req, res) => {
+  app.post("/api/admin/hosting/shows/:id/directory-entry", requireAdmin, adminOnly, async (req, res) => {
     const id = Number(req.params.id);
     const key = String(req.body?.key ?? "");
     const state = String(req.body?.state ?? "");

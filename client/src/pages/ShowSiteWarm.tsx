@@ -16,9 +16,9 @@ import { GuestForm, PreviewBar } from "@/pages/ShowSite";
 
 const SERIF = '"Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif';
 const SANS = '"General Sans", "Inter", system-ui, sans-serif';
-const mins = (sec: number) => (sec >= 60 ? `${Math.round(sec / 60)} min` : sec ? `${sec} sec` : "");
-const dateOf = (iso: string) => { const t = Date.parse(iso); return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""; };
-const firstSentences = (t: string, n: number) => {
+export const mins = (sec: number) => (sec >= 60 ? `${Math.round(sec / 60)} min` : sec ? `${sec} sec` : "");
+export const dateOf = (iso: string) => { const t = Date.parse(iso); return Number.isFinite(t) ? new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : ""; };
+export const firstSentences = (t: string, n: number) => {
   const flat = t.replace(/\s+/g, " ").trim();
   if (flat.length <= n) return flat;
   const cut = flat.slice(0, n);
@@ -26,7 +26,7 @@ const firstSentences = (t: string, n: number) => {
   return end > n * 0.4 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, "") + "…";
 };
 /** The brand mark for a listen link, picked from its address; none when we have no official mark (just the words). */
-function markFor(url: string): ReactNode {
+export function markFor(url: string): ReactNode {
   const brand: Brand | null = /podcasts\.apple\.com/i.test(url) ? "apple-podcasts" : /spotify\.com/i.test(url) ? "spotify" : /music\.youtube\.com/i.test(url) ? "youtube-music" : /youtube\.com|youtu\.be/i.test(url) ? "youtube" : null;
   if (brand) return <BrandMark brand={brand} className="h-4 w-4" />;
   if (/rss|feed/i.test(url)) return <Rss className="h-4 w-4" />;
@@ -60,7 +60,7 @@ function Frame({ d, qs, L, children }: { d: SitePublic; qs: string; L: Look; chi
   const playing = p.track ? d.episodes.find((e) => e.slug === p.track!.slug) : undefined;
   const pct = p.dur ? (p.at / p.dur) * 100 : 0;
   return (
-    <div className={`min-h-screen ${p.track ? "pb-44 sm:pb-28" : "pb-10"}`} style={{ background: L.paper, color: L.ink, fontFamily: SERIF }} data-testid="warm-site">
+    <div className={`min-h-screen ${p.track ? "pb-44 sm:pb-28" : "pb-24 sm:pb-10"}`} style={{ background: L.paper, color: L.ink, fontFamily: SERIF }} data-testid="warm-site">
       {s.preview && <PreviewBar />}
       <header className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-4 sm:px-8">
         <Link href={base} className="flex min-w-0 items-center gap-3">

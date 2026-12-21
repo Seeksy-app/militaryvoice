@@ -165,7 +165,9 @@ const Spinner = () => <div className="flex min-h-screen items-center justify-cen
 // The Warm template (template 2) loads only for sites that picked it, so the Classic page stays as light as it was.
 const WarmHome = lazy(() => import("@/pages/ShowSiteWarm").then((m) => ({ default: m.WarmHome })));
 const WarmEpisode = lazy(() => import("@/pages/ShowSiteWarm").then((m) => ({ default: m.WarmEpisode })));
+const BoldPages = { Home: lazy(() => import("@/pages/ShowSiteBold").then((m) => ({ default: m.BoldHome }))), Episode: lazy(() => import("@/pages/ShowSiteBold").then((m) => ({ default: m.BoldEpisode }))) };
 const useWarm = (site?: { legacy: boolean; template: number }) => !!site && !site.legacy && site.template === 2;
+const useBold = (site?: { legacy: boolean; template: number }) => !!site && !site.legacy && site.template === 3;
 
 export default function ShowSite({ handle }: { handle: string }) {
   const h = handle.toLowerCase();
@@ -180,6 +182,7 @@ export default function ShowSite({ handle }: { handle: string }) {
   if (q.isLoading) return <Spinner />;
   if (!d) return <NotFound />;
   if (useWarm(d.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><WarmHome d={d} qs={qs} /></Suspense></PlayerProvider>;
+  if (useBold(d.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><BoldPages.Home d={d} qs={qs} /></Suspense></PlayerProvider>;
   return <PlayerProvider>{d.site?.preview && <PreviewBar />}<Home d={d} /></PlayerProvider>;
 }
 
@@ -427,6 +430,7 @@ export function ShowEpisode({ handle, slug }: { handle: string; slug: string }) 
   if (q.isLoading || site.isLoading) return <Spinner />;
   if (!q.data || !site.data) return <NotFound />;
   if (useWarm(q.data.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><WarmEpisode e={q.data} d={site.data} qs={qs} /></Suspense></PlayerProvider>;
+  if (useBold(q.data.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><BoldPages.Episode e={q.data} d={site.data} qs={qs} /></Suspense></PlayerProvider>;
   return <PlayerProvider>{q.data.site?.preview && <PreviewBar />}<Episode e={q.data} d={site.data} /></PlayerProvider>;
 }
 
