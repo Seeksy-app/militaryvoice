@@ -47,6 +47,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "youtube",
   },
   {
+    title: "Your scheduled recordings in Podcast → Episodes",
+    summary: "A recording with a day and time shows at the top of your episodes as Scheduled, only to you. After you record, the episode we make takes its place.",
+    href: "/help/podcast#scheduled",
+    keywords: "scheduled recording upcoming episode schedule invite guest booking studio card calendar not recorded yet when podcast episodes list time zone",
+    audience: "podcasters",
+    category: "youtube",
+  },
+  {
     title: "Take your podcast down from Apple and Spotify",
     summary: "Remove it in Podcasts Connect and Spotify for Creators first, then delete the show here.",
     href: "/help/podcast#unlist",

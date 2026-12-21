@@ -7,6 +7,7 @@ import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
 import { withCredits } from "./roomKit.js";
 import { recordingShow, showFor } from "./hostShows.js";
+import { scheduledFor } from "./scheduledRecordings.js";
 import { fillFooter } from "../shared/footer.js";
 import { hostedSpots, type HostedSpotRow } from "../shared/schema.js";
 import { requireHostSession, getSessionEmail } from "./session.js";
@@ -1601,6 +1602,8 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
     res.setHeader("Cache-Control", "no-store");
     const email = emailOf(req);
     const shows = await showsOf(email);
+    // "Scheduled" rows (21 Dec): recordings booked by an invite, a booking or in their studio, under the show they're for.
+    const scheduledAll = await scheduledFor(email).catch(() => []);
     const out = [];
     for (const s of shows) {
       const eps = await episodesOf(s.id);
@@ -1627,6 +1630,8 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
         ownerConfirmed: feedOwnerEmail(s) === s.ownerEmail.trim(),
         // The Production plan (we make their episodes): only then does "Send back to post-production" make sense.
         production: await hasProduction(s.email),
+        // Host only, never in the feed or the show's website. A row with no show of its own sits under each show they have.
+        scheduled: scheduledAll.filter((x) => x.showId === s.id || (x.showId === null && shows.length > 1)),
         // announcedAt: when we told the apps about it (WebSub, Podcast Index, Podping), "" if not yet.
         episodes: await Promise.all(eps.map(async (e) => ({ ...e, announcedAt: ann?.episodes[String(e.id)] ?? "", delivery: deliveryOf(e, hitRows, listedApps), downloads: st.episodes.get(e.id) ?? 0, live: live(e), hasVideo: hasVideo(e), ytLibrary: ytLib.get(e.id) ?? "", ytUrl: ytUrls.get(e.id) ?? "", bookend: { wanted: planOf(s, e, spotRows).any, state: !planOf(s, e, spotRows).any ? "" : served(s, e, spotRows) ? "ready" : e.bookendJob === "failed" ? "failed" : "working" } }))),
         stats: { total: st.total, last30: st.series.reduce((a, d) => a + d.count, 0), series: st.series, apps: st.apps },

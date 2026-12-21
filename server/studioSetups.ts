@@ -167,6 +167,21 @@ export async function openStudioOf(email: string): Promise<{ active: { id: strin
   return { active: x ? { id: x.id, scheduledAt: x.scheduledAt ?? "" } : null, ids: list.map((y) => y.id) };
 }
 
+/**
+ * Read only, for "Scheduled" on Podcast → Episodes (21 Dec): the studio's saved rows that carry a time (a linked event's
+ * time winning), with the studio's id and name. Null for a host with no studio. Never writes (no syncActive).
+ */
+export async function scheduledSetupsOf(email: string): Promise<{ studioId: number; studioName: string; setups: { id: string; name: string; showId: number | null; scheduledAt: string; tz: string | null; kind: Kind | null }[] } | null> {
+  const s = await studioOf(email.trim().toLowerCase());
+  if (!s) return null;
+  const list = await withEventTimes(s.ownerEmail.trim().toLowerCase(), await readAll(s.id));
+  return {
+    studioId: s.id, studioName: s.name,
+    setups: list.filter((x) => !x.auto && x.scheduledAt && Number.isFinite(Date.parse(x.scheduledAt)))
+      .map((x) => ({ id: x.id, name: x.name, showId: x.showId ?? null, scheduledAt: x.scheduledAt!, tz: x.tz ?? null, kind: x.kind ?? null })),
+  };
+}
+
 export function registerStudioSetups(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
   /**
    * Past recordings tied to saved studios (21 Dec). A dry run (the default) only counts; `apply` "exact" or "all"

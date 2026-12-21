@@ -54,7 +54,7 @@ relay.close();
 // no jargon, about 60 words, and a [[GO:<page>]] token the chat turns into a "Take me there" button
 // ([[READ:<help article>]] for "Read the full guide"). Never a path in the words. Test: script/alex-answers.test.ts.
 const QUICK = [
-  { q: "How do I get my podcast on Spotify and Apple?", a: "Two steps, about 5 minutes:\n1. Open your show, then **Directories**.\n2. Press **List it** next to Apple, then next to Spotify.\nIf anything's missing, like a cover or a description, that screen tells you first.\n[[GO:directories]]" },
+  { q: "How do I get my podcast on Spotify and Apple?", a: "Two steps, about 5 minutes:\n1. Open your show, then **Directory**.\n2. Press **List it** next to Apple, then next to Spotify.\nIf anything's missing, like a cover or a description, that screen tells you first.\n[[GO:directories]]" },
   { q: "How do I make clips from an episode?", a: "1. Open **Pōstify**.\n2. Drop in your video, or pick one from your Library.\n3. Press **Start Pōstify**.\nYour captioned clips are ready in a few minutes. Your first episode is free.\n[[GO:postify]]" },
   { q: "Where are my Marathon recording and clips?", a: "They're in your **Library**. Open the Marathon recording to see its clips and files.\n[[GO:library]]" },
   { q: "How do I connect Zoom?", a: "1. Open **Integrations**.\n2. Press **Connect Zoom** and sign in to Zoom.\n3. Switch on **Auto-import new**.\nYour cloud recordings then come into your Library by themselves.\n[[GO:zoom]]" },

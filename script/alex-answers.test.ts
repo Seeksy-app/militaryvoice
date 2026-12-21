@@ -25,11 +25,11 @@ test("every canned how-to is short, stepped, plain and path-free", () => {
   }
 });
 
-test("the Spotify/Apple answer is two steps and takes them to Directories", () => {
+test("the Spotify/Apple answer is two steps and takes them to Directory", () => {
   const sa = QUICK_ANSWERS.find((x) => /spotify/i.test(x.q) && /apple/i.test(x.q));
   assert.ok(sa, "no Spotify/Apple answer");
   const { text, actions } = shapeAnswer(sa!.a);
-  assert.match(text, /^1\. .*\*\*Directories\*\*/m);
+  assert.match(text, /^1\. .*\*\*Directory\*\*/m);
   assert.match(text, /^2\. .*\*\*List it\*\*/m);
   assert.deepEqual(actions, [{ label: "Take me there", href: "/host/dashboard/podcast?tab=directories", guide: "directories" }]);
 });

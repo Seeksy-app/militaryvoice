@@ -60,3 +60,9 @@ export function scheduleLabel(at: string | null | undefined, tz?: string | null,
   if (!when) return "";
   return `${kind === "recording" ? "Recording" : "Live"} ${when}`;
 }
+
+/** "Scheduled Tue, Dec 22 · 3:00 pm CT": the one wording for a coming recording, on Podcast → Episodes and the Studios card. */
+export function scheduledLine(at: string | null | undefined, tz?: string | null): string {
+  const when = scheduleTime(at, tz);
+  return when ? `Scheduled ${when}` : "";
+}

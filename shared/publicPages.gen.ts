@@ -3016,7 +3016,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a On your Podcast screen, open your show's Directories tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID."
+    "a On your Podcast screen, open your show's Directory tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID."
    ],
    [
     "p",
@@ -3028,7 +3028,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Once it's live, paste your show's Apple link under Apple Podcasts in Directories and press Save link, so your page and SmartLink link to it."
+    "d Once it's live, paste your show's Apple link under Apple Podcasts in Directory and press Save link, so your page and SmartLink link to it."
    ],
    [
     "p",
@@ -3036,7 +3036,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a Press List it beside Spotify in Directories, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in."
+    "a Press List it beside Spotify in Directory, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in."
    ],
    [
     "p",
@@ -3048,7 +3048,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Paste the Spotify link under Spotify in Directories and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way."
+    "d Paste the Spotify link under Spotify in Directory and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way."
    ],
    [
     "h2",
@@ -3056,7 +3056,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directories, under YouTube. Doing both puts every episode on your channel twice."
+    "There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directory, under YouTube. Doing both puts every episode on your channel twice."
    ],
    [
     "p",
@@ -3072,7 +3072,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directories, with a Copy button). New episodes go up on their own, and we post no videos."
+    "YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directory, with a Copy button). New episodes go up on their own, and we post no videos."
    ],
    [
     "p",
@@ -3144,7 +3144,39 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "6 Taking it down"
+    "6 Recordings you have scheduled"
+   ],
+   [
+    "p",
+    "When you set a time for a recording, it shows at the top of your episode list, marked Scheduled, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your SmartLink."
+   ],
+   [
+    "p",
+    "A recording lands here when you do any of these:"
+   ],
+   [
+    "li",
+    "Invite a guest and give a day and time, in your studio or on Zoom."
+   ],
+   [
+    "li",
+    "A guest books a time on your booking page."
+   ],
+   [
+    "li",
+    "Set a time on a studio on your Studios page. That studio's card says Scheduled and the time too."
+   ],
+   [
+    "p",
+    "It sits under the show it is for. Press it to open the studio, or the invitation if there is no studio. One recording is one line, even when an invitation and a studio are both set for it."
+   ],
+   [
+    "p",
+    "After you record, the line is replaced by the episode we make from the recording, ready for you to work on. If the time passes and nothing was recorded, the line stays for a day as Not recorded yet, so you can still go in and record, then it goes away."
+   ],
+   [
+    "h2",
+    "7 Taking it down"
    ],
    [
     "p",
@@ -3172,7 +3204,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "7 Moving hosts (the 301)"
+    "8 Moving hosts (the 301)"
    ],
    [
     "p",
@@ -3212,7 +3244,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "8 Help and contact"
+    "9 Help and contact"
    ],
    [
     "li",

@@ -5,13 +5,13 @@
 // and then up at the top, 'most recent'"). A host with no studios gets only the templates. Automatic "Before <date>" copies stay out of the list, under Restore an earlier version beside the templates. Each studio's actions are icons named on hover.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronRight, Circle, Copy, History, Link2, Loader2, Pencil, Plus, Radio, Trash2, X } from "lucide-react";
+import { CalendarDays, Check, ChevronRight, Copy, History, Link2, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { boxesOf, type MiniBox } from "@/components/room/ScenesPanel";
 import { bgCss, type Background, type Scene } from "@/components/room/look";
 import { TEMPLATES, type TemplateId } from "@shared/studioTemplates";
-import { scheduleLabel, type ScheduleKind } from "@shared/studioSchedule";
+import { scheduleLabel, scheduledLine, type ScheduleKind } from "@shared/studioSchedule";
 
 const NAVY = "#053877";
 const KEY = "/api/host/my-studio/setups";
@@ -179,8 +179,8 @@ function Act({ label, onClick, danger, disabled, small, testId, children }: { la
 }
 
 const When = ({ c, big }: { c: Card; big?: boolean }) => (
-  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-semibold ${c.kind === "recording" ? "text-[#053877] dark:text-[#c7d7f0]" : "text-[#b42318] dark:text-[#fda29b]"} ${big ? "text-sm" : "text-[13px]"}`}>
-    {c.kind === "recording" ? <Circle className={big ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden /> : <Radio className={big ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />}{scheduleLabel(c.scheduledAt, c.tz, c.kind)}
+  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-semibold ${c.kind === "recording" ? "text-[#053877] dark:text-[#c7d7f0]" : "text-[#b42318] dark:text-[#fda29b]"} ${big ? "text-sm" : "text-[13px]"}`} title={scheduleLabel(c.scheduledAt, c.tz, c.kind)}>
+    <CalendarDays className={big ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />{scheduledLine(c.scheduledAt, c.tz)}
   </span>
 );
 

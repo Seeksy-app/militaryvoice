@@ -275,21 +275,21 @@ A category, in Show details.
 One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish.
 3 Listing your show
 Apple Podcasts
-a On your Podcast screen, open your show's Directories tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.
+a On your Podcast screen, open your show's Directory tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.
 b Choose to add a new show with an RSS feed, and paste your feed address. It's right there in the step, with a Copy button.
 c Check the details and submit. Apple reviews it, usually in a day or two, and emails the owner email.
-d Once it's live, paste your show's Apple link under Apple Podcasts in Directories and press Save link, so your page and SmartLink link to it.
+d Once it's live, paste your show's Apple link under Apple Podcasts in Directory and press Save link, so your page and SmartLink link to it.
 Spotify
-a Press List it beside Spotify in Directories, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.
+a Press List it beside Spotify in Directory, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.
 b Choose to add a podcast you already host somewhere else, and paste your feed address (press Copy beside it in the step).
 c Spotify emails a code to your owner email. Enter it, check the details, and submit. It's usually live within hours.
-d Paste the Spotify link under Spotify in Directories and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.
+d Paste the Spotify link under Spotify in Directory and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.
 4 Your episodes on YouTube
-There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directories, under YouTube. Doing both puts every episode on your channel twice.
+There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directory, under YouTube. Doing both puts every episode on your channel twice.
 Post my videos
 Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time.
 Audio only
-YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directories, with a Copy button). New episodes go up on their own, and we post no videos.
+YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directory, with a Copy button). New episodes go up on their own, and we post no videos.
 The YouTube list
 With Post my videos, each video episode says where it stands, with at most one button:
 Posts Dec 16 at 8:30 am: it goes up then. Don't post keeps it off.
@@ -307,14 +307,22 @@ c We find other spellings in the episode and show the line each one is in. Tick 
 d Read what will change: the transcript, the title and notes, the captions, and each clip. Nothing changes until you press the last button, which shows the count, like Fix 14 places.
 For each clip, a tick means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Untick a clip and we fix its words only, so the video keeps the old spelling on screen.
 Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video until you swap in the new one on the Social screen. There's no undo once the spellings are merged, so check the ticks before you press the button.
-6 Taking it down
+6 Recordings you have scheduled
+When you set a time for a recording, it shows at the top of your episode list, marked Scheduled, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your SmartLink.
+A recording lands here when you do any of these:
+Invite a guest and give a day and time, in your studio or on Zoom.
+A guest books a time on your booking page.
+Set a time on a studio on your Studios page. That studio's card says Scheduled and the time too.
+It sits under the show it is for. Press it to open the studio, or the invitation if there is no studio. One recording is one line, even when an invitation and a studio are both set for it.
+After you record, the line is replaced by the episode we make from the recording, ready for you to work on. If the time passes and nothing was recorded, the line stays for a day as Not recorded yet, so you can still go in and record, then it goes away.
+7 Taking it down
 The apps keep a show listed for as long as they can read its feed, so take it down in the apps first, then here.
 Apple Podcasts: in Podcasts Connect, open your show and remove it from Apple Podcasts. It disappears within about a day.
 Spotify: in Spotify for Creators, open your show's settings and remove it from Spotify, or ask Spotify's support to.
 Here: on your Podcast screen, Delete this show. Its feed stops, so any app still reading it drops the show.
 Just want one episode gone? Open it on your Podcast screen and press Delete. It leaves your feed, and the apps drop it the next time they check. Deleting it here doesn't take it off YouTube; remove it in YouTube Studio if you posted it there.
 Deleted the wrong one? An episode, or a whole show with its episodes, waits in Recently deleted in your account menu for 15 days. Put it back and it returns as the same episode, in your feed again. See Recently deleted.
-7 Moving hosts (the 301)
+8 Moving hosts (the 301)
 Your listeners follow your feed's address. When a show moves, the old address has to forward to the new one with a 301 redirect, so every app moves over by itself and nobody has to subscribe again.
 Moving your show here
 a On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice.
@@ -324,7 +332,7 @@ Moving your show away
 a Set up the show at your new host first.
 b Here, open Settings → Redirect, paste the new host's feed into Your new host's feed address and press Move my feed. Your feed then sends every app a 301 to the new address, and tells Apple the new one too.
 c Leave it in place for at least four weeks before deleting the show here, so every app has time to follow.
-8 Help and contact
+9 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site.
@@ -991,7 +999,7 @@ The FAQ covers slot lengths, changing your time, pre-recorded episodes and more.
 export const QUICK_ANSWERS: { q: string; a: string }[] = [
   {
     "q": "How do I get my podcast on Spotify and Apple?",
-    "a": "Two steps, about 5 minutes:\n1. Open your show, then **Directories**.\n2. Press **List it** next to Apple, then next to Spotify.\nIf anything's missing, like a cover or a description, that screen tells you first.\n[[GO:directories]]"
+    "a": "Two steps, about 5 minutes:\n1. Open your show, then **Directory**.\n2. Press **List it** next to Apple, then next to Spotify.\nIf anything's missing, like a cover or a description, that screen tells you first.\n[[GO:directories]]"
   },
   {
     "q": "How do I make clips from an episode?",

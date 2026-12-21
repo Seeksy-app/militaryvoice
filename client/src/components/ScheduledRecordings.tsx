@@ -1,0 +1,48 @@
+// "Scheduled" rows at the top of Podcast → Episodes (Andrew via PM, 21 Dec 2026). A recording that is booked (an invite with
+// a time, a booking, or a studio with a time) sits here until it's recorded; the episode draft then replaces it. Host only:
+// nothing here is in the feed, the show website or the SmartLink. Server: server/scheduledRecordings.ts.
+import { useState } from "react";
+import { CalendarDays, ChevronRight, Loader2 } from "lucide-react";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { scheduleTime, scheduledLine } from "@shared/studioSchedule";
+
+export type ScheduledRow = {
+  key: string; showId: number | null; title: string; guest: string; at: string; tz: string;
+  state: "scheduled" | "missed"; setupId: string | null; inviteId: number | null; where: "studio" | "zoom" | "booking";
+};
+
+export function ScheduledRecordings({ rows }: { rows: ScheduledRow[] }) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState("");
+  if (!rows.length) return null;
+  // A studio session opens that studio, the same as its card on the Studios page. Anything else opens the invite on Guests.
+  const open = async (r: ScheduledRow) => {
+    if (busy) return;
+    if (!r.setupId) { window.location.href = r.inviteId ? `/host/dashboard/guests?answers=${r.inviteId}` : "/host/dashboard/guests"; return; }
+    setBusy(r.key);
+    try { await apiRequest("POST", `/api/host/my-studio/setups/${r.setupId}/use`); window.location.href = "/my-studio"; }
+    catch (e) { toast({ title: "Couldn't open that studio", description: (e as Error).message, variant: "destructive" }); setBusy(""); }
+  };
+  return (
+    <ul className="mb-1 divide-y divide-border border-b border-border" data-testid="hosting-scheduled">
+      {rows.map((r) => (
+        <li key={r.key}>
+          <button type="button" onClick={() => void open(r)} className="flex w-full items-center gap-3 py-2.5 text-left" data-testid={`hosting-scheduled-${r.key}`}>
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-border text-[#053877] dark:text-[#8fb5e8]" aria-hidden><CalendarDays className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-balance text-sm font-medium sm:block sm:truncate">{r.title}</span>
+              <span className="block text-xs text-muted-foreground">
+                {r.state === "missed"
+                  ? <><span className="font-semibold text-foreground">Not recorded yet</span> · <span className="whitespace-nowrap">{scheduleTime(r.at, r.tz)}</span></>
+                  : <span className="font-semibold text-[#053877] dark:text-[#8fb5e8]"><span className="whitespace-nowrap">{scheduledLine(r.at, r.tz)}</span></span>}
+                {r.guest && !r.title.includes(r.guest) ? ` · with ${r.guest}` : ""}
+              </span>
+            </span>
+            {busy === r.key ? <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

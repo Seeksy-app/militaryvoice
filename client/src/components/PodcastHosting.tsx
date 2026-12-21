@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { durationOf, uploadToStorage } from "@/lib/upload";
+import { ScheduledRecordings, type ScheduledRow } from "@/components/ScheduledRecordings";
 import { showPatchForTick, youtubeRow, youtubeTickStart } from "@/lib/youtubeTick";
 import { PodcastListens } from "@/components/PodcastStats";
 import type { HostedEpisodeRow, HostedShowRow, HostedSpotRow, PodcastStatsData, RecordingRow } from "@shared/schema";
@@ -40,7 +41,7 @@ import { SpellCheck } from "lucide-react";
 
 type Delivery = { apps: { app: string; got: boolean; checked: string }[] };
 type Ep = HostedEpisodeRow & { downloads: number; live: boolean; hasVideo?: boolean; ytLibrary?: string; /** The episode's video on YouTube, when there is one. */ ytUrl?: string; delivery?: Delivery | null; announcedAt?: string };
-type Hosted = { show: HostedShowRow; feedUrl: string; missing: string[]; ownerConfirmed: boolean; production?: boolean; episodes: Ep[]; stats: { total: number; last30: number; series: { date: string; count: number }[]; apps: Record<string, number> }; reading?: string[] };
+type Hosted = { show: HostedShowRow; feedUrl: string; missing: string[]; ownerConfirmed: boolean; production?: boolean; scheduled?: ScheduledRow[]; episodes: Ep[]; stats: { total: number; last30: number; series: { date: string; count: number }[]; apps: Record<string, number> }; reading?: string[] };
 type Archived = { id: number; title: string; artworkUrl: string; archivedAt: string };
 type Resp = { shows: Hosted[]; archived?: Archived[]; categories: Record<string, string[]>; youtubeReady?: boolean };
 
@@ -424,6 +425,8 @@ export function PodcastHosting() {
                 </div>
               );
             })()}
+            {/* Recordings booked by an invite, a booking or a studio time: here until recorded, then the draft takes their place. */}
+            {!selecting && <ScheduledRecordings rows={h.scheduled ?? []} />}
             {h.episodes.length ? (
               <ul className="divide-y divide-border">
                 {/* What still needs them (post-production, final drafts) first, newest first; then what is out. */}

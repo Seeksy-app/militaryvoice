@@ -27,7 +27,7 @@ export default function HelpPodcast() {
         eyebrow="Help · Your podcast"
         title="Your podcast in Apple Podcasts, Spotify and every app"
         lead={<>When you host your show here, MilitaryVoices.io keeps its <strong>feed</strong>: one web address, listed in your Podcast screen, that every app reads. You give it to Apple and Spotify once. After that, each new episode you publish reaches them on its own, usually within the hour.</>}
-        toc={[["#how", "How it reaches the apps"], ["#ready", "Before the apps will take it"], ["#list", "Listing your show"], ["#youtube", "Your episodes on YouTube"], ["#fix-name", "Fixing a misspelled name"], ["#unlist", "Taking it down"], ["#move", "Moving hosts (the 301)"], ["#support", "Help and contact"]]}
+        toc={[["#how", "How it reaches the apps"], ["#ready", "Before the apps will take it"], ["#list", "Listing your show"], ["#youtube", "Your episodes on YouTube"], ["#fix-name", "Fixing a misspelled name"], ["#scheduled", "Recordings you have scheduled"], ["#unlist", "Taking it down"], ["#move", "Moving hosts (the 301)"], ["#support", "Help and contact"]]}
       >
         <Section n={1} id="how" title="How it reaches the apps">
           <p>Podcast apps don't take uploads. They read your show's <strong>RSS feed</strong>, a list of your episodes that we publish at an address like <code className="rounded bg-muted px-1.5 py-0.5 text-sm">militaryvoices.ai/feed/your-show</code>. You'll find yours at the top of your Podcast screen; press it to copy it.</p>
@@ -52,26 +52,26 @@ export default function HelpPodcast() {
 
         <Section n={3} id="list" title="Listing your show">
           <p className="font-semibold text-foreground">Apple Podcasts</p>
-          <Step k="a" text={<>On your Podcast screen, open your show's <em>Directories</em> tab. When the list at the top is done, press <strong>List it</strong> beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.</>} />
+          <Step k="a" text={<>On your Podcast screen, open your show's <em>Directory</em> tab. When the list at the top is done, press <strong>List it</strong> beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.</>} />
           <Step k="b" text={<>Choose to add a new show with an <strong>RSS feed</strong>, and paste your feed address. It's right there in the step, with a <strong>Copy</strong> button.</>} />
           <Step k="c" text={<>Check the details and submit. Apple reviews it, usually in a day or two, and emails the owner email.</>} />
-          <Step k="d" text={<>Once it's live, paste your show's Apple link under Apple Podcasts in <em>Directories</em> and press <strong>Save link</strong>, so your page and SmartLink link to it.</>} />
+          <Step k="d" text={<>Once it's live, paste your show's Apple link under Apple Podcasts in <em>Directory</em> and press <strong>Save link</strong>, so your page and SmartLink link to it.</>} />
 
           <p className="mt-6 font-semibold text-foreground">Spotify</p>
-          <Step k="a" text={<>Press <strong>List it</strong> beside Spotify in <em>Directories</em>, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.</>} />
+          <Step k="a" text={<>Press <strong>List it</strong> beside Spotify in <em>Directory</em>, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.</>} />
           <Step k="b" text={<>Choose to add a podcast you already host somewhere else, and paste your feed address (press <strong>Copy</strong> beside it in the step).</>} />
           <Step k="c" text={<>Spotify emails a code to your owner email. Enter it, check the details, and submit. It's usually live within hours.</>} />
-          <Step k="d" text={<>Paste the Spotify link under Spotify in <em>Directories</em> and press <strong>Save link</strong>. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.</>} />
+          <Step k="d" text={<>Paste the Spotify link under Spotify in <em>Directory</em> and press <strong>Save link</strong>. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.</>} />
         </Section>
 
         <Section n={4} id="youtube" title="Your episodes on YouTube">
-          <p>There are two ways to put your show on YouTube. Pick one on the Podcast screen, in <em>Directories</em>, under <strong>YouTube</strong>. Doing both puts every episode on your channel&nbsp;twice.</p>
+          <p>There are two ways to put your show on YouTube. Pick one on the Podcast screen, in <em>Directory</em>, under <strong>YouTube</strong>. Doing both puts every episode on your channel&nbsp;twice.</p>
 
           <p className="mt-6 font-semibold text-foreground">Post my videos</p>
           <p className="mt-2">Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the <strong>Social</strong> screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick <strong>Public</strong> or <strong>Unlisted</strong> (only people with the link can see it). An episode set for later goes up at its&nbsp;time.</p>
 
           <p className="mt-6 font-semibold text-foreground">Audio only</p>
-          <p className="mt-2">YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under <strong>YouTube</strong> in <em>Directories</em>, with a Copy button). New episodes go up on their own, and we post no&nbsp;videos.</p>
+          <p className="mt-2">YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under <strong>YouTube</strong> in <em>Directory</em>, with a Copy button). New episodes go up on their own, and we post no&nbsp;videos.</p>
 
           <p className="mt-6 font-semibold text-foreground">The YouTube list</p>
           <p className="mt-2">With Post my videos, each video episode says where it stands, with at most one button:</p>
@@ -97,7 +97,19 @@ export default function HelpPodcast() {
           <p className="mt-3">Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video until you swap in the new one on the <strong>Social</strong> screen. There's no undo once the spellings are merged, so check the ticks before you press the button.</p>
         </Section>
 
-        <Section n={6} id="unlist" title="Taking it down">
+        <Section n={6} id="scheduled" title="Recordings you have scheduled">
+          <p>When you set a time for a recording, it shows at the top of your episode list, marked <strong>Scheduled</strong>, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your SmartLink.</p>
+          <p className="mt-3">A recording lands here when you do any of these:</p>
+          <ul className="mt-2 list-disc space-y-2 pl-5">
+            <li>Invite a guest and give a day and time, in your studio or on Zoom.</li>
+            <li>A guest books a time on your booking page.</li>
+            <li>Set a time on a studio on your Studios page. That studio's card says <strong>Scheduled</strong> and the time too.</li>
+          </ul>
+          <p className="mt-3">It sits under the show it is for. Press it to open the studio, or the invitation if there is no studio. One recording is one line, even when an invitation and a studio are both set for it.</p>
+          <p className="mt-3">After you record, the line is replaced by the episode we make from the recording, ready for you to work on. If the time passes and nothing was recorded, the line stays for a day as <strong>Not recorded yet</strong>, so you can still go in and record, then it goes away.</p>
+        </Section>
+
+        <Section n={7} id="unlist" title="Taking it down">
           <p>The apps keep a show listed for as long as they can read its feed, so take it down in the apps first, then here.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li><strong>Apple Podcasts:</strong> in Podcasts Connect, open your show and remove it from Apple Podcasts. It disappears within about a day.</li>
@@ -108,7 +120,7 @@ export default function HelpPodcast() {
           <p className="mt-3">Deleted the wrong one? An episode, or a whole show with its episodes, waits in <strong>Recently deleted</strong> in your account menu for 15 days. <strong>Put it back</strong> and it returns as the same episode, in your feed again. See <Link href="/help/account#deleted" className="font-medium text-primary hover:underline">Recently deleted</Link>.</p>
         </Section>
 
-        <Section n={7} id="move" title="Moving hosts (the 301)">
+        <Section n={8} id="move" title="Moving hosts (the 301)">
           <p>Your listeners follow your feed's address. When a show moves, the old address has to <strong>forward</strong> to the new one with a <strong>301 redirect</strong>, so every app moves over by itself and nobody has to subscribe again.</p>
 
           <p className="mt-5 font-semibold text-foreground">Moving your show here</p>
@@ -122,7 +134,7 @@ export default function HelpPodcast() {
           <Step k="c" text={<>Leave it in place for at least four weeks before deleting the show here, so every app has time to follow.</>} />
         </Section>
 
-        <Section n={8} id="support" title="Help and contact">
+        <Section n={9} id="support" title="Help and contact">
           <ul className="list-disc space-y-2 pl-5">
             <li><strong>Email us:</strong>{" "}<a href={`mailto:${CONTACT}`} className="font-medium text-primary hover:underline">{CONTACT}</a>. We read every message and write back as soon as we can.</li>
             <li><strong>Search the help, or ask Alex:</strong>{" "}<Link href="/help" className="font-medium text-primary hover:underline">militaryvoices.io/help</Link>.</li>
