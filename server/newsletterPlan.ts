@@ -227,7 +227,7 @@ export function checkedAnalysis(raw: any, item: Item): Analysis {
  */
 export function checkedText(text: string, from: Source[]): { text: string; checks: string[] } {
   const src = from.map((s) => sourceText(s.item)).join("\n");
-  const known = new Set((`${src}\n${from.map((s) => s.item.publishedAt).join("\n")}`.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]/g, "")));
+  const known = new Set((`${src}\n${from.map((s) => s.item.publishedAt.slice(0, 10)).join("\n")}`.match(/\d[\d,.]*/g) ?? []).map((n) => n.replace(/[,.]/g, "")));
   const checks: string[] = [];
   const paras = text
     .replace(/!?\[+([^\]]*)\]+\((?:https?:\/\/)[^)]*\)/g, "$1").replace(/https?:\/\/\S+/g, "").replace(/^#{1,6}\s+/gm, "")

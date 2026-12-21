@@ -28,6 +28,7 @@ const c = checkedText('He waited 11 months in 2014.\n\nHe said "you should never
 ok("a paragraph with an invented quote is taken out", !c.text.includes("never trust") && c.checks.some((x) => x.includes("quote")), c);
 ok("web addresses and merge tags are taken out", !/evil|\{\{/.test(c.text) && c.text.includes("See this or"), c.text);
 ok("a number not in the source is flagged, the real ones aren't", c.checks.some((x) => x.includes("37") && !x.includes("2014") && !x.includes("11")), c.checks);
+ok("the time of day it came out doesn't vouch for a number", checkedText("It took 37 calls.", [{ item: item({ publishedAt: "2026-12-19T17:37:37.037Z" }), analysis: a }]).checks.length === 1);
 
 // Blocks with nothing behind them
 const thin: Source = { item: item({ notes: "", transcript: "", links: [] }), analysis: null };
