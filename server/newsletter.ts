@@ -4,8 +4,8 @@
 // the prose blocks in one go, checks them (server/newsletterPlan.ts) and saves an ordinary campaign draft. It never
 // sends anything: they edit and send it with the campaign screen's own buttons.
 //
-// - Switch: setting newsletter:mode = "off" (the default), "admin" (an admin session on top of the host's) or
-//   "everyone". While it's off no route here can reach the AI.
+// - Switch: setting newsletter:mode = "off" (the default), "admin" (an admin session on top of the host's),
+//   "only" (the accounts in newsletter:only and nobody else, admins included) or "everyone". While it's off no route here can reach the AI.
 // - Posts: read live from the accounts they've connected (posted through us or not), words and links only, remembered
 //   for 30 minutes and never stored. LinkedIn only as a company page; nothing else is read or posted there.
 import type { Express, Request, RequestHandler } from "express";
@@ -17,27 +17,33 @@ import { getAdminEmail, getSessionEmail } from "./session.js";
 import { showOf } from "./site.js";
 import { accountPosts, isUploadPostConfigured, parseSocialAccounts, type SocialPlatform } from "./uploadPost.js";
 import { accountsWithoutFacebookIfOff } from "./facebookOff.js";
-import { creatorCampaigns, newsletterIssues, newsletterItems, showTranscripts } from "../shared/schema.js";
+import { creatorCampaigns, newsletterIssues, newsletterItems, podcasterProfiles, showTranscripts } from "../shared/schema.js";
 import { TEMPLATES, checkedAnalysis, composeIssue, hasSource, itemsFor, planIssue, postAnalysis, postItem, suggest, templateOf, tidyPosts, type Analysis, type Item, type Planned, type Source } from "./newsletterPlan.js";
 
 export const NEWSLETTER_MODEL = "claude-sonnet-5-5";
 /** Dollars per million tokens (Anthropic's price page, 21 Dec 2026). */
 const PRICE = { in: 2, out: 10 };
 const MODE_KEY = "newsletter:mode";
+/** JSON [{ account: "mv-<id>", email }]: who "only" is. */
+const ONLY_KEY = "newsletter:only";
 const READ_VERSION = "1";
 /** About two and a half hours of talk: longer than that is cut, and the draft says so. */
 const TRANSCRIPT_MAX = 140_000;
 const PER_DAY = 5;
 
-type Mode = "off" | "admin" | "everyone";
+type Mode = "off" | "admin" | "only" | "everyone";
 const now = () => new Date().toISOString();
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 async function mode(): Promise<Mode> {
   const v = await storage.getSetting(MODE_KEY).catch(() => null);
-  return v === "admin" || v === "everyone" ? v : "off";
+  return v === "admin" || v === "only" || v === "everyone" ? v : "off";
+}
+async function onlyThese(): Promise<{ account: string; email: string }[]> {
+  try { const v = JSON.parse((await storage.getSetting(ONLY_KEY)) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 async function allowed(req: Request): Promise<boolean> {
   const m = await mode();
+  if (m === "only") { const who = me(req); return !!who && (await onlyThese()).some((a) => a.email === who); }
   return m === "everyone" || (m === "admin" && !!getAdminEmail(req));
 }
 
@@ -261,11 +267,22 @@ export function registerNewsletter(app: Express, requireHostSession: RequestHand
     await schemaIsReady();
     res.setHeader("Cache-Control", "no-store");
     const rows = await db.select().from(newsletterIssues).orderBy(desc(newsletterIssues.id)).limit(50);
-    res.json({ mode: await mode(), model: NEWSLETTER_MODEL, issues: rows.map((r) => ({ id: r.id, template: r.template, status: r.status, campaignId: r.campaignId, inputTokens: r.inputTokens, outputTokens: r.outputTokens, dollars: Math.round((r.inputTokens * PRICE.in + r.outputTokens * PRICE.out) / 100) / 10_000, leftOut: JSON.parse(r.leftOut), checks: JSON.parse(r.checks), createdAt: r.createdAt })) });
+    const m = await mode();
+    res.json({ mode: m, only: m === "only" ? (await onlyThese()).map((a) => a.account) : [], model: NEWSLETTER_MODEL, issues: rows.map((r) => ({ id: r.id, template: r.template, status: r.status, campaignId: r.campaignId, inputTokens: r.inputTokens, outputTokens: r.outputTokens, dollars: Math.round((r.inputTokens * PRICE.in + r.outputTokens * PRICE.out) / 100) / 10_000, leftOut: JSON.parse(r.leftOut), checks: JSON.parse(r.checks), createdAt: r.createdAt })) });
   });
+  /** { mode }, and for "only" the accounts it's open to: { mode: "only", accounts: ["mv-<id>"] } (their social profile). */
   app.post("/api/admin/newsletter/mode", requireAdmin, async (req, res) => {
     const m = req.body?.mode;
-    if (m !== "off" && m !== "admin" && m !== "everyone") return res.status(400).json({ message: "off, admin or everyone." });
+    if (m === "only") {
+      const want: string[] = Array.isArray(req.body?.accounts) ? Array.from(new Set<string>(req.body.accounts.slice(0, 20).map(String))) : [];
+      const found = want.length ? await db.select({ account: podcasterProfiles.uploadPostUsername, email: podcasterProfiles.email }).from(podcasterProfiles).where(inArray(podcasterProfiles.uploadPostUsername, want)) : [];
+      // One profile per name, every name found, or nothing changes.
+      if (!want.length || found.length !== want.length || new Set(found.map((f) => f.account)).size !== want.length) return res.status(400).json({ message: "Name the accounts, each exactly as its social profile." });
+      await storage.setSetting(ONLY_KEY, JSON.stringify(found.map((f) => ({ account: f.account, email: f.email.trim().toLowerCase() }))));
+      await storage.setSetting(MODE_KEY, m);
+      return res.json({ mode: m, only: want });
+    }
+    if (m !== "off" && m !== "admin" && m !== "everyone") return res.status(400).json({ message: "off, admin, only or everyone." });
     await storage.setSetting(MODE_KEY, m);
     res.json({ mode: m });
   });

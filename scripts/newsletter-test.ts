@@ -125,6 +125,11 @@ if (DB) {
 
   ok("off by default, even for an admin", (await call("/api/host/newsletter", host)).j.on === false && (await call("/api/host/newsletter/draft", host, { template: "podcast-companion" })).status === 404 && asked.length === 0);
   ok("signed out is refused", (await call("/api/host/newsletter", "", undefined, false)).status === 401);
+  const setOnly = (accounts: unknown) => call("/api/admin/newsletter/mode", host, { mode: "only", accounts });
+  ok("\"only\" needs real accounts, and changes nothing without them", (await setOnly([])).status === 400 && (await setOnly(["mv-test", "mv-nobody"])).status === 400 && (await call("/api/admin/newsletter", host)).j.mode === "off");
+  ok("only this account", (await setOnly(["mv-test"])).j.mode === "only" && (await call("/api/admin/newsletter", host)).j.only.join() === "mv-test");
+  ok("it's on for them, with no admin needed", (await call("/api/host/newsletter", host, undefined, false)).j.on === true);
+  ok("and off for everyone else, an admin too", (await call("/api/host/newsletter", other)).j.on === false && (await call("/api/host/newsletter/draft", other, { template: "podcast-companion" })).status === 404 && asked.length === 0);
   ok("only an admin flips the switch", (await call("/api/admin/newsletter/mode", host, { mode: "everyone" }, false)).status === 401 && (await call("/api/admin/newsletter/mode", host, { mode: "admin" })).j.mode === "admin");
   ok("admin mode stays closed to a podcaster alone", (await call("/api/host/newsletter", host, undefined, false)).j.on === false);
   const g = (await call("/api/host/newsletter", host)).j;
