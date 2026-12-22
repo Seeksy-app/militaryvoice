@@ -2,7 +2,6 @@ import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { NavBar } from "@/components/NavBar";
 import { ProductCards } from "@/components/platform/ProductCards";
-import { STUDIO_HOURS } from "@shared/tokens";
 import { PillarCards } from "@/components/platform/PillarCards";
 import { StudioConsoleMock } from "@/components/platform/StudioConsoleMock";
 import { RealTimePostMock } from "@/components/platform/RealTimePostMock";
@@ -40,7 +39,6 @@ import {
   IdCard,
   Palette,
   Film,
-  Tag,
 } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { useAudienceSnapshot } from "@/components/AudienceReach";
@@ -49,39 +47,15 @@ import { IconTile } from "@/components/ui/icon-tile";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
-/** The three things a podcaster does here, said in the hero. */
-const HERO_POINTS = [
-  "Record and go live with your guests, right from your browser",
-  "Get clips with captions in minutes, then post them to every app",
-  "Host your podcast free and send it to Apple, Spotify and the rest",
-];
-
-/**
- * The hero's picture: the Studio console (our own sample studio, the one drawn lower down the page) with a finished clip
- * on it. A fixed shape, so nothing moves when it loads. On a phone it's the same picture, scaled to the width.
- */
-function HeroPicture() {
-  // Drawn on a 700 × 440 board and sized in container units, so the window, its bar and the clip card keep the same
-  // proportions at every width (1cqw = 7px on the full-size board).
-  return (
-    <div className="relative w-full max-w-[700px] [container-type:inline-size]" aria-hidden>
-      <div className="relative aspect-[700/440]">
-        <div className="absolute left-0 top-[5%] w-[94.3%] overflow-hidden rounded-[2cqw] bg-[#0b1430] shadow-[0_30px_70px_rgba(0,0,0,0.5),0_0_0_1px_rgba(255,255,255,0.1)]">
-          <div className="flex h-[4.3cqw] items-center gap-[1cqw] bg-[#111a3a] px-[1.7cqw] text-[1.57cqw] text-white/55">
-            {["#ff5f57", "#febc2e", "#28c840"].map((c) => <i key={c} className="block h-[1.43cqw] w-[1.43cqw] rounded-full" style={{ background: c }} />)}
-            <span className="ml-[1.1cqw]">Studio · Main studio</span>
-          </div>
-          <img src="/home/hero-studio.webp" alt="" width={1320} height={736} fetchPriority="high" decoding="async" className="block aspect-[1320/736] w-full" />
-        </div>
-        <div className="absolute left-[79.4%] top-[44.5%] w-[16.9%] overflow-hidden rounded-[1.7cqw] bg-white shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-          <img src="/home/hero-clip.webp" alt="" width={236} height={420} decoding="async" className="block aspect-[236/420] w-full" />
-          <div className="whitespace-nowrap px-[1.4cqw] py-[1cqw] text-[1.71cqw] font-semibold text-[#0b1330]">Ready to post</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
+/** Our six top features, as the chips under the headline (Andrew, 22 Dec). Icons are the 3D set the product cards use. */
+const HERO_FEATURES = [
+  { name: "Go live", icon: "video" },
+  { name: "Guests", icon: "handshake" },
+  { name: "Clips", icon: "scissors" },
+  { name: "Hosting", icon: "headphone" },
+  { name: "Posting", icon: "send" },
+  { name: "SmartLink", icon: "link" },
+] as const;
 
 /** What Discovery does, capability by capability. */
 const DISCOVERY_FEATURES = [
@@ -230,41 +204,50 @@ export default function Platform({ pitch = false }: { pitch?: boolean } = {}) {
       ) : (
         <>
       {/* ------------------------------------------------------------- hero */}
-      {/* Option A (Andrew, 19 Dec): one story, one button. What a podcaster gets in five seconds, the screen they'll
-          live in, and every product in a row under it. The offer line reads the plans, so it never drifts. */}
+      {/* Home v2 (Andrew via PM, 22 Dec): a short centered hero and the row of products, nothing else. The headline is ours,
+          the chips are our six top features, one gold button. The long About sections now live only under the sponsor
+          pitch (/podcast-one-pitch); see AboutBody. */}
       <section className="relative isolate overflow-hidden bg-[#030b1f] text-white" data-testid="home-hero">
-        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(90%_120%_at_78%_8%,#0a3a86_0%,rgba(10,58,134,0)_60%),linear-gradient(180deg,#02092a_0%,#030b1f_55%,#07204a_100%)]" />
-        <div className="mx-auto grid max-w-[90rem] items-center gap-[26px] px-4 pb-6 pt-[30px] sm:px-6 sm:pb-10 sm:pt-12 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:gap-14 lg:px-[6.5rem] lg:pb-14 lg:pt-[68px]">
-          <div>
-            <h1 className="text-[35px] font-semibold leading-[1.06] tracking-[-0.025em] sm:text-5xl lg:text-[58px] lg:leading-[1.03]" style={HEADLINE_FONT}>
-              <span className="block">Make your show.</span>
-              <span className="block text-[#F0A71F]">We do the rest.</span>
-            </h1>
-            <p className="mt-3.5 text-[17px] leading-[1.4] text-white/80 sm:mt-[18px] sm:text-xl">The all-in-one home for military and veteran podcasters.</p>
-            <ul className="mt-5 grid gap-3 sm:mt-[26px] sm:gap-3.5">
-              {HERO_POINTS.map((t) => (
-                <li key={t} className="flex gap-3 text-base leading-[1.35] text-white/90 [text-wrap:balance] sm:text-lg">
-                  <span aria-hidden className="mt-[3px] flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F0A71F]"><Check className="h-3.5 w-3.5 text-[#1a1200]" strokeWidth={3} /></span>
-                  {t}
-                </li>
-              ))}
-            </ul>
-            <div className="mt-6 flex flex-col items-stretch gap-3 sm:mt-[30px] sm:flex-row sm:items-center">
-              <Link href="/host/dashboard?start" className="rounded-[10px] bg-[#F0A71F] px-[26px] py-[15px] text-center text-[17px] font-semibold text-[#1a1200] shadow-[0_10px_30px_rgba(240,167,31,0.3)] transition hover:bg-[#f5b944] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-testid="button-start-free">Start free</Link>
-              <Link href="/features" className="rounded-[10px] border-[1.5px] border-white/40 px-6 py-[13.5px] text-center text-[17px] font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-testid="button-see-how">See how it works</Link>
-            </div>
-            <p className="mt-[18px] flex items-start gap-[9px] text-sm text-white/80 sm:text-[15.5px]" data-testid="home-offer">
-              <Tag aria-hidden className="mt-[3px] h-4 w-4 shrink-0 text-[#F0A71F]" />
-              <span className="[text-wrap:balance]"><span className="font-semibold text-[#F0A71F]">Free to start:</span> podcast hosting, a SmartLink page and {STUDIO_HOURS.growth} Studio hours a month.</span>
-            </p>
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(80%_90%_at_50%_0%,#0a3a86_0%,rgba(10,58,134,0)_62%),linear-gradient(180deg,#02092a_0%,#030b1f_55%,#07204a_100%)]" />
+        <div className="mx-auto max-w-[980px] px-4 pb-[30px] pt-10 text-center sm:px-6 sm:pb-[52px] sm:pt-[92px]">
+          <h1 className="text-[39px] font-semibold leading-[1.04] tracking-[-0.03em] sm:text-[60px] lg:text-[76px] lg:leading-[1.02]" style={HEADLINE_FONT}>
+            <span className="block">Make your show.</span>
+            <span className="block text-[#F0A71F]">We do the rest.</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-[640px] text-[17px] leading-[1.4] text-white/80 [text-wrap:balance] sm:mt-[22px] sm:text-[22px]">The all-in-one home for military and veteran podcasters.</p>
+          <ul className="mt-6 flex flex-wrap justify-center gap-2 sm:mt-8 sm:gap-3" data-testid="home-features">
+            {HERO_FEATURES.map((f) => (
+              <li key={f.name} className="flex items-center gap-[7px] rounded-[10px] border border-white/20 bg-white/10 px-[13px] py-[9px] text-[14.5px] font-medium sm:gap-[9px] sm:rounded-xl sm:px-5 sm:py-3 sm:text-[17px]">
+                <img src={`/icons3d/${f.icon}.webp`} alt="" width={22} height={22} className="h-[18px] w-[18px] sm:h-[22px] sm:w-[22px]" />
+                {f.name}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-[26px] flex flex-col items-stretch justify-center gap-3 sm:mt-[34px] sm:flex-row sm:items-center">
+            <Link href="/host/dashboard?start" className="rounded-[10px] bg-[#F0A71F] px-[26px] py-[15px] text-center text-[17px] font-semibold text-[#1a1200] shadow-[0_10px_30px_rgba(240,167,31,0.3)] transition hover:bg-[#f5b944] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-testid="button-start-free">Start free</Link>
+            <Link href="/features" className="rounded-[10px] border-[1.5px] border-white/40 px-6 py-[13.5px] text-center text-[17px] font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-testid="button-see-how">See how it works</Link>
           </div>
-          <HeroPicture />
         </div>
         <ProductCards />
       </section>
         </>
       )}
 
+      {pitch && <AboutBody />}
+
+      <SiteFooter note={pitch ? "Some features shown are on our roadmap." : undefined} />
+    </div>
+  );
+}
+
+/**
+ * The About page's long body: what it is, the studio, Pōstify, social, the green room, Discovery, who we are and the
+ * event close. The home page no longer shows it (22 Dec); it sits under the sponsor pitch, which says "Everything under
+ * the hero is the About page as is".
+ */
+function AboutBody() {
+  return (
+    <>
       {/* ------------------------------------------------------ four pillars */}
       <section className="border-b border-border">
         <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
@@ -553,8 +536,6 @@ export default function Platform({ pitch = false }: { pitch?: boolean } = {}) {
           </div>
         </div>
       </section>
-
-      <SiteFooter note="Some features shown are on our roadmap." />
-    </div>
+    </>
   );
 }

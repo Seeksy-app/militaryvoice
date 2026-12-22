@@ -4,7 +4,7 @@
 export type StaticBlock = [string, string] | [string, string, string];
 export const STATIC_NAV: [string, string][] = [["Features","/features"],["Creator Directory","/directory"],["Events","/events"],["Brands","/for-brands"],["Pricing","/pricing"],["About Us","/about-us"]];
 export const STATIC_FOOTER: [string, string][] = [["Features","/features"],["Discovery","/discover"],["Directory","/directory"],["Events","/events"],["Studio","/watchfloor"],["Pricing","/pricing"],["Platform tour","/platform"],["About Us","/about-us"],["Help centre","/help"],["Contact","mailto:hello@militaryvoices.ai"],["Sign in","/host/dashboard"],["Privacy Policy","/privacy"],["Terms & Conditions","/terms"]];
-export const STATIC_FOOTER_TEXT: string[] = ["© 2026 OHIOWA Management Group LLC, the company behind MilitaryVoices.io. All rights reserved.","Some features shown are on our roadmap."];
+export const STATIC_FOOTER_TEXT: string[] = ["© 2026 OHIOWA Management Group LLC, the company behind MilitaryVoices.io. All rights reserved."];
 export const STATIC_PAGES: Record<string, { title: string; description: string; blocks: StaticBlock[] }> = {
  "/": {
   "title": "MilitaryVoices.io — The platform for military voices",
@@ -20,15 +20,27 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Record and go live with your guests, right from your browser"
+    "Go live"
    ],
    [
     "li",
-    "Get clips with captions in minutes, then post them to every app"
+    "Guests"
    ],
    [
     "li",
-    "Host your podcast free and send it to Apple, Spotify and the rest"
+    "Clips"
+   ],
+   [
+    "li",
+    "Hosting"
+   ],
+   [
+    "li",
+    "Posting"
+   ],
+   [
+    "li",
+    "SmartLink"
    ],
    [
     "a",
@@ -39,10 +51,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "See how it works",
     "/features"
-   ],
-   [
-    "p",
-    "Free to start: podcast hosting, a SmartLink page and 2 Studio hours a month."
    ],
    [
     "h2",
@@ -128,402 +136,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "p",
     "Put on a live day for your community."
-   ],
-   [
-    "h2",
-    "One platform, from the first speaker to the last clip"
-   ],
-   [
-    "p",
-    "Most shows and events are held together by a spreadsheet, a group chat and somebody's memory. Here the show, the event, the clips and the people in it live in one place, and the work that used to eat the week is done for you."
-   ],
-   [
-    "h3",
-    "Live or pre-recorded, in the room or online"
-   ],
-   [
-    "p",
-    "Stream a virtual event, broadcast an in-person one, or both at once. Speakers claim their own slots in their own time zone, and the page and lineup build themselves."
-   ],
-   [
-    "li",
-    "Scheduling in every time zone"
-   ],
-   [
-    "li",
-    "Event pages that promote themselves"
-   ],
-   [
-    "li",
-    "One broadcast, every destination COMING SOON"
-   ],
-   [
-    "h3",
-    "The agenda and the show, handled"
-   ],
-   [
-    "p",
-    "Alex, our SI producer, turns your lineup into a minute-by-minute run of show, writes the host lines and reminders, and cuts the clips after the last segment. Your team steers."
-   ],
-   [
-    "li",
-    "Agenda and run of show from your lineup"
-   ],
-   [
-    "li",
-    "Host lines, reminders and follow-ups written for you"
-   ],
-   [
-    "li",
-    "Clips for every speaker, after the show"
-   ],
-   [
-    "h3",
-    "Find the right voices for it"
-   ],
-   [
-    "p",
-    "Search over 800 million creator profiles for veterans, service members and military spouses, and see the real audience behind every follower count."
-   ],
-   [
-    "li",
-    "Over 800 million creator profiles"
-   ],
-   [
-    "li",
-    "Audience quality, real reach and growth"
-   ],
-   [
-    "li",
-    "Brand deals, and the contact details creators publish"
-   ],
-   [
-    "h3",
-    "Every speaker becomes a verified voice"
-   ],
-   [
-    "p",
-    "Everyone on a MilitaryVoices event lineup gets the Verified badge. It goes with them, so brands and shows can find them."
-   ],
-   [
-    "li",
-    "Given for being on an event lineup"
-   ],
-   [
-    "li",
-    "A badge that travels with them"
-   ],
-   [
-    "li",
-    "Introductions made through us, with their say-so"
-   ],
-   [
-    "h2",
-    "A control room your whole team can run"
-   ],
-   [
-    "p",
-    "Every scene of the day down the left, the programme in the middle, one press to cut. Bring speakers up mid-broadcast without stopping, change how they share the frame, and put a lower third, a ticker or a sponsor reel on air from the same screen."
-   ],
-   [
-    "li",
-    "Up to five on stage. Add and drop people live; nobody leaves and rejoins."
-   ],
-   [
-    "li",
-    "The whole day, queued. Every segment is a scene down the left; press it to cut."
-   ],
-   [
-    "li",
-    "Files cued ahead. Intros, outros, sponsor reels and images, labelled before the segment."
-   ],
-   [
-    "li",
-    "In the room or online. Put an in-person stage on the stream, or run it all virtually."
-   ],
-   [
-    "h3",
-    "Six layouts, one press"
-   ],
-   [
-    "li",
-    "Change the layout live Showtime, Sidebar, Picture-in-Picture and three more. Press one, or Shift+1 to 6, mid-show."
-   ],
-   [
-    "li",
-    "Drag to rearrange Drop a guest onto the big frame and they swap places with whoever was there."
-   ],
-   [
-    "li",
-    "Bring guests on Everyone backstage sits along the top, green on stage and red off. One click brings them up."
-   ],
-   [
-    "li",
-    "Names on screen The name and title each guest typed in the green room sit on their own frame."
-   ],
-   [
-    "li",
-    "Your colours Pick a brand colour, type any hex, or upload your own background."
-   ],
-   [
-    "li",
-    "Video with people in shot Roll a clip or sponsor reel with the speakers still beside it; the next scene starts when it ends."
-   ],
-   [
-    "h2",
-    "Real-time edits and clips"
-   ],
-   [
-    "p",
-    "The recording stops and the clips are already on their way. Every word was transcribed live while the show went out, so there is no upload and no queue: SI reads the segment, picks the moments that stand on their own, and cuts each one in the shapes the networks take, captions burned in. Want a change? Trim a clip, fix a word or move the captions in the editor, and it's ready again in minutes."
-   ],
-   [
-    "li",
-    "Live transcript Written while it aired; no second pass."
-   ],
-   [
-    "li",
-    "Moments picked by SI Each one starts on a thought and stands alone."
-   ],
-   [
-    "li",
-    "Three shapes 16:9, 9:16 and 1:1, plus a caption file."
-   ],
-   [
-    "li",
-    "A clean episode The ums, false starts and long pauses taken out, as audio and video."
-   ],
-   [
-    "li",
-    "Edit in minutes Trim, fix a caption, change the font or placement; it re-renders while you wait."
-   ],
-   [
-    "li",
-    "The segment ends The recorder stops. Nothing to upload."
-   ],
-   [
-    "li",
-    "The transcript is already written Captioned live while it went out."
-   ],
-   [
-    "li",
-    "SI picks the moments Ones that stand up on their own, 20–75 seconds."
-   ],
-   [
-    "li",
-    "Cut in three shapes 16:9, 9:16 and 1:1, captions burned in."
-   ],
-   [
-    "li",
-    "Ready to post In their dashboard, before they're home."
-   ],
-   [
-    "p",
-    "Ray Castillo · Marine veteran · Two Tours"
-   ],
-   [
-    "h2",
-    "Post everywhere from one place"
-   ],
-   [
-    "p",
-    "Your clips go straight from Pōstify to every channel you run. One calendar for the week, one view of what's working, and no copying files between apps."
-   ],
-   [
-    "li",
-    "Every network YouTube, Instagram, TikTok, LinkedIn, X, Facebook and Threads."
-   ],
-   [
-    "li",
-    "One calendar Schedule a week of clips in one sitting."
-   ],
-   [
-    "li",
-    "What's working Views, engagement and followers, across every channel."
-   ],
-   [
-    "h2",
-    "Guests wait backstage. Alex keeps them company."
-   ],
-   [
-    "p",
-    "A guest opens their link, sees their own camera and mic, types the name and title that go under their picture, and walks into the green room. Nothing there is on air. You see and hear every one of them before they're live, and bring them up when it's their turn."
-   ],
-   [
-    "li",
-    "No download, no account. One link, in the browser, on a laptop or a phone."
-   ],
-   [
-    "li",
-    "Alex answers while they wait. When am I on, is my audio OK, who's introducing me."
-   ],
-   [
-    "li",
-    "Called in on time. Reminders before their slot and a nudge when they're next."
-   ],
-   [
-    "p",
-    "WHAT YOUR GUEST SEES"
-   ],
-   [
-    "h2",
-    "Find the mil/vet voices worth working with, and see who's really listening"
-   ],
-   [
-    "p",
-    "Discovery searches over 800 million creator profiles for veterans, service members and military spouses — creators, podcasters, speakers — and opens each one to the audience behind the number and every brand that has already paid them."
-   ],
-   [
-    "a",
-    "Explore Discovery",
-    "/discover"
-   ],
-   [
-    "h3",
-    "Credibility and real reach"
-   ],
-   [
-    "p",
-    "Not every follower is a person. See how many are real, and how many people a post actually reaches."
-   ],
-   [
-    "h3",
-    "Who's really listening"
-   ],
-   [
-    "p",
-    "Audience gender, age, country and city, so you know their people are your people."
-   ],
-   [
-    "h3",
-    "Brand history and lookalikes"
-   ],
-   [
-    "p",
-    "Who has already paid them, when, and the posts themselves, plus creators whose audience looks just like theirs."
-   ],
-   [
-    "p",
-    "Sample profiles and figures, for illustration."
-   ],
-   [
-    "h3",
-    "800M+ profiles"
-   ],
-   [
-    "p",
-    "Instagram, YouTube, TikTok, X and Twitch, searched by name, by bio, or by what you describe."
-   ],
-   [
-    "h3",
-    "SI search"
-   ],
-   [
-    "p",
-    "Ask in plain English: \"Army veterans who talk about life after service.\""
-   ],
-   [
-    "h3",
-    "Verified on MilitaryVoices"
-   ],
-   [
-    "p",
-    "The gold badge means they've been on a MilitaryVoices event lineup."
-   ],
-   [
-    "h3",
-    "Who's really listening"
-   ],
-   [
-    "p",
-    "Audience age, gender, country, city and language, with a credibility score and real reach."
-   ],
-   [
-    "h3",
-    "Engagement & growth"
-   ],
-   [
-    "p",
-    "Engagement rate, six months of follower growth, and how often they post."
-   ],
-   [
-    "h3",
-    "Brand history"
-   ],
-   [
-    "p",
-    "Paid partnerships with dates, the sponsored posts themselves, and the brands their audience follows."
-   ],
-   [
-    "h3",
-    "Lookalikes"
-   ],
-   [
-    "p",
-    "Found one who fits? See the creators whose audience looks like theirs."
-   ],
-   [
-    "h3",
-    "Lists you can share"
-   ],
-   [
-    "p",
-    "Save creators to lists, share a profile with a link, and reach verified voices through us."
-   ],
-   [
-    "a",
-    "Brands & sponsors Sponsor military creators whose audience is real, and see who else has paid them. \"Military spouse creators with a US audience\"",
-    "/discover"
-   ],
-   [
-    "a",
-    "Podcasters Book guests with a story, a following and a reason to come on your show. \"Marine Corps veterans who talk about transition\"",
-    "/discover"
-   ],
-   [
-    "a",
-    "Event organisers Fill the stage, the panel and the keynote with voices your audience knows. \"Veteran keynote speakers on leadership\"",
-    "/discover"
-   ],
-   [
-    "p",
-    "Our own events run on the platform, in public."
-   ],
-   [
-    "h2",
-    "Built by people who put shows on the air"
-   ],
-   [
-    "p",
-    "We use MilitaryVoices for our own events: dozens of shows in one day, speakers in every time zone, live and pre-recorded side by side."
-   ],
-   [
-    "li",
-    "Veteran service organizations and their members' days"
-   ],
-   [
-    "li",
-    "Nonprofits running a fundraising broadcast"
-   ],
-   [
-    "li",
-    "Podcast networks staging a crossover"
-   ],
-   [
-    "li",
-    "Conferences with a virtual track"
-   ],
-   [
-    "li",
-    "Brands looking for military creators to sponsor"
-   ],
-   [
-    "h2",
-    "Got an event coming up?"
-   ],
-   [
-    "p",
-    "Tell us the date and roughly what you're planning. We'll show you how it runs on MilitaryVoices, and whether we're the right fit."
    ]
   ]
  },
@@ -1416,78 +1028,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Creators who've been on a MilitaryVoices event lineup."
    ],
    [
-    "li",
-    "Friends, Family & Relationships"
-   ],
-   [
-    "li",
-    "Toys, Children & Baby"
-   ],
-   [
-    "li",
-    "Shopping & Retail"
-   ],
-   [
-    "li",
-    "Sports"
-   ],
-   [
-    "li",
-    "Travel, Tourism & Aviation"
-   ],
-   [
-    "li",
-    "Restaurants, Food & Grocery"
-   ],
-   [
-    "li",
-    "Fitness & Yoga"
-   ],
-   [
-    "li",
-    "Friends, Family & Relationships"
-   ],
-   [
-    "li",
-    "Restaurants, Food & Grocery"
-   ],
-   [
-    "li",
-    "Sports"
-   ],
-   [
-    "li",
-    "Friends, Family & Relationships"
-   ],
-   [
-    "li",
-    "Toys, Children & Baby"
-   ],
-   [
-    "li",
-    "Friends, Family & Relationships"
-   ],
-   [
-    "li",
-    "Toys, Children & Baby"
-   ],
-   [
-    "li",
-    "Travel, Tourism & Aviation"
-   ],
-   [
-    "li",
-    "Toys, Children & Baby"
-   ],
-   [
-    "li",
-    "Friends, Family & Relationships"
-   ],
-   [
-    "li",
-    "Wedding"
-   ],
-   [
     "h2",
     "Free account. Real audience data."
    ],
@@ -1541,7 +1081,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "43 people"
+    "44 people"
    ]
   ]
  },
@@ -1572,7 +1112,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "a",
     "Mon, Oct 5 The Podcast Marathon See how it went",
-    "/marathon"
+    "/event/marathon"
    ]
   ]
  },
@@ -2066,7 +1606,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "14 articles"
+    "15 articles"
    ],
    [
     "p",
@@ -2076,6 +1616,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Get your podcast into Apple Podcasts and Spotify",
     "/help/podcast"
+   ],
+   [
+    "li",
+    "Your scheduled recordings in Podcast → Episodes",
+    "/help/podcast#scheduled"
    ],
    [
     "li",
@@ -2148,7 +1693,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "8 articles"
+    "9 articles"
    ],
    [
     "p",
@@ -2158,6 +1703,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Adjust the Hero top of your SmartLink",
     "/help/smartlink#hero"
+   ],
+   [
+    "li",
+    "Your podcast website",
+    "/help/smartlink#website"
    ],
    [
     "li",
@@ -3004,7 +2554,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish."
+    "One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press ⋯ on a recording, then Publish now or Schedule publish…. It shows as Live or Scheduled here."
    ],
    [
     "h2",
@@ -3253,6 +2803,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Search the help, or ask Alex: militaryvoices.io/help."
+   ],
+   [
+    "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
    ],
    [
     "p",
@@ -3528,6 +3082,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
+   ],
+   [
+    "p",
     "Your studio is one press away: Studio, in your dashboard menu."
    ],
    [
@@ -3713,6 +3271,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Search the help, or ask Alex: militaryvoices.io/help."
+   ],
+   [
+    "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
    ],
    [
     "p",
@@ -3919,6 +3481,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "We remember them for your next episode. The player shows the episode only; the intro and outro are in the copy you save."
    ],
    [
+    "p",
+    "If Intro and outro is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. Press the ✕ on one to take it off; it stays off when you come back. Edits you saved earlier stay as you left them."
+   ],
+   [
     "h2",
     "8 Your clips"
    ],
@@ -4029,6 +3595,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Search the help, or ask Alex: militaryvoices.io/help."
+   ],
+   [
+    "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
    ],
    [
     "p",
@@ -4172,7 +3742,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Post it sends the whole video to YouTube. Other apps get its clips (see below)."
+    "Publish now publishes this recording as an episode of your podcast. It asks first, with the show's name. Not an episode yet? It becomes one in your show, then goes out. In Podcast → Episodes it then reads Live. With more than one show, pick which. It never sends anything to YouTube."
+   ],
+   [
+    "li",
+    "Schedule publish… does the same at a day and time you pick. In Podcast → Episodes it reads Scheduled until then. Once an episode is out, the menu just says Published; to take it down, use Unpublish on its page in Podcast → Episodes."
+   ],
+   [
+    "li",
+    "Want it on social media instead? Go to Social media post → Create and use Choose an episode."
    ],
    [
     "li",
@@ -4184,7 +3762,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "A whole recording goes to YouTube only. For Instagram, TikTok, Facebook, LinkedIn, X and Threads, post its clips: short videos do better there, and Instagram only takes videos up to 15 minutes."
+    "A whole recording goes to YouTube only, from Social. For Instagram, TikTok, Facebook, LinkedIn, X and Threads, post its clips: short videos do better there, and Instagram only takes videos up to 15 minutes."
    ],
    [
     "h2",
@@ -4241,6 +3819,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Search the help, or ask Alex: militaryvoices.io/help."
+   ],
+   [
+    "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
    ],
    [
     "p",
@@ -4617,6 +4199,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
+   ],
+   [
+    "p",
     "Ready? It takes about a minute."
    ],
    [
@@ -4774,6 +4360,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Search the help, or ask Alex: militaryvoices.io/help."
+   ],
+   [
+    "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
    ],
    [
     "p",
@@ -5359,6 +4949,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
+   ],
+   [
+    "p",
     "Your downloads, plays and listens are on the Analytics tab of your Podcast page."
    ],
    [
@@ -5575,6 +5169,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
+   ],
+   [
+    "p",
     "Your credits, plan and packs are in one place."
    ],
    [
@@ -5787,6 +5385,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away."
+   ],
+   [
+    "p",
     "Your plan, credits and Discovery Pro are in one place."
    ],
    [
@@ -5798,4 +5400,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/","One platform, from the first speaker to the last clip"],["/","A control room your whole team can run"],["/","Real-time edits and clips"],["/","Post everywhere from one place"],["/","Find the mil/vet voices worth working with, and see who's really listening"],["/","Built by people who put shows on the air"],["/","Got an event coming up?"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Most asked"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Most asked"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
