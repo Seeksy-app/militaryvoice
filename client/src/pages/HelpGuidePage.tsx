@@ -4,21 +4,23 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HelpSearch } from "@/components/HelpSearch";
+import { HelpClosing } from "@/components/HelpClosing";
+import { sectionTitle } from "@/lib/helpSections";
 import { guideBySlug, type HelpGuide } from "@/lib/helpGuides";
 import NotFound from "@/pages/not-found";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
 /** **bold** and [words](/path), nothing else: the help's whole markup. */
-function Rich({ text }: { text: string }) {
+function Rich({ text, onDark = false }: { text: string; onDark?: boolean }) {
   const out: ReactNode[] = [];
   const re = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)]+)\)/g;
   let last = 0;
   for (const m of Array.from(text.matchAll(re))) {
     if (m.index! > last) out.push(text.slice(last, m.index));
     out.push(m[1] !== undefined
-      ? <strong key={m.index} className="font-semibold text-foreground">{m[1]}</strong>
-      : <Link key={m.index} href={m[3]} className="font-medium text-primary underline-offset-4 hover:underline">{m[2]}</Link>);
+      ? <strong key={m.index} className={`font-semibold ${onDark ? "text-white" : "text-foreground"}`}>{m[1]}</strong>
+      : <Link key={m.index} href={m[3]} className={`font-medium underline-offset-4 hover:underline ${onDark ? "text-white underline" : "text-primary"}`}>{m[2]}</Link>);
     last = m.index! + m[0].length;
   }
   out.push(text.slice(last));
@@ -26,8 +28,9 @@ function Rich({ text }: { text: string }) {
 }
 
 /**
- * One help article in the help template (22 Dec 2026): a single readable column, numbered
- * steps with a screenshot under each, then what to do if it goes wrong and where to go next.
+ * One help article in the help template (22 Dec 2026), dressed like the FAQ: the navy band with the way back, the
+ * section in gold, the title and what it gets you; then a single readable column of numbered steps with a screenshot
+ * under each, what to do if it goes wrong, where to go next, and the FAQ's closing box. Dark mode as the FAQ's.
  */
 export function HelpGuideView({ guide }: { guide: HelpGuide }) {
   useEffect(() => {
@@ -35,14 +38,21 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
   }, [guide.title]);
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-5 pb-20 pt-10 sm:px-6 sm:pt-14" data-testid={`help-guide-${guide.slug}`}>
-      <Link href="/help" className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-primary" data-testid="link-help-back">
-        <ArrowLeft className="h-4 w-4" /> All help
-      </Link>
+    <div data-testid={`help-guide-${guide.slug}`}>
+    <section className="bg-[#04102b] text-white">
+      <div className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-6 sm:py-16">
+        <Link href="/help" className="inline-flex items-center gap-1.5 text-sm font-medium text-white/70 hover:text-white" data-testid="link-help-back">
+          <ArrowLeft className="h-4 w-4" /> All help
+        </Link>
+        <p className="mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-[#F0A71F]">
+          <Link href={`/help#${guide.section}`} className="hover:underline" data-testid="link-help-section">Help · {sectionTitle(guide.section)}</Link>
+        </p>
+        <h1 className="mt-3 text-4xl font-bold leading-tight tracking-tight [text-wrap:balance] sm:text-5xl" style={HEADLINE_FONT}>{guide.title}</h1>
+        <p className="mt-3 max-w-2xl text-base leading-relaxed text-white/75 [text-wrap:pretty] sm:text-lg"><Rich text={guide.lead} onDark /></p>
+      </div>
+    </section>
 
-      <h1 className="mt-8 text-[2rem] font-bold leading-tight tracking-tight [text-wrap:balance] sm:text-[2.5rem]" style={HEADLINE_FONT}>{guide.title}</h1>
-      <p className="mt-3 text-lg leading-relaxed text-muted-foreground [text-wrap:pretty]"><Rich text={guide.lead} /></p>
-
+    <main className="mx-auto w-full max-w-3xl px-5 pb-16 pt-10 sm:px-6 sm:pt-12">
       {guide.before && guide.before.length > 0 && (
         <section className="mt-8 rounded-xl border border-border bg-muted/40 px-5 py-4" aria-labelledby="before">
           <h2 id="before" className="text-sm font-semibold text-foreground">Before you start</h2>
@@ -56,7 +66,7 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
         {guide.steps.map((s, i) => (
           <li key={i} className="scroll-mt-24" id={`step-${i + 1}`}>
             <div className="flex items-start gap-4">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#053877] text-sm font-bold text-white" aria-hidden>{i + 1}</span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#053877] text-sm font-bold text-white dark:bg-[#8fb5e8] dark:text-[#04102b]" aria-hidden>{i + 1}</span>
               <p className="pt-0.5 text-[17px] leading-relaxed text-foreground/90 [text-wrap:pretty]"><span className="sr-only">Step {i + 1}: </span><Rich text={s.text} /></p>
             </div>
             {s.shot && (
@@ -97,7 +107,7 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
         <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
           {guide.related.map((r) => (
             <li key={r.href}>
-              <Link href={r.href} className="flex items-center justify-between gap-3 px-5 py-3.5 font-medium text-foreground hover:text-primary">
+              <Link href={r.href} className="flex items-center justify-between gap-3 px-5 py-3.5 font-medium text-foreground hover:text-[#053877] dark:hover:text-[#8fb5e8]">
                 {r.title} <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" />
               </Link>
             </li>
@@ -106,11 +116,9 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
       </section>
 
       <div className="mt-12"><HelpSearch compact /></div>
-      <p className="mt-4 text-sm text-muted-foreground">
-        Still stuck? Press <strong className="font-semibold text-foreground">Ask Alex</strong> at the bottom of any page, or email{" "}
-        <a href="mailto:hello@militaryvoices.ai" className="font-medium text-primary hover:underline">hello@militaryvoices.ai</a>.
-      </p>
+      <div className="mt-8"><HelpClosing testid="help-guide" stacked /></div>
     </main>
+    </div>
   );
 }
 

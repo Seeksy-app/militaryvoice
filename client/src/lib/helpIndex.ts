@@ -3,6 +3,8 @@
  * listener asks about, with the page that answers it and the words they
  * tend to use. Kept by hand: it is the map of the help, not the help itself.
  */
+import type { HelpSection } from "./helpSections";
+
 export interface HelpEntry {
   title: string;
   summary: string;
@@ -10,23 +12,14 @@ export interface HelpEntry {
   keywords: string;
   /** Where it applies: everyone, or people on the lineup. */
   audience: "everyone" | "podcasters";
-  /** The shelf it sits on, on the help hub. */
+  /** The section it sits in on the help hub (the FAQ's three), or "events": search only. */
   category: HelpCategory;
-  /** A question from the FAQ: found by search, and reached from the shelf's "More questions" link. */
+  /** A question from the FAQ: found by search, and reached from its section's FAQ link. */
   faq?: boolean;
 }
 
-export type HelpCategory = "lineup" | "showday" | "create" | "postify" | "youtube" | "grow" | "account" | "sponsors";
-export const HELP_CATEGORIES: { key: HelpCategory; title: string; blurb: string }[] = [
-  { key: "lineup", title: "Getting on the lineup", blurb: "Your sign-in, your slot, your photo and your card." },
-  { key: "showday", title: "Show day", blurb: "The green room, going live, a recorded episode, co-hosting." },
-  { key: "create", title: "Your studio and Library", blurb: "Record with guests, go live, and keep every episode and clip in one place." },
-  { key: "postify", title: "Pōstify: edit and post", blurb: "Trim and cut your episode, add music, fix up clips, and post them." },
-  { key: "youtube", title: "Your podcast, YouTube and Zoom", blurb: "Your show in Apple and Spotify, your segment on your channel, your Zoom recordings in your Library." },
-  { key: "grow", title: "SmartLink and guests", blurb: "Your page and talking intro, guests to book, and shows to pitch." },
-  { key: "account", title: "Your account", blurb: "Your plan, credits and billing, and putting back what you deleted." },
-  { key: "sponsors", title: "Sponsors", blurb: "Backing a show, and what a sponsor gets." },
-];
+/** The help's three sections (helpSections.ts), and "events": the Marathon and event-day pages, found by search but on no shelf. */
+export type HelpCategory = HelpSection | "events";
 
 export const HELP_INDEX: HelpEntry[] = [
   {
@@ -35,7 +28,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/host-your-podcast",
     keywords: "host podcast start new podcast create my podcast new show name description cover artwork setup begin launch first episode",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Make clips with captions",
@@ -43,7 +36,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/clips-with-captions",
     keywords: "clips captions subtitles short videos reels shorts tiktok postify start postify make clips edit text and captions animated classic",
     audience: "podcasters",
-    category: "postify",
+    category: "making",
   },
   {
     title: "Your Radio show: how to go on air",
@@ -51,7 +44,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/booth",
     keywords: "radio booth militaryvoices radio go on air live countdown timer on air red bar intro outro microphone camera check guest link enter radio enter my booth opens hour before leave 10 minutes early audio",
     audience: "podcasters",
-    category: "showday",
+    category: "events",
   },
   {
     title: "Get your podcast into Apple Podcasts and Spotify",
@@ -59,7 +52,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/podcast",
     keywords: "podcast hosting rss feed apple podcasts spotify list submit connect creators directory cover art description owner email category publish",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Your scheduled recordings in Podcast → Episodes",
@@ -67,7 +60,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/podcast#scheduled",
     keywords: "scheduled recording upcoming episode schedule invite guest booking studio card calendar not recorded yet when podcast episodes list time zone",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Take your podcast down from Apple and Spotify",
@@ -75,7 +68,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/podcast#unlist",
     keywords: "podcast unlist remove delete take down apple spotify hide show feed",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Move your podcast here, or away, with a 301",
@@ -83,7 +76,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/podcast#move",
     keywords: "podcast move host migrate import redirect 301 new feed url forward subscribers buzzsprout libsyn anchor spotify for creators podbean transistor",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Bring your Spotify and Buzzsprout stats in",
@@ -91,7 +84,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/stats",
     keywords: "stats statistics analytics downloads plays listens export import upload csv spotify for creators buzzsprout api token numbers history audience age gender location episodes",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Why Spotify shows plays, not downloads",
@@ -99,7 +92,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/stats#plays",
     keywords: "spotify downloads missing no downloads plays streams where are my downloads spotify numbers not counted",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Move an episode to another of your shows",
@@ -107,7 +100,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/library",
     keywords: "move episode another show wrong show switch show transfer episode between shows second podcast library add as an episode",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Connect your YouTube channel",
@@ -115,7 +108,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/connect-youtube",
     keywords: "youtube connect channel stream live studio go live integrations stream key google sign in continue broadcast",
     audience: "podcasters",
-    category: "youtube",
+    category: "making",
   },
   {
     title: "What Zoom adds: your calls turned into episodes and clips",
@@ -123,7 +116,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/zoom-story",
     keywords: "zoom why benefits what does it do meeting call recording clips captions episode podcast social automatic library postify pōstify",
     audience: "podcasters",
-    category: "youtube",
+    category: "making",
   },
   {
     title: "Send us a Zoom recording",
@@ -131,7 +124,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/send-a-recording",
     keywords: "send us a recording share zoom link passcode password share zoom dropbox google drive upload recording library episode send recording",
     audience: "podcasters",
-    category: "youtube",
+    category: "making",
   },
   {
     title: "Bring your Zoom recordings into your Library",
@@ -139,7 +132,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/zoom",
     keywords: "zoom connect cloud recording recordings import library integrations meeting marketplace app postify pōstify",
     audience: "podcasters",
-    category: "youtube",
+    category: "making",
   },
   {
     title: "Import past Zoom recordings",
@@ -147,7 +140,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/zoom#use",
     keywords: "zoom past old recordings import 30 days mp4 importing from zoom automatic auto new recording switch",
     audience: "podcasters",
-    category: "youtube",
+    category: "making",
   },
   {
     title: "Disconnect or remove the Zoom app",
@@ -155,7 +148,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/zoom#remove",
     keywords: "zoom disconnect remove uninstall deauthorize revoke delete data marketplace added apps privacy scopes",
     audience: "podcasters",
-    category: "youtube",
+    category: "making",
   },
   {
     title: "Record and go live in your studio",
@@ -163,7 +156,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/studio",
     keywords: "studio my studio enter studio room rooms my room record go live camera mic microphone meeting video call zoom-like",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Invite a guest to your studio",
@@ -171,7 +164,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/studio#invite",
     keywords: "invite guest link join studio room no account copy link new link expired guest can't get in",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Scenes, logo, banners and backgrounds",
@@ -179,7 +172,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/studio#scenes",
     keywords: "scenes scene layout logo banner lower third background intro outro video look on stage keys 1-9",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Send a guest backstage",
@@ -187,7 +180,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/studio#backstage",
     keywords: "backstage on stage bring on stage send backstage guest waiting green room hide guest",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Record in your studio",
@@ -195,7 +188,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/record-in-your-studio",
     keywords: "record recording rec stop recording mark a clip studio room library saved where is my recording",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Go live to YouTube or Facebook from your studio",
@@ -203,7 +196,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/studio#live",
     keywords: "go live stream streaming youtube live facebook twitch linkedin kick rtmp stream key server live streaming not enabled end live",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "What your studio saves by itself",
@@ -211,7 +204,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/studio#saves",
     keywords: "save saved autosave automatically saved teleprompter notes script media scenes logo background music sounds slides uploads lose lost any computer couldn't save that",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Add a streaming key",
@@ -219,7 +212,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/studio#keys",
     keywords: "streaming key stream key rtmp rtmps server facebook twitch kick linkedin add a streaming key multistream",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Your Library: recordings and clips",
@@ -227,7 +220,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/library",
     keywords: "library recordings episodes podcast episodes clips tabs counts clips made posts sent time saved hours recorded upload folders 4 clips",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Clean, Edited and Original versions",
@@ -235,7 +228,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/library#versions",
     keywords: "clean edited original version versions earlier edits which copy download edit copy",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Scheduled or Posted clips",
@@ -243,7 +236,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/library#clips",
     keywords: "scheduled posted badge queue clip status posted clips filter episode",
     audience: "podcasters",
-    category: "create",
+    category: "making",
   },
   {
     title: "Edit an episode in Pōstify",
@@ -251,7 +244,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/postify",
     keywords: "postify pōstify edit episode editor timeline cut clean episode make clips",
     audience: "podcasters",
-    category: "postify",
+    category: "making",
   },
   {
     title: "Trim the start and end of an episode",
@@ -259,7 +252,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/postify#trim",
     keywords: "trim start end beginning handles yellow bracket cut the start cut the end",
     audience: "podcasters",
-    category: "postify",
+    category: "making",
   },
   {
     title: "Take out a section with Split",
@@ -267,7 +260,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/postify#split",
     keywords: "split scissors cut out remove section middle delete piece take out done suggest edits",
     audience: "podcasters",
-    category: "postify",
+    category: "making",
   },
   {
     title: "Your edits, drafts and Save to Library",
@@ -275,7 +268,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/postify#edits",
     keywords: "your edits undo undo all draft saved save & close save and close save to library new copy original add to my podcast",
     audience: "podcasters",
-    category: "postify",
+    category: "making",
   },
   {
     title: "Add music to an episode",
@@ -283,7 +276,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/postify#music",
     keywords: "music track song background under the voices full opening close whole episode",
     audience: "podcasters",
-    category: "postify",
+    category: "making",
   },
   {
     title: "Add an intro or outro",
@@ -291,7 +284,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/postify#intro",
     keywords: "intro outro bumper opener closer transition fade dip to black cut",
     audience: "podcasters",
-    category: "postify",
+    category: "making",
   },
   {
     title: "Trim a clip or change its title",
@@ -299,7 +292,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/postify#clips",
     keywords: "clip trim this clip edit the title and text suggest titles subtitle headline rename clip music remake shapes",
     audience: "podcasters",
-    category: "postify",
+    category: "making",
   },
   {
     title: "Post a clip to social media",
@@ -307,7 +300,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/post-a-clip",
     keywords: "post clip share instagram tiktok facebook linkedin youtube x threads schedule next open slot now pick a time caption calendar social",
     audience: "podcasters",
-    category: "postify",
+    category: "growing",
   },
   {
     title: "Post an episode or its clips",
@@ -315,7 +308,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/postify#post",
     keywords: "post posting share instagram tiktok facebook linkedin youtube 15 minutes too long schedule next open slot social calendar",
     audience: "podcasters",
-    category: "postify",
+    category: "growing",
   },
   {
     title: "Your podcast episodes on YouTube",
@@ -323,7 +316,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/podcast#youtube",
     keywords: "podcast youtube publish episode video post my videos audio only youtube music youtube studio rss public unlisted don't post post it open undo try again post again twice duplicate replace",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Delete one podcast episode",
@@ -331,7 +324,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/podcast#unlist",
     keywords: "delete episode remove episode feed apps youtube put it back undo",
     audience: "podcasters",
-    category: "youtube",
+    category: "growing",
   },
   {
     title: "Adjust the Hero top of your SmartLink",
@@ -339,7 +332,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/smartlink#hero",
     keywords: "smartlink hero top of the page name size name position photo position photo size slider zoom crop head cut off design layout",
     audience: "podcasters",
-    category: "grow",
+    category: "growing",
   },
   {
     title: "Your podcast website",
@@ -347,7 +340,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/smartlink#website",
     keywords: "website podcast website show site template classic warm bold publish preview apply colors logo listen links write it for me powered by domain web address newsletter signup sign up audience email list dark light publish discard minute menu design templates pages content episodes settings draft changes published preview website publish changes turn off on version history earlier version restore undo go back previous old version live now",
     audience: "podcasters",
-    category: "grow",
+    category: "growing",
   },
   {
     title: "Email your fans",
@@ -355,7 +348,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/smartlink#fans",
     keywords: "email your fans newsletter subscribers stay in touch list mailing list campaign send email to my audience unsubscribe schedule",
     audience: "podcasters",
-    category: "grow",
+    category: "growing",
   },
   {
     title: "Make a talking intro",
@@ -363,7 +356,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/smartlink#intro",
     keywords: "talking intro video bubble hello voice record my hello brock sarge jerry marine voices type it pick a voice smartlink",
     audience: "podcasters",
-    category: "grow",
+    category: "growing",
   },
   {
     title: "Invite a guest onto your podcast",
@@ -371,7 +364,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/invite-a-guest",
     keywords: "invite a guest guests menu booking page pick a time invitation sent invitations your invitations questions answers see answers template save draft drafts autosave saved automatically lost questions reload photo interview",
     audience: "podcasters",
-    category: "grow",
+    category: "making",
   },
   {
     title: "Set up your booking page and calendar",
@@ -379,7 +372,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/guests#booking",
     keywords: "booking page calendar connect google outlook apple hours availability schedule meeting length gap guests menu integrations settings",
     audience: "podcasters",
-    category: "grow",
+    category: "growing",
   },
   {
     title: "Find a guest for your show",
@@ -387,7 +380,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/find-a-guest",
     keywords: "book a guest find guests guests menu invite to my show find their email save to guests discovery podchaser interview",
     audience: "podcasters",
-    category: "grow",
+    category: "making",
   },
   {
     title: "Pitch yourself as a guest",
@@ -395,7 +388,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/guests#pitch",
     keywords: "be a guest pitch yourself write my pitch shows guest appearance open in my email",
     audience: "podcasters",
-    category: "grow",
+    category: "growing",
   },
   {
     title: "Saved guests and saved shows",
@@ -403,7 +396,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/guests#saved",
     keywords: "saved lists saved guests saved shows search shortlist take off the list discovery",
     audience: "podcasters",
-    category: "grow",
+    category: "growing",
   },
   {
     title: "Put back something you deleted",
@@ -411,7 +404,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/account#deleted",
     keywords: "recently deleted trash restore undelete put it back delete now 15 days lost deleted by mistake recover",
     audience: "podcasters",
-    category: "account",
+    category: "start",
   },
   {
     title: "Change or cancel your plan",
@@ -419,7 +412,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/change-your-plan",
     keywords: "plan billing pricing upgrade creator pro subscription cancel card invoice manage billing stripe payment",
     audience: "podcasters",
-    category: "account",
+    category: "start",
   },
   {
     title: "What uses credits",
@@ -427,7 +420,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/credits",
     keywords: "credits tokens what uses credits cost how many credits episode clip animated classic more clips clean again refund no talking buy credits pack top up extra credits limit balance contact email full profile out of credits",
     audience: "podcasters",
-    category: "account",
+    category: "start",
   },
   {
     title: "Discovery Pro",
@@ -435,7 +428,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/account#discovery",
     keywords: "discovery pro contact emails reveals look-ups lookups add-on upgrade discovery",
     audience: "podcasters",
-    category: "account",
+    category: "start",
   },
   {
     title: "Sign in to your dashboard",
@@ -443,7 +436,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/host/dashboard",
     keywords: "sign in login code password email dashboard keep me signed in stay signed in",
     audience: "podcasters",
-    category: "lineup",
+    category: "start",
   },
   {
     title: "Pick or change your slot",
@@ -451,7 +444,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/schedule",
     keywords: "slot time claim schedule change move release remove agenda when am I on",
     audience: "podcasters",
-    category: "lineup",
+    category: "events",
   },
   {
     title: "Live, or a recorded episode",
@@ -459,7 +452,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/prepare",
     keywords: "pre-recorded prerecorded recorded episode upload file live format mp4 send us",
     audience: "podcasters",
-    category: "showday",
+    category: "events",
   },
   {
     title: "The green room on show day",
@@ -467,7 +460,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/prepare",
     keywords: "green room studio camera mic show day on air stage producer alex call time",
     audience: "podcasters",
-    category: "showday",
+    category: "events",
   },
   {
     title: "Co-host an hour with Riccoh or Alex",
@@ -475,7 +468,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/host/dashboard",
     keywords: "co-host cohost hour main stage riccoh alex between shows",
     audience: "podcasters",
-    category: "showday",
+    category: "events",
   },
   {
     title: "Your photo and your card",
@@ -483,7 +476,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/host/dashboard",
     keywords: "photo headshot picture profile card lineup crop image hi-res high resolution size pixels blurry",
     audience: "podcasters",
-    category: "lineup",
+    category: "events",
   },
   {
     title: "Connect your social accounts",
@@ -491,7 +484,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/host/dashboard",
     keywords: "social instagram tiktok facebook linkedin x threads connect accounts follow promo post upload-post",
     audience: "podcasters",
-    category: "lineup",
+    category: "start",
   },
   {
     title: "Bring a sponsor to your segment",
@@ -499,7 +492,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/sponsors",
     keywords: "sponsor sponsorship money earn share package rev revenue bring",
     audience: "podcasters",
-    category: "sponsors",
+    category: "events",
   },
   {
     title: "Recordings and clips after the show",
@@ -507,114 +500,114 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/library",
     keywords: "recording clips download after the show video shorts captions",
     audience: "podcasters",
-    category: "showday",
+    category: "making",
   },
   {
     title: "What does it cost?",
     summary: "From the FAQ.",
     href: "/faq#what-does-it-cost",
-    keywords: "faq cost price free plan pricing scale pro growth pay",
-    audience: "podcasters",
-    category: "account",
+    keywords: "faq what does it cost? plan price free growth scale pro credits cancel",
+    audience: "everyone",
+    category: "start",
     faq: true,
   },
   {
     title: "Do I need a password?",
     summary: "From the FAQ.",
     href: "/faq#do-i-need-a-password",
-    keywords: "faq password sign in code login 6-digit",
-    audience: "podcasters",
-    category: "account",
-    faq: true,
-  },
-  {
-    title: "Can my co-host or my team use my account?",
-    summary: "From the FAQ.",
-    href: "/faq#can-my-co-host-or-my-team-use-my-account",
-    keywords: "faq co-host cohost team share account login",
-    audience: "podcasters",
-    category: "account",
-    faq: true,
-  },
-  {
-    title: "I deleted something by mistake. Can I get it back?",
-    summary: "From the FAQ.",
-    href: "/faq#i-deleted-something-by-mistake-can-i-get-it-back",
-    keywords: "faq deleted undo restore put back recently deleted",
-    audience: "podcasters",
-    category: "account",
-    faq: true,
-  },
-  {
-    title: "Can you host my podcast?",
-    summary: "From the FAQ.",
-    href: "/faq#can-you-host-my-podcast",
-    keywords: "faq host hosting rss feed apple spotify free",
-    audience: "podcasters",
-    category: "youtube",
-    faq: true,
-  },
-  {
-    title: "How do I move my show here from another host?",
-    summary: "From the FAQ.",
-    href: "/faq#how-do-i-move-my-show-here-from-another-host",
-    keywords: "faq move import redirect 301 switch host transfer",
-    audience: "podcasters",
-    category: "youtube",
-    faq: true,
-  },
-  {
-    title: "What is a SmartLink?",
-    summary: "From the FAQ.",
-    href: "/faq#what-is-a-smartlink",
-    keywords: "faq smartlink link in bio page website",
-    audience: "podcasters",
-    category: "grow",
-    faq: true,
-  },
-  {
-    title: "How do I put my show on the Events calendar?",
-    summary: "From the FAQ.",
-    href: "/faq#how-do-i-put-my-show-on-the-events-calendar",
-    keywords: "faq events calendar add to events listen watch",
-    audience: "podcasters",
-    category: "grow",
-    faq: true,
-  },
-  {
-    title: "How do I record with a guest?",
-    summary: "From the FAQ.",
-    href: "/faq#how-do-i-record-with-a-guest",
-    keywords: "faq record guest studio invite link",
-    audience: "podcasters",
-    category: "create",
-    faq: true,
-  },
-  {
-    title: "How do I go live on my own YouTube channel?",
-    summary: "From the FAQ.",
-    href: "/faq#how-do-i-go-live-on-my-own-youtube-channel",
-    keywords: "faq youtube live stream channel connect go live",
-    audience: "podcasters",
-    category: "create",
-    faq: true,
-  },
-  {
-    title: "What is Pōstify, and what are credits?",
-    summary: "From the FAQ.",
-    href: "/faq#what-is-p-stify-and-what-are-credits",
-    keywords: "faq postify clips credits captions clean episode",
-    audience: "podcasters",
-    category: "postify",
+    keywords: "faq do i need a password? password sign in code email login",
+    audience: "everyone",
+    category: "start",
     faq: true,
   },
   {
     title: "How do I get help?",
     summary: "From the FAQ.",
     href: "/faq#how-do-i-get-help",
-    keywords: "faq help support contact ask alex email",
+    keywords: "faq how do i get help? help support ask alex email contact",
+    audience: "everyone",
+    category: "start",
+    faq: true,
+  },
+  {
+    title: "Can my co-host or my team use my account?",
+    summary: "From the FAQ.",
+    href: "/faq#can-my-co-host-or-my-team-use-my-account",
+    keywords: "faq can my co-host or my team use my account? co-host team login account share",
     audience: "podcasters",
-    category: "account",
+    category: "start",
+    faq: true,
+  },
+  {
+    title: "I deleted something by mistake. Can I get it back?",
+    summary: "From the FAQ.",
+    href: "/faq#i-deleted-something-by-mistake-can-i-get-it-back",
+    keywords: "faq i deleted something by mistake. can i get it back? deleted undo restore recently deleted put it back",
+    audience: "podcasters",
+    category: "start",
+    faq: true,
+  },
+  {
+    title: "How do I record with a guest?",
+    summary: "From the FAQ.",
+    href: "/faq#how-do-i-record-with-a-guest",
+    keywords: "faq how do i record with a guest? record guest studio invite link",
+    audience: "podcasters",
+    category: "making",
+    faq: true,
+  },
+  {
+    title: "How do I go live on my own YouTube channel?",
+    summary: "From the FAQ.",
+    href: "/faq#how-do-i-go-live-on-my-own-youtube-channel",
+    keywords: "faq how do i go live on my own youtube channel? youtube live stream channel connect",
+    audience: "podcasters",
+    category: "making",
+    faq: true,
+  },
+  {
+    title: "What is Pōstify, and what are credits?",
+    summary: "From the FAQ.",
+    href: "/faq#what-is-p-stify-and-what-are-credits",
+    keywords: "faq what is pōstify, and what are credits? postify pōstify clips credits captions clean episode",
+    audience: "podcasters",
+    category: "making",
+    faq: true,
+  },
+  {
+    title: "Can you host my podcast?",
+    summary: "From the FAQ.",
+    href: "/faq#can-you-host-my-podcast",
+    keywords: "faq can you host my podcast? host hosting feed rss apple spotify free",
+    audience: "podcasters",
+    category: "growing",
+    faq: true,
+  },
+  {
+    title: "How do I move my show here from another host?",
+    summary: "From the FAQ.",
+    href: "/faq#how-do-i-move-my-show-here-from-another-host",
+    keywords: "faq how do i move my show here from another host? move import redirect 301 old host feed",
+    audience: "podcasters",
+    category: "growing",
+    faq: true,
+  },
+  {
+    title: "What is a SmartLink?",
+    summary: "From the FAQ.",
+    href: "/faq#what-is-a-smartlink",
+    keywords: "faq what is a smartlink? smartlink page bio link website",
+    audience: "podcasters",
+    category: "growing",
+    faq: true,
+  },
+  {
+    title: "How do I put my show on the Events calendar?",
+    summary: "From the FAQ.",
+    href: "/faq#how-do-i-put-my-show-on-the-events-calendar",
+    keywords: "faq how do i put my show on the events calendar? events calendar add episode listing",
+    audience: "podcasters",
+    category: "growing",
     faq: true,
   },
 ];
