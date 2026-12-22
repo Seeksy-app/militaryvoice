@@ -18,6 +18,7 @@ import { bookingPages, bookings, recordings } from "../shared/schema.js";
 import { db, storage } from "./storage.js";
 import { ownerShows, showFor, studioShow, type Show } from "./hostShows.js";
 import { scheduledSetupsOf } from "./studioSetups.js";
+import { liveHandleOf } from "./livePage.js";
 
 export type ScheduledRow = {
   /** setup:<id> | invite:<id> | booking:<id> */
@@ -38,11 +39,20 @@ export type ScheduledRow = {
   /** The invite, so a click without a studio can open it on Guests. */
   inviteId: number | null;
   where: "studio" | "zoom" | "booking";
+  /** Every invitation this row stands for (the row's delete takes them all), and its booking-page bookings. */
+  inviteIds: number[];
+  bookingIds: number[];
+  /** The guest's own page to move a booking (/<handle>/book/b/<token>), when there is a booking; else "". */
+  moveUrl: string;
+  /** A Zoom row's meeting link (https only), else "". */
+  zoomLink: string;
+  /** Internal: the first booking's token, turned into moveUrl by scheduledFor. Never sent. */
+  bookingToken?: string;
 };
 
 export type SetupIn = { id: string; name: string; showId: number | null; scheduledAt: string; tz: string | null };
 export type InviteIn = { id: number; guestName: string; whenIso: string; showId: number; studioSetup: string; zoomLink: string; usedRec?: number };
-export type BookingIn = { id: number; guestName: string; start: string; inviteId: number };
+export type BookingIn = { id: number; guestName: string; start: string; inviteId: number; token?: string };
 export type RecordingIn = { startedAt: string };
 export type BuildIn = {
   now: number;
@@ -108,6 +118,7 @@ export function buildScheduled(i: BuildIn): ScheduledRow[] {
     out.push({
       key: `setup:${s.id}`, showId: pick(s.showId, mine[0]?.showId, i.studioShowId), title: s.name, guest: mine[0]?.guestName ?? "",
       at: new Date(at).toISOString(), tz: s.tz || i.bookingTz || DEFAULT_TZ, state, setupId: s.id, inviteId: mine[0]?.id ?? null, where: "studio",
+      inviteIds: mine.map((v) => v.id), bookingIds: [], moveUrl: "", zoomLink: "",
     });
   }
 
@@ -122,7 +133,15 @@ export function buildScheduled(i: BuildIn): ScheduledRow[] {
     out.push({
       key: `invite:${v.id}`, showId: pick(v.showId, i.studioShowId, i.nameShow?.id), title: v.guestName ? `Recording with ${v.guestName}` : "Recording", guest: v.guestName,
       at: new Date(at).toISOString(), tz: i.bookingTz || DEFAULT_TZ, state, setupId: null, inviteId: v.id, where: v.zoomLink.includes(ROOM_LINK) ? "studio" : "zoom",
+      inviteIds: [v.id], bookingIds: [], moveUrl: "", zoomLink: !v.zoomLink.includes(ROOM_LINK) && /^https:\/\//i.test(v.zoomLink.trim()) ? v.zoomLink.trim() : "",
     });
+  }
+
+  // A booking tied to an invitation moves and cancels with that invitation's row.
+  for (const b of i.bookings) {
+    if (!b.inviteId) continue;
+    const row = out.find((x) => x.inviteIds.includes(b.inviteId));
+    if (row) { row.bookingIds.push(b.id); if (!row.bookingToken && b.token) row.bookingToken = b.token; }
   }
 
   // Booking-page bookings with no invite behind them (one with an invite already shows its time through the invite).
@@ -133,10 +152,11 @@ export function buildScheduled(i: BuildIn): ScheduledRow[] {
     if (!state || recorded(at)) continue;
     // A booking within an hour of a row above is that recording (the Next guest rule): it names the guest if the row has none.
     const same = out.find((x) => Math.abs(ms(x.at) - at) <= SAME_SESSION && (!x.guest || x.guest === b.guestName));
-    if (same) { if (!same.guest) same.guest = b.guestName; continue; }
+    if (same) { if (!same.guest) same.guest = b.guestName; same.bookingIds.push(b.id); if (!same.bookingToken && b.token) same.bookingToken = b.token; continue; }
     out.push({
       key: `booking:${b.id}`, showId: pick(i.studioShowId, i.nameShow?.id), title: b.guestName ? `Recording with ${b.guestName}` : "Recording", guest: b.guestName,
       at: new Date(at).toISOString(), tz: i.bookingTz || DEFAULT_TZ, state, setupId: null, inviteId: null, where: "booking",
+      inviteIds: [], bookingIds: [b.id], moveUrl: "", zoomLink: "", bookingToken: b.token,
     });
   }
 
@@ -167,7 +187,7 @@ export async function scheduledFor(emailIn: string): Promise<ScheduledRow[]> {
 
   const [page] = await db.select({ tz: bookingPages.tz }).from(bookingPages).where(eq(bookingPages.email, email)).limit(1).catch(() => []);
   const booked: BookingIn[] = (await db.select().from(bookings).where(and(eq(bookings.hostEmail, email), eq(bookings.status, "booked"), gt(bookings.end, since))).catch(() => []))
-    .map((b) => ({ id: b.id, guestName: b.guestName, start: b.start, inviteId: b.inviteId }));
+    .map((b) => ({ id: b.id, guestName: b.guestName, start: b.start, inviteId: b.inviteId, token: b.token }));
 
   const recs: RecordingIn[] = (await db.select({ startedAt: recordings.startedAt }).from(recordings)
     .where(and(eq(recordings.email, email), ne(recordings.status, "Failed"), eq(recordings.libraryHidden, false), gte(recordings.startedAt, since))).catch(() => []))
@@ -175,5 +195,8 @@ export async function scheduledFor(emailIn: string): Promise<ScheduledRow[]> {
 
   const nameShow = showByName(shows, profile?.podcastName) ?? await showFor(email, "", profile?.podcastName).catch(() => null);
 
-  return buildScheduled({ now, shows, nameShow, studioShowId, setups, invites, bookings: booked, bookingTz: page?.tz ?? "", recordings: recs });
+  const built = buildScheduled({ now, shows, nameShow, studioShowId, setups, invites, bookings: booked, bookingTz: page?.tz ?? "", recordings: recs });
+  // The guest's own page to move a booking, from the host's live handle (booking.ts: /<handle>/book/b/<token>).
+  const handle = built.some((r) => r.bookingToken) ? await liveHandleOf(email, false).catch(() => "") : "";
+  return built.map(({ bookingToken, ...r }) => ({ ...r, moveUrl: handle && bookingToken ? `/${handle}/book/b/${bookingToken}` : "" }));
 }

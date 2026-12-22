@@ -1599,6 +1599,12 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
 
   // ---- The podcaster's side ----
 
+  /** The same Scheduled rows on their own, for the Studios page's "Coming up" (its icons need the invitation and booking behind a row). */
+  app.get("/api/host/scheduled-recordings", requireHostSession, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json(await scheduledFor(emailOf(req)).catch(() => []));
+  });
+
   app.get("/api/host/hosting", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const email = emailOf(req);

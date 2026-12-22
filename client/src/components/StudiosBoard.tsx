@@ -5,6 +5,7 @@
 // and then up at the top, 'most recent'"). A host with no studios gets only the templates. Automatic "Before <date>" copies stay out of the list, under Restore an earlier version beside the templates. Each studio's actions are icons named on hover.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ScheduledActions, type ScheduledRow } from "@/components/ScheduledActions";
 import { CalendarDays, Check, ChevronRight, Copy, History, Link2, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -302,6 +303,8 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
   const [renaming, setRenaming] = useState<Card | null>(null);
   const [deleting, setDeleting] = useState<Card | null>(null);
   const [restoring, setRestoring] = useState(false);
+  // The invitation and booking behind a studio's time, for the icons on Coming up (the same rows as Podcast → Episodes).
+  const rowsQ = useQuery<ScheduledRow[]>({ queryKey: ["/api/host/scheduled-recordings"], queryFn: async () => (await apiRequest("GET", "/api/host/scheduled-recordings")).json(), retry: false });
   const locked = live || recording;
   const own: Own = { photo };
   // New studio in the header takes you to the templates below the list, and the first one gets focus.
@@ -320,6 +323,12 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
   const list = all.filter((x) => !x.auto).sort((a, b) => editedOf(b).localeCompare(editedOf(a)));
   const cur = q.data?.current ?? null;
   const bg = cur?.bg ?? list[0]?.bg ?? null;
+
+  /** Coming up's row for a studio: the server's own row when it has one, else just the studio and its time. */
+  const rowFor = (c: Card): ScheduledRow => (rowsQ.data ?? []).find((r) => r.setupId === c.id) ?? {
+    key: `setup:${c.id}`, showId: null, title: c.name, guest: "", at: c.scheduledAt ?? "", tz: c.tz ?? "", state: "scheduled", setupId: c.id, inviteId: null, where: "studio",
+    inviteIds: [], bookingIds: [], moveUrl: "", zoomLink: "",
+  };
 
   const open = async (c: Card) => {
     if (!c.id || c.active) { window.location.href = "/my-studio"; return; }
@@ -419,7 +428,8 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
                   <span className="block sm:w-[260px] sm:shrink-0"><When c={c} /></span>
                   <span className="mt-0.5 block min-w-0 sm:mt-0 sm:flex-1"><Title t={c.name} cls="text-[14px]" /></span>
                 </span>
-                {busy === c.id ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                {busy === c.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                <ScheduledActions row={rowFor(c)} />
               </div>
             ))}
           </div>

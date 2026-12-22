@@ -108,6 +108,13 @@ export default function HelpPodcast() {
             <li>Set a time on a studio on your Studios page. That studio's card says <strong>Scheduled</strong> and the time too.</li>
           </ul>
           <p className="mt-3">It sits under the show it is for. Press it to open the studio, or the invitation if there is no studio. One recording is one line, even when an invitation and a studio are both set for it.</p>
+          <p className="mt-3">Each line has three small icons on the right. The same three are on each line under <strong>Coming up</strong> on your Studios page. Hover over one to see its name.</p>
+          <ul className="mt-2 list-disc space-y-2 pl-5">
+            <li><strong>Invite</strong> (a person with a plus) shows when nobody is invited yet. It opens Guests with this show, this day and time, and your studio already filled in. Add the guest's name and email and send it.</li>
+            <li><strong>Reschedule</strong> (a calendar) shows once a guest is invited or booked. For a booking, it opens the page where the guest can pick another time, and they are told. For an invitation, it opens that invitation in Guests.</li>
+            <li><strong>Open the studio</strong> (a camera) opens that recording's studio. On a Zoom recording it opens the Zoom link instead, and it is left out when there is no link.</li>
+            <li><strong>Delete</strong> (a trash can) asks first, in plain words. Say yes and the time comes off your list. A guest who booked a time gets an email that it is cancelled. An invitation comes off your list in Guests. A studio stays, and only its time is cleared. Your recordings and episodes are never touched.</li>
+          </ul>
           <p className="mt-3">After you record, the line is replaced by the episode we make from the recording, ready for you to work on. If the time passes and nothing was recorded, the line stays for a day as <strong>Not recorded yet</strong>, so you can still go in and record, then it goes away.</p>
         </Section>
 

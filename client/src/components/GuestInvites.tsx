@@ -345,6 +345,23 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
     } catch { /* private mode or full: the draft on our side still has it */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kept, keepKey, worth, formNow, questions, noteOpen, qsOpen, using, draft, base, bookingId]);
+  // "Invite" on a Scheduled recording (Podcast → Episodes, Studios → Coming up): /host/dashboard/guests?newInvite=1&show=<id>&when=<iso>
+  // opens the form for that show and time, in their studio. Waits for the kept form to come back first, then sets only these
+  // three, so what they had typed stays.
+  useEffect(() => {
+    if (!kept) return;
+    const at = new URLSearchParams(search);
+    if (at.get("newInvite") !== "1") return;
+    const show = Number(at.get("show")), when = at.get("when") ?? "";
+    window.history.replaceState(window.history.state, "", window.location.pathname);
+    setSub("new");
+    if (many && shows.some((x) => x.id === show)) setForShow(show);
+    if (Number.isFinite(Date.parse(when))) setF((x) => ({ ...x, when: localInput(new Date(when).toISOString()) }));
+    // The time is fixed, so the guest isn't asked to pick one on the booking page.
+    setWhere("studio"); setNeedWhere(false); setNeedLink(false); setBookIt(false);
+    intoView("guest-invite-new");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kept, search]);
   const [autoErr, setAutoErr] = useState("");
   useEffect(() => {
     if (!kept || !dirty || !worth || saveDraft.isPending || send.isPending) return;

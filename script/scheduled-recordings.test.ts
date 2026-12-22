@@ -156,3 +156,45 @@ test("a booking an hour or less from a session is that session; a different gues
   const named = buildScheduled(base({ studioShowId: 11, setups: [setup()], invites: [invite({ studioSetup: "2d66d5f661" })], bookings: [{ id: 2, guestName: "Pat Lee", start: at22, inviteId: 0 }] }));
   assert.equal(named.length, 2);
 });
+
+// ---- The icons on a row (22 Dec): what Delete takes away, and where Invite / Reschedule go ----
+import { deleteLines, inviteHref, type ScheduledRow } from "../shared/scheduledActions.js";
+const rowOf = (o: Partial<ScheduledRow> = {}): ScheduledRow => ({ key: "k", showId: 11, title: "T", guest: "", at: at22, tz: "America/Chicago", state: "scheduled", setupId: null, inviteId: null, where: "studio", inviteIds: [], bookingIds: [], moveUrl: "", zoomLink: "", ...o });
+
+test("rows carry the invitations and bookings behind them, so Delete takes them all", () => {
+  const rows = buildScheduled(base({ setups: [setup({ id: "s1" })], studioShowId: 11, invites: [invite({ id: 7, studioSetup: "s1" }), invite({ id: 8, studioSetup: "s1" })], bookings: [{ id: 5, guestName: "Chas Henry", start: at22, inviteId: 7, token: "tok5" }] }));
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].inviteIds, [7, 8]);
+  assert.deepEqual(rows[0].bookingIds, [5]);
+  assert.equal(rows[0].setupId, "s1");
+});
+
+test("a booking on its own is its own row with its booking id; a Zoom row keeps its https link", () => {
+  const alone = buildScheduled(base({ bookings: [{ id: 6, guestName: "Pat Lee", start: "2026-12-23T15:00:00.000Z", inviteId: 0, token: "t6" }] }));
+  assert.deepEqual(alone[0].bookingIds, [6]);
+  assert.deepEqual(alone[0].inviteIds, []);
+  const zoom = buildScheduled(base({ invites: [invite({ id: 3, zoomLink: "https://zoom.us/j/99" })] }));
+  assert.equal(zoom[0].where, "zoom");
+  assert.equal(zoom[0].zoomLink, "https://zoom.us/j/99");
+  const odd = buildScheduled(base({ invites: [invite({ id: 4, zoomLink: "javascript:alert(1)" })] }));
+  assert.equal(odd[0].zoomLink, "");
+});
+
+test("Invite when nobody is invited yet: Guests with this show and time; Reschedule for a booking, then an invitation", () => {
+  const none = inviteHref(rowOf({ setupId: "s1" }));
+  assert.equal(none.label, "Invite");
+  assert.ok(none.href.startsWith("/host/dashboard/guests?newInvite=1&show=11&when="));
+  assert.equal(inviteHref(rowOf({ showId: null })).href.includes("show="), false);
+  const booked = inviteHref(rowOf({ bookingIds: [5], moveUrl: "/someone/book/b/tok" }));
+  assert.deepEqual([booked.label, booked.href, booked.newTab], ["Reschedule", "/someone/book/b/tok", true]);
+  const invited = inviteHref(rowOf({ inviteIds: [7], inviteId: 7 }));
+  assert.deepEqual([invited.label, invited.href], ["Reschedule", "/host/dashboard/guests?answers=7"]);
+});
+
+test("Delete says only what will happen: the guest's email only with a booking, the studio kept, recordings untouched", () => {
+  assert.deepEqual(deleteLines(rowOf({ setupId: "s1" })), ["Your studio stays; only its time is cleared.", "Your recordings and episodes aren't touched."]);
+  const all = deleteLines(rowOf({ guest: "Chas Henry", bookingIds: [5], inviteIds: [7], setupId: "s1" }));
+  assert.equal(all[0], "Chas Henry gets an email that it's cancelled.");
+  assert.equal(all.length, 4);
+  assert.equal(deleteLines(rowOf({ bookingIds: [5] }))[0], "Your guest gets an email that it's cancelled.");
+});
