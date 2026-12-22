@@ -42,6 +42,9 @@ export interface VoicedBookends {
   bedUrl: string;
   /** The show's fixed outro audio (music and voice already mixed), signed. */
   outroAudioUrl?: string;
+  /** The show's card background and logo, signed: the picture a video episode's intro and outro play over. */
+  cardBgUrl?: string;
+  logoUrl?: string;
   /** Loudness the voice is brought to (LUFS), and the music's level in each part (dB on the bed). */
   voiceLufs: number;
   leadDb: number;

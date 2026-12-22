@@ -96,6 +96,7 @@ export async function claimVoicedSwap(): Promise<null | {
       ...preset, intro: true, outro: !!preset.outroAudioKey, guestName: guest, findGuest: !guest || undefined, soloCheck: undefined,
       introText: next.s.introText?.trim() || undefined, title: e.title,
       bedUrl: await sign(preset.bedKey), outroAudioUrl: preset.outroAudioKey ? await sign(preset.outroAudioKey) : undefined,
+      cardBgUrl: await sign(preset.cardBgKey), logoUrl: await sign(preset.logoKey),
     },
   };
 }
@@ -189,7 +190,9 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     if (!swap || swap.status !== "running" || !e) return res.status(409).json({ message: "Nothing is waiting for that." });
     const prev = { audioKey: e.audioKey, audioUrl: e.audioUrl, mime: e.mime, sizeBytes: e.sizeBytes, durationSec: e.durationSec, bookends: e.bookends };
     // bookends "off": the show's own intro and outro are not put on top of these.
-    await db.update(hostedEpisodes).set({ audioKey: key, mime: "audio/mpeg", sizeBytes, durationSec, bookends: "off" }).where(eq(hostedEpisodes.id, id));
+    // A video episode stays a video: the made file is an MP4 and the episode's type stays video.
+    const video = req.body?.video === true;
+    await db.update(hostedEpisodes).set({ audioKey: key, mime: video ? "video/mp4" : "audio/mpeg", sizeBytes, durationSec, bookends: "off" }).where(eq(hostedEpisodes.id, id));
     await putSwap(id, { ...swap, status: "done", doneAt: now(), prev, introText: String(req.body?.introText ?? swap.introText ?? "").slice(0, 600) || undefined, error: undefined });
     await putQueue((await getQueue()).filter((n) => n !== id));
     res.json({ ok: true });

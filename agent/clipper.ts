@@ -2632,6 +2632,23 @@ async function handleEpisodeBookends(job: Job): Promise<void> {
   }
 }
 
+/** What a video episode is made of, so the swap can put the same picture size, frame rate and codec back; null for audio only. */
+type VideoInfo = { w: number; h: number; fps: string; pix: string; kbps: number; audioRate: number };
+async function probeVideo(file: string): Promise<VideoInfo | null> {
+  const raw = await run("ffprobe", ["-v", "error", "-print_format", "json", "-show_streams", "-show_format", file]).catch(() => "");
+  let j: { streams?: Record<string, any>[]; format?: Record<string, any> };
+  try { j = JSON.parse(raw); } catch { return null; }
+  const vs = (j.streams ?? []).find((x) => x.codec_type === "video" && !x.disposition?.attached_pic);
+  if (!vs) return null;
+  if (vs.codec_name !== "h264") throw new Error(`the video is ${vs.codec_name}, not H.264: a video episode is only swapped when it is H.264`);
+  const as = (j.streams ?? []).find((x) => x.codec_type === "audio");
+  const even = (n: number) => n - (n % 2);
+  const fps = vs.avg_frame_rate && vs.avg_frame_rate !== "0/0" ? String(vs.avg_frame_rate) : String(vs.r_frame_rate);
+  const audioBps = Number(as?.bit_rate) || 128000;
+  const vbps = Number(vs.bit_rate) || Math.max((Number(j.format?.bit_rate) || 0) - audioBps, 600000);
+  return { w: even(Number(vs.width)), h: even(Number(vs.height)), fps, pix: String(vs.pix_fmt || "yuv420p"), kbps: Math.round(vbps / 1000), audioRate: Number(as?.sample_rate) || 48000 };
+}
+
 /**
  * A published episode with the show's voiced intro and outro put on (22 Dec 2026), as one 128k stereo MP3 at podcast
  * loudness: the show's voice reading a line about THIS episode over the show's music (the words come from the episode's own
@@ -2672,12 +2689,46 @@ export async function handleEpisodeVoiced(job: Job): Promise<void> {
     await mixIntro(v, voice, introSound, dir);
     const parts = [introSound, episode];
     if (v.outro !== false && v.outroAudioUrl) parts.push(await get(v.outroAudioUrl, "outro.audio"));
-    const out = path.join(dir, `episode-${id}-voiced.mp3`);
-    const args: string[] = [];
-    for (const f of parts) args.push("-i", f);
-    const norm = parts.map((_, i) => `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`).join(";");
-    const join = `${parts.map((_, i) => `[a${i}]`).join("")}concat=n=${parts.length}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11[out]`;
-    await ffmpeg([...args, "-filter_complex", `${norm};${join}`, "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "128k", "-ar", "44100", "-id3v2_version", "3", out]);
+    // A video episode stays a video (22 Dec 2026, Andrew: "Put the intro on the video"): the intro and the outro play over
+    // the show's card (its background and logo), then the episode's own picture, at the episode's size and frame rate.
+    const vinfo = await probeVideo(episode);
+    const out = path.join(dir, vinfo ? `episode-${id}-voiced.mp4` : `episode-${id}-voiced.mp3`);
+    if (vinfo) {
+      const hasOutro = parts.length > 2;
+      const secOf = async (f: string) => Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).catch(() => "0")).trim()) || 0;
+      const introDur = await secOf(introSound);
+      const outroDur = hasOutro ? await secOf(parts[2]) : 0;
+      const still = path.join(dir, "still.png");
+      const bg = v.cardBgUrl ? await get(v.cardBgUrl, "card-bg.img").catch(() => "") : "";
+      const logo = v.logoUrl ? await get(v.logoUrl, "card-logo.img").catch(() => "") : "";
+      const { w, h } = vinfo;
+      if (bg && logo) await ffmpeg(["-i", bg, "-i", logo, "-filter_complex", `[0:v]scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h}[b];[1:v]scale=-2:${Math.round(h * 0.34)}[l];[b][l]overlay=(W-w)/2:(H-h)/2,format=rgb24[o]`, "-map", "[o]", "-frames:v", "1", still]);
+      else if (bg) await ffmpeg(["-i", bg, "-vf", `scale=${w}:${h}:force_original_aspect_ratio=increase,crop=${w}:${h},format=rgb24`, "-frames:v", "1", still]);
+      else await ffmpeg(["-f", "lavfi", "-i", `color=c=0x0a1f44:s=${w}x${h}`, "-frames:v", "1", still]);
+      const args: string[] = ["-i", introSound, "-i", episode];
+      if (hasOutro) args.push("-i", parts[2]);
+      const introIdx = hasOutro ? 3 : 2;
+      args.push("-loop", "1", "-framerate", vinfo.fps, "-t", introDur.toFixed(3), "-i", still);
+      if (hasOutro) args.push("-loop", "1", "-framerate", vinfo.fps, "-t", outroDur.toFixed(3), "-i", still);
+      const aIn = hasOutro ? [0, 1, 2] : [0, 1];
+      const vIn = hasOutro ? [introIdx, 1, introIdx + 1] : [introIdx, 1];
+      const norm = aIn.map((n, i) => `[${n}:a]aresample=${vinfo.audioRate},aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`).join(";");
+      const ajoin = `${aIn.map((_, i) => `[a${i}]`).join("")}concat=n=${aIn.length}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11[aout]`;
+      const vnorm = vIn.map((n, i) => `[${n}:v]fps=${vinfo.fps},scale=${w}:${h},setsar=1,format=${vinfo.pix}[v${i}]`).join(";");
+      const vjoin = `${vIn.map((_, i) => `[v${i}]`).join("")}concat=n=${vIn.length}:v=1:a=0[vout]`;
+      await ffmpeg([...args, "-filter_complex", `${norm};${ajoin};${vnorm};${vjoin}`, "-map", "[vout]", "-map", "[aout]",
+        "-c:v", "libx264", "-preset", "medium", "-b:v", `${vinfo.kbps}k`, "-maxrate", `${Math.round(vinfo.kbps * 1.5)}k`, "-bufsize", `${vinfo.kbps * 3}k`, "-pix_fmt", vinfo.pix, "-r", vinfo.fps,
+        "-c:a", "aac", "-b:a", "128k", "-ar", String(vinfo.audioRate), "-movflags", "+faststart", out]);
+      // The picture must come out the size it went in, with a video stream.
+      const back = await probeVideo(out);
+      if (!back || back.w !== w || back.h !== h) throw new Error("the finished video didn't come out the same size as the episode");
+    } else {
+      const args: string[] = [];
+      for (const f of parts) args.push("-i", f);
+      const norm = parts.map((_, i) => `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`).join(";");
+      const join = `${parts.map((_, i) => `[a${i}]`).join("")}concat=n=${parts.length}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11[out]`;
+      await ffmpeg([...args, "-filter_complex", `${norm};${join}`, "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "128k", "-ar", "44100", "-id3v2_version", "3", out]);
+    }
     const sizeBytes = (await fs.stat(out)).size;
     const durationSec = Math.round(Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).catch(() => "0")).trim()) || 0);
     // The new file must be longer than the old one by about an intro and an outro: a result that isn't is not put in place.
@@ -2686,8 +2737,8 @@ export async function handleEpisodeVoiced(job: Job): Promise<void> {
     const measured = Math.round(Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", episode]).catch(() => "0")).trim()) || 0);
     const sourceSec = measured > 30 ? measured : job.durationSec;
     if (!durationSec || durationSec < sourceSec) throw new Error(`the finished file is ${durationSec}s, shorter than the episode (${sourceSec}s)`);
-    const audioKey = await uploadBig(out, "audio/mpeg");
-    await api("POST", `/api/agent/episode-voiced/${id}/done`, { audioKey, sizeBytes, durationSec, introText });
+    const audioKey = await uploadBig(out, vinfo ? "video/mp4" : "audio/mpeg");
+    await api("POST", `/api/agent/episode-voiced/${id}/done`, { audioKey, sizeBytes, durationSec, introText, ...(vinfo ? { video: true } : {}) });
     console.log(`${tag}: done (${Math.round(sizeBytes / 1048576)}MB, ${durationSec}s)`);
   } catch (err) {
     console.warn(`${tag} failed: ${(err as Error).message}`);
