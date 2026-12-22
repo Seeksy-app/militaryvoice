@@ -16,24 +16,11 @@ const NAVY = "#000741";
 
 type FooterLink = { href: string; label: string; external?: boolean };
 
-export function SiteFooter({ slug, note }: { slug?: string; /** A small line above the copyright, e.g. the roadmap note on About. */ note?: string } = {}) {
-  const agendaHref = slug ? `/event/${slug}/agenda` : "/agenda";
-  const scheduleHref = slug ? `/event/${slug}/schedule` : "/schedule";
-
-  // The whole site, in three columns, on every page.
+// The Marathon column came off on 22 Dec (PM: no Marathon in public copy); its pages stay as routes. `slug` is still accepted
+// so the event pages that pass it don't change.
+export function SiteFooter({ note }: { slug?: string; /** A small line above the copyright, e.g. the roadmap note on About. */ note?: string } = {}) {
+  // The whole site, in two columns, on every page.
   const columns: { title: string; links: FooterLink[] }[] = [
-    {
-      title: "The Podcast Marathon",
-      links: [
-        { href: "/marathon", label: "Replay and lineup" },
-        { href: "/marathon#podcasters", label: "Podcasters", external: true },
-        { href: "/keepsake", label: "Keepsake magazine" },
-        { href: scheduleHref, label: "Schedule" },
-        { href: agendaHref, label: "Agenda" },
-        { href: "/prepare", label: "Podcaster guide" },
-        { href: "/sponsor", label: "Sponsors" },
-      ],
-    },
     {
       title: "Platform",
       links: [
@@ -71,7 +58,7 @@ export function SiteFooter({ slug, note }: { slug?: string; /** A small line abo
             {/* The badge is red and blue on white: it sits on its own white tile so it reads on navy. */}
             <img src="/veteran-owned.png" alt="Veteran-Owned Business, verified by the Texas Veterans Commission" width={215} height={220} loading="lazy" className="h-24 w-auto rounded-xl bg-white p-1.5" data-testid="veteran-owned-badge" />
           </div>
-          <div className="grid grid-cols-2 gap-x-10 gap-y-8 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-10 gap-y-8">
             {columns.map((c) => (
               <nav key={c.title} aria-label={c.title}>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F0A71F]">{c.title}</p>
