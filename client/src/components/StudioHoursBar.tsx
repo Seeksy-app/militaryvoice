@@ -41,7 +41,7 @@ export const hoursWord = (n: number) => `${n} Studio hour${n === 1 ? "" : "s"}`;
 export const resetDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const PLANS_URL = "/host/dashboard/billing";
 /** Said wherever hours left are shown (the server's LIVE_COUNTS_LINE). */
-export const LIVE_COUNTS = "Live counts as 2 hours.";
+export const LIVE_COUNTS = "Live time counts double.";
 
 /** The Studio's notice. `busy`: recording or live right now. Never mount on a filmed page. */
 export function StudioHoursBar({ busy }: { busy: boolean }) {

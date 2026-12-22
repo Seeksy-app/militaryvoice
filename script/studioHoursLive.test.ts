@@ -19,13 +19,13 @@ test("2 rows while live, 1 while only recording, none when off", async () => {
   assert.equal(meterRows({ recordingEgressId: "EG_rec", liveEgressId: "" }), 1);
   assert.equal(meterRows({ recordingEgressId: "", liveEgressId: "EG_live" }), 2);
   assert.equal(meterRows({ recordingEgressId: "EG_rec", liveEgressId: "EG_live" }), 2, "recording and live: live's 2, not 3");
-  assert.equal(LIVE_COUNTS_LINE, "Live counts as 2 hours.");
+  assert.equal(LIVE_COUNTS_LINE, "Live time counts double.");
 });
 
 test("over message says live counts double", async () => {
   const { overMessage } = await import("../server/studioHours.js");
   const msg = overMessage({ plan: "Scale", capMin: 240, usedMin: 240, leftMin: 0, near: false, over: true, resetsAt: "2027-01-01T00:00:00.000Z", upgradeTo: { name: "Pro", hours: 10 } });
-  assert.equal(msg, "You've used this month's 4 Studio hours on Scale. Live counts as 2 hours. Upgrade to Pro for 10 Studio hours a month, or they come back on January 1.");
+  assert.equal(msg, "You've used this month's 4 Studio hours on Scale. Live time counts double. Upgrade to Pro for 10 Studio hours a month, or they come back on January 1.");
 });
 
 test("a real month on the meter: recording 1×, live 2×, older minutes as they were", { skip: !DB && "set MV_METER_DB to a throwaway mv_meter_test database" }, async () => {

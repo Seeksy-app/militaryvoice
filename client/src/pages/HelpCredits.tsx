@@ -103,7 +103,7 @@ export default function HelpCredits() {
           <p>Studio hours aren't credits. They're the time your Studio records or is live each month: {STUDIO_HOURS.growth} hours on Growth, {STUDIO_HOURS.creator} on {scale.name} and {STUDIO_HOURS.pro} on {pro.name}.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li><strong>Recording</strong> counts its real time: an hour is 1 hour.</li>
-            <li><strong>Live counts as 2 hours.</strong> An hour live is 2 hours, whether you record it too or not.</li>
+            <li><strong>Live time counts double:</strong> an hour live is 2 hours, whether you record it too or not.</li>
           </ul>
           <p className="mt-3">A show that's running is never stopped. When they're used up, you can't press Record or Go live again until the 1st of next month, or until you upgrade. See what's left in <strong>Plan &amp; billing</strong>.</p>
         </HelpSection>

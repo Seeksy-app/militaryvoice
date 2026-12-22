@@ -26,7 +26,7 @@ type PlanKey = keyof typeof STUDIO_PLAN_HOURS;
 /** "Close": this much left or less. */
 export const NEAR_SECONDS = 30 * 60;
 /** Said wherever hours left are shown (PM for Andrew, 22 Dec). */
-export const LIVE_COUNTS_LINE = "Live counts as 2 hours.";
+export const LIVE_COUNTS_LINE = "Live time counts double.";
 
 /** How many open rows a studio's meter keeps: 2 while live (live counts double), 1 while only recording, else 0. */
 export function meterRows(s: { recordingEgressId?: string | null; liveEgressId?: string | null }): 0 | 1 | 2 {

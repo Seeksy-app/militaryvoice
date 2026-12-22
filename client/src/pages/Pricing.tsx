@@ -27,7 +27,7 @@ const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as c
 type Feature = { t: string; tip: string; note?: string };
 
 /** Under Studio hours on each plan (Andrew, 22 Dec 2026: "yes, count it double"). */
-const LIVE_COUNTS = "Live counts as 2 hours.";
+const LIVE_COUNTS = "Live time counts double.";
 
 /** Live Studio hours a month on each plan (Andrew, 25 Nov 2026). Engineering's meter holds the limit. */
 const STUDIO_HOURS = { growth: 2, creator: 4, pro: 10 } as const;

@@ -161,7 +161,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "2 hours of Studio production a month Live counts as 2 hours."
+    "2 hours of Studio production a month Live time counts double."
    ],
    [
     "li",
@@ -210,7 +210,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 hours of Studio production a month Live counts as 2 hours."
+    "4 hours of Studio production a month Live time counts double."
    ],
    [
     "li",
@@ -258,7 +258,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "10 hours of Studio production a month Live counts as 2 hours."
+    "10 hours of Studio production a month Live time counts double."
    ],
    [
     "li",
@@ -7241,7 +7241,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Live counts as 2 hours. An hour live is 2 hours, whether you record it too or not."
+    "Live time counts double: an hour live is 2 hours, whether you record it too or not."
    ],
    [
     "p",
