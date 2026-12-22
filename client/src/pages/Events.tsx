@@ -139,7 +139,7 @@ export default function Events() {
           ) : (
             upcoming.map((item) => (
               <article key={item.key} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`event-${item.key}`}>
-                <Link href={item.href} className="block aspect-video overflow-hidden bg-[#000741]">
+                <Link href={item.href} className="block h-40 overflow-hidden bg-[#000741] sm:h-auto sm:aspect-video">
                   {item.image ? (
                     <img src={item.image} alt="" className={`h-full w-full transition-transform duration-500 group-hover:scale-[1.03] ${item.square ? "object-contain py-2" : "object-cover"}`} />
                   ) : item.zone ? (
@@ -192,7 +192,7 @@ export default function Events() {
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
               {past.map((item) => (
                 <Link key={item.key} href={item.href} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`past-${item.key}`}>
-                  <span className="block aspect-video overflow-hidden bg-[#000741]">
+                  <span className="block h-40 overflow-hidden bg-[#000741] sm:h-auto sm:aspect-video">
                     {item.image && <img src={item.image} alt="" loading="lazy" className={`h-full w-full transition-transform duration-500 group-hover:scale-[1.03] ${item.square ? "object-contain py-2" : "object-cover"}`} />}
                   </span>
                   <span className="flex flex-1 flex-col p-3 sm:p-4">
