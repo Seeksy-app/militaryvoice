@@ -66,7 +66,7 @@ export function RecentlyDeleted() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{it.label}</span>
                     {/* Phones: kind, then the countdown on its own line (no separator left at a line end). sm and up: one line with " · ". */}
-                    <span className={`block text-sm ${d <= 3 ? "text-destructive" : "text-muted-foreground"}`} data-testid={`trash-when-${it.id}`}>{K.name}<span className="hidden sm:inline"> · </span><span className="block whitespace-nowrap sm:inline">{d <= 1 ? "Gone for good tomorrow" : `${d} days left`}</span></span>
+                    <span className="block text-sm text-muted-foreground" data-testid={`trash-when-${it.id}`}>{K.name}<span className="hidden sm:inline"> · </span><span className={`block whitespace-nowrap sm:inline ${d <= 3 ? "text-destructive" : ""}`}>{d <= 1 ? "Gone for good tomorrow" : `${d} days left`}</span></span>
                   </span>
                 </span>
                 <span className="ml-auto flex shrink-0 items-center gap-2">
