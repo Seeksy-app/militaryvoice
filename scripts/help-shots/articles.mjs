@@ -1190,7 +1190,7 @@ const credits = {
       creditRow(1, 20, 30, "monthly", "Your monthly credits", 30),
     ] },
   },
-  async shots({ page, go, mark, shoot }) {
+  async shots({ page, go, mark, shoot, shootPhone }) {
     await go("/host/dashboard");
     await page.getByTestId("topbar-account").click();
     const item = page.getByTestId("account-billing");
@@ -1211,6 +1211,7 @@ const credits = {
     await dlg.getByText("Where your credits went").waitFor();
     await page.waitForTimeout(600);
     await shoot("credits-3.webp", { area: dlg, marks: [] });
+    await shootPhone("credits-3.webp", { around: page.locator('[data-testid^="credit-row-"]').first().locator(".."), marks: [] });
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
     await shoot("credits-4.webp", { area, marks: await mark(page.getByTestId("billing-buy-credits")) });
@@ -1227,7 +1228,7 @@ const sendARecording = {
     "GET /api/host/recordings-in": () => ({ sent: sentIn, nextDate: "", shows: [{ id: 1, title: "The Demo Show", nextDate: "" }], guest: true }),
     "POST /api/host/recordings-in": () => { sentIn = [sentRow("r3", "Episode 13: Back in uniform", "sent", 0), ...sentIn]; return { ok: true }; },
   },
-  async shots({ page, go, mark, shoot }) {
+  async shots({ page, go, mark, shoot, shootPhone }) {
     sentIn = [sentRow("r2", "Episode 12: Coming home", "picked", 1), sentRow("r1", "Episode 11: First day back", "library", 8)];
     await go("/host/dashboard/recordings");
     await shoot("send-a-recording-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-recordings")) });
@@ -1245,6 +1246,7 @@ const sendARecording = {
     await page.waitForTimeout(300);
     const box = async () => { const b = await dlg.boundingBox(); const y = Math.max(0, b.y - 16); return { x: b.x - 16, y, width: b.width + 32, height: Math.min(800 - y, b.height + 32) }; };
     await shoot("send-a-recording-4.webp", { area: await box(), marks: await mark(page.getByTestId("send-recording-link"), page.getByTestId("send-recording-passcode")), phoneFocus: [0, 1] });
+    await shootPhone("send-a-recording-4.webp", { around: page.getByTestId("send-recording-passcode"), marks: [page.getByTestId("send-recording-link"), page.getByTestId("send-recording-passcode")] });
     await page.getByTestId("send-recording-send").scrollIntoViewIfNeeded();
     await shoot("send-a-recording-5.webp", { area: await box(), marks: await mark(page.getByTestId("send-recording-send")) });
     await page.getByTestId("send-recording-send").click();
@@ -1299,7 +1301,7 @@ const showOnYoutube = {
     "GET /api/host/hosting": () => ({ ...hostedWithShow({ directories: "{}", youtubeMode: ytMode }), youtubeReady: true }),
     "PATCH /api/host/hosting/shows/*": (req) => { const b = JSON.parse(req.postData() || "{}"); if (b.youtubeMode) ytMode = b.youtubeMode; return { ok: true }; },
   },
-  async shots({ page, go, mark, shoot }) {
+  async shots({ page, go, mark, shoot, shootPhone }) {
     ytMode = "";
     await go("/host/dashboard/podcast");
     await shoot("show-on-youtube-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
@@ -1312,15 +1314,18 @@ const showOnYoutube = {
     await page.waitForTimeout(400);
     const area = async () => { const b = await sec.boundingBox(); const y = Math.max(0, b.y - 16); return { x: b.x - 16, y, width: b.width + 32, height: Math.min(800 - y, b.height + 32) }; };
     await shoot("show-on-youtube-3.webp", { area: await area(), marks: await mark(page.getByTestId("hosting-yt-pick-video"), page.getByTestId("hosting-yt-pick-audio")) });
+    await shootPhone("show-on-youtube-3.webp", { around: page.getByTestId("hosting-yt-pick-video").locator(".."), marks: [page.getByTestId("hosting-yt-pick-video"), page.getByTestId("hosting-yt-pick-audio")] });
     await page.getByTestId("hosting-yt-pick-video").click();
     await page.waitForTimeout(800);
     await shoot("show-on-youtube-4.webp", { area: await area(), marks: await mark(page.getByTestId("hosting-yt-video")) });
+    await shootPhone("show-on-youtube-4.webp", { around: page.getByTestId("hosting-yt-video"), marks: [page.getByTestId("hosting-yt-video")] });
     await page.getByTestId("hosting-yt-pick-audio").click();
     await page.waitForTimeout(800);
     // Audio only opens its steps by itself: the feed's Copy button and the YouTube Studio link.
     const copy = sec.getByRole("button", { name: /^Copy/ }).first();
     await copy.waitFor();
     await shoot("show-on-youtube-5.webp", { area: await area(), marks: await mark(copy, sec.getByRole("link", { name: /Open YouTube Studio/ }).first()) });
+    await shootPhone("show-on-youtube-5.webp", { around: copy.locator("..").locator(".."), marks: [copy, sec.getByRole("link", { name: /Open YouTube Studio/ }).first()] });
   },
 };
 
