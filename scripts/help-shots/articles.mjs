@@ -1070,7 +1070,7 @@ const bookingPage = {
     "POST /api/host/booking/calendar": () => { booking = { ...booking, calendar: { kind: "google", checkedAt: new Date().toISOString(), error: null } }; return booking; },
     "GET /api/host/booking-templates": [],
   },
-  async shots({ page, go, mark, shoot }) {
+  async shots({ page, go, mark, shoot, shootPhone }) {
     booking = bookingFresh();
     await go("/host/dashboard/booking-page");
     const setup = page.getByTestId("booking-setup");
@@ -1080,6 +1080,7 @@ const bookingPage = {
 
     const box = async (extra = 40) => { const b = await setup.boundingBox(); return { x: b.x - 24, y: Math.max(0, b.y - 24), width: Math.max(760, b.width + 48), height: Math.min(800 - Math.max(0, b.y - 24), b.height + extra) }; };
     await shoot("booking-page-2.webp", { area: await box(), marks: await mark(page.getByTestId("cal-open")) });
+    await shootPhone("booking-page-2.webp", { around: page.getByTestId("cal-row"), marks: [page.getByTestId("cal-open")] });
 
     await page.getByTestId("cal-open").click();
     await page.getByRole("radio", { name: /Google/ }).click();
@@ -1099,11 +1100,13 @@ const bookingPage = {
     await page.waitForTimeout(500);
 
     await shoot("booking-page-4.webp", { area: await box(), marks: await mark(page.getByTestId("booking-on")) });
+    await shootPhone("booking-page-4.webp", { around: page.getByTestId("booking-page-row"), marks: [page.getByTestId("booking-on")] });
     await page.getByTestId("booking-on").click();
     await page.waitForTimeout(800);
 
     await page.getByText("Your booking page is on").first().waitFor({ state: "hidden", timeout: 15000 }).catch(() => {});
     await shoot("booking-page-5.webp", { area: await box(), marks: await mark(page.getByTestId("booking-edit")) });
+    await shootPhone("booking-page-5.webp", { around: page.getByTestId("booking-hours-row"), marks: [page.getByTestId("booking-edit")] });
     await shoot("booking-page-6.webp", { area: await box(), marks: await mark(page.getByRole("button", { name: "Copy link" })) });
   },
 };
