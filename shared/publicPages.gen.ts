@@ -4492,7 +4492,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "YouTube sometimes stops new videos for the day, because its limit is shared by every app that posts there. When that happens your post says Waiting on YouTube's daily limit and the time it goes out. We send it again for you just after the limit starts over (3 AM Eastern), so there is nothing for you to do. Your other accounts post as normal."
+    "If you connected your YouTube channel to us, a video you post goes straight to your channel, with no waiting. If your channel isn't connected, YouTube sometimes stops new videos for the day, because its limit is shared by every app that posts there. When that happens your post says Waiting on YouTube's daily limit and the time it goes out. We send it again for you just after the limit starts over (3 AM Eastern), so there is nothing for you to do. Your other accounts post as normal."
    ],
    [
     "p",

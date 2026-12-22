@@ -46,9 +46,9 @@ async function decide(input: PublishVideoInput, who: { email: string }): Promise
   const m = /^hp-(\d+)$/.exec(input.externalId ?? "");
   if (!m || !input.videoUrl) return null;
   // Post now goes through our own YouTube app by default (Andrew, 22 Dec: "we need to post ASAP... we use YouTube until we run out of
-  // credits, then Upload-Post"). A scheduled post, or "next open slot", stays on Upload-Post's schedule as before.
-  if (input.addToQueue) return null;
-  if (input.scheduledDate && Date.parse(input.scheduledDate) > Date.now() + 120_000) return null;
+  // credits, then Upload-Post"). A scheduled post goes up now as private with its publish time (YouTube releases it at the time).
+  // "Next open slot" is Upload-Post's own queue, so it stays there.
+  if (input.addToQueue && !input.scheduledDate) return null;
   if (directBlocked(input.username)) return null;
   if ((await storage.getSetting(directSettingKey(email))) === "off") return null; // an admin can turn one account's off
   const acct = await storage.getYoutubeAccount(email);
