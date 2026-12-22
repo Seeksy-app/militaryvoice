@@ -29,7 +29,7 @@ export async function saveYoutubeHold(postId: number, input: PublishVideoInput):
 }
 
 /** A kept upload. approvedBy: the account's owner said in words to send it even though automatic sends skip them (shared/youtubeHold.ts NO_AUTO_YOUTUBE). */
-export type HeldUpload = PublishVideoInput & { approvedBy?: string };
+export type HeldUpload = PublishVideoInput & { approvedBy?: string; /** Our own app already tried this one. */ directTried?: boolean };
 const payloadOf = (h: YoutubeHoldRow): HeldUpload | null => { try { return JSON.parse(h.payload) as HeldUpload; } catch { return null; } };
 const skipped = (p: HeldUpload) => NO_AUTO_YOUTUBE.has(p.username) && !p.approvedBy;
 
@@ -105,6 +105,20 @@ export async function retryYoutubeHolds(): Promise<{ looked: number; sentAgain: 
   // An armed hold more than 30 hours old never met the limit: its copy (and its link) is dropped.
   await db.delete(youtubeHolds).where(and(eq(youtubeHolds.state, "armed"), lt(youtubeHolds.createdAt, new Date(now - 30 * 3600_000).toISOString())));
   await db.delete(youtubeHolds).where(and(inArray(youtubeHolds.state, ["done", "gave_up"]), lt(youtubeHolds.updatedAt, new Date(now - 3 * 86400_000).toISOString())));
+  // Post NOW and YouTube's shared limit stopped it: send it through our own Google app at once instead of waiting for the reset
+  // (Andrew, 22 Dec 2026). Scheduled posts, Riccoh's profile, accounts without our connection and a full day's budget stay on the hold.
+  const waitingNow = await db.select().from(youtubeHolds).where(eq(youtubeHolds.state, "waiting")).orderBy(asc(youtubeHolds.id)).limit(5);
+  for (const h of waitingNow) {
+    const p = payloadOf(h);
+    if (!p || p.approvedBy || p.directTried) continue;
+    const ok = await import("./youtubeUpload.js").then((m) => m.sendHeldDirect(h.hostPostId, p)).catch((e: Error) => { console.warn(`YouTube direct for hp-${h.hostPostId}:`, e.message); return false; });
+    if (ok) {
+      // Our own app may already have failed inside that call and put the hold back (directTried): leave it waiting then.
+      const [now] = await db.select().from(youtubeHolds).where(eq(youtubeHolds.id, h.id)).limit(1);
+      if (now && !payloadOf(now)?.directTried) await db.update(youtubeHolds).set({ state: "gave_up", retryAt: "", updatedAt: nowIso() }).where(eq(youtubeHolds.id, h.id));
+      break;
+    }
+  }
   // One waiting upload whose time has come, oldest first.
   const [next] = await db.select().from(youtubeHolds).where(and(eq(youtubeHolds.state, "waiting"), ne(youtubeHolds.retryAt, ""), lte(youtubeHolds.retryAt, new Date(now).toISOString()))).orderBy(asc(youtubeHolds.retryAt)).limit(1);
   if (!next) return { looked, sentAgain: 0, gaveUp: 0 };

@@ -467,29 +467,12 @@ export interface PublishVideoInput {
   thumbnailUrl?: string;
 }
 
-/**
- * Direct YouTube (22 Dec 2026): who is posting, for the one place that needs it. routes.ts runs a post inside this, so
- * publishVideo can tell whose switch to read without every caller passing an email.
- */
+/** Who is posting (kept for callers that set it; the routing no longer reads it). */
 export const publishContext = new AsyncLocalStorage<{ email: string }>();
-/** A plan to send a post's YouTube upload ourselves: run `enqueue` once the other platforms went out. */
-export interface YoutubeDirectPlan { enqueue: () => Promise<void> }
-/** Set by server/youtubeUpload.ts: decides, per post, whether YouTube goes through our own app. Null/throw = Upload-Post as always. */
-export const youtubeDirect: { decide: null | ((input: PublishVideoInput, who: { email: string }) => Promise<YoutubeDirectPlan | null>) } = { decide: null };
-
+/** A host's YouTube post always goes to Upload-Post first. Only if YouTube's shared daily limit stops it does the 5-minute job send it
+ *  through our own Google app (server/youtubeUpload.ts sendHeldDirect; Andrew, 22 Dec 2026). */
 export async function publishVideo(input: PublishVideoInput): Promise<PublishResult> {
-  const who = publishContext.getStore();
-  const plan = who && youtubeDirect.decide && input.platforms.includes("youtube")
-    ? await youtubeDirect.decide(input, who).catch((e: Error) => { console.warn("YouTube direct decision:", e.message); return null; })
-    : null;
-  if (!plan) return publishViaUploadPost(input);
-  const rest = input.platforms.filter((p) => p !== "youtube");
-  const out: PublishResult = rest.length
-    ? await publishViaUploadPost({ ...input, platforms: rest })
-    : { ok: true, raw: { direct: true }, requestId: input.externalId, scheduledDate: input.scheduledDate };
-  await plan.enqueue();
-  // The YouTube half is ours now (youtube_uploads falls back to Upload-Post and the daily-limit hold by itself).
-  return { ...out, youtubeRetry: undefined };
+  return publishViaUploadPost(input);
 }
 
 export async function publishViaUploadPost(input: PublishVideoInput): Promise<PublishResult> {

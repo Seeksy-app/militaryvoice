@@ -3982,11 +3982,7 @@ export function registerRoutes(app: Express): void {
   }): Promise<{ scheduled: boolean; scheduledAt: string }> {
     const row = await storage.addHostPost({ email: o.email, kind: o.kind, refId: o.refId, shape: o.shape, title: o.title, description: o.description, platforms: o.platforms.join(","), scheduledAt: o.when || "", status: "sending", error: "", jobId: "", requestId: "", results: "", mediaKey: o.mediaKey ?? "", metrics: "", metricsAt: "" });
     try {
-      // Direct YouTube (22 Dec 2026): inside this, publishVideo knows whose post it is and may send the YouTube part through our own
-      // Google app when that account's switch is on (youtubeUpload.ts; off for everyone by default).
-      const { publishContext } = await import("./uploadPost.js");
-      await import("./youtubeUpload.js");
-      const r = await publishContext.run({ email: o.email }, () => o.publish({ externalId: `hp-${row.id}`, addToQueue: o.queue && !o.when, scheduledDate: o.when || undefined }));
+      const r = await o.publish({ externalId: `hp-${row.id}`, addToQueue: o.queue && !o.when, scheduledDate: o.when || undefined });
       const raw = o.when || (o.queue ? r.scheduledDate ?? "" : "");
       const at = raw && Number.isFinite(Date.parse(raw)) ? new Date(raw).toISOString() : "";
       await storage.updateHostPost(row.id, { status: at ? "scheduled" : "sent", scheduledAt: at, jobId: r.jobId ?? "", requestId: r.requestId ?? `hp-${row.id}` });

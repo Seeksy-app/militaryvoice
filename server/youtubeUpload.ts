@@ -11,10 +11,11 @@
 import { asc, eq, inArray } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { youtubeAccounts, youtubeUploads, type PostResult, type YoutubeUploadRow } from "../shared/schema.js";
-import { publishViaUploadPost, youtubeDirect, type PublishVideoInput, type YoutubeDirectPlan } from "./uploadPost.js";
+import { type PublishVideoInput } from "./uploadPost.js";
 import { refreshAccessToken } from "./youtube.js";
 import { accessTokenFor as openToken, type TokenDeps } from "./youtubeToken.js";
-import { saveYoutubeHold } from "./postReconcile.js";
+import { holdYoutubeFor } from "./postReconcile.js";
+import { AFTER_RESET_MS, nextPacificMidnight } from "../shared/youtubeHold.js";
 import { COST, contentRange, directBlocked, directSettingKey, hasRoom, lockedToPrivate, nextRange, pacificDay, receivedFrom, unitsFor, unitsSettingKey, videoBody, DIRECT_BUDGET } from "../shared/youtubeDirect.js";
 
 const MAX_TRIES = 3;
@@ -41,32 +42,33 @@ async function addUnits(n: number, now = Date.now()): Promise<void> {
 
 const extrasOf = (p: PublishVideoInput) => ({ thumbnail: !!(p.youtube?.thumbnailUrl || p.thumbnailUrl), captions: !!p.youtube?.subtitleUrl, playlist: !!p.youtube?.playlistId });
 
-async function decide(input: PublishVideoInput, who: { email: string }): Promise<YoutubeDirectPlan | null> {
-  const email = who.email.trim().toLowerCase();
-  const m = /^hp-(\d+)$/.exec(input.externalId ?? "");
-  if (!m || !input.videoUrl) return null;
-  // Post now goes through our own YouTube app by default (Andrew, 22 Dec: "we need to post ASAP... we use YouTube until we run out of
-  // credits, then Upload-Post"). A scheduled post goes up now as private with its publish time (YouTube releases it at the time).
-  // "Next open slot" is Upload-Post's own queue, so it stays there.
-  if (input.addToQueue && !input.scheduledDate) return null;
-  if (directBlocked(input.username)) return null;
-  if ((await storage.getSetting(directSettingKey(email))) === "off") return null; // an admin can turn one account's off
+/**
+ * Andrew, 22 Dec 2026: "If they post now and we're out of upload quota, then we should use YouTube. If they schedule... they might as
+ * well just use Upload-Post." So a post made NOW goes to Upload-Post first; when YouTube's shared daily limit stops its YouTube part
+ * (postReconcile.ts sees the error and holds it), the 5-minute job calls this: the held upload goes through our own app at once, if the
+ * channel is connected through our app, the account's switch isn't off, it isn't Riccoh's profile and there is room under 9,000 units.
+ * False = not done, the hold carries on to the reset as before. Scheduled posts and the queue never come here.
+ */
+export async function sendHeldDirect(hostPostId: number, input: PublishVideoInput): Promise<boolean> {
+  if (!input.videoUrl || directBlocked(input.username)) return false;
+  const post = await storage.getHostPost(hostPostId);
+  if (!post || post.scheduledAt) return false; // only a post made now
+  const email = post.email.trim().toLowerCase();
+  if ((await storage.getSetting(directSettingKey(email))) === "off") return false; // an admin can turn one account off
   const acct = await storage.getYoutubeAccount(email);
-  if (!acct || acct.enabled === false) return null;
+  if (!acct || acct.enabled === false) return false;
   const cost = unitsFor(extrasOf(input));
-  if (!hasRoom(await unitsToday(), cost)) return null;
-  const hostPostId = Number(m[1]);
-  return {
-    enqueue: async () => {
-      await db.insert(youtubeUploads).values({ hostPostId, email, payload: JSON.stringify(input), state: "queued", units: cost, createdAt: nowIso(), updatedAt: nowIso() }).onConflictDoNothing();
-      await addUnits(cost);
-      // A post made now starts now: a clip fits in this request, so it doesn't wait for the 5-minute job. Big files carry on in the job.
-      const [row] = await db.select().from(youtubeUploads).where(eq(youtubeUploads.hostPostId, hostPostId)).limit(1);
-      if (row && row.state === "queued") await work(row, INLINE_MS).catch((e) => console.warn(`YouTube direct (now) hp-${hostPostId}:`, (e as Error).message));
-    },
-  };
+  if (!hasRoom(await unitsToday(), cost)) return false;
+  const [had] = await db.select({ id: youtubeUploads.id }).from(youtubeUploads).where(eq(youtubeUploads.hostPostId, hostPostId)).limit(1);
+  if (had) return false;
+  const ins = await db.insert(youtubeUploads).values({ hostPostId, email, payload: JSON.stringify(input), state: "queued", units: cost, createdAt: nowIso(), updatedAt: nowIso() }).onConflictDoNothing().returning({ id: youtubeUploads.id });
+  if (!ins.length) return false;
+  await addUnits(cost);
+  // Starts now: a clip fits in this run; the rest of a big file goes on in the 5-minute job.
+  const [row] = await db.select().from(youtubeUploads).where(eq(youtubeUploads.id, ins[0].id)).limit(1);
+  if (row) await work(row, INLINE_MS).catch((e) => console.warn(`YouTube direct hp-${hostPostId}:`, (e as Error).message));
+  return true;
 }
-youtubeDirect.decide = decide;
 
 // ---- the job ---------------------------------------------------------------------------------------------------------------
 
@@ -165,9 +167,12 @@ async function writeResult(hostPostId: number, r: PostResult): Promise<void> {
   await storage.updateHostPost(hostPostId, { results: JSON.stringify(results), status: "sent", error: "" });
 }
 
-/** Send this YouTube upload through Upload-Post instead (with the daily-limit hold behind it). */
+/**
+ * Our own app couldn't send it: back to the daily-limit hold, which sends it through Upload-Post just after the limit starts over
+ * (the reason we came here was that Upload-Post's limit was used up). The post says when.
+ */
 async function fallback(row: YoutubeUploadRow, why: string): Promise<void> {
-  console.warn(`YouTube direct hp-${row.hostPostId} -> Upload-Post: ${why}`);
+  console.warn(`YouTube direct hp-${row.hostPostId} -> the daily-limit hold: ${why}`);
   let payload: PublishVideoInput | null = null;
   try { payload = JSON.parse(row.payload) as PublishVideoInput; } catch { payload = null; }
   if (!payload) {
@@ -175,11 +180,9 @@ async function fallback(row: YoutubeUploadRow, why: string): Promise<void> {
     return;
   }
   try {
-    // Straight to Upload-Post (never back through the direct decision). A scheduled post keeps its time if it is still ahead.
-    const at = payload.scheduledDate && Date.parse(payload.scheduledDate) > Date.now() + 120_000 ? payload.scheduledDate : undefined;
-    const input: PublishVideoInput = { ...payload, platforms: ["youtube"], addToQueue: false, scheduledDate: at };
-    const out = await publishViaUploadPost(input);
-    await saveYoutubeHold(row.hostPostId, out.youtubeRetry ?? { ...input, scheduledDate: undefined });
+    const retryAt = new Date(nextPacificMidnight(Date.now()) + AFTER_RESET_MS).toISOString();
+    await holdYoutubeFor(row.hostPostId, { ...payload, platforms: ["youtube"], addToQueue: false, scheduledDate: undefined, directTried: true }, retryAt);
+    await writeResult(row.hostPostId, { platform: "youtube", ok: false, url: "", error: "", at: nowIso(), waiting: true, retryAt });
     await db.update(youtubeUploads).set({ state: "fallback", error: why.slice(0, 300), updatedAt: nowIso() }).where(eq(youtubeUploads.id, row.id));
   } catch (e) {
     const msg = `Couldn't send that to YouTube: ${(e as Error).message}`.slice(0, 300);
