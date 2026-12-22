@@ -4,7 +4,7 @@
 export type StaticBlock = [string, string] | [string, string, string];
 export const STATIC_NAV: [string, string][] = [["Features","/features"],["Creator Directory","/directory"],["Events","/events"],["Brands","/for-brands"],["Pricing","/pricing"],["About Us","/about-us"]];
 export const STATIC_FOOTER: [string, string][] = [["Start free","/host/dashboard?start"],["Studio","/watchfloor"],["Podcast hosting","/features#hosting"],["Pōstify","/features#postify"],["Podcast stats","/features#stats"],["Discovery","/discover"],["Pricing","/pricing"],["Features","/features"],["Platform tour","/platform"],["Creator directory","/directory"],["Events","/events"],["About us","/about-us"],["Brands","/for-brands"],["Contact","mailto:hello@militaryvoices.ai"],["Help center","/help"],["Sign in","/host/dashboard"],["Privacy Policy","/privacy"],["Terms & Conditions","/terms"]];
-export const STATIC_FOOTER_TEXT: string[] = ["© 2026 OHIOWA Management Group LLC, the company behind MilitaryVoices.io. All rights reserved."];
+export const STATIC_FOOTER_TEXT: string[] = ["The all-in-one home for military and veteran podcasters.","Veteran-owned business Verified by the Texas Veterans Commission","© 2026 OHIOWA Management Group LLC, the company behind MilitaryVoices.io. All rights reserved."];
 export const STATIC_PAGES: Record<string, { title: string; description: string; blocks: StaticBlock[] }> = {
  "/": {
   "title": "MilitaryVoices.io — The platform for military voices",
