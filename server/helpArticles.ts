@@ -185,6 +185,123 @@ Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
 
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/list-on-apple-and-spotify ===
+All help Help · Growing it
+Get your podcast on Apple Podcasts and Spotify
+List your show once on each, and every new episode shows up there by itself.
+Before you start
+Your show is hosted here, with at least one episode out.
+1 Step 1: In the menu, press Podcast.
+2 Step 2: Press the Directory tab.
+3 Step 3: Press List it beside Apple Podcasts.
+4 Step 4: Press Open Apple Podcasts. We copy your feed address for you.
+5 Step 5: On Apple's page, sign in with your Apple ID. Choose to add a show with an RSS feed, paste your feed, and submit. Apple checks it, usually in a day or two.
+6 Step 6: Once Apple says it's live, paste your show's Apple link in the box and press Save link. Your SmartLink links to it.
+7 Step 7: Now press List it beside Spotify and do the same. Spotify emails a code to your owner email: type it in. It's usually live within a few hours.
+If something goes wrong
+The tab says Directory · to do Your show needs a few things before the apps take it. The list at the top of Directory says what's left.
+Spotify's code didn't come It goes to your show's owner email. Check it under Settings, and look in spam.
+Apple turned it down Apple's email says why. Fix it in Settings, then submit again on Apple's page.
+Related
+Host your podcast
+Move your podcast to or from another host
+Add your Spotify numbers
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/upload-a-video ===
+All help Help · Making your show
+Upload a video
+Put a video from your computer in your Library, ready for Pōstify to make clips and a clean episode.
+Before you start
+A video on your computer: MP4, MOV or WebM, up to 2GB.
+1 Step 1: In the menu, press Library.
+2 Step 2: Press Upload a video.
+3 Step 3: Your computer shows its files. Double-click your video, or drag it straight onto the Library page.
+4 Step 4: Wait for the upload to finish. Your video shows up as a card in your Library.
+5 Step 5: Press Pōstify it on its card to make your clips and a clean episode.
+If something goes wrong
+It says That isn't a video Upload an MP4, MOV or WebM file.
+It says That file is over 2GB Export a smaller copy (1080p is plenty) and upload that.
+Your recording is on Zoom Connect Zoom instead, and your recordings come in by themselves.
+Related
+Connect Zoom
+Make clips with captions
+Your Library
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/smartlink-hero ===
+All help Help · Growing it
+Change the top of your SmartLink
+Put your photo right across the top of your SmartLink, with your name over it.
+Before you start
+A photo on your SmartLink. Hero uses it across the top.
+1 Step 1: In the menu, press SmartLink.
+2 Step 2: Press the Design tab.
+3 Step 3: Under Top of the page, press Hero.
+4 Step 4: Move the sliders until it looks right: Name size, Name position, Photo position and Photo size.
+5 Step 5: Check the phone preview on the right. Your changes save by themselves.
+If something goes wrong
+The sliders don't show Add a photo first, on the Profile tab.
+The photo cuts off a head Move Photo position until it fits. Reset puts every slider back.
+Your photo already says your name Turn off Show my name.
+Related
+What is a SmartLink?
+Make a talking intro
+Your podcast website
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/connect-zoom ===
+All help Help · Making your show
+Connect Zoom
+Connect once, and your Zoom cloud recordings come into your Library by themselves, ready for clips.
+Before you start
+A Zoom plan with cloud recording. It comes with Zoom's paid plans.
+1 Step 1: Press your account picture at the top right, then Integrations.
+2 Step 2: On the Zoom card, press Connect Zoom.
+3 Step 3: Zoom opens. Sign in if it asks, then press Allow.
+4 Step 4: You're back here, and the card says Connected as with your Zoom email. New cloud recordings now come in by themselves.
+5 Step 5: To bring in older ones, press Import past.
+6 Step 6: Tick the recordings you want, then press Import.
+If something goes wrong
+It says Zoom wasn't connected You pressed Decline. Nothing was saved: press Connect Zoom again.
+It says That took too long The approval waited over 15 minutes. Press Connect Zoom again.
+A recording isn't in the list Only cloud recordings show. Press Look further back for older ones.
+Related
+Upload a video
+How Zoom works with your Library
+Send us a recording
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/spotify-stats ===
+All help Help · Growing it
+Add your Spotify numbers
+Spotify doesn't share its plays with any host, so upload them and see them beside your other downloads.
+Before you start
+Your show is on Spotify, and you can sign in to Spotify for Creators.
+1 Step 1: Sign in at creators.spotify.com, open your show and choose Analytics.
+2 Step 2: On Plays, Episodes and Audience, press Export. Each one saves a file to your computer.
+3 Step 3: Here, in the menu, press Podcast, then the Analytics tab.
+4 Step 4: Press the Spotify tab.
+5 Step 5: Press Upload CSVs and pick all the files at once. We tell you which ones we read.
+If something goes wrong
+Your show is hosted somewhere else Open Integrations from your account picture. Under Podcast stats, press Upload CSVs beside Spotify.
+The numbers stopped changing Spotify doesn't send them on its own. Export and upload again about once a month. The button says Update when it's time.
+Related
+Get your podcast on Apple Podcasts and Spotify
+Why Spotify shows plays, not downloads
+Your podcast stats
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio
 Your studio: record and go live with guests

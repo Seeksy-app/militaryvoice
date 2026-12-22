@@ -20,7 +20,10 @@ function Rich({ text, onDark = false }: { text: string; onDark?: boolean }) {
     if (m.index! > last) out.push(text.slice(last, m.index));
     out.push(m[1] !== undefined
       ? <strong key={m.index} className={`font-semibold ${onDark ? "text-white" : "text-foreground"}`}>{m[1]}</strong>
-      : <Link key={m.index} href={m[3]} className={`font-medium underline-offset-4 hover:underline ${onDark ? "text-white underline" : "text-primary"}`}>{m[2]}</Link>);
+      : /^https?:/.test(m[3])
+        // Another company's site (Spotify for Creators): a plain link in a new tab, not the app's router.
+        ? <a key={m.index} href={m[3]} target="_blank" rel="noreferrer" className={`font-medium underline-offset-4 hover:underline ${onDark ? "text-white underline" : "text-primary"}`}>{m[2]}</a>
+        : <Link key={m.index} href={m[3]} className={`font-medium underline-offset-4 hover:underline ${onDark ? "text-white underline" : "text-primary"}`}>{m[2]}</Link>);
     last = m.index! + m[0].length;
   }
   out.push(text.slice(last));

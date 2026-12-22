@@ -19,7 +19,7 @@ mkdirSync(OUT, { recursive: true });
 const want = process.argv.slice(2);
 const guides = HELP_GUIDES.filter((g) => !want.length || want.includes(g.slug));
 const words = (s: string) => s.replace(/\*\*|\[|\]\([^)]*\)/g, "").split(/\s+/).filter((w) => /\w/.test(w)).length;
-const KNOWN = new Set(["/help", "/help/podcast", "/help/studio", "/help/guests", "/help/postify", "/help/library", "/help/credits", "/help/account", "/help/smartlink", "/help/zoom", "/help/youtube", "/help/stats", "/faq", ...HELP_GUIDES.map((g) => `/help/${g.slug}`)]);
+const KNOWN = new Set(["/help", "/help/send-a-recording", "/help/zoom-story", "/help/podcast", "/help/studio", "/help/guests", "/help/postify", "/help/library", "/help/credits", "/help/account", "/help/smartlink", "/help/zoom", "/help/youtube", "/help/stats", "/faq", ...HELP_GUIDES.map((g) => `/help/${g.slug}`)]);
 
 let bad = 0;
 const fail = (slug: string, msg: string) => { bad++; console.log(`  ✗ ${slug}: ${msg}`); };

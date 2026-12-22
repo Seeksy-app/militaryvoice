@@ -508,7 +508,8 @@ const connectZoom = {
     await item.waitFor();
     await page.waitForTimeout(300);
     const m = await item.boundingBox();
-    await shoot("connect-zoom-1.webp", { area: { x: 520, y: 0, width: 760, height: m.y + m.height + 120 }, marks: await mark(item) });
+    // From the content's left edge, so the greeting and chips aren't cut mid-word.
+    await shoot("connect-zoom-1.webp", { area: { x: 270, y: 0, width: 1010, height: m.y + m.height + 60 }, marks: await mark(item) });
     await item.click();
     const card = page.getByTestId("zoom-connect");
     await card.waitFor();
