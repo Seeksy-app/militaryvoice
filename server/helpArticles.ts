@@ -302,6 +302,122 @@ Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
 
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/edit-your-episode ===
+All help Help · Making your show
+Edit your episode in Pōstify
+Cut the chat before and after your show, take out a part in the middle, and save the edited episode to your Library.
+Before you start
+An episode Pōstify has finished: its card says Clips ready.
+1 Step 1: In the menu, press Pōstify.
+2 Step 2: On your episode's card, press the pencil, Edit episode.
+3 Step 3: To cut the start and end, press Trim start & end.
+4 Step 4: Drag the yellow handles to where your show should start and end, then press Done.
+5 Step 5: To take out a part in the middle, click the timeline where it starts and press Split. Do the same where it ends.
+6 Step 6: Click the piece between your two splits, then press Delete on it.
+7 Step 7: Your changes are listed under Your edits. When you're done, press Save to Library.
+8 Step 8: Choose Yes, focus on the speaker or No, keep the full picture. A few minutes later the edited copy is in your Library, next to your original.
+If something goes wrong
+Split is grey Click the timeline first, away from the start, the end and your other splits.
+You took out the wrong part Under Your edits, press the × next to it.
+Save to Library is grey Make a change first: trim, split, or add an intro or outro.
+Related
+Make clips with captions
+Upload a video
+Get your podcast on Apple Podcasts and Spotify
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/put-back-deleted ===
+All help Help · Getting started
+Put back something you deleted
+Anything you delete waits in Recently deleted for 15 days. You can put it back just as it was.
+1 Step 1: Press your account picture at the top right, then Recently deleted.
+2 Step 2: Find what you deleted. Each item says how many days it has left.
+3 Step 3: Press Put it back. It goes back where it was: an episode to your Library, a clip to its episode.
+If something goes wrong
+It isn't in the list Things stay for 15 days. After that they're gone for good.
+You want it gone now Press Delete now. That can't be undone.
+A deleted episode is still on YouTube Deleting here doesn't take it off YouTube. Remove it in YouTube Studio.
+Related
+Upload a video
+Edit your episode in Pōstify
+Change or cancel your plan
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/cohost-in-your-studio ===
+All help Help · Getting started
+Bring your co-host into your studio
+Your co-host doesn't need an account. They join your studio on your link, the same way a guest does.
+1 Step 1: In the menu, press Studios, then Open.
+2 Step 2: Press Enter studio.
+3 Step 3: Press Invite guests at the top. It copies your link. Send it to your co-host by text or email.
+4 Step 4: Your co-host opens the link, types their name and presses Join.
+5 Step 5: They arrive backstage: in your studio, but not in the recording or the live show. Press On stage under their picture to bring them in.
+If something goes wrong
+Your co-host wants their own login Separate logins aren't available yet. An account belongs to one email address.
+Your co-host can't press Record Recording, going live and inviting stay with you. Your co-host has their mic, camera, screen share and notes.
+Your co-host can't get in Press Invite guests again and send them the link once more.
+Related
+Record in your studio
+Invite a guest
+Connect your YouTube channel
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/youtube-stream-key ===
+All help Help · Making your show
+Go live on YouTube with a stream key
+Rather not sign in with Google? Paste your channel's stream key once, and your shows go live on YouTube.
+Before you start
+Live streaming has to be on for your channel. YouTube can take up to a day to turn it on the first time.
+1 Step 1: In the menu, press Studios.
+2 Step 2: At the top, press Connections.
+3 Step 3: Under Add another place, press YouTube.
+4 Step 4: Press or paste a stream key.
+5 Step 5: In another tab, open YouTube Studio with the account that owns your channel. Press Create, then Go live, then the Stream tab. Copy the stream key (the default one) and turn on Auto-start.
+6 Step 6: Come back, paste the key and press Save.
+7 Step 7: YouTube now shows in colour at the top of Studios. Your next Go live reaches your channel.
+If something goes wrong
+Your channel didn't go live In YouTube Studio, on the Stream tab, turn on Auto-start.
+Someone else may have your key Anyone with it can stream to your channel. Make a new one in YouTube Studio and paste it here.
+You'd rather sign in with Google Press Connect YouTube instead.
+Related
+Connect your YouTube channel
+Record in your studio
+Bring your co-host into your studio
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/music-intro-outro ===
+All help Help · Making your show
+Add music, an intro or an outro
+Put an intro before your episode, an outro after it, and music under any part, all in Pōstify's editor.
+Before you start
+An episode Pōstify has finished: its card says Clips ready.
+1 Step 1: In Pōstify, press the pencil on your episode's card.
+2 Step 2: Press Intro, at the start of the timeline. Pick Upload a video, or Make one with AI to have a voice read your show's intro over music.
+3 Step 3: Press Outro, at the end of the timeline, and pick the same way.
+4 Step 4: For music, press Music.
+5 Step 5: Pick where it plays, such as The opening, and how loud: Under the voices while people talk, Full when nobody does.
+6 Step 6: Press play to hear a track, pick one, then press Add at the bottom.
+7 Step 7: Press Save to Library. The intro, outro and music go in as it saves, and your original stays as it was.
+If something goes wrong
+The Intro and Outro are already filled in That's your show's own. Press it and choose Play to hear it, or the small × to take it off this episode.
+You took one off by mistake Press Add your intro or Add your outro where it was.
+You want different words or a different voice Press Intro, then Make a new one with AI.
+Related
+Edit your episode in Pōstify
+Make clips with captions
+Get your podcast on Apple Podcasts and Spotify
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio
 Your studio: record and go live with guests
