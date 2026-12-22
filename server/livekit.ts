@@ -350,6 +350,12 @@ export async function egressOutcome(egressId: string): Promise<{ ok: boolean; fi
   };
 }
 
+/** One egress as LiveKit reports it now (status, times, file results), or null. For when its webhook never came. */
+export async function egressInfoById(egressId: string) {
+  const [e] = await egress().listEgress({ egressId });
+  return e ?? null;
+}
+
 export async function stopEgressById(egressId: string): Promise<void> {
   await egress().stopEgress(egressId);
 }

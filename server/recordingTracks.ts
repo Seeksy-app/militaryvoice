@@ -20,7 +20,7 @@ import type { Express, Request, RequestHandler } from "express";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { db, inTransaction, schemaIsReady, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
-import { isLiveKitConfigured, rooms, startPersonRecording, stopEgressById } from "./livekit.js";
+import { egressInfoById, isLiveKitConfigured, rooms, startPersonRecording, stopEgressById } from "./livekit.js";
 import { signedRecordingDownload, signedRecordingUrl } from "./recordingStorage.js";
 import { isOwnerAccount, planKeyOf } from "./studioHours.js";
 import { personalStudios, recordingTracks, type PersonalStudioRow, type RecordingTrackRow } from "../shared/schema.js";
@@ -70,7 +70,7 @@ async function mainFor(recordingEgressId: string): Promise<RecordingTrackRow | u
  * A part for this person, unless one is already running for them. The check and the row are one step under a lock, so
  * the Record button, the join webhook and the stage button can't start two parts for the same person at once.
  */
-async function startPart(main: RecordingTrackRow, p: Person): Promise<void> {
+async function startPart(main: RecordingTrackRow, p: Person, endingIds: number[] = []): Promise<void> {
   if (!isTrackPerson(p.identity, main.studioId) || !onStage(p)) return;
   const name = String(p.name || "").trim().slice(0, 60) || (isExtraCamera(p.identity) ? "Camera" : "Guest");
   const person = personKey(p.identity, name, main.studioId);
@@ -79,9 +79,11 @@ async function startPart(main: RecordingTrackRow, p: Person): Promise<void> {
   const row = await inTransaction(async (tx) => {
     const q = tx as unknown as typeof db;
     await q.execute(sql`SELECT pg_advisory_xact_lock(48231, hashtext(${`${main.recordingId}:${p.identity}`}))`);
-    const [running] = await q.select({ id: recordingTracks.id }).from(recordingTracks)
-      .where(and(eq(recordingTracks.recordingId, main.recordingId), eq(recordingTracks.identity, p.identity), eq(recordingTracks.status, "recording"))).limit(1);
-    if (running) return null;
+    // A part LiveKit is already ending (they were just sent backstage) doesn't count: it's filed when LiveKit reports it.
+    const running = (await q.select({ id: recordingTracks.id }).from(recordingTracks)
+      .where(and(eq(recordingTracks.recordingId, main.recordingId), eq(recordingTracks.identity, p.identity), eq(recordingTracks.status, "recording"))))
+      .filter((r) => !endingIds.includes(r.id));
+    if (running.length) return null;
     const [{ n }] = (await q.execute(sql`select count(*)::int as n from recording_tracks where recording_id = ${main.recordingId} and person = ${person} and role = 'person'`)) as unknown as { n: number }[];
     const part = Number(n) + 1;
     const [made] = await q.insert(recordingTracks).values({
@@ -125,9 +127,21 @@ export async function onStageChange(s: PersonalStudioRow, p: Person, on: boolean
     await schemaIsReady();
     const main = await mainFor(s.recordingEgressId);
     if (!main) return;
-    if (on) return await startPart(main, { ...p, attributes: { ...(p.attributes ?? {}), stage: "on" } });
     const running = await db.select().from(recordingTracks)
       .where(and(eq(recordingTracks.recordingId, main.recordingId), eq(recordingTracks.identity, p.identity), eq(recordingTracks.status, "recording")));
+    if (on) {
+      // Back on stage soon after going backstage (live test, 22 Dec): their last part is still ending, and no webhook
+      // tells us when it's done. Ask LiveKit; one that's ending or ended doesn't stop a new part, and an ended one is filed now.
+      const ending: number[] = [];
+      for (const r of running) {
+        if (r.egressId.startsWith("starting-")) continue;
+        const info = await egressInfoById(r.egressId).catch(() => null);
+        if (!info || Number(info.status) < 2) continue;
+        ending.push(r.id);
+        if (Number(info.status) >= 3) await onTracksEgressEnded({ event: "egress_ended", egressInfo: info as unknown as WebhookLike["egressInfo"] });
+      }
+      return await startPart(main, { ...p, attributes: { ...(p.attributes ?? {}), stage: "on" } }, ending);
+    }
     for (const r of running) if (!r.egressId.startsWith("starting-")) await stopEgressById(r.egressId).catch(() => {});
   } catch (err) {
     console.error(`[tracks] studio ${s.id}: stage change for ${p.identity} failed:`, err);
@@ -199,6 +213,35 @@ export async function onTracksEgressEnded(event: WebhookLike): Promise<"main" | 
   return row.role === "main" ? "main" : "person";
 }
 
+/**
+ * LiveKit's webhooks don't reach us (live test, 22 Dec: none arrived for the whole recording), so every track still
+ * marked recording is checked against LiveKit itself and filed the way its egress_ended would have filed it. Composites
+ * first (that stops their parts), parts on the next pass. From the worker's claim (at most every 20 s per instance),
+ * the admin view and the 15-minute reconcile. Returns how many it filed. Never throws.
+ */
+let lastSweep = 0;
+export async function reconcileTracks(force = false): Promise<number> {
+  try {
+    if (!isLiveKitConfigured()) return 0;
+    if (!force && Date.now() - lastSweep < 20_000) return 0;
+    lastSweep = Date.now();
+    await schemaIsReady();
+    const open = await db.select().from(recordingTracks).where(eq(recordingTracks.status, "recording")).orderBy(asc(recordingTracks.id)).limit(200);
+    let filed = 0;
+    for (const r of open.sort((a, b) => (a.role === b.role ? 0 : a.role === "main" ? -1 : 1))) {
+      if (r.egressId.startsWith("starting-")) continue;
+      const info = await egressInfoById(r.egressId).catch(() => null);
+      // STARTING 0, ACTIVE 1, ENDING 2: not over yet. COMPLETE 3, FAILED 4, ABORTED 5, LIMIT_REACHED 6: over.
+      if (!info || Number(info.status) < 3) continue;
+      if (await onTracksEgressEnded({ event: "egress_ended", egressInfo: info as unknown as WebhookLike["egressInfo"] })) filed++;
+    }
+    return filed;
+  } catch (err) {
+    console.error("[tracks] reconcile failed:", err);
+    return 0;
+  }
+}
+
 /** The recording has ended and every part has reported: hand it to the worker. */
 async function queueIfReady(recordingId: number): Promise<void> {
   await db.execute(sql`
@@ -220,6 +263,7 @@ export type TracksJob = {
 /** The next recording to line up, for the clip worker, or null. */
 export async function claimTracksJob(): Promise<TracksJob | null> {
   await schemaIsReady();
+  await reconcileTracks();
   const t = Date.now();
   const stale = new Date(t - STALE_MS).toISOString();
   const waited = new Date(t - WAIT_MS).toISOString();
@@ -363,6 +407,7 @@ export function registerRecordingTracks(app: Express, requireAgent: RequestHandl
   /** Admin: every row of one recording, with the worker's report (how each part was lined up), for checking sync. */
   app.get("/api/admin/tracks/:recordingId", requireAdmin, async (req, res) => {
     await schemaIsReady();
+    await reconcileTracks(true);
     const rows = await db.select().from(recordingTracks).where(eq(recordingTracks.recordingId, Number(req.params.recordingId))).orderBy(asc(recordingTracks.id));
     res.json({ rows: rows.map((r) => ({ ...r, startMs: nsToMs(r.startedNs), endMs: nsToMs(r.endedNs), result: r.result ? JSON.parse(r.result) : null })) });
   });

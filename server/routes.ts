@@ -229,7 +229,7 @@ import { registerSponsorFinder } from "./sponsorFinder.js";
 import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
-import { claimTracksJob, onTracksEgressEnded, onTracksJoin, registerRecordingTracks } from "./recordingTracks.js";
+import { claimTracksJob, onTracksEgressEnded, onTracksJoin, reconcileTracks, registerRecordingTracks } from "./recordingTracks.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds, voicedProduction } from "./hosting.js";
 import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
 import { DEFAULT_INTRO, fillIntro, introProblem } from "../shared/introLine.js";
@@ -1786,6 +1786,8 @@ export function registerRoutes(app: Express): void {
       await settleRecording(r.egressId, r.url);
       cleared++;
     }
+    // Separate tracks whose egress_ended never came (Pro, 22 Dec). Never throws.
+    cleared += await reconcileTracks(true);
     const rolled = await rollLongRecordings(req, running).catch((err) => { console.error("Rolling recordings failed:", err); return 0; });
     res.json({ cleared, rolled, running: running.size });
   };
