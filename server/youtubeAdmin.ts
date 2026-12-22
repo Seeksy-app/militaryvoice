@@ -13,7 +13,7 @@ import { youtubeAccounts, youtubeHolds, type PostResult } from "../shared/schema
 import { holdYoutubeFor } from "./postReconcile.js";
 import { accessTokenFor as openToken } from "./youtubeToken.js";
 import { tokenDeps, unitsToday } from "./youtubeUpload.js";
-import { directBlocked, directSettingKey } from "../shared/youtubeDirect.js";
+import { directSettingKey } from "../shared/youtubeDirect.js";
 
 const MAX_BYTES = 120 * 1024 * 1024;
 
@@ -36,20 +36,18 @@ export function registerYoutubeAdmin(app: Express, requireAdmin: RequestHandler)
     res.json({ channels: rows.map((r) => ({ id: r.id, channelTitle: r.channelTitle, channelId: r.channelId, enabled: r.enabled, scope: r.scope })) });
   });
 
-  /** The account's direct-upload switch. {email, on}. Off for everyone by default; Riccoh's profile can't be switched on. */
+  /** The account's direct-upload setting. {email, on}. ON by default for any account with a channel connected through our app; this turns one off. */
   app.get("/api/admin/social-youtube-direct", requireAdmin, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const email = String(req.query.email ?? "").trim().toLowerCase();
-    res.json({ on: !!email && (await storage.getSetting(directSettingKey(email))) === "1", unitsToday: await unitsToday() });
+    res.json({ on: !!email && (await storage.getSetting(directSettingKey(email))) !== "off", unitsToday: await unitsToday() });
   });
   app.post("/api/admin/social-youtube-direct", requireAdmin, async (req, res) => {
     const email = String(req.body?.email ?? "").trim().toLowerCase();
     const profile = email ? await storage.getProfileByEmail(email) : null;
     if (!profile) return res.status(400).json({ message: "We don't have an account for that email." });
     const on = req.body?.on === true;
-    if (on && directBlocked(profile.uploadPostUsername ?? "")) return res.status(400).json({ message: "That account publishes its own YouTube: direct upload can't be switched on for it." });
-    if (on && !(await storage.getYoutubeAccount(email))) return res.status(400).json({ message: "Their YouTube channel isn't connected through our app yet." });
-    await storage.setSetting(directSettingKey(email), on ? "1" : "");
+    await storage.setSetting(directSettingKey(email), on ? "" : "off");
     res.json({ on });
   });
 
@@ -136,6 +134,8 @@ export function registerYoutubeAdmin(app: Express, requireAdmin: RequestHandler)
       const mine = ((await me.json().catch(() => ({}))) as { items?: { snippet?: { title?: string } }[] }).items?.[0];
       if (mine?.snippet?.title !== expect) return res.status(409).json({ message: `That sign-in belongs to "${mine?.snippet?.title ?? "?"}", not "${expect}". Nothing uploaded.` });
       if (req.body?.dryRun === true) return res.json({ dryRun: true, channel: mine?.snippet?.title, title: clip.title, descriptionChars: clip.description.length });
+      // Cancel the waiting Upload-Post hold FIRST, so nothing can send it a second time.
+      await db.update(youtubeHolds).set({ state: "gave_up", retryAt: "", updatedAt: new Date().toISOString() }).where(eq(youtubeHolds.hostPostId, id));
       const src = await fetch(clip.url);
       if (!src.ok) return res.status(502).json({ message: `Couldn't read the clip (${src.status}).` });
       const bytes = Buffer.from(await src.arrayBuffer());

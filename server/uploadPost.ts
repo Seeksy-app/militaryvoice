@@ -492,7 +492,7 @@ export async function publishVideo(input: PublishVideoInput): Promise<PublishRes
   return { ...out, youtubeRetry: undefined };
 }
 
-async function publishViaUploadPost(input: PublishVideoInput): Promise<PublishResult> {
+export async function publishViaUploadPost(input: PublishVideoInput): Promise<PublishResult> {
   if (!API_KEY) throw new Error("Upload-Post is not configured (UPLOAD_POST_API_KEY missing).");
   if (input.platforms.length === 0) throw new Error("Pick at least one account to post to.");
 
