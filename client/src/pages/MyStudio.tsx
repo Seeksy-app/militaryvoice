@@ -1134,6 +1134,11 @@ function Tile({ t, big, small }: { t: TrackReferenceOrPlaceholder; big?: boolean
   );
 }
 
+/** A whole card in the people row, with the row's p-1 either side: the host's w-56 card, a guest's w-44. */
+const CARD_HOST = 232, CARD_GUEST = 184;
+/** One host card beside Present or invite (sm:w-44) and the practice card (176px), with the two gap-2s. */
+const STRIP_MIN = CARD_HOST + 176 + 176 + 16;
+
 /** Everyone in the room. The owner brings guests on stage or sends them backstage (phase 2). */
 function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit; owner: boolean; sharing: boolean; onShare: () => void; onInvite: () => void }) {
   const { cams } = useStageTracks();
@@ -1157,6 +1162,19 @@ function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit;
     return () => ro.disconnect();
   }, [measure]);
   useEffect(measure, [cams.length, measure]);
+  // Too narrow for a card, Present and the practice card side by side (a laptop with Scenes and the panel open,
+  // under ~1280): the practice card moves into the Present or invite menu, as on a phone, instead of squeezing the row.
+  const strip = useRef<HTMLDivElement>(null);
+  const [tight, setTight] = useState(false);
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || !owner) return;
+    const check = () => setTight(el.clientWidth < STRIP_MIN - 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [owner]);
   const nudge = (dir: 1 | -1) => {
     row.current?.scrollBy({ left: dir * (owner ? 236 : 188), behavior: "smooth" });
     window.setTimeout(measure, 450); // a smooth scroll doesn't always send its last scroll event
@@ -1167,17 +1185,22 @@ function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit;
     // Present or invite sits straight after the last person, not pushed to the far right (Andrew,
     // 21 Nov: "should be to the right next to the first card"): the row takes only the room its tiles
     // need and shrinks (then scrolls) when they don't fit. gap-2 plus the row's p-1 = the gap-3 between tiles.
-    <div className="mt-3 flex w-full shrink-0 gap-2" style={{ maxWidth: STAGE_W }}>
-    <div className="relative flex min-w-0">
-    <div ref={row} onScroll={measure} className="flex min-w-0 gap-3 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-testid="my-studio-strip">
+    // Never narrower than one whole card (PM, 22 Dec: at 1280×800 with Scenes open the stage was 524px, the row got
+    // 156px of it and a 224px card, its On stage button with it, could never be seen whole, even scrolled). The row
+    // may run wider than a small stage, up to the column, to fit a card beside Present and the practice card
+    // (STRIP_MIN); if even the column can't, the practice card goes into the Present or invite menu (tight, below), and
+    // only past that does Present wrap under the row.
+    <div ref={strip} className="mt-3 flex w-full shrink-0 flex-wrap gap-2" style={{ maxWidth: `max(${STAGE_W}, min(100%, ${STRIP_MIN}px))` }}>
+    <div className="relative flex min-w-0" style={{ minWidth: `min(100%, ${owner ? CARD_HOST : CARD_GUEST}px)` }}>
+    <div ref={row} onScroll={measure} className="flex min-w-0 snap-x gap-3 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:snap-start" data-testid="my-studio-strip">
       {cams.map((t) => <PersonTile key={key(t)} t={t} kit={kit} owner={owner} scenes={scenes} />)}
       {owner && <PracticeTile scenes={scenes} />}
     </div>
       {more.left && <button type="button" onClick={() => nudge(-1)} aria-label="Show earlier people" className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#d0d5dd] bg-white text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.18)] hover:bg-[#f9fafb]" data-testid="strip-scroll-left"><ChevronLeft className="h-4 w-4" /></button>}
       {more.right && <button type="button" onClick={() => nudge(1)} aria-label="Show more people" className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#d0d5dd] bg-white text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.18)] hover:bg-[#f9fafb]" data-testid="strip-scroll-right"><ChevronRight className="h-4 w-4" /></button>}
     </div>
-      <PresentButton kit={kit} owner={owner} sharing={sharing} canPresent={scenes && owner} onShare={onShare} onInvite={onInvite} />
-      {owner && <PracticeAdd />}
+      <PresentButton kit={kit} owner={owner} sharing={sharing} canPresent={scenes && owner} onShare={onShare} onInvite={onInvite} practiceInMenu={tight} />
+      {owner && !tight && <PracticeAdd />}
     </div>
   );
 }
@@ -1515,7 +1538,7 @@ function SlidesBar({ kit }: { kit: RoomKit }) {
  * stage, your screen, or a guest's link. A file goes onto one Presenting scene that's put on air at
  * once; Stop presenting goes back to the scene before it.
  */
-function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: { kit: RoomKit; owner: boolean; sharing: boolean; canPresent: boolean; onShare: () => void; onInvite: () => void }) {
+function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite, practiceInMenu = false }: { kit: RoomKit; owner: boolean; sharing: boolean; canPresent: boolean; onShare: () => void; onInvite: () => void; practiceInMenu?: boolean }) {
   const { toast } = useToast();
   const [menu, setMenu] = useState<"" | "menu" | "rights" | "cams">("");
   const [busy, setBusy] = useState<string | null>(null);
@@ -1624,7 +1647,7 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite }: {
               <button type="button" onClick={pick(onShare)} className={item} data-testid="strip-add-screen"><MonitorUp className="h-[18px] w-[18px]" /> {sharing ? "Stop sharing screen" : "Share screen"}</button>
               {owner && extra.length < EXTRA_CAMS && <button type="button" onClick={() => void openCams()} className={item} data-testid="present-camera"><Video className="h-[18px] w-[18px]" /> Extra camera</button>}
               {owner && <><div className="my-1 h-px bg-[#eaecf0]" /><button type="button" onClick={pick(onInvite)} className={item} data-testid="strip-add-invite"><UserPlus className="h-[18px] w-[18px]" /> Invite guest</button></>}
-              {owner && !practiceOn && practiceShownNow && <button type="button" onClick={pick(() => (practiceMe?.on ? practiceCard.open(practiceMe) : practice.set(true)))} className={`${item} sm:hidden`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
+              {owner && !practiceOn && practiceShownNow && <button type="button" onClick={pick(() => (practiceMe?.on ? practiceCard.open(practiceMe) : practice.set(true)))} className={`${item} ${practiceInMenu ? "" : "sm:hidden"}`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
             </>}
           </div>
         </>
