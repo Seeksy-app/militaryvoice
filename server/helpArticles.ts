@@ -2,7 +2,8 @@
 // Don't edit by hand: change the article, deploy, and re-run the script.
 export const HELP_ARTICLES = `
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/host-your-podcast ===
-All help Host your podcast
+All help Help · Growing it
+Host your podcast
 Create your show here in about five minutes. We help you with the name, the description and the cover.
 1 Step 1: In the menu, press Podcast.
 2 Step 2: Press Create my podcast.
@@ -16,13 +17,16 @@ You'd like a different name or cover. Open Podcast, then Show details. You can c
 None of the covers is right. Press Make three more, or Use my own picture: a square JPG or PNG, at least 1400 pixels wide.
 Your podcast is already on another host. Press Bring in my podcast on the first screen instead. Your episodes come with it.
 Related
-Get your podcast on Apple Podcasts and Spotify
+Can you host my podcast?
 Invite a guest
 Make clips with captions
-Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai.
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/invite-a-guest ===
-All help Invite a guest
+All help Help · Making your show
+Invite a guest
 Send your guest one email with the day, the place, and a few questions to answer before you record.
 Before you start
 Have your guest's email address.
@@ -39,12 +43,15 @@ Your guest didn't get the email. In Your invitations, press Fix email or resend 
 You're not ready to send. Just leave. Your invite saves itself as a draft. Find it under Drafts at the top of the page.
 Related
 Let guests pick a time on your booking page
-Find guests for your show
+Find a guest
 Record in your studio
-Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai.
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/clips-with-captions ===
-All help Make clips with captions
+All help Help · Making your show
+Make clips with captions
 Turn one episode into short, captioned clips for social media, plus a clean copy of the whole episode.
 Before you start
 Your first episode is free. After that, each one uses credits from your plan.
@@ -60,13 +67,16 @@ Start Pōstify isn't there. You're out of credits. Pick a plan or add credits on
 Your video won't upload. Use an MP4, MOV or WebM file, up to 2GB.
 A caption word is wrong. Fix it in Edit text and captions. The clip is made again with your change.
 Related
-Post your clips to social media
+Post a clip to social media
 Trim your episode and add music
-How credits work
-Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai.
+What is Pōstify, and what are credits?
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/connect-youtube ===
-All help Connect your YouTube channel
+All help Help · Making your show
+Connect your YouTube channel
 Connect once. Then every time you go live in your studio, your show goes live on your YouTube channel too.
 Before you start
 Live streaming has to be on for your channel. YouTube can take up to a day to turn it on the first time, so do it a day ahead in YouTube Studio.
@@ -84,10 +94,13 @@ Related
 Record in your studio
 Post a clip to social media
 Use a stream key instead
-Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai.
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/post-a-clip ===
-All help Post a clip to social media
+All help Help · Growing it
+Post a clip to social media
 Send a clip to Instagram, TikTok, YouTube and your other accounts, now or at a time you pick.
 Before you start
 Connect your accounts once: in the menu press Social media post, then Connect accounts.
@@ -106,10 +119,13 @@ Related
 Make clips with captions
 Post a whole episode or a picture
 Connect your YouTube channel
-Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai.
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/record-in-your-studio ===
-All help Record in your studio
+All help Help · Making your show
+Record in your studio
 Record your show with your guests. A few minutes later it's in your Library, ready for clips.
 1 Step 1: In the menu, press Studios, then Open.
 2 Step 2: Check your picture, your sound and your name on screen. Then press Enter studio.
@@ -126,10 +142,13 @@ Related
 Invite a guest
 Make clips with captions
 Connect your YouTube channel
-Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai.
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/change-your-plan ===
-All help Change or cancel your plan
+All help Help · Getting started
+Change or cancel your plan
 Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way.
 1 Step 1: Press your picture at the top right, then Plan & billing.
 2 Step 2: To start a plan, press Upgrade to Scale or Upgrade to Pro, then pay on the secure Stripe page.
@@ -141,11 +160,14 @@ There's no Manage billing button Your plan is a gift from us. Press Ask Alex to 
 You only need more credits Buy a credit pack on Plan & billing. Packs don't run out.
 Related
 How credits work
-What's free on Growth
-Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai.
+What does it cost?
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/find-a-guest ===
-All help Find a guest
+All help Help · Making your show
+Find a guest
 Search people who've been guests on other podcasts, the most-booked first, and invite them onto your show.
 1 Step 1: In the menu, press Guests, then Find guests.
 2 Step 2: Type a topic they're known for, or a name. Then press Search.
@@ -159,7 +181,9 @@ Related
 Invite a guest
 Your booking page
 Record in your studio
-Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai.
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio

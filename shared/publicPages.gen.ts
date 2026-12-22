@@ -1415,7 +1415,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  },
  "/help": {
   "title": "How can we help? · MilitaryVoices.io",
-  "description": "Search the help, or ask Alex. She answers now, and when she can't, someone will get back to you as soon as possible.",
+  "description": "Step-by-step help for every part of your show. Search, or jump to a section.",
   "blocks": [
    [
     "p",
@@ -1427,46 +1427,35 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Search the help, or ask Alex. She answers now, and when she can't, someone will get back to you as soon as possible."
+    "Step-by-step help for every part of your show. Search, or jump to a section."
    ],
    [
     "h2",
-    "Most asked"
+    "Getting started"
+   ],
+   [
+    "p",
+    "Signing in, your plan and credits, and getting help."
    ],
    [
     "li",
-    "Record and go live in your studio",
-    "/help/studio"
-   ],
-   [
-    "li",
-    "Get your podcast into Apple Podcasts and Spotify",
-    "/help/podcast"
-   ],
-   [
-    "li",
-    "Edit an episode in Pōstify",
-    "/help/postify"
-   ],
-   [
-    "li",
-    "Connect your YouTube channel",
-    "/help/connect-youtube"
-   ],
-   [
-    "li",
-    "Invite a guest to your studio",
-    "/help/studio#invite"
-   ],
-   [
-    "li",
-    "Move your podcast here, or away, with a 301",
-    "/help/podcast#move"
-   ],
-   [
-    "li",
-    "Change or cancel your plan",
+    "Change or cancel your plan Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way. 4 steps",
     "/help/change-your-plan"
+   ],
+   [
+    "li",
+    "Put back something you deleted",
+    "/help/account#deleted"
+   ],
+   [
+    "li",
+    "What uses credits",
+    "/help/credits"
+   ],
+   [
+    "li",
+    "Discovery Pro",
+    "/help/account#discovery"
    ],
    [
     "li",
@@ -1474,16 +1463,67 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/host/dashboard"
    ],
    [
-    "h3",
-    "Your studio and Library"
+    "li",
+    "5 questions in the FAQ",
+    "/faq#start"
+   ],
+   [
+    "h2",
+    "Making your show"
    ],
    [
     "p",
-    "11 articles"
+    "Record with guests, go live, bring in your recordings, and turn an episode into clips."
    ],
    [
-    "p",
-    "Record with guests, go live, and keep every episode and clip in one place."
+    "li",
+    "Invite a guest Send your guest one email with the day, the place, and a few questions to answer before you record. 7 steps",
+    "/help/invite-a-guest"
+   ],
+   [
+    "li",
+    "Make clips with captions Turn one episode into short, captioned clips for social media, plus a clean copy of the whole episode. 7 steps",
+    "/help/clips-with-captions"
+   ],
+   [
+    "li",
+    "Connect your YouTube channel Connect once. Then every time you go live in your studio, your show goes live on your YouTube channel too. 6 steps",
+    "/help/connect-youtube"
+   ],
+   [
+    "li",
+    "Record in your studio Record your show with your guests. A few minutes later it's in your Library, ready for clips. 7 steps",
+    "/help/record-in-your-studio"
+   ],
+   [
+    "li",
+    "Find a guest Search people who've been guests on other podcasts, the most-booked first, and invite them onto your show. 5 steps",
+    "/help/find-a-guest"
+   ],
+   [
+    "li",
+    "What Zoom adds: your calls turned into episodes and clips",
+    "/help/zoom-story"
+   ],
+   [
+    "li",
+    "Send us a Zoom recording",
+    "/help/send-a-recording"
+   ],
+   [
+    "li",
+    "Bring your Zoom recordings into your Library",
+    "/help/zoom"
+   ],
+   [
+    "li",
+    "Import past Zoom recordings",
+    "/help/zoom#use"
+   ],
+   [
+    "li",
+    "Disconnect or remove the Zoom app",
+    "/help/zoom#remove"
    ],
    [
     "li",
@@ -1504,11 +1544,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Send a guest backstage",
     "/help/studio#backstage"
-   ],
-   [
-    "li",
-    "Record in your studio",
-    "/help/record-in-your-studio"
    ],
    [
     "li",
@@ -1539,28 +1574,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Scheduled or Posted clips",
     "/help/library#clips"
-   ],
-   [
-    "li",
-    "2 more in the FAQ",
-    "/faq#making"
-   ],
-   [
-    "h3",
-    "Pōstify: edit and post"
-   ],
-   [
-    "p",
-    "10 articles"
-   ],
-   [
-    "p",
-    "Trim and cut your episode, add music, fix up clips, and post them."
-   ],
-   [
-    "li",
-    "Make clips with captions",
-    "/help/clips-with-captions"
    ],
    [
     "li",
@@ -1599,35 +1612,26 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Post a clip to social media",
-    "/help/post-a-clip"
-   ],
-   [
-    "li",
-    "Post an episode or its clips",
-    "/help/postify#post"
-   ],
-   [
-    "li",
-    "1 more in the FAQ",
+    "3 questions in the FAQ",
     "/faq#making"
    ],
    [
-    "h3",
-    "Your podcast, YouTube and Zoom"
+    "h2",
+    "Growing it"
    ],
    [
     "p",
-    "16 articles"
-   ],
-   [
-    "p",
-    "Your show in Apple and Spotify, your segment on your channel, your Zoom recordings in your Library."
+    "Host your podcast, get it on Apple and Spotify, post clips, and your SmartLink."
    ],
    [
     "li",
-    "Host your podcast",
+    "Host your podcast Create your show here in about five minutes. We help you with the name, the description and the cover. 7 steps",
     "/help/host-your-podcast"
+   ],
+   [
+    "li",
+    "Post a clip to social media Send a clip to Instagram, TikTok, YouTube and your other accounts, now or at a time you pick. 7 steps",
+    "/help/post-a-clip"
    ],
    [
     "li",
@@ -1666,33 +1670,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Connect your YouTube channel",
-    "/help/connect-youtube"
-   ],
-   [
-    "li",
-    "What Zoom adds: your calls turned into episodes and clips",
-    "/help/zoom-story"
-   ],
-   [
-    "li",
-    "Send us a Zoom recording",
-    "/help/send-a-recording"
-   ],
-   [
-    "li",
-    "Bring your Zoom recordings into your Library",
-    "/help/zoom"
-   ],
-   [
-    "li",
-    "Import past Zoom recordings",
-    "/help/zoom#use"
-   ],
-   [
-    "li",
-    "Disconnect or remove the Zoom app",
-    "/help/zoom#remove"
+    "Post an episode or its clips",
+    "/help/postify#post"
    ],
    [
     "li",
@@ -1703,23 +1682,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Delete one podcast episode",
     "/help/podcast#unlist"
-   ],
-   [
-    "li",
-    "2 more in the FAQ",
-    "/faq#growing"
-   ],
-   [
-    "h3",
-    "SmartLink and guests"
-   ],
-   [
-    "p",
-    "9 articles"
-   ],
-   [
-    "p",
-    "Your page and talking intro, guests to book, and shows to pitch."
    ],
    [
     "li",
@@ -1743,18 +1705,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Invite a guest onto your podcast",
-    "/help/invite-a-guest"
-   ],
-   [
-    "li",
     "Set up your booking page and calendar",
     "/help/guests#booking"
-   ],
-   [
-    "li",
-    "Find a guest for your show",
-    "/help/find-a-guest"
    ],
    [
     "li",
@@ -1768,75 +1720,26 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "2 more in the FAQ",
+    "4 questions in the FAQ",
     "/faq#growing"
    ],
    [
-    "h3",
-    "Your account"
+    "h2",
+    "Still have a question?"
    ],
    [
     "p",
-    "5 articles"
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
    ],
    [
-    "p",
-    "Your plan, credits and billing, and putting back what you deleted."
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
    ],
    [
-    "li",
-    "Put back something you deleted",
-    "/help/account#deleted"
-   ],
-   [
-    "li",
-    "Change or cancel your plan",
-    "/help/change-your-plan"
-   ],
-   [
-    "li",
-    "What uses credits",
-    "/help/credits"
-   ],
-   [
-    "li",
-    "Discovery Pro",
-    "/help/account#discovery"
-   ],
-   [
-    "li",
-    "Sign in to your dashboard",
-    "/host/dashboard"
-   ],
-   [
-    "li",
-    "5 more in the FAQ",
-    "/faq#start"
-   ],
-   [
-    "h3",
-    "Sponsors"
-   ],
-   [
-    "p",
-    "1 article"
-   ],
-   [
-    "p",
-    "Backing a show, and what a sponsor gets."
-   ],
-   [
-    "li",
-    "Bring a sponsor to your segment",
-    "/sponsors"
-   ],
-   [
-    "h3",
-    "Didn't find it? Ask Alex."
-   ],
-   [
-    "p",
-    "She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible."
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -2493,6 +2396,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help"
    ],
    [
+    "p",
+    "HELP · GROWING IT",
+    "/help#growing"
+   ],
+   [
     "h1",
     "Host your podcast"
    ],
@@ -2562,8 +2470,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Get your podcast on Apple Podcasts and Spotify",
-    "/help/podcast#list"
+    "Can you host my podcast?",
+    "/faq#can-you-host-my-podcast"
    ],
    [
     "li",
@@ -2576,8 +2484,22 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/clips-with-captions"
    ],
    [
+    "h2",
+    "Still have a question?"
+   ],
+   [
     "p",
-    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -2589,6 +2511,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "All help",
     "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
    ],
    [
     "h1",
@@ -2673,17 +2600,31 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Find guests for your show",
-    "/help/guests#find"
+    "Find a guest",
+    "/help/find-a-guest"
    ],
    [
     "li",
     "Record in your studio",
-    "/help/studio"
+    "/help/record-in-your-studio"
+   ],
+   [
+    "h2",
+    "Still have a question?"
    ],
    [
     "p",
-    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -2695,6 +2636,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "All help",
     "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
    ],
    [
     "h1",
@@ -2774,8 +2720,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Post your clips to social media",
-    "/help/postify#post"
+    "Post a clip to social media",
+    "/help/post-a-clip"
    ],
    [
     "li",
@@ -2784,12 +2730,26 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "How credits work",
-    "/help/credits"
+    "What is Pōstify, and what are credits?",
+    "/faq#what-is-p-stify-and-what-are-credits"
+   ],
+   [
+    "h2",
+    "Still have a question?"
    ],
    [
     "p",
-    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -2801,6 +2761,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "All help",
     "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
    ],
    [
     "h1",
@@ -2890,8 +2855,22 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/youtube#key"
    ],
    [
+    "h2",
+    "Still have a question?"
+   ],
+   [
     "p",
-    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -2903,6 +2882,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "All help",
     "/help"
+   ],
+   [
+    "p",
+    "HELP · GROWING IT",
+    "/help#growing"
    ],
    [
     "h1",
@@ -2996,8 +2980,22 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/connect-youtube"
    ],
    [
+    "h2",
+    "Still have a question?"
+   ],
+   [
     "p",
-    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -3009,6 +3007,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "All help",
     "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
    ],
    [
     "h1",
@@ -3094,8 +3097,22 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/connect-youtube"
    ],
    [
+    "h2",
+    "Still have a question?"
+   ],
+   [
     "p",
-    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -3107,6 +3124,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "All help",
     "/help"
+   ],
+   [
+    "p",
+    "HELP · GETTING STARTED",
+    "/help#start"
    ],
    [
     "h1",
@@ -3171,12 +3193,26 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "What's free on Growth",
-    "/help/account#free"
+    "What does it cost?",
+    "/faq#what-does-it-cost"
+   ],
+   [
+    "h2",
+    "Still have a question?"
    ],
    [
     "p",
-    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -3188,6 +3224,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "All help",
     "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
    ],
    [
     "h1",
@@ -3257,8 +3298,22 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/record-in-your-studio"
    ],
    [
+    "h2",
+    "Still have a question?"
+   ],
+   [
     "p",
-    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
    ]
   ]
  },
@@ -6231,4 +6286,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Most asked"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];

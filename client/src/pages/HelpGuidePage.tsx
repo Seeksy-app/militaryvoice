@@ -38,7 +38,7 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
   }, [guide.title]);
 
   return (
-    <div data-testid={`help-guide-${guide.slug}`}>
+    <main data-testid={`help-guide-${guide.slug}`}>
     <section className="bg-[#04102b] text-white">
       <div className="mx-auto w-full max-w-3xl px-5 py-12 sm:px-6 sm:py-16">
         <Link href="/help" className="inline-flex items-center gap-1.5 text-sm font-medium text-white/70 hover:text-white" data-testid="link-help-back">
@@ -52,7 +52,7 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
       </div>
     </section>
 
-    <main className="mx-auto w-full max-w-3xl px-5 pb-16 pt-10 sm:px-6 sm:pt-12">
+    <div className="mx-auto w-full max-w-3xl px-5 pb-16 pt-10 sm:px-6 sm:pt-12">
       {guide.before && guide.before.length > 0 && (
         <section className="mt-8 rounded-xl border border-border bg-muted/40 px-5 py-4" aria-labelledby="before">
           <h2 id="before" className="text-sm font-semibold text-foreground">Before you start</h2>
@@ -117,8 +117,8 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
 
       <div className="mt-12"><HelpSearch compact /></div>
       <div className="mt-8"><HelpClosing testid="help-guide" stacked /></div>
-    </main>
     </div>
+    </main>
   );
 }
 
