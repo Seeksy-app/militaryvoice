@@ -63,7 +63,8 @@ try {
     page.on("pageerror", (e) => errs.push(e.message));
     // The hub first: the three sections, and nothing wider than the screen.
     await page.goto("http://localhost:5197/help", { waitUntil: "networkidle" });
-    await page.evaluate(() => document.fonts.ready);
+    // Every picture in, lazy ones too (the section icons below the fold), before the full-page shot.
+    await page.evaluate(async () => { await document.fonts.ready; for (const i of Array.from(document.images)) { i.loading = "eager"; if (!i.complete) await new Promise((ok) => { i.onload = i.onerror = ok; }); } });
     const hubOver = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (hubOver > 1) fail("help hub", `${name}: page is ${hubOver}px wider than the screen`);
     await page.screenshot({ path: join(OUT, `_hub-${name}.png`), fullPage: true });
