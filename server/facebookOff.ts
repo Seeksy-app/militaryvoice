@@ -7,6 +7,7 @@
 // Admin-set for now. Kept in site_settings "social:facebook-off:<email>" ("1" = on).
 import type { Express, RequestHandler } from "express";
 import { storage } from "./storage.js";
+import { registerYoutubeAdmin } from "./youtubeAdmin.js";
 
 const settingKey = (email: string) => `social:facebook-off:${email.trim().toLowerCase()}`;
 
@@ -26,6 +27,8 @@ export async function accountsWithoutFacebookIfOff<T extends { platform: string 
 }
 
 export function registerFacebookOff(app: Express, requireAdmin: RequestHandler): void {
+  // The admin YouTube tools (youtubeAdmin.ts) are registered here, so routes.ts needs no second line.
+  registerYoutubeAdmin(app, requireAdmin);
   app.get("/api/admin/social-facebook-off", requireAdmin, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json({ off: await facebookOff(String(req.query.email ?? "")) });

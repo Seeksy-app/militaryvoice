@@ -27,7 +27,19 @@ export async function saveYoutubeHold(postId: number, input: PublishVideoInput):
   }
 }
 
-const payloadOf = (h: YoutubeHoldRow): PublishVideoInput | null => { try { return JSON.parse(h.payload) as PublishVideoInput; } catch { return null; } };
+/** A kept upload. approvedBy: the account's owner said in words to send it even though automatic sends skip them (shared/youtubeHold.ts NO_AUTO_YOUTUBE). */
+export type HeldUpload = PublishVideoInput & { approvedBy?: string };
+const payloadOf = (h: YoutubeHoldRow): HeldUpload | null => { try { return JSON.parse(h.payload) as HeldUpload; } catch { return null; } };
+const skipped = (p: HeldUpload) => NO_AUTO_YOUTUBE.has(p.username) && !p.approvedBy;
+
+/**
+ * Keep one post's YouTube upload for a time (admin, on the owner's own word: Riccoh's clip, 22 Dec). It goes out once, in the
+ * first 5-minute run after `retryAt`: three tries are allowed, two are marked used.
+ */
+export async function holdYoutubeFor(postId: number, input: HeldUpload, retryAt: string): Promise<void> {
+  const values = { payload: JSON.stringify(input), state: "waiting", retryAt, attempts: MAX_YT_TRIES - 1, updatedAt: nowIso() };
+  await db.insert(youtubeHolds).values({ hostPostId: postId, createdAt: nowIso(), ...values }).onConflictDoUpdate({ target: youtubeHolds.hostPostId, set: values });
+}
 
 /** Ask Upload-Post what happened to one post and keep its answer: results, sent or failed, and Upload-Post's own
  *  request id. Nothing is written when Upload-Post has no history for it yet. Returns the patch it wrote, if any.
@@ -38,11 +50,15 @@ export async function reconcilePost(r: HostPostRow): Promise<Partial<HostPostRow
     if (!history.length) return null;
     const hold = await holdOf(r.id);
     const pay = hold ? payloadOf(hold) : null;
-    const canHold = !!hold && !!pay && hold.attempts < MAX_YT_TRIES && !NO_AUTO_YOUTUBE.has(pay.username) && hold.state !== "gave_up";
+    const canHold = !!hold && !!pay && hold.attempts < MAX_YT_TRIES && !skipped(pay) && hold.state !== "gave_up";
     // We sent the YouTube upload again and Upload-Post has no newer row for it yet: it is still on its way.
     const onItsWay = hold?.state === "retried" && !youtubeSentAgain(history, hold.updatedAt);
     let results: PostResult[] = resultsFromHistory(history, Date.now(), canHold);
     if (onItsWay) results = results.map((x) => (x.platform === "youtube" ? { ...x, ok: false, url: "", error: "", waiting: true, retryAt: hold!.updatedAt } : x));
+    // Already waiting for a time: keep that time. (Upload-Post's message names a reset that may be a few minutes past by now,
+    // and working it out again would push the send a whole day on.)
+    const keepAt = hold?.state === "waiting" && hold.retryAt ? hold.retryAt : "";
+    if (keepAt) results = results.map((x) => (x.platform === "youtube" && x.waiting ? { ...x, retryAt: keepAt } : x));
     const failed = results.every((x) => !x.ok && !x.waiting);
     // Upload-Post's own request id (a queued post only gets one when it goes out): per-post analytics use it.
     const rid = history.find((h) => h.request_id)?.request_id ?? "";
@@ -84,7 +100,7 @@ export async function retryYoutubeHolds(): Promise<{ looked: number; sentAgain: 
   const [next] = await db.select().from(youtubeHolds).where(and(eq(youtubeHolds.state, "waiting"), ne(youtubeHolds.retryAt, ""), lte(youtubeHolds.retryAt, new Date(now).toISOString()))).orderBy(asc(youtubeHolds.retryAt)).limit(1);
   if (!next) return { looked, sentAgain: 0, gaveUp: 0 };
   const pay = payloadOf(next);
-  if (!pay || next.attempts >= MAX_YT_TRIES || NO_AUTO_YOUTUBE.has(pay.username)) {
+  if (!pay || next.attempts >= MAX_YT_TRIES || skipped(pay)) {
     await db.update(youtubeHolds).set({ state: "gave_up", retryAt: "", updatedAt: nowIso() }).where(eq(youtubeHolds.id, next.id));
     return { looked, sentAgain: 0, gaveUp: 1 };
   }
