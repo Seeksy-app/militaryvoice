@@ -4675,7 +4675,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: Come back, paste the key into Stream key and press Add Facebook. We've filled in the server for you."
+    "6 Step 6: Come back and paste the key into Stream key. Press the eye at the end of the Stream key box to check what you paste. Then press Add Facebook. We've filled in the server for you."
    ],
    [
     "li",

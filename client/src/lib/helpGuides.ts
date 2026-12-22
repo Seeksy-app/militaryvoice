@@ -458,7 +458,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Under **Add another place**, press **Facebook**.", shot: "go-live-on-facebook-3.webp", alt: "Connections, with Facebook highlighted under Add another place" },
       { text: "Press **Open it**. Facebook's Live Producer opens in a new tab.", shot: "go-live-on-facebook-4.webp", alt: "The Facebook steps, with Open it highlighted" },
       { text: "In Facebook, pick your profile or Page, choose **Streaming software**, tick **Use a persistent stream key**, and copy the **Stream key**.", external: true },
-      { text: "Come back, paste the key into **Stream key** and press **Add Facebook**. We've filled in the server for you.", shot: "go-live-on-facebook-6.webp", alt: "The stream key box filled in, with Add Facebook highlighted" },
+      { text: "Come back and paste the key into **Stream key**. Press the eye at the end of the **Stream key** box to check what you paste. Then press **Add Facebook**. We've filled in the server for you.", shot: "go-live-on-facebook-6.webp", alt: "The stream key box filled in, with Add Facebook highlighted" },
       { text: "Facebook now shows in colour at the top of **Studios**. Your next **Go live** goes there too.", shot: "go-live-on-facebook-7.webp", alt: "Studios, with the Facebook mark in colour at the top" },
     ],
     problems: [

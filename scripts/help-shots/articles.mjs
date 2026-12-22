@@ -983,7 +983,10 @@ const facebookLive = {
     await shoot("go-live-on-facebook-4.webp", { area: await top(key, 60), marks: await mark(page.getByTestId("studio-add-form-facebook").getByRole("link", { name: "Open it" })) });
     await key.fill("FB-1234567890-demo-key");
     await page.waitForTimeout(200);
-    await shoot("go-live-on-facebook-6.webp", { area: await top(key, 60), marks: await mark(key, page.getByTestId("studio-add-save")), phoneFocus: [0, 1] });
+    // The eye (UI/UX 595c4653) shows the key, so the picture shows what was pasted.
+    const eye = page.getByRole("button", { name: "Show the stream key" });
+    if (await eye.count()) { await eye.click(); await page.waitForTimeout(200); }
+    await shoot("go-live-on-facebook-6.webp", { area: await top(key, 60), marks: await mark(key, page.getByRole("button", { name: /stream key$/ }).first(), page.getByTestId("studio-add-save")), phoneFocus: [0, 2] });
     await page.getByTestId("studio-add-save").click();
     await page.waitForTimeout(800);
 

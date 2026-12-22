@@ -451,7 +451,7 @@ Add your Facebook stream key once, and every time you go live your show goes out
 3 Step 3: Under Add another place, press Facebook.
 4 Step 4: Press Open it. Facebook's Live Producer opens in a new tab.
 5 Step 5: In Facebook, pick your profile or Page, choose Streaming software, tick Use a persistent stream key, and copy the Stream key.
-6 Step 6: Come back, paste the key into Stream key and press Add Facebook. We've filled in the server for you.
+6 Step 6: Come back and paste the key into Stream key. Press the eye at the end of the Stream key box to check what you paste. Then press Add Facebook. We've filled in the server for you.
 7 Step 7: Facebook now shows in colour at the top of Studios. Your next Go live goes there too.
 If something goes wrong
 It worked once, then stopped The key wasn't a persistent one. Tick Use a persistent stream key in Facebook, copy it again and add it again.
