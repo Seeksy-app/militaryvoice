@@ -2738,7 +2738,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Reschedule (a calendar) shows once a guest is invited or booked. For a booking, it opens the page where the guest can pick another time, and they are told. For an invitation, it opens that invitation in Guests."
+    "Reschedule (a calendar with a clock) shows once a guest is invited or booked. For a booking, it opens the page where the guest can pick another time, and they are told. For an invitation, it opens that invitation in Guests."
    ],
    [
     "li",
