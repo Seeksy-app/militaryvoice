@@ -712,7 +712,7 @@ function shrinkPhoto(file: File): Promise<string> {
  * The guest card: type the guest's name, add their photo, and the show's card (host on one side, guest on the other, the
  * show's name along the foot) goes on the front and the back of the episode with the show's music under it.
  */
-function GuestCardButton({ onUse }: { onUse: (b: Bookend) => void }) {
+function GuestCardButton({ onUse, recordingId }: { onUse: (b: Bookend) => void; recordingId?: number }) {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -722,7 +722,7 @@ function GuestCardButton({ onUse }: { onUse: (b: Bookend) => void }) {
   const file = useRef<HTMLInputElement>(null);
   const make = async () => {
     setBusy(true);
-    try { setMade(await (await apiRequest("POST", "/api/host/guest-card", { guestName: name.trim(), photo })).json()); }
+    try { setMade(await (await apiRequest("POST", "/api/host/guest-card", { guestName: name.trim(), photo, recordingId })).json()); }
     catch (e) { toast({ title: "Couldn't make the card", description: ((e as Error).message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" }); }
     finally { setBusy(false); }
   };
@@ -846,7 +846,9 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
     const v = videoRef.current;
     if (!v) return;
     const tick = () => {
-      setPos({ t: v.currentTime, d: Number.isFinite(v.duration) ? v.duration : 0 });
+      // Until the player has read the file's length, the saved one (22 Dec 2026: a screen read "Length 0:00" while the video loaded).
+      const saved = (source === "clean" ? cleanOf(rec)?.durationSec : 0) || rec.durationSec || 0;
+      setPos({ t: v.currentTime, d: Number.isFinite(v.duration) && v.duration > 0 ? v.duration : saved });
       // Once, at the end mark: pause there and stay there (never back to the start, so it can't loop).
       if (stopAt.current !== null && v.currentTime >= stopAt.current) { v.pause(); stopClip(); }
     };
@@ -1431,7 +1433,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
                 <TimelineButton tip="Trim: only the start and end. Drag the yellow handles to where it should begin and finish." on={trimming} onClick={() => { setTrimming((v) => !v); setSel(null); }} testid="tool-trim">
                   <Brackets className="h-4 w-4" /> Trim start & end
                 </TimelineButton>
-                <GuestCardButton onUse={(b) => { setIntro(b); setOutro(b); }} />
+                <GuestCardButton recordingId={rec.id} onUse={(b) => { setIntro(b); setOutro(b); }} />
                 <span className="ml-1 text-sm tabular-nums text-muted-foreground" title="How long it will be" data-testid="tool-length">Length {hms(Math.max(0, keepLen - cutTotal) + addedLen.sec)}{addedLen.note}</span>
               </>
             }
@@ -1463,7 +1465,12 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
       </div>
       {tab === "edit" && (ed?.status === "failed" || sug?.status === "failed" || (sug?.status === "done" && sug.source === source && !(sug.items ?? []).length)) && (
         <p className="mt-2 text-xs text-muted-foreground">
-          {ed?.status === "failed" ? <span className="text-destructive">The last edit didn't work: {ed.error || "try again"}. </span> : null}
+          {ed?.status === "failed" ? (
+            /has a guest/.test(ed.error ?? "") && [intro, outro].some((b) => b?.name?.startsWith("Guest card"))
+              // The guest card is already on it: don't tell them to add what they just added.
+              ? <span className="text-destructive">We couldn't read the guest card yet. Press Save to Library again.</span>
+              : <span className="text-destructive">The last edit didn't work: {ed.error || "try again"}. </span>
+          ) : null}
           {sug?.status === "failed" ? <span className="text-destructive">The suggestions didn't work: {sug.error || "try again"}.</span> : sug?.status === "done" && !(sug.items ?? []).length ? "The SI found nothing to cut: it starts and ends cleanly." : null}
         </p>
       )}

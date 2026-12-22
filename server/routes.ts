@@ -9242,6 +9242,17 @@ export function registerRoutes(app: Express): void {
       const png = await renderGuestCard({ hostName: profile.hostName || "Host", hostPhoto, guestName, guestPhoto, footerLeft: gc.footerLeft, footerRight: gc.footerRight });
       const key = `show-assets/gc-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.png`;
       await putRecordingObject(key, png, "image/png");
+      // The editor says which recording the card is for: keep who the guest is (name and photo) for it, so a voiced intro
+      // or outro made for the same recording names them too, instead of the "this episode has a guest" check (22 Dec 2026).
+      const recId = Number(req.body?.recordingId);
+      if (Number.isSafeInteger(recId) && recId > 0) {
+        const own = await storage.getRecording(recId);
+        if (own && own.email.trim().toLowerCase() === email) {
+          const photoKey = `show-assets/gp-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.jpg`;
+          await putRecordingObject(photoKey, guestPhoto, "image/jpeg");
+          await storage.setSetting(`cardguest:${recId}`, JSON.stringify({ name: guestName, photoKey }));
+        }
+      }
       const preview = await sharp(png).resize(960).jpeg({ quality: 82 }).toBuffer();
       res.json({ key, sec: gc.sec, preview: `data:image/jpeg;base64,${preview.toString("base64")}` });
     } catch (err) {
@@ -9292,7 +9303,12 @@ export function registerRoutes(app: Express): void {
       const preset = await voicedPreset(email);
       if (!preset?.on) return res.status(409).json({ message: "This show has no voiced intro yet. Set it up in Settings, Intro & outro." });
       const pv = prev?.voiced;
-      const named = typeof b.guestName === "string" ? b.guestName.trim().slice(0, 120) : undefined;
+      // The guest made in the editor's Guest card for this recording counts as named (22 Dec 2026): a voiced end made
+      // after it names them and has their photo, and the solo check ("this episode has a guest") is not carried over.
+      let cardGuest: { name?: string; photoKey?: string } = {};
+      try { cardGuest = JSON.parse((await storage.getSetting(`cardguest:${rec.id}`)) ?? "{}"); } catch { cardGuest = {}; }
+      // Only while no guest is known yet: a guest already named on the recording is not overwritten by an older card.
+      const named = typeof b.guestName === "string" ? b.guestName.trim().slice(0, 120) : !pv?.guestName?.trim() && cardGuest.name?.trim() ? cardGuest.name.trim().slice(0, 120) : undefined;
       // The guest it was sent in with (Send us a recording, 18 Dec 2026): no one types them again.
       const sentWith = await guestForRecording(rec.id).catch(() => null);
       const guestName = named ?? pv?.guestName ?? sentWith?.name;
@@ -9305,6 +9321,7 @@ export function registerRoutes(app: Express): void {
       else {
         // A new guest needs their photo: one the editor uploaded, or the "next guest" set ahead under the same name.
         let photoKey = key(b.guestPhotoKey);
+        if (!photoKey && guestName && cardGuest.photoKey && cardGuest.name?.trim().toLowerCase() === guestName.toLowerCase()) photoKey = key(cardGuest.photoKey);
         if (!photoKey && guestName && sentWith?.photoKey && sentWith.name.toLowerCase() === guestName.toLowerCase()) photoKey = sentWith.photoKey;
         if (!photoKey && guestName) {
           try { const ng = JSON.parse((await storage.getSetting(`nextguest:${email}`)) ?? "{}") as { name?: string; photoKey?: string }; if (ng.name?.trim().toLowerCase() === guestName.toLowerCase()) photoKey = ng.photoKey; } catch { /* none */ }
