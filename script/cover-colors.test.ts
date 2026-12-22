@@ -1,7 +1,7 @@
 // "From your cover art": the four colors read from a cover must read on every look. Run: npx tsx --test script/cover-colors.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readableBrand, ratio } from "../shared/siteLook.js";
+import { readableBrand, onAccent, ratio } from "../shared/siteLook.js";
 import { brandFromPixels } from "../server/siteColors.js";
 
 const solid = (r: number, g: number, b: number, n = 4000) => { const px = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; px[i * 4 + 3] = 255; } return px; };
@@ -38,4 +38,12 @@ test("readableBrand moves only what it must: a fine set is returned as it came, 
 test("a dark paper moves the colors toward white instead", () => {
   const c = readableBrand({ accent: "#111111", ink: "#222222", sand: "#1a1a1a", paper: "#0b0b0b" });
   assert.ok(ratio(c.ink, "#0b0b0b") >= 9 && ratio(c.accent, "#0b0b0b") >= 4.5);
+});
+
+test("the words on the accent button read too (4.5:1), on light and dark papers and every cover color", () => {
+  for (const paper of ["#faf7f2", "#ffffff", "#0b0b0b", "#1a2233"]) for (const accent of ["#777777", "#808080", "#00a0a0", "#c08000", "#5a5aff", "#f5d90a", "#222222"]) {
+    const c = readableBrand({ accent, ink: "#14213d", sand: "#e8dcc4", paper });
+    assert.ok(ratio(onAccent(c.accent), c.accent) >= 4.5, `${accent} on ${paper} -> ${c.accent}`);
+    assert.ok(ratio(c.accent, paper) >= 4.5, `accent link ${accent} on ${paper}`);
+  }
 });

@@ -43,6 +43,8 @@ export function readableBrand(c: { accent: string; ink: string; sand: string; pa
   const to = lum(c.paper) > 0.4 ? "#000000" : "#ffffff";
   let ink = reads(c.ink, c.paper, 9, to);
   ink = reads(ink, c.sand, 7, to);
-  const accent = reads(c.accent, c.paper, 4.5, to);
+  let accent = reads(c.accent, c.paper, 4.5, to);
+  // The words on a button of this color (white or near-black, see onAccent) must read too, 4.5:1; a mid-tone accent on a dark paper can miss.
+  for (let i = 0; i < 16 && ratio(onAccent(accent), accent) < 4.5; i++) accent = mix(accent, to === "#000000" ? "#000000" : "#ffffff", 0.1);
   return { accent, ink, sand: c.sand, paper: c.paper };
 }
