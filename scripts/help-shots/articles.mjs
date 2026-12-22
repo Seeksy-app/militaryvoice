@@ -683,6 +683,7 @@ const putBackDeleted = {
     await shoot("put-back-deleted-2.webp", { area: rows, marks: await mark(page.getByText(/days left/).first()) });
     await shoot("put-back-deleted-3.webp", { area: rows, marks: await mark(page.getByTestId("trash-restore-71")) });
     // The phone picture from the real 390 layout (UI/UX's d81c0c34 gives the name the whole row there).
+    await shootPhone("put-back-deleted-2.webp", { around: page.locator("li").filter({ hasText: "Episode 9: Lessons from the field" }).first(), marks: [page.getByText(/days left/).first()] });
     await shootPhone("put-back-deleted-3.webp", { around: page.getByText("Episode 9: Lessons from the field").first(), marks: [page.getByTestId("trash-restore-71")] });
     // Not from the phone layout yet: at 390 the page squeezes each name to a letter (sent to UI/UX, 22 Dec). The close crop reads fine.
   },
