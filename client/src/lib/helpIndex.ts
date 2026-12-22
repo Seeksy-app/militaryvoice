@@ -345,7 +345,7 @@ export const HELP_INDEX: HelpEntry[] = [
   {
     title: "Your podcast episodes on YouTube",
     summary: "Per show, pick one: Post my videos, or Audio only from your feed. Never the same video twice.",
-    href: "/help/podcast#youtube",
+    href: "/help/show-on-youtube",
     keywords: "podcast youtube publish episode video post my videos audio only youtube music youtube studio rss public unlisted don't post post it open undo try again post again twice duplicate replace",
     audience: "podcasters",
     category: "growing",

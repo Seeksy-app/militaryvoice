@@ -1291,5 +1291,38 @@ const takeDown = {
   },
 };
 
+// ---- Put your show on YouTube -----------------------------------------------------------------------------------
+let ytMode = "";
+const showOnYoutube = {
+  slug: "show-on-youtube",
+  routes: {
+    "GET /api/host/hosting": () => ({ ...hostedWithShow({ directories: "{}", youtubeMode: ytMode }), youtubeReady: true }),
+    "PATCH /api/host/hosting/shows/*": (req) => { const b = JSON.parse(req.postData() || "{}"); if (b.youtubeMode) ytMode = b.youtubeMode; return { ok: true }; },
+  },
+  async shots({ page, go, mark, shoot }) {
+    ytMode = "";
+    await go("/host/dashboard/podcast");
+    await shoot("show-on-youtube-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
+    const tab = page.getByRole("tab", { name: /^Directory/ });
+    await shoot("show-on-youtube-2.webp", { area: { x: 270, y: 0, width: 760, height: 230 }, marks: await mark(tab) });
+    await tab.click();
+    const sec = page.getByTestId("hosting-youtube-section");
+    await sec.waitFor();
+    await sec.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    const area = async () => { const b = await sec.boundingBox(); const y = Math.max(0, b.y - 16); return { x: b.x - 16, y, width: b.width + 32, height: Math.min(800 - y, b.height + 32) }; };
+    await shoot("show-on-youtube-3.webp", { area: await area(), marks: await mark(page.getByTestId("hosting-yt-pick-video"), page.getByTestId("hosting-yt-pick-audio")) });
+    await page.getByTestId("hosting-yt-pick-video").click();
+    await page.waitForTimeout(800);
+    await shoot("show-on-youtube-4.webp", { area: await area(), marks: await mark(page.getByTestId("hosting-yt-video")) });
+    await page.getByTestId("hosting-yt-pick-audio").click();
+    await page.waitForTimeout(800);
+    // Audio only opens its steps by itself: the feed's Copy button and the YouTube Studio link.
+    const copy = sec.getByRole("button", { name: /^Copy/ }).first();
+    await copy.waitFor();
+    await shoot("show-on-youtube-5.webp", { area: await area(), marks: await mark(copy, sec.getByRole("link", { name: /Open YouTube Studio/ }).first()) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube];

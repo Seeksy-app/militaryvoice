@@ -625,6 +625,32 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Podcast → Settings → Redirect"],
   },
   {
+    slug: "show-on-youtube",
+    section: "growing",
+    title: "Put your podcast on YouTube",
+    lead: "Pick one of two ways: we post each video episode to your channel, or YouTube makes an audio show from your feed.",
+    before: ["To post your videos, connect your YouTube channel once. See [Connect your YouTube channel](/help/connect-youtube)."],
+    steps: [
+      { text: "In the menu, press **Podcast**.", shot: "show-on-youtube-1.webp", alt: "The menu, with Podcast highlighted" },
+      { text: "Press **Directory**.", shot: "show-on-youtube-2.webp", alt: "Your podcast, with the Directory tab highlighted" },
+      { text: "Under **YouTube**, pick **Post my videos** or **Audio only**. Pick one: doing both puts every episode on your channel twice.", shot: "show-on-youtube-3.webp", alt: "The YouTube box, with Post my videos and Audio only highlighted" },
+      { text: "With **Post my videos**, each episode made from a video goes to your channel when you publish it, with its title, notes and picture.", shot: "show-on-youtube-4.webp", alt: "Post my videos picked, with what happens to your episodes highlighted" },
+      { text: "With **Audio only**, press **Copy** beside your feed, then **Open YouTube Studio**.", shot: "show-on-youtube-5.webp", alt: "Audio only picked, with Open YouTube Studio and Copy highlighted" },
+      { text: "In YouTube Studio, press **Create**, then **New podcast**, and submit an RSS feed. Paste your feed and confirm with the code YouTube emails you.", external: true },
+    ],
+    problems: [
+      ["It says **Connect your YouTube channel first**", "Press **Connect YouTube** and add your channel, then come back."],
+      ["Episodes show up on your channel twice", "You set up both ways. Keep one: pick it under **YouTube**, and remove the other in YouTube Studio."],
+      ["You deleted an episode, but it's still on YouTube", "Deleting it here doesn't touch YouTube. Remove it in YouTube Studio."],
+    ],
+    related: [
+      { title: "Connect your YouTube channel", href: "/help/connect-youtube" },
+      { title: "Get your podcast on Apple Podcasts and Spotify", href: "/help/list-on-apple-and-spotify" },
+      { title: "Host your podcast", href: "/help/host-your-podcast" },
+    ],
+    screens: ["Podcast → Directory → YouTube"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",
