@@ -3,49 +3,48 @@
 // posting queue. Unticked: nothing posts. The tick is kept as the episode's id in one setting (no new column), and is
 // taken out of it the moment it has been acted on, so a clip is never posted twice from here. The posting itself is
 // postEpisodeClips (server/episodeClips.ts), which also skips any clip already posted.
-import { and, eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, storage } from "./storage.js";
-import { clips, hostPosts, hostedEpisodes } from "../shared/schema.js";
+import { hostedEpisodes } from "../shared/schema.js";
 import { postEpisodeClips } from "./episodeClips.js";
 
 const KEY = "post-clips-pending";
+type Pending = { ids: number[]; platforms: Record<string, string[]> };
 
-const read = async (): Promise<number[]> => {
+const read = async (): Promise<Pending> => {
   try {
-    const v = JSON.parse((await storage.getSetting(KEY)) || "{}") as { ids?: unknown };
-    return Array.isArray(v.ids) ? v.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
-  } catch { return []; }
+    const v = JSON.parse((await storage.getSetting(KEY)) || "{}") as { ids?: unknown; platforms?: unknown };
+    const ids = Array.isArray(v.ids) ? v.ids.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+    const platforms = v.platforms && typeof v.platforms === "object" ? (v.platforms as Record<string, string[]>) : {};
+    return { ids, platforms };
+  } catch { return { ids: [], platforms: {} }; }
 };
-const write = (ids: number[]) => storage.setSetting(KEY, JSON.stringify({ ids: Array.from(new Set(ids)).slice(-500) }));
+const write = (p: Pending) => {
+  const ids = Array.from(new Set(p.ids)).slice(-500);
+  const platforms: Record<string, string[]> = {};
+  for (const id of ids) if (p.platforms[String(id)]?.length) platforms[String(id)] = p.platforms[String(id)];
+  return storage.setSetting(KEY, JSON.stringify({ ids, platforms }));
+};
 
-/** The tick for one episode: on or off. */
-export async function setClipTick(episodeId: number, on: boolean): Promise<void> {
-  const ids = await read();
-  if (on === ids.includes(episodeId)) return;
-  await write(on ? [...ids, episodeId] : ids.filter((x) => x !== episodeId));
+/** The tick for one episode: on or off, and the accounts they chose under it (none chosen = their usual ones). */
+export async function setClipTick(episodeId: number, on: boolean, platforms?: string[]): Promise<void> {
+  const cur = await read();
+  const has = cur.ids.includes(episodeId);
+  const chosen = platforms?.length ? platforms : undefined;
+  if (on === has && !chosen) return;
+  const next: Pending = { ids: on ? [...cur.ids.filter((x) => x !== episodeId), episodeId] : cur.ids.filter((x) => x !== episodeId), platforms: { ...cur.platforms } };
+  if (on && chosen) next.platforms[String(episodeId)] = chosen; else delete next.platforms[String(episodeId)];
+  await write(next);
 }
 
-export const clipTickOn = async (episodeId: number): Promise<boolean> => (await read()).includes(episodeId);
-export const clipTickIds = read;
-
-/** How many clips of each recording are not posted yet (a recording with none is left out). */
-export async function unpostedClips(recordingIds: number[]): Promise<Map<number, number>> {
-  const out = new Map<number, number>();
-  const ids = Array.from(new Set(recordingIds.filter((n) => n > 0)));
-  if (!ids.length) return out;
-  const rows = await db.select({ id: clips.id, recordingId: clips.recordingId }).from(clips).where(inArray(clips.recordingId, ids)).catch(() => []);
-  if (!rows.length) return out;
-  const posted = new Set((await db.select({ ref: hostPosts.refId }).from(hostPosts)
-    .where(and(eq(hostPosts.kind, "clip"), inArray(hostPosts.refId, rows.map((r) => r.id)))).catch(() => [])).map((r) => r.ref));
-  for (const r of rows) if (!posted.has(r.id)) out.set(r.recordingId, (out.get(r.recordingId) ?? 0) + 1);
-  return out;
-}
+export const clipTickOn = async (episodeId: number): Promise<boolean> => (await read()).ids.includes(episodeId);
+export const clipTickIds = async (): Promise<number[]> => (await read()).ids;
 
 /**
  * If the episode has the tick and is out, take the tick off first (so nothing can post twice from here) and post its clips.
  * Never throws: a clip that can't be posted must never undo or hold up a publish.
  */
-export async function postClipsIfDue(episodeId: number): Promise<{ posted: number; skipped: number; reason?: string } | null> {
+export async function postClipsIfDue(episodeId: number): Promise<{ posted: number; skipped: number; queued: number; reason?: string } | null> {
   try {
     if (!(await clipTickOn(episodeId))) return null;
     const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, episodeId)).limit(1);
@@ -54,8 +53,9 @@ export async function postClipsIfDue(episodeId: number): Promise<{ posted: numbe
     if (e.status !== "published") { await setClipTick(episodeId, false); return null; }
     const out = !!e.publishedAt && Date.parse(e.publishedAt) <= Date.now() && !!(e.audioKey || e.audioUrl);
     if (!out) return null;
+    const chosen = (await read()).platforms[String(episodeId)];
     await setClipTick(episodeId, false);
-    return await postEpisodeClips(episodeId);
+    return await postEpisodeClips(episodeId, chosen?.length ? { platforms: chosen } : {});
   } catch (err) {
     console.error(`Post associated clips for episode ${episodeId}: ${(err as Error).message}`);
     return null;
