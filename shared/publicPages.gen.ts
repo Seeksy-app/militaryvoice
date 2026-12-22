@@ -1502,6 +1502,16 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "Upload a video Put a video from your computer in your Library, ready for Pōstify to make clips and a clean episode. 5 steps",
+    "/help/upload-a-video"
+   ],
+   [
+    "li",
+    "Connect Zoom Connect once, and your Zoom cloud recordings come into your Library by themselves, ready for clips. 6 steps",
+    "/help/connect-zoom"
+   ],
+   [
+    "li",
     "What Zoom adds: your calls turned into episodes and clips",
     "/help/zoom-story"
    ],
@@ -1509,16 +1519,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Send us a Zoom recording",
     "/help/send-a-recording"
-   ],
-   [
-    "li",
-    "Bring your Zoom recordings into your Library",
-    "/help/zoom"
-   ],
-   [
-    "li",
-    "Import past Zoom recordings",
-    "/help/zoom#use"
    ],
    [
     "li",
@@ -1635,8 +1635,18 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Get your podcast into Apple Podcasts and Spotify",
-    "/help/podcast"
+    "Get your podcast on Apple Podcasts and Spotify List your show once on each, and every new episode shows up there by itself. 7 steps",
+    "/help/list-on-apple-and-spotify"
+   ],
+   [
+    "li",
+    "Change the top of your SmartLink Put your photo right across the top of your SmartLink, with your name over it. 5 steps",
+    "/help/smartlink-hero"
+   ],
+   [
+    "li",
+    "Add your Spotify numbers Spotify doesn't share its plays with any host, so upload them and see them beside your other downloads. 5 steps",
+    "/help/spotify-stats"
    ],
    [
     "li",
@@ -1682,11 +1692,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Delete one podcast episode",
     "/help/podcast#unlist"
-   ],
-   [
-    "li",
-    "Change the top of your SmartLink",
-    "/help/smartlink#hero"
    ],
    [
     "li",
@@ -3296,6 +3301,595 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Record in your studio",
     "/help/record-in-your-studio"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/list-on-apple-and-spotify": {
+  "title": "Get your podcast on Apple Podcasts and Spotify — MilitaryVoices.io help",
+  "description": "List your show once on each, and every new episode shows up there by itself.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · GROWING IT",
+    "/help#growing"
+   ],
+   [
+    "h1",
+    "Get your podcast on Apple Podcasts and Spotify"
+   ],
+   [
+    "p",
+    "List your show once on each, and every new episode shows up there by itself."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "Your show is hosted here, with at least one episode out."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Podcast."
+   ],
+   [
+    "li",
+    "2 Step 2: Press the Directory tab."
+   ],
+   [
+    "li",
+    "3 Step 3: Press List it beside Apple Podcasts."
+   ],
+   [
+    "li",
+    "4 Step 4: Press Open Apple Podcasts. We copy your feed address for you."
+   ],
+   [
+    "li",
+    "5 Step 5: On Apple's page, sign in with your Apple ID. Choose to add a show with an RSS feed, paste your feed, and submit. Apple checks it, usually in a day or two."
+   ],
+   [
+    "li",
+    "6 Step 6: Once Apple says it's live, paste your show's Apple link in the box and press Save link. Your SmartLink links to it."
+   ],
+   [
+    "li",
+    "7 Step 7: Now press List it beside Spotify and do the same. Spotify emails a code to your owner email: type it in. It's usually live within a few hours."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "The tab says Directory · to do"
+   ],
+   [
+    "dd",
+    "Your show needs a few things before the apps take it. The list at the top of Directory says what's left."
+   ],
+   [
+    "dt",
+    "Spotify's code didn't come"
+   ],
+   [
+    "dd",
+    "It goes to your show's owner email. Check it under Settings, and look in spam."
+   ],
+   [
+    "dt",
+    "Apple turned it down"
+   ],
+   [
+    "dd",
+    "Apple's email says why. Fix it in Settings, then submit again on Apple's page."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Host your podcast",
+    "/help/host-your-podcast"
+   ],
+   [
+    "li",
+    "Move your podcast to or from another host",
+    "/help/podcast#move"
+   ],
+   [
+    "li",
+    "Add your Spotify numbers",
+    "/help/spotify-stats"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/upload-a-video": {
+  "title": "Upload a video — MilitaryVoices.io help",
+  "description": "Put a video from your computer in your Library, ready for Pōstify to make clips and a clean episode.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
+   ],
+   [
+    "h1",
+    "Upload a video"
+   ],
+   [
+    "p",
+    "Put a video from your computer in your Library, ready for Pōstify to make clips and a clean episode."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "A video on your computer: MP4, MOV or WebM, up to 2GB."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Library."
+   ],
+   [
+    "li",
+    "2 Step 2: Press Upload a video."
+   ],
+   [
+    "li",
+    "3 Step 3: Your computer shows its files. Double-click your video, or drag it straight onto the Library page."
+   ],
+   [
+    "li",
+    "4 Step 4: Wait for the upload to finish. Your video shows up as a card in your Library."
+   ],
+   [
+    "li",
+    "5 Step 5: Press Pōstify it on its card to make your clips and a clean episode."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "It says That isn't a video"
+   ],
+   [
+    "dd",
+    "Upload an MP4, MOV or WebM file."
+   ],
+   [
+    "dt",
+    "It says That file is over 2GB"
+   ],
+   [
+    "dd",
+    "Export a smaller copy (1080p is plenty) and upload that."
+   ],
+   [
+    "dt",
+    "Your recording is on Zoom"
+   ],
+   [
+    "dd",
+    "Connect Zoom instead, and your recordings come in by themselves."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Connect Zoom",
+    "/help/connect-zoom"
+   ],
+   [
+    "li",
+    "Make clips with captions",
+    "/help/clips-with-captions"
+   ],
+   [
+    "li",
+    "Your Library",
+    "/help/library"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/smartlink-hero": {
+  "title": "Change the top of your SmartLink — MilitaryVoices.io help",
+  "description": "Put your photo right across the top of your SmartLink, with your name over it.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · GROWING IT",
+    "/help#growing"
+   ],
+   [
+    "h1",
+    "Change the top of your SmartLink"
+   ],
+   [
+    "p",
+    "Put your photo right across the top of your SmartLink, with your name over it."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "A photo on your SmartLink. Hero uses it across the top."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press SmartLink."
+   ],
+   [
+    "li",
+    "2 Step 2: Press the Design tab."
+   ],
+   [
+    "li",
+    "3 Step 3: Under Top of the page, press Hero."
+   ],
+   [
+    "li",
+    "4 Step 4: Move the sliders until it looks right: Name size, Name position, Photo position and Photo size."
+   ],
+   [
+    "li",
+    "5 Step 5: Check the phone preview on the right. Your changes save by themselves."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "The sliders don't show"
+   ],
+   [
+    "dd",
+    "Add a photo first, on the Profile tab."
+   ],
+   [
+    "dt",
+    "The photo cuts off a head"
+   ],
+   [
+    "dd",
+    "Move Photo position until it fits. Reset puts every slider back."
+   ],
+   [
+    "dt",
+    "Your photo already says your name"
+   ],
+   [
+    "dd",
+    "Turn off Show my name."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "What is a SmartLink?",
+    "/faq#what-is-a-smartlink"
+   ],
+   [
+    "li",
+    "Make a talking intro",
+    "/help/smartlink#intro"
+   ],
+   [
+    "li",
+    "Your podcast website",
+    "/help/smartlink#website"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/connect-zoom": {
+  "title": "Connect Zoom — MilitaryVoices.io help",
+  "description": "Connect once, and your Zoom cloud recordings come into your Library by themselves, ready for clips.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
+   ],
+   [
+    "h1",
+    "Connect Zoom"
+   ],
+   [
+    "p",
+    "Connect once, and your Zoom cloud recordings come into your Library by themselves, ready for clips."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "A Zoom plan with cloud recording. It comes with Zoom's paid plans."
+   ],
+   [
+    "li",
+    "1 Step 1: Press your account picture at the top right, then Integrations."
+   ],
+   [
+    "li",
+    "2 Step 2: On the Zoom card, press Connect Zoom."
+   ],
+   [
+    "li",
+    "3 Step 3: Zoom opens. Sign in if it asks, then press Allow."
+   ],
+   [
+    "li",
+    "4 Step 4: You're back here, and the card says Connected as with your Zoom email. New cloud recordings now come in by themselves."
+   ],
+   [
+    "li",
+    "5 Step 5: To bring in older ones, press Import past."
+   ],
+   [
+    "li",
+    "6 Step 6: Tick the recordings you want, then press Import."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "It says Zoom wasn't connected"
+   ],
+   [
+    "dd",
+    "You pressed Decline. Nothing was saved: press Connect Zoom again."
+   ],
+   [
+    "dt",
+    "It says That took too long"
+   ],
+   [
+    "dd",
+    "The approval waited over 15 minutes. Press Connect Zoom again."
+   ],
+   [
+    "dt",
+    "A recording isn't in the list"
+   ],
+   [
+    "dd",
+    "Only cloud recordings show. Press Look further back for older ones."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Upload a video",
+    "/help/upload-a-video"
+   ],
+   [
+    "li",
+    "How Zoom works with your Library",
+    "/help/zoom"
+   ],
+   [
+    "li",
+    "Send us a recording",
+    "/help/send-a-recording"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/spotify-stats": {
+  "title": "Add your Spotify numbers — MilitaryVoices.io help",
+  "description": "Spotify doesn't share its plays with any host, so upload them and see them beside your other downloads.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · GROWING IT",
+    "/help#growing"
+   ],
+   [
+    "h1",
+    "Add your Spotify numbers"
+   ],
+   [
+    "p",
+    "Spotify doesn't share its plays with any host, so upload them and see them beside your other downloads."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "Your show is on Spotify, and you can sign in to Spotify for Creators."
+   ],
+   [
+    "li",
+    "1 Step 1: Sign in at creators.spotify.com, open your show and choose Analytics."
+   ],
+   [
+    "li",
+    "2 Step 2: On Plays, Episodes and Audience, press Export. Each one saves a file to your computer."
+   ],
+   [
+    "li",
+    "3 Step 3: Here, in the menu, press Podcast, then the Analytics tab."
+   ],
+   [
+    "li",
+    "4 Step 4: Press the Spotify tab."
+   ],
+   [
+    "li",
+    "5 Step 5: Press Upload CSVs and pick all the files at once. We tell you which ones we read."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Your show is hosted somewhere else"
+   ],
+   [
+    "dd",
+    "Open Integrations from your account picture. Under Podcast stats, press Upload CSVs beside Spotify."
+   ],
+   [
+    "dt",
+    "The numbers stopped changing"
+   ],
+   [
+    "dd",
+    "Spotify doesn't send them on its own. Export and upload again about once a month. The button says Update when it's time."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Get your podcast on Apple Podcasts and Spotify",
+    "/help/list-on-apple-and-spotify"
+   ],
+   [
+    "li",
+    "Why Spotify shows plays, not downloads",
+    "/help/stats#plays"
+   ],
+   [
+    "li",
+    "Your podcast stats",
+    "/help/stats"
    ],
    [
     "h2",
@@ -6286,4 +6880,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your SmartLink"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
