@@ -45,14 +45,12 @@ export const HELP_PAGES: readonly { path: string; title: string }[] = [
   { path: "/help/guests", title: "Invite podcast guests" },
   { path: "/help/postify", title: "Pōstify: clips, captions, trims and music" },
   { path: "/help/library", title: "Your Library: recordings, versions and clips" },
-  { path: "/help/send-a-recording", title: "Send us a recording from a share link" },
+  { path: "/help/send-a-recording", title: "Send us a Zoom recording" },
   { path: "/help/zoom", title: "Connect Zoom so cloud recordings arrive in your Library" },
-  { path: "/help/zoom-story", title: "Turn a Zoom call into an episode" },
   { path: "/help/youtube", title: "Connect YouTube and go live there" },
-  { path: "/help/facebook", title: "Connect Facebook" },
   { path: "/help/smartlink", title: "Your SmartLink: one link for your show" },
   { path: "/help/stats", title: "Your podcast stats" },
-  { path: "/help/credits", title: "Credits and what they pay for" },
+  { path: "/help/credits", title: "See your credits and get more" },
   { path: "/help/account", title: "Your account and plan" },
 ];
 

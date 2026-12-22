@@ -22,8 +22,8 @@ const PAGES = [
   "/help/host-your-podcast", "/help/invite-a-guest", "/help/clips-with-captions", "/help/connect-youtube", "/help/post-a-clip",
   "/help/record-in-your-studio", "/help/change-your-plan", "/help/find-a-guest",
   "/help/list-on-apple-and-spotify", "/help/upload-a-video", "/help/smartlink-hero", "/help/connect-zoom", "/help/spotify-stats", "/help/edit-your-episode", "/help/put-back-deleted", "/help/cohost-in-your-studio", "/help/youtube-stream-key", "/help/music-intro-outro", "/help/go-live-from-your-studio", "/help/go-live-on-facebook", "/help/switch-scenes", "/help/booking-page", "/help/trim-a-clip",
-  "/help/podcast", "/help/studio", "/help/guests", "/help/postify", "/help/library", "/help/send-a-recording", "/help/zoom", "/help/zoom-story",
-  "/help/youtube", "/help/facebook", "/help/smartlink", "/help/stats", "/help/credits", "/help/account",
+  "/help/podcast", "/help/studio", "/help/guests", "/help/postify", "/help/library", "/help/send-a-recording", "/help/zoom",
+  "/help/youtube", "/help/smartlink", "/help/stats", "/help/credits", "/help/account",
 ];
 
 // Runs in the page: waits for the app to render, then writes what it found into <pre id="mv-out">.

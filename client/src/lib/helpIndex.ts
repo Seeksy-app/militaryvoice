@@ -121,7 +121,7 @@ export const HELP_INDEX: HelpEntry[] = [
   {
     title: "What Zoom adds: your calls turned into episodes and clips",
     summary: "Connect Zoom once and every cloud recording lands in your Library, ready for Pōstify's clips, a clean episode, your podcast and social.",
-    href: "/help/zoom-story",
+    href: "/help/connect-zoom",
     keywords: "zoom why benefits what does it do meeting call recording clips captions episode podcast social automatic library postify pōstify",
     audience: "podcasters",
     category: "making",
@@ -463,8 +463,8 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "start",
   },
   {
-    title: "What uses credits",
-    summary: "Everything that costs a credit: Pōstify episodes, more clips, a clip you mark, cleaning again, and Discovery past your monthly ones.",
+    title: "See your credits and get more",
+    summary: "Plan & billing shows your credits and where they went, and Buy 50 credits tops you up. Pōstify clips, cleaning again and Discovery past your monthly ones use them.",
     href: "/help/credits",
     keywords: "credits tokens what uses credits cost how many credits episode clip animated classic more clips clean again refund no talking buy credits pack top up extra credits limit balance contact email full profile out of credits",
     audience: "podcasters",

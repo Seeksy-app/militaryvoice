@@ -231,6 +231,8 @@
     { "source": "/room", "destination": "/my-studio", "statusCode": 301 },
     { "source": "/room/join/:token", "destination": "/my-studio/join/:token", "statusCode": 301 },
     { "source": "/help/rooms", "destination": "/help/studio", "statusCode": 301 },
+    { "source": "/help/facebook", "destination": "/help/go-live-on-facebook", "statusCode": 301 },
+    { "source": "/help/zoom-story", "destination": "/help/connect-zoom", "statusCode": 301 },
     {
       "source": "/((?:feed|e)/.*)",
       "has": [

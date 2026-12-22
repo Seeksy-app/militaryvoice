@@ -104,10 +104,6 @@ export const CLIENT_ROUTES: ClientRoute[] = [
   "nest": false
  },
  {
-  "path": "/help/send-a-recording",
-  "nest": false
- },
- {
   "path": "/help/zoom-story",
   "nest": false
  },
@@ -137,10 +133,6 @@ export const CLIENT_ROUTES: ClientRoute[] = [
  },
  {
   "path": "/help/account",
-  "nest": false
- },
- {
-  "path": "/help/credits",
   "nest": false
  },
  {
@@ -446,6 +438,16 @@ export const VERCEL_REDIRECTS: VercelRule[] = [
  {
   "source": "/help/rooms",
   "destination": "/help/studio",
+  "status": 301
+ },
+ {
+  "source": "/help/facebook",
+  "destination": "/help/go-live-on-facebook",
+  "status": 301
+ },
+ {
+  "source": "/help/zoom-story",
+  "destination": "/help/connect-zoom",
   "status": 301
  },
  {

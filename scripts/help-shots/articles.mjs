@@ -1175,5 +1175,87 @@ const trimAClip = {
   },
 };
 
+// ---- See your credits and get more -------------------------------------------------------------------------------
+const creditRow = (id, days, delta, kind, reason, balanceAfter, episode = null) => ({ id, at: iso(-days), delta, kind, reason, episode, extra: 0, balanceAfter });
+const credits = {
+  slug: "credits",
+  routes: {
+    "GET /api/host/features": () => { const f = freeFeatures(); return { ...f, beta: { ...f.beta, tokens: 67 } }; },
+    "GET /api/postify/credits/history": { balance: 67, next: null, rows: [
+      creditRow(6, 1, -12, "spend", "Pōstify: 6 clips with animated captions", 67, { id: 601, title: "Episode 12: Coming home" }),
+      creditRow(5, 6, 50, "pack", "Bought 50 credits", 79),
+      creditRow(4, 9, -1, "spend", "Cleaned an episode again", 29, { id: 603, title: "Episode 10: The long road" }),
+      creditRow(3, 11, 12, "refund", "Credits back: no talking to clip", 30),
+      creditRow(2, 12, -12, "spend", "Pōstify: 6 clips with animated captions", 18, { id: 602, title: "Episode 11: First day back" }),
+      creditRow(1, 20, 30, "monthly", "Your monthly credits", 30),
+    ] },
+  },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard");
+    await page.getByTestId("topbar-account").click();
+    const item = page.getByTestId("account-billing");
+    await item.waitFor();
+    await page.waitForTimeout(250);
+    await shoot("credits-1.webp", { area: { x: 520, y: 0, width: 760, height: 420 }, marks: await mark(page.getByTestId("topbar-account"), item) });
+    await item.click();
+    await page.getByTestId("billing-buy-credits").waitFor();
+    await page.waitForTimeout(400);
+    const sec = page.locator("section", { has: page.getByTestId("billing-buy-credits") });
+    await sec.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const b = await sec.boundingBox();
+    const area = { x: b.x - 16, y: Math.max(0, b.y - 16), width: b.width + 32, height: b.height + 32 };
+    await shoot("credits-2.webp", { area, marks: await mark(page.getByTestId("billing-credits-log")) });
+    await page.getByTestId("billing-credits-log").click();
+    const dlg = page.getByRole("dialog");
+    await dlg.getByText("Where your credits went").waitFor();
+    await page.waitForTimeout(600);
+    await shoot("credits-3.webp", { area: dlg, marks: [] });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    await shoot("credits-4.webp", { area, marks: await mark(page.getByTestId("billing-buy-credits")) });
+  },
+};
+
+// ---- Send us a Zoom recording ------------------------------------------------------------------------------------
+let sentIn = [];
+const sentRow = (id, note, status, days) => ({ id, showId: 1, site: "zoom.us", note, publishDate: "", status, createdAt: iso(-days) });
+const sendARecording = {
+  slug: "send-a-recording",
+  routes: {
+    "GET /api/host/recordings": allRecs.slice(2),
+    "GET /api/host/recordings-in": () => ({ sent: sentIn, nextDate: "", shows: [{ id: 1, title: "The Demo Show", nextDate: "" }], guest: true }),
+    "POST /api/host/recordings-in": () => { sentIn = [sentRow("r3", "Episode 13: Back in uniform", "sent", 0), ...sentIn]; return { ok: true }; },
+  },
+  async shots({ page, go, mark, shoot }) {
+    sentIn = [sentRow("r2", "Episode 12: Coming home", "picked", 1), sentRow("r1", "Episode 11: First day back", "library", 8)];
+    await go("/host/dashboard/recordings");
+    await shoot("send-a-recording-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-recordings")) });
+    const open = page.getByRole("button", { name: /Send us a recording/ }).first();
+    await open.waitFor();
+    const ob = await open.boundingBox();
+    await shoot("send-a-recording-2.webp", { area: { x: Math.min(520, Math.max(0, ob.x - 360)), y: Math.max(0, ob.y - 90), width: 760, height: 220 }, marks: await mark(open) });
+    await open.click();
+    const dlg = page.getByRole("dialog");
+    await page.getByTestId("send-recording-link").waitFor();
+    await page.waitForTimeout(500);
+    await page.getByTestId("send-recording-link").fill("https://us06web.zoom.us/rec/share/demo-recording-link");
+    await page.getByTestId("send-recording-passcode").fill("Demo2026!");
+    await page.getByTestId("send-recording-note").fill("Episode 13: Back in uniform");
+    await page.waitForTimeout(300);
+    const box = async () => { const b = await dlg.boundingBox(); const y = Math.max(0, b.y - 16); return { x: b.x - 16, y, width: b.width + 32, height: Math.min(800 - y, b.height + 32) }; };
+    await shoot("send-a-recording-4.webp", { area: await box(), marks: await mark(page.getByTestId("send-recording-link"), page.getByTestId("send-recording-passcode")), phoneFocus: [0, 1] });
+    await page.getByTestId("send-recording-send").scrollIntoViewIfNeeded();
+    await shoot("send-a-recording-5.webp", { area: await box(), marks: await mark(page.getByTestId("send-recording-send")) });
+    await page.getByTestId("send-recording-send").click();
+    await page.getByTestId("send-recording-done").waitFor();
+    await page.getByText("Back in uniform").first().waitFor();
+    await page.waitForTimeout(500);
+    await page.getByTestId("send-recording-list").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await shoot("send-a-recording-6.webp", { area: await box(), marks: await mark(page.getByTestId("send-recording-list")) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording];
