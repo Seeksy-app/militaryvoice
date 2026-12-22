@@ -70,6 +70,11 @@ interface TokenArgs {
   /** Producers get roomAdmin so they can move people and stop the room. */
   admin?: boolean;
   attributes?: Record<string, string>;
+  /**
+   * Send data messages (chat, captions, cues). On unless false. A watch-only seat (a public viewer or listener) gets
+   * false, so nobody watching can put words on the show, such as a fake caption line (UI/UX, 22 Dec).
+   */
+  canPublishData?: boolean;
 }
 
 /** Who a room token we issued belongs to: its identity and room, or null when it isn't ours, has expired, or is no room token. */
@@ -85,7 +90,7 @@ export async function verifyStudioToken(jwt: string): Promise<{ identity: string
   }
 }
 
-export async function studioToken({ room, identity, name, canPublish, admin, attributes }: TokenArgs): Promise<string> {
+export async function studioToken({ room, identity, name, canPublish, admin, attributes, canPublishData }: TokenArgs): Promise<string> {
   const at = new AccessToken(LIVEKIT_API_KEY, LIVEKIT_API_SECRET, {
     identity,
     name,
@@ -97,7 +102,7 @@ export async function studioToken({ room, identity, name, canPublish, admin, att
     roomJoin: true,
     canPublish,
     canSubscribe: true,
-    canPublishData: true,
+    canPublishData: canPublishData !== false,
     canUpdateOwnMetadata: true,
     roomAdmin: admin === true,
   });

@@ -4944,6 +4944,8 @@ export function registerRoutes(app: Express): void {
         identity: `viewer-${Math.random().toString(36).slice(2, 12)}`,
         name: "Viewer",
         canPublish: false,
+        // A public viewer only watches: no data messages, so nobody on the watch page can post a caption line.
+        canPublishData: false,
       }),
     });
   });

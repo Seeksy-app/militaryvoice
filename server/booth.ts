@@ -530,7 +530,7 @@ export function registerBooth(app: Express): void {
     const live = (await storage.listStudios(ev.id))[0]?.status === "Live";
     if (!live && (now < start - 15 * 60_000 || now >= end + 10 * 60_000)) return res.status(404).json({ message: "The station is off air.", offAir: true });
     const studio = await storage.getOrCreateStudio(ev.id);
-    const token = await studioToken({ room: roomName(studio.id), identity: `listener-${crypto.randomBytes(6).toString("hex")}`, name: "Listener", canPublish: false, attributes: { role: "listener" } });
+    const token = await studioToken({ room: roomName(studio.id), identity: `listener-${crypto.randomBytes(6).toString("hex")}`, name: "Listener", canPublish: false, canPublishData: false, attributes: { role: "listener" } });
     res.json({ url: publicLiveKitUrl(), token, eventId: ev.id });
   });
 
