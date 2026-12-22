@@ -10,6 +10,7 @@ import sharp from "sharp";
 import { storage, db } from "./storage.js";
 import { sql } from "drizzle-orm";
 import { requireHuman, turnstileSiteKey } from "./turnstile.js";
+import { cleanDraftBookend } from "../shared/editDraft.js";
 import { afterReport, afterStop, parseClean } from "./cleanRuns.js";
 import { beatClean, claimCleanJob } from "./cleanJobs.js";
 import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, type HelpTurn } from "./help.js";
@@ -8636,7 +8637,9 @@ export function registerRoutes(app: Express): void {
     if (!rec || rec.email.trim().toLowerCase() !== email) return res.status(404).json({ message: "No such recording." });
     const b = req.body ?? {};
     const n = (v: unknown) => Math.max(0, Number(v) || 0);
-    const bookend = (v: any) => (v && typeof v.key === "string" && /^show-assets\/[\w.-]+$/.test(v.key) ? { key: v.key, name: String(v.name ?? "").slice(0, 120), dur: n(v.dur) || undefined } : null);
+    // The show's own voiced intro and outro (and a hand-made show's) are kept too: see shared/editDraft.ts.
+    const voicedOn = (b.intro?.key === "voiced" || b.outro?.key === "voiced") && !!(await voicedPreset(email))?.on;
+    const bookend = (v: unknown) => cleanDraftBookend(v, voicedOn);
     const draft = b.clear ? "" : JSON.stringify({
       source: b.source === "clean" ? "clean" : "original",
       trimStart: n(b.trimStart), trimEnd: n(b.trimEnd),

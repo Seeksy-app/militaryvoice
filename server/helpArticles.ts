@@ -224,6 +224,7 @@ a At the left end of the timeline, press Intro. At the right end, Outro. Pick a 
 b The round button where it meets the episode sets the join: Fade, Dip to black or Cut.
 c To take one off, press the ✕ on it.
 We remember them for your next episode. The player shows the episode only; the intro and outro are in the copy you save.
+If Intro and outro is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. Press the ✕ on one to take it off; it stays off when you come back. Edits you saved earlier stay as you left them.
 8 Your clips
 Pōstify picks the best moments and makes each clip in vertical, square and wide. To make your own, choose Make a clip, press Start here and End here, name it, pick its shapes, and press Make clip.
 What makes a great clip
