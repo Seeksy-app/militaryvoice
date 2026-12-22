@@ -1435,92 +1435,43 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Sign in to your dashboard",
-    "/host/dashboard"
+    "Record and go live in your studio",
+    "/help/studio"
    ],
    [
     "li",
-    "Live, or a recorded episode",
-    "/prepare"
+    "Get your podcast into Apple Podcasts and Spotify",
+    "/help/podcast"
    ],
    [
     "li",
-    "Pick or change your slot",
-    "/schedule"
+    "Edit an episode in Pōstify",
+    "/help/postify"
    ],
    [
     "li",
-    "The green room on show day",
-    "/prepare"
+    "Connect your YouTube channel",
+    "/help/connect-youtube"
    ],
    [
     "li",
-    "Your photo and your card",
-    "/host/dashboard"
+    "Invite a guest to your studio",
+    "/help/studio#invite"
    ],
    [
-    "h3",
-    "Getting on the lineup"
+    "li",
+    "Move your podcast here, or away, with a 301",
+    "/help/podcast#move"
    ],
    [
-    "p",
-    "4 articles"
-   ],
-   [
-    "p",
-    "Your sign-in, your slot, your photo and your card."
+    "li",
+    "Change or cancel your plan",
+    "/help/change-your-plan"
    ],
    [
     "li",
     "Sign in to your dashboard",
     "/host/dashboard"
-   ],
-   [
-    "li",
-    "Pick or change your slot",
-    "/schedule"
-   ],
-   [
-    "li",
-    "Your photo and your card",
-    "/host/dashboard"
-   ],
-   [
-    "li",
-    "Connect your social accounts",
-    "/host/dashboard"
-   ],
-   [
-    "h3",
-    "Show day"
-   ],
-   [
-    "p",
-    "4 articles"
-   ],
-   [
-    "p",
-    "The green room, going live, a recorded episode, co-hosting."
-   ],
-   [
-    "li",
-    "Live, or a recorded episode",
-    "/prepare"
-   ],
-   [
-    "li",
-    "The green room on show day",
-    "/prepare"
-   ],
-   [
-    "li",
-    "Co-host an hour with Riccoh or Alex",
-    "/host/dashboard"
-   ],
-   [
-    "li",
-    "Recordings and clips after the show",
-    "/help/library"
    ],
    [
     "h3",
@@ -1826,7 +1777,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "4 articles"
+    "5 articles"
    ],
    [
     "p",
@@ -1851,6 +1802,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Discovery Pro",
     "/help/account#discovery"
+   ],
+   [
+    "li",
+    "Sign in to your dashboard",
+    "/host/dashboard"
    ],
    [
     "li",
@@ -1880,7 +1836,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "She knows the day, the site and your dashboard. If it needs a person, she hands you to one and someone emails you back."
+    "She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible."
    ]
   ]
  },

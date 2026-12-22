@@ -23,10 +23,10 @@ const MOST_ASKED = [
   "Record and go live in your studio",
   "Get your podcast into Apple Podcasts and Spotify",
   "Edit an episode in Pōstify",
-  "Your show on your own YouTube, too",
+  "Connect your YouTube channel",
   "Invite a guest to your studio",
   "Move your podcast here, or away, with a 301",
-  "Plans and billing",
+  "Change or cancel your plan",
   "Sign in to your dashboard",
 ]
 
@@ -74,9 +74,13 @@ export default function HelpIndex() {
           <ul className="mx-auto mt-8 grid max-w-3xl gap-x-12 gap-y-4 sm:grid-cols-2">
             {mostAsked.map((e) => (
               <li key={e.title}>
-                <HelpLink e={e} className="group inline-flex items-center gap-2 text-base font-semibold text-foreground hover:text-[#053877] dark:hover:text-[#8fb5e8]">
-                  {e.title}
-                  {e.href.startsWith("/help/") || e.href.startsWith("/faq") ? <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" /> : <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />}
+                {/* The arrow rides with the last word, so a two-line title doesn't leave it floating at the far right (UI/UX). */}
+                <HelpLink e={e} className="group text-base font-semibold text-foreground hover:text-[#053877] dark:hover:text-[#8fb5e8]">
+                  {e.title.split(" ").slice(0, -1).join(" ")}{" "}
+                  <span className="whitespace-nowrap">
+                    {e.title.split(" ").slice(-1)[0]}
+                    {e.href.startsWith("/help/") || e.href.startsWith("/faq") ? <ArrowRight className="ml-1.5 inline-block h-4 w-4 align-[-2px] text-muted-foreground transition-transform group-hover:translate-x-0.5" /> : <ExternalLink className="ml-1.5 inline-block h-3.5 w-3.5 align-[-1px] text-muted-foreground" />}
+                  </span>
                 </HelpLink>
               </li>
             ))}
@@ -127,7 +131,7 @@ export default function HelpIndex() {
               <div>
                 <img src="/alex.jpg" alt="Alex" className="h-14 w-14 rounded-full object-cover ring-4 ring-[#F0A71F]/40" />
                 <h3 className="mt-4 text-lg font-bold leading-tight" style={HEADLINE_FONT}>Didn't find it? Ask Alex.</h3>
-                <p className="mt-2 text-sm text-white/75">She knows the day, the site and your dashboard. If it needs a person, she hands you to one and someone emails you back.</p>
+                <p className="mt-2 text-sm text-white/75">She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible.</p>
               </div>
               <button type="button" onClick={() => askAlex()} className="mt-5 shrink-0 rounded-full bg-[#F0A71F] lg:mt-0 px-5 py-2.5 text-sm font-semibold text-[#1a1200] hover:brightness-105" data-testid="help-ask-alex-bottom">Ask Alex</button>
             </div>
