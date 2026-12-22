@@ -532,6 +532,53 @@ Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
 
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/take-your-podcast-down ===
+All help Help · Growing it
+Take your podcast down
+The apps keep your show for as long as they can read its feed. Take it down in the apps first, then delete it here.
+1 Step 1: In Apple's Podcasts Connect, open your show and remove it from Apple Podcasts. It's gone in about a day.
+2 Step 2: In Spotify for Creators, open your show's settings and remove it from Spotify.
+3 Step 3: Back here, in the menu, press Podcast.
+4 Step 4: Press Settings.
+5 Step 5: Press Redirect.
+6 Step 6: At the bottom, press Delete this show.
+7 Step 7: Type your show's name, then press Delete this show. Its feed stops, so any app still reading it drops the show.
+If something goes wrong
+You only want one episode gone Open it on your Podcast screen and press Delete. It leaves your feed and the apps drop it.
+You're moving to another host Don't delete it. Move it first under Redirect, so your listeners follow.
+You deleted the wrong show It waits in Recently deleted for 15 days. See Put back something you deleted.
+Related
+Put back something you deleted
+Get your podcast on Apple Podcasts and Spotify
+Host your podcast
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/show-on-youtube ===
+All help Help · Growing it
+Put your podcast on YouTube
+Pick one of two ways: we post each video episode to your channel, or YouTube makes an audio show from your feed.
+Before you start
+To post your videos, connect your YouTube channel once. See Connect your YouTube channel.
+1 Step 1: In the menu, press Podcast.
+2 Step 2: Press Directory.
+3 Step 3: Under YouTube, pick Post my videos or Audio only. Pick one: doing both puts every episode on your channel twice.
+4 Step 4: With Post my videos, each episode made from a video goes to your channel when you publish it, with its title, notes and picture.
+5 Step 5: With Audio only, press Copy beside your feed, then Open YouTube Studio.
+6 Step 6: In YouTube Studio, press Create, then New podcast, and submit an RSS feed. Paste your feed and confirm with the code YouTube emails you.
+If something goes wrong
+It says Connect your YouTube channel first Press Connect YouTube and add your channel, then come back.
+Episodes show up on your channel twice You set up both ways. Keep one: pick it under YouTube, and remove the other in YouTube Studio.
+You deleted an episode, but it's still on YouTube Deleting it here doesn't touch YouTube. Remove it in YouTube Studio.
+Related
+Connect your YouTube channel
+Get your podcast on Apple Podcasts and Spotify
+Host your podcast
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio
 Your studio: record and go live with guests
@@ -580,8 +627,6 @@ d Press End live to stop. If you're recording too, it asks: End live and stop re
 Turn on live streaming first
 YouTube has to switch on live streaming for your channel before anyone can stream to it. In YouTube Studio, press Create, then Go live. YouTube asks for a phone number, and the first time can take up to a day. Do it before your first show, not on the day.
 If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait.
-Live captions
-Captions are off until you turn them on. To use captions, open Captions at the top of your studio and turn on Live captions before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop.
 7 Streaming keys
 Go live on Facebook, LinkedIn, Twitch, Kick and most others with a streaming key. Each gives you a server address and a key in its "Live" or "Stream" settings.
 a On Studios, press Connections and pick the site under Add another place. In your studio, press + beside Going to.
@@ -719,7 +764,7 @@ Pōstify makes short clips from your video and a clean episode with the ums and 
 1 Open an episode
 a Press Pōstify in the menu. Under Pick an episode, choose one.
 b Not clipped yet? Press the wand, Start Pōstify, for clips and a clean episode. Once it's done, the pencil on the card goes straight to Edit episode.
-c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done.
+c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from.
 You can also start from your Library: press ⋯ on an episode, then Pōstify it or Clips in Pōstify.
 2 Trim the start and end
 Trim only cuts the beginning and the end: the chat before you start, and after you sign off.
@@ -759,7 +804,6 @@ a At the left end of the timeline, press Intro. At the right end, Outro. Pick a 
 b The round button where it meets the episode sets the join: Fade, Dip to black or Cut.
 c To take one off, press the ✕ on it.
 We remember them for your next episode. The player shows the episode only; the intro and outro are in the copy you save.
-To put your guest on the card, press Guest card, type their name, add their photo and press Show me the card. With your voiced intro and outro on, the card is made inside them and nothing is replaced: press Done. Without them, Use it as the intro and outro puts the card on both ends. Once it's saved, the button shows a green check and the guest's name. Press it again to see their name and photo and fix a spelling.
 If Intro and outro is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. An edit you started earlier with them empty gets them too, unless you took one off. Press the ✕ on one to take it off this episode only; it stays off when you come back, and your Podcast settings don't change. Changed your mind? Press Add your intro (or Add your outro) to put it back. Open the Intro and press Play to hear it: your voice reading the words over your music. It takes a few seconds to make ("Making your preview…"), then plays, and the words are written under the player so you can check them. The saved intro says exactly those words. If the guest isn't named yet, you see the words and hear the music, and the voice comes in once the guest is named. Change the words under Podcast → Settings → Intro and outro. The Length under the timeline counts them, like "Length 42:10 with intro and outro".
 8 Your clips
 Pōstify picks the best moments and makes each clip in vertical, square and wide. To make your own, choose Make a clip, press Start here and End here, name it, pick its shapes, and press Make clip.
@@ -917,29 +961,6 @@ Something not working? Ask Alex, or reply to any email from us.
 Ready? It takes about two minutes.
 Connect my YouTube
 
-=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/facebook ===
-All help Help · Going out live
-Your show on Facebook Live, too
-Paste your Facebook stream key once and your live shows go out on your Facebook profile or Page as well, at the same time. Five steps in Facebook, about two minutes.
-1 Open Live Producer
-In Facebook, open Live Producer. Under Choose where to post, pick your profile or your Page. Open Live Producer
-2 Set up a live video
-Under Go live, click Set up live video.
-3 Choose Streaming software
-Under Select a video source, choose Streaming software.
-4 Turn on Persistent stream key
-Open Advanced settings and turn on Persistent stream key, so the same key works every time you go live. Leave Backup stream off.
-5 Copy the key to us
-Copy the Stream key into our Stream key box and click Save key. We've filled in Facebook's Server URL for you; it's the same for everyone.
-The boxes are in your dashboard: open Integrations, find Facebook Live and press Add a key. In your studio, it's Go live, then Add a destination, then Facebook.
-Already filled in for you
-6 After that
-In your studio, press Go live and pick Facebook. The same key works every time.
-Keep the key to yourself: anyone with it can go live on your Facebook. If you reset it in Facebook, paste the new one in Integrations.
-Something not working? Ask Alex, or reply to any email from us.
-Ready? It takes about two minutes.
-Add my stream key
-
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/zoom ===
 All help Help · Your recordings
 Your Zoom recordings, straight into your Library
@@ -1018,107 +1039,26 @@ Ready? It takes about a minute.
 Connect my Zoom
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/send-a-recording ===
-All help Help · Your recordings
+All help Help · Getting started
 Send us a Zoom recording
-Have the link and passcode for your Zoom recording? Send them to us from your Library, and we bring the recording in for you.
-1 Sign in to MilitaryVoices
-Go to militaryvoices.io and press Sign in at the top right. Type your email, then the 6-digit code we send you.
-2 Open Library
-In the menu on the left, press Library. It's right under Guests. On a phone, Library is in the bar at the bottom.
-3 Press Send us a recording
-It's at the top of the Library, next to Connect Zoom.
-4 Paste the link and passcode
-Paste your Zoom link into Recording link and the passcode into Passcode. If you have a photo of your guest, add their name and the photo too. Add the episode title if you like, then press Send recording.
-That's it. Under the form you'll see it go from Sent to Picked up to In your Library. Dropbox and Google Drive links work the same way.
-Where do I find the link and passcode in Zoom?
-Sign in at zoom.us and open Recordings. Next to your recording, press Share. Copy the link, and the passcode if it has one.
-Record on Zoom a lot? Connect your Zoom account once, and your cloud recordings come into your Library on their own.
-Open my Library
-
-=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/zoom-story ===
-All help Help · Zoom
-Your Zoom calls, turned into episodes and clips on their own
-Plenty of shows are already recorded on Zoom. Connect it once, and every cloud recording comes into your MilitaryVoices Library by itself. From there it's a few presses to clips with captions, a clean episode on your podcast, and posts on every app. No downloading, no uploading, no editing software.
-1 From meeting to everywhere
-Here's the whole journey. You do the talking; the rest happens on MilitaryVoices.
-Zoom
-You record to the cloud
-Record
-Library
-Comes in on its own
-Pōstify
-Clips and a clean episode
-Pōstify it
-Your podcast
-Social apps
-YouTube
-Clean episode
-One recording, and everything it becomes. The only steps you take are the presses in gold. Hours back each week
-No downloading the file, finding it, and uploading it again.
-Clips you'd pay an editor for
-Short vertical clips with captions, from every call.
-More people hear you
-The same talk on your podcast, YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads.
-2 Connect once
-In your dashboard, open Integrations and press Connect Zoom on the Zoom card. Zoom asks you to approve; press Allow and you're back with the card saying Connected as and your Zoom email.
-Zoom
-Connected as host@yourshow.com
-Connected
-Bring each new cloud recording into my Library on its own
-Import past Disconnect
-The Zoom card in Integrations once it's connected. That's the only setup. The switch, Bring each new cloud recording into my Library on its own, is on from the start. Want every screen step by step? See bringing your Zoom recordings into your Library.
-It works with Zoom cloud recordings. In your Zoom meeting, press Record, then Record to the cloud. Recordings saved on your computer can be uploaded to your Library yourself.
-3 It lands in your Library
-When Zoom finishes processing a recording (it emails you when it's ready), we copy it into your Library. It says Importing from Zoom… for a few minutes, then it's ready to play, and we email you that it's there.
-ZOOM
-The Ready Room · Oct 2
-Just now · 48 min
-Importing from Zoom…
-ZOOM
-The Ready Room · Sep 25
-1 week ago · 52 min
-Pōstify it
-A Zoom recording arriving in the Library, and ready a few minutes later. Connected after some calls you already had? Press Import past on the Zoom card. You'll see the last 3 months: tick the ones you want and press Import.
-4 Pōstify does the editing
-On the recording in your Library, press ⋯ and choose Pōstify it. Pōstify, our SI editor, watches the whole call and gives you:
-Short clips of the best moments, each with a title and word-by-word captions, in vertical for Reels, TikTok and Shorts and wide for YouTube and LinkedIn.
-A clean episode with the ums and dead air taken out. Your original is never changed.
-Why I almost didn't enlist
-The Ready Room
-Best decision I made
-The call that changed my career
-The Ready Room
-Nobody tells you this
-What vets need to hear
-The Ready Room
-You are not alone
-Clips Pōstify cut from one Zoom call: a title band, your show's name and captions that follow the words. You can still trim, cut out a section, or add music, an intro and an outro. See Pōstify: edit and post.
-5 Make the captions yours
-Zoom calls often have names, slides or a shared screen at the bottom of the picture. If the captions sit on top of something, move them.
-Why I almost didn't enlist
-Best decision I made
-Name · title on the Zoom screen
-Edit text and captions
-Size 130%
-Where they sit
-Top Middle Lower third Bottom
-Back to the usual
-Edit text and captions: a bigger size, and the captions moved to the top. On a clip, press ⋯ and choose Edit text and captions. Make them bigger or smaller with Size, and under Where they sit pick Top, Middle, Lower third or Bottom, or slide them exactly where you want. Back to the usual puts them back.
-6 Out to your podcast and social
-Your podcast: press ⋯ on the episode and choose Add as an episode. It goes to Apple Podcasts, Spotify and the rest through your feed.
-Social media post: press Post on a clip, tick your accounts (YouTube, Instagram, TikTok, Facebook, LinkedIn, X, Threads), and choose Now, Next open slot or Pick a time. Everything you've scheduled is on your Calendar.
-Nothing goes out until you press the button.
-7 Your Zoom stays yours
-We only read your cloud recordings. We never change, move or delete anything in Zoom.
-We copy the meeting's video, nothing else: no chat, contacts or calendar.
-Press Disconnect on the Zoom card any time and the connection is deleted at once.
-The full detail is in what we access and store.
-8 Help and contact
-Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
-Search the help, or ask Alex: militaryvoices.io/help.
-If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.
-It takes a minute. Your next Zoom call comes in on its own.
+Have the link to a Zoom, Dropbox or Google Drive recording? Send it to us, and we bring it into your Library for you.
+1 Step 1: In the menu, press Library.
+2 Step 2: At the top, press Send us a recording.
+3 Step 3: In Zoom, open Recordings and press Share beside your recording. Copy the link, and the passcode if it has one.
+4 Step 4: Paste the link into Recording link and the passcode into Passcode.
+5 Step 5: Add your guest's name and photo, a title, or a publish date if you like. Press Send recording.
+6 Step 6: It shows Sent, then Picked up, then In your Library when it's there.
+If something goes wrong
+You can't find the link in Zoom Sign in at zoom.us, open Recordings, then press Share beside the recording.
+It says Paste the share link first The Recording link box is empty. Paste the link Zoom gave you.
+You record on Zoom a lot Connect your Zoom account once, and new cloud recordings come in by themselves. See Connect Zoom.
+Related
 Connect Zoom
+Upload a video
+Edit your episode in Pōstify
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/smartlink ===
 All help Help · SmartLink
@@ -1279,7 +1219,7 @@ Credits pay for clips, clean episodes, and contact emails past your monthly ones
 An episode in Pōstify: 8 credits (12 on Pro) for every clip in all three shapes with animated captions, and the clean episode. Classic captions: 5 (7 on Pro).
 Music and text edits are included.
 A contact email in Discovery, past your monthly ones: 1 credit. Once paid for, it's free to see again.
-Everything that uses a credit, and how many: What uses credits.
+How many you have, where they went, and how to buy more: See your credits and get more.
 To top up, press Buy 50 credits · $35 in Plan & billing. On a monthly plan, if you run out, extra credits go on your next bill, up to a limit you set in Pōstify.
 4 Discovery Pro
 Discovery Pro is included with Pro, and is a $50 a month add-on on Scale. You get 100 searches, 25 full profiles and 50 contact emails a month, and Verified creators. Without it, Scale has a taste each month: 10 searches, 5 full profiles and 10 contact emails. For brands and event planners, Discovery is free. It searches 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. You don't need a plan to buy Discovery Pro on its own. Verified creators (creators who've been on a MilitaryVoices event lineup, with real numbers) comes with the Pro plan, or is $10 a month on its own.
@@ -1315,63 +1255,25 @@ Your plan, credits and Discovery Pro are in one place.
 Open Plan & billing
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/credits ===
-All help Help · Your account
-What uses credits
-Credits pay for the work Pōstify and Discovery do for you. Your SmartLink, podcast hosting and Ask my show are free, always.
-1 What a credit is
-A credit is how we count work that costs us to make, like cutting and captioning clips. Your plan gives you credits, and you can buy more. Credits come off only when you start something, never for looking around.
-2 Everything that uses credits
-Pōstify an episode
-One price covers every clip in all three shapes (tall, square and wide) and the clean episode.
-Animated captions: 2 credits a clip. That's 8 credits on Scale (4 clips) and 12 on Pro (6 clips).
-Classic captions: 1 credit a clip, plus 1 for the clean episode. That's 5 on Scale and 7 on Pro.
-A short video (2 minutes or less) is one clip: 2 credits with either caption style.
-Credits come off when you press Start. If something goes wrong and you press Try again, that costs nothing more.
-More clips from an episode
-Another set of clips from an episode that's done, none overlapping the ones you have: 2 credits a clip with animated captions, 1 with Classic. The clean episode isn't charged again.
-A clip you mark yourself
-Pick the start and end in the Viewer and make it a clip: 1 credit for each shape you choose, so 1 to 3.
-Cleaning an episode again
-1 credit.
-Discovery: full profiles and contact emails
-Each month you get some free. After that, each full creator profile or contact email is 1 credit. Once you've paid for one, it's free to open again, and a contact email is only charged when we find one to show you.
-With Scale or Pro: 10 searches, 5 full profiles and 10 contact emails a month.
-With Discovery Pro ($50 a month): 100 searches, 25 full profiles and 50 contact emails a month.
-Searches never use credits. When this month's run out, they're back on the 1st.
-3 What's free
-Your first Pōstify episode, up to 90 minutes.
-Editing your clips: changing the text and the music.
-Your SmartLink, podcast hosting and Ask my show.
-Asking Alex, or your own AI guide, how to do something.
-4 When you get credits back
-If an episode has no talking in it (music only, or a silent screen share), there's nothing for Pōstify to clip. Your credits for it come back on their own, once.
-5 Credits each month
-Scale, $19.95 a month: 30 credits a month. Paying yearly ($199), the year's 360 credits come the day you pay.
-Pro, $49 a month, paid every three months ($147): 90 credits a month, so 270 arrive with each payment.
-Unused credits carry over while you're on a plan.
-6 Getting more
-Credit packs
-Buy them once, no plan needed. Credits you buy don't run out.
-20 credits for $15
-50 credits for $35
-120 credits for $78
-Extra credits on your plan
-If you run out on Scale paid monthly or on Pro, Pōstify carries on and the extra credits go on your next bill: $0.60 each on Scale, $0.50 on Pro.
-You set a limit, so a bill never surprises you. It starts at $20 a month, and you can pick off, $10, $20, $50, $100. Change it in Pōstify, under Plan. When you reach it, Pōstify waits for next month's credits or a pack.
-Yearly plans and free trials don't add extras: top up with a pack instead.
-7 Seeing your balance
-Your credits left show at the top of Pōstify and in Plan & billing (press your photo, top right). For plans and billing, see Your plan, credits, and what you deleted.
-8 Studio hours
-Studio hours aren't credits. They're the time your Studio records or is live each month: 2 hours on Growth, 4 on Scale and 10 on Pro.
-Recording counts its real time: an hour is 1 hour.
-Live time counts double: an hour live is 2 hours, whether you record it too or not.
-A show that's running is never stopped. When they're used up, you can't press Record or Go live again until the 1st of next month, or until you upgrade. See what's left in Plan & billing.
-9 Help and contact
-Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
-Search the help, or ask Alex: militaryvoices.io/help.
-If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.
-Your credits, plan and packs are in one place.
-Open Plan & billing
+All help Help · Getting started
+See your credits and get more
+Credits pay for the work Pōstify and Discovery do for you. See how many you have, where they went, and buy more.
+1 Step 1: Press your picture at the top right, then Plan & billing.
+2 Step 2: Your credits left show here. Press See where your credits went.
+3 Step 3: Each line shows what used or added credits, and how many you had left. Press Open the episode to go to it.
+4 Step 4: Close the list. To get more, press Buy 50 credits · $35.
+5 Step 5: Pay on the secure checkout page. Back here, your new credits show. Credits you buy don't run out.
+If something goes wrong
+You want to know what uses credits Pōstify clips, cleaning an episode again, and Discovery past your free ones each month. See Credits, and How credits work on the pricing page.
+You're not sure something costs credits Your SmartLink, podcast hosting, Ask my show and your first Pōstify episode are free. Credits come off only when you press Start.
+Credits came back by themselves An episode with no talking has nothing to clip, so its credits come back.
+Related
+Change or cancel your plan
+Make clips with captions
+Find a guest
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/features ===
 Go live everywhere Your page, YouTube, Facebook, Twitch and more at once, from the browser.
