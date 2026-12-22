@@ -12,6 +12,7 @@ import { and, eq, inArray, like } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { hostedEpisodes, hostedShows, siteSettings } from "../shared/schema.js";
 import { planOf } from "../shared/tokens.js";
+import { LIVE_COUNTS_LINE, studioHours } from "./studioHours.js";
 import { gappsAligned, headerPairs } from "./inboundAuth.js";
 
 const SITE = "https://www.militaryvoices.io";
@@ -85,6 +86,16 @@ export async function accountFactsFor(email: string, now = Date.now()): Promise<
   const sub = await storage.getSubscription(e).catch(() => undefined);
   const plan = sub && ["active", "trialing", "past_due", "comped"].includes(sub.status) ? planOf(sub.plan) : undefined;
   lines.push(`Plan: ${plan ? plan.name : "Growth (free)"}.`);
+
+  // Studio hours this month (live counts double, 22 Dec).
+  const h = await studioHours(e).catch(() => null);
+  if (h) {
+    const hm = (min: number) => { const a = Math.floor(min / 60), b = min % 60; return a ? (b ? `${a} h ${b} min` : `${a} h`) : `${b} min`; };
+    const back = new Date(h.resetsAt).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+    lines.push(h.capMin === null
+      ? `Studio hours this month: ${hm(h.usedMin)} used, with no limit on this account. ${LIVE_COUNTS_LINE}`
+      : `Studio hours this month: ${hm(h.usedMin)} of ${hm(h.capMin)} used, ${hm(h.leftMin ?? 0)} left. They come back on ${back}. ${LIVE_COUNTS_LINE} Recording on its own counts its real time. A show that's running is never stopped.`);
+  }
 
   // Shows and their episodes.
   const shows = await db.select().from(hostedShows).where(and(eq(hostedShows.email, e), eq(hostedShows.archivedAt, "")));

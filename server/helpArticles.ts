@@ -1245,7 +1245,12 @@ You set a limit, so a bill never surprises you. It starts at $20 a month, and yo
 Yearly plans and free trials don't add extras: top up with a pack instead.
 7 Seeing your balance
 Your credits left show at the top of Pōstify and in Plan & billing (press your photo, top right). For plans and billing, see Your plan, credits, and what you deleted.
-8 Help and contact
+8 Studio hours
+Studio hours aren't credits. They're the time your Studio records or is live each month: 2 hours on Growth, 4 on Scale and 10 on Pro.
+Recording counts its real time: an hour is 1 hour.
+Live counts as 2 hours. An hour live is 2 hours, whether you record it too or not.
+A show that's running is never stopped. When they're used up, you can't press Record or Go live again until the 1st of next month, or until you upgrade. See what's left in Plan & billing.
+9 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.

@@ -161,7 +161,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "2 hours of Studio production a month"
+    "2 hours of Studio production a month Live counts as 2 hours."
    ],
    [
     "li",
@@ -210,7 +210,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 hours of Studio production a month"
+    "4 hours of Studio production a month Live counts as 2 hours."
    ],
    [
     "li",
@@ -258,7 +258,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "10 hours of Studio production a month"
+    "10 hours of Studio production a month Live counts as 2 hours."
    ],
    [
     "li",
@@ -7229,7 +7229,27 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "8 Help and contact"
+    "8 Studio hours"
+   ],
+   [
+    "p",
+    "Studio hours aren't credits. They're the time your Studio records or is live each month: 2 hours on Growth, 4 on Scale and 10 on Pro."
+   ],
+   [
+    "li",
+    "Recording counts its real time: an hour is 1 hour."
+   ],
+   [
+    "li",
+    "Live counts as 2 hours. An hour live is 2 hours, whether you record it too or not."
+   ],
+   [
+    "p",
+    "A show that's running is never stopped. When they're used up, you can't press Record or Go live again until the 1st of next month, or until you upgrade. See what's left in Plan & billing."
+   ],
+   [
+    "h2",
+    "9 Help and contact"
    ],
    [
     "li",

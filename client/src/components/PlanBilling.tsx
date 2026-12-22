@@ -4,7 +4,7 @@ import { Check, CreditCard, Loader2, Sparkles, Search, Coins, BadgeCheck, Clock,
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { PLANS, ADDONS, FREE_DISCOVERY, CREDIT_PACKS, STUDIO_HOURS, cents } from "@shared/tokens";
-import { hm, hoursWord, resetDay, useStudioHours } from "@/components/StudioHoursBar";
+import { LIVE_COUNTS, hm, hoursWord, resetDay, useStudioHours } from "@/components/StudioHoursBar";
 import { startPlanCheckout, startAddonCheckout, startTokenCheckout, openBillingPortal } from "@/lib/tokens";
 import { IconTile } from "@/components/ui/icon-tile";
 import { apiRequest, queryClient } from "@/lib/queryClient";
@@ -253,7 +253,7 @@ function StudioHoursCard() {
         <>
           <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden><div className={`h-full rounded-full ${tone}`} style={{ width: `${pct}%` }} /></div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Counted while your Studio records or is live (both at once count once).{h.upgradeTo ? ` ${h.upgradeTo.name} has ${hoursWord(h.upgradeTo.hours)} a month.` : ""}
+            Counted while your Studio records or is live. {LIVE_COUNTS}{h.upgradeTo ? ` ${h.upgradeTo.name} has ${hoursWord(h.upgradeTo.hours)} a month.` : ""}
           </p>
         </>
       )}

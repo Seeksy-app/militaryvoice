@@ -4,7 +4,7 @@ import { NavBar } from "@/components/NavBar";
 import { HelpArticle, HelpContact, HelpCta, HelpNote, HelpSection, HelpSub } from "@/components/HelpArticle";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Coins } from "lucide-react";
-import { ADDONS, CREDIT_PACKS, DEFAULT_OVERAGE_CAP_CENTS, FREE_DISCOVERY, OVERAGE_CAP_CHOICES, PLANS, SHORT_VIDEO_SEC, cents, episodeCredits } from "@shared/tokens";
+import { ADDONS, CREDIT_PACKS, DEFAULT_OVERAGE_CAP_CENTS, FREE_DISCOVERY, OVERAGE_CAP_CHOICES, PLANS, SHORT_VIDEO_SEC, STUDIO_HOURS, cents, episodeCredits } from "@shared/tokens";
 
 /**
  * What uses credits (21 Nov 2026, for the (i) beside every credits balance). Every number comes from
@@ -28,7 +28,7 @@ export default function HelpCredits() {
         eyebrow="Help · Your account"
         title="What uses credits"
         lead={<>Credits pay for the work Pōstify and Discovery do for you. Your SmartLink, podcast hosting and Ask my show are free, always.</>}
-        toc={[["#what", "What a credit is"], ["#list", "Everything that uses credits"], ["#free", "What's free"], ["#back", "When you get credits back"], ["#plans", "Credits each month"], ["#more", "Getting more"], ["#balance", "Seeing your balance"], ["#support", "Help and contact"]]}
+        toc={[["#what", "What a credit is"], ["#list", "Everything that uses credits"], ["#free", "What's free"], ["#back", "When you get credits back"], ["#plans", "Credits each month"], ["#more", "Getting more"], ["#balance", "Seeing your balance"], ["#studio-hours", "Studio hours"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="what" title="What a credit is">
           <p>A credit is how we count work that costs us to make, like cutting and captioning clips. Your plan gives you credits, and you can buy more. Credits come off only when you start something, never for looking around.</p>
@@ -99,7 +99,16 @@ export default function HelpCredits() {
           <p>Your credits left show at the top of Pōstify and in <strong>Plan &amp; billing</strong> (press your photo, top right). For plans and billing, see <Link href="/help/account" className="font-medium text-primary hover:underline">Your plan, credits, and what you deleted</Link>.</p>
         </HelpSection>
 
-        <HelpContact n={8} />
+        <HelpSection n={8} id="studio-hours" title="Studio hours">
+          <p>Studio hours aren't credits. They're the time your Studio records or is live each month: {STUDIO_HOURS.growth} hours on Growth, {STUDIO_HOURS.creator} on {scale.name} and {STUDIO_HOURS.pro} on {pro.name}.</p>
+          <ul className="mt-3 list-disc space-y-2 pl-5">
+            <li><strong>Recording</strong> counts its real time: an hour is 1 hour.</li>
+            <li><strong>Live counts as 2 hours.</strong> An hour live is 2 hours, whether you record it too or not.</li>
+          </ul>
+          <p className="mt-3">A show that's running is never stopped. When they're used up, you can't press Record or Go live again until the 1st of next month, or until you upgrade. See what's left in <strong>Plan &amp; billing</strong>.</p>
+        </HelpSection>
+
+        <HelpContact n={9} />
 
         <HelpCta icon={Coins} text="Your credits, plan and packs are in one place." label="Open Plan & billing" href="/host/dashboard/billing" />
       </HelpArticle>

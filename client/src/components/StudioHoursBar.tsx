@@ -4,7 +4,8 @@ import { Clock, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 
 /**
- * Studio hours (Andrew, 25 Nov 2026: Growth 2, Scale 4, Pro 10 a month). Counted while the Studio records or is live.
+ * Studio hours (Andrew, 25 Nov 2026: Growth 2, Scale 4, Pro 10 a month). Counted while the Studio records or is live;
+ * live counts double (Andrew, 22 Dec 2026), so every line about hours left says LIVE_COUNTS.
  * The Studio shows a quiet bar when 30 minutes or less are left and when they're used up; the plan page shows the line.
  * A show that's running is never stopped: only a new Record or Go live waits.
  */
@@ -39,6 +40,8 @@ export function hm(min: number): string {
 export const hoursWord = (n: number) => `${n} Studio hour${n === 1 ? "" : "s"}`;
 export const resetDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
 const PLANS_URL = "/host/dashboard/billing";
+/** Said wherever hours left are shown (the server's LIVE_COUNTS_LINE). */
+export const LIVE_COUNTS = "Live counts as 2 hours.";
 
 /** The Studio's notice. `busy`: recording or live right now. Never mount on a filmed page. */
 export function StudioHoursBar({ busy }: { busy: boolean }) {
@@ -49,10 +52,10 @@ export function StudioHoursBar({ busy }: { busy: boolean }) {
   if (hidden === state) return null;
   const cap = Math.round(h.capMin / 60);
   const line = !h.over
-    ? <><span className="font-semibold text-[#101828]">{hm(h.leftMin ?? 0)} of Studio time left this month.</span> {busy ? "Your show keeps going." : `They come back on ${resetDay(h.resetsAt)}.`}</>
+    ? <><span className="font-semibold text-[#101828]">{hm(h.leftMin ?? 0)} of Studio time left this month.</span> {LIVE_COUNTS} {busy ? "Your show keeps going." : `They come back on ${resetDay(h.resetsAt)}.`}</>
     : busy
-      ? <><span className="font-semibold text-[#101828]">You've used this month's {hoursWord(cap)}.</span> Your show keeps going. To record or go live again, {h.upgradeTo ? "upgrade or " : ""}wait for {resetDay(h.resetsAt)}.</>
-      : <><span className="font-semibold text-[#101828]">You've used this month's {hoursWord(cap)} on {h.plan}.</span> {h.upgradeTo ? `Upgrade to ${h.upgradeTo.name} for ${hoursWord(h.upgradeTo.hours)} a month, or they come back on ${resetDay(h.resetsAt)}.` : `They come back on ${resetDay(h.resetsAt)}.`}</>;
+      ? <><span className="font-semibold text-[#101828]">You've used this month's {hoursWord(cap)}.</span> {LIVE_COUNTS} Your show keeps going. To record or go live again, {h.upgradeTo ? "upgrade or " : ""}wait for {resetDay(h.resetsAt)}.</>
+      : <><span className="font-semibold text-[#101828]">You've used this month's {hoursWord(cap)} on {h.plan}.</span> {LIVE_COUNTS} {h.upgradeTo ? `Upgrade to ${h.upgradeTo.name} for ${hoursWord(h.upgradeTo.hours)} a month, or they come back on ${resetDay(h.resetsAt)}.` : `They come back on ${resetDay(h.resetsAt)}.`}</>;
   return (
     <div role="status" className={`fixed bottom-4 left-1/2 z-[79] flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-xl border bg-white py-2 pl-3 pr-2 text-[13px] text-[#344054] shadow-[0_8px_24px_rgba(16,24,40,0.14)] ${h.over ? "border-[#fda29b]" : "border-[#fedf89]"}`} data-testid="studio-hours-bar">
       <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${h.over ? "bg-[#fef3f2] text-[#d92d20]" : "bg-[#fffaeb] text-[#b54708]"}`} aria-hidden><Clock className="h-4 w-4" /></span>

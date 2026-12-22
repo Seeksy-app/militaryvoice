@@ -1,16 +1,21 @@
 // Studio hours (Andrew, 25 Nov 2026: "1. Agree" to Growth 2, Scale 4 and Pro 10 hours a month).
 //
 // Counted: time a creator's own Studio (/room, personal_studios) is recording or live, per account per calendar month
-// (UTC, like Stream in). Recording and live at the same time count once. Radio, the producer console and Stream in
-// are not counted. One studio_sessions row per stretch; myStudio.ts calls syncStudioMeter whenever its recording or
-// live flags change, and the minute pass closes anything left open.
+// (UTC, like Stream in). Radio, the producer console and Stream in are not counted. myStudio.ts calls syncStudioMeter
+// whenever its recording or live flags change, and the minute pass closes anything left open.
+//
+// Live counts double (Andrew, 22 Dec 2026, "yes, count it double": it runs two egresses). Recording only: 1×. Live,
+// with or without recording: 2×. Done with rows, not a new column: a studio has one open studio_sessions row while it
+// only records and two while it's live (meterRows), so a month's total is still the plain sum of every row. Going live
+// mid-recording opens the second row from that moment; leaving live closes it. Minutes counted before this stay as
+// they were.
 //
 // At the limit nothing already running is cut (a live show is never stopped on the clock); a new Record or Go live
 // answers 402 with a line pointing to an upgrade. Extra hours ($2 each) aren't built yet.
 //
 // Unlimited: Pōstify testers (POST_TESTERS), the owner's own accounts (OWNER_ACCOUNTS + SOCIAL_TRIAL_EXEMPT) and
 // admins. Comp Pro is Pro (10). A setting studio-hours:<email> (hours, or "unlimited") overrides one account.
-import { and, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gte } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { studioSessions, type PersonalStudioRow } from "../shared/schema.js";
 import { STUDIO_HOURS } from "../shared/tokens.js";
@@ -20,6 +25,13 @@ const PLAN_NAME = { growth: "Growth", creator: "Scale", pro: "Pro" } as const;
 type PlanKey = keyof typeof STUDIO_PLAN_HOURS;
 /** "Close": this much left or less. */
 export const NEAR_SECONDS = 30 * 60;
+/** Said wherever hours left are shown (PM for Andrew, 22 Dec). */
+export const LIVE_COUNTS_LINE = "Live counts as 2 hours.";
+
+/** How many open rows a studio's meter keeps: 2 while live (live counts double), 1 while only recording, else 0. */
+export function meterRows(s: { recordingEgressId?: string | null; liveEgressId?: string | null }): 0 | 1 | 2 {
+  return s.liveEgressId ? 2 : s.recordingEgressId ? 1 : 0;
+}
 
 const now = () => new Date().toISOString();
 const norm = (e: string) => e.trim().toLowerCase();
@@ -101,7 +113,7 @@ const resetDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { mo
 export function overMessage(h: StudioHours): string {
   const cap = Math.round((h.capMin ?? 0) / 60);
   const more = h.upgradeTo ? ` Upgrade to ${h.upgradeTo.name} for ${hrs(h.upgradeTo.hours)} a month, or they` : " They";
-  return `You've used this month's ${hrs(cap)} on ${h.plan}.${more} come back on ${resetDay(h.resetsAt)}.`;
+  return `You've used this month's ${hrs(cap)} on ${h.plan}. ${LIVE_COUNTS_LINE}${more} come back on ${resetDay(h.resetsAt)}.`;
 }
 
 /** May this account start recording or going live in its Studio? Starting the second while the first runs is fine. */
@@ -111,14 +123,18 @@ export async function studioMayStart(email: string, alreadyOn: boolean): Promise
   return h.over ? { ok: false, message: overMessage(h), hours: h } : { ok: true };
 }
 
-/** Keep the studio's open session in step with its recording and live flags. Never throws. */
+/** Keep the studio's open rows in step with its recording and live flags (meterRows). Never throws. */
 export async function syncStudioMeter(s: Pick<PersonalStudioRow, "id" | "ownerEmail" | "recordingEgressId" | "liveEgressId">): Promise<void> {
   try {
     await schemaIsReady();
-    const on = !!s.recordingEgressId || !!s.liveEgressId;
-    const [open] = await db.select().from(studioSessions).where(and(eq(studioSessions.studioId, s.id), eq(studioSessions.endedAt, ""))).limit(1);
-    if (on && !open) await db.insert(studioSessions).values({ studioId: s.id, ownerEmail: norm(s.ownerEmail), startedAt: now() });
-    else if (!on && open) await closeSession(open.id, open.startedAt);
+    const want = meterRows(s);
+    const open = await db.select().from(studioSessions).where(and(eq(studioSessions.studioId, s.id), eq(studioSessions.endedAt, ""))).orderBy(asc(studioSessions.id));
+    if (open.length < want) {
+      const at = now();
+      await db.insert(studioSessions).values(Array.from({ length: want - open.length }, () => ({ studioId: s.id, ownerEmail: norm(s.ownerEmail), startedAt: at })));
+    }
+    // Close the newest first, so the row that has run since Record keeps running.
+    for (const o of open.slice(want).reverse()) await closeSession(o.id, o.startedAt);
   } catch (err) {
     console.error("Studio hours meter:", (err as Error).message);
   }

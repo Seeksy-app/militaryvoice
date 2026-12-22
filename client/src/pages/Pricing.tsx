@@ -23,13 +23,17 @@ const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as c
 // work, what an episode uses, the limit) folded into one "How credits work" panel.
 // The numbers live in shared/tokens.ts so the server charges exactly what this page shows.
 
-type Feature = { t: string; tip: string };
+/** note: a short line under the feature, always shown (not in the hover). */
+type Feature = { t: string; tip: string; note?: string };
+
+/** Under Studio hours on each plan (Andrew, 22 Dec 2026: "yes, count it double"). */
+const LIVE_COUNTS = "Live counts as 2 hours.";
 
 /** Live Studio hours a month on each plan (Andrew, 25 Nov 2026). Engineering's meter holds the limit. */
 const STUDIO_HOURS = { growth: 2, creator: 4, pro: 10 } as const;
 
 const GROWTH: Feature[] = [
-  { t: `${STUDIO_HOURS.growth} hours of Studio production a month`, tip: "Record, stream or go live from your browser, with your logo, scenes and guests." },
+  { t: `${STUDIO_HOURS.growth} hours of Studio production a month`, tip: "Record, stream or go live from your browser, with your logo, scenes and guests.", note: LIVE_COUNTS },
   { t: "SmartLink for every bio", tip: "Your page at militaryvoices.io/you: your show, your links, your latest episodes and a way for listeners to reach you." },
   { t: "Free podcast hosting", tip: "We host your show and its feed, and list it in the MilitaryVoices directory." },
   { t: "Publish to Apple, Spotify and every podcast app", tip: "One feed reaches Apple Podcasts, Spotify, Amazon Music, YouTube Music and the rest. We walk you through each one." },
@@ -42,7 +46,7 @@ const GROWTH: Feature[] = [
 
 const PLAN_FEATURES: Record<string, Feature[]> = {
   creator: [
-    { t: `${STUDIO_HOURS.creator} hours of Studio production a month`, tip: "More time in the Studio each month. Everything it does is listed below." },
+    { t: `${STUDIO_HOURS.creator} hours of Studio production a month`, tip: "More time in the Studio each month. Everything it does is listed below.", note: LIVE_COUNTS },
     // Social posting is a Scale/Pro feature (Growth's 30-day trial stays off the page: Andrew, 27 Nov "Leave it off" / "we definitely want to show the social media posting aspects").
     { t: "Post to all your socials", tip: "Send your clips to YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Post now, at the next open slot or a time you pick, and see it all on your Social calendar." },
     { t: "30 Pōstify credits a month", tip: "About 3 episodes a month with animated captions, or 6 with Classic." },
@@ -53,7 +57,7 @@ const PLAN_FEATURES: Record<string, Feature[]> = {
     { t: "Extra credits 60¢ each, up to a limit you set", tip: "Run out, and Pōstify keeps going. Extras go on your next bill, never past the limit you set." },
   ],
   pro: [
-    { t: `${STUDIO_HOURS.pro} hours of Studio production a month`, tip: "The most time in the Studio each month. Everything it does is listed below." },
+    { t: `${STUDIO_HOURS.pro} hours of Studio production a month`, tip: "The most time in the Studio each month. Everything it does is listed below.", note: LIVE_COUNTS },
     { t: "90 Pōstify credits a month", tip: "About 7 episodes a month with animated captions, or 12 with Classic." },
     { t: "6 clips an episode instead of 4", tip: "Two more moments from every episode, in every shape." },
     { t: "Room for a weekly show", tip: "A weekly 60-minute show uses 48 credits a month on Pro, so you have room for more." },
@@ -69,12 +73,15 @@ function Line({ f }: { f: Feature }) {
   return (
     <li className="flex items-start gap-2">
       <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-      <Tooltip delayDuration={150}>
-        <TooltipTrigger asChild>
-          <span className="cursor-help underline decoration-dotted decoration-foreground/25 underline-offset-4">{f.t}</span>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-[260px] text-xs leading-relaxed">{f.tip}</TooltipContent>
-      </Tooltip>
+      <span className="min-w-0">
+        <Tooltip delayDuration={150}>
+          <TooltipTrigger asChild>
+            <span className="cursor-help underline decoration-dotted decoration-foreground/25 underline-offset-4">{f.t}</span>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-[260px] text-xs leading-relaxed">{f.tip}</TooltipContent>
+        </Tooltip>
+        {f.note && <span className="mt-0.5 block text-xs text-muted-foreground" data-testid="pricing-live-counts">{f.note}</span>}
+      </span>
     </li>
   );
 }
