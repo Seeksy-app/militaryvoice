@@ -755,7 +755,7 @@ const cohostStudio = {
       await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     });
     await g.goto(origin + "/my-studio/join/demo-invite");
-    await g.locator("#studio-name").waitFor({ timeout: 20000 }).catch(async (e) => { await g.screenshot({ path: "/private/tmp/claude-501/s/716711446144/scratchpad/guest.png" }); console.log("GUEST url", g.url(), (await g.content()).slice(0, 600)); throw e; });
+    await g.locator("#studio-name").waitFor({ timeout: 20000 });
     await g.locator("#studio-name").fill("Co-host");
     await g.getByRole("button", { name: /^Join/ }).click();
     // Let the co-host's camera start while their tab is in front (Chrome holds back video in a hidden tab).
@@ -892,5 +892,66 @@ const musicIntroOutro = {
   },
 };
 
+// ---- Go live from your studio ------------------------------------------------------------------------------------
+let liveNow = null;
+const goLiveStudio = () => ({
+  ...studio, youtube: true, youtubeOn: true, livePage: { on: true, url: "https://www.militaryvoices.io/thedemoshow/live" },
+  live: liveNow, recording: liveNow ? { since: liveNow.since } : null,
+});
+const goLive = {
+  slug: "go-live-from-your-studio",
+  livekit: true,
+  routes: {
+    "GET /api/host/my-studio": () => goLiveStudio(),
+    "POST /api/host/my-studio/token": cohostStudio.routes["POST /api/host/my-studio/token"],
+    "GET /api/host/room/look": cohostStudio.routes["GET /api/host/room/look"],
+    "POST /api/host/my-studio/live": (req) => {
+      const on = !!JSON.parse(req.postData() || "{}").on;
+      liveNow = on ? { since: new Date(Date.now() - 64000).toISOString(), watchUrl: "https://www.militaryvoices.io/thedemoshow/live" } : null;
+      return goLiveStudio();
+    },
+    "POST /api/host/my-studio/record": () => goLiveStudio(),
+  },
+  async shots({ page, go, mark, shoot }) {
+    liveNow = null;
+    await go("/host/dashboard/studio");
+    await shoot("go-live-from-your-studio-1.webp", { area: { x: 280, y: 0, width: 1000, height: 360 }, marks: await mark(page.getByTestId("saved-studio-open")) });
+
+    await go("/my-studio");
+    const enter = page.getByRole("button", { name: /Enter studio/ });
+    await enter.waitFor();
+    await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    await enter.click();
+    await page.getByTestId("my-studio-live").waitFor({ timeout: 20000 });
+    await page.waitForTimeout(3500);
+    await page.getByRole("button", { name: "Got it" }).click().catch(() => {});
+    await page.waitForTimeout(300);
+    await shoot("go-live-from-your-studio-2.webp", { area: { x: 520, y: 0, width: 760, height: 300 }, marks: await mark(page.getByTestId("my-studio-live")) });
+
+    await page.getByTestId("my-studio-live").click();
+    const sheet = page.getByTestId("go-live-sheet");
+    await sheet.waitFor();
+    await page.waitForTimeout(500);
+    const sb = await sheet.boundingBox();
+    const sheetArea = { x: Math.max(0, sb.x - 16), y: Math.max(0, sb.y - 16), width: Math.max(760, sb.width + 32), height: Math.min(800 - Math.max(0, sb.y - 16), sb.height + 32) };
+    await shoot("go-live-from-your-studio-3.webp", { area: sheetArea, marks: await mark(page.getByTestId("golive-page-row"), page.getByTestId("golive-youtube-row")) });
+    await shoot("go-live-from-your-studio-4.webp", { area: sheetArea, marks: await mark(page.getByTestId("golive-record-row"), page.getByTestId("golive-start")), phoneFocus: [0, 1] });
+    await page.getByTestId("golive-start").click();
+    await page.getByTestId("badge-live").waitFor({ timeout: 15000 });
+    await page.waitForTimeout(1500);
+    await shoot("go-live-from-your-studio-5.webp", { area: { x: 280, y: 0, width: 1000, height: 300 }, marks: await mark(page.getByTestId("badge-live"), page.getByRole("link", { name: /Watch/ }).first()) });
+
+    await page.getByTestId("my-studio-end-live").click();
+    const end = page.getByTestId("endlive-end");
+    await end.waitFor();
+    await page.waitForTimeout(400);
+    const eb = await end.locator("xpath=ancestor::*[@role='dialog' or contains(@class,'rounded-')][last()]").boundingBox().catch(() => null) ?? await end.boundingBox();
+    await shoot("go-live-from-your-studio-6.webp", { area: { x: Math.max(0, eb.x - 24), y: Math.max(0, eb.y - 24), width: Math.max(760, eb.width + 48), height: Math.min(780, eb.height + 48) }, marks: await mark(end, page.getByTestId("endlive-keep-recording")) });
+    await end.click();
+    liveNow = null;
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive];

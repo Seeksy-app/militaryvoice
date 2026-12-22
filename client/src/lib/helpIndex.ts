@@ -199,9 +199,9 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "making",
   },
   {
-    title: "Go live to YouTube or Facebook from your studio",
-    summary: "Go live streams to YouTube and any streaming keys you've switched on. YouTube needs live streaming turned on first; it can take a day.",
-    href: "/help/studio#live",
+    title: "Go live from your studio",
+    summary: "Press Go live + record, check where it goes, and press Go live and record. End live when you're done.",
+    href: "/help/go-live-from-your-studio",
     keywords: "go live stream streaming youtube live facebook twitch linkedin kick rtmp stream key server live streaming not enabled end live",
     audience: "podcasters",
     category: "making",

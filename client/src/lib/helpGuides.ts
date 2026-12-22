@@ -422,6 +422,32 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Pōstify editor (Intro and Outro tiles, Music)", "Music for the episode"],
   },
   {
+    slug: "go-live-from-your-studio",
+    section: "making",
+    title: "Go live from your studio",
+    lead: "Stream your show to your watch page, YouTube and anywhere else you've added, and record it to your Library at the same time.",
+    before: ["To go live on YouTube, connect it once first, or paste its stream key."],
+    steps: [
+      { text: "In the menu, press **Studios**, then **Open**, then **Enter studio**.", shot: "go-live-from-your-studio-1.webp", alt: "Studios, with the Open button highlighted" },
+      { text: "Press **Go live + record** at the top right.", shot: "go-live-from-your-studio-2.webp", alt: "The top of your studio, with Go live + record highlighted" },
+      { text: "Check where your show goes. Each place that's on says **Selected**. Press it to switch that place off.", shot: "go-live-from-your-studio-3.webp", alt: "Go live, with your watch page and YouTube both highlighted as Selected" },
+      { text: "**Also record to my Library** is ticked, so your show is recorded too. Press **Go live and record**.", shot: "go-live-from-your-studio-4.webp", alt: "Go live, with Also record to my Library and Go live and record highlighted" },
+      { text: "A red **LIVE** timer shows you're on. Press **Watch** to see what your audience sees.", shot: "go-live-from-your-studio-5.webp", alt: "The top of your studio, with the LIVE timer and Watch highlighted" },
+      { text: "To stop, press **End live**, then **End live and stop recording**, or **End live, keep recording**.", shot: "go-live-from-your-studio-6.webp", alt: "End the live show, with both ways to end highlighted" },
+    ],
+    problems: [
+      ["**Go live and record** is grey", "Pick at least one place: your watch page, YouTube or a stream key."],
+      ["YouTube says your channel can't go live yet", "Turn on live streaming in YouTube Studio. The first time can take up to a day."],
+      ["You only want to record", "Press **Record** instead. Nothing goes live."],
+    ],
+    related: [
+      { title: "Connect your YouTube channel", href: "/help/connect-youtube" },
+      { title: "Go live on YouTube with a stream key", href: "/help/youtube-stream-key" },
+      { title: "Record in your studio", href: "/help/record-in-your-studio" },
+    ],
+    screens: ["Studios", "Studio top bar (Go live + record, LIVE, Watch)", "Go live sheet", "End live"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",
