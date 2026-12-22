@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IconType } from "react-icons";
 import { SiApplepodcasts, SiAudible, SiCastbox, SiDeezer, SiIheartradio, SiOvercast, SiPatreon, SiPocketcasts, SiPodcastaddict, SiRss, SiSpotify, SiSubstack, SiYoutube, SiYoutubemusic } from "react-icons/si";
-import { Check, Copy, Eye, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Plus, RotateCcw, Smartphone, Trash2, Wand2, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, Eye, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Plus, RotateCcw, Smartphone, Trash2, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +20,7 @@ import { apiRequest, apiUpload } from "@/lib/queryClient";
 import { SITE_EDITOR_KEY, fetchSiteEditor, useSiteEditor } from "@/lib/siteEditor";
 import { SITE_PALETTES, colorWarnings, normalizeHex, sameColors } from "@/lib/sitePalettes";
 import { SITE_LIMITS, type ListenLink, type SiteConfig, type SiteEditorState, type SiteSections, type SiteTemplate } from "@shared/siteConfig";
+import type { SiteVersionItem, SiteVersionsList, VersionBy } from "@shared/siteVersions";
 
 type Err = Error & { status?: number; body?: { message?: string; upgrade?: boolean } };
 const said = (e: unknown, fallback: string) => {
@@ -242,14 +243,30 @@ const SECTIONS: { k: keyof SiteSections; name: string; hint: string }[] = [
 type Patch = Partial<SiteConfig>;
 
 /** The website's own menu (Andrew via PM, 22 Dec: "Website management menu"). Only what works shows; AI Website Assistant,
- *  Custom Domain, SEO & AI Visibility, Analytics and Version History join it the day each one works (no dead ends). */
-type WebTab = "design" | "pages" | "settings";
-const WEB_TABS: { k: WebTab; label: string }[] = [
-  { k: "design", label: "Design & Templates" },
-  { k: "pages", label: "Pages & Content" },
-  { k: "settings", label: "Website Settings" },
+ *  Custom Domain, SEO & AI Visibility and Analytics join it the day each one works (no dead ends). Phones get the short names
+ *  so all four fit on one line. Version History shows only when its routes answer (they follow the editor's own switch). */
+type WebTab = "design" | "pages" | "history" | "settings";
+const WEB_TABS: { k: WebTab; label: string; short: string }[] = [
+  { k: "design", label: "Design & Templates", short: "Design" },
+  { k: "pages", label: "Pages & Content", short: "Pages" },
+  { k: "history", label: "Version History", short: "History" },
+  { k: "settings", label: "Website Settings", short: "Settings" },
 ];
-const tabFromHash = (): WebTab => { const h = typeof window === "undefined" ? "" : window.location.hash.slice(1); return h === "pages" || h === "settings" ? h : "design"; };
+const tabFromHash = (): WebTab => { const h = typeof window === "undefined" ? "" : window.location.hash.slice(1); return h === "pages" || h === "settings" || h === "history" ? h : "design"; };
+/** Who or what made a version, in the history's own words. */
+const VERSION_BY: Record<VersionBy, string> = { host: "You", template: "New look", ai: "Write it for me", restore: "Restore", admin: "Our team" };
+/** "Today, 3:42 PM", "Yesterday, 9:05 AM", "Dec 19, 3:42 PM" (and the year when it isn't this one), in the host's own time. */
+const versionTime = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const now = new Date();
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  const day0 = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const days = Math.round((day0(now) - day0(d)) / 864e5);
+  if (days === 0) return `Today, ${time}`;
+  if (days === 1) return `Yesterday, ${time}`;
+  return `${d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) })}, ${time}`;
+};
 const shortDate = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
 
 export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
@@ -265,13 +282,17 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [page, setPage] = useState<"home" | "episode">("home");
   const [phonePreview, setPhonePreview] = useState(false);
-  const [busy, setBusy] = useState<"" | "publish" | "revert" | "write" | "logoUrl" | "heroUrl" | "on" | "off">("");
+  const [busy, setBusy] = useState<"" | "publish" | "revert" | "write" | "logoUrl" | "heroUrl" | "on" | "off" | "restore" | "restore-publish">("");
   const [suggestion, setSuggestion] = useState("");
   const [copied, setCopied] = useState(false);
   const [tab, setTabState] = useState<WebTab>(tabFromHash);
   /** The episode the preview shows on its Episode page (Pages & Content's Preview); the newest one otherwise. */
   const [epPick, setEpPick] = useState("");
   const [askOff, setAskOff] = useState(false);
+  /** Version History: the version in the preview (null = their draft), and the row asking "Restore this version?". */
+  const [viewing, setViewing] = useState<{ id: number; createdAt: string; url: string } | null>(null);
+  const [opening, setOpening] = useState<number | null>(null);
+  const [askRestore, setAskRestore] = useState<number | null>(null);
   const pending = useRef<Patch>({});
   /** The colors when the editor opened, for Undo colors. */
   const openedColors = useRef<SiteConfig["colors"] | null>(null);
@@ -304,6 +325,15 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
     retry: false,
     staleTime: 6 * 60 * 60_000,
   });
+  // Version History: newest first. A 404 means the routes are closed to this account (the editor's switch), so the tab hides.
+  const versions = useQuery<SiteVersionsList>({
+    queryKey: ["/api/host/site/versions"],
+    queryFn: async () => (await apiRequest("GET", "/api/host/site/versions")).json(),
+    enabled: !!st,
+    retry: false,
+  });
+  const hasHistory = versions.isSuccess;
+
   const coverColors = cover.data?.ok && cover.data.colors ? cover.data.colors : null;
 
   const flush = async () => {
@@ -351,6 +381,7 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
       if (!(await flush())) return;
       await apiRequest("POST", "/api/host/site/publish");
       await reload();
+      void qc.invalidateQueries({ queryKey: ["/api/host/site/versions"] });
       toast({ title: "Your website is live", description: st?.url.replace(/^https?:\/\/(www\.)?/, "") });
     } catch (e) {
       toast({ title: "Couldn't publish", description: said(e, "Try again in a moment."), variant: "destructive" });
@@ -383,6 +414,9 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
   };
   const setTab = (k: WebTab) => {
     setTabState(k);
+    // The version preview belongs to Version History; anywhere else the preview shows their draft.
+    if (k !== "history") { setViewing(null); setAskRestore(null); }
+    else setTrying(null);
     try { window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${k === "design" ? "" : `#${k}`}`); } catch { /* fine */ }
   };
   const writeAbout = async () => {
@@ -393,6 +427,36 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
       void qc.invalidateQueries({ queryKey: SITE_EDITOR_KEY });
     } catch (e) {
       toast({ title: "Couldn't write it", description: said(e, "Try again in a moment."), variant: "destructive" });
+    } finally { setBusy(""); }
+  };
+  // Show one version in the preview: the real site drawn from it. Nothing is saved.
+  const viewVersion = async (v: SiteVersionItem) => {
+    setOpening(v.id);
+    try {
+      const r = await (await apiRequest("GET", `/api/host/site/versions/${v.id}/preview`)).json() as { previewUrl: string };
+      setTrying(null);
+      setViewing({ id: v.id, createdAt: v.createdAt, url: r.previewUrl });
+      setPage("home");
+      if (!window.matchMedia("(min-width: 1024px)").matches) { setDevice("mobile"); setPhonePreview(true); }
+    } catch (e) {
+      toast({ title: "Couldn't show that version", description: said(e, "Try again in a moment."), variant: "destructive" });
+    } finally { setOpening(null); }
+  };
+  // Restore: that version becomes the draft (and, with publish, goes live). Unsaved typing is saved first, so the server keeps
+  // it as a version of its own before the restore.
+  const restore = async (v: SiteVersionItem, andPublish: boolean) => {
+    setBusy(andPublish ? "restore-publish" : "restore");
+    try {
+      if (!(await flush())) return;
+      await apiRequest("POST", `/api/host/site/versions/${v.id}/restore`, andPublish ? { publish: true } : {});
+      setAskRestore(null);
+      setViewing(null);
+      setTrying(null);
+      await reload();
+      await qc.invalidateQueries({ queryKey: ["/api/host/site/versions"] });
+      toast({ title: andPublish ? "Restored and published" : "Restored to your draft", description: andPublish ? `Your site shows the version from ${versionTime(v.createdAt)}.` : "Look it over, then press Publish changes when you're ready." });
+    } catch (e) {
+      toast({ title: "Couldn't restore that version", description: said(e, "Try again in a moment."), variant: "destructive" });
     } finally { setBusy(""); }
   };
   const pickImage = (k: "logoUrl" | "heroUrl") => { fileFor.current = k; fileInput.current?.click(); };
@@ -410,6 +474,8 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
     } finally { setBusy(""); if (fileInput.current) fileInput.current.value = ""; }
   };
 
+  // Opened at #history on an account without it: show Design & Templates.
+  const shownTab: WebTab = tab === "history" && versions.isError ? "design" : tab;
   if (q.isLoading) return <section className="flex items-center gap-2 pb-24 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading your website…</section>;
   if (!st || !draft) return (
     <section className="pb-24" data-testid="website-closed">
@@ -420,7 +486,7 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
 
   const tmplName = (id: SiteTemplate) => st.templates.find((t) => t.id === id)?.name ?? `Template ${id}`;
   const address = st.url.replace(/^https?:\/\/(www\.)?/, "");
-  const base = trying ? `${st.previewUrlFor}${trying}` : st.previewUrl;
+  const base = viewing ? viewing.url : trying ? `${st.previewUrlFor}${trying}` : st.previewUrl;
   const srcFor = (pg: "home" | "episode") => {
     if (!base) return "";
     const u = new URL(base, window.location.origin);
@@ -444,6 +510,12 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
 
   const preview = (
     <div className="flex h-full min-h-0 flex-col">
+      {viewing && (
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#053877]/25 bg-[#053877]/[0.06] px-3 py-2 text-sm dark:border-[#8fb5e8]/30 dark:bg-[#8fb5e8]/10" data-testid="website-version-bar">
+          <span className="min-w-0 text-foreground">Viewing the version from <strong className="font-semibold">{versionTime(viewing.createdAt)}</strong></span>
+          <button type="button" onClick={() => setViewing(null)} className="flex shrink-0 items-center gap-1 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="website-version-back"><ArrowLeft className="h-3.5 w-3.5" aria-hidden />Back to your draft</button>
+        </div>
+      )}
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
         <Seg label="Page" value={page} onChange={setPage} options={[
           { v: "home", label: "Home", testid: "website-page-home" },
@@ -492,11 +564,11 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
       {/* The website's menu: one row, so the preview keeps its room. */}
       <div className="mb-4 overflow-x-auto border-b border-border sm:-mx-1" data-testid="website-menu">
         <div role="tablist" aria-label="Website" className="flex min-w-max justify-between px-0.5 sm:justify-start sm:gap-1 sm:px-1">
-          {WEB_TABS.map((t) => (
-            <button key={t.k} type="button" role="tab" id={`website-tab-${t.k}`} aria-selected={tab === t.k} aria-controls="website-panel" onClick={() => setTab(t.k)}
-              className={`-mb-px whitespace-nowrap border-b-2 px-1 py-2 text-xs font-semibold tracking-tight sm:tracking-normal outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#053877]/30 sm:px-3 sm:text-sm ${tab === t.k ? "border-[#053877] text-[#053877] dark:border-[#8fb5e8] dark:text-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+          {WEB_TABS.filter((t) => t.k !== "history" || hasHistory).map((t) => (
+            <button key={t.k} type="button" role="tab" id={`website-tab-${t.k}`} aria-selected={shownTab === t.k} aria-controls="website-panel" onClick={() => setTab(t.k)}
+              className={`-mb-px whitespace-nowrap border-b-2 px-1 py-2 text-xs font-semibold tracking-tight sm:tracking-normal outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#053877]/30 sm:px-3 sm:text-sm ${shownTab === t.k ? "border-[#053877] text-[#053877] dark:border-[#8fb5e8] dark:text-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
               data-testid={`website-tab-${t.k}`}>
-              {t.label}
+              <span className="sm:hidden">{t.short}</span><span className="hidden sm:inline">{t.label}</span>
             </button>
           ))}
         </div>
@@ -510,7 +582,7 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
       )}
 
       {/* Templates: pick one to see it on your real site; Apply puts it in the draft. */}
-      {tab === "design" && <div className="mb-5 rounded-lg border border-border bg-card p-3" data-testid="website-templates">
+      {shownTab === "design" && <div className="mb-5 rounded-lg border border-border bg-card p-3" data-testid="website-templates">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex gap-2.5 overflow-x-auto pb-0.5">
             {st.templates.map((t) => {
@@ -539,8 +611,8 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
       </div>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-        <div className="min-w-0 border-t border-border" role="tabpanel" id="website-panel" aria-labelledby={`website-tab-${tab}`} data-testid={`website-panel-${tab}`}>
-          {tab === "design" && <>
+        <div className="min-w-0 border-t border-border" role="tabpanel" id="website-panel" aria-labelledby={`website-tab-${shownTab}`} data-testid={`website-panel-${shownTab}`}>
+          {shownTab === "design" && <>
           <Field label="Show name" htmlFor="ws-name">
             <Input id="ws-name" value={draft.showName} maxLength={SITE_LIMITS.showName} onChange={(e) => change({ showName: e.target.value })} data-testid="website-name" />
           </Field>
@@ -659,7 +731,7 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
 
           </>}
 
-          {tab === "pages" && <>
+          {shownTab === "pages" && <>
           <Field label="Home page" hint="Your name, headline and about, then your latest episodes. Pick what else shows in Website Settings.">
             <Button type="button" size="sm" variant="outline" onClick={() => { setPage("home"); if (!window.matchMedia("(min-width: 1024px)").matches) { setDevice("mobile"); setPhonePreview(true); } }} data-testid="website-pages-home">
               <Eye className="h-3.5 w-3.5" aria-hidden />Preview
@@ -690,7 +762,55 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
           </Field>
           </>}
 
-          {tab === "settings" && <>
+          {shownTab === "history" && <>
+          <Field label="Version history" hint={`A version is saved each time you publish, pick a new look, use Write it for me or restore. We keep your last ${versions.data?.keep ?? 30}.`}>
+            {versions.isLoading ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />Loading your versions…</p>
+            ) : !versions.data?.versions.length ? (
+              <p className="text-sm text-muted-foreground" data-testid="website-versions-none">Your first version is saved when you publish your site.</p>
+            ) : (
+              <ul className="divide-y divide-border" data-testid="website-versions">
+                {versions.data.versions.map((v) => {
+                  const shown = viewing?.id === v.id;
+                  return (
+                    <li key={v.id} className={`py-2.5 ${shown ? "-mx-2 rounded-[6px] bg-muted/60 px-2" : ""}`} data-testid="website-version">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium text-foreground" data-testid="website-version-summary">{v.summary}</span>
+                          <span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                            <span data-testid="website-version-when">{versionTime(v.createdAt)}</span>
+                            <span aria-hidden>·</span>
+                            <span data-testid="website-version-by">{VERSION_BY[v.by] ?? "You"}</span>
+                            {v.isPublished && <span className="flex items-center gap-1 font-medium text-[#067647] dark:text-[#47cd89]" data-testid="website-version-live"><span className="h-1.5 w-1.5 rounded-full bg-[#17b26a]" aria-hidden />Live now</span>}
+                            {v.isDraft && !v.isPublished && <span className="flex items-center gap-1 font-medium text-foreground" data-testid="website-version-draft"><span className="h-1.5 w-1.5 rounded-full bg-[#F0A71F]" aria-hidden />Your draft</span>}
+                          </span>
+                        </span>
+                        <span className="flex shrink-0 items-center gap-1">
+                          <Button type="button" size="sm" variant="ghost" className={shown ? "bg-muted text-[#053877] dark:text-[#8fb5e8]" : ""} aria-pressed={shown} onClick={() => (shown ? setViewing(null) : void viewVersion(v))} disabled={opening === v.id} data-testid="website-version-preview">
+                            {opening === v.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Preview
+                          </Button>
+                          {!v.isDraft && <Button type="button" size="sm" variant="outline" onClick={() => setAskRestore(askRestore === v.id ? null : v.id)} disabled={!!busy} data-testid="website-version-restore"><RotateCcw className="h-3.5 w-3.5" aria-hidden />Restore</Button>}
+                        </span>
+                      </div>
+                      {askRestore === v.id && (
+                        <div className="mt-2 rounded-[6px] border border-border bg-card p-3" role="alertdialog" aria-labelledby={`website-restore-ask-${v.id}`} data-testid="website-restore-ask">
+                          <p id={`website-restore-ask-${v.id}`} className="text-sm text-foreground">This becomes your draft. Your current version is saved first.</p>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <Button type="button" size="sm" className="bg-[#053877] text-white hover:bg-[#022a5c]" onClick={() => void restore(v, false)} disabled={!!busy} data-testid="website-restore-confirm">{busy === "restore" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Restore</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => void restore(v, true)} disabled={!!busy} data-testid="website-restore-publish">{busy === "restore-publish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Restore and publish</Button>
+                            <Button type="button" size="sm" variant="ghost" onClick={() => setAskRestore(null)} disabled={!!busy} data-testid="website-restore-cancel">Cancel</Button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Field>
+          </>}
+
+          {shownTab === "settings" && <>
           <Field label="Your website">
             <div className="flex items-start justify-between gap-4" data-testid="website-onoff">
               <span>

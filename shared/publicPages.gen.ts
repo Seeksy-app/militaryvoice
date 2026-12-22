@@ -4745,7 +4745,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you. At the top are your site's name and where it stands: Published, or Draft changes when you've changed something visitors don't see yet. Under that is your website's menu: Design & Templates, Pages & Content and Website Settings."
+    "a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you. At the top are your site's name and where it stands: Published, or Draft changes when you've changed something visitors don't see yet. Under that is your website's menu: Design & Templates, Pages & Content, Version History and Website Settings. On a phone they read Design, Pages, History and Settings."
    ],
    [
     "p",
@@ -4766,6 +4766,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "p",
     "f Press Publish site the first time, and Publish changes after that. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change."
+   ],
+   [
+    "p",
+    "g Want an earlier version back? Open Version History. A version is saved each time you publish, pick a new look, use Write it for me or restore, and we keep your last 30. Each one shows when it was made, what made it, and a line about what changed; Live now marks what visitors see. Press Preview to see that version on your real site, and Back to your draft to return. Press Restore, then Restore again to make it your draft, or Restore and publish to put it live too. Your current version is saved first, so nothing is lost."
    ],
    [
     "p",
