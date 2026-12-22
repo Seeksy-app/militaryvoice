@@ -16,7 +16,7 @@ const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/M
 const PAGES = [
   ["/help/host-your-podcast", "platform"], ["/help/invite-a-guest", "platform"], ["/help/clips-with-captions", "platform"],
   ["/help/connect-youtube", "platform"], ["/help/post-a-clip", "platform"], ["/help/record-in-your-studio", "platform"], ["/help/change-your-plan", "platform"], ["/help/find-a-guest", "platform"],
-  ["/help/list-on-apple-and-spotify", "platform"], ["/help/upload-a-video", "platform"], ["/help/smartlink-hero", "platform"], ["/help/connect-zoom", "platform"], ["/help/spotify-stats", "platform"], ["/help/edit-your-episode", "platform"], ["/help/put-back-deleted", "platform"], ["/help/cohost-in-your-studio", "platform"], ["/help/youtube-stream-key", "platform"],
+  ["/help/list-on-apple-and-spotify", "platform"], ["/help/upload-a-video", "platform"], ["/help/smartlink-hero", "platform"], ["/help/connect-zoom", "platform"], ["/help/spotify-stats", "platform"], ["/help/edit-your-episode", "platform"], ["/help/put-back-deleted", "platform"], ["/help/cohost-in-your-studio", "platform"], ["/help/youtube-stream-key", "platform"], ["/help/music-intro-outro", "platform"],
   ["/help/studio", "platform"], ["/help/booth", "platform"], ["/help/library", "platform"], ["/help/postify", "platform"], ["/help/podcast", "platform"],
   ["/help/youtube", "platform"], ["/help/facebook", "platform"], ["/help/zoom", "platform"], ["/help/send-a-recording", "platform"], ["/help/zoom-story", "platform"], ["/help/smartlink", "platform"], ["/help/guests", "platform"], ["/help/stats", "platform"],
   ["/help/account", "platform"], ["/help/credits", "platform"], ["/features", "platform"], ["/faq?all", "platform"], ["/prepare", "marathon"],

@@ -395,6 +395,33 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Studios", "Connections"],
   },
   {
+    slug: "music-intro-outro",
+    section: "making",
+    title: "Add music, an intro or an outro",
+    lead: "Put an intro before your episode, an outro after it, and music under any part, all in Pōstify's editor.",
+    before: ["An episode Pōstify has finished: its card says **Clips ready**."],
+    steps: [
+      { text: "In **Pōstify**, press the pencil on your episode's card.", shot: "music-intro-outro-1.webp", alt: "An episode card, with the Edit episode pencil highlighted" },
+      { text: "Press **Intro**, at the start of the timeline. Pick **Upload a video**, or **Make one with AI** to have a voice read your show's intro over music.", shot: "music-intro-outro-2.webp", alt: "The Intro tile and its menu, with Upload a video and Make one with AI highlighted" },
+      { text: "Press **Outro**, at the end of the timeline, and pick the same way.", shot: "music-intro-outro-3.webp", alt: "The timeline, with the Outro tile highlighted at its end" },
+      { text: "For music, press **Music**.", shot: "music-intro-outro-4.webp", alt: "The buttons under the timeline, with Music highlighted" },
+      { text: "Pick where it plays, such as **The opening**, and how loud: **Under the voices** while people talk, **Full** when nobody does.", shot: "music-intro-outro-5.webp", alt: "Music for the episode, with The opening and Under the voices highlighted" },
+      { text: "Press play to hear a track, pick one, then press **Add** at the bottom.", shot: "music-intro-outro-6.webp", alt: "The track list, with a play button and the Add button highlighted" },
+      { text: "Press **Save to Library**. The intro, outro and music go in as it saves, and your original stays as it was.", shot: "music-intro-outro-7.webp", alt: "Your edits listing the music, with Save to Library highlighted" },
+    ],
+    problems: [
+      ["The Intro and Outro are already filled in", "That's your show's own. Press it and choose **Play** to hear it, or the small **×** to take it off this episode."],
+      ["You took one off by mistake", "Press **Add your intro** or **Add your outro** where it was."],
+      ["You want different words or a different voice", "Press **Intro**, then **Make a new one with AI**."],
+    ],
+    related: [
+      { title: "Edit your episode in Pōstify", href: "/help/edit-your-episode" },
+      { title: "Make clips with captions", href: "/help/clips-with-captions" },
+      { title: "Get your podcast on Apple Podcasts and Spotify", href: "/help/list-on-apple-and-spotify" },
+    ],
+    screens: ["Pōstify editor (Intro and Outro tiles, Music)", "Music for the episode"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",

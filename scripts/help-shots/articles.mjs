@@ -816,5 +816,78 @@ const youtubeStreamKey = {
   },
 };
 
+// ---- Add music, an intro or an outro (Pōstify editor; tiles from BookendTile, live on main since f3f43486) -------------
+const musicIntroOutro = {
+  slug: "music-intro-outro",
+  routes: {
+    "GET /api/host/recordings": [allRecs[2]],
+    "GET /api/host/clips": [],
+    "GET /api/host/recordings/*/video": { file: "episode-long.mp4" },
+    "GET /api/host/recordings/*/clean/video": { file: "episode-long.mp4" },
+    // A show with no intro of its own yet: the tiles start empty.
+    "GET /api/host/recordings/*/voiced": { on: false },
+    "GET /api/music": [
+      { key: "steady-march", name: "Steady March", mood: "Upbeat", durationSec: 142 },
+      { key: "quiet-resolve", name: "Quiet Resolve", mood: "Calm", durationSec: 165 },
+      { key: "homecoming", name: "Homecoming", mood: "Warm", durationSec: 128 },
+      { key: "first-light", name: "First Light", mood: "Hopeful", durationSec: 151 },
+    ],
+  },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard/postify");
+    const pencil = page.getByTestId("post-episode-edit-603");
+    await pencil.waitFor();
+    await pencil.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    const pb = await pencil.boundingBox();
+    const gb = await page.getByTestId("post-episode-grid").boundingBox();
+    await shoot("music-intro-outro-1.webp", { area: { x: gb.x - 24, y: Math.max(0, pb.y - 300), width: 1280 - (gb.x - 24) - 24, height: 360 }, marks: await mark(pencil) });
+
+    await pencil.click();
+    await page.getByTestId("tool-trim").waitFor();
+    await page.waitForTimeout(1200);
+    const strip = page.getByTestId("trim-strip");
+    const sb = await strip.boundingBox();
+    const introTile = page.getByTestId("bookend-intro-add");
+    await introTile.click();
+    const menu = page.getByTestId("bookend-intro-menu");
+    await menu.waitFor();
+    await page.waitForTimeout(300);
+    const mb = await menu.boundingBox();
+    await shoot("music-intro-outro-2.webp", { area: { x: sb.x - 24, y: sb.y - 14, width: Math.max(760, mb.x + mb.width + 24 - (sb.x - 24)), height: Math.max(sb.height + 18, mb.y + mb.height + 20 - (sb.y - 14)) }, marks: await mark(introTile, page.getByTestId("bookend-intro-upload"), page.getByTestId("bookend-intro-ai")), phoneFocus: [0, 1, 2] });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+
+    const outroTile = page.getByTestId("bookend-outro-add");
+    await shoot("music-intro-outro-3.webp", { area: { x: sb.x - 24, y: sb.y - 14, width: sb.width + 48, height: sb.height + 18 }, marks: await mark(outroTile) });
+
+    const musicBtn = page.getByTestId("edit-music");
+    const fb = await page.getByTestId("edit-footer").boundingBox();
+    await shoot("music-intro-outro-4.webp", { area: { x: fb.x, y: fb.y - 2, width: fb.width, height: fb.height + 18 }, marks: await mark(musicBtn) });
+
+    await musicBtn.click();
+    const dlg = page.getByRole("dialog", { name: "Music for the episode" });
+    await dlg.waitFor();
+    await page.waitForTimeout(400);
+    await dlg.getByRole("button", { name: /The opening/ }).click();
+    await dlg.getByRole("button", { name: /Under the voices/ }).click();
+    await page.waitForTimeout(200);
+    const db = await dlg.boundingBox();
+    const box = { x: db.x - 16, y: Math.max(0, db.y - 16), width: db.width + 32, height: Math.min(800 - Math.max(0, db.y - 16), db.height + 32) };
+    await shoot("music-intro-outro-5.webp", { area: box, marks: await mark(dlg.getByRole("button", { name: /The opening/ }), dlg.getByRole("button", { name: /Under the voices/ })) });
+
+    await dlg.getByRole("button", { name: /Steady March/ }).last().click();
+    await page.waitForTimeout(250);
+    await shoot("music-intro-outro-6.webp", { area: box, marks: await mark(dlg.getByRole("button", { name: "Play Steady March" }), page.getByTestId("episode-music-add")), phoneFocus: [1] });
+    await page.getByTestId("episode-music-add").click();
+    // The "Music added" note sits over Save to Library for a few seconds; wait it out.
+    await page.getByText("Music added", { exact: true }).waitFor({ state: "hidden", timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(600);
+
+    const fb2 = await page.getByTestId("edit-footer").boundingBox();
+    await shoot("music-intro-outro-7.webp", { area: { x: fb2.x, y: fb2.y - 2, width: fb2.width, height: fb2.height + 18 }, marks: await mark(page.getByTestId("edit-make")) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro];
