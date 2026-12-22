@@ -2,7 +2,7 @@
 // File names match the `shot` of each step in client/src/lib/helpGuides.ts. Extra /api answers for one article go in
 // its `routes` (on top of fixtures.mjs).
 import { AccessToken } from "livekit-server-sdk";
-import { DEMO_EMAIL, iso, studio, routes as base } from "./fixtures.mjs";
+import { DEMO_EMAIL, iso, studio, routes as base, hostedWithShow, demoEpisodes, bioWith } from "./fixtures.mjs";
 
 const NAV = { x: 0, y: 0, width: 760, height: 480 };
 
@@ -391,4 +391,158 @@ const findAGuest = {
   },
 };
 
-export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest];
+// ---- Batch 2 ------------------------------------------------------------------------------------------------------
+// Get your show on Apple Podcasts and Spotify: the Directory tab. "Open Apple Podcasts" is marked, never pressed (it
+// opens Apple's site and marks the show submitted); the submitted state comes from the show's own directories field.
+let dirs = "{}";
+const listOnApple = {
+  slug: "list-on-apple-and-spotify",
+  routes: { "GET /api/host/hosting": () => hostedWithShow({ directories: dirs }) },
+  async shots({ page, go, mark, shoot }) {
+    dirs = "{}";
+    await go("/host/dashboard/podcast");
+    await shoot("list-on-apple-and-spotify-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
+    const tab = page.getByRole("tab", { name: /^Directory/ });
+    await shoot("list-on-apple-and-spotify-2.webp", { area: { x: 270, y: 0, width: 760, height: 230 }, marks: await mark(tab) });
+    await tab.click();
+    const apple = page.getByTestId("hosting-dir-apple");
+    await apple.waitFor();
+    await apple.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const row = async (l, below = 0) => { const b = await l.boundingBox(); return { x: b.x, y: b.y - 60, width: b.width, height: b.height + 60 + below }; };
+    await shoot("list-on-apple-and-spotify-3.webp", { area: await row(apple, 70), marks: await mark(page.getByTestId("hosting-dir-list-apple")) });
+    await page.getByTestId("hosting-dir-list-apple").click();
+    await page.getByTestId("hosting-dir-site-apple").waitFor();
+    await page.waitForTimeout(300);
+    await shoot("list-on-apple-and-spotify-4.webp", { area: await row(apple), marks: await mark(page.getByTestId("hosting-dir-site-apple")) });
+
+    // Back once Apple has it: the row opens on its own with the box for the show's Apple link.
+    dirs = JSON.stringify({ apple: { state: "submitted", url: "", at: iso(-2) } });
+    await go("/host/dashboard/podcast?tab=directories");
+    await page.getByTestId("hosting-dir-link-apple").waitFor();
+    await page.getByTestId("hosting-dir-link-apple").fill("https://podcasts.apple.com/us/podcast/the-demo-show/id1000000000");
+    await apple.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await shoot("list-on-apple-and-spotify-6.webp", { area: await row(apple), marks: await mark(page.getByTestId("hosting-dir-link-apple"), page.getByTestId("hosting-dir-live-apple")) });
+    const spotify = page.getByTestId("hosting-dir-spotify");
+    await spotify.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await shoot("list-on-apple-and-spotify-7.webp", { area: await row(spotify, 70), marks: await mark(page.getByTestId("hosting-dir-list-spotify")) });
+  },
+};
+
+// Upload a video to your Library. The computer's own file picker has no picture; after it, the video is in the Library.
+let uploaded = false;
+const uploadAVideo = {
+  slug: "upload-a-video",
+  routes: { "GET /api/host/recordings": () => (uploaded ? [rec(611, { title: "Interview with a guest.mp4", startedAt: iso(0), endedAt: iso(0) })] : []) },
+  async shots({ page, go, mark, shoot }) {
+    uploaded = false;
+    await go("/host/dashboard/recordings");
+    await shoot("upload-a-video-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-recordings")) });
+    const up = page.getByRole("button", { name: /Upload a video/ });
+    await shoot("upload-a-video-2.webp", { area: { x: 520, y: 0, width: 760, height: 220 }, marks: await mark(up) });
+    uploaded = true;
+    await go("/host/dashboard/recordings");
+    const row = page.getByText("Interview with a guest.mp4").first();
+    await row.waitFor();
+    await shoot("upload-a-video-4.webp", { area: { x: 270, y: 0, width: 1010, height: 520 }, marks: await mark(row) });
+    const finish = page.getByTestId("library-finish-go");
+    await shoot("upload-a-video-5.webp", { area: page.getByTestId("library-finish-invite"), marks: await mark(finish) });
+  },
+};
+
+// Put your photo across the top of your SmartLink: Design, Hero, the sliders. The changes are answered by the mocks.
+const editSmartlink = {
+  slug: "smartlink-hero",
+  routes: { "GET /api/host/bio": () => bioWith(), "GET /api/host/bio/intro": { status: "none" }, "GET /api/host/bio/living": { status: "none" } },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard/page");
+    await shoot("smartlink-hero-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-page")) });
+    const design = page.getByTestId("bio-tab-design");
+    await shoot("smartlink-hero-2.webp", { area: { x: 270, y: 0, width: 920, height: 220 }, marks: await mark(design) });
+    await design.click();
+    const hero = page.getByTestId("bio-layout-hero");
+    await hero.waitFor();
+    await hero.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    const tiles = async () => { const h = await hero.boundingBox(); return { x: 270, y: h.y - 140, width: 520, height: h.height + 200 }; };
+    await shoot("smartlink-hero-3.webp", { area: await tiles(), marks: await mark(hero) });
+    await hero.click();
+    const adj = page.getByTestId("bio-cutout-adjust");
+    await page.getByTestId("bio-hero-zoom").waitFor();
+    await adj.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(600);
+    await shoot("smartlink-hero-4.webp", { area: adj, marks: await mark(adj) });
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.waitForTimeout(800);
+    await shoot("smartlink-hero-5.webp", { area: { x: 790, y: 0, width: 490, height: 800 }, marks: [] });
+  },
+};
+
+// Connect Zoom: Integrations from the account menu, the Zoom card, and once connected, Import past.
+let zoomOn = false;
+const zoomRecs = [
+  { meetingId: "81000000001", uuid: "demo-1", topic: "The Demo Show: guest interview", startTime: iso(-3), durationMin: 48, sizeBytes: 380000000, importable: true, imported: false },
+  { meetingId: "81000000002", uuid: "demo-2", topic: "The Demo Show: planning call", startTime: iso(-10), durationMin: 31, sizeBytes: 210000000, importable: true, imported: false },
+];
+const connectZoom = {
+  slug: "connect-zoom",
+  routes: {
+    "GET /api/host/zoom": () => ({ configured: true, connected: zoomOn, zoomEmail: zoomOn ? DEMO_EMAIL : "", autoImport: true }),
+    "GET /api/host/zoom/recordings": zoomRecs,
+  },
+  async shots({ page, go, mark, shoot }) {
+    zoomOn = false;
+    await go("/host/dashboard");
+    const acct = page.getByTestId("topbar-account");
+    await acct.click();
+    const item = page.getByTestId("account-integrations");
+    await item.waitFor();
+    await page.waitForTimeout(300);
+    const m = await item.boundingBox();
+    await shoot("connect-zoom-1.webp", { area: { x: 520, y: 0, width: 760, height: m.y + m.height + 120 }, marks: await mark(item) });
+    await item.click();
+    const card = page.getByTestId("zoom-connect");
+    await card.waitFor();
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    const around = async () => { const b = await card.boundingBox(); return { x: b.x, y: b.y - 50, width: b.width, height: b.height + 100 }; };
+    await shoot("connect-zoom-2.webp", { area: await around(), marks: await mark(page.getByTestId("zoom-connect-button")) });
+
+    zoomOn = true;
+    await go("/host/dashboard/integrations");
+    await card.waitFor();
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    await shoot("connect-zoom-4.webp", { area: await around(), marks: await mark(page.getByText("Connected as").first()) });
+    await shoot("connect-zoom-5.webp", { area: await around(), marks: await mark(page.getByTestId("zoom-import-past")) });
+    await page.getByTestId("zoom-import-past").click();
+    const dlg = page.getByRole("dialog");
+    await page.getByTestId("zoom-pick").first().waitFor();
+    await page.getByTestId("zoom-pick").first().click();
+    await page.waitForTimeout(300);
+    await shoot("connect-zoom-6.webp", { area: dlg, marks: await mark(page.getByTestId("zoom-pick").first(), dlg.getByRole("button", { name: /^Import/ }).last()) });
+  },
+};
+
+// Bring in your Spotify numbers: Podcast, Analytics, the Spotify upload. Spotify's own export has no picture of ours.
+const podcastStats = {
+  slug: "spotify-stats",
+  routes: { "GET /api/host/hosting": hostedWithShow() },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard/podcast");
+    const tab = page.getByRole("tab", { name: /^Analytics/ });
+    await shoot("spotify-stats-3.webp", { area: { x: 270, y: 0, width: 760, height: 230 }, marks: await mark(tab) });
+    await tab.click();
+    const up = page.getByTestId("button-spotify-upload");
+    await up.waitFor();
+    await up.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    const b = await up.boundingBox();
+    await shoot("spotify-stats-4.webp", { area: { x: 270, y: b.y - 160, width: 1010, height: 260 }, marks: await mark(up) });
+  },
+};
+
+export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats];
