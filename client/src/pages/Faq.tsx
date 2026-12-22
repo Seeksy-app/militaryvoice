@@ -214,8 +214,8 @@ export default function Faq() {
           <div className="mt-6 text-left"><HelpSearch compact /></div>
           {/* Plain links, no pills (UI/UX). */}
           {/* Plain links on navy (UI/UX): white/80, white on hover, underline on focus, a thin dot between. Each link stays
-              whole; on a phone they wrap, and the dot rides with the link before it, never leading a line. */}
-          <nav className="mt-5 flex flex-wrap items-center gap-y-2 text-sm font-medium" aria-label="FAQ sections">
+              whole; phones drop the dots and wrap with a plain gap, so no line ends or starts on a dot. */}
+          <nav className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium sm:gap-x-0" aria-label="FAQ sections">
             {[
               ["#start", "Getting started"],
               ["#making", "Making your show"],
@@ -223,7 +223,7 @@ export default function Faq() {
             ].map(([href, label], i, all) => (
               <span key={href} className="inline-flex items-center whitespace-nowrap">
                 <a href={href} className="rounded-sm text-white/80 underline-offset-4 hover:text-white focus-visible:text-white focus-visible:underline focus-visible:outline-none">{label}</a>
-                {i < all.length - 1 && <span className="px-3 text-white/30" aria-hidden>·</span>}
+                {i < all.length - 1 && <span className="hidden px-3 text-white/30 sm:inline" aria-hidden>·</span>}
               </span>
             ))}
           </nav>
