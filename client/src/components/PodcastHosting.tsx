@@ -1426,6 +1426,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
   const clipWhere = clipPicks ?? clipPlan?.platforms ?? [];
   const NET: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", linkedin: "LinkedIn", x: "X", threads: "Threads" };
   const netName = (p: string) => NET[p] ?? p;
+  const andList = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
   const ytOn = yt ?? youtubeTickStart({ youtubeReady, mode: show.youtubeMode, ytState });
   const [privacy, setPrivacy] = useState(show.youtubePrivacy || "public");
   const v = { ...ep, ...f } as Ep;
@@ -1709,6 +1710,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                             <option value="unlisted">Unlisted</option>
                             <option value="private">Private</option>
                           </Select>
+                          {!ytOn && <p className="w-full text-[11px] leading-4 text-muted-foreground">Tick YouTube to post this one there&nbsp;too.</p>}
                         </li>
                       ) : (
                         <li className="text-xs text-muted-foreground">Your YouTube channel too? <a href="/host/dashboard/social" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">Connect YouTube</a> first.</li>
@@ -1716,8 +1718,8 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                       {offerClips && clipPlan && (!clipPlan.disabled ? (
                         <li>
                           <label className="flex items-center gap-2"><input type="checkbox" checked={clipsOn} onChange={(e) => setClipsOn(e.target.checked)} className="h-4 w-4" data-testid="hosting-publish-clips" /> Post associated clips?</label>
-                          <p className="ml-6 mt-0.5 text-[11px] text-muted-foreground">{clipsOn
-                            ? <>Posts to {clipWhere.map(netName).join(", ")} once the episode is&nbsp;out. {clipPlan.clips === 1 ? "The clip goes" : `The ${clipPlan.clips} clips go`} on your posting queue, one at a&nbsp;time. {clipAccounts.length > 1 && <button type="button" onClick={() => setClipChange((x) => !x)} className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid="hosting-clips-change">Change</button>}</>
+                          <p className="ml-6 mt-0.5 text-[11px] leading-4 text-muted-foreground">{clipsOn
+                            ? <>Posts to {andList(clipWhere.map(netName))} once the episode is&nbsp;out. {clipPlan.clips === 1 ? "The clip goes" : `The ${clipPlan.clips} clips go`} on your posting queue, one at a&nbsp;time. {clipAccounts.length > 1 && <button type="button" onClick={() => setClipChange((x) => !x)} className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid="hosting-clips-change">Change</button>}</>
                             : <>Left unticked, nothing posts. You can schedule or post {clipPlan.clips === 1 ? "it" : "them"} yourself in&nbsp;Social.</>}</p>
                           {clipsOn && clipChange && (
                             <div className="ml-6 mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="hosting-clips-accounts">
@@ -1733,7 +1735,6 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                         <li className="text-xs text-muted-foreground">Post associated clips? Your free posting is&nbsp;over.</li>
                       ))}
                     </ul>
-                    {offerYt && youtubeReady && !ytOn && <p className="mt-2 text-[11px] text-muted-foreground">Tick YouTube to post this one there&nbsp;too.</p>}
                   </div>
                   <Button onClick={() => void save("published")} disabled={saving || !v.title.trim() || (!!at && Date.parse(at) < Date.now() - 60_000) || (!hasAudio && !ep.audioJob && !ep.recordingId)} className="w-full gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="hosting-publish">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {saving ? (when === "later" ? "Scheduling…" : "Publishing…") : when === "later" ? "Schedule it" : "Publish now"}</Button>
                   {!hasAudio && !ep.audioJob && !ep.recordingId && <p className="text-xs text-muted-foreground">Add the audio first, then you can publish.</p>}
