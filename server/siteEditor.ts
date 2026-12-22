@@ -16,6 +16,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getAdminEmail } from "./session.js";
 import { brandFromArt } from "./siteColors.js";
+import { readableBrand } from "../shared/siteLook.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 import { bioEvents, bioPages, bioSubscribers, hostedShows, listenerQuestions, podcasterProfiles, siteConfigs, type BioPageRow } from "../shared/schema.js";
 import { parseBrands } from "../shared/bio.js";
@@ -218,6 +219,25 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
       writesLeft: Math.max(0, WRITES_PER_DAY - (await writesToday(row.id))),
     };
     res.json(out);
+  });
+
+  /**
+   * "From your cover art" (22 Dec 2026): four colors read from the host's own show cover, made to read on every look. The only picture
+   * ever fetched is that cover (the address comes from their show, never from the request), by the same guarded fetch as the pre-fill,
+   * and the answer is remembered per cover address. Nothing is saved: the editor shows them and the host applies them.
+   *   { ok: true, colors: { accent, ink, sand, paper } }   // #rrggbb; ink is the text color
+   *   { ok: false, reason: "no-cover" | "no-color" }       // no picture yet, or black and white art / unreadable
+   */
+  app.get("/api/host/site/cover-colors", requireHostSession, async (req, res) => {
+    const row = await mine(req, res);
+    if (!row) return;
+    res.setHeader("Cache-Control", "private, no-store");
+    const show = await deps.showFor(row).catch(() => null);
+    const cover = String(show?.artworkUrl ?? "").trim();
+    if (!cover) return res.json({ ok: false, reason: "no-cover" });
+    const brand = await brandFromArt(cover);
+    if (!brand) return res.json({ ok: false, reason: "no-color" });
+    res.json({ ok: true, colors: readableBrand(brand) });
   });
 
   /** Any fields of the settings; only those sent change. Saves as they go. */

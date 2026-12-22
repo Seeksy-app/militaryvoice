@@ -33,3 +33,16 @@ export function moreLook(kind: MoreKind, c: { accent: string; ink: string; sand:
   if (ratio(dim, bg) < 4.6) dim = mix(fg, bg, 0.22);
   return { bg, fg, dim, panel: kind === 7 ? base : mix(bg, fg, 0.04), line: mix(bg, fg, 0.14), accent: c.accent, link: reads(c.accent, bg, 4.5, "#000000"), onAccent: onAccent(c.accent), dark, veil: mix(c.ink, "#000000", 0.5) };
 }
+
+/**
+ * The four brand colors (accent, ink = the text color, sand, paper), nudged so they read on every look: text on the page keeps
+ * 9:1 and on the sand 7:1, the accent keeps 4.5:1 as a link on the page. Used for "From your cover art", where the colors come from a
+ * picture and nobody has checked them. Only the accent and ink move, and only as far as they must; sand and paper are kept.
+ */
+export function readableBrand(c: { accent: string; ink: string; sand: string; paper: string }): { accent: string; ink: string; sand: string; paper: string } {
+  const to = lum(c.paper) > 0.4 ? "#000000" : "#ffffff";
+  let ink = reads(c.ink, c.paper, 9, to);
+  ink = reads(ink, c.sand, 7, to);
+  const accent = reads(c.accent, c.paper, 4.5, to);
+  return { accent, ink, sand: c.sand, paper: c.paper };
+}
