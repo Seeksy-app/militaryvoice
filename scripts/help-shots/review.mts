@@ -11,6 +11,7 @@ import { existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HELP_GUIDES } from "../../client/src/lib/helpGuides";
+import { HELP_INDEX } from "../../client/src/lib/helpIndex";
 
 const root = join(import.meta.dirname, "../..");
 const OUT = join(tmpdir(), "mv-help-review");
@@ -18,7 +19,7 @@ mkdirSync(OUT, { recursive: true });
 const want = process.argv.slice(2);
 const guides = HELP_GUIDES.filter((g) => !want.length || want.includes(g.slug));
 const words = (s: string) => s.replace(/\*\*|\[|\]\([^)]*\)/g, "").split(/\s+/).filter((w) => /\w/.test(w)).length;
-const KNOWN = new Set(["/help", "/help/podcast", "/help/studio", "/help/guests", "/help/postify", "/help/library", "/help/credits", "/help/account", "/help/smartlink", "/help/zoom", "/help/youtube", "/help/stats", ...HELP_GUIDES.map((g) => `/help/${g.slug}`)]);
+const KNOWN = new Set(["/help", "/help/podcast", "/help/studio", "/help/guests", "/help/postify", "/help/library", "/help/credits", "/help/account", "/help/smartlink", "/help/zoom", "/help/youtube", "/help/stats", "/faq", ...HELP_GUIDES.map((g) => `/help/${g.slug}`)]);
 
 let bad = 0;
 const fail = (slug: string, msg: string) => { bad++; console.log(`  ✗ ${slug}: ${msg}`); };
@@ -31,6 +32,8 @@ for (const g of guides) {
   if (g.related.length < 2 || g.related.length > 3) fail(g.slug, `${g.related.length} related links (2 or 3)`);
   if ((g.before?.length ?? 0) > 2) fail(g.slug, "more than 2 'Before you start' bullets");
   for (const r of g.related) if (!KNOWN.has(r.href.split("#")[0])) fail(g.slug, `related link goes nowhere: ${r.href}`);
+  // A FAQ link has to name a question the FAQ has (help search lists each one as a faq entry).
+  for (const r of g.related) if (r.href.startsWith("/faq#") && !HELP_INDEX.some((e) => e.faq && e.href === r.href)) fail(g.slug, `no such FAQ question: ${r.href}`);
   for (const [i, s] of g.steps.entries()) {
     if (/\*\*[^*]+\*\*/.test(s.text) === false && /press|pick|type|tick|open/i.test(s.text)) fail(g.slug, `step ${i + 1} names a control without bolding it`);
     if (s.external) { if (s.shot) fail(g.slug, `step ${i + 1} is on another site but has a picture`); continue; }
@@ -58,6 +61,12 @@ try {
       : r.fulfill({ status: 401, contentType: "application/json", body: '{"message":"Signed out"}' }));
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
+    // The hub first: the three sections, and nothing wider than the screen.
+    await page.goto("http://localhost:5197/help", { waitUntil: "networkidle" });
+    await page.evaluate(() => document.fonts.ready);
+    const hubOver = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (hubOver > 1) fail("help hub", `${name}: page is ${hubOver}px wider than the screen`);
+    await page.screenshot({ path: join(OUT, `_hub-${name}.png`), fullPage: true });
     for (const g of guides) {
       await page.goto(`http://localhost:5197/help/${g.slug}`, { waitUntil: "networkidle" });
       await page.evaluate(async () => { await document.fonts.ready; for (const i of Array.from(document.images)) { i.loading = "eager"; if (!i.complete) await new Promise((ok) => { i.onload = i.onerror = ok; }); } });

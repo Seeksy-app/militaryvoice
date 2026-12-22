@@ -8,6 +8,8 @@
  * Screenshots live in client/public/help/shots/<slug>-<n>.webp and are taken by
  * scripts/help-shots/run.mjs from the real app with a demo show. Re-run it after a UI change.
  */
+import type { HelpSection } from "./helpSections";
+
 export interface GuideStep {
   text: string;
   /** File name under /help/shots, without the folder. */
@@ -19,6 +21,8 @@ export interface GuideStep {
 
 export interface HelpGuide {
   slug: string;
+  /** Which of the help's three sections (the FAQ's) it sits in: the hub shelf and the label over the title. */
+  section: HelpSection;
   title: string;
   /** One sentence: what this gets you. */
   lead: string;
@@ -35,6 +39,7 @@ export interface HelpGuide {
 export const HELP_GUIDES: HelpGuide[] = [
   {
     slug: "host-your-podcast",
+    section: "growing",
     title: "Host your podcast",
     lead: "Create your show here in about five minutes. We help you with the name, the description and the cover.",
     steps: [
@@ -52,7 +57,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["Your podcast is already on another host.", "Press **Bring in my podcast** on the first screen instead. Your episodes come with it."],
     ],
     related: [
-      { title: "Get your podcast on Apple Podcasts and Spotify", href: "/help/podcast#list" },
+      { title: "Can you host my podcast?", href: "/faq#can-you-host-my-podcast" },
       { title: "Invite a guest", href: "/help/invite-a-guest" },
       { title: "Make clips with captions", href: "/help/clips-with-captions" },
     ],
@@ -60,6 +65,7 @@ export const HELP_GUIDES: HelpGuide[] = [
   },
   {
     slug: "invite-a-guest",
+    section: "making",
     title: "Invite a guest",
     lead: "Send your guest one email with the day, the place, and a few questions to answer before you record.",
     before: ["Have your guest's email address."],
@@ -79,13 +85,14 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     related: [
       { title: "Let guests pick a time on your booking page", href: "/help/guests#booking" },
-      { title: "Find guests for your show", href: "/help/guests#find" },
-      { title: "Record in your studio", href: "/help/studio" },
+      { title: "Find a guest", href: "/help/find-a-guest" },
+      { title: "Record in your studio", href: "/help/record-in-your-studio" },
     ],
     screens: ["Guests: Invite a guest", "Guests: Your invitations"],
   },
   {
     slug: "clips-with-captions",
+    section: "making",
     title: "Make clips with captions",
     lead: "Turn one episode into short, captioned clips for social media, plus a clean copy of the whole episode.",
     before: ["Your first episode is free. After that, each one uses credits from your plan."],
@@ -104,14 +111,15 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["A caption word is wrong.", "Fix it in **Edit text and captions**. The clip is made again with your change."],
     ],
     related: [
-      { title: "Post your clips to social media", href: "/help/postify#post" },
+      { title: "Post a clip to social media", href: "/help/post-a-clip" },
       { title: "Trim your episode and add music", href: "/help/postify" },
-      { title: "How credits work", href: "/help/credits" },
+      { title: "What is Pōstify, and what are credits?", href: "/faq#what-is-p-stify-and-what-are-credits" },
     ],
     screens: ["Pōstify: pick a recording", "Pōstify: ready", "Pōstify: working", "Pōstify: clips"],
   },
   {
     slug: "connect-youtube",
+    section: "making",
     title: "Connect your YouTube channel",
     lead: "Connect once. Then every time you go live in your studio, your show goes live on your YouTube channel too.",
     before: ["Live streaming has to be on for your channel. YouTube can take up to a day to turn it on the first time, so do it a day ahead in YouTube Studio."],
@@ -137,6 +145,7 @@ export const HELP_GUIDES: HelpGuide[] = [
   },
   {
     slug: "post-a-clip",
+    section: "growing",
     title: "Post a clip to social media",
     lead: "Send a clip to Instagram, TikTok, YouTube and your other accounts, now or at a time you pick.",
     before: ["Connect your accounts once: in the menu press **Social media post**, then **Connect accounts**."],
@@ -163,6 +172,7 @@ export const HELP_GUIDES: HelpGuide[] = [
   },
   {
     slug: "record-in-your-studio",
+    section: "making",
     title: "Record in your studio",
     lead: "Record your show with your guests. A few minutes later it's in your Library, ready for clips.",
     steps: [
@@ -188,6 +198,7 @@ export const HELP_GUIDES: HelpGuide[] = [
   },
   {
     slug: "change-your-plan",
+    section: "start",
     title: "Change or cancel your plan",
     lead: "Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way.",
     steps: [
@@ -203,12 +214,13 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     related: [
       { title: "How credits work", href: "/help/credits" },
-      { title: "What's free on Growth", href: "/help/account#free" },
+      { title: "What does it cost?", href: "/faq#what-does-it-cost" },
     ],
     screens: ["Account menu", "Plan & billing"],
   },
   {
     slug: "find-a-guest",
+    section: "making",
     title: "Find a guest",
     lead: "Search people who've been guests on other podcasts, the most-booked first, and invite them onto your show.",
     steps: [

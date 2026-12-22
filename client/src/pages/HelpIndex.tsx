@@ -1,142 +1,116 @@
 import { Link } from "wouter";
-import { ArrowRight, ExternalLink, Youtube, Handshake, Clapperboard, Globe, CreditCard, Wand2 } from "lucide-react";
+import { ArrowRight, ExternalLink, Mic2, Podcast, Rocket } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
-import { HelpSearch, askAlex } from "@/components/HelpSearch";
-import { useRadioSwitch } from "@/lib/radioSwitch";
-import { HELP_INDEX, HELP_CATEGORIES, type HelpCategory, type HelpEntry } from "@/lib/helpIndex";
+import { HelpSearch } from "@/components/HelpSearch";
+import { HelpClosing } from "@/components/HelpClosing";
+import { HELP_INDEX, type HelpEntry } from "@/lib/helpIndex";
+import { HELP_GUIDES } from "@/lib/helpGuides";
+import { HELP_SECTIONS, type HelpSection } from "@/lib/helpSections";
 import { IconTile } from "@/components/ui/icon-tile";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
+// The FAQ's icons for the same three sections (Faq.tsx).
+const ICON: Record<HelpSection, typeof Rocket> = { start: Rocket, making: Mic2, growing: Podcast };
 
-const CATEGORY_ICON: Record<HelpCategory, typeof Youtube> = {
-  create: Clapperboard,
-  postify: Wand2,
-  youtube: Youtube,
-  grow: Globe,
-  account: CreditCard,
-  sponsors: Handshake,
-};
-
-/** The articles people open most. Kept by hand, in the order they get asked. */
-const MOST_ASKED = [
-  "Record and go live in your studio",
-  "Get your podcast into Apple Podcasts and Spotify",
-  "Edit an episode in Pōstify",
-  "Connect your YouTube channel",
-  "Invite a guest to your studio",
-  "Move your podcast here, or away, with a 301",
-  "Change or cancel your plan",
-  "Sign in to your dashboard",
-]
+const inHelp = (href: string) => href.startsWith("/help/") || href.startsWith("/faq");
 
 /** A help article opens here. The dashboard and the rest open in a new tab, so the help stays put. */
-function HelpLink({ e, className, children }: { e: HelpEntry; className: string; children: React.ReactNode }) {
-  return e.href.startsWith("/help/") || e.href.startsWith("/faq") ? (
-    <Link href={e.href} className={className} data-testid={`help-link-${e.href}`}>{children}</Link>
+function HelpLink({ href, className, children }: { href: string; className: string; children: React.ReactNode }) {
+  return inHelp(href) ? (
+    <Link href={href} className={className} data-testid={`help-link-${href}`}>{children}</Link>
   ) : (
-    <a href={e.href} target="_blank" rel="noreferrer" className={className} data-testid={`help-link-${e.href}`}>{children}</a>
+    <a href={href} target="_blank" rel="noreferrer" className={className} data-testid={`help-link-${href}`}>{children}</a>
   );
 }
 
+const ROW = "group flex items-center justify-between gap-3 px-5 py-3.5 text-[15px] font-medium text-foreground hover:text-[#053877] dark:hover:text-[#8fb5e8]";
+
 /**
- * The help, in one place, laid out like a knowledge base: a dark band with
- * the search in it, the articles people open most, then a shelf for each
- * part of the day with its articles listed. Alex at the bottom for the rest.
+ * The help, laid out like the FAQ (22 Dec): the navy band with the search and the three section links, then the FAQ's
+ * three sections. Each one leads with its step-by-step articles (the help template), then the older reference pages,
+ * then a link to that section of the FAQ. The FAQ's closing box at the foot. Event-day pages are found by search only.
  */
 export default function HelpIndex() {
-  // The Radio article is off the shelf while the station is on a break (14 Dec).
-  const radioOn = useRadioSwitch() === "on";
-  const index = radioOn ? HELP_INDEX : HELP_INDEX.filter((e) => e.href !== "/help/booth");
-  const mostAsked = MOST_ASKED.map((t) => index.find((e) => e.title === t)).filter((e): e is HelpEntry => !!e);
   return (
     <div className="min-h-screen bg-background">
       <NavBar />
 
-      {/* The band: one question, one box. */}
       <section className="bg-[#04102b] text-white">
-        <div className="mx-auto w-full max-w-4xl px-4 py-14 text-center sm:px-6 sm:py-20">
+        <div className="mx-auto w-full max-w-4xl px-4 py-12 sm:px-6 sm:py-16">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F0A71F]">Help</p>
-          <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl" style={HEADLINE_FONT}>How can we help?</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-lg text-white/75">
-            Search the help, or ask Alex. She answers now, and when she can't, someone will get back to you as soon as possible.
-          </p>
-          <div className="mt-8 text-left">
-            <HelpSearch autoFocus />
-          </div>
+          <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl" style={HEADLINE_FONT} data-testid="text-help-title">How can we help?</h1>
+          <p className="mt-3 max-w-2xl text-base text-white/75 sm:text-lg">Step-by-step help for every part of your show. Search, or jump to a section.</p>
+          <div className="mt-6 text-left"><HelpSearch autoFocus /></div>
+          {/* The FAQ's plain links on navy: no pills; phones drop the dots so no line starts or ends on one. */}
+          <nav className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium sm:gap-x-0" aria-label="Help sections">
+            {[...HELP_SECTIONS.map((s) => [`#${s.key}`, s.title]), ["/faq", "FAQ"]].map(([href, label], i, all) => (
+              <span key={href} className="inline-flex items-center whitespace-nowrap">
+                {href.startsWith("#")
+                  ? <a href={href} className="rounded-sm text-white/80 underline-offset-4 hover:text-white focus-visible:text-white focus-visible:underline focus-visible:outline-none">{label}</a>
+                  : <Link href={href} className="rounded-sm text-white/80 underline-offset-4 hover:text-white focus-visible:text-white focus-visible:underline focus-visible:outline-none">{label}</Link>}
+                {i < all.length - 1 && <span className="hidden px-3 text-white/30 sm:inline" aria-hidden>·</span>}
+              </span>
+            ))}
+          </nav>
         </div>
       </section>
 
-      <main className="mx-auto w-full max-w-5xl px-4 sm:px-6">
-        {/* What people open most */}
-        <section className="py-12 sm:py-14">
-          <h2 className="text-center text-2xl font-bold tracking-tight sm:text-3xl" style={HEADLINE_FONT}>Most asked</h2>
-          <ul className="mx-auto mt-8 grid max-w-3xl gap-x-12 gap-y-4 sm:grid-cols-2">
-            {mostAsked.map((e) => (
-              <li key={e.title}>
-                {/* The arrow rides with the last word, so a two-line title doesn't leave it floating at the far right (UI/UX). */}
-                <HelpLink e={e} className="group text-base font-semibold text-foreground hover:text-[#053877] dark:hover:text-[#8fb5e8]">
-                  {e.title.split(" ").slice(0, -1).join(" ")}{" "}
-                  <span className="whitespace-nowrap">
-                    {e.title.split(" ").slice(-1)[0]}
-                    {e.href.startsWith("/help/") || e.href.startsWith("/faq") ? <ArrowRight className="ml-1.5 inline-block h-4 w-4 align-[-2px] text-muted-foreground transition-transform group-hover:translate-x-0.5" /> : <ExternalLink className="ml-1.5 inline-block h-3.5 w-3.5 align-[-1px] text-muted-foreground" />}
-                  </span>
-                </HelpLink>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        {/* A shelf for each part of the day */}
-        <section className="border-t border-border py-12 sm:py-14">
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {HELP_CATEGORIES.map((c) => {
-              const Icon = CATEGORY_ICON[c.key];
-              const items = index.filter((e) => e.category === c.key && !e.faq);
-              const faqCount = index.filter((e) => e.category === c.key && e.faq).length;
-              return (
-                <div key={c.key} className="flex flex-col rounded-3xl border border-border bg-card p-6" data-testid={`help-category-${c.key}`}>
-                  <div className="flex items-center gap-3">
-                    <IconTile icon={Icon} />
-                    <div>
-                      <h3 className="text-lg font-bold leading-tight" style={HEADLINE_FONT}>{c.title}</h3>
-                      <p className="text-xs text-muted-foreground">{items.length} {items.length === 1 ? "article" : "articles"}</p>
-                    </div>
-                  </div>
-                  <p className="mt-3 text-sm text-muted-foreground">{c.blurb}</p>
-                  <ul className="mt-4 flex flex-col divide-y divide-border border-t border-border">
-                    {items.map((e) => (
-                      <li key={e.title}>
-                        <HelpLink e={e} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium text-foreground hover:text-[#053877] dark:hover:text-[#8fb5e8]">
-                          <span>{e.title}</span>
-                          {e.href.startsWith("/help/") || e.href.startsWith("/faq") ? <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /> : <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
-                        </HelpLink>
-                      </li>
-                    ))}
-                    {faqCount > 0 && (
-                      <li>
-                        <Link href={`/faq#${c.key === "youtube" || c.key === "grow" ? "growing" : c.key === "create" || c.key === "postify" ? "making" : "start"}`} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium text-[#053877] hover:underline dark:text-[#8fb5e8]">
-                          <span>{faqCount} more in the FAQ</span>
-                          <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-                        </Link>
-                      </li>
-                    )}
-                  </ul>
+      <main className="mx-auto flex w-full max-w-4xl flex-col gap-12 px-4 py-14 sm:px-6">
+        {HELP_SECTIONS.map((s) => {
+          const guides = HELP_GUIDES.filter((g) => g.section === s.key);
+          const guideHrefs = new Set(guides.map((g) => `/help/${g.slug}`));
+          const more = HELP_INDEX.filter((e) => e.category === s.key && !e.faq && !guideHrefs.has(e.href));
+          const faq = HELP_INDEX.filter((e) => e.category === s.key && e.faq).length;
+          return (
+            <section key={s.key} id={s.key} className="scroll-mt-20" data-testid={`help-section-${s.key}`}>
+              <div className="mb-4 flex items-center gap-3">
+                <IconTile icon={ICON[s.key]} />
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight sm:text-2xl" style={HEADLINE_FONT}>{s.title}</h2>
+                  <p className="text-sm text-muted-foreground">{s.blurb}</p>
                 </div>
-              );
-            })}
-
-            {/* Alex, on the shelf with the rest: on a wide screen, the whole last row. */}
-            <div className="flex flex-col justify-between rounded-3xl bg-[#04102b] p-6 text-white lg:col-span-3 lg:flex-row lg:items-center lg:gap-8" data-testid="help-category-alex">
-              <div>
-                <img src="/alex.jpg" alt="Alex" className="h-14 w-14 rounded-full object-cover ring-4 ring-[#F0A71F]/40" />
-                <h3 className="mt-4 text-lg font-bold leading-tight" style={HEADLINE_FONT}>Didn't find it? Ask Alex.</h3>
-                <p className="mt-2 text-sm text-white/75">She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible.</p>
               </div>
-              <button type="button" onClick={() => askAlex()} className="mt-5 shrink-0 rounded-full bg-[#F0A71F] lg:mt-0 px-5 py-2.5 text-sm font-semibold text-[#1a1200] hover:brightness-105" data-testid="help-ask-alex-bottom">Ask Alex</button>
-            </div>
-          </div>
-        </section>
+              {guides.length > 0 && (
+                <ul className="grid gap-3 sm:grid-cols-2" data-testid={`help-guides-${s.key}`}>
+                  {guides.map((g) => (
+                    <li key={g.slug}>
+                      <Link href={`/help/${g.slug}`} className="group flex h-full flex-col rounded-2xl border border-border bg-card p-5 hover:border-[#053877]/40 dark:hover:border-[#8fb5e8]/50" data-testid={`help-guide-link-${g.slug}`}>
+                        <span className="flex items-center justify-between gap-3 font-semibold text-foreground">
+                          {g.title}<ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
+                        </span>
+                        <span className="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">{g.lead.replace(/\*\*/g, "")}</span>
+                        <span className="mt-3 text-xs font-medium text-muted-foreground">{g.steps.length} steps</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {(more.length > 0 || faq > 0) && (
+                <ul className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+                  {more.map((e: HelpEntry) => (
+                    <li key={e.title}>
+                      <HelpLink href={e.href} className={ROW}>
+                        <span>{e.title}</span>
+                        {inHelp(e.href) ? <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /> : <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+                      </HelpLink>
+                    </li>
+                  ))}
+                  {faq > 0 && (
+                    <li>
+                      <Link href={`/faq#${s.key}`} className={`${ROW} text-[#053877] dark:text-[#8fb5e8]`} data-testid={`help-faq-${s.key}`}>
+                        <span>{faq} {faq === 1 ? "question" : "questions"} in the FAQ</span>
+                        <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                      </Link>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+
+        <HelpClosing />
       </main>
       <SiteFooter />
     </div>
