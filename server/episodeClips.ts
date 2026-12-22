@@ -9,7 +9,7 @@
 //                                     spread, never sent all at once; a clip whose render isn't ready waits (it is not skipped).
 //
 // Unticked = none of this runs: the clips stay in Pōstify / Social to schedule or post now, as before.
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, lt } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { episodeClipPosts, hostedEpisodes, hostedShows, type ClipRow } from "../shared/schema.js";
 import { publishVideo, publishContext, isUploadPostConfigured } from "./uploadPost.js";
@@ -21,6 +21,9 @@ import { NO_AUTO_YOUTUBE } from "../shared/youtubeHold.js";
 const nowIso = () => new Date().toISOString();
 /** A clip whose render never finishes stops waiting after this long. */
 const WAIT_DAYS = 14;
+const MAX_TRIES = 3;
+/** A run that crashed while holding a clip: after this long the clip goes back to waiting. */
+const STALE_MS = 15 * 60_000;
 
 export interface ClipPlan {
   /** Clips of this episode not yet posted or queued. */
@@ -99,7 +102,7 @@ export async function postEpisodeClips(episodeId: number, o: { platforms?: strin
 }
 
 /** One waiting clip, on their posting queue. Returns "wait" when its render isn't ready (it stays waiting). */
-async function postOne(row: { id: number; clipId: number; email: string; platforms: string; createdAt: string }): Promise<"posted" | "wait" | "skipped" | "failed"> {
+async function postOne(row: { id: number; clipId: number; email: string; platforms: string; createdAt: string; attempts: number }): Promise<"posted" | "wait" | "skipped" | "failed"> {
   const set = (patch: Partial<typeof episodeClipPosts.$inferInsert>) => db.update(episodeClipPosts).set({ ...patch, updatedAt: nowIso() }).where(eq(episodeClipPosts.id, row.id));
   const clip = await storage.getClip(row.clipId);
   if (!clip) { await set({ state: "skipped", error: "The clip is gone." }); return "skipped"; }
@@ -126,19 +129,25 @@ async function postOne(row: { id: number; clipId: number; email: string; platfor
   } catch (err) {
     await storage.deleteHostPost(post.id).catch(() => undefined);
     const msg = (err as Error).message ?? "error";
-    await set({ state: "failed", error: msg.slice(0, 300) });
-    console.warn(`Episode clip ${row.clipId}:`, msg);
+    // Two more chances (the next runs) before it is marked failed.
+    const tries = row.attempts + 1;
+    await set({ state: tries >= MAX_TRIES ? "failed" : "waiting", attempts: tries, error: msg.slice(0, 300) });
+    console.warn(`Episode clip ${row.clipId} (try ${tries}):`, msg);
     return "failed";
   }
 }
 
-/** The 5-minute job: ONE waiting clip a run (oldest first), skipping ones whose render isn't ready yet. */
+/** The 5-minute job: ONE waiting clip a run (oldest first), skipping ones whose render isn't ready yet. A run claims a clip in one statement first, so two runs that start together can never post the same clip. */
 export async function runEpisodeClips(o: { episodeId?: number } = {}): Promise<{ posted: number }> {
   if (!isUploadPostConfigured()) return { posted: 0 };
+  // A run that died holding a clip: give it back.
+  await db.update(episodeClipPosts).set({ state: "waiting" }).where(and(eq(episodeClipPosts.state, "sending"), lt(episodeClipPosts.updatedAt, new Date(Date.now() - STALE_MS).toISOString())));
   const rows = await db.select().from(episodeClipPosts).where(o.episodeId ? and(eq(episodeClipPosts.state, "waiting"), eq(episodeClipPosts.episodeId, o.episodeId)) : eq(episodeClipPosts.state, "waiting")).orderBy(asc(episodeClipPosts.id)).limit(20);
   for (const row of rows) {
+    const [mine] = await db.update(episodeClipPosts).set({ state: "sending", updatedAt: nowIso() }).where(and(eq(episodeClipPosts.id, row.id), eq(episodeClipPosts.state, "waiting"))).returning({ id: episodeClipPosts.id });
+    if (!mine) continue; // another run has it
     const out = await postOne(row);
-    if (out === "wait") continue; // not ready: try the next clip, this one keeps waiting
+    if (out === "wait") { await db.update(episodeClipPosts).set({ state: "waiting" }).where(eq(episodeClipPosts.id, row.id)); continue; } // not ready: try the next clip
     return { posted: out === "posted" ? 1 : 0 };
   }
   return { posted: 0 };
