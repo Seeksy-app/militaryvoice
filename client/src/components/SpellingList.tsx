@@ -77,17 +77,17 @@ function SpellingCard({ showId }: { showId: number }) {
   const recent = (fixes.data?.fixes ?? []).slice(0, 8);
   return (
     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="spelling-list">
-      <h2 className="text-base font-semibold">Spelling list</h2>
-      <p className="mt-0.5 text-sm text-muted-foreground text-pretty">Names, ranks, units and acronyms, spelled the way your show spells them. New transcripts, captions and clips for this show use these spellings.</p>
+      <h2 className="text-base font-semibold">Spelling</h2>
+      <p className="mt-0.5 text-sm text-muted-foreground text-pretty">Words we always spell this way in your transcripts and captions: names, ranks, units and acronyms. New clips for this show use them too.</p>
 
       <form className="mt-4 grid gap-2 sm:grid-cols-[1fr_1.3fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); if (to.trim()) add.mutate(); }}>
         <label className="block text-xs font-semibold text-muted-foreground">Spell it this way
-          <Input value={to} onChange={(e) => setTo(e.target.value)} maxLength={60} placeholder="Guest's name, rank or unit" className="mt-1 font-normal text-foreground" data-testid="spelling-to" />
+          <Input value={to} onChange={(e) => setTo(e.target.value)} maxLength={60} placeholder="Word as it should read" className="mt-1 font-normal text-foreground" data-testid="spelling-to" />
         </label>
         <label className="block text-xs font-semibold text-muted-foreground">Wrong spellings to fix (optional)
           <Input value={wrong} onChange={(e) => setWrong(e.target.value)} placeholder="With a comma between each" className="mt-1 font-normal text-foreground" data-testid="spelling-from" />
         </label>
-        <Button type="submit" disabled={!to.trim() || add.isPending} className="h-9 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="spelling-add">
+        <Button type="submit" variant="ghost" disabled={!to.trim() || add.isPending} className="h-9 font-semibold text-[#053877] hover:bg-transparent hover:underline dark:text-[#8fb5e8]" data-testid="spelling-add">
           {add.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : "Add"}
         </Button>
       </form>
@@ -95,7 +95,7 @@ function SpellingCard({ showId }: { showId: number }) {
       {list.isLoading ? (
         <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
       ) : !words.length ? (
-        <p className="mt-4 text-sm text-muted-foreground">No words yet. Add one here, or tick "Always spell it this way" when you fix a misspelled name on an episode.</p>
+        <p className="mt-4 text-sm text-muted-foreground">No words yet. Add one here, or tick "Always spell it this way for this show" when you fix a misspelled name on an episode.</p>
       ) : (
         <ul className="mt-4 divide-y divide-border rounded-xl border border-border" data-testid="spelling-words">
           {words.map((w) => (
@@ -139,9 +139,9 @@ function SpellingCard({ showId }: { showId: number }) {
                 {f.undone ? (
                   <span className="shrink-0 py-1 text-xs text-muted-foreground">Undone</span>
                 ) : (
-                  <Button variant="outline" size="sm" disabled={undo.isPending} onClick={() => undo.mutate(f.id)} data-testid="spelling-undo">
-                    {undo.isPending && undo.variables === f.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Undo"}
-                  </Button>
+                  <button type="button" disabled={undo.isPending} onClick={() => undo.mutate(f.id)} className="shrink-0 py-1 text-sm font-semibold text-[#053877] underline-offset-2 hover:underline disabled:opacity-50 dark:text-[#8fb5e8]" data-testid="spelling-undo">
+                    {undo.isPending && undo.variables === f.id ? "Undoing…" : "Undo"}
+                  </button>
                 )}
               </li>
             ))}

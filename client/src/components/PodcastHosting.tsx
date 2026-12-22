@@ -9,6 +9,7 @@ import { FaAmazon } from "react-icons/fa";
 import { BrandMark } from "@/components/BrandMark";
 import { PodcastSetup, type SetupNext } from "@/components/PodcastSetup";
 import { IntroOutroPanel } from "@/components/IntroOutroPanel";
+import { SpellingList } from "@/components/SpellingList";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -497,7 +498,7 @@ export function PodcastHosting() {
 
       {tab === "analytics" && <div data-testid="podcast-analytics"><PodcastListens bare onConnect={() => window.location.assign("/host/dashboard/integrations")} /></div>}
 
-      {tab === "details" && <ShowForm key={s.id} show={s} focus={focus} categories={q.data?.categories ?? {}} onSaved={() => { refresh(); setFocus(""); }} />}
+      {tab === "details" && <div className="space-y-4"><ShowForm key={s.id} show={s} focus={focus} categories={q.data?.categories ?? {}} onSaved={() => { refresh(); setFocus(""); }} /><SpellingList key={`sp-${s.id}`} showId={s.id} /></div>}
 
       {addShowDialog}
     </section>

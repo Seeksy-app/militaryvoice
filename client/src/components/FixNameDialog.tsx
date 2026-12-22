@@ -5,6 +5,7 @@
 // clip to make the video again. The server is Podcasting's: POST /api/host/recordings/:id/fix-name. One name per call;
 // it covers the recording's whole family (clean and edited copies), and only the host's own recordings.
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,7 +28,7 @@ type Preview = {
   /** The server's own count of places that change (transcript, title, notes, guest and clip words), when it sends one. */
   changed: number | null;
 };
-type Done = { changed: number; remaking: number[]; swapNeeded: Post[] };
+type Done = { changed: number; remaking: number[]; swapNeeded: Post[]; undoId: string; listed: string; noShow: boolean };
 
 type Raw = Record<string, unknown>;
 const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -107,11 +108,15 @@ export function FixNameDialog({ recordingId, guest, published, open, onOpenChang
   const [done, setDone] = useState<Done | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // The show's spelling list (22 Dec; the Marine OCS account first): add the word to it, and Undo after.
+  const listOn = useQuery({ queryKey: ["/api/host/spellings/on"], queryFn: async () => (await apiRequest("GET", "/api/host/spellings/on")).json() as Promise<{ on: boolean }>, staleTime: 5 * 60_000, enabled: open }).data?.on === true;
+  const [always, setAlways] = useState(false);
+  const [undone, setUndone] = useState("");
   const fromGuest = (guest || "").trim().split(/\s+/)[0] || "";
 
   useEffect(() => {
     if (!open) return;
-    setStep(1); setTo(fromGuest); setFound([]); setPicked(new Set()); setExtra(""); setPreview(null); setRemake(new Set()); setDone(null); setError(""); setBusy(false);
+    setStep(1); setTo(fromGuest); setFound([]); setPicked(new Set()); setExtra(""); setPreview(null); setRemake(new Set()); setDone(null); setError(""); setBusy(false); setAlways(false); setUndone("");
   }, [open, fromGuest]);
 
   const name = to.trim();
@@ -146,13 +151,28 @@ export function FixNameDialog({ recordingId, guest, published, open, onOpenChang
   });
   const apply = () => run(async () => {
     const all = preview?.clips.map((c) => c.id) ?? [];
-    const raw = await call({ to: name, variants, apply: true, clipIds: Array.from(remake), wordsOnlyClipIds: all.filter((id) => !remake.has(id)) });
+    const raw = await call({ to: name, variants, apply: true, clipIds: Array.from(remake), wordsOnlyClipIds: all.filter((id) => !remake.has(id)), ...(listOn && always ? { always: true } : {}) });
     setDone({
       changed: typeof raw.changed === "number" ? raw.changed : preview ? placesIn(preview) : 0,
       remaking: ((Array.isArray(raw.remaking) ? raw.remaking : Array.isArray(raw.rerendering) ? raw.rerendering : []) as unknown[]).map(Number),
       swapNeeded: ((Array.isArray(raw.swapNeeded) ? raw.swapNeeded : []) as Raw[]).map((p) => ({ platform: str(p.platform), state: "scheduled" as const, at: str(p.at) || undefined })),
+      undoId: str(raw.undoId),
+      listed: raw.always && typeof raw.always === "object" ? str((raw.always as Raw).show) || "this show" : "",
+      noShow: raw.alwaysNoShow === true,
     });
     setStep(4);
+    onFixed?.();
+  });
+
+  const undo = () => run(async () => {
+    if (!done?.undoId) return;
+    const r = (await (await apiRequest("POST", `/api/host/name-fixes/${done.undoId}/undo`)).json()) as Raw;
+    const back = num(r.restored), since = num(r.changedSince), kept = Array.isArray(r.remadeKept) ? r.remadeKept.length : 0;
+    setUndone([
+      `Undone. ${plural(back, "place")} ${back === 1 ? "is" : "are"} back the way ${back === 1 ? "it was" : "they were"}.`,
+      since ? `${plural(since, "place")} you changed since stayed as you left ${since === 1 ? "it" : "them"}.` : "",
+      kept ? `${plural(kept, "clip video")} made again keep${kept === 1 ? "s" : ""} the new spelling.` : "",
+    ].filter(Boolean).join(" "));
     onFixed?.();
   });
 
@@ -169,7 +189,7 @@ export function FixNameDialog({ recordingId, guest, published, open, onOpenChang
     1: { title: "What's the right spelling?", line: "We'll find other spellings in this episode. Nothing changes until the last step." },
     2: { title: "Which of these are the same person?", line: found.length ? "Tick the ones to fix. Leave out any that are a different word." : "We didn't find other spellings. If you heard it another way, type it here." },
     3: { title: "Here's what will change", line: `${andList(variants)} will all say ${name} in:` },
-    4: { title: "Fixed", line: done ? `${plural(done.changed, "place")} now ${done.changed === 1 ? "says" : "say"} ${name}.` : "" },
+    4: { title: undone ? "Put back" : "Fixed", line: undone ? "This fix is undone." : done ? `${plural(done.changed, "place")} now ${done.changed === 1 ? "says" : "say"} ${name}.` : "" },
   }[step];
 
   return (
@@ -277,6 +297,15 @@ export function FixNameDialog({ recordingId, guest, published, open, onOpenChang
                 </div>
               )}
               {preview.remakeCredits > 0 && remake.size > 0 && <p className="text-xs text-muted-foreground">Making {plural(remake.size, "clip")} again uses {plural(preview.remakeCredits * remake.size, "credit")}.</p>}
+              {listOn && (
+                <div className="flex items-start gap-3 border-t border-border pt-4" data-testid="fix-name-always">
+                  <Checkbox id="fix-name-always" className={`${box} mt-0.5`} checked={always} onCheckedChange={(v) => setAlways(v === true)} />
+                  <label htmlFor="fix-name-always" className="min-w-0 flex-1 cursor-pointer">
+                    <span className="block text-sm font-semibold">Always spell it this way for this show</span>
+                    <span className="block text-xs text-muted-foreground [text-wrap:pretty]">New transcripts, captions and clips for this show will say {name}. It goes on the show's spelling list, in Settings → Show details.</span>
+                  </label>
+                </div>
+              )}
             </div>
           )}
 
@@ -292,7 +321,12 @@ export function FixNameDialog({ recordingId, guest, published, open, onOpenChang
                   <p className="mt-1 text-xs text-muted-foreground">Once the new video is ready, open it on Social media post, press Delete from queue, then post the new clip again.</p>
                 </div>
               )}
-              {!done.remaking.length && !done.swapNeeded.length && <p className="text-muted-foreground">Everything is up to date.</p>}
+              {!done.remaking.length && !done.swapNeeded.length && !undone && <p className="text-muted-foreground">Everything is up to date.</p>}
+              {done.noShow && !undone && <p className="text-muted-foreground" data-testid="fix-name-noshow">We couldn't tell which show this episode is from, so it isn't on a spelling list. Add it in Settings → Show details.</p>}
+              {done.listed && !undone && <p className="text-muted-foreground" data-testid="fix-name-listed">{name} is on the spelling list for {done.listed}.</p>}
+              {done.undoId && (undone
+                ? <p className="text-muted-foreground" data-testid="fix-name-undone">{undone}</p>
+                : <button type="button" onClick={() => void undo()} disabled={busy} className="font-semibold text-[#053877] underline-offset-2 hover:underline disabled:opacity-50 dark:text-[#8fb5e8]" data-testid="fix-name-undo">{busy ? "Undoing…" : "Undo this fix"}</button>)}
             </div>
           )}
 
