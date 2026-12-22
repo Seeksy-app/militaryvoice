@@ -27,7 +27,7 @@ export default function HelpPostify() {
         <HelpSection n={1} id="open" title="Open an episode">
           <HelpStep k="a">Press <strong>Pōstify</strong> in the menu. Under <strong>Pick an episode</strong>, choose one.</HelpStep>
           <HelpStep k="b">Not clipped yet? Press the wand, <strong>Start Pōstify</strong>, for clips and a clean episode. Once it's done, the pencil on the card goes straight to <strong>Edit episode</strong>.</HelpStep>
-          <HelpStep k="c">At the top, choose <strong>Edit episode</strong> or <strong>Make a clip</strong>. With a clean episode, pick <strong>Clean</strong> or <strong>Original</strong> to work from.</HelpStep>
+          <HelpStep k="c">At the top, choose <strong>Edit episode</strong> or <strong>Make a clip</strong>. With a clean episode, pick <strong>Clean</strong> or <strong>Original</strong> to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done.</HelpStep>
           <p className="mt-3">You can also start from your Library: press <strong>⋯</strong> on an episode, then <strong>Pōstify it</strong> or <strong>Clips in Pōstify</strong>.</p>
         </HelpSection>
 

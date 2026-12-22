@@ -1265,6 +1265,13 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
             </Button>
           </span>
         ))}
+        {/* The spinner belongs to whichever version is being made; say so when it isn't the one on screen (22 Dec 2026:
+            "Saving…" over Clean was the Original's edit, still running). */}
+        {tab === "edit" && busy && ed && ed.source !== source && (
+          <p className="basis-full text-right text-xs text-muted-foreground" data-testid="edit-other-version">
+            Making your {ed.source === "clean" ? "Clean" : "Original"} copy now. When it's done, you can save the {source === "clean" ? "Clean" : "Original"} one.
+          </p>
+        )}
       </div>
       <Dialog open={askFocus} onOpenChange={(o) => { if (!makeEdit.isPending) setAskFocus(o); }}>
         <DialogContent className="max-w-md" data-testid="focus-ask">

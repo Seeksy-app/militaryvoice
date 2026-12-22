@@ -603,7 +603,7 @@ Pōstify makes short clips from your video and a clean episode with the ums and 
 1 Open an episode
 a Press Pōstify in the menu. Under Pick an episode, choose one.
 b Not clipped yet? Press the wand, Start Pōstify, for clips and a clean episode. Once it's done, the pencil on the card goes straight to Edit episode.
-c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from.
+c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done.
 You can also start from your Library: press ⋯ on an episode, then Pōstify it or Clips in Pōstify.
 2 Trim the start and end
 Trim only cuts the beginning and the end: the chat before you start, and after you sign off.
