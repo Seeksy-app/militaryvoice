@@ -16,6 +16,7 @@ import { publishVideo, publishContext, isUploadPostConfigured, postHistory } fro
 import { dropFacebookIfOff } from "./facebookOff.js";
 import { socialTrial } from "./socialTrial.js";
 import { saveYoutubeHold } from "./postReconcile.js";
+import { slackNote } from "./slack.js";
 import { NO_AUTO_YOUTUBE } from "../shared/youtubeHold.js";
 
 const nowIso = () => new Date().toISOString();
@@ -151,6 +152,8 @@ async function settleStale(): Promise<void> {
     const seen = await postHistory(`hp-${r.hostPostId}`).then((h) => h.history.length > 0).catch(() => null);
     if (seen === null) continue; // Upload-Post didn't answer: ask again next run
     await db.update(episodeClipPosts).set(seen ? { state: "posted", updatedAt: nowIso() } : { state: "review", error: "A run stopped while posting this; check Upload-Post before sending it again.", updatedAt: nowIso() }).where(and(eq(episodeClipPosts.id, r.id), eq(episodeClipPosts.state, "sending")));
+    // A row in review must reach a person (PM, 22 Dec): one line to #mv-inbox, ids only (no names, no emails).
+    if (!seen) await slackNote(`Episode clip needs a look: a run stopped while posting clip ${r.clipId} of episode ${r.episodeId} (post hp-${r.hostPostId}). It is NOT re-sent. Check Upload-Post for hp-${r.hostPostId}, then post or drop it from Social.`).catch(() => undefined);
   }
 }
 
