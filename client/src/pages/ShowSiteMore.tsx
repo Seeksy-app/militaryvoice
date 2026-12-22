@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, ChevronDown, Loader2, Pause, Play 
 import { BrandMark } from "@/components/BrandMark";
 import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "@shared/site";
 import { hms, usePlayer } from "@/lib/sitePlayer";
+import { FitPicture } from "@/components/FitPicture";
 import { GuestForm, PreviewBar } from "@/pages/ShowSite";
 import { dateOf, firstSentences, markFor, mins } from "@/pages/ShowSiteWarm";
 import { lum, mix, moreLook, type Look, type MoreKind } from "@shared/siteLook";
@@ -115,7 +116,7 @@ function Frame({ d, qs, L, kind, overlay = false, children }: { d: SitePublic; q
   );
   const pad = p.track ? "pb-44 sm:pb-28" : "pb-24 sm:pb-10";
   const shell = (inner: ReactNode) => <div className={`min-h-screen ${pad}`} style={{ background: L.bg, color: L.fg, fontFamily: font }} data-testid={`more-site-${kind}`}>{s.preview && <PreviewBar />}{inner}{bar}</div>;
-  const logo = mark ? <img src={mark} alt="" className="h-9 w-9 shrink-0 rounded-[6px] object-cover" /> : null;
+  const logo = mark ? <FitPicture logo src={mark} className="h-9 w-9 shrink-0 rounded-[6px]" /> : null;
 
   if (kind === 5) {
     // Night: a left rail on a wide screen, a compact block on top on a phone.
@@ -123,7 +124,7 @@ function Frame({ d, qs, L, kind, overlay = false, children }: { d: SitePublic; q
       <div className="mx-auto max-w-[78rem] md:grid md:grid-cols-[17rem_minmax(0,1fr)] lg:grid-cols-[19rem_minmax(0,1fr)]">
         <aside className="px-5 pt-6 sm:px-8 md:sticky md:top-0 md:h-screen md:self-start md:overflow-y-auto md:border-r md:pb-8 md:pr-6 md:pt-10" style={{ borderColor: L.line }}>
           <Link href={base} className="flex items-center gap-3 md:block">
-            {mark && <img src={mark} alt="" className="h-12 w-12 rounded-[6px] object-cover md:h-28 md:w-28" />}
+            {mark && <FitPicture logo src={mark} className="h-12 w-12 rounded-[6px] md:h-28 md:w-28" />}
             <span className="block text-balance text-lg font-bold leading-tight md:mt-4 md:text-2xl" style={{ color: L.fg }}>{name}</span>
           </Link>
           {latest && (
@@ -336,7 +337,7 @@ function NightHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
           {b.sub && <p className="mt-4 max-w-xl text-pretty text-lg leading-relaxed" style={{ color: L.dim }}>{b.sub}</p>}
           {b.latest && (
             <div className="mt-7 flex items-center gap-4 rounded-[6px] border p-3 sm:gap-5 sm:p-4" style={{ borderColor: L.line, background: L.panel }}>
-              {artOf(d, b.latest) && <img src={artOf(d, b.latest)} alt="" className="h-16 w-16 shrink-0 rounded-[4px] object-cover sm:h-28 sm:w-28" />}
+              {artOf(d, b.latest) && <FitPicture src={artOf(d, b.latest)} className="h-16 w-16 shrink-0 rounded-[4px] sm:h-28 sm:w-28" />}
               <div className="min-w-0 flex-1">
                 <p className="text-[12px] font-bold uppercase tracking-[0.16em]" style={{ color: L.link }}>Latest{b.latest.episodeNumber ? ` · Ep ${b.latest.episodeNumber}` : ""}</p>
                 <Link href={href(d, qs, b.latest)} className="mt-1 line-clamp-3 block text-balance text-[16px] font-bold leading-snug hover:underline sm:text-2xl" style={{ color: L.fg }}>{b.latest.title}</Link>
@@ -353,7 +354,7 @@ function NightHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
               <ul className="mt-3 border-b" style={{ borderColor: L.line }}>
                 {d.episodes.slice(0, shown).map((e) => (
                   <li key={e.key} className="flex items-center gap-4 border-t py-4" style={{ borderColor: L.line }}>
-                    {artOf(d, e) && <img src={artOf(d, e)} alt="" loading="lazy" className="hidden h-14 w-14 shrink-0 rounded-[4px] object-cover sm:block" />}
+                    {artOf(d, e) && <FitPicture lazy src={artOf(d, e)} className="hidden h-14 w-14 shrink-0 rounded-[4px] sm:block" />}
                     <div className="min-w-0 flex-1">
                       <Link href={href(d, qs, e)} className="block text-balance text-[17px] font-semibold leading-snug hover:underline" style={{ color: L.fg }}>{e.title}</Link>
                       <p className="mt-0.5 text-[13px]" style={{ color: L.dim }}>{metaOf(e)}</p>
@@ -387,7 +388,7 @@ function MagazineHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
             {b.s.headline && <p className="mb-6 text-balance text-center text-xl italic sm:text-2xl" style={{ color: L.dim }}>{b.s.headline}</p>}
             {lead ? (
               <article className={`grid gap-6 md:gap-10 ${artOf(d, lead) ? "md:grid-cols-[1.35fr_1fr]" : ""}`}>
-                {artOf(d, lead) ? <Link href={href(d, qs, lead)} className="block"><Fit src={b.s.heroUrl && !lead.artworkUrl ? b.s.heroUrl : artOf(d, lead)} lazy={false} className="aspect-[4/3] w-full" /></Link> : null}
+                {artOf(d, lead) ? <Link href={href(d, qs, lead)} className="block"><FitPicture src={b.s.heroUrl && !lead.artworkUrl ? b.s.heroUrl : artOf(d, lead)} className="aspect-[4/3] w-full" /></Link> : null}
                 <div className="flex min-w-0 flex-col justify-center">
                   <p className="text-[13px] font-bold uppercase tracking-[0.18em]" style={{ color: L.link, fontFamily: SYS }}>Latest episode{lead.episodeNumber ? ` · No. ${lead.episodeNumber}` : ""}</p>
                   <Link href={href(d, qs, lead)} className="mt-3 block text-balance text-[2rem] font-extrabold leading-[1.05] tracking-tight hover:underline sm:text-5xl" style={{ color: L.fg }}>{lead.title}</Link>
@@ -403,7 +404,7 @@ function MagazineHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
                 <div className="mt-5 grid gap-8 sm:grid-cols-3">
                   {cards.map((e) => (
                     <article key={e.key} className="flex min-w-0 gap-4 sm:flex-col sm:gap-0">
-                      {artOf(d, e) && <Link href={href(d, qs, e)} className="block w-28 shrink-0 sm:w-full"><Fit src={artOf(d, e)} className="aspect-square w-full sm:aspect-[3/2]" /></Link>}
+                      {artOf(d, e) && <Link href={href(d, qs, e)} className="block w-28 shrink-0 sm:w-full"><FitPicture src={artOf(d, e)} className="aspect-square w-full sm:aspect-[3/2]" /></Link>}
                       <div className="flex min-w-0 flex-1 flex-col">
                         <Link href={href(d, qs, e)} className="block text-balance text-xl font-bold leading-tight hover:underline sm:mt-3 sm:text-2xl" style={{ color: L.fg }}>{e.title}</Link>
                         <div className="mt-auto flex items-center justify-between gap-3 pt-2"><p className="text-[13px]" style={{ color: L.dim, fontFamily: SYS }}>{metaOf(e)}</p><RoundPlay ep={e} L={L} size={38} /></div>
@@ -440,24 +441,8 @@ function MagazineHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
 
 // ---- 7 · Screen ------------------------------------------------------------------------------
 /** A 16:9 picture: the episode's art cropped wide, never stretched; a plain panel when there is none. */
-/** A picture in a box that may be the wrong shape. Square art (a cover) is shown whole on a soft blur of itself, so the art's own title is never sliced; anything else fills the box. */
-function Fit({ src, className = "", lazy = true }: { src: string; className?: string; lazy?: boolean }) {
-  const [sq, setSq] = useState(false);
-  return (
-    <span className={`relative block overflow-hidden bg-black/10 ${className}`}>
-      {sq && <img src={src} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl" />}
-      <img
-        src={src}
-        alt=""
-        loading={lazy ? "lazy" : undefined}
-        onLoad={(e) => { const i = e.currentTarget; const r = i.naturalWidth / Math.max(1, i.naturalHeight); setSq(r > 0.85 && r < 1.18); }}
-        className={`relative block h-full w-full ${sq ? "object-contain" : "object-cover"}`}
-      />
-    </span>
-  );
-}
 function Wide({ src, L, children, className = "", label = "" }: { src: string; L: Look; children?: ReactNode; className?: string; label?: string }) {
-  return <div className={`relative aspect-video w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: src ? (L.dark ? L.panel : mix(L.bg, L.fg, 0.1)) : L.veil }}>{src ? <Fit src={src} className="absolute inset-0 h-full w-full" /> : label ? <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-balance text-2xl font-bold text-white/85 sm:text-4xl">{label}</span> : null}{children}</div>;
+  return <div className={`relative aspect-video w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: src ? (L.dark ? L.panel : mix(L.bg, L.fg, 0.1)) : L.veil }}>{src ? <span className="absolute inset-0 block"><FitPicture src={src} className="h-full w-full" /></span> : label ? <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-balance text-2xl font-bold text-white/85 sm:text-4xl">{label}</span> : null}{children}</div>;
 }
 function Thumb({ ep, L, d, qs }: { ep: SiteEpisode; L: Look; d: SitePublic; qs: string }) {
   const { on, go } = usePlay(ep);
@@ -568,7 +553,7 @@ function SpotlightHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
               <ul className="mt-4 border-b" style={{ borderColor: L.line }}>
                 {d.episodes.slice(0, shown).map((e) => (
                   <li key={e.key} className="flex items-center gap-4 border-t py-4 sm:gap-5" style={{ borderColor: L.line }}>
-                    {artOf(d, e) && <img src={artOf(d, e)} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-[6px] object-cover sm:h-20 sm:w-20" />}
+                    {artOf(d, e) && <FitPicture lazy src={artOf(d, e)} className="h-14 w-14 shrink-0 rounded-[6px] sm:h-20 sm:w-20" />}
                     <div className="min-w-0 flex-1">
                       <Link href={href(d, qs, e)} className="line-clamp-2 block text-balance text-[17px] font-bold leading-snug hover:underline sm:text-xl" style={{ color: L.fg }}>{e.title}</Link>
                       <p className="mt-1 text-[13px]" style={{ color: L.dim }}>{metaOf(e)}</p>
@@ -630,7 +615,7 @@ export function MoreEpisode({ e, d, qs, kind }: { e: SiteEpisodeFull; d: SitePub
           <div className="mt-5">{art && <Wide src={art} L={L} className="!rounded-[8px]" />}<div className="mt-5">{info}</div></div>
         ) : (
           <div className={`mt-6 flex flex-col gap-6 ${kind === 4 ? "" : "sm:flex-row sm:items-start"}`}>
-            {art && kind !== 4 && <Fit src={art} lazy={false} className={`shrink-0 ${kind === 6 ? "aspect-[4/3] w-full sm:w-64" : "aspect-square w-40 rounded-[6px] sm:w-48"}`} />}
+            {art && kind !== 4 && <FitPicture src={art} className={`shrink-0 ${kind === 6 ? "aspect-[4/3] w-full sm:w-64" : "aspect-square w-40 rounded-[6px] sm:w-48"}`} />}
             {info}
           </div>
         )}

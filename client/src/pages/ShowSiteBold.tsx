@@ -5,6 +5,7 @@ import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "@shared/site";
 import { hms, usePlayer } from "@/lib/sitePlayer";
 import { GuestForm, PreviewBar } from "@/pages/ShowSite";
 import { dateOf, firstSentences, markFor, mins } from "@/pages/ShowSiteWarm";
+import { FitPicture } from "@/components/FitPicture";
 
 /**
  * Template 3, "Bold" (21 Dec 2026): a near-black page, heavy uppercase headlines, the host's cover art large and square,
@@ -138,7 +139,7 @@ export function BoldHome({ d, qs }: { d: SitePublic; qs: string }) {
           </div>
           {cover && (
             <div className="relative aspect-square w-full overflow-hidden" style={{ background: L.panel }}>
-              <img src={cover} alt={name} className="h-full w-full object-cover" />
+              <FitPicture src={cover} alt={name} className="h-full w-full" />
               {latest && <span className={`absolute bottom-0 left-0 px-4 py-2.5 text-[12px] font-black ${caps}`} style={accentBtn}>Latest{latest.episodeNumber ? ` · Ep ${latest.episodeNumber}` : ""}</span>}
             </div>
           )}
@@ -181,7 +182,7 @@ export function BoldHome({ d, qs }: { d: SitePublic; qs: string }) {
               <p className="whitespace-pre-line text-pretty text-xl leading-relaxed" style={{ color: L.fg }}>{s.about || d.bio}</p>
               {(d.name || d.avatarUrl) && (
                 <div className="mt-6 flex items-center gap-3">
-                  {d.avatarUrl && <img src={d.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />}
+                  {d.avatarUrl && <FitPicture src={d.avatarUrl} className="h-12 w-12 rounded-full" />}
                   <div className="text-[15px]">
                     {d.name && <p className="font-extrabold" style={{ color: L.fg }}>Hosted by {d.name}</p>}
                     <a href={`/${d.handle}`} className="underline underline-offset-4" style={{ color: L.accent }}>All my links</a>
@@ -281,7 +282,7 @@ export function BoldEpisode({ e, d, qs }: { e: SiteEpisodeFull; d: SitePublic; q
       <main className="mx-auto max-w-3xl px-5 pt-8 sm:px-8">
         <Link href={`/${d.handle}/show${qs}`} className={`inline-flex items-center gap-1.5 text-[13px] font-extrabold ${caps} hover:opacity-70`} style={{ color: L.accent }}><ArrowLeft className="h-4 w-4" /> All episodes</Link>
         <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
-          {art && <img src={art} alt="" className="aspect-square w-40 shrink-0 object-cover sm:w-48" />}
+          {art && <FitPicture src={art} className="aspect-square w-40 shrink-0 sm:w-48" />}
           <div className="min-w-0">
             <p className={`text-[13px] font-extrabold ${caps}`} style={{ color: L.accent }}>{[e.season ? `Season ${e.season}` : "", e.episodeNumber ? `Episode ${e.episodeNumber}` : ""].filter(Boolean).join(" · ") || name}</p>
             <h1 className="mt-2 text-balance text-[1.7rem] font-black uppercase leading-[1.02] tracking-[-0.01em] sm:text-[2.7rem]" style={{ color: L.fg }}>{e.title}</h1>

@@ -6,6 +6,7 @@ import { onColor, standOut } from "@shared/bio";
 import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "@shared/site";
 import { hms, usePlayer } from "@/lib/sitePlayer";
 import { GuestForm, PreviewBar } from "@/pages/ShowSite";
+import { FitPicture } from "@/components/FitPicture";
 
 /**
  * Template 2, "Warm" (21 Dec 2026, from Andrew's The Next Watch mockup): cream paper, serif headlines, one bold accent
@@ -64,7 +65,7 @@ function Frame({ d, qs, L, children }: { d: SitePublic; qs: string; L: Look; chi
       {s.preview && <PreviewBar />}
       <header className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-4 sm:px-8">
         <Link href={base} className="flex min-w-0 items-center gap-3">
-          {art && <img src={art} alt="" className="h-10 w-10 shrink-0 rounded-md object-cover" />}
+          {art && <FitPicture logo src={art} className="h-10 w-10 shrink-0 rounded-md" />}
           <span className="truncate text-xl font-bold tracking-tight sm:text-2xl" style={{ color: L.ink }}>{name}</span>
         </Link>
         <nav className="ml-auto flex items-center gap-5 text-[15px]" aria-label="Site" style={{ fontFamily: SANS }}>
@@ -145,7 +146,7 @@ export function WarmHome({ d, qs }: { d: SitePublic; qs: string }) {
               {s.sections.latest && d.episodes.length > 0 && <a href="#episodes" className="text-lg font-semibold underline underline-offset-[6px] decoration-2" style={{ color: L.ink, textDecorationColor: L.link }}>Browse episodes</a>}
             </div>
           </div>
-          {hero && <img src={hero} alt={name} className="aspect-[4/3] w-full rounded-md object-cover shadow-sm" />}
+          {hero && <FitPicture src={hero} alt={name} className="aspect-[4/3] w-full rounded-md shadow-sm" />}
         </section>
 
         {/* latest episodes */}
@@ -158,7 +159,7 @@ export function WarmHome({ d, qs }: { d: SitePublic; qs: string }) {
               <ul className="mt-6 grid gap-4 md:grid-cols-2">
                 {d.episodes.slice(0, shown).map((e) => (
                   <li key={e.key} className="flex items-center gap-4 rounded-xl border p-4" style={{ borderColor: L.line }}>
-                    {(e.artworkUrl || art) && <img src={e.artworkUrl || art} alt="" loading="lazy" className="h-24 w-24 shrink-0 rounded-md object-cover sm:h-28 sm:w-32" />}
+                    {(e.artworkUrl || art) && <FitPicture lazy src={e.artworkUrl || art} className="h-24 w-24 shrink-0 rounded-md sm:h-28 sm:w-32" />}
                     <div className="min-w-0 flex-1">
                       <Link href={`/${d.handle}/show/${e.slug}${qs}`} className="block text-balance text-xl font-bold leading-snug hover:underline" style={{ color: L.ink }}>{e.title}</Link>
                       <p className="mt-1 text-[13px]" style={{ color: `${L.ink}b3`, fontFamily: SANS }}>{[e.episodeNumber ? `Episode ${e.episodeNumber}` : "", dateOf(e.publishedAt), mins(e.durationSec)].filter(Boolean).join(" · ")}</p>
@@ -187,7 +188,7 @@ export function WarmHome({ d, qs }: { d: SitePublic; qs: string }) {
               <p className="whitespace-pre-line text-pretty text-xl leading-relaxed" style={{ color: L.ink }}>{s.about || d.bio}</p>
               {(d.name || d.avatarUrl) && (
                 <div className="mt-6 flex items-center gap-3">
-                  {d.avatarUrl && <img src={d.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />}
+                  {d.avatarUrl && <FitPicture src={d.avatarUrl} className="h-12 w-12 rounded-full" />}
                   <div className="text-[16px]">
                     {d.name && <p className="font-bold" style={{ color: L.ink }}>Hosted by {d.name}</p>}
                     <a href={`/${d.handle}`} className="underline underline-offset-4" style={{ color: L.link }}>All my links</a>
@@ -290,7 +291,7 @@ export function WarmEpisode({ e, d, qs }: { e: SiteEpisodeFull; d: SitePublic; q
       <main className="mx-auto max-w-3xl px-5 pt-8 sm:px-8">
         <Link href={`/${d.handle}/show${qs}`} className="inline-flex items-center gap-1.5 text-[16px] font-semibold hover:underline" style={{ color: L.link }}><ArrowLeft className="h-4 w-4" /> All episodes</Link>
         <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
-          {e.artworkUrl && <img src={e.artworkUrl} alt="" className="h-40 w-40 shrink-0 rounded-md object-cover shadow-sm" />}
+          {e.artworkUrl && <FitPicture src={e.artworkUrl} className="h-40 w-40 shrink-0 rounded-md shadow-sm" />}
           <div className="min-w-0">
             <p className="text-[15px] font-semibold uppercase tracking-[0.12em]" style={{ color: L.link, fontFamily: SANS }}>{[e.season ? `Season ${e.season}` : "", e.episodeNumber ? `Episode ${e.episodeNumber}` : ""].filter(Boolean).join(" · ") || name}</p>
             <h1 className="mt-1.5 text-balance text-4xl font-extrabold leading-tight tracking-tight sm:text-5xl" style={{ color: L.ink }}>{e.title}</h1>

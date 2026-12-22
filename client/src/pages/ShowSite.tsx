@@ -10,6 +10,7 @@ import type { SocialPlatform } from "@shared/schema";
 import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "@shared/site";
 import { SpotifyFollow } from "@/components/SpotifyFollow";
 import { hms, usePlayer } from "@/lib/sitePlayer";
+import { FitPicture } from "@/components/FitPicture";
 
 /**
  * The free podcast website (12 Oct 2026): militaryvoices.io/<handle>/show, and a page for
@@ -41,7 +42,7 @@ function PlayerBar({ accent, handle }: { accent: string; handle: string }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-white/95 backdrop-blur" style={{ borderColor: LINE }} data-testid="site-player">
       <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-2.5">
-        {p.track.artworkUrl && <img src={p.track.artworkUrl} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover" />}
+        {p.track.artworkUrl && <FitPicture src={p.track.artworkUrl} className="h-11 w-11 shrink-0 rounded-lg" />}
         <button type="button" onClick={p.toggle} aria-label={p.playing ? "Pause" : "Play"} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: accent, color: onColor(accent) }}>
           {p.playing ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
         </button>
@@ -106,7 +107,7 @@ function Frame({ data, accent, children, home }: { data: { handle: string; name:
       <header className="sticky top-0 z-30 border-b bg-white/90 backdrop-blur" style={{ borderColor: LINE }}>
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
           <Link href={base} className="flex min-w-0 items-center gap-2.5">
-            {data.artworkUrl && <img src={data.artworkUrl} alt="" className="h-9 w-9 shrink-0 rounded-lg object-cover" />}
+            {data.artworkUrl && <FitPicture logo src={data.artworkUrl} className="h-9 w-9 shrink-0 rounded-lg" />}
             <span className="truncate text-[15px] font-bold" style={{ color: INK }}>{data.title}</span>
           </Link>
           <nav className="ml-auto hidden items-center gap-1 text-sm font-semibold md:flex" aria-label="Site">
@@ -220,7 +221,7 @@ function Home({ d }: { d: SitePublic }) {
       <div className="bg-[#04102b] pb-12 text-white">
         <div className="mx-auto max-w-5xl px-4 pt-6 sm:pt-8">
           <section className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 rounded-3xl bg-gradient-to-br from-[#0a2350] to-[#071a3d] p-5 ring-1 ring-white/10 sm:grid-cols-[240px_minmax(0,1fr)] sm:grid-rows-[auto_auto] sm:gap-x-8 sm:gap-y-0 sm:p-7" data-testid="site-hero">
-            {art && <img src={art} alt={title} className="h-24 w-24 shrink-0 rounded-xl object-cover shadow-xl ring-1 ring-white/10 sm:row-span-2 sm:h-[240px] sm:w-[240px] sm:rounded-2xl" />}
+            {art && <FitPicture src={art} alt={title} className="h-24 w-24 shrink-0 rounded-xl shadow-xl ring-1 ring-white/10 sm:row-span-2 sm:h-[240px] sm:w-[240px] sm:rounded-2xl" />}
             <div className={`min-w-0 sm:self-end ${art ? "" : "col-span-2"}`}>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#F0A71F]">{d.branch || "Podcast"}</p>
               <h1 className="mt-1.5 text-balance text-2xl font-bold leading-tight tracking-tight sm:text-4xl">{title}</h1>
@@ -273,7 +274,7 @@ function Home({ d }: { d: SitePublic }) {
                   return (
                     <li key={e.key} className={`rounded-2xl p-4 ring-1 transition-colors ${on ? "bg-white/[0.09] ring-[#F0A71F]/50" : "bg-white/[0.05] ring-white/10 hover:bg-white/[0.07]"}`}>
                       <div className="flex items-start gap-3.5">
-                        {(e.artworkUrl || art) && <img src={e.artworkUrl || art} alt="" loading="lazy" className="hidden h-16 w-16 shrink-0 rounded-xl object-cover sm:block" />}
+                        {(e.artworkUrl || art) && <FitPicture lazy src={e.artworkUrl || art} className="hidden h-16 w-16 shrink-0 rounded-xl sm:block" />}
                         <div className="min-w-0 flex-1">
                           <Link href={`/${d.handle}/show/${e.slug}`} className="text-balance font-semibold leading-snug text-white hover:underline">{e.title}</Link>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-white/60">
@@ -315,7 +316,7 @@ function Home({ d }: { d: SitePublic }) {
         <section>
           <SectionTitle id="about" accent={accent}>About the host</SectionTitle>
           <div className="mt-5 grid gap-6 sm:grid-cols-[160px_1fr] sm:items-start">
-            {d.avatarUrl && <img src={d.avatarUrl} alt={d.name} className="h-40 w-40 rounded-3xl object-cover" />}
+            {d.avatarUrl && <FitPicture src={d.avatarUrl} alt={d.name} className="h-40 w-40 rounded-3xl" />}
             <div className="min-w-0">
               <h3 className="text-xl font-bold" style={{ color: INK }}>{d.name}</h3>
               {d.bio && <p className="mt-2 whitespace-pre-line text-pretty text-[15px] leading-relaxed" style={{ color: SUB }}>{d.bio}</p>}
@@ -456,7 +457,7 @@ function Episode({ e, d }: { e: SiteEpisodeFull; d: SitePublic }) {
       <main className="mx-auto max-w-3xl px-4 pt-8">
         <Link href={`/${d.handle}/show#episodes`} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:underline" style={{ color: SUB }}><ArrowLeft className="h-4 w-4" /> All episodes</Link>
         <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-start">
-          {e.artworkUrl && <img src={e.artworkUrl} alt="" className="h-36 w-36 shrink-0 rounded-2xl object-cover shadow-md" />}
+          {e.artworkUrl && <FitPicture src={e.artworkUrl} className="h-36 w-36 shrink-0 rounded-2xl shadow-md" />}
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.14em]" style={{ color: accent }}>{[e.season ? `Season ${e.season}` : "", e.episodeNumber ? `Episode ${e.episodeNumber}` : ""].filter(Boolean).join(" · ") || title}</p>
             <h1 className="mt-1.5 text-balance text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl" style={{ color: INK }}>{e.title}</h1>
