@@ -1522,6 +1522,21 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "Go live from your studio Stream your show to your watch page, YouTube and anywhere else you've added, and record it to your Library at the same time. 6 steps",
+    "/help/go-live-from-your-studio"
+   ],
+   [
+    "li",
+    "Go live on Facebook too Add your Facebook stream key once, and every time you go live your show goes out on your Facebook profile or Page as well. 7 steps",
+    "/help/go-live-on-facebook"
+   ],
+   [
+    "li",
+    "Switch scenes in your studio A scene is what viewers see: you and a guest side by side, just you, or a shared screen. Switch with one click while you record or go live. 5 steps",
+    "/help/switch-scenes"
+   ],
+   [
+    "li",
     "Connect Zoom Connect once, and your Zoom cloud recordings come into your Library by themselves, ready for clips. 6 steps",
     "/help/connect-zoom"
    ],
@@ -1562,11 +1577,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Go live to YouTube or Facebook from your studio",
-    "/help/studio#live"
-   ],
-   [
-    "li",
     "What your studio saves by itself",
     "/help/studio#saves"
    ],
@@ -1603,7 +1613,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Trim a clip or change its title",
-    "/help/postify#clips"
+    "/help/trim-a-clip"
    ],
    [
     "li",
@@ -1632,6 +1642,16 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Get your podcast on Apple Podcasts and Spotify List your show once on each, and every new episode shows up there by itself. 7 steps",
     "/help/list-on-apple-and-spotify"
+   ],
+   [
+    "li",
+    "Set up your booking page Give guests one link where they pick a time you're free. Times already busy in your calendar don't show. 6 steps",
+    "/help/booking-page"
+   ],
+   [
+    "li",
+    "Trim a clip or change its title Cut a clip's start or end, or put new words in its title band. Its captions and music stay. 8 steps",
+    "/help/trim-a-clip"
    ],
    [
     "li",
@@ -1702,11 +1722,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Make a talking intro",
     "/help/smartlink#intro"
-   ],
-   [
-    "li",
-    "Set up your booking page and calendar",
-    "/help/guests#booking"
    ],
    [
     "li",
@@ -4474,6 +4489,587 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Get your podcast on Apple Podcasts and Spotify",
     "/help/list-on-apple-and-spotify"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/go-live-from-your-studio": {
+  "title": "Go live from your studio — MilitaryVoices.io help",
+  "description": "Stream your show to your watch page, YouTube and anywhere else you've added, and record it to your Library at the same time.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
+   ],
+   [
+    "h1",
+    "Go live from your studio"
+   ],
+   [
+    "p",
+    "Stream your show to your watch page, YouTube and anywhere else you've added, and record it to your Library at the same time."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "To go live on YouTube, connect it once first, or paste its stream key."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Studios, then Open, then Enter studio."
+   ],
+   [
+    "li",
+    "2 Step 2: Press Go live + record at the top right."
+   ],
+   [
+    "li",
+    "3 Step 3: Check where your show goes. Each place that's on says Selected. Press it to switch that place off."
+   ],
+   [
+    "li",
+    "4 Step 4: Also record to my Library is ticked, so your show is recorded too. Press Go live and record."
+   ],
+   [
+    "li",
+    "5 Step 5: A red LIVE timer shows you're on. Press Watch to see what your audience sees."
+   ],
+   [
+    "li",
+    "6 Step 6: To stop, press End live, then End live and stop recording, or End live, keep recording."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Go live and record is grey"
+   ],
+   [
+    "dd",
+    "Pick at least one place: your watch page, YouTube or a stream key."
+   ],
+   [
+    "dt",
+    "YouTube says your channel can't go live yet"
+   ],
+   [
+    "dd",
+    "Turn on live streaming in YouTube Studio. The first time can take up to a day."
+   ],
+   [
+    "dt",
+    "You only want to record"
+   ],
+   [
+    "dd",
+    "Press Record instead. Nothing goes live."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Connect your YouTube channel",
+    "/help/connect-youtube"
+   ],
+   [
+    "li",
+    "Go live on YouTube with a stream key",
+    "/help/youtube-stream-key"
+   ],
+   [
+    "li",
+    "Record in your studio",
+    "/help/record-in-your-studio"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/go-live-on-facebook": {
+  "title": "Go live on Facebook too — MilitaryVoices.io help",
+  "description": "Add your Facebook stream key once, and every time you go live your show goes out on your Facebook profile or Page as well.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
+   ],
+   [
+    "h1",
+    "Go live on Facebook too"
+   ],
+   [
+    "p",
+    "Add your Facebook stream key once, and every time you go live your show goes out on your Facebook profile or Page as well."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Studios."
+   ],
+   [
+    "li",
+    "2 Step 2: At the top, press Connections."
+   ],
+   [
+    "li",
+    "3 Step 3: Under Add another place, press Facebook."
+   ],
+   [
+    "li",
+    "4 Step 4: Press Open it. Facebook's Live Producer opens in a new tab."
+   ],
+   [
+    "li",
+    "5 Step 5: In Facebook, pick your profile or Page, choose Streaming software, tick Use a persistent stream key, and copy the Stream key."
+   ],
+   [
+    "li",
+    "6 Step 6: Come back, paste the key into Stream key and press Add Facebook. We've filled in the server for you."
+   ],
+   [
+    "li",
+    "7 Step 7: Facebook now shows in colour at the top of Studios. Your next Go live goes there too."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "It worked once, then stopped"
+   ],
+   [
+    "dd",
+    "The key wasn't a persistent one. Tick Use a persistent stream key in Facebook, copy it again and add it again."
+   ],
+   [
+    "dt",
+    "It went to the wrong Page"
+   ],
+   [
+    "dd",
+    "In Live Producer, pick the right Page before you copy the key."
+   ],
+   [
+    "dt",
+    "Someone else may have your key"
+   ],
+   [
+    "dd",
+    "Anyone with it can go live on your Facebook. Reset it in Facebook and add the new one."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Go live from your studio",
+    "/help/go-live-from-your-studio"
+   ],
+   [
+    "li",
+    "Go live on YouTube with a stream key",
+    "/help/youtube-stream-key"
+   ],
+   [
+    "li",
+    "Connect your YouTube channel",
+    "/help/connect-youtube"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/switch-scenes": {
+  "title": "Switch scenes in your studio — MilitaryVoices.io help",
+  "description": "A scene is what viewers see: you and a guest side by side, just you, or a shared screen. Switch with one click while you record or go live.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · MAKING YOUR SHOW",
+    "/help#making"
+   ],
+   [
+    "h1",
+    "Switch scenes in your studio"
+   ],
+   [
+    "p",
+    "A scene is what viewers see: you and a guest side by side, just you, or a shared screen. Switch with one click while you record or go live."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Studios, then Open, then Enter studio."
+   ],
+   [
+    "li",
+    "2 Step 2: Your scenes are on the left. The one viewers see says ON STAGE."
+   ],
+   [
+    "li",
+    "3 Step 3: Click another scene to put it on stage. Typing its number, 1 to 9, does the same."
+   ],
+   [
+    "li",
+    "4 Step 4: To add a scene, press + New scene under your scenes, then pick a type, such as Two people."
+   ],
+   [
+    "li",
+    "5 Step 5: To try your scenes before your guest comes, press Add a practice guest. Only you see it, and it's never recorded."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Your guest isn't in the scene"
+   ],
+   [
+    "dd",
+    "They're backstage. Press On stage under their picture."
+   ],
+   [
+    "dt",
+    "A scene you don't want"
+   ],
+   [
+    "dd",
+    "Press its ⋯, then Delete scene."
+   ],
+   [
+    "dt",
+    "A scene in the wrong place"
+   ],
+   [
+    "dd",
+    "Drag it by the dots on its left."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Bring your co-host into your studio",
+    "/help/cohost-in-your-studio"
+   ],
+   [
+    "li",
+    "Record in your studio",
+    "/help/record-in-your-studio"
+   ],
+   [
+    "li",
+    "Go live from your studio",
+    "/help/go-live-from-your-studio"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/booking-page": {
+  "title": "Set up your booking page — MilitaryVoices.io help",
+  "description": "Give guests one link where they pick a time you're free. Times already busy in your calendar don't show.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · GROWING IT",
+    "/help#growing"
+   ],
+   [
+    "h1",
+    "Set up your booking page"
+   ],
+   [
+    "p",
+    "Give guests one link where they pick a time you're free. Times already busy in your calendar don't show."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Guests, then Booking page."
+   ],
+   [
+    "li",
+    "2 Step 2: Press Connect beside Your calendar."
+   ],
+   [
+    "li",
+    "3 Step 3: Pick your calendar: Google, Outlook or Apple. Follow the steps shown to copy its address, paste it here and press Connect."
+   ],
+   [
+    "li",
+    "4 Step 4: Tick Off beside your booking page, so it reads On."
+   ],
+   [
+    "li",
+    "5 Step 5: Press Edit beside Hours and meetings to set your days, hours, meeting length and the gap between meetings. Press Save."
+   ],
+   [
+    "li",
+    "6 Step 6: Press Copy link, the small icon beside your link, and send it to your guest. Every guest invite carries it too."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Your calendar won't connect"
+   ],
+   [
+    "dd",
+    "Copy the address the steps name, such as Secret address in iCal format, not the public one."
+   ],
+   [
+    "dt",
+    "A guest booked a time you're busy"
+   ],
+   [
+    "dd",
+    "Connect your calendar, so busy times come off."
+   ],
+   [
+    "dt",
+    "Nobody can pick a time"
+   ],
+   [
+    "dd",
+    "Your booking page is off. Tick Off so it reads On."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Invite a guest",
+    "/help/invite-a-guest"
+   ],
+   [
+    "li",
+    "Find a guest",
+    "/help/find-a-guest"
+   ],
+   [
+    "li",
+    "Record in your studio",
+    "/help/record-in-your-studio"
+   ],
+   [
+    "h2",
+    "Still have a question?"
+   ],
+   [
+    "p",
+    "Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai."
+   ],
+   [
+    "a",
+    "Email us",
+    "mailto:hello@militaryvoices.ai"
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ]
+  ]
+ },
+ "/help/trim-a-clip": {
+  "title": "Trim a clip or change its title — MilitaryVoices.io help",
+  "description": "Cut a clip's start or end, or put new words in its title band. Its captions and music stay.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "p",
+    "HELP · GROWING IT",
+    "/help#growing"
+   ],
+   [
+    "h1",
+    "Trim a clip or change its title"
+   ],
+   [
+    "p",
+    "Cut a clip's start or end, or put new words in its title band. Its captions and music stay."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, under Pōstify, press Clips."
+   ],
+   [
+    "li",
+    "2 Step 2: On the clip, press ⋯."
+   ],
+   [
+    "li",
+    "3 Step 3: To shorten it, press Trim this clip."
+   ],
+   [
+    "li",
+    "4 Step 4: Play it. Where it should start, press Start here. Where it should end, press End here. Or drag the sliders."
+   ],
+   [
+    "li",
+    "5 Step 5: Press Trim the clip. The new version is ready in about a minute."
+   ],
+   [
+    "li",
+    "6 Step 6: To change its title, press ⋯ again, then Edit text and captions."
+   ],
+   [
+    "li",
+    "7 Step 7: Type the new Title. Short reads best, about six words. Or press Suggest titles."
+   ],
+   [
+    "li",
+    "8 Step 8: Press Update clip. Every size of the clip gets the new title in about a minute."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Trim the clip is grey"
+   ],
+   [
+    "dd",
+    "Move the start or the end first. A clip is at least 5 seconds."
+   ],
+   [
+    "dt",
+    "You already posted it"
+   ],
+   [
+    "dd",
+    "Posts that went out keep the old version. Post it again to share the new one."
+   ],
+   [
+    "dt",
+    "You only want different words in the post"
+   ],
+   [
+    "dd",
+    "Change Caption for your posts and press Save caption. The video stays as it is."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Post a clip to social media",
+    "/help/post-a-clip"
+   ],
+   [
+    "li",
+    "Make clips with captions",
+    "/help/clips-with-captions"
+   ],
+   [
+    "li",
+    "Edit your episode in Pōstify",
+    "/help/edit-your-episode"
    ],
    [
     "h2",
@@ -7500,4 +8096,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your SmartLink"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/edit-your-episode","Edit your episode in Pōstify"],["/help/edit-your-episode","Before you start"],["/help/edit-your-episode","If something goes wrong"],["/help/edit-your-episode","Related"],["/help/edit-your-episode","Still have a question?"],["/help/put-back-deleted","Put back something you deleted"],["/help/put-back-deleted","If something goes wrong"],["/help/put-back-deleted","Related"],["/help/put-back-deleted","Still have a question?"],["/help/cohost-in-your-studio","Bring your co-host into your studio"],["/help/cohost-in-your-studio","If something goes wrong"],["/help/cohost-in-your-studio","Related"],["/help/cohost-in-your-studio","Still have a question?"],["/help/youtube-stream-key","Go live on YouTube with a stream key"],["/help/youtube-stream-key","Before you start"],["/help/youtube-stream-key","If something goes wrong"],["/help/youtube-stream-key","Related"],["/help/youtube-stream-key","Still have a question?"],["/help/music-intro-outro","Add music, an intro or an outro"],["/help/music-intro-outro","Before you start"],["/help/music-intro-outro","If something goes wrong"],["/help/music-intro-outro","Related"],["/help/music-intro-outro","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your SmartLink"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/edit-your-episode","Edit your episode in Pōstify"],["/help/edit-your-episode","Before you start"],["/help/edit-your-episode","If something goes wrong"],["/help/edit-your-episode","Related"],["/help/edit-your-episode","Still have a question?"],["/help/put-back-deleted","Put back something you deleted"],["/help/put-back-deleted","If something goes wrong"],["/help/put-back-deleted","Related"],["/help/put-back-deleted","Still have a question?"],["/help/cohost-in-your-studio","Bring your co-host into your studio"],["/help/cohost-in-your-studio","If something goes wrong"],["/help/cohost-in-your-studio","Related"],["/help/cohost-in-your-studio","Still have a question?"],["/help/youtube-stream-key","Go live on YouTube with a stream key"],["/help/youtube-stream-key","Before you start"],["/help/youtube-stream-key","If something goes wrong"],["/help/youtube-stream-key","Related"],["/help/youtube-stream-key","Still have a question?"],["/help/music-intro-outro","Add music, an intro or an outro"],["/help/music-intro-outro","Before you start"],["/help/music-intro-outro","If something goes wrong"],["/help/music-intro-outro","Related"],["/help/music-intro-outro","Still have a question?"],["/help/go-live-from-your-studio","Go live from your studio"],["/help/go-live-from-your-studio","Before you start"],["/help/go-live-from-your-studio","If something goes wrong"],["/help/go-live-from-your-studio","Related"],["/help/go-live-from-your-studio","Still have a question?"],["/help/go-live-on-facebook","Go live on Facebook too"],["/help/go-live-on-facebook","If something goes wrong"],["/help/go-live-on-facebook","Related"],["/help/go-live-on-facebook","Still have a question?"],["/help/switch-scenes","Switch scenes in your studio"],["/help/switch-scenes","If something goes wrong"],["/help/switch-scenes","Related"],["/help/switch-scenes","Still have a question?"],["/help/booking-page","Set up your booking page"],["/help/booking-page","If something goes wrong"],["/help/booking-page","Related"],["/help/booking-page","Still have a question?"],["/help/trim-a-clip","Trim a clip or change its title"],["/help/trim-a-clip","If something goes wrong"],["/help/trim-a-clip","Related"],["/help/trim-a-clip","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
