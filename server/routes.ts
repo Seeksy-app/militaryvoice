@@ -9225,6 +9225,34 @@ export function registerRoutes(app: Express): void {
       sec: Math.min(12, Math.max(4, Number(saved.sec) || 8)),
     };
   }
+  /** The guest saved for this recording (22 Dec 2026): what the Guest card dialog shows again, ready to edit. Reads only. */
+  app.get("/api/host/recordings/:id/guest-card", requireHostSession, async (req, res) => {
+    noStore(res);
+    const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
+    const rec = await storage.getRecording(Number(req.params.id));
+    if (!rec || rec.email.trim().toLowerCase() !== email) return res.status(404).json({ message: "No such recording." });
+    let saved: { name?: string; photoKey?: string } = {};
+    try { saved = JSON.parse((await storage.getSetting(`cardguest:${rec.id}`)) ?? "{}"); } catch { saved = {}; }
+    let name = saved.name?.trim() ?? "";
+    let photoKey = saved.photoKey ?? "";
+    if (!name) {
+      // Not made in the editor: the guest the recording was sent in with, or the one on its last voiced edit.
+      const sent = await guestForRecording(rec.id).catch(() => null);
+      let last = "";
+      try { last = (JSON.parse(rec.episodeEdit || "{}") as EpisodeEdit).voiced?.guestName?.trim() ?? ""; } catch { last = ""; }
+      name = sent?.name?.trim() || last;
+      photoKey = sent?.name?.trim() ? sent.photoKey ?? "" : "";
+    }
+    let photo: string | null = null;
+    if (photoKey) {
+      try {
+        const r = await fetch(await signedRecordingUrl(photoKey, 300));
+        if (r.ok) photo = `data:image/jpeg;base64,${(await sharp(Buffer.from(await r.arrayBuffer())).resize(900, 900, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer()).toString("base64")}`;
+      } catch { photo = null; }
+    }
+    res.json({ name, photo });
+  });
+
   /** Makes the card for one guest: stored for the edit, and a small picture back to show on screen. */
   app.post("/api/host/guest-card", requireHostSession, async (req, res) => {
     const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
@@ -9307,8 +9335,8 @@ export function registerRoutes(app: Express): void {
       // after it names them and has their photo, and the solo check ("this episode has a guest") is not carried over.
       let cardGuest: { name?: string; photoKey?: string } = {};
       try { cardGuest = JSON.parse((await storage.getSetting(`cardguest:${rec.id}`)) ?? "{}"); } catch { cardGuest = {}; }
-      // Only while no guest is known yet: a guest already named on the recording is not overwritten by an older card.
-      const named = typeof b.guestName === "string" ? b.guestName.trim().slice(0, 120) : !pv?.guestName?.trim() && cardGuest.name?.trim() ? cardGuest.name.trim().slice(0, 120) : undefined;
+      // What they typed in the Guest card is the latest word on who the guest is (a fixed spelling included).
+      const named = typeof b.guestName === "string" ? b.guestName.trim().slice(0, 120) : cardGuest.name?.trim() ? cardGuest.name.trim().slice(0, 120) : undefined;
       // The guest it was sent in with (Send us a recording, 18 Dec 2026): no one types them again.
       const sentWith = await guestForRecording(rec.id).catch(() => null);
       const guestName = named ?? pv?.guestName ?? sentWith?.name;

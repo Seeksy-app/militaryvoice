@@ -712,24 +712,42 @@ function shrinkPhoto(file: File): Promise<string> {
  * The guest card: type the guest's name, add their photo, and the show's card (host on one side, guest on the other, the
  * show's name along the foot) goes on the front and the back of the episode with the show's music under it.
  */
-function GuestCardButton({ onUse, recordingId }: { onUse: (b: Bookend) => void; recordingId?: number }) {
+function GuestCardButton({ onUse, recordingId, withVoiced }: { onUse: (b: Bookend) => void; recordingId?: number; /** The intro or outro is the show's voiced one: the card goes inside it, nothing is replaced. */ withVoiced?: boolean }) {
   const { toast } = useToast();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [photo, setPhoto] = useState("");
   const [made, setMade] = useState<{ key: string; sec: number; preview: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  // The guest already saved for this episode (22 Dec 2026): the button says so, and the dialog opens on them, ready to fix a spelling.
+  const savedQ = useQuery<{ name: string; photo: string | null }>({
+    queryKey: ["/api/host/recordings", recordingId, "guest-card"],
+    queryFn: async () => { try { return await (await apiRequest("GET", `/api/host/recordings/${recordingId}/guest-card`)).json(); } catch { return { name: "", photo: null }; } },
+    enabled: !!recordingId, retry: false, staleTime: 30_000,
+  });
+  const saved = savedQ.data?.name?.trim() ?? "";
+  const asked = useRef(false);
+  const openDialog = () => {
+    if (!asked.current && !name && !photo && savedQ.data) { setName(savedQ.data.name ?? ""); setPhoto(savedQ.data.photo ?? ""); asked.current = true; }
+    setOpen(true);
+  };
   const make = async () => {
     setBusy(true);
-    try { setMade(await (await apiRequest("POST", "/api/host/guest-card", { guestName: name.trim(), photo, recordingId })).json()); }
+    try {
+      setMade(await (await apiRequest("POST", "/api/host/guest-card", { guestName: name.trim(), photo, recordingId })).json());
+      // The guest is saved with the card: the button turns to "done" with their name.
+      if (recordingId) qc.setQueryData(["/api/host/recordings", recordingId, "guest-card"], { name: name.trim(), photo });
+    }
     catch (e) { toast({ title: "Couldn't make the card", description: ((e as Error).message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" }); }
     finally { setBusy(false); }
   };
   return (
     <>
-      <TimelineButton tip="Guest card: put this episode's guest, with their name and photo, at the start and end of the episode." onClick={() => setOpen(true)} testid="tool-guest-card">
-        <Clapperboard className="h-4 w-4" /> Guest card
+      <TimelineButton tip={saved ? `Guest card done for ${saved}. Press to see it, or to fix the spelling.` : "Guest card: put this episode's guest, with their name and photo, at the start and end of the episode."} onClick={openDialog} testid="tool-guest-card">
+        {saved ? <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={3} /> : <Clapperboard className="h-4 w-4" />}
+        {saved ? <span className="max-w-[9rem] truncate" data-testid="guest-card-done">{saved}</span> : "Guest card"}
       </TimelineButton>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-xl">
@@ -751,7 +769,10 @@ function GuestCardButton({ onUse, recordingId }: { onUse: (b: Bookend) => void; 
           <DialogFooter className="gap-2 sm:gap-2">
             <Button type="button" variant={made ? "outline" : "default"} disabled={!name.trim() || !photo || busy} onClick={() => void make()} data-testid="guest-card-make">{busy ? "Making it…" : made ? "Make it again" : "Show me the card"}</Button>
             <Button type="button" variant="outline" disabled={!name.trim() || !photo || busy} title="For a show that records on Zoom: we use them for the next episode that comes in" onClick={async () => { setBusy(true); try { await apiRequest("POST", "/api/host/next-guest", { guestName: name.trim(), photo }); toast({ title: "Saved for your next episode", description: "When your next recording comes in, we'll make their card and start the edit." }); setOpen(false); } catch (e) { toast({ title: "Couldn't save that", description: ((e as Error).message ?? "").replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" }); } finally { setBusy(false); } }} data-testid="guest-card-next">For my next episode</Button>
-                        {made && <Button type="button" onClick={() => { onUse({ key: made.key, name: `Guest card: ${name.trim()}`, dur: made.sec }); setOpen(false); toast({ title: "Guest card added", description: "It's the intro and the outro. Save the edited episode when you're ready." }); }} data-testid="guest-card-use">Use it as the intro and outro</Button>}
+                        {made && (withVoiced
+              // The show's voiced intro and outro stay: the card is made inside them, so nothing is replaced.
+              ? <Button type="button" onClick={() => { setOpen(false); toast({ title: "Guest card done", description: `${name.trim()} is on your intro and outro. Save the edited episode when you're ready.` }); }} data-testid="guest-card-use">Done</Button>
+              : <Button type="button" onClick={() => { onUse({ key: made.key, name: `Guest card: ${name.trim()}`, dur: made.sec }); setOpen(false); toast({ title: "Guest card added", description: "It's the intro and the outro. Save the edited episode when you're ready." }); }} data-testid="guest-card-use">Use it as the intro and outro</Button>)}
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1433,7 +1454,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
                 <TimelineButton tip="Trim: only the start and end. Drag the yellow handles to where it should begin and finish." on={trimming} onClick={() => { setTrimming((v) => !v); setSel(null); }} testid="tool-trim">
                   <Brackets className="h-4 w-4" /> Trim start & end
                 </TimelineButton>
-                <GuestCardButton recordingId={rec.id} onUse={(b) => { setIntro(b); setOutro(b); }} />
+                <GuestCardButton recordingId={rec.id} withVoiced={isVoiced(intro) || isVoiced(outro)} onUse={(b) => { setIntro(b); setOutro(b); }} />
                 <span className="ml-1 text-sm tabular-nums text-muted-foreground" title="How long it will be" data-testid="tool-length">Length {hms(Math.max(0, keepLen - cutTotal) + addedLen.sec)}{addedLen.note}</span>
               </>
             }
