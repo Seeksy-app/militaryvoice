@@ -18,6 +18,7 @@ import { eq } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { rooms, verifyStudioToken } from "./livekit.js";
+import { studioTitle } from "./hostShows.js";
 import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
 import { COHOST_TOUCH_MS, isGuestIdentity, liveSeats, MAX_COHOSTS, parseCohostKey, type CohostSeat } from "../shared/cohost.js";
 
@@ -163,7 +164,7 @@ export function registerStudioCohost(app: Express, requireHostSession: RequestHa
 
   /**
    * The co-host's own browser, once the host has made them co-host: their room token proves who they are, and the
-   * answer is the key for the host's studio routes. {token} → {key, studioId}.
+   * answer is the key for the host's studio routes. {token} → {key, studioId, show}.
    */
   app.post("/api/my-studio/invite/:token/cohost", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -174,7 +175,8 @@ export function registerStudioCohost(app: Express, requireHostSession: RequestHa
     if (!who || who.room !== roomOf(row)) return res.status(401).json({ message: "Join the studio first." });
     const seat = liveSeats(await readSeats(row.id), Date.now()).find((s) => s.identity === who.identity);
     if (!seat || !(await cohostOnFor(row.ownerEmail))) return res.status(403).json({ message: "The host hasn't made you co-host.", cohost: false });
-    res.json({ key: seat.key, studioId: row.id });
+    // The show's name (never the host's own), for "You're co-hosting <show>".
+    res.json({ key: seat.key, studioId: row.id, show: await studioTitle(row.ownerEmail, row.id, row.name).catch(() => row.name) });
   });
 
   /** Admin: the switch. {mode: "off" | "on"}, and/or {email, on: "on" | "off" | ""} for one owner ("" = follow the mode). */

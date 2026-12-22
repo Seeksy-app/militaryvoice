@@ -16,6 +16,7 @@ import crypto from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
+import { studioControl, studioEmailOf } from "./studioCohost.js";
 import { cornerLogoOf } from "./showLogo.js";
 import { studioShowKey } from "./hostShows.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
@@ -27,7 +28,8 @@ import { SITE_ORIGIN } from "./origins.js";
 const ORIGIN = SITE_ORIGIN;
 const SECRET = process.env.SESSION_SECRET || "dev-only-insecure-secret-change-me";
 const now = () => new Date().toISOString();
-const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
+// The owner, or a co-host's host on the routes that let co-hosts in (studioCohost.ts).
+const me = (req: Request) => studioEmailOf(req);
 
 export type Layout = "solo" | "side" | "grid" | "speaker" | "screen" | "pip";
 const LAYOUTS: Layout[] = ["solo", "side", "grid", "speaker", "screen", "pip"];
@@ -424,16 +426,18 @@ export async function marksFor(recordingId: number): Promise<number[]> {
 }
 
 export function registerRoomKit(app: Express, requireHostSession: RequestHandler): void {
-  registerStudioLibrary(app, requireHostSession);
+  // The look, banners and media are in the room, so a co-host can use them too (studioCohost.ts).
+  const control = studioControl(requireHostSession);
+  registerStudioLibrary(app, control);
   // ---- the look ----
-  app.get("/api/host/room/look", requireHostSession, async (req, res) => {
+  app.get("/api/host/room/look", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await studioOf(me(req));
     if (!s) return res.status(404).json({ message: "Open your studio first." });
     res.json({ look: await getLook(s.id) });
   });
 
-  app.put("/api/host/room/look", requireHostSession, async (req, res) => {
+  app.put("/api/host/room/look", control, async (req, res) => {
     const s = await studioOf(me(req));
     if (!s) return res.status(404).json({ message: "Open your studio first." });
     const cur = await getLook(s.id);
@@ -463,7 +467,7 @@ export function registerRoomKit(app: Express, requireHostSession: RequestHandler
   });
 
   // ---- files ----
-  app.post("/api/host/room/assets", requireHostSession, async (req, res) => {
+  app.post("/api/host/room/assets", control, async (req, res) => {
     const s = await studioOf(me(req));
     if (!s) return res.status(404).json({ message: "Open your studio first." });
     const key = String(req.body?.storageKey ?? "");
@@ -496,7 +500,7 @@ export function registerRoomKit(app: Express, requireHostSession: RequestHandler
     res.json({ asset: toAsset(a) });
   });
 
-  app.delete("/api/host/room/assets/:assetId", requireHostSession, async (req, res) => {
+  app.delete("/api/host/room/assets/:assetId", control, async (req, res) => {
     const s = await studioOf(me(req));
     if (!s) return res.status(404).json({ message: "Open your studio first." });
     const [gone] = await db.delete(roomAssets).where(and(eq(roomAssets.studioId, s.id), eq(roomAssets.id, String(req.params.assetId)))).returning();
@@ -521,7 +525,7 @@ export function registerRoomKit(app: Express, requireHostSession: RequestHandler
   });
 
   // ---- Mark a clip ----
-  app.post("/api/host/room/mark", requireHostSession, async (req, res) => {
+  app.post("/api/host/room/mark", control, async (req, res) => {
     const email = me(req);
     const s = await studioOf(email);
     if (!s?.recordingEgressId || !s.recordingSince) return res.status(409).json({ message: "Start recording first, then mark a clip." });
@@ -532,7 +536,7 @@ export function registerRoomKit(app: Express, requireHostSession: RequestHandler
     res.json({ id: m.id, recordingId: rec.id, atSec, label: clock(atSec) });
   });
 
-  app.delete("/api/host/room/mark/:id", requireHostSession, async (req, res) => {
+  app.delete("/api/host/room/mark/:id", control, async (req, res) => {
     const [gone] = await db.delete(roomMarks).where(and(eq(roomMarks.id, Number(req.params.id) || 0), eq(roomMarks.email, me(req)))).returning();
     if (!gone) return res.status(404).json({ message: "No such mark." });
     res.json({ ok: true });

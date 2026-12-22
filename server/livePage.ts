@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { freeHandle, slugify, podcastFor } from "./bioPage.js";
 import { getSessionEmail } from "./session.js";
+import { studioControl, studioEmailOf } from "./studioCohost.js";
 import { isLiveKitConfigured, publicLiveKitUrl } from "./livekit.js";
 import { roomLookKey } from "./roomKit.js";
 import { bioPages, personalStudios, streamKeys, watchPages, type BioPageRow } from "../shared/schema.js";
@@ -126,6 +127,8 @@ async function showCardOf(email: string, bio: BioPageRow | null): Promise<{ titl
 }
 
 export function registerLivePage(app: Express, requireHostSession: RequestHandler): void {
+  // Reading it is part of Go live, so a co-host can (studioCohost.ts); changing it stays the host's.
+  const control = studioControl(requireHostSession);
   /** The public page's data: who it is, and their show if it's live (with a watch-only seat). Polled every 20 s. */
   app.get("/api/live/:handle", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -148,9 +151,9 @@ export function registerLivePage(app: Express, requireHostSession: RequestHandle
   });
 
   /** Their switch, and where the page is. */
-  app.get("/api/host/live-page", requireHostSession, async (req, res) => {
+  app.get("/api/host/live-page", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    const email = norm(getSessionEmail(req) ?? "");
+    const email = norm(studioEmailOf(req));
     const handle = await liveHandleOf(email);
     res.json({ on: await livePageOn(email), url: liveUrlOf(handle), handle, photo: await livePhotoOf(email).catch(() => ""), streamInOut: await streamInOutOn(email), live: !!(await liveNowFor(email, false).catch(() => null)) });
   });

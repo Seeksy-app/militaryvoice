@@ -10,6 +10,7 @@ import { addSession, closeSession, matchPast, sessionLines, type PastRecording, 
 import { recordings } from "../shared/schema.js";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
+import { studioControl, studioEmailOf } from "./studioCohost.js";
 import { assetsOf, clean, freshLook, getLook, saveLook, type Look } from "./roomKit.js";
 import { studioShow } from "./hostShows.js";
 import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
@@ -37,7 +38,8 @@ const MAX = 60;
 const UNTITLED = "Untitled studio";
 const RANK: Record<Status, number> = { draft: 0, recorded: 1, live: 2 };
 const key = (studioId: number) => `studio-setups:${studioId}`;
-const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
+// The owner, or a co-host's host on the routes that let co-hosts in (studioCohost.ts).
+const me = (req: Request) => studioEmailOf(req);
 const now = () => new Date().toISOString();
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
 
@@ -183,6 +185,8 @@ export async function scheduledSetupsOf(email: string): Promise<{ studioId: numb
 }
 
 export function registerStudioSetups(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
+  // Starters and the Go live picker's events are used in the room, so a co-host can use them too (studioCohost.ts).
+  const control = studioControl(requireHostSession);
   /**
    * Past recordings tied to saved studios (21 Dec). A dry run (the default) only counts; `apply` "exact" or "all"
    * writes. The rule is matchPast in studioSessions.ts. Past live shows were never logged, so none are made up.
@@ -399,13 +403,13 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     // Off until the owner turns it on (Engineering, 26 Nov): the listener hears the room and costs ~$0.50/hour.
     return { on: v.on === true, from: { notes: v.from?.notes !== false, prep: v.from?.prep !== false, talk: v.from?.talk !== false, brief: v.from?.brief !== false }, wait: WAITS.includes(Number(v.wait)) ? Number(v.wait) : 8 };
   };
-  app.get("/api/host/my-studio/starters", requireHostSession, async (req, res) => {
+  app.get("/api/host/my-studio/starters", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await studio(req, res);
     if (!s) return;
     res.json(await readStarters(s.id));
   });
-  app.put("/api/host/my-studio/starters", requireHostSession, async (req, res) => {
+  app.put("/api/host/my-studio/starters", control, async (req, res) => {
     const s = await studio(req, res);
     if (!s) return;
     const cur = await readStarters(s.id);
@@ -459,7 +463,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     res.json({ ok: true });
   });
   /** Their own upcoming member events, to link a studio's time to one. */
-  app.get("/api/host/my-studio/schedulable-events", requireHostSession, async (req, res) => {
+  app.get("/api/host/my-studio/schedulable-events", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await studio(req, res);
     if (!s) return;

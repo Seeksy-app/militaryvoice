@@ -9,6 +9,7 @@ import sharp from "sharp";
 import { sql } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { getAdminEmail, getSessionEmail } from "./session.js";
+import { studioControl, studioEmailOf } from "./studioCohost.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { sendInterviewInvite, sendInterviewAnswered } from "./email.js";
 import { boothGuestKey, bookingTimes } from "./booth.js";
@@ -137,15 +138,17 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
    * rule): an invite sent from a studio shows only in that studio; one with no studio (the dashboard, or older) shows
    * only in a studio scheduled within an hour of the guest's time; nothing else does.
    */
-  app.get("/api/host/guest-invites/next", requireHostSession, async (req, res) => {
+  // The studio's Next guest card, so a co-host sees it too (studioCohost.ts); everything else here is the host's.
+  app.get("/api/host/guest-invites/next", studioControl(requireHostSession), async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     await ensure();
-    const { active } = await openStudioOf(mine(req));
+    const owner = studioEmailOf(req);
+    const { active } = await openStudioOf(owner);
     if (!active) return res.json(null);
     const from = Date.now() - 3600_000;
     const sched = Date.parse(active.scheduledAt) || 0;
     const here = (r: Record<string, unknown>, t: number) => (String(r.studio_setup ?? "") ? String(r.studio_setup) === active.id : !!sched && Math.abs(t - sched) <= 3600_000);
-    const next = rows(await db.execute(sql`select id, guest_name, when_text, when_iso, brief_id, studio_setup from guest_invites where owner_email=${mine(req)} and when_iso<>''`))
+    const next = rows(await db.execute(sql`select id, guest_name, when_text, when_iso, brief_id, studio_setup from guest_invites where owner_email=${owner} and when_iso<>''`))
       .map((r) => ({ r, t: Date.parse(String(r.when_iso)) || 0 })).filter((x) => x.t >= from && here(x.r, x.t)).sort((a, b) => a.t - b.t)[0]?.r;
     res.json(next ? { id: Number(next.id), guestName: String(next.guest_name), whenText: String(next.when_text), whenIso: String(next.when_iso), briefId: Number(next.brief_id ?? 0) || null } : null);
   });
