@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 // Upload-Post integration (https://docs.upload-post.com). Two things happen
 // here. First, the hosted "connect your social accounts" flow: each podcaster
 // gets an Upload-Post *user profile*, we send them to a short-lived connect
@@ -466,7 +467,32 @@ export interface PublishVideoInput {
   thumbnailUrl?: string;
 }
 
+/**
+ * Direct YouTube (22 Dec 2026): who is posting, for the one place that needs it. routes.ts runs a post inside this, so
+ * publishVideo can tell whose switch to read without every caller passing an email.
+ */
+export const publishContext = new AsyncLocalStorage<{ email: string }>();
+/** A plan to send a post's YouTube upload ourselves: run `enqueue` once the other platforms went out. */
+export interface YoutubeDirectPlan { enqueue: () => Promise<void> }
+/** Set by server/youtubeUpload.ts: decides, per post, whether YouTube goes through our own app. Null/throw = Upload-Post as always. */
+export const youtubeDirect: { decide: null | ((input: PublishVideoInput, who: { email: string }) => Promise<YoutubeDirectPlan | null>) } = { decide: null };
+
 export async function publishVideo(input: PublishVideoInput): Promise<PublishResult> {
+  const who = publishContext.getStore();
+  const plan = who && youtubeDirect.decide && input.platforms.includes("youtube")
+    ? await youtubeDirect.decide(input, who).catch((e: Error) => { console.warn("YouTube direct decision:", e.message); return null; })
+    : null;
+  if (!plan) return publishViaUploadPost(input);
+  const rest = input.platforms.filter((p) => p !== "youtube");
+  const out: PublishResult = rest.length
+    ? await publishViaUploadPost({ ...input, platforms: rest })
+    : { ok: true, raw: { direct: true }, requestId: input.externalId, scheduledDate: input.scheduledDate };
+  await plan.enqueue();
+  // The YouTube half is ours now (youtube_uploads falls back to Upload-Post and the daily-limit hold by itself).
+  return { ...out, youtubeRetry: undefined };
+}
+
+async function publishViaUploadPost(input: PublishVideoInput): Promise<PublishResult> {
   if (!API_KEY) throw new Error("Upload-Post is not configured (UPLOAD_POST_API_KEY missing).");
   if (input.platforms.length === 0) throw new Error("Pick at least one account to post to.");
 

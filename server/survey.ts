@@ -542,7 +542,9 @@ export function registerSurvey(app: Express, requireAdmin: RequestHandler): void
     const posts = await import("./postReconcile.js").then((m) => m.reconcileOverdue()).catch((e: Error) => { console.warn("post reconcile:", e.message); return null; });
     // YouTube uploads the daily limit stopped: look at the ones just sent and send ONE waiting one again after the reset (22 Dec 2026).
     const youtubeHolds = await import("./postReconcile.js").then((m) => m.retryYoutubeHolds()).catch((e: Error) => { console.warn("youtube holds:", e.message); return null; });
-    res.json({ sent, texted, given, ended: ended.length, reminded, example, posts, youtubeHolds });
+    // YouTube uploads we send ourselves, through our own Google app: one chunked run a time (22 Dec 2026; none unless an account's switch is on).
+    const youtubeDirect = await import("./youtubeUpload.js").then((m) => m.runYoutubeUploads()).catch((e: Error) => { console.warn("youtube direct:", e.message); return null; });
+    res.json({ sent, texted, given, ended: ended.length, reminded, example, posts, youtubeHolds, youtubeDirect });
   };
   /**
    * Text everyone from the event who gave us a mobile number and hasn't answered

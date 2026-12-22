@@ -10,19 +10,13 @@ import type { Express, RequestHandler } from "express";
 import { eq } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { youtubeAccounts, youtubeHolds, type PostResult } from "../shared/schema.js";
-import { refreshAccessToken } from "./youtube.js";
 import { holdYoutubeFor } from "./postReconcile.js";
-import { accessTokenFor as openToken, type TokenDeps } from "./youtubeToken.js";
+import { accessTokenFor as openToken } from "./youtubeToken.js";
+import { tokenDeps, unitsToday } from "./youtubeUpload.js";
+import { directBlocked, directSettingKey } from "../shared/youtubeDirect.js";
 
 const MAX_BYTES = 120 * 1024 * 1024;
 
-/** Their sign-in, opened through storage (the tokens are sealed at rest) and renewed through storage. */
-const tokenDeps: TokenDeps = {
-  emailOf: async (id) => (await db.select({ email: youtubeAccounts.email }).from(youtubeAccounts).where(eq(youtubeAccounts.id, id)).limit(1))[0]?.email ?? null,
-  getAccount: (email) => storage.getYoutubeAccount(email),
-  saveAccount: (email, patch) => storage.upsertYoutubeAccount(email, patch),
-  refresh: refreshAccessToken,
-};
 const accessTokenFor = (id: number, force = false) => openToken(id, tokenDeps, force);
 
 /** The clip's video link for a post of ours (a clip post only). */
@@ -40,6 +34,23 @@ export function registerYoutubeAdmin(app: Express, requireAdmin: RequestHandler)
     res.setHeader("Cache-Control", "no-store");
     const rows = await db.select().from(youtubeAccounts);
     res.json({ channels: rows.map((r) => ({ id: r.id, channelTitle: r.channelTitle, channelId: r.channelId, enabled: r.enabled, scope: r.scope })) });
+  });
+
+  /** The account's direct-upload switch. {email, on}. Off for everyone by default; Riccoh's profile can't be switched on. */
+  app.get("/api/admin/social-youtube-direct", requireAdmin, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const email = String(req.query.email ?? "").trim().toLowerCase();
+    res.json({ on: !!email && (await storage.getSetting(directSettingKey(email))) === "1", unitsToday: await unitsToday() });
+  });
+  app.post("/api/admin/social-youtube-direct", requireAdmin, async (req, res) => {
+    const email = String(req.body?.email ?? "").trim().toLowerCase();
+    const profile = email ? await storage.getProfileByEmail(email) : null;
+    if (!profile) return res.status(400).json({ message: "We don't have an account for that email." });
+    const on = req.body?.on === true;
+    if (on && directBlocked(profile.uploadPostUsername ?? "")) return res.status(400).json({ message: "That account publishes its own YouTube: direct upload can't be switched on for it." });
+    if (on && !(await storage.getYoutubeAccount(email))) return res.status(400).json({ message: "Their YouTube channel isn't connected through our app yet." });
+    await storage.setSetting(directSettingKey(email), on ? "1" : "");
+    res.json({ on });
   });
 
   app.post("/api/admin/youtube-test", requireAdmin, async (req, res) => {

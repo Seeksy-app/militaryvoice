@@ -3117,6 +3117,29 @@ export const youtubeHolds = pgTable("youtube_holds", {
 }, (t) => [uniqueIndex("youtube_holds_post_idx").on(t.hostPostId)]);
 export type YoutubeHoldRow = typeof youtubeHolds.$inferSelect;
 
+/**
+ * A YouTube upload we send ourselves through our own Google app (shared/youtubeDirect.ts, server/youtubeUpload.ts), in 16 MiB chunks
+ * from the 5-minute job. One per post. state: queued | uploading | done | fallback (sent through Upload-Post instead) | failed.
+ * The payload holds a signed video link: never sent to a browser.
+ */
+export const youtubeUploads = pgTable("youtube_uploads", {
+  id: serial("id").primaryKey(),
+  hostPostId: integer("host_post_id").notNull(),
+  email: text("email").notNull().default(""),
+  payload: text("payload").notNull().default(""),
+  state: text("state").notNull().default("queued"),
+  sessionUrl: text("session_url").notNull().default(""),
+  totalBytes: bigint("total_bytes", { mode: "number" }).notNull().default(0),
+  sentBytes: bigint("sent_bytes", { mode: "number" }).notNull().default(0),
+  videoId: text("video_id").notNull().default(""),
+  attempts: integer("attempts").notNull().default(0),
+  units: integer("units").notNull().default(0),
+  error: text("error").notNull().default(""),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull().default(""),
+}, (t) => [uniqueIndex("youtube_uploads_post_idx").on(t.hostPostId)]);
+export type YoutubeUploadRow = typeof youtubeUploads.$inferSelect;
+
 /** A device (browser or installed app) that's asked for notifications: its Web Push subscription. */
 export const pushSubscriptions = pgTable("push_subscriptions", {
   id: serial("id").primaryKey(),

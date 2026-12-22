@@ -6,8 +6,9 @@
 // first, 20 a run, and writes back exactly what the Calendar writes. Logs name the post id only.
 import { and, asc, eq, inArray, lt, lte, ne } from "drizzle-orm";
 import { db, storage } from "./storage.js";
-import { hostPosts, youtubeHolds, type HostPostRow, type PostResult, type YoutubeHoldRow } from "../shared/schema.js";
+import { hostPosts, youtubeHolds, youtubeUploads, type HostPostRow, type PostResult, type YoutubeHoldRow } from "../shared/schema.js";
 import { isUploadPostConfigured, postHistory, publishVideo, type PublishVideoInput } from "./uploadPost.js";
+import { resultForUpload } from "../shared/youtubeDirect.js";
 import { MAX_YT_TRIES, NO_AUTO_YOUTUBE, isYoutubeLimit, resultsFromHistory, youtubeSentAgain } from "../shared/youtubeHold.js";
 
 const nowIso = () => new Date().toISOString();
@@ -47,7 +48,10 @@ export async function holdYoutubeFor(postId: number, input: HeldUpload, retryAt:
 export async function reconcilePost(r: HostPostRow): Promise<Partial<HostPostRow> | null> {
   try {
     const { history } = await postHistory(`hp-${r.id}`);
-    if (!history.length) return null;
+    // A YouTube upload we send ourselves (youtube_uploads) has no Upload-Post history: its row speaks for it.
+    const [up] = await db.select().from(youtubeUploads).where(eq(youtubeUploads.hostPostId, r.id)).limit(1);
+    const direct = up ? resultForUpload(up) : undefined;
+    if (!history.length && !direct) return null;
     const hold = await holdOf(r.id);
     const pay = hold ? payloadOf(hold) : null;
     const canHold = !!hold && !!pay && hold.attempts < MAX_YT_TRIES && !skipped(pay) && hold.state !== "gave_up";
@@ -63,6 +67,7 @@ export async function reconcilePost(r: HostPostRow): Promise<Partial<HostPostRow
     let had: PostResult | undefined;
     try { had = (JSON.parse(r.results || "[]") as PostResult[]).find((x) => x.platform === "youtube" && x.ok && /youtube\.com\/watch/.test(x.url)); } catch { had = undefined; }
     if (had) results = results.map((x) => (x.platform === "youtube" ? had! : x));
+    if (direct) results = results.some((x) => x.platform === "youtube") ? results.map((x) => (x.platform === "youtube" ? direct : x)) : [...results, direct];
     const failed = results.every((x) => !x.ok && !x.waiting);
     // Upload-Post's own request id (a queued post only gets one when it goes out): per-post analytics use it.
     const rid = history.find((h) => h.request_id)?.request_id ?? "";
