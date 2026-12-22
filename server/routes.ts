@@ -180,6 +180,7 @@ import { accountsWithoutFacebookIfOff, dropFacebookIfOff, facebookOff, registerF
 import { registerSocialCleanup } from "./socialCleanup.js";
 import { postCoverUrl, registerPostCovers } from "./postCovers.js";
 import { registerPromo, noteFoundingTrial } from "./promo.js";
+import { deliverClaimed } from "./broadcastDeliver.js";
 import { socialTrial, socialBlocked } from "./socialTrial.js";
 import { registerMarathonFounding } from "./marathonFounding.js";
 import { registerShareLogin } from "./shareLogin.js";
@@ -1523,7 +1524,27 @@ export function registerRoutes(app: Express): void {
   app.get("/api/cron/nudges", nudgeHandler);
   app.post("/api/cron/nudges", nudgeHandler);
 
-  /** Hourly cron: fire any scheduled broadcasts whose time has come. */
+  /**
+   * Send a broadcast this sender has claimed (storage.claimBroadcast) to everyone in its segment it hasn't reached
+   * yet, each send recorded as it goes, then mark it sent. A run that stops partway leaves it "sending"; whoever
+   * carries it on after the lease skips everyone already in broadcast_sends, so nobody gets it twice.
+   */
+  async function deliverClaimedBroadcast(
+    broadcast: BroadcastRow,
+    recipients: Awaited<ReturnType<typeof resolveBroadcastRecipients>>,
+    emailFor: (r: (typeof recipients)[number]) => Promise<Parameters<typeof sendBroadcastEmail>[0]>,
+  ): Promise<{ sent: number; failed: number; skipped: number; total: number; reached: number }> {
+    return deliverClaimed(recipients, {
+      sentTo: () => storage.broadcastSentTo(broadcast.id),
+      send: (email) => sendBroadcastEmail(email),
+      record: (to, sendId) => storage.recordBroadcastSend(broadcast.id, to, sendId),
+      markSent: () => storage.markBroadcastSent(broadcast.id),
+      emailFor,
+      onError: (err) => console.error(`Broadcast ${broadcast.id} to one recipient failed:`, (err as Error).message),
+    });
+  }
+
+  /** Hourly cron: fire any scheduled broadcasts whose time has come, and carry on any whose sender stopped partway. */
   const scheduledBroadcastHandler: RequestHandler = async (req, res) => {
     const cronSecret = process.env.CRON_SECRET;
     const auth = (req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
@@ -1531,40 +1552,38 @@ export function registerRoutes(app: Express): void {
       res.status(401).json({ message: "Not authorised." });
       return;
     }
-    const due = await storage.listScheduledBroadcasts();
-    const origin = `${req.protocol}://${req.get("host")}`;
+    const due = await storage.listDueBroadcastIds();
     let fired = 0;
-    for (const broadcast of due) {
+    const runs: unknown[] = [];
+    for (const id of due) {
+      // Claimed first: another run (or a Send now press) that already has it is left to it.
+      const broadcast = await storage.claimBroadcast(id, ["scheduled"]);
+      if (!broadcast) continue;
       try {
         const recipients = await resolveBroadcastRecipients(broadcast);
         const senderMember = await resolveTeamSender(broadcast.sender ?? "team");
-        let sent = 0;
-        for (const r of recipients) {
-          const resendId = await sendBroadcastEmail({
-            to: r.email,
-            firstName: r.firstName,
-            slotLabel: r.slotLabel,
-            subject: broadcast.subject,
-            bodyText: broadcast.bodyText,
-            preheader: broadcast.preheader,
-            unsubscribeUrl: unsubscribeUrl(req, r.email),
-            sender: broadcast.sender ?? "team",
-            banner: broadcast.banner ?? "welcome",
-            senderMember: senderMember ?? undefined,
-            bannerTitle: await broadcastBannerTitle(broadcast.eventId ?? null),
-          });
-          if (resendId) {
-            sent++;
-            await storage.recordBroadcastSend(broadcast.id, r.email, resendId);
-          }
-        }
-        await storage.markBroadcastSent(broadcast.id, sent);
+        const bannerTitle = await broadcastBannerTitle(broadcast.eventId ?? null);
+        const out = await deliverClaimedBroadcast(broadcast, recipients, async (r) => ({
+          to: r.email,
+          firstName: r.firstName,
+          slotLabel: r.slotLabel,
+          subject: broadcast.subject,
+          bodyText: broadcast.bodyText,
+          preheader: broadcast.preheader,
+          unsubscribeUrl: unsubscribeUrl(req, r.email),
+          sender: broadcast.sender ?? "team",
+          banner: broadcast.banner ?? "welcome",
+          senderMember: senderMember ?? undefined,
+          bannerTitle,
+        }));
+        runs.push({ id, ...out });
         fired++;
       } catch (err) {
-        console.error(`Scheduled broadcast ${broadcast.id} failed:`, err);
+        // Left "sending": after the lease the next run carries on with whoever it hasn't reached.
+        console.error(`Scheduled broadcast ${id} failed:`, err);
       }
     }
-    res.json({ fired, total: due.length });
+    res.json({ fired, total: due.length, runs });
   };
   app.get("/api/cron/broadcasts", scheduledBroadcastHandler);
   app.post("/api/cron/broadcasts", scheduledBroadcastHandler);
@@ -13491,33 +13510,26 @@ The Podcast Marathon team`;
     const recipients = await resolveBroadcastRecipients(broadcast);
     if (recipients.length === 0) return res.status(400).json({ error: "No recipients in the selected segment." });
 
-    const senderMember = await resolveTeamSender(broadcast.sender ?? "team");
+    // Claimed first, so a second press or the hourly job can't send it again alongside this one. A "sending" one
+    // whose sender stopped (past the lease) is carried on, skipping everyone it already reached.
+    const claimed = await storage.claimBroadcast(id, ["draft", "scheduled"]);
+    if (!claimed) return res.status(409).json({ error: "It's already going out." });
 
-    let sent = 0;
-    let failed = 0;
-    for (const r of recipients) {
-      const resendId = await sendBroadcastEmail({
-        to: r.email,
-        firstName: r.firstName,
-        slotLabel: r.slotLabel,
-        subject: broadcast.subject,
-        bodyText: broadcast.bodyText,
-        preheader: broadcast.preheader,
-        unsubscribeUrl: unsubscribeUrl(req, r.email),
-        remindUrl: followUpUrl(req, r.email, id),
-        sender: broadcast.sender ?? "team",
-        banner: broadcast.banner ?? "welcome",
-        senderMember: senderMember ?? undefined,
-      });
-      if (resendId) {
-        sent++;
-        await storage.recordBroadcastSend(id, r.email, resendId);
-      } else {
-        failed++;
-      }
-    }
-    await storage.markBroadcastSent(id, sent);
-    res.json({ sent, failed, total: recipients.length });
+    const senderMember = await resolveTeamSender(claimed.sender ?? "team");
+    const out = await deliverClaimedBroadcast(claimed, recipients, async (r) => ({
+      to: r.email,
+      firstName: r.firstName,
+      slotLabel: r.slotLabel,
+      subject: claimed.subject,
+      bodyText: claimed.bodyText,
+      preheader: claimed.preheader,
+      unsubscribeUrl: unsubscribeUrl(req, r.email),
+      remindUrl: followUpUrl(req, r.email, id),
+      sender: claimed.sender ?? "team",
+      banner: claimed.banner ?? "welcome",
+      senderMember: senderMember ?? undefined,
+    }));
+    res.json(out);
   });
 
   // Broadcast stats (delivered/opened/clicked)

@@ -155,6 +155,8 @@ export async function inTransaction<T>(fn: (tx: ReturnType<typeof drizzle>) => P
 }
 
 const DEFAULT_EVENT_SLUG = "marathon";
+/** How long a broadcast sender keeps its claim: well past a function's 300 s limit, so only a stopped sender loses it. */
+export const BROADCAST_SEND_LEASE_MS = 10 * 60 * 1000;
 
 // Create tables on boot if they don't exist yet (no migration tooling needed for MVP)
 async function ensureSchema() {
@@ -3555,16 +3557,48 @@ class DatabaseStorage implements IStorage {
     return row ?? null;
   }
 
-  async listScheduledBroadcasts(): Promise<BroadcastRow[]> {
+  /**
+   * Take a broadcast for sending, so only one sender ever works on it (PM, 22 Dec 2026). Before this the hourly job
+   * and Send now marked it sent only after the last email, so a run that stopped partway (a timeout on a long list),
+   * or a second press, sent it again to everyone.
+   * Takes it from one of `from`, or from "sending" when that claim is older than the lease (its sender stopped).
+   * Null: someone else is sending it, or it has gone.
+   */
+  async claimBroadcast(id: number, from: string[]): Promise<BroadcastRow | null> {
     await ready();
-    const now = new Date().toISOString();
-    return db.select().from(broadcasts)
-      .where(and(eq(broadcasts.status, "scheduled"), lte(broadcasts.scheduledFor, now)));
+    const now = new Date();
+    const stale = new Date(now.getTime() - BROADCAST_SEND_LEASE_MS).toISOString();
+    const [row] = await db.update(broadcasts).set({ status: "sending", sendingSince: now.toISOString() })
+      .where(and(eq(broadcasts.id, id), or(inArray(broadcasts.status, from), and(eq(broadcasts.status, "sending"), lt(broadcasts.sendingSince, stale)))))
+      .returning();
+    return row ?? null;
   }
 
-  async markBroadcastSent(id: number, recipientCount: number): Promise<void> {
+  /** For the hourly job: scheduled broadcasts whose time has come, and scheduled ones whose sender stopped partway. */
+  async listDueBroadcastIds(): Promise<number[]> {
     await ready();
-    await db.update(broadcasts).set({ status: "sent", recipientCount, sentAt: new Date().toISOString() }).where(eq(broadcasts.id, id));
+    const now = new Date();
+    const stale = new Date(now.getTime() - BROADCAST_SEND_LEASE_MS).toISOString();
+    const rows = await db.select({ id: broadcasts.id }).from(broadcasts).where(and(
+      lte(broadcasts.scheduledFor, now.toISOString()),
+      or(eq(broadcasts.status, "scheduled"), and(eq(broadcasts.status, "sending"), lt(broadcasts.sendingSince, stale))),
+    ));
+    return rows.map((r) => r.id);
+  }
+
+  /** Who this broadcast has already reached, lower-cased: a sender carrying on skips them. */
+  async broadcastSentTo(broadcastId: number): Promise<Set<string>> {
+    await ready();
+    const rows = await db.select({ email: broadcastSends.email }).from(broadcastSends).where(eq(broadcastSends.broadcastId, broadcastId));
+    return new Set(rows.map((r) => r.email.trim().toLowerCase()));
+  }
+
+  /** Done: the count is everyone it reached, across every run. */
+  async markBroadcastSent(id: number): Promise<number> {
+    await ready();
+    const [{ n }] = await db.select({ n: sqlExpr<number>`count(distinct lower(${broadcastSends.email}))::int` }).from(broadcastSends).where(eq(broadcastSends.broadcastId, id));
+    await db.update(broadcasts).set({ status: "sent", recipientCount: n, sentAt: new Date().toISOString(), sendingSince: "" }).where(eq(broadcasts.id, id));
+    return n;
   }
 
   async deleteBroadcast(id: number): Promise<void> {

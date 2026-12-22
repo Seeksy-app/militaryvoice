@@ -2688,6 +2688,11 @@ export const broadcasts = pgTable("broadcasts", {
    */
   isTemplate: boolean("is_template").notNull().default(false),
   createdAt: text("created_at").notNull(),
+  /**
+   * While status is "sending": when a sender took it (storage.claimBroadcast). One sender at a time; a claim older
+   * than the lease is a sender that stopped partway, and the next one carries on, skipping anyone already sent to.
+   */
+  sendingSince: text("sending_since").notNull().default(""),
 });
 export type BroadcastRow = typeof broadcasts.$inferSelect;
 
