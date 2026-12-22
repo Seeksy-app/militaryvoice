@@ -78,7 +78,7 @@ export async function durationOf(file: string): Promise<number> {
 
 async function lufsOf(file: string): Promise<number> {
   const out = await sh("ffmpeg", ["-hide_banner", "-i", file, "-af", "ebur128", "-f", "null", "-"]);
-  const all = [...out.matchAll(/I:\s+(-?[\d.]+) LUFS/g)];
+  const all = Array.from(out.matchAll(/I:\s+(-?[\d.]+) LUFS/g));
   const v = Number(all[all.length - 1]?.[1]);
   if (!Number.isFinite(v)) throw new Error("couldn't measure the voice");
   return v;
@@ -306,7 +306,7 @@ async function mixFitted(v: VoicedBookends, f: NonNullable<VoicedBookends["fit"]
     `[a][bb]acrossfade=d=0.12:c1=tri:c2=tri,atrim=0:${end.toFixed(4)},asetpts=N/SR/TB,dynaudnorm=f=200:g=15:p=0.9:m=40[o]`,
     "-map", "[o]", flat]);
   const stats = await sh("ffmpeg", ["-hide_banner", "-i", flat, "-af", "astats=metadata=1:reset=0", "-f", "null", "-"]);
-  const rms = Number([...stats.matchAll(/RMS level dB: (-?[\d.]+)/g)].pop()?.[1]);
+  const rms = Number(Array.from(stats.matchAll(/RMS level dB: (-?[\d.]+)/g)).pop()?.[1]);
   if (!Number.isFinite(rms)) throw new Error("couldn't measure the music");
   const ms = Math.round(start * 1000);
   // The music stays at bedDb; the voice (whose level varies from read to read) takes the gain that brings the whole

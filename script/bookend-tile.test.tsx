@@ -42,3 +42,17 @@ test("after a removal, the tile offers the show's own back in one press", () => 
   assert.match(none, /bookend-outro-add/);
   assert.doesNotMatch(none, /restore/);
 });
+
+test("the words shown before the voice is made are the show's own, with the guest and topic as blanks", async () => {
+  const { DEFAULT_INTRO, fillIntro } = await import("../shared/introLine");
+  const words = fillIntro(DEFAULT_INTRO, { show: "Warriors' Voice", host: "Sam", hostFull: "Sam Example", title: "Ep 1" }, "[your guest]", "[what the episode is about]", "[a short story about the episode]");
+  assert.equal(words, "Welcome to Warriors' Voice. Today, Sam sits down with [your guest], to talk about [what the episode is about]. So here's your host, Sam Example.");
+  const own = fillIntro("Hi, this is {show}. {story} I'm {full name}.", { show: "S", host: "A", hostFull: "A B" }, "[your guest]", "[t]", "[a short story about the episode]");
+  assert.equal(own, "Hi, this is S. [a short story about the episode] I'm A B.");
+});
+
+test("the tile no longer promises the voice for later: Play makes the preview, and the tile just names the voice and the music", () => {
+  const waiting = renderToStaticMarkup(<BookendTile label="Intro" value={voicedBookend("Intro", voiced)} onChange={noop} voiced={voiced} recordingId={7} />);
+  assert.doesNotMatch(waiting, /when you save the episode/);
+  assert.match(waiting, /Matilda/);
+});

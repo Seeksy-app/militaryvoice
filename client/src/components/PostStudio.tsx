@@ -1042,11 +1042,14 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const busy = ed?.status === "queued" || ed?.status === "running";
   // Asked once, as they save (Andrew, 24 Nov): move in on whoever's talking, or keep the full picture.
   const [askFocus, setAskFocus] = useState(false);
+  const introWords = useRef("");
   const makeEdit = useMutation({
     mutationFn: async (focus: boolean) => (await apiRequest("POST", `/api/host/recordings/${rec.id}/episode-edit`, {
       source, trimStart: trim.start, trimEnd: trim.end, cuts,
       // The voiced ends are made by the worker from the show's own settings: the editor never sends a card for them.
       ...(isVoiced(intro) || isVoiced(outro) ? { voiced: { intro: isVoiced(intro), outro: isVoiced(outro) } } : {}),
+      // The words the intro preview read are the words the saved intro says (22 Dec 2026).
+      ...(isVoiced(intro) && introWords.current ? { introText: introWords.current } : {}),
       // A hand-made show's own intro and outro go on the hosted episode (the team adds them), so the edit leaves those ends empty.
       introKey: isVoiced(intro) || isHand(intro) ? undefined : intro?.key, introName: isVoiced(intro) || isHand(intro) ? undefined : intro?.name,
       outroKey: isVoiced(outro) || isHand(outro) ? undefined : outro?.key, outroName: isVoiced(outro) || isHand(outro) ? undefined : outro?.name,
@@ -1407,7 +1410,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
             cuts={trimming ? cuts : []}
             onCuts={(c) => setCuts(mergeCuts(c))}
             segs={trimming ? undefined : keptSegs}
-            lead={<><BookendTile label="Intro" value={shown(intro, "Intro")} off={introOff} onChange={setIntro} voiced={voiced} last={handIntro ?? remember("mv_intro")} aiOk={!hand} />{intro && !isHand(intro) && <TransitionButton where="intro" value={introT} onChange={setIntroT} />}</>}
+            lead={<><BookendTile label="Intro" value={shown(intro, "Intro")} off={introOff} onChange={setIntro} voiced={voiced} recordingId={rec.id} onWords={(w) => { introWords.current = w; }} last={handIntro ?? remember("mv_intro")} aiOk={!hand} />{intro && !isHand(intro) && <TransitionButton where="intro" value={introT} onChange={setIntroT} />}</>}
             tail={<>{outro && !isHand(outro) && <TransitionButton where="outro" value={outroT} onChange={setOutroT} />}<BookendTile label="Outro" value={shown(outro, "Outro")} off={outroOff} onChange={setOutro} voiced={voiced} last={handOutro ?? remember("mv_outro")} aiOk={!hand} /></>}
             suggestions={pending}
             trimming={trimming}

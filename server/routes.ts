@@ -230,7 +230,9 @@ import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds, voicedProduction } from "./hosting.js";
 import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
-import { introProblem } from "../shared/introLine.js";
+import { DEFAULT_INTRO, fillIntro, introProblem } from "../shared/introLine.js";
+// The worker's own intro writer and spelling, so the editor's preview says exactly what the saved episode will (22 Dec 2026).
+import { writeIntroLine, spoken, type VoicedBookends } from "../agent/voicedIntro.js";
 import { decideAdvance } from "../shared/showClock.js";
 import type { StageThanks } from "../shared/stageMeta.js";
 import { HELP_PAGES, SITE } from "../shared/siteMeta.js";
@@ -9296,7 +9298,8 @@ export function registerRoutes(app: Express): void {
       }
       voiced = {
         preset, guestName, cardKey: card, ...(withPhoto !== undefined ? { guestPhoto: withPhoto } : {}), intro: want.intro, outro: want.outro && !!preset.outroAudioKey,
-        ...(sameGuest && pv?.introText ? { introText: pv.introText } : {}),
+        // The words heard in the editor's preview are the words the saved intro says (22 Dec 2026); else the last ones for this guest.
+        ...(want.intro && typeof b.introText === "string" && b.introText.trim() ? { introText: b.introText.trim().slice(0, 600) } : sameGuest && pv?.introText ? { introText: pv.introText } : {}),
         // Still no guest known and none named now: the worker checks the episode has none, as before.
         ...(sameGuest && pv?.soloCheck && named === undefined ? { soloCheck: true } : {}),
         ...(sameGuest && pv?.findGuest && named === undefined ? { findGuest: true } : {}),
@@ -9364,6 +9367,9 @@ export function registerRoutes(app: Express): void {
       // The guest it was sent in with (Send us a recording, 18 Dec 2026), for the editor to start from.
       sentGuest: await guestForRecording(rec.id).then(async (g) => (g ? { name: g.name, photoUrl: await sign(g.photoKey) } : null)).catch(() => null),
       introText: v?.introText ?? null,
+      // The show's own words, for the editor's Play before the voice is made (22 Dec 2026, "the intro is just music, it needs
+      // the verbiage"): the guest and the topic are written from the episode when it is saved, so they show as blanks.
+      introWords: fillIntro(preset.introTemplate?.trim() || DEFAULT_INTRO, { show: preset.show, host: preset.host, hostFull: preset.hostFull, title: rec.title }, "[your guest]", "[what the episode is about]", "[a short story about the episode]"),
       voiceName: INTRO_OUTRO_VOICES.find((x) => x.id === preset.voiceId)?.name ?? "Your voice",
       musicName: preset.bedName || "Your show's music",
       musicUrl: await sign(preset.bedKey),
@@ -9375,6 +9381,103 @@ export function registerRoutes(app: Express): void {
       outroSec: v?.outroSec ?? null,
       resultId: v && e!.status === "done" ? e!.resultId ?? null : null,
       error: v && e!.status === "failed" ? e!.error ?? "" : null,
+    });
+  });
+
+  /**
+   * The voiced intro, heard before the episode is saved (22 Dec 2026, "the intro is just music, it needs the verbiage").
+   * The words are written by the worker's own writer (agent/voicedIntro.ts) from this episode's transcript and read in the show's
+   * voice with the site's key; the editor mixes them over the music. The editor sends these words back when it saves, so the
+   * saved intro says exactly what was previewed. Kept per episode and per wording, so a second Play costs nothing; a few new
+   * ones a day per account.
+   */
+  const PREVIEWS_A_DAY = 12;
+  app.post("/api/host/recordings/:id/voiced/preview", requireHostSession, async (req, res) => {
+    noStore(res);
+    try {
+      const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
+      const rec = await storage.getRecording(Number(req.params.id));
+      if (!rec || rec.email.trim().toLowerCase() !== email) return res.status(404).json({ message: "No such recording." });
+      const preset = await voicedPreset(email);
+      if (!preset?.on) return res.status(409).json({ message: "This show has no voiced intro yet. Set it up in Settings, Intro & outro." });
+      let e: EpisodeEdit | null = null;
+      try { e = rec.episodeEdit ? JSON.parse(rec.episodeEdit) : null; } catch { e = null; }
+      const pv = e?.voiced;
+      const sentWith = await guestForRecording(rec.id).catch(() => null);
+      const named = typeof req.body?.guestName === "string" ? req.body.guestName.trim().slice(0, 120) : undefined;
+      const guestName = named ?? pv?.guestName ?? sentWith?.name;
+      const template = preset.introTemplate?.trim() || DEFAULT_INTRO;
+      const levels = { voiceLufs: preset.voiceLufs, leadDb: preset.leadDb, underDb: preset.underDb, swellDb: preset.swellDb, leadSec: preset.leadSec, fadeSec: preset.fadeSec, tailSec: preset.tailSec };
+      const music = preset.bedKey ? await signedRecordingUrl(preset.bedKey, 900).catch(() => "") : "";
+      if (guestName === undefined) {
+        // Nobody named yet: the words with the blanks, no voice. The guest's name is asked for when the episode is saved.
+        return res.json({ words: fillIntro(template, { show: preset.show, host: preset.host, hostFull: preset.hostFull, title: rec.title }, "[your guest]", "[what the episode is about]", "[a short story about the episode]"), needsGuest: true, levels, musicUrl: music });
+      }
+      const sameGuest = !!pv && pv.guestName === guestName;
+      const saved = sameGuest && pv?.introText ? pv.introText : "";
+      const sig = crypto.createHash("sha1").update(JSON.stringify([preset.voiceId, preset.model ?? "", preset.settings ?? {}, preset.say ?? {}, template, guestName, rec.title, saved])).digest("hex");
+      const cacheKey = `voiced-preview:${rec.id}`;
+      const sign = (k: string) => signedRecordingUrl(k, 900).catch(() => "");
+      try {
+        const hit = JSON.parse((await storage.getSetting(cacheKey)) || "null") as { sig: string; words: string; audioKey: string } | null;
+        if (hit?.sig === sig && hit.audioKey) {
+          const url = await sign(hit.audioKey);
+          if (url) return res.json({ words: hit.words, voiceUrl: url, cached: true, levels, musicUrl: music });
+        }
+      } catch { /* none kept */ }
+      const key = (process.env.ELEVENLABS_API_KEY || process.env.ELEVEN_LABS_API_KEY || "").trim();
+      if (!key) return res.status(503).json({ message: "The voice isn't available right now." });
+      const day = new Date().toISOString().slice(0, 10);
+      const countKey = `voiced-previews:${email}`;
+      let used = { day, n: 0 };
+      try { const u = JSON.parse((await storage.getSetting(countKey)) || "null"); if (u?.day === day) used = u; } catch { /* first today */ }
+      if (used.n >= PREVIEWS_A_DAY) return res.status(429).json({ message: "That's enough previews for today. Save the episode and your voice reads it then." });
+      await storage.setSetting(countKey, JSON.stringify({ day, n: used.n + 1 }));
+      const v = { ...preset, guestName, title: rec.title, bedUrl: "", introText: saved || undefined, findGuest: !guestName && !!preset.photoOptional } as unknown as VoicedBookends;
+      let words: string;
+      try { words = await writeIntroLine(v, storedTranscript(rec.transcriptJson)); } catch (err) {
+        const m = (err as Error).message;
+        return res.status(409).json({ message: /transcript/i.test(m) ? "The words are written from the conversation, and this episode's transcript isn't ready yet. Try again in a few minutes." : "We couldn't write the words just now. Try again in a minute." });
+      }
+      const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(preset.voiceId)}?output_format=mp3_44100_128`, {
+        method: "POST", signal: AbortSignal.timeout(60_000),
+        headers: { "xi-api-key": key, "content-type": "application/json" },
+        body: JSON.stringify({ text: spoken(v, words), model_id: preset.model || "eleven_multilingual_v2", voice_settings: { stability: 0.5, similarity_boost: 0.8, style: 0.2, ...(preset.settings ?? {}) } }),
+      }).catch(() => null);
+      if (!r?.ok) return res.status(502).json({ message: "The voice didn't come back. Try again in a minute." });
+      const audio = Buffer.from(await r.arrayBuffer());
+      const audioKey = `voiced-preview/${rec.id}-${sig.slice(0, 12)}.mp3`;
+      let url = "";
+      try { await putRecordingObject(audioKey, audio, "audio/mpeg"); url = await sign(audioKey); await storage.setSetting(cacheKey, JSON.stringify({ sig, words, audioKey })); } catch { url = ""; }
+      res.json({ words, ...(url ? { voiceUrl: url } : { voiceBase64: audio.toString("base64") }), cached: false, levels, musicUrl: music });
+    } catch (err) {
+      console.error("Voiced preview failed:", (err as Error).message);
+      res.status(500).json({ message: "We couldn't make the preview just now. Try again in a minute." });
+    }
+  });
+
+  /** What a show's voiced intro is set to, and what its last edit did, for a recording (22 Dec 2026). Read-only; the script key only. Names no one. */
+  app.get("/api/admin/voiced-preset", async (req, res) => {
+    if (!(await adminKeyOk(req))) return res.status(401).json({ message: "Admin only." });
+    noStore(res);
+    const rec = await storage.getRecording(Number(req.query.recordingId));
+    if (!rec) return res.status(404).json({ message: "No such recording." });
+    const p = await voicedPreset(rec.email.trim().toLowerCase());
+    let e: EpisodeEdit | null = null;
+    try { e = rec.episodeEdit ? JSON.parse(rec.episodeEdit) : null; } catch { e = null; }
+    const v = e?.voiced;
+    res.json({
+      preset: p ? {
+        on: p.on, voice: INTRO_OUTRO_VOICES.find((x) => x.id === p.voiceId)?.name ?? "not in the list", model: p.model ?? null,
+        show: p.show, host: p.host, hostFull: p.hostFull, sayKeys: Object.keys(p.say ?? {}),
+        introTemplate: p.introTemplate ?? null, usesDefaultWords: !p.introTemplate?.trim(),
+        hasMusic: !!p.bedKey, musicName: p.bedName ?? null, hasOutro: !!p.outroAudioKey, outroName: p.outroName ?? null,
+        photoOptional: !!p.photoOptional, fitted: !!p.fit,
+      } : null,
+      edit: e ? {
+        status: e.status ?? null, voiced: !!v, intro: v ? v.intro !== false : null, outro: v ? v.outro !== false : null, hasGuestName: !!v?.guestName,
+        introText: v?.introText ?? null, introClipMade: !!v?.introClipKey, introSec: v?.introSec ?? null, outroClipMade: !!v?.outroClipKey, error: e.status === "failed" ? e.error ?? "" : null,
+      } : null,
     });
   });
 

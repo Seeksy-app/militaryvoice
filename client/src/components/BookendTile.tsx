@@ -2,8 +2,11 @@
 // (Podcast → Settings → Intro & outro) opens every episode with both filled, made the way the worker makes them: the
 // show's voice and music, words for this episode's guest and topic. A click (never a hover, so a phone works) opens one
 // menu: Play, Same as last episode, Upload a video, Make a new one with AI (Settings, the one place voice and music
-// change), Remove. Nothing here calls the voice or writes words: the worker does that when the episode is saved.
-import { useRef, useState } from "react";
+// change), Remove. Play on the voiced intro asks the server for a preview (the show's words, in its voice, over its music), and the words
+// it read go back with the save so the saved intro says exactly those (22 Dec 2026).
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiRequest } from "@/lib/queryClient";
+import { mixIntro, type Levels } from "@/lib/mixIntro";
 import { Check, Film, Loader2, Mic, Play, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -22,6 +25,8 @@ export type VoicedInfo = {
   cardUrl?: string;
   guestName?: string;
   introText?: string;
+  /** The show's words for the intro with the guest and topic as [blanks], until the worker has written this episode's. */
+  introWords?: string;
   voiceName?: string;
   musicName?: string;
   musicUrl?: string;
@@ -66,8 +71,12 @@ export function handBookend(label: "Intro" | "Outro", h: NonNullable<VoicedInfo[
   return { key: HAND, name: SAME_LAST, dur: label === "Outro" ? h.outroSec ?? undefined : undefined, url };
 }
 
-export function BookendTile({ label, value, onChange, voiced, last, aiOk = true, off = false }: {
+export function BookendTile({ label, value, onChange, voiced, last, aiOk = true, off = false, recordingId, onWords }: {
   label: "Intro" | "Outro";
+  /** This episode, so Play on a voiced intro can make the real preview (the voice reading the words over the music). */
+  recordingId?: number;
+  /** The words the preview read: the editor sends them back when it saves, so the saved intro says exactly those. */
+  onWords?: (words: string) => void;
   value: Bookend | null;
   onChange: (v: Bookend | null) => void;
   /** The show's voiced intro and outro, when it has them. */
@@ -184,13 +193,13 @@ export function BookendTile({ label, value, onChange, voiced, last, aiOk = true,
       )}
       </div>
       )}
-      {playing && value && <BookendPlayer label={label} value={value} voiced={v} onClose={() => setPlaying(false)} />}
+      {playing && value && <BookendPlayer label={label} value={value} voiced={v} recordingId={recordingId} onWords={onWords} onClose={() => setPlaying(false)} />}
     </>
   );
 }
 
-/** Play: the made intro or outro when there is one; before the worker has made it, the card with the music under it. */
-function BookendPlayer({ label, value, voiced, onClose }: { label: "Intro" | "Outro"; value: Bookend; voiced: VoicedInfo | null; onClose: () => void }) {
+/** Play: the made intro or outro when there is one; before the worker has made it, a preview of the voice over the music. */
+function BookendPlayer({ label, value, voiced, recordingId, onWords, onClose }: { label: "Intro" | "Outro"; value: Bookend; voiced: VoicedInfo | null; recordingId?: number; onWords?: (words: string) => void; onClose: () => void }) {
   const lower = label.toLowerCase();
   const made = isVoiced(value) ? (label === "Intro" ? voiced?.introUrl : voiced?.outroVideoUrl || voiced?.outroUrl) : value.url;
   const waiting = isVoiced(value) && label === "Intro" && !voiced?.introUrl;
@@ -201,16 +210,12 @@ function BookendPlayer({ label, value, voiced, onClose }: { label: "Intro" | "Ou
           <DialogTitle>Your {lower}</DialogTitle>
           <DialogDescription>
             {waiting
-              ? `${voiced?.voiceName || "Your voice"} reads it over your music when you save the episode. Here's your card and music until then.`
+              ? `${voiced?.voiceName || "Your voice"} reading the words over your music, as it plays before the episode.`
               : `${value.name}, as it plays ${label === "Intro" ? "before" : "after"} the episode.`}
           </DialogDescription>
         </DialogHeader>
         {waiting ? (
-          <div className="space-y-2">
-            {voiced?.cardUrl && <img src={voiced.cardUrl} alt={`Your ${lower} card`} className="w-full rounded-lg border border-border" />}
-            {voiced?.musicUrl && <audio src={voiced.musicUrl} controls autoPlay className="w-full" data-testid={`bookend-${lower}-music`} />}
-            {voiced?.introText && <p className="text-sm text-muted-foreground">"{voiced.introText}"</p>}
-          </div>
+          <VoicePreview voiced={voiced} recordingId={recordingId} onWords={onWords} />
         ) : made ? (
           /\.(mp3|m4a|wav|aac)(\?|$)/i.test(made)
             ? <audio src={made} controls autoPlay className="w-full" />
@@ -220,5 +225,68 @@ function BookendPlayer({ label, value, voiced, onClose }: { label: "Intro" | "Ou
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+type Preview = { words: string; voiceUrl?: string; voiceBase64?: string; needsGuest?: boolean; levels: Levels; musicUrl?: string };
+
+/** The intro as it will sound: the server writes the words and has the voice read them, here they are mixed over the music (22 Dec 2026). */
+function VoicePreview({ voiced, recordingId, onWords }: { voiced: VoicedInfo | null; recordingId?: number; onWords?: (words: string) => void }) {
+  const [state, setState] = useState<{ kind: "loading" } | { kind: "ready"; url: string; words: string } | { kind: "words"; words: string } | { kind: "error"; message: string }>({ kind: "loading" });
+  const [tries, setTries] = useState(0);
+  const urlRef = useRef("");
+  const voice = voiced?.voiceName || "Your voice";
+  const keepWords = useCallback((w: string) => onWords?.(w), [onWords]);
+  useEffect(() => {
+    if (!recordingId) { setState({ kind: "words", words: voiced?.introText || voiced?.introWords || "" }); return; }
+    let live = true;
+    setState({ kind: "loading" });
+    (async () => {
+      try {
+        const p = (await (await apiRequest("POST", `/api/host/recordings/${recordingId}/voiced/preview`, {})).json()) as Preview;
+        if (!live) return;
+        if (p.needsGuest || !p.musicUrl || (!p.voiceUrl && !p.voiceBase64)) return setState({ kind: "words", words: p.words });
+        const voiceBuf = p.voiceUrl ? await (await fetch(p.voiceUrl)).arrayBuffer() : Uint8Array.from(atob(p.voiceBase64!), (c) => c.charCodeAt(0)).buffer;
+        const url = URL.createObjectURL(await mixIntro(p.musicUrl, voiceBuf, p.levels));
+        if (!live) return URL.revokeObjectURL(url);
+        urlRef.current = url;
+        keepWords(p.words);
+        setState({ kind: "ready", url, words: p.words });
+      } catch (e) {
+        if (live) setState({ kind: "error", message: (e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{.*"message":"([^"]+)".*$/, "$1") || "We couldn't make the preview just now." });
+      }
+    })();
+    return () => { live = false; if (urlRef.current) { URL.revokeObjectURL(urlRef.current); urlRef.current = ""; } };
+  }, [recordingId, tries, keepWords, voiced?.introText, voiced?.introWords]);
+  return (
+    <div className="space-y-3" data-testid="bookend-intro-preview">
+      {voiced?.cardUrl && <img src={voiced.cardUrl} alt="Your intro card" className="w-full rounded-lg border border-border" />}
+      {state.kind === "loading" && (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status" data-testid="bookend-intro-making"><Loader2 className="h-4 w-4 animate-spin" /> Making your preview…</p>
+      )}
+      {state.kind === "ready" && <audio src={state.url} controls autoPlay className="w-full" data-testid="bookend-intro-audio" />}
+      {state.kind === "error" && (
+        <div className="space-y-2" data-testid="bookend-intro-error">
+          <p className="text-sm text-foreground">{state.message}</p>
+          {voiced?.musicUrl && <audio src={voiced.musicUrl} controls className="w-full" />}
+          <p className="text-xs text-muted-foreground">Music only for now. <button type="button" className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]" onClick={() => setTries((n) => n + 1)}>Try again</button></p>
+        </div>
+      )}
+      {(state.kind === "ready" || state.kind === "words") && (
+        <div className="rounded-lg bg-[#053877]/[0.06] p-3" data-testid="bookend-intro-words">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[#053877] dark:text-[#8fb5e8]">What {voice} says</p>
+          {state.words
+            ? <p className="mt-1 text-sm text-foreground">“{state.words}”</p>
+            : <p className="mt-1 text-sm text-foreground">Music only: add your intro words.</p>}
+          {state.kind === "words" && (
+            <>
+              {voiced?.musicUrl && <audio src={voiced.musicUrl} controls className="mt-2 w-full" data-testid="bookend-intro-music" />}
+              <p className="mt-1.5 text-xs text-muted-foreground">{recordingId ? `${voice} reads these over your music when you save the episode, once the guest is named. The parts in [brackets] are written from your episode.` : `${voice} reads these over your music when you save the episode.`}</p>
+            </>
+          )}
+          <p className="mt-1.5 text-xs"><a href={VOICED_SETTINGS} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-[#8fb5e8]">Change the words</a></p>
+        </div>
+      )}
+    </div>
   );
 }

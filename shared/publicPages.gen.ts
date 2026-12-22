@@ -3510,7 +3510,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "If Intro and outro is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. An edit you started earlier with them empty gets them too, unless you took one off. Press the ✕ on one to take it off this episode only; it stays off when you come back, and your Podcast settings don't change. Changed your mind? Press Add your intro (or Add your outro) to put it back. The Length under the timeline counts them, like \"Length 42:10 with intro and outro\"."
+    "If Intro and outro is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. An edit you started earlier with them empty gets them too, unless you took one off. Press the ✕ on one to take it off this episode only; it stays off when you come back, and your Podcast settings don't change. Changed your mind? Press Add your intro (or Add your outro) to put it back. Open the Intro and press Play to hear it: your voice reading the words over your music. It takes a few seconds to make (\"Making your preview…\"), then plays, and the words are written under the player so you can check them. The saved intro says exactly those words. If the guest isn't named yet, you see the words and hear the music, and the voice comes in once the guest is named. Change the words under Podcast → Settings → Intro and outro. The Length under the timeline counts them, like \"Length 42:10 with intro and outro\"."
    ],
    [
     "h2",
