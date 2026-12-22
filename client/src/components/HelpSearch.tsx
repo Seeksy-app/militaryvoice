@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { searchHelp } from "@/lib/helpIndex";
 import { useRadioSwitch } from "@/lib/radioSwitch";
 import { useGuideName } from "@/components/LoriGuide";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 /** Open Alex's chat from anywhere, with a question already typed. */
 export function askAlex(question = "") {
@@ -20,6 +21,8 @@ export function askAlex(question = "") {
 export function HelpSearch({ compact = false, autoFocus = false }: { compact?: boolean; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   const helper = useGuideName();
+  // The long hint is cut mid-word on a phone, so phones get the short one (UI/UX, 22 Dec).
+  const narrow = useIsMobile();
   const radioOn = useRadioSwitch() === "on";
   const results = useMemo(() => (q.trim() ? searchHelp(q).filter((e) => radioOn || e.href !== "/help/booth").slice(0, compact ? 4 : 8) : []), [q, compact, radioOn]);
   return (
@@ -32,7 +35,7 @@ export function HelpSearch({ compact = false, autoFocus = false }: { compact?: b
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && q.trim() && results.length === 0) askAlex(q.trim()); }}
             autoFocus={autoFocus}
-            placeholder="Search help — Studio, Pōstify, YouTube, your podcast…"
+            placeholder={narrow ? "Search help" : "Search help — Studio, Pōstify, YouTube, your podcast…"}
             className="h-11 pl-10 text-base"
             data-testid="help-search-input"
           />

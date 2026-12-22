@@ -236,8 +236,9 @@ export default function Faq() {
         <Group id="growing" icon={Podcast} title="Growing it" items={growing} />
 
         <section className="rounded-2xl border border-border bg-muted/40 p-6 sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+          {/* One row at lg (text, then Ask Alex, Email us, Start free); stacked and wrapping below that (UI/UX). */}
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 lg:flex-1">
               <h2 className="text-lg font-bold tracking-tight" style={HEADLINE_FONT}>
                 Still have a question?
               </h2>
@@ -249,7 +250,7 @@ export default function Faq() {
                 and someone will get back to you as soon as possible.
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 lg:shrink-0 lg:flex-nowrap">
               <Button type="button" onClick={() => askAlex()} className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="faq-ask-alex">
                 <img src="/alex.jpg" alt="" className="-ml-1.5 h-6 w-6 rounded-full object-cover ring-2 ring-white/30" /> Ask Alex
               </Button>
