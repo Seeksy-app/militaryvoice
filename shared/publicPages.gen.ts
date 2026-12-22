@@ -5155,15 +5155,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you."
+    "a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you. At the top are your site's name and where it stands: Published, or Draft changes when you've changed something visitors don't see yet. Under that is your website's menu: Design & Templates, Pages & Content and Website Settings."
    ],
    [
     "p",
-    "b Pick a look at the top. There are eight, and you can scroll the row to see them all. Classic is your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. Plain is words first: one clean column. Night is a dark page with your name and listen links in a side panel. Magazine has a masthead, one lead story and a few cards. Screen is video first, made for shows on YouTube. Spotlight is a full-screen photo of you with your headline over it. Every look uses your colors, logo and main picture. The preview shows it with your real site. Press Apply to keep it, or Cancel."
+    "b On Design & Templates, pick a look at the top. There are eight, and you can scroll the row to see them all. Classic is your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. Plain is words first: one clean column. Night is a dark page with your name and listen links in a side panel. Magazine has a masthead, one lead story and a few cards. Screen is video first, made for shows on YouTube. Spotlight is a full-screen photo of you with your headline over it. Every look uses your colors, logo and main picture. The preview shows it with your real site. Press Apply to keep it, or Cancel."
    ],
    [
     "p",
-    "c Change your words, colors, logo, main picture and listen links on the left. Short on words? Press Write it for me under About, then Use this or Keep mine. Use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit."
+    "c Change your words, colors, logo, main picture and listen links on the left. Short on words? Press Write it for me under About, then Use this or Keep mine. In Website Settings, use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit. Your site's address is there too, and the switch that turns your whole site off and on."
    ],
    [
     "p",
@@ -5171,11 +5171,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "e See it on a computer or a phone with Desktop and Mobile, and look at an episode page with Episode. On a phone, press Preview."
+    "e See it on a computer or a phone with Desktop and Mobile, and look at an episode page with Episode. Pages & Content lists your episodes: press Preview beside one to see its page. Preview website at the top opens your whole site in a new tab, or full screen on a phone."
    ],
    [
     "p",
-    "f Press Publish site. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change."
+    "f Press Publish site the first time, and Publish changes after that. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change."
    ],
    [
     "p",

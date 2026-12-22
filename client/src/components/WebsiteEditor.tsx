@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IconType } from "react-icons";
 import { SiApplepodcasts, SiAudible, SiCastbox, SiDeezer, SiIheartradio, SiOvercast, SiPatreon, SiPocketcasts, SiPodcastaddict, SiRss, SiSpotify, SiSubstack, SiYoutube, SiYoutubemusic } from "react-icons/si";
-import { Check, Copy, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Plus, RotateCcw, Smartphone, Trash2, Wand2, X } from "lucide-react";
+import { Check, Copy, Eye, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Plus, RotateCcw, Smartphone, Trash2, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -241,6 +241,17 @@ const SECTIONS: { k: keyof SiteSections; name: string; hint: string }[] = [
 
 type Patch = Partial<SiteConfig>;
 
+/** The website's own menu (Andrew via PM, 22 Dec: "Website management menu"). Only what works shows; AI Website Assistant,
+ *  Custom Domain, SEO & AI Visibility, Analytics and Version History join it the day each one works (no dead ends). */
+type WebTab = "design" | "pages" | "settings";
+const WEB_TABS: { k: WebTab; label: string }[] = [
+  { k: "design", label: "Design & Templates" },
+  { k: "pages", label: "Pages & Content" },
+  { k: "settings", label: "Website Settings" },
+];
+const tabFromHash = (): WebTab => { const h = typeof window === "undefined" ? "" : window.location.hash.slice(1); return h === "pages" || h === "settings" ? h : "design"; };
+const shortDate = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); };
+
 export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -254,9 +265,13 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [page, setPage] = useState<"home" | "episode">("home");
   const [phonePreview, setPhonePreview] = useState(false);
-  const [busy, setBusy] = useState<"" | "publish" | "revert" | "write" | "logoUrl" | "heroUrl" | "on">("");
+  const [busy, setBusy] = useState<"" | "publish" | "revert" | "write" | "logoUrl" | "heroUrl" | "on" | "off">("");
   const [suggestion, setSuggestion] = useState("");
   const [copied, setCopied] = useState(false);
+  const [tab, setTabState] = useState<WebTab>(tabFromHash);
+  /** The episode the preview shows on its Episode page (Pages & Content's Preview); the newest one otherwise. */
+  const [epPick, setEpPick] = useState("");
+  const [askOff, setAskOff] = useState(false);
   const pending = useRef<Patch>({});
   /** The colors when the editor opened, for Undo colors. */
   const openedColors = useRef<SiteConfig["colors"] | null>(null);
@@ -270,14 +285,15 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
   }, [st, draft]);
 
   // The newest episode, for the Episode tab.
-  const pub = useQuery<{ episodes?: { slug: string }[] }>({
+  const pub = useQuery<{ episodes?: { slug: string; title: string; publishedAt: string }[] }>({
     queryKey: ["/api/public/site", st?.handle ?? ""],
     queryFn: async () => (await apiRequest("GET", `/api/public/site/${encodeURIComponent(st!.handle)}`)).json(),
     enabled: !!st?.handle,
     retry: false,
     staleTime: 5 * 60_000,
   });
-  const epSlug = pub.data?.episodes?.[0]?.slug ?? "";
+  const episodes = pub.data?.episodes ?? [];
+  const epSlug = (epPick && episodes.some((e) => e.slug === epPick) ? epPick : episodes[0]?.slug) ?? "";
 
   // "From your cover art": four colors read from the show's own cover (already made readable). Asked once when the editor
   // opens, never blocking it; hidden when there's no cover, no color in it, or any error.
@@ -358,6 +374,17 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
     catch (e) { toast({ title: "Couldn't turn it on", description: said(e, "Try again in a moment."), variant: "destructive" }); }
     finally { setBusy(""); }
   };
+  // Website Settings: the site's own on/off (the existing site-off switch), asked first because visitors lose it at once.
+  const turnOff = async () => {
+    setBusy("off");
+    try { await apiRequest("POST", "/api/host/site", { on: false }); await qc.invalidateQueries({ queryKey: SITE_EDITOR_KEY }); setAskOff(false); }
+    catch (e) { toast({ title: "Couldn't turn it off", description: said(e, "Try again in a moment."), variant: "destructive" }); }
+    finally { setBusy(""); }
+  };
+  const setTab = (k: WebTab) => {
+    setTabState(k);
+    try { window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${k === "design" ? "" : `#${k}`}`); } catch { /* fine */ }
+  };
   const writeAbout = async () => {
     setBusy("write");
     try {
@@ -394,15 +421,23 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
   const tmplName = (id: SiteTemplate) => st.templates.find((t) => t.id === id)?.name ?? `Template ${id}`;
   const address = st.url.replace(/^https?:\/\/(www\.)?/, "");
   const base = trying ? `${st.previewUrlFor}${trying}` : st.previewUrl;
-  const src = (() => {
+  const srcFor = (pg: "home" | "episode") => {
     if (!base) return "";
     const u = new URL(base, window.location.origin);
-    if (page === "episode" && epSlug) u.pathname = u.pathname.replace(/\/show\/?$/, `/show/${epSlug}`);
+    if (pg === "episode" && epSlug) u.pathname = u.pathname.replace(/\/show\/?$/, `/show/${epSlug}`);
     u.searchParams.set("r", String(rev));
     // Always from this address: the site may only be framed by its own origin (frame-ancestors 'self').
     return `${window.location.origin}${u.pathname}${u.search}`;
-  })();
-  const status = !st.everPublished ? "Not published yet" : dirty ? "Changes not published" : "Published";
+  };
+  const src = srcFor(page);
+  const status = !st.everPublished ? "Not published yet" : dirty ? "Draft changes" : "Published";
+  // Preview website: the whole page in a new tab on a computer; on a phone, the preview sheet.
+  const previewSite = () => {
+    // Always the home page: the site as a visitor arrives on it.
+    if (window.matchMedia("(min-width: 1024px)").matches && src) { window.open(srcFor("home"), "_blank", "noopener"); return; }
+    setPage("home"); setDevice("mobile"); setPhonePreview(true);
+  };
+  const previewEpisode = (slug: string) => { setEpPick(slug); setPage("episode"); if (!window.matchMedia("(min-width: 1024px)").matches) { setDevice("mobile"); setPhonePreview(true); } };
   const listen = draft.listen;
   const missing = st.directoryLinks.filter((d) => !listen.some((l) => l.url.trim().replace(/\/$/, "") === d.url.replace(/\/$/, "")));
   const setListen = (next: ListenLink[]) => change({ listen: next });
@@ -429,26 +464,41 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
     <section className="pb-24" data-testid="website-editor">
       <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} data-testid="website-file" />
 
-      {/* Top: the name, where it stands, and the two things that change what visitors see. */}
-      <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-        {/* Phones: the title and its line take the full width; the buttons get their own row below. */}
+      {/* Top (Andrew's layout): the site's name and where it stands, then Preview website and Publish changes. */}
+      <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-3">
+        {/* Phones: the name and its line take the full width; the buttons get their own row below. */}
         <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
-          <h1 className="text-balance text-xl font-bold text-foreground">Website</h1>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Website</p>
+          <h1 className="truncate text-xl font-bold text-foreground" data-testid="website-showname">{draft.showName || st.show?.title || address}</h1>
           <p className="mt-0.5 flex min-w-0 items-center gap-x-2 text-sm text-muted-foreground" data-testid="website-subline">
-            <span className="min-w-0 truncate" data-testid="website-showname">{draft.showName || st.show?.title || address}</span>
+            <span className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap font-medium ${dirty || !st.everPublished ? "text-foreground" : "text-[#067647] dark:text-[#47cd89]"}`} data-testid="website-status">
+              <span className={`h-2 w-2 rounded-full ${!st.everPublished ? "bg-muted-foreground" : dirty ? "bg-[#F0A71F]" : "bg-[#17b26a]"}`} aria-hidden />{status}
+            </span>
             <span aria-hidden className="shrink-0">·</span>
-            <span className={`shrink-0 whitespace-nowrap ${dirty || !st.everPublished ? "font-medium text-foreground" : ""}`} data-testid="website-status">{status}</span>
+            <span className="min-w-0 truncate" data-testid="website-subline-address">{address}</span>
             {saving === "saving" && <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs"><Loader2 className="h-3 w-3 animate-spin" />Saving</span>}
             {saving === "saved" && <span className="shrink-0 text-xs" data-testid="website-saved">Saved</span>}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={() => { setDevice("mobile"); setPhonePreview(true); }} data-testid="website-phone-preview">Preview</Button>
-          {dirty && st.everPublished && <Button type="button" variant="ghost" size="sm" onClick={revert} disabled={!!busy} data-testid="website-discard">{busy === "revert" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Discard changes</Button>}
-          {st.everPublished && <Button type="button" variant="outline" size="sm" asChild><a href={st.url} target="_blank" rel="noreferrer" data-testid="website-view">View site<ExternalLink className="h-3.5 w-3.5" /></a></Button>}
+          {dirty && st.everPublished && <Button type="button" variant="ghost" size="sm" className="order-last sm:order-none" onClick={revert} disabled={!!busy} data-testid="website-discard">{busy === "revert" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Discard changes</Button>}
+          <Button type="button" variant="outline" size="sm" onClick={previewSite} disabled={!src} data-testid="website-preview-site"><Eye className="h-3.5 w-3.5" aria-hidden />Preview website</Button>
           <Button type="button" size="sm" className="bg-[#053877] text-white hover:bg-[#022a5c]" onClick={publish} disabled={!!busy || (st.everPublished && !dirty)} data-testid="website-publish">
-            {busy === "publish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Publish site
+            {busy === "publish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{st.everPublished ? "Publish changes" : "Publish site"}
           </Button>
+        </div>
+      </div>
+
+      {/* The website's menu: one row, so the preview keeps its room. */}
+      <div className="mb-4 overflow-x-auto border-b border-border sm:-mx-1" data-testid="website-menu">
+        <div role="tablist" aria-label="Website" className="flex min-w-max justify-between px-0.5 sm:justify-start sm:gap-1 sm:px-1">
+          {WEB_TABS.map((t) => (
+            <button key={t.k} type="button" role="tab" id={`website-tab-${t.k}`} aria-selected={tab === t.k} aria-controls="website-panel" onClick={() => setTab(t.k)}
+              className={`-mb-px whitespace-nowrap border-b-2 px-1 py-2 text-xs font-semibold tracking-tight sm:tracking-normal outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#053877]/30 sm:px-3 sm:text-sm ${tab === t.k ? "border-[#053877] text-[#053877] dark:border-[#8fb5e8] dark:text-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+              data-testid={`website-tab-${t.k}`}>
+              {t.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -460,7 +510,7 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
       )}
 
       {/* Templates: pick one to see it on your real site; Apply puts it in the draft. */}
-      <div className="mb-5 rounded-lg border border-border bg-card p-3" data-testid="website-templates">
+      {tab === "design" && <div className="mb-5 rounded-lg border border-border bg-card p-3" data-testid="website-templates">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex gap-2.5 overflow-x-auto pb-0.5">
             {st.templates.map((t) => {
@@ -486,10 +536,11 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
             <p className="ml-auto max-w-[300px] text-right text-xs text-muted-foreground">Pick a look to preview it with your real&nbsp;site.</p>
           )}
         </div>
-      </div>
+      </div>}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(320px,400px)_minmax(0,1fr)]">
-        <div className="min-w-0 border-t border-border">
+        <div className="min-w-0 border-t border-border" role="tabpanel" id="website-panel" aria-labelledby={`website-tab-${tab}`} data-testid={`website-panel-${tab}`}>
+          {tab === "design" && <>
           <Field label="Show name" htmlFor="ws-name">
             <Input id="ws-name" value={draft.showName} maxLength={SITE_LIMITS.showName} onChange={(e) => change({ showName: e.target.value })} data-testid="website-name" />
           </Field>
@@ -606,6 +657,59 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
             </div>
           </Field>
 
+          </>}
+
+          {tab === "pages" && <>
+          <Field label="Home page" hint="Your name, headline and about, then your latest episodes. Pick what else shows in Website Settings.">
+            <Button type="button" size="sm" variant="outline" onClick={() => { setPage("home"); if (!window.matchMedia("(min-width: 1024px)").matches) { setDevice("mobile"); setPhonePreview(true); } }} data-testid="website-pages-home">
+              <Eye className="h-3.5 w-3.5" aria-hidden />Preview
+            </Button>
+          </Field>
+          <Field label="Episodes" hint="New episodes appear on your site by themselves, each on a page of its own with its notes and transcript.">
+            {pub.isLoading ? (
+              <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" />Loading your episodes…</p>
+            ) : episodes.length ? (
+              <>
+                <p className="mb-1 text-xs text-muted-foreground" data-testid="website-episodes-count">{episodes.length === 1 ? "1 episode" : `${episodes.length} episodes`} on your site</p>
+                <ul className="divide-y divide-border" data-testid="website-episodes">
+                  {episodes.slice(0, 12).map((e) => (
+                    <li key={e.slug} className="flex items-center justify-between gap-3 py-2">
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-foreground">{e.title}</span>
+                        <span className="block text-xs text-muted-foreground">{shortDate(e.publishedAt)}</span>
+                      </span>
+                      <Button type="button" size="sm" variant="ghost" className={`shrink-0 ${page === "episode" && epSlug === e.slug ? "bg-muted text-[#053877] dark:text-[#8fb5e8]" : ""}`} aria-pressed={page === "episode" && epSlug === e.slug} onClick={() => previewEpisode(e.slug)} data-testid="website-episode-preview">Preview</Button>
+                    </li>
+                  ))}
+                </ul>
+                {episodes.length > 12 && <p className="pt-1 text-xs text-muted-foreground">And {episodes.length - 12} more.</p>}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground" data-testid="website-episodes-none">Your episodes show here once your first one is out.</p>
+            )}
+          </Field>
+          </>}
+
+          {tab === "settings" && <>
+          <Field label="Your website">
+            <div className="flex items-start justify-between gap-4" data-testid="website-onoff">
+              <span>
+                <span className="block text-sm font-medium text-foreground">{st.on ? "On" : "Off"}</span>
+                <span className="block text-xs text-muted-foreground">{st.on ? (st.everPublished ? `Visitors see what you published${st.publishedAt ? ` on ${shortDate(st.publishedAt)}` : ""}.` : "Visitors see your old site until you publish this one.") : "Visitors can't see your site."}</span>
+              </span>
+              <Switch checked={st.on} disabled={!!busy} onCheckedChange={(v) => { if (v) void turnOn(); else setAskOff(true); }} aria-label="Website on" data-testid="website-on-switch" />
+            </div>
+            {askOff && (
+              <div className="mt-2 rounded-[6px] border border-border bg-muted/40 p-3" role="alertdialog" aria-labelledby="website-off-ask" data-testid="website-off-ask">
+                <p id="website-off-ask" className="text-sm text-foreground">Turn your website off? Visitors see nothing until you turn it back on. Your draft and your published site are kept.</p>
+                <div className="mt-2 flex gap-2">
+                  <Button type="button" size="sm" variant="destructive" onClick={turnOff} disabled={!!busy} data-testid="website-off-confirm">{busy === "off" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Turn it off</Button>
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setAskOff(false)} data-testid="website-off-cancel">Keep it on</Button>
+                </div>
+              </div>
+            )}
+          </Field>
+
           <Field label="On your site">
             <div className="divide-y divide-border" data-testid="website-sections">
               {SECTIONS.map(({ k, name, hint }) => (
@@ -627,15 +731,16 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
           </Field>
 
           <Field label="Site address" hint={st.plan.canCustomDomain ? "Your own web address, like yourshow.com, is coming soon." : <span className="inline-flex items-center gap-1"><Lock className="h-3 w-3" aria-hidden />Your own web address, like yourshow.com, is coming soon on Scale and Pro.</span>}>
-            <div className="flex items-center gap-2">
-              <Input value={address} readOnly className="h-9 bg-muted/40 text-muted-foreground" aria-label="Your site's address" data-testid="website-address" />
+            <div className="flex flex-wrap items-center gap-2">
+              <Input value={address} readOnly className="h-9 min-w-0 basis-full bg-muted/40 text-muted-foreground sm:flex-1 sm:basis-0" aria-label="Your site's address" data-testid="website-address" />
+              {st.everPublished && <Button type="button" variant="outline" size="sm" asChild><a href={st.url} target="_blank" rel="noreferrer" aria-label="Open your site" data-testid="website-view"><ExternalLink className="h-3.5 w-3.5" />Open</a></Button>}
               <Button type="button" size="sm" variant="outline" aria-label="Copy the address" onClick={() => { void navigator.clipboard?.writeText(st.url); setCopied(true); window.setTimeout(() => setCopied(false), 1500); }} data-testid="website-copy">
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copied ? "Copied" : "Copy"}
               </Button>
             </div>
           </Field>
 
-          <p className="pt-4 text-sm text-muted-foreground">New episodes appear on your site by&nbsp;themselves.</p>
+          </>}
         </div>
 
         <div className="hidden min-w-0 lg:block">

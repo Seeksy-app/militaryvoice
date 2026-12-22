@@ -320,9 +320,9 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Your podcast website",
-    summary: "Website, under SmartLink: pick a look, preview it, Apply, change your words and colors, then Publish site.",
+    summary: "Website, under SmartLink: Design & Templates for the look, words and colors; Pages & Content for your episodes; Website Settings for switches and your address; then Publish changes.",
     href: "/help/smartlink#website",
-    keywords: "website podcast website show site template classic warm bold publish preview apply colors logo listen links write it for me powered by domain web address newsletter signup sign up audience email list dark light publish discard minute",
+    keywords: "website podcast website show site template classic warm bold publish preview apply colors logo listen links write it for me powered by domain web address newsletter signup sign up audience email list dark light publish discard minute menu design templates pages content episodes settings draft changes published preview website publish changes turn off on",
     audience: "podcasters",
     category: "grow",
   },
