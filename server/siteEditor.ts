@@ -20,7 +20,7 @@ import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 import { bioEvents, bioPages, bioSubscribers, hostedShows, listenerQuestions, podcasterProfiles, siteConfigs, type BioPageRow } from "../shared/schema.js";
 import { parseBrands } from "../shared/bio.js";
 import { SERVER_OWNED_DIRECTORIES } from "./hostDirectories.js";
-import { SITE_TEMPLATES, DEFAULT_SITE, cleanSite, cleanListenUrl, type ListenLink, type SiteConfig, type SiteDraftSaved, type SiteEditorState, type SiteLook } from "../shared/siteConfig.js";
+import { SITE_TEMPLATES, DEFAULT_SITE, cleanSite, isSiteTemplate, cleanListenUrl, type ListenLink, type SiteConfig, type SiteDraftSaved, type SiteEditorState, type SiteLook } from "../shared/siteConfig.js";
 
 const ORIGIN = SITE_ORIGIN;
 export const SITE_WRITE_MODEL = "claude-sonnet-5-5";
@@ -145,7 +145,7 @@ export async function siteLookFor(row: BioPageRow, show: ShowLite | null, opts: 
   let legacy = false;
   if (opts.preview) {
     base = parse(cfg?.draft) ?? (await prefillFor(row, show));
-    if (opts.template === 1 || opts.template === 2 || opts.template === 3) base = { ...base, template: opts.template };
+    if (isSiteTemplate(opts.template)) base = { ...base, template: opts.template };
   } else {
     base = parse(cfg?.published);
     if (!base) { base = { ...DEFAULT_SITE, showName: show?.title || row.displayName }; legacy = true; }

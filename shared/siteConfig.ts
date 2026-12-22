@@ -8,12 +8,19 @@
 // Draft and published: visitors see only the published settings. The editor edits the draft. "Publish site" copies the draft
 // over. A site with no saved settings is "published, template 1, as today", so nothing live changes until a host picks.
 
-export type SiteTemplate = 1 | 2 | 3;
+export type SiteTemplate = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export const SITE_TEMPLATES: { id: SiteTemplate; name: string; blurb: string }[] = [
   { id: 1, name: "Classic", blurb: "The site as it is today: the latest episode, every episode, clips, the host, and Be a guest." },
   { id: 2, name: "Warm", blurb: "Cream paper, serif headlines and one bold accent, with a big Play latest episode button (Andrew's The Next Watch)." },
-  { id: 3, name: "Bold", blurb: "Dark and high contrast, for a show with a strong picture. Picture to PM before it is built." },
+  { id: 3, name: "Bold", blurb: "Dark and high contrast: heavy headlines, your cover art large, episodes as a numbered list." },
+  { id: 4, name: "Plain", blurb: "Words first: one clean column with the latest episode and a ruled list. Fast and quiet." },
+  { id: 5, name: "Night", blurb: "Dark, with your name, Play latest and listen links in a side panel beside the episodes." },
+  { id: 6, name: "Magazine", blurb: "Editorial: a masthead, one lead story, a row of cards, then the earlier episodes in two columns." },
+  { id: 7, name: "Screen", blurb: "Video first, for shows on YouTube: a wide stage, an Up next column and a grid of wide thumbnails." },
+  { id: 8, name: "Spotlight", blurb: "A full-screen photo of you with your headline over it, then the episodes. Best for a show built around a person." },
 ];
+/** Is `n` one of the looks above? (The server and cleanSite use it, so adding a look is one line in SITE_TEMPLATES.) */
+export const isSiteTemplate = (n: unknown): n is SiteTemplate => typeof n === "number" && SITE_TEMPLATES.some((t) => t.id === n);
 
 export interface ListenLink {
   /** Stable within one site (the editor makes it; the server keeps it). */
@@ -130,7 +137,7 @@ export function cleanSite(patch: unknown, base: SiteConfig): SiteConfig {
   }
   return {
     v: 1,
-    template: t === 1 || t === 2 || t === 3 ? t : base.template,
+    template: isSiteTemplate(t) ? t : base.template,
     showName: "showName" in p ? text(p.showName, SITE_LIMITS.showName, base.showName).trim() : base.showName,
     about: "about" in p ? text(p.about, SITE_LIMITS.about, base.about).trim() : base.about,
     headline: "headline" in p ? text(p.headline, SITE_LIMITS.headline, base.headline).replace(/\n+/g, " ").trim() : base.headline,
@@ -166,7 +173,7 @@ export interface SiteEditorState {
   templates: typeof SITE_TEMPLATES;
   /** Private preview of the draft on the real site: this address only (its key is made from a server secret), noindex, never public. */
   previewUrl: string;
-  /** previewUrl ending in `&template=`: append 1, 2 or 3 for the template picker's thumbnails (the draft with only the template swapped, nothing saved). */
+  /** previewUrl ending in `&template=`: append a template id (1 to 8) for the template picker's thumbnails (the draft with only the template swapped, nothing saved). */
   previewUrlFor: string;
   /** The picture the site uses while heroUrl is blank (their SmartLink cover photo, else the show's cover art). */
   fallbackHeroUrl: string;

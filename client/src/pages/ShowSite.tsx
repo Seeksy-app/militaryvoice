@@ -166,6 +166,10 @@ const Spinner = () => <div className="flex min-h-screen items-center justify-cen
 const WarmHome = lazy(() => import("@/pages/ShowSiteWarm").then((m) => ({ default: m.WarmHome })));
 const WarmEpisode = lazy(() => import("@/pages/ShowSiteWarm").then((m) => ({ default: m.WarmEpisode })));
 const BoldPages = { Home: lazy(() => import("@/pages/ShowSiteBold").then((m) => ({ default: m.BoldHome }))), Episode: lazy(() => import("@/pages/ShowSiteBold").then((m) => ({ default: m.BoldEpisode }))) };
+const MoreHome = lazy(() => import("@/pages/ShowSiteMore").then((m) => ({ default: m.MoreHome })));
+const MoreEpisode = lazy(() => import("@/pages/ShowSiteMore").then((m) => ({ default: m.MoreEpisode })));
+/** Looks 4 to 8 (Plain, Night, Magazine, Screen, Spotlight), one file loaded only for a site that picked one. */
+const moreKind = (site?: { legacy: boolean; template: number }) => (site && !site.legacy && site.template >= 4 && site.template <= 8 ? (site.template as 4 | 5 | 6 | 7 | 8) : 0);
 const useWarm = (site?: { legacy: boolean; template: number }) => !!site && !site.legacy && site.template === 2;
 const useBold = (site?: { legacy: boolean; template: number }) => !!site && !site.legacy && site.template === 3;
 
@@ -183,6 +187,8 @@ export default function ShowSite({ handle }: { handle: string }) {
   if (!d) return <NotFound />;
   if (useWarm(d.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><WarmHome d={d} qs={qs} /></Suspense></PlayerProvider>;
   if (useBold(d.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><BoldPages.Home d={d} qs={qs} /></Suspense></PlayerProvider>;
+  const mk = moreKind(d.site);
+  if (mk) return <PlayerProvider><Suspense fallback={<Spinner />}><MoreHome d={d} qs={qs} kind={mk} /></Suspense></PlayerProvider>;
   return <PlayerProvider>{d.site?.preview && <PreviewBar />}<Home d={d} /></PlayerProvider>;
 }
 
@@ -431,6 +437,8 @@ export function ShowEpisode({ handle, slug }: { handle: string; slug: string }) 
   if (!q.data || !site.data) return <NotFound />;
   if (useWarm(q.data.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><WarmEpisode e={q.data} d={site.data} qs={qs} /></Suspense></PlayerProvider>;
   if (useBold(q.data.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><BoldPages.Episode e={q.data} d={site.data} qs={qs} /></Suspense></PlayerProvider>;
+  const mk = moreKind(q.data.site);
+  if (mk) return <PlayerProvider><Suspense fallback={<Spinner />}><MoreEpisode e={q.data} d={site.data} qs={qs} kind={mk} /></Suspense></PlayerProvider>;
   return <PlayerProvider>{q.data.site?.preview && <PreviewBar />}<Episode e={q.data} d={site.data} /></PlayerProvider>;
 }
 

@@ -64,9 +64,13 @@ test("logo and hero: https or one of our own paths, nothing else", () => {
   assert.equal(cleanSite({ heroUrl: "data:image/png;base64,AAAA" }, DEFAULT_SITE).heroUrl, "");
 });
 
-test("template is 1, 2 or 3; anything else keeps the old one", () => {
+test("template is one of the eight looks; anything else keeps the old one", () => {
   assert.equal(cleanSite({ template: 2 }, DEFAULT_SITE).template, 2);
-  assert.equal(cleanSite({ template: 7 }, { ...DEFAULT_SITE, template: 3 }).template, 3);
+  assert.equal(cleanSite({ template: 9 }, { ...DEFAULT_SITE, template: 3 }).template, 3);
+  assert.equal(cleanSite({ template: 0 }, { ...DEFAULT_SITE, template: 3 }).template, 3);
+  assert.equal(cleanSite({ template: "5" }, { ...DEFAULT_SITE, template: 3 }).template, 5); // a form sends a string
+  assert.equal(cleanSite({ template: 4.5 }, { ...DEFAULT_SITE, template: 3 }).template, 3);
+  for (let id = 1; id <= 8; id++) assert.equal(cleanSite({ template: id }, DEFAULT_SITE).template, id, `template ${id}`);
   assert.equal(cleanSite({ template: "2" }, DEFAULT_SITE).template, 2);
 });
 

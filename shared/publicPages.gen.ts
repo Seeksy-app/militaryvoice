@@ -5159,7 +5159,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b Pick a look at the top. Classic is the first look: your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. The preview shows it with your real site. Press Apply to keep it, or Cancel."
+    "b Pick a look at the top. There are eight, and you can scroll the row to see them all. Classic is your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. Plain is words first: one clean column. Night is a dark page with your name and listen links in a side panel. Magazine has a masthead, one lead story and a few cards. Screen is video first, made for shows on YouTube. Spotlight is a full-screen photo of you with your headline over it. Every look uses your colors, logo and main picture. The preview shows it with your real site. Press Apply to keep it, or Cancel."
    ],
    [
     "p",

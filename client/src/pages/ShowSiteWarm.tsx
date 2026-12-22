@@ -265,7 +265,7 @@ function Signup({ url, L, preview }: { url: string; L: Look; preview: boolean })
         } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
       }}
     >
-      <input required type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="Your email" autoComplete="email" inputMode="email" aria-label="Your email" className="h-12 min-w-0 flex-1 rounded-md border bg-white px-4 text-[16px] outline-none focus:ring-2" style={{ borderColor: L.line, color: L.ink }} />
+      <input required type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="Your email" autoComplete="email" inputMode="email" aria-label="Your email" className="h-12 min-w-0 rounded-md border bg-white sm:flex-1 px-4 text-[16px] outline-none focus:ring-2" style={{ borderColor: L.line, color: L.ink }} />
       <input value={f.website} onChange={(e) => setF({ ...f, website: e.target.value })} tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       <button type="submit" disabled={busy} className="inline-flex h-12 items-center justify-center gap-2 rounded-md px-6 text-[16px] font-semibold disabled:opacity-60" style={{ background: L.accent, color: onColor(L.accent) }}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Sign up
