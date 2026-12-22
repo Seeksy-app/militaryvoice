@@ -156,6 +156,10 @@ export const CLIENT_ROUTES: ClientRoute[] = [
   "nest": false
  },
  {
+  "path": "/help/:slug",
+  "nest": false
+ },
+ {
   "path": "/policy",
   "nest": false
  },

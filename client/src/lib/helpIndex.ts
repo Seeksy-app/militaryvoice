@@ -31,6 +31,22 @@ export const HELP_CATEGORIES: { key: HelpCategory; title: string; blurb: string 
 
 export const HELP_INDEX: HelpEntry[] = [
   {
+    title: "Host your podcast",
+    summary: "Create your show here in about five minutes. We help you with the name, the description and the cover.",
+    href: "/help/host-your-podcast",
+    keywords: "host podcast start new podcast create my podcast new show name description cover artwork setup begin launch first episode",
+    audience: "podcasters",
+    category: "youtube",
+  },
+  {
+    title: "Make clips with captions",
+    summary: "Turn one episode into short, captioned clips for social media, plus a clean copy of the whole episode.",
+    href: "/help/clips-with-captions",
+    keywords: "clips captions subtitles short videos reels shorts tiktok postify start postify make clips edit text and captions animated classic",
+    audience: "podcasters",
+    category: "postify",
+  },
+  {
     title: "Your Radio show: how to go on air",
     summary: "Where your Radio show is, how to check your sound, and what the countdown bar says from the station's intro to your goodbye.",
     href: "/help/booth",
@@ -345,7 +361,7 @@ export const HELP_INDEX: HelpEntry[] = [
   {
     title: "Invite a guest onto your podcast",
     summary: "Open Guests in the menu, then press Invite a guest: we email them from you, and they answer a few questions. Booking page, next to it, sets up your calendar and the times guests can pick.",
-    href: "/help/guests#invite",
+    href: "/help/invite-a-guest",
     keywords: "invite a guest guests menu booking page pick a time invitation sent invitations your invitations questions answers see answers template save draft drafts autosave saved automatically lost questions reload photo interview",
     audience: "podcasters",
     category: "grow",
