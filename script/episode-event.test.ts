@@ -2,7 +2,7 @@
 // quiet nudge. Run: npx tsx --test script/episode-event.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draftFromEpisode, draftFromScheduled, isShowEvent, minutesOf, nudgeFor, occasionOf, shortNotes, showEventCta } from "../shared/episodeEvent.js";
+import { draftFromEpisode, draftFromScheduled, isShowEvent, minutesOf, nudgeFor, occasionOf, onPublicCalendar, shortNotes, showEventCta } from "../shared/episodeEvent.js";
 
 const NOW = Date.parse("2026-12-22T18:00:00.000Z");
 const show = { id: 7, title: "The Example Hour", artworkUrl: "https://cdn.example.com/cover.jpg" };
@@ -71,4 +71,13 @@ test("the nudge: the newest episode out this week that isn't on the calendar and
   assert.equal(nudgeFor([d(1, "2026-12-21T12:00:00.000Z", 9), list[1]], new Set(), NOW), 2);
   assert.equal(nudgeFor([list[2]], new Set(), NOW), null); // older than a week
   assert.equal(nudgeFor([{ ...list[0], when: "upcoming" as const }], new Set(), NOW), null); // not out yet
+});
+
+test("the public list keeps member, lineup and show events and leaves out the legacy MV-run ones", () => {
+  assert.equal(onPublicCalendar({ kind: "me" }), true);
+  assert.equal(onPublicCalendar({ kind: "lineup" }), true);
+  assert.equal(onPublicCalendar({ kind: "" }), false);
+  assert.equal(onPublicCalendar({ kind: "  " }), false);
+  assert.equal(onPublicCalendar({ kind: null }), false);
+  assert.equal(onPublicCalendar({}), false);
 });

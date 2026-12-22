@@ -11,14 +11,14 @@ import { eventDay, eventTimes } from "@shared/eventTime";
 import { InterestDialog } from "@/components/InterestDialog";
 import { IconTile } from "@/components/ui/icon-tile";
 import { useRadioSwitch } from "@/lib/radioSwitch";
-import { showEventCta } from "@shared/episodeEvent";
+import { onPublicCalendar, showEventCta } from "@shared/episodeEvent";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
 /**
- * Every event on MilitaryVoices, and the way to put yours here. The Podcast
- * Marathon is the first; "Add your event" opens the same short form as
- * "Plan an event with us" on the About page.
+ * Every member and show event on MilitaryVoices, and the way to put yours here.
+ * "Add your event" opens the same short form as "Plan an event with us" on the
+ * About page.
  */
 /** One card's worth: an event, or MilitaryVoices Radio's week (its days are one thing to the public). */
 type Item = { key: string; title: string; tagline: string; image: string; start: Date; end: Date; when: string; href: string; cta: string; agenda?: string;
@@ -39,7 +39,8 @@ export default function Events() {
   const { data: dx } = useQuery<{ days: { startAtUtc: string }[] }>({ queryKey: ["/api/dx"] });
   const radioOn = useRadioSwitch() === "on";
   const zone = detectLocalTimeZone();
-  const items: Item[] = (events ?? []).map((e) => {
+  // Only member, lineup and show events; the legacy MV-run featured events stay off the public list (PM, 22 Dec).
+  const items: Item[] = (events ?? []).filter(onPublicCalendar).map((e) => {
     const start = new Date(e.startAtUtc);
     const slug = e.isFeatured ? "" : e.slug;
     if (e.kind) {

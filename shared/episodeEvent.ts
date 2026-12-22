@@ -110,3 +110,12 @@ export function nudgeFor(drafts: Pick<ShowEventDraft, "source" | "kind" | "when"
     .sort((a, b) => b.at - a.at);
   return open[0]?.id ?? null;
 }
+
+/**
+ * Which events the public /events list shows (PM, 22 Dec): only events with a kind, a member's own ("me") or a lineup.
+ * The legacy MilitaryVoices-run featured events (the 5 Oct one, kind "") stay off the list, so no MV-run event name shows
+ * in public copy; their own pages are untouched.
+ */
+export function onPublicCalendar(e: { kind?: string | null }): boolean {
+  return !!(e.kind ?? "").trim();
+}
