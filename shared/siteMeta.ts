@@ -134,7 +134,7 @@ export function llmsTxt(): string {
     "",
     "## Help",
     "",
-    `- [Help centre](${SITE}/help): every how-to`,
+    `- [Help center](${SITE}/help): every how-to`,
     ...HELP_PAGES.map((h) => `- [${h.title}](${SITE}${h.path})`),
     "",
     "## Podcasters' public pages",

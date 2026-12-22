@@ -3,7 +3,7 @@
 // A block is [tag, text] or [tag, text, href]; tags are h1–h4, p, li, blockquote, dt, dd and a.
 export type StaticBlock = [string, string] | [string, string, string];
 export const STATIC_NAV: [string, string][] = [["Features","/features"],["Creator Directory","/directory"],["Events","/events"],["Brands","/for-brands"],["Pricing","/pricing"],["About Us","/about-us"]];
-export const STATIC_FOOTER: [string, string][] = [["Features","/features"],["Discovery","/discover"],["Directory","/directory"],["Events","/events"],["Studio","/watchfloor"],["Pricing","/pricing"],["Platform tour","/platform"],["About Us","/about-us"],["Help centre","/help"],["Contact","mailto:hello@militaryvoices.ai"],["Sign in","/host/dashboard"],["Privacy Policy","/privacy"],["Terms & Conditions","/terms"]];
+export const STATIC_FOOTER: [string, string][] = [["Start free","/host/dashboard?start"],["Studio","/watchfloor"],["Podcast hosting","/features#hosting"],["Pōstify","/features#postify"],["Podcast stats","/features#stats"],["Discovery","/discover"],["Pricing","/pricing"],["Features","/features"],["Platform tour","/platform"],["Creator directory","/directory"],["Events","/events"],["About us","/about-us"],["Brands","/for-brands"],["Contact","mailto:hello@militaryvoices.ai"],["Help center","/help"],["Sign in","/host/dashboard"],["Privacy Policy","/privacy"],["Terms & Conditions","/terms"]];
 export const STATIC_FOOTER_TEXT: string[] = ["© 2026 OHIOWA Management Group LLC, the company behind MilitaryVoices.io. All rights reserved."];
 export const STATIC_PAGES: Record<string, { title: string; description: string; blocks: StaticBlock[] }> = {
  "/": {
