@@ -23,6 +23,8 @@ import {
   DEFAULT_CAPTION_SETTINGS, MILITARY_KEYTERMS, toSrt, toVtt, type CaptionSettings, type RecordingCaptions, type TimedCaption,
 } from "../shared/captions.js";
 import { studioTitle } from "./hostShows.js";
+import { fixesForRecording, keytermsForStudio } from "./spellings.js";
+import { swapAll } from "../shared/spellings.js";
 import { mergeRoomMeta } from "./roomStage.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { slackNote } from "./slack.js";
@@ -297,7 +299,9 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
       const people = await rooms().listParticipants(room).catch(() => []);
       const names = people.filter((p) => /^(owner|guest)-/.test(p.identity)).map((p) => cleanName(p.name)).filter(Boolean);
       const title = await studioTitle(s.ownerEmail, s.id, s.name).catch(() => s.name);
-      const keyterms = Array.from(new Set([cleanName(title), ...names, ...MILITARY_KEYTERMS].filter(Boolean))).slice(0, 90);
+      // The show's spelling list first after the names: its words are the ones a speech-to-text pass gets wrong.
+      const listed = await keytermsForStudio(s.ownerEmail, title).catch(() => [] as string[]);
+      const keyterms = Array.from(new Set([cleanName(title), ...names, ...listed, ...MILITARY_KEYTERMS].filter(Boolean))).slice(0, 90);
       const at = new AccessToken(process.env.LIVEKIT_API_KEY ?? "", process.env.LIVEKIT_API_SECRET ?? "", { identity: `captions-${s.id}`, name: "Captions", ttl: "6h" });
       // Hidden: no tile, never filmed. It may only send data (the caption lines), never audio or video.
       at.addGrant({ room, roomJoin: true, hidden: true, canPublish: false, canSubscribe: true, canPublishData: true });
@@ -350,9 +354,13 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     await schemaIsReady();
     const link = await readJson<RecLink | null>(recKey(id), null);
     if (!link || link.done || Date.now() - link.seenAt > LATE_MS + 60_000) return res.json({ kept: 0 });
+    // Spelled the show's way (its spelling list) as it's kept.
+    const [rec] = await db.select({ id: recordings.id, email: recordings.email, title: recordings.title }).from(recordings).where(eq(recordings.id, link.recordingId)).limit(1);
+    const fixes = await fixesForRecording(rec).catch(() => []);
     const rows = list.map((l) => {
       const at = Number(l.at), end = Number(l.end);
-      const text = String(l.text ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
+      const said = String(l.text ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
+      const text = fixes.length ? swapAll(said, fixes).text : said;
       if (!Number.isFinite(at) || !text) return null;
       const startMs = Math.round(at - link.startMs);
       if (startMs < 0) return null;

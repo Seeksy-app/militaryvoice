@@ -188,6 +188,8 @@ import { registerMarathonFounding } from "./marathonFounding.js";
 import { registerShareLogin } from "./shareLogin.js";
 import { registerRecordingIn, guestForRecording } from "./recordingIn.js";
 import { registerNameFix, nameFixFor } from "./nameFix.js";
+import { registerSpellings, fixesForRecording, fixLines } from "./spellings.js";
+import { swapAll } from "../shared/spellings.js";
 import { mailStudioRecordingOnce } from "./libraryMail.js";
 import { registerBooking } from "./booking.js";
 import { registerBookingTemplates } from "./bookingTemplates.js";
@@ -7695,6 +7697,7 @@ export function registerRoutes(app: Express): void {
   registerShareLogin(app, requireAdmin);
   registerRecordingIn(app, requireHostSession, requireAdmin, packageSentIn);
   registerNameFix(app, requireHostSession);
+  registerSpellings(app, requireHostSession);
   // The booking page (/<handle>/book): settings, open times, bookings, /<handle>/meet and the calendar cron.
   registerBookingTemplates(app, requireHostSession);
   registerBooking(app, requireHostSession, requireAdmin);
@@ -7823,6 +7826,8 @@ export function registerRoutes(app: Express): void {
               // A name the host corrected ("Fix a name"): the worker hears the audio again on every remake, so it swaps the spelling in the words it burns in.
               fix: await nameFixFor(rec.id),
             },
+            // ...and the show's spelling list, the same way.
+            fixes: await fixesForRecording(rec),
           },
         });
         return;
@@ -8033,7 +8038,9 @@ export function registerRoutes(app: Express): void {
         }))
       : [];
     // No studio transcript (an upload, an import): the one a previous run made, if there is one.
-    const lines = live.length ? live : storedTranscript(rec.transcriptJson);
+    // The show's spelling list, on the words it picks from and titles with (and sent on for the words it hears itself).
+    const fixes = await fixesForRecording(rec);
+    const lines = (live.length ? live : storedTranscript(rec.transcriptJson)).map((l) => (fixes.length ? { ...l, text: swapAll(l.text, fixes).text } : l));
 
     // Picked up again after the worker was stopped mid-job (8 Oct: it was restarted every five
     // minutes and started from scratch each time): the same moments, and only the clips not yet made.
@@ -8060,6 +8067,7 @@ export function registerRoutes(app: Express): void {
         show: await showNameFor(rec),
         host: (rec.signupId ? (await storage.getSignupById(rec.signupId))?.hostName : "") ?? "",
         transcript: lines,
+        fixes,
         cleanOnly,
         // Room "Mark a clip": the moments the host marked live, for the moment picker.
         options: { ...parseClipOptions(rec.clipOptions), ...(await marksFor(rec.id).then((m) => (m.length ? { marks: m } : {})).catch(() => ({}))) },
@@ -8149,7 +8157,10 @@ export function registerRoutes(app: Express): void {
     if (!rec) return res.status(404).json({ message: "No such recording." });
     const parsed = clipResultSchema.safeParse(req.body?.clip);
     if (!parsed.success || parsed.data.endSec <= parsed.data.startSec) return res.status(400).json({ message: "Not a clip." });
-    const c = parsed.data;
+    // Its words spelled the show's way (its spelling list): title, caption, why it was picked, what's said.
+    const fx = await fixesForRecording(rec);
+    const sp = (t: string) => (fx.length ? swapAll(t, fx).text : t);
+    const c = { ...parsed.data, title: sp(parsed.data.title), caption: sp(parsed.data.caption), reason: sp(parsed.data.reason), transcript: sp(parsed.data.transcript) };
     const row = {
       eventId: rec.eventId, signupId: rec.signupId ?? null, email: rec.email,
       title: c.title, caption: await withCredits(c.caption, rec.id), reason: c.reason, startSec: c.startSec, endSec: c.endSec, transcript: c.transcript,
@@ -8184,8 +8195,11 @@ export function registerRoutes(app: Express): void {
     const show = await showNameFor(rec);
     // CC BY music played in this recording: its credit goes on every clip's caption (plain text).
     const credit = await withCredits("", rec.id);
+    const fx = await fixesForRecording(rec);
+    const sp = (t: string) => (fx.length ? swapAll(t, fx).text : t);
     const rows = parsed.data
       .filter((c) => c.endSec > c.startSec)
+      .map((c) => ({ ...c, title: sp(c.title), caption: sp(c.caption), reason: sp(c.reason), transcript: sp(c.transcript) }))
       .map((c) => ({
         eventId: rec.eventId,
         signupId: rec.signupId ?? null,
@@ -8374,7 +8388,9 @@ export function registerRoutes(app: Express): void {
     const lines = (Array.isArray(req.body?.lines) ? req.body.lines : []).slice(0, 20000)
       .map((l: { startSec?: unknown; endSec?: unknown; speaker?: unknown; text?: unknown }) => [Number(l?.startSec) || 0, Number(l?.endSec) || 0, String(l?.speaker ?? "").slice(0, 60), String(l?.text ?? "").slice(0, 2000)]);
     if (!lines.length) return res.json({ ok: true, saved: 0 });
-    await storage.setTranscriptJson(Number(req.params.id), JSON.stringify(lines));
+    // Spelled the show's way (its spelling list), the first time it's kept.
+    const fixes = await fixesForRecording(await storage.getRecording(Number(req.params.id)));
+    await storage.setTranscriptJson(Number(req.params.id), JSON.stringify(fixLines(lines as [number, number, string, string][], fixes).lines));
     res.json({ ok: true, saved: lines.length });
   });
 

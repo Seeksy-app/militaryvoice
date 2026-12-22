@@ -7,6 +7,7 @@ import { readFeed } from "./hosting.js";
 import { parseTheme } from "../shared/bio.js";
 import { bioPages, hostedShows, hostedEpisodes, showTranscripts, transcriptChunks, type BioPageRow } from "../shared/schema.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
+import { fixesForEpisodeKey, fixLines } from "./spellings.js";
 
 /**
  * Ask my show: an AI that answers listeners on the podcaster's page from what
@@ -223,7 +224,8 @@ export function registerAskShow(app: Express, requireAgent: RequestHandler) {
       await db.update(showTranscripts).set({ status: "failed", error: "Nothing was said we could hear." }).where(eq(showTranscripts.id, id));
       return res.json({ ok: true });
     }
-    await store(id, t.email, lines);
+    // Spelled the show's way (its spelling list), before it's searchable or on the website.
+    await store(id, t.email, fixLines(lines, await fixesForEpisodeKey(t.email, t.episodeKey).catch(() => [])).lines);
     res.json({ ok: true });
   });
   app.post("/api/agent/transcripts/:id/failed", requireAgent, async (req, res) => {

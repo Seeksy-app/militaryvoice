@@ -13,6 +13,14 @@
 //     but only when the name is in the video (spoken inside the clip, or in its title or subtitle); a clip in wordsOnlyClipIds
 //     gets its words fixed and keeps its video. Any other clip is left alone.
 //   Only the signed-in host's own recording, and the clips and episodes made from it, can be reached (the 404 below).
+//
+// The spelling list (22 Dec, Andrew's roadmap via PM; server/spellings.ts): apply with always:true also adds the word
+// and its wrong spellings to the show's list, so new transcripts, captions and clips of that show come out right.
+// Each apply is written down (what it changed, where, before and after) in "namefix-log:<email>", the last 20, and
+//   GET  /api/host/name-fixes            the host's recent fixes, with what each changed
+//   POST /api/host/name-fixes/:id/undo   puts back what that one fix changed, where nothing changed it since
+// A clip video made again can't be un-made: Undo says so. These three come with the spelling list (spellingsOn).
+import crypto from "node:crypto";
 import type { Express, RequestHandler } from "express";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, storage } from "./storage.js";
@@ -20,27 +28,16 @@ import { getSessionEmail } from "./session.js";
 import { recordingFamily } from "./hosting.js";
 import { putRecordingObject } from "./recordingStorage.js";
 import { uploadShowAsset } from "./photoStorage.js";
+import { siteChanged } from "./site.js";
+import { getSpellings, setSpellings, showOfRecording, spellingsOn } from "./spellings.js";
 import { toSrt, toVtt } from "../shared/captions.js";
 import { captionLines, hostedEpisodes, hostPosts, showTranscripts } from "../shared/schema.js";
+import { addSpelling, cleanWord, removeSpelling, swapName, type NameFix } from "../shared/spellings.js";
 
+export { swapName, type NameFix };
 export const NAMEFIX = "namefix:";
-export interface NameFix { to: string; from: string[] }
-
-const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const WORD = (list: string[]) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map(esc).join("|")})(?![\\p{L}\\p{N}])`, "giu");
-
-/** The text with each variant swapped for `to` (ALL CAPS stays all caps); `n` counts the swaps. */
-export function swapName(text: string, fix: NameFix): { text: string; n: number } {
-  const from = fix.from.filter((v) => v && v !== fix.to);
-  if (!from.length || !text) return { text, n: 0 };
-  let n = 0;
-  const out = text.replace(WORD(from), (m) => {
-    if (m === fix.to) return m;
-    n++;
-    return m.length > 1 && m === m.toUpperCase() && m !== m.toLowerCase() ? fix.to.toUpperCase() : fix.to;
-  });
-  return { text: out, n };
-}
+const LOG = "namefix-log:";
+const LOG_MAX = 20;
 
 /** Words for the clip worker's burned-in captions: the same swap, word by word. */
 export function cleanFix(raw: unknown): NameFix | null {
@@ -53,6 +50,133 @@ export function cleanFix(raw: unknown): NameFix | null {
 /** The saved fix for a recording, if one was made. */
 export async function nameFixFor(recordingId: number): Promise<NameFix | null> {
   try { return cleanFix(JSON.parse((await storage.getSetting(NAMEFIX + recordingId)) || "null")); } catch { return null; }
+}
+
+/**
+ * Something else that keeps the episode's words (the newsletter drafts, on hold since 21 Dec) can be told about a fix
+ * here and correct its own copy. Nothing is registered yet.
+ */
+export const afterNameFix: ((e: { email: string; fix: NameFix; recordingIds: number[]; episodeIds: number[] }) => Promise<void>)[] = [];
+
+/** One apply, as written down for Undo. b = before, a = after. */
+export interface FixLog {
+  id: string; at: string; to: string; from: string[]; recordingIds: number[]; title: string;
+  show: { id: number; title: string; created: boolean; added: string[] } | null;
+  t: { r: number; i: number; b: string; a: string }[];
+  c: { id: number; b: string; a: string }[];
+  e: { id: number; k: "title" | "description" | "guest"; b: string; a: string }[];
+  s: { id: number; i: number; b: string; a: string }[];
+  k: { id: number; k: string; b: string; a: string }[];
+  n: { r: number; b: string; a: string }[];
+  remade: number[];
+  undone?: string;
+}
+async function readLog(email: string): Promise<FixLog[]> {
+  try { const v = JSON.parse((await storage.getSetting(LOG + email)) || "[]"); return Array.isArray(v) ? (v as FixLog[]) : []; } catch { return []; }
+}
+const writeLog = (email: string, log: FixLog[]) => storage.setSetting(LOG + email, JSON.stringify(log.slice(0, LOG_MAX)));
+
+/** What one fix changed, counted by place, for the screen. */
+export function fixSummary(l: FixLog) {
+  const by = <T,>(xs: T[], key: (x: T) => string) => new Set(xs.map(key)).size;
+  return {
+    id: l.id, at: l.at, to: l.to, from: l.from, title: l.title, undone: l.undone ?? null,
+    show: l.show ? { id: l.show.id, title: l.show.title, added: l.show.created || l.show.added.length > 0 } : null,
+    places: {
+      transcript: l.t.length, captions: l.c.length, episode: l.e.length, website: l.s.length,
+      clips: by(l.k, (x) => String(x.id)), remade: l.remade.length,
+    },
+  };
+}
+
+/** A recording's .srt and .vtt, made again from its caption lines as they are now. */
+async function rewriteCaptionFiles(recs: { id: number; url: string | null }[]): Promise<void> {
+  for (const r of recs) {
+    const rows = (await db.select().from(captionLines).where(eq(captionLines.recordingId, r.id))).sort((a, b) => a.startMs - b.startMs)
+      .map((c) => ({ startMs: c.startMs, endMs: c.endMs, speaker: c.speaker, role: c.role, text: c.text }));
+    const base = String(r.url ?? "").replace(/^https?:\/\/[^/]+\//, "").replace(/\?.*$/, "").replace(/\.[a-z0-9]+$/i, "");
+    if (!rows.length || !base) continue;
+    await putRecordingObject(`${base}.srt`, Buffer.from(toSrt(rows)), "application/x-subrip").catch(() => {});
+    await putRecordingObject(`${base}.vtt`, Buffer.from(toVtt(rows)), "text/vtt").catch(() => {});
+  }
+}
+
+/**
+ * Put back what one fix changed. A place is put back only while it still says what the fix wrote (anything changed
+ * since is left, and counted). The words the fix added to the show's list come off it.
+ */
+export async function undoFix(email: string, id: string): Promise<{ ok: boolean; restored: number; changedSince: number; remadeKept: number[]; listed: boolean } | null> {
+  const log = await readLog(email);
+  const l = log.find((x) => x.id === id);
+  if (!l) return null;
+  if (l.undone) return { ok: true, restored: 0, changedSince: 0, remadeKept: [], listed: false };
+  let restored = 0, changedSince = 0;
+  const tally = (same: boolean) => { if (same) restored++; else changedSince++; return same; };
+
+  // Transcripts, a recording at a time (only the host's own: the log is theirs, but check anyway).
+  const recIds = Array.from(new Set(l.t.map((x) => x.r).concat(l.n.map((x) => x.r))));
+  const recs = (await Promise.all(recIds.map((r) => storage.getRecording(r)))).filter((r): r is NonNullable<typeof r> => !!r && r.email.toLowerCase() === email);
+  for (const r of recs) {
+    const mine = l.t.filter((x) => x.r === r.id);
+    if (!mine.length) continue;
+    const ls = parseLines(r.transcriptJson);
+    let touched = false;
+    for (const x of mine) if (tally(ls[x.i] && String(ls[x.i][3]) === x.a)) { ls[x.i] = [ls[x.i][0], ls[x.i][1], ls[x.i][2], x.b]; touched = true; }
+    if (touched) await storage.setTranscriptJson(r.id, JSON.stringify(ls));
+  }
+  for (const x of l.n) {
+    if (!recs.some((r) => r.id === x.r)) continue;
+    if (((await storage.getSetting(NAMEFIX + x.r).catch(() => "")) ?? "") === x.a) await storage.setSetting(NAMEFIX + x.r, x.b);
+  }
+  // Caption lines, then the recordings' .srt and .vtt.
+  const okRecs = new Set(recs.map((r) => r.id).concat(l.recordingIds));
+  const caps = l.c.length ? await db.select().from(captionLines).where(inArray(captionLines.id, l.c.map((x) => x.id))) : [];
+  const capRecs = new Set<number>();
+  for (const x of l.c) {
+    const row = caps.find((c) => c.id === x.id);
+    if (row && okRecs.has(row.recordingId) && tally(row.text === x.a)) { await db.update(captionLines).set({ text: x.b }).where(eq(captionLines.id, x.id)); capRecs.add(row.recordingId); }
+    else if (!row) changedSince++;
+  }
+  if (capRecs.size) await rewriteCaptionFiles((await Promise.all(Array.from(capRecs).map((r) => storage.getRecording(r)))).filter((r): r is NonNullable<typeof r> => !!r && r.email.toLowerCase() === email));
+  // Episode title, notes and guest.
+  const eps = l.e.length ? await db.select().from(hostedEpisodes).where(inArray(hostedEpisodes.id, Array.from(new Set(l.e.map((x) => x.id))))) : [];
+  for (const x of l.e) {
+    const row = eps.find((e) => e.id === x.id);
+    if (row && row.recordingId && okRecs.has(row.recordingId) && tally(String(row[x.k] ?? "") === x.a)) { await db.update(hostedEpisodes).set({ [x.k]: x.b }).where(eq(hostedEpisodes.id, x.id)); (row as Record<string, unknown>)[x.k] = x.b; }
+    else if (!row) changedSince++;
+  }
+  // The website's (Ask my show's) copy of the transcript.
+  for (const sid of Array.from(new Set(l.s.map((x) => x.id)))) {
+    const [st] = await db.select().from(showTranscripts).where(and(eq(showTranscripts.id, sid), eq(showTranscripts.email, email))).limit(1);
+    const mine = l.s.filter((x) => x.id === sid);
+    if (!st) { changedSince += mine.length; continue; }
+    const ls = parseLines(st.lines);
+    let touched = false;
+    for (const x of mine) if (tally(ls[x.i] && String(ls[x.i][3]) === x.a)) { ls[x.i] = [ls[x.i][0], ls[x.i][1], ls[x.i][2], x.b]; touched = true; }
+    if (touched) await db.update(showTranscripts).set({ lines: JSON.stringify(ls) }).where(eq(showTranscripts.id, sid));
+  }
+  // Clip words (and the .srt link, back to the old file). A remade video stays as it is.
+  for (const cid of Array.from(new Set(l.k.map((x) => x.id)))) {
+    const c = await storage.getClip(cid);
+    const mine = l.k.filter((x) => x.id === cid);
+    if (!c || c.email.trim().toLowerCase() !== email) { changedSince += mine.length; continue; }
+    const patch: Record<string, string> = {};
+    for (const x of mine) if (tally(String((c as Record<string, unknown>)[x.k] ?? "") === x.a)) patch[x.k] = x.b;
+    if (Object.keys(patch).length) await storage.updateClip(cid, patch);
+  }
+  // The show's list: the spellings this fix added come off; the word too, when this fix put it there and nothing else is left on it.
+  let listed = false;
+  if (l.show) {
+    let list = removeSpelling(await getSpellings(l.show.id), l.to, l.show.added);
+    const entry = list.find((x) => x.to.toLowerCase() === l.to.toLowerCase());
+    if (l.show.created && entry && !entry.from.length) list = removeSpelling(list, l.to);
+    await setSpellings(l.show.id, list);
+    listed = true;
+  }
+  l.undone = new Date().toISOString();
+  await writeLog(email, log);
+  if (l.e.length) await siteChanged(email);
+  return { ok: true, restored, changedSince, remadeKept: l.remade, listed };
 }
 
 function lev(a: string, b: string): number {
@@ -93,8 +217,10 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
       const id = Number(req.params.id);
       const first = Number.isInteger(id) ? await storage.getRecording(id) : undefined;
       if (!first || first.email.toLowerCase() !== email) { res.status(404).json({ message: "That recording isn't in your Library." }); return; }
-      const to = String(req.body?.to ?? "").trim().slice(0, 60);
-      if (!to || !new RegExp("^[\\p{L}][\\p{L}'’.-]*$", "u").test(to)) { res.status(400).json({ message: "Type the name as it should be spelled, one word, like LaFern." }); return; }
+      // With the spelling list a correction can be a few words, or have numbers in it (a rank, a unit, an acronym).
+      const listOn = await spellingsOn(email);
+      const to = listOn ? cleanWord(req.body?.to) : String(req.body?.to ?? "").trim().slice(0, 60);
+      if (!to || (!listOn && !new RegExp("^[\\p{L}][\\p{L}'’.-]*$", "u").test(to))) { res.status(400).json({ message: listOn ? "Type it as it should be spelled, like LaFern or 2nd Battalion." : "Type the name as it should be spelled, one word, like LaFern." }); return; }
       const family = await recordingFamily(id);
       const recs = family.length ? family : [first];
       const ids = recs.map((r) => r.id);
@@ -179,29 +305,35 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
       if (req.body?.apply !== true) { res.json({ preview: true, changed, ...report }); return; }
 
       // 3. Apply. Transcript, live captions, the .srt/.vtt, episode text, the saved fix for the worker, then the named clips.
+      // Every change is written down (before and after) so this one fix can be undone.
+      const rec: FixLog = {
+        id: crypto.randomBytes(6).toString("hex"), at: new Date().toISOString(), to, from: fix.from, recordingIds: ids, title: first.title.slice(0, 120),
+        show: null, t: [], c: [], e: [], s: [], k: [], n: [], remade: [],
+      };
       for (const r of recs) {
         const ls = lines.get(r.id) ?? [];
-        if (ls.some((l) => swapName(String(l[3] ?? ""), fix).n)) await storage.setTranscriptJson(r.id, JSON.stringify(ls.map((l) => [l[0], l[1], l[2], swapName(String(l[3] ?? ""), fix).text])));
-        await storage.setSetting(NAMEFIX + r.id, JSON.stringify(fix));
+        const next = ls.map((l, i) => { const s = swapName(String(l[3] ?? ""), fix); if (s.n) rec.t.push({ r: r.id, i, b: String(l[3] ?? ""), a: s.text }); return [l[0], l[1], l[2], s.text] as Line; });
+        if (rec.t.some((x) => x.r === r.id)) await storage.setTranscriptJson(r.id, JSON.stringify(next));
+        const was = (await storage.getSetting(NAMEFIX + r.id).catch(() => "")) ?? "";
+        const now = JSON.stringify(fix);
+        await storage.setSetting(NAMEFIX + r.id, now);
+        rec.n.push({ r: r.id, b: was, a: now });
       }
-      for (const c of caps) { const s = swapName(c.text, fix); if (s.n) await db.update(captionLines).set({ text: s.text }).where(eq(captionLines.id, c.id)); }
-      for (const r of recs) {
-        const own = caps.filter((c) => c.recordingId === r.id).sort((a, b) => a.startMs - b.startMs).map((c) => ({ startMs: c.startMs, endMs: c.endMs, speaker: c.speaker, role: c.role, text: swapName(c.text, fix).text }));
-        const base = String(r.url ?? "").replace(/^https?:\/\/[^/]+\//, "").replace(/\?.*$/, "").replace(/\.[a-z0-9]+$/i, "");
-        if (own.length && base) {
-          await putRecordingObject(`${base}.srt`, Buffer.from(toSrt(own)), "application/x-subrip").catch(() => {});
-          await putRecordingObject(`${base}.vtt`, Buffer.from(toVtt(own)), "text/vtt").catch(() => {});
-        }
-      }
+      for (const c of caps) { const s = swapName(c.text, fix); if (s.n) { await db.update(captionLines).set({ text: s.text }).where(eq(captionLines.id, c.id)); rec.c.push({ id: c.id, b: c.text, a: s.text }); } }
+      if (rec.c.length) await rewriteCaptionFiles(recs.filter((r) => rec.c.some((x) => caps.find((c) => c.id === x.id)?.recordingId === r.id)));
       for (const e of eps) {
         const patch: Record<string, string> = {};
-        for (const k of ["title", "description", "guest"] as const) { const s = swapName(String(e[k] ?? ""), fix); if (s.n) patch[k] = s.text; }
+        for (const k of ["title", "description", "guest"] as const) { const s = swapName(String(e[k] ?? ""), fix); if (s.n) { patch[k] = s.text; rec.e.push({ id: e.id, k, b: String(e[k] ?? ""), a: s.text }); } }
         if (Object.keys(patch).length) await db.update(hostedEpisodes).set(patch).where(eq(hostedEpisodes.id, e.id));
       }
+      // The website's episode page reads these same fields, and keeps them a while: tell it they changed.
+      if (rec.e.length) await siteChanged(email);
       for (const e of eps) {
         const [st] = await db.select().from(showTranscripts).where(eq(showTranscripts.episodeKey, `hosted:${e.id}`)).limit(1);
         const ls = parseLines(st?.lines);
-        if (st && ls.some((l) => swapName(String(l[3] ?? ""), fix).n)) await db.update(showTranscripts).set({ lines: JSON.stringify(ls.map((l) => [l[0], l[1], l[2], swapName(String(l[3] ?? ""), fix).text])) }).where(eq(showTranscripts.id, st.id));
+        if (!st) continue;
+        const next = ls.map((l, i) => { const s = swapName(String(l[3] ?? ""), fix); if (s.n) rec.s.push({ id: st.id, i, b: String(l[3] ?? ""), a: s.text }); return [l[0], l[1], l[2], s.text] as Line; });
+        if (rec.s.some((x) => x.id === st.id)) await db.update(showTranscripts).set({ lines: JSON.stringify(next) }).where(eq(showTranscripts.id, st.id));
       }
       const queued: number[] = [], skipped: { id: number; why: string }[] = [], wordsFixed: number[] = [];
       for (const c of mine) {
@@ -213,6 +345,7 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
           try { patch.subtitlesUrl = await uploadShowAsset(`clips/${Date.now()}-${Math.random().toString(16).slice(2, 12)}-${c.recordingId}-name${c.id}.srt`, Buffer.from(srt.text), "text/plain"); }
           catch (err) { console.error("Fix a name: the clip's .srt wasn't saved:", (err as Error).message); }
         }
+        for (const [k, v] of Object.entries(patch)) rec.k.push({ id: c.id, k, b: String((c as Record<string, unknown>)[k] ?? ""), a: v });
         const title = patch.title ?? c.title, subtitle = patch.subtitle ?? c.subtitle;
         const burned = hitTimes.some(([a, z]) => a < c.endSec && z > c.startSec) || hits(c.title) > 0 || hits(c.subtitle) > 0;
         const remake = wantClips.has(c.id) && renderClips;
@@ -228,10 +361,51 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
       }
       // A scheduled post of a clip being remade still holds the old video until the host swaps it.
       const swapNeeded = report.clips.filter((c) => queued.includes(c.id)).flatMap((c) => c.posts.filter((p) => p.state === "scheduled").map((p) => ({ clipId: c.id, postId: p.postId, platform: p.platform, shape: p.shape, at: p.at })));
-      res.json({ applied: true, changed, ...report, rerendering: queued, remaking: queued, wordsFixed, skipped, swapNeeded });
+      rec.remade = queued;
+      // "Always spell it this way": onto the show's list, so what's made next for the show comes out right.
+      let always: { showId: number; show: string; created: boolean; added: string[] } | null = null;
+      if (listOn && req.body?.always === true) {
+        const show = await showOfRecording(first);
+        if (show) {
+          const r = addSpelling(await getSpellings(show.id), to, fix.from);
+          if (!r.full) {
+            await setSpellings(show.id, r.list);
+            rec.show = { id: show.id, title: show.title, created: r.created, added: r.added };
+            always = { showId: show.id, show: show.title, created: r.created, added: r.added };
+          }
+        }
+      }
+      let undoId: string | null = null;
+      if (listOn) {
+        await writeLog(email, [rec, ...(await readLog(email))]).catch((err) => console.error("Fix a name: the record wasn't saved:", (err as Error).message));
+        undoId = rec.id;
+      }
+      for (const hook of afterNameFix) await hook({ email, fix, recordingIds: ids, episodeIds: eps.map((e) => e.id) }).catch(() => {});
+      res.json({ applied: true, changed, ...report, rerendering: queued, remaking: queued, wordsFixed, skipped, swapNeeded, undoId, always, alwaysNoShow: listOn && req.body?.always === true && !always });
     } catch (err) {
       console.error("Fix a name failed:", (err as Error).message);
       res.status(500).json({ message: "Couldn't fix the name just now." });
+    }
+  });
+
+  /** The host's recent fixes, newest first, with what each changed (?show=<id>: only those added to that show's list, or made on its episodes). */
+  app.get("/api/host/name-fixes", requireHostSession, async (req, res) => {
+    const email = (getSessionEmail(req) ?? "").toLowerCase();
+    res.setHeader("Cache-Control", "no-store");
+    if (!(await spellingsOn(email))) return res.json({ on: false, fixes: [] });
+    res.json({ on: true, fixes: (await readLog(email)).map(fixSummary) });
+  });
+
+  app.post("/api/host/name-fixes/:id/undo", requireHostSession, async (req, res) => {
+    const email = (getSessionEmail(req) ?? "").toLowerCase();
+    if (!(await spellingsOn(email))) return res.status(404).json({ message: "Nothing to undo." });
+    try {
+      const out = await undoFix(email, String(req.params.id).slice(0, 40));
+      if (!out) return res.status(404).json({ message: "That fix isn't in your list any more." });
+      res.json(out);
+    } catch (err) {
+      console.error("Undo a name fix failed:", (err as Error).message);
+      res.status(500).json({ message: "Couldn't undo that just now." });
     }
   });
 }

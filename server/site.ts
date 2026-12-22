@@ -50,13 +50,25 @@ const rssKey = (guid: string) => "r" + crypto.createHash("sha1").update(guid).di
 type Ep = SiteEpisode & { notes: string; transcriptKey: string; /** The web addresses in the notes, before the tags came out. */ links: string[] };
 type Show = { title: string; description: string; author: string; artworkUrl: string; appleUrl: string; spotifyUrl: string; feedUrl: string; pageUrl: string; episodes: Ep[] };
 
-// The show behind a page, with every episode's notes: read at most every 30 minutes per server.
-const cache = new Map<number, { at: number; show: Show | null }>();
+// The show behind a page, with every episode's notes: read at most every 30 minutes per server, or sooner once the
+// host's episode words were changed somewhere else (a fixed name, 22 Dec: siteChanged, checked once a minute at most).
+const cache = new Map<number, { at: number; checked: number; show: Show | null }>();
+const FRESH = "site-fresh:";
+/** The host's episode titles or notes changed (Fix a name, its Undo): every server reads them again within a minute. */
+export async function siteChanged(email: string): Promise<void> {
+  await storage.setSetting(FRESH + email.trim().toLowerCase(), String(Date.now())).catch(() => {});
+}
 async function showFor(row: BioPageRow): Promise<Show | null> {
   const hit = cache.get(row.id);
-  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.show;
+  const now = Date.now();
+  if (hit && now - hit.at < 30 * 60_000) {
+    if (now - hit.checked < 60_000) return hit.show;
+    hit.checked = now;
+    const changed = Number(await storage.getSetting(FRESH + row.email.trim().toLowerCase()).catch(() => "")) || 0;
+    if (changed <= hit.at) return hit.show;
+  }
   const show = await buildShow(row).catch(() => null);
-  cache.set(row.id, { at: Date.now(), show });
+  cache.set(row.id, { at: Date.now(), checked: Date.now(), show });
   return show;
 }
 

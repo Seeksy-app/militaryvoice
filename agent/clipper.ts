@@ -124,6 +124,8 @@ interface Job {
   show: string;
   host: string;
   transcript: Line[];
+  /** The show's spelling list (22 Dec): each wrong spelling swapped for the right one in what it hears and burns in. */
+  fixes?: { to: string; from: string[] }[];
   /** Only (re)make the clean episode; the clips are already done. */
   cleanOnly?: boolean;
   /** "Edit episode": the source is downloadUrl; cut to trimStart–trimEnd (0 = the end), with an intro and outro. */
@@ -939,6 +941,23 @@ export function fixNameIn(words: TimedWord[], fix?: { to: string; from: string[]
   if (!fix?.to || !from.length) return words;
   const re = new RegExp(`(?<![\\p{L}\\p{N}])(?:${from.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`, "giu");
   return words.map((w) => ({ ...w, text: w.text.replace(re, (m) => (m === fix.to ? m : m.length > 1 && m === m.toUpperCase() && m !== m.toLowerCase() ? fix.to.toUpperCase() : fix.to)) }));
+}
+
+/** Every correction of the show's spelling list, word by word (a correction of a few words is for the lines below). */
+export function fixAllIn(words: TimedWord[], fixes?: { to: string; from: string[] }[] | null): TimedWord[] {
+  return (fixes ?? []).reduce((w, f) => fixNameIn(w, f), words);
+}
+
+/** The show's spelling list on transcript lines: whole words or phrases, any capitals; ALL CAPS stays ALL CAPS. */
+export function fixLinesIn(lines: Line[], fixes?: { to: string; from: string[] }[] | null): Line[] {
+  const list = (fixes ?? []).map((f) => ({ to: f.to, from: f.from.filter((v) => v && v !== f.to) })).filter((f) => f.to && f.from.length);
+  if (!list.length) return lines;
+  const res = list.map((f) => ({ f, re: new RegExp(`(?<![\\p{L}\\p{N}])(?:${f.from.map((v) => v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![\\p{L}\\p{N}])`, "giu") }));
+  return lines.map((l) => {
+    let text = l.text;
+    for (const { f, re } of res) text = text.replace(re, (m) => (m === f.to ? m : m.length > 1 && m === m.toUpperCase() && m !== m.toLowerCase() ? f.to.toUpperCase() : f.to));
+    return text === l.text ? l : { ...l, text };
+  });
 }
 
 /**
@@ -1985,7 +2004,7 @@ async function handleEdit(job: Job): Promise<void> {
     } else {
       const band = path.join(dir, "band.png");
       await fs.writeFile(band, await titleBand(e.title, 1080, 220, e.subtitle.toUpperCase()));
-      const words = fixNameIn(await momentWords(cut, m, [], dir), e.fix);
+      const words = fixAllIn(fixNameIn(await momentWords(cut, m, [], dir), e.fix), job.fixes);
       await Promise.all(shapes.map((x) => render(cut, files[x], m, x, x === "wide" ? undefined : { file: band, height: 220 }, geo, [], path.join(dir, "caps"), words, e.style)));
     }
     await api("POST", `/api/agent/clip-edits/${e.clipId}/done`, {
@@ -3278,6 +3297,8 @@ async function handle(job: Job): Promise<void> {
       }
       if (!lines.length) throw new Error(`Couldn't transcribe the speech, so no clips were made. ${why.join(" | ")}`.slice(0, 600));
     }
+    // Spelled the show's way (its spelling list): the moments, titles and .srt all read these lines.
+    lines = fixLinesIn(lines, job.fixes);
     // Keep what we transcribed, so Generate more and Suggest edits needn't transcribe it again.
     if (!live && lines.length) {
       api("POST", `/api/agent/clip-jobs/${job.recordingId}/transcript`, { lines }).catch((err) => console.warn(`[${job.recordingId}] couldn't keep the transcript: ${(err as Error).message}`));
@@ -3381,7 +3402,7 @@ async function handle(job: Job): Promise<void> {
       // Whatever Creatomate didn't make, we make here, with the same
       // word-by-word captions (a straggling wide used to come back Classic).
       const todo = (["wide", "vertical", "square"] as const).filter((x) => want.has(x) && !made.has(x));
-      const words = animated && todo.length ? await momentWords(source, m, within, dir) : undefined;
+      const words = animated && todo.length ? fixAllIn(await momentWords(source, m, within, dir), job.fixes) : undefined;
       const t0 = Date.now();
       // All at once: the ffmpeg slots decide how many actually run.
       await Promise.all(todo.map(async (x) => {
