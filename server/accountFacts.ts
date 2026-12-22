@@ -12,6 +12,7 @@ import { and, eq, inArray, like } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { hostedEpisodes, hostedShows, siteSettings } from "../shared/schema.js";
 import { planOf } from "../shared/tokens.js";
+import { gappsAligned, headerPairs } from "./inboundAuth.js";
 
 const SITE = "https://www.militaryvoices.io";
 
@@ -172,10 +173,7 @@ export const ACCOUNT_RULES = `YOUR ACCOUNT: the facts below are this person's ow
 export function whyNotPass(status: number, body: Record<string, unknown> | null): string {
   const blank = (x: string) => x.replace(/[^\s<>"';()=,]+@[^\s<>"';()=,]+/g, "<addr>").replace(/\s+/g, " ").slice(0, 700);
   if (!body) return `http=${status || "none"} (no answer from Resend)`;
-  const raw = body.headers as unknown;
-  const list: Array<[string, string]> = Array.isArray(raw)
-    ? raw.map((h) => [String((h as { name?: unknown }).name ?? ""), String((h as { value?: unknown }).value ?? "")] as [string, string])
-    : raw && typeof raw === "object" ? Object.entries(raw as Record<string, unknown>).map(([k, v]) => [k, String(v)] as [string, string]) : [];
+  const list = headerPairs(body.headers);
   const ar = list.filter(([k]) => /^(authentication-results|arc-authentication-results|received-spf)$/i.test(k)).map(([k, v]) => `${k}: ${blank(v)}`);
   const dk = list.filter(([k]) => /^dkim-signature$/i.test(k)).map(([, v]) => (v.match(/\bd=([^;\s]+)/) ?? [])[1] ?? "?");
   return `fields=[${Object.keys(body).join(",")}] auth=${blank(JSON.stringify(body.authentication ?? null))} headers=${list.length} dkim_signed_by=[${dk.join(",")}] ${ar.length ? ar.join(" | ") : "no authentication-results header"}`;
@@ -183,7 +181,8 @@ export function whyNotPass(status: number, body: Record<string, unknown> | null)
 
 /**
  * An inbound email is from that person: its From is an account we hold (a show, a recording, a plan or a booking)
- * and Resend checked its DKIM as "pass" (signed by the From address's own domain). SPF is not used: hello@ mail
+ * and Resend checked its DKIM as "pass" (signed by the From address's own domain), or the narrow Google Workspace case in
+ * inboundAuth.ts gappsAligned (Resend's own MTA header says dkim=pass with the From domain's own gappssmtp key). SPF is not used: hello@ mail
  * reaches Resend through Google's "Also deliver to" relay, so SPF is judged on Google's server. Logged with no address.
  */
 export async function senderVerified(fromEmail: string, resendId: string): Promise<boolean> {
@@ -200,8 +199,15 @@ export async function senderVerified(fromEmail: string, resendId: string): Promi
   const auth = ((body?.authentication as Auth | null | undefined) ?? null) as Auth | null;
   const known = await hasAccount(e);
   console.log(`Inbound auth ${resendId}: spf=${auth?.spf ?? "?"} dkim=${auth?.dkim ?? "?"} dmarc=${auth?.dmarc ?? "?"} account=${known ? "yes" : "no"}`);
-  if (auth?.dkim !== "pass") console.log(`Inbound auth why ${resendId}: ${whyNotPass(status, body)}`);
-  return known && auth?.dkim === "pass";
+  if (auth?.dkim === "pass") {
+    if (known) console.log(`Inbound auth path ${resendId}: resend-dkim-pass`);
+    return known;
+  }
+  console.log(`Inbound auth why ${resendId}: ${whyNotPass(status, body)}`);
+  // Google Workspace's default signing (<from-domain-dashed>.<digits>.gappssmtp.com), read from Resend's own header only.
+  const viaGoogle = known && gappsAligned(body?.headers, e);
+  console.log(`Inbound auth path ${resendId}: ${viaGoogle ? "gappssmtp-aligned (Resend MTA dkim=pass, d= is the From domain's own Workspace key)" : "not verified"}`);
+  return viaGoogle;
 }
 
 /**
