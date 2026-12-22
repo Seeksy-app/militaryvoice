@@ -8667,6 +8667,8 @@ export function registerRoutes(app: Express): void {
       trimStart: n(b.trimStart), trimEnd: n(b.trimEnd),
       cuts: (Array.isArray(b.cuts) ? b.cuts : []).slice(0, 50).map((c: unknown[]) => [n(c?.[0]), n(c?.[1])]).filter(([x, y]: number[]) => y > x),
       intro: bookend(b.intro), outro: bookend(b.outro),
+      // A removed intro or outro stays removed on every device (Pōstify fills empty ends from the show otherwise).
+      introOff: b.introOff === true, outroOff: b.outroOff === true,
       introT: ["fade", "black", "cut"].includes(b.introT) ? b.introT : "fade",
       outroT: ["fade", "black", "cut"].includes(b.outroT) ? b.outroT : "fade",
       music: (Array.isArray(b.music) ? b.music : []).slice(0, 10).filter((m: any) => typeof m?.key === "string" && /^[a-z0-9-]{1,40}$/.test(m.key)).map((m: any) => ({ key: m.key, name: String(m.name ?? "").slice(0, 80), from: n(m.from), to: n(m.to), level: m.level === "full" ? "full" : "under" })),
