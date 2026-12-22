@@ -540,7 +540,9 @@ export function registerSurvey(app: Express, requireAdmin: RequestHandler): void
     const example = await import("./creatorTravel.js").then((m) => m.travelExampleTick()).catch((e: Error) => { console.warn("travel example:", e.message); return "error"; });
     // Overdue scheduled posts nobody opened the Calendar for: ask Upload-Post what happened, 20 a run (PM, 19 Dec).
     const posts = await import("./postReconcile.js").then((m) => m.reconcileOverdue()).catch((e: Error) => { console.warn("post reconcile:", e.message); return null; });
-    res.json({ sent, texted, given, ended: ended.length, reminded, example, posts });
+    // YouTube uploads the daily limit stopped: look at the ones just sent and send ONE waiting one again after the reset (22 Dec 2026).
+    const youtubeHolds = await import("./postReconcile.js").then((m) => m.retryYoutubeHolds()).catch((e: Error) => { console.warn("youtube holds:", e.message); return null; });
+    res.json({ sent, texted, given, ended: ended.length, reminded, example, posts, youtubeHolds });
   };
   /**
    * Text everyone from the event who gave us a mobile number and hasn't answered

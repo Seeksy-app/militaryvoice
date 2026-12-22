@@ -415,6 +415,8 @@ export interface PublishResult {
   requestId?: string;
   /** When it goes out: the time asked for, or the slot the queue gave it. */
   scheduledDate?: string;
+  /** A video that includes YouTube: what is needed to send its YouTube upload again if the daily limit stops it (youtube_holds). */
+  youtubeRetry?: PublishVideoInput;
 }
 
 /** The ids and time out of an upload's reply. */
@@ -431,7 +433,7 @@ function publishIds(json: unknown): Pick<PublishResult, "jobId" | "requestId" | 
  * Upload-Post accepts a public URL in the same field as a binary upload, and
  * that keeps a multi-gigabyte MP4 from being pulled through our server.
  */
-export async function publishVideo(input: {
+export interface PublishVideoInput {
   username: string;
   platforms: string[];
   videoUrl: string;
@@ -462,7 +464,9 @@ export async function publishVideo(input: {
    * A thumbnail they uploaded for YouTube wins.
    */
   thumbnailUrl?: string;
-}): Promise<PublishResult> {
+}
+
+export async function publishVideo(input: PublishVideoInput): Promise<PublishResult> {
   if (!API_KEY) throw new Error("Upload-Post is not configured (UPLOAD_POST_API_KEY missing).");
   if (input.platforms.length === 0) throw new Error("Pick at least one account to post to.");
 
@@ -520,7 +524,9 @@ export async function publishVideo(input: {
     if (isProfileGoneError(res.status, String(msg))) throw goneError(res.status);
     throw new Error(`Upload-Post couldn't post that (${res.status}): ${msg}`);
   }
-  return { ok: true, raw: json, ...publishIds(json) };
+  // The YouTube half, kept by the caller so the daily limit can't lose it (shared/youtubeHold.ts): YouTube alone, now.
+  const youtubeRetry: PublishVideoInput | undefined = input.platforms.includes("youtube") ? { ...input, platforms: ["youtube"], scheduledDate: undefined, addToQueue: false } : undefined;
+  return { ok: true, raw: json, ...publishIds(json), youtubeRetry };
 }
 
 /**
@@ -653,7 +659,7 @@ export async function postAnalytics(requestId: string): Promise<{ platforms?: Re
   return upCall(`/uploadposts/post-analytics/${encodeURIComponent(requestId)}`);
 }
 
-export interface HistoryItem { platform: string; success: boolean; post_url: string | null; error_message: string | null; upload_timestamp: string; job_id?: string | null; request_id?: string | null; external_id?: string | null; fallback_to_inbox?: boolean }
+export interface HistoryItem { platform: string; success: boolean; post_url: string | null; error_message: string | null; error_code?: string | null; upload_timestamp: string; job_id?: string | null; request_id?: string | null; external_id?: string | null; fallback_to_inbox?: boolean }
 /** What happened to one post of ours (by the external id we gave it), a row per platform. */
 export async function postHistory(externalId: string): Promise<{ history: HistoryItem[]; in_progress: unknown[] }> {
   const j = await upCall<{ history?: HistoryItem[]; in_progress?: unknown[] }>(`/uploadposts/history?external_id=${encodeURIComponent(externalId)}&limit=20`);

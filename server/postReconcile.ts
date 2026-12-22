@@ -4,27 +4,100 @@
 // days old, so rows nobody looked at stayed "scheduled" long after they went out (Admin → Queues showed 4; Social
 // checked: all four posted). The 5-minute outbox cron now runs the same check for overdue "scheduled" posts, oldest
 // first, 20 a run, and writes back exactly what the Calendar writes. Logs name the post id only.
-import { and, asc, eq, lt, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, lt, lte, ne } from "drizzle-orm";
 import { db, storage } from "./storage.js";
-import { hostPosts, type HostPostRow, type PostResult } from "../shared/schema.js";
-import { isUploadPostConfigured, postHistory } from "./uploadPost.js";
+import { hostPosts, youtubeHolds, type HostPostRow, type PostResult, type YoutubeHoldRow } from "../shared/schema.js";
+import { isUploadPostConfigured, postHistory, publishVideo, type PublishVideoInput } from "./uploadPost.js";
+import { MAX_YT_TRIES, NO_AUTO_YOUTUBE, isYoutubeLimit, resultsFromHistory, youtubeSentAgain } from "../shared/youtubeHold.js";
+
+const nowIso = () => new Date().toISOString();
+
+/** The copy kept to send a post's YouTube upload again, if it has one. */
+async function holdOf(postId: number): Promise<YoutubeHoldRow | null> {
+  const [h] = await db.select().from(youtubeHolds).where(eq(youtubeHolds.hostPostId, postId)).limit(1);
+  return h ?? null;
+}
+
+/** Keep a post's YouTube upload, as it was sent, in case YouTube's daily limit stops it (youtube_holds, 22 Dec 2026). Never stops a post. */
+export async function saveYoutubeHold(postId: number, input: PublishVideoInput): Promise<void> {
+  try {
+    await db.insert(youtubeHolds).values({ hostPostId: postId, payload: JSON.stringify(input), state: "armed", createdAt: nowIso(), updatedAt: nowIso() }).onConflictDoNothing();
+  } catch (err) {
+    console.warn(`YouTube hold for hp-${postId}:`, (err as Error).message);
+  }
+}
+
+const payloadOf = (h: YoutubeHoldRow): PublishVideoInput | null => { try { return JSON.parse(h.payload) as PublishVideoInput; } catch { return null; } };
 
 /** Ask Upload-Post what happened to one post and keep its answer: results, sent or failed, and Upload-Post's own
- *  request id. Nothing is written when Upload-Post has no history for it yet. Returns the patch it wrote, if any. */
+ *  request id. Nothing is written when Upload-Post has no history for it yet. Returns the patch it wrote, if any.
+ *  A YouTube upload stopped by YouTube's daily limit is held (its result says waiting) and sent again after the reset. */
 export async function reconcilePost(r: HostPostRow): Promise<Partial<HostPostRow> | null> {
   try {
     const { history } = await postHistory(`hp-${r.id}`);
     if (!history.length) return null;
-    const results: PostResult[] = history.map((h) => ({ platform: h.platform, ok: !!h.success, url: h.success && h.post_url && /^https?:/.test(h.post_url) ? h.post_url : "", error: h.error_message ?? "", at: h.upload_timestamp, inbox: h.fallback_to_inbox || undefined }));
-    const failed = results.every((x) => !x.ok);
+    const hold = await holdOf(r.id);
+    const pay = hold ? payloadOf(hold) : null;
+    const canHold = !!hold && !!pay && hold.attempts < MAX_YT_TRIES && !NO_AUTO_YOUTUBE.has(pay.username) && hold.state !== "gave_up";
+    // We sent the YouTube upload again and Upload-Post has no newer row for it yet: it is still on its way.
+    const onItsWay = hold?.state === "retried" && !youtubeSentAgain(history, hold.updatedAt);
+    let results: PostResult[] = resultsFromHistory(history, Date.now(), canHold);
+    if (onItsWay) results = results.map((x) => (x.platform === "youtube" ? { ...x, ok: false, url: "", error: "", waiting: true, retryAt: hold!.updatedAt } : x));
+    const failed = results.every((x) => !x.ok && !x.waiting);
     // Upload-Post's own request id (a queued post only gets one when it goes out): per-post analytics use it.
     const rid = history.find((h) => h.request_id)?.request_id ?? "";
     const patch = { results: JSON.stringify(results), status: failed ? "failed" : "sent", error: failed ? results[0]?.error ?? "" : "", ...(rid && r.requestId.startsWith("hp-") ? { requestId: rid } : {}) };
     await storage.updateHostPost(r.id, patch);
+    if (hold) {
+      const yt = results.find((x) => x.platform === "youtube");
+      if (yt?.ok) await db.update(youtubeHolds).set({ state: "done", retryAt: "", updatedAt: nowIso() }).where(eq(youtubeHolds.id, hold.id));
+      else if (yt?.waiting && !onItsWay) await db.update(youtubeHolds).set({ state: "waiting", retryAt: yt.retryAt ?? "", updatedAt: nowIso() }).where(eq(youtubeHolds.id, hold.id));
+      else if (!onItsWay && history.some((h) => isYoutubeLimit(h)) && !canHold) await db.update(youtubeHolds).set({ state: "gave_up", retryAt: "", updatedAt: nowIso() }).where(eq(youtubeHolds.id, hold.id));
+    }
     return patch;
   } catch (err) {
     console.warn(`Post history for hp-${r.id}:`, (err as Error).message);
     return null;
+  }
+}
+
+/**
+ * The 5-minute job for held YouTube uploads (22 Dec 2026): look at the ones just sent (did YouTube's daily limit stop
+ * them?), read the outcome of the ones sent again, and send ONE waiting upload whose time has come, so held posts go out
+ * one run (five minutes) apart. Other platforms in those posts are never touched: only YouTube is sent again.
+ */
+export async function retryYoutubeHolds(): Promise<{ looked: number; sentAgain: number; gaveUp: number }> {
+  if (!isUploadPostConfigured()) return { looked: 0, sentAgain: 0, gaveUp: 0 };
+  const now = Date.now();
+  const posts = async (ids: number[]) => (ids.length ? await db.select().from(hostPosts).where(inArray(hostPosts.id, ids)) : []);
+  let looked = 0;
+  // Just sent (armed), 2 minutes to 30 hours ago, or sent again 4+ minutes ago: ask Upload-Post what became of the YouTube upload.
+  const check = await db.select().from(youtubeHolds).where(
+    inArray(youtubeHolds.state, ["armed", "retried"]),
+  ).orderBy(asc(youtubeHolds.updatedAt)).limit(40);
+  const due = check.filter((h) => (h.state === "armed" ? now - Date.parse(h.createdAt) > 2 * 60_000 && now - Date.parse(h.createdAt) < 30 * 3600_000 : now - Date.parse(h.updatedAt) > 4 * 60_000)).slice(0, 10);
+  for (const p of await posts(due.map((h) => h.hostPostId))) { if (p.status !== "sending") { await reconcilePost(p); looked++; } }
+  // An armed hold more than 30 hours old never met the limit: its copy (and its link) is dropped.
+  await db.delete(youtubeHolds).where(and(eq(youtubeHolds.state, "armed"), lt(youtubeHolds.createdAt, new Date(now - 30 * 3600_000).toISOString())));
+  await db.delete(youtubeHolds).where(and(inArray(youtubeHolds.state, ["done", "gave_up"]), lt(youtubeHolds.updatedAt, new Date(now - 3 * 86400_000).toISOString())));
+  // One waiting upload whose time has come, oldest first.
+  const [next] = await db.select().from(youtubeHolds).where(and(eq(youtubeHolds.state, "waiting"), ne(youtubeHolds.retryAt, ""), lte(youtubeHolds.retryAt, new Date(now).toISOString()))).orderBy(asc(youtubeHolds.retryAt)).limit(1);
+  if (!next) return { looked, sentAgain: 0, gaveUp: 0 };
+  const pay = payloadOf(next);
+  if (!pay || next.attempts >= MAX_YT_TRIES || NO_AUTO_YOUTUBE.has(pay.username)) {
+    await db.update(youtubeHolds).set({ state: "gave_up", retryAt: "", updatedAt: nowIso() }).where(eq(youtubeHolds.id, next.id));
+    return { looked, sentAgain: 0, gaveUp: 1 };
+  }
+  try {
+    await publishVideo({ ...pay, platforms: ["youtube"], scheduledDate: undefined, addToQueue: false, externalId: `hp-${next.hostPostId}` });
+    await db.update(youtubeHolds).set({ state: "retried", attempts: next.attempts + 1, updatedAt: nowIso() }).where(eq(youtubeHolds.id, next.id));
+    console.log(`YouTube hold: sent hp-${next.hostPostId} again (try ${next.attempts + 1})`);
+    return { looked, sentAgain: 1, gaveUp: 0 };
+  } catch (err) {
+    const tries = next.attempts + 1;
+    console.warn(`YouTube hold hp-${next.hostPostId}:`, (err as Error).message);
+    await db.update(youtubeHolds).set(tries >= MAX_YT_TRIES ? { state: "gave_up", retryAt: "", attempts: tries, updatedAt: nowIso() } : { retryAt: new Date(now + 30 * 60_000).toISOString(), attempts: tries, updatedAt: nowIso() }).where(eq(youtubeHolds.id, next.id));
+    return { looked, sentAgain: 0, gaveUp: tries >= MAX_YT_TRIES ? 1 : 0 };
   }
 }
 

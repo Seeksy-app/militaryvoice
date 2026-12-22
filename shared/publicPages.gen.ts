@@ -3613,6 +3613,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "A podcast episode post looks different from a clip or a picture: the cover art of its show, a small podcast mark and a gold edge, on your Calendar, on Social media post and in its post sheet."
    ],
    [
+    "li",
+    "YouTube sometimes stops new videos for the day, because its limit is shared by every app that posts there. When that happens your post says Waiting on YouTube's daily limit and the time it goes out. We send it again for you just after the limit starts over (3 AM Eastern), so there is nothing for you to do. Your other accounts post as normal."
+   ],
+   [
     "p",
     "Your podcast can post episodes to YouTube too. See your episodes on YouTube."
    ],

@@ -42,6 +42,17 @@ const isOff = (p: Post, pl: string, r?: PostResult) => p.off.includes(pl) && !(r
 const DAY = 86400_000;
 const fmtTime = (t: number) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const fmtWhen = (t: number) => new Date(t).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+/**
+ * A YouTube upload that YouTube's daily limit stopped: we send it again after the reset (shared/youtubeHold.ts), and
+ * the post says so in plain words. A time already past reads as on its way.
+ */
+const holdLine = (r: PostResult) => {
+  const at = Date.parse(r.retryAt ?? "");
+  if (!Number.isFinite(at) || at <= Date.now()) return "Sending to YouTube now.";
+  return `Waiting on YouTube's daily limit. Goes out ${new Date(at).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit", timeZoneName: "short" })}.`;
+};
+/** The held YouTube result of a post, if it has one. */
+const held = (p: { results_: PostResult[] }) => p.results_.find((x) => x.waiting);
 /** Monday 00:00 of the week `t` is in. */
 const weekStart = (t: number) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); };
 const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
@@ -428,6 +439,7 @@ function Outcomes({ p }: { p: Post }) {
         // Taken down there after it went out (7 Dec 2026): plain and muted, no link to a video that's gone.
         if (isOff(p, pl, r)) return <span key={pl} title={`${platformLabel(pl)}: off`} className={`${cls} border-border text-muted-foreground opacity-60`} data-testid={`social-outcome-off-${pl}`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
         if (r?.removed) return <span key={pl} title={`${platformLabel(pl)}: removed`} className={`${cls} border-border text-muted-foreground opacity-60`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
+        if (r?.waiting) return <span key={pl} title={`${platformLabel(pl)}: ${holdLine(r)}`} className={`${cls} border-dashed border-muted-foreground/60 text-muted-foreground`} data-testid={`social-outcome-waiting-${pl}`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
         if (r && !r.ok) return <span key={pl} title={`${platformLabel(pl)}: ${r.error || "didn't go out"}`} className={`${cls} border-red-400 text-red-600`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
         return <span key={pl} title={r?.inbox ? `${platformLabel(pl)}: in your drafts, publish it from the app` : platformLabel(pl)} style={{ background: platformBackground(pl) }} className={`${badge} opacity-70`}><PlatformIcon platform={pl} className="h-3 w-3" /></span>;
       })}
@@ -444,7 +456,7 @@ function PostRow({ p, onOpen, onRemove, compactRow }: { p: Post; onOpen: () => v
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{p.title || "Untitled"}</span>
           <span className={`block text-xs ${failed ? "text-destructive" : "text-muted-foreground"}`}>
-            {p.ep && <><Podcast className="mr-1 inline h-3 w-3 text-[#8a5a00] dark:text-[#F0A71F]" aria-hidden />Episode · </>}{failed ? <><AlertTriangle className="mr-1 inline h-3 w-3" />{p.error || "Didn't go out"}</> : p.status === "scheduled" && p.at > Date.now() ? fmtWhen(p.at) : `Posted ${fmtWhen(p.at)}`}
+            {p.ep && <><Podcast className="mr-1 inline h-3 w-3 text-[#8a5a00] dark:text-[#F0A71F]" aria-hidden />Episode · </>}{failed ? <><AlertTriangle className="mr-1 inline h-3 w-3" />{p.error || "Didn't go out"}</> : held(p) ? <span data-testid={`social-held-${p.id}`}><Clock className="mr-1 inline h-3 w-3" aria-hidden />{holdLine(held(p)!)}</span> : p.status === "scheduled" && p.at > Date.now() ? fmtWhen(p.at) : `Posted ${fmtWhen(p.at)}`}
           </span>
         </span>
         {!compactRow && <Outcomes p={p} />}
@@ -703,11 +715,13 @@ function PostDetail({ p, onClose, onMove, onCancel, busy }: { p: Post | null; on
                           {isOff(p, pl, r) ? <span className="ml-auto text-muted-foreground">Off</span>
                             : r?.removed ? <span className="ml-auto text-muted-foreground">Removed</span>
                             : r?.ok && r.url ? <a href={r.url} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 font-semibold text-emerald-600 hover:underline dark:text-emerald-400">Live <ExternalLink className="h-3 w-3" /></a>
+                            : r?.waiting ? <span className="ml-auto font-semibold text-muted-foreground">Waiting</span>
                             : r && !r.ok ? <span className="ml-auto font-semibold text-destructive">Didn't post</span>
                             : r?.inbox ? <span className="ml-auto text-amber-600">In drafts</span>
                             : <span className="ml-auto text-muted-foreground">{waiting ? "Waiting" : "Checking…"}</span>}
                         </p>
-                        {r && !r.ok && !r.removed && !isOff(p, pl, r) && <p className="mt-0.5 break-words pl-5 text-destructive/90">{plainError(pl, r.error)}</p>}
+                        {r?.waiting && <p className="mt-0.5 break-words pl-5 text-muted-foreground" data-testid="social-detail-held">{holdLine(r)}</p>}
+                        {r && !r.ok && !r.waiting && !r.removed && !isOff(p, pl, r) && <p className="mt-0.5 break-words pl-5 text-destructive/90">{plainError(pl, r.error)}</p>}
                       </div>
                     );
                   })}

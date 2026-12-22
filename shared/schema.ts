@@ -3091,10 +3091,31 @@ export const hostPosts = pgTable("host_posts", {
 }, (t) => [index("host_posts_email_idx").on(t.email)]);
 /** How one post did on one platform: live, with its link, or why not. */
 /** One platform's outcome for a post. removed: it went up and was taken down later (e.g. deleted from YouTube, 7 Dec 2026). */
-export interface PostResult { platform: string; ok: boolean; url: string; error: string; at: string; inbox?: boolean; removed?: boolean }
+/**
+ * waiting: YouTube's daily upload limit stopped this platform, and we send it again at retryAt (an ISO time; one
+ * already past reads "sending now"). Never `ok` until it is really up (shared/youtubeHold.ts).
+ */
+export interface PostResult { platform: string; ok: boolean; url: string; error: string; at: string; inbox?: boolean; removed?: boolean; waiting?: boolean; retryAt?: string }
 /** One post's numbers on each platform it went to. */
 export type PostMetrics = Record<string, { views?: number; likes?: number; comments?: number; shares?: number; saves?: number; reach?: number; error?: string }>;
 export type HostPostRow = typeof hostPosts.$inferSelect;
+
+/**
+ * The copy of a post's YouTube upload kept to send it again if YouTube's daily limit stops it (22 Dec 2026). One per
+ * post. state: armed (saved with the post) | waiting (stopped by the limit, goes out at retry_at) | retried (sent
+ * again, outcome not read yet) | done | gave_up. The payload holds a 7-day link to the video: never sent to a browser.
+ */
+export const youtubeHolds = pgTable("youtube_holds", {
+  id: serial("id").primaryKey(),
+  hostPostId: integer("host_post_id").notNull(),
+  payload: text("payload").notNull().default(""),
+  state: text("state").notNull().default("armed"),
+  retryAt: text("retry_at").notNull().default(""),
+  attempts: integer("attempts").notNull().default(0),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull().default(""),
+}, (t) => [uniqueIndex("youtube_holds_post_idx").on(t.hostPostId)]);
+export type YoutubeHoldRow = typeof youtubeHolds.$inferSelect;
 
 /** A device (browser or installed app) that's asked for notifications: its Web Push subscription. */
 export const pushSubscriptions = pgTable("push_subscriptions", {

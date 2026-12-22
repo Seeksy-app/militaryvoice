@@ -3985,6 +3985,8 @@ export function registerRoutes(app: Express): void {
       const raw = o.when || (o.queue ? r.scheduledDate ?? "" : "");
       const at = raw && Number.isFinite(Date.parse(raw)) ? new Date(raw).toISOString() : "";
       await storage.updateHostPost(row.id, { status: at ? "scheduled" : "sent", scheduledAt: at, jobId: r.jobId ?? "", requestId: r.requestId ?? `hp-${row.id}` });
+      // Its YouTube upload, kept to send again if YouTube's daily limit stops it (postReconcile.ts, 22 Dec 2026).
+      if (r.youtubeRetry) await import("./postReconcile.js").then((m) => m.saveYoutubeHold(row.id, r.youtubeRetry!));
       return { scheduled: Boolean(at), scheduledAt: at };
     } catch (err) {
       await storage.deleteHostPost(row.id);
@@ -4346,8 +4348,9 @@ export function registerRoutes(app: Express): void {
         if (lv.wait) return res.status(409).json({ message: "Its intro and outro are still being made. It takes about 15 minutes: schedule it once the copy marked Intro & outro is in your Library." });
         if (lv.use) file = lv.use;
       }
-      // Six hours is enough for posting now; a scheduled post is fetched then, so the link has to last.
-      const videoUrl = await signedRecordingUrl(file.url, when || req.body?.queue === true ? 7 * 24 * 3600 : 21_600);
+      // Six hours is enough for posting now; a scheduled post is fetched then, so the link has to last. A YouTube post
+      // keeps the long link too: if YouTube's daily limit stops it, it is sent again after the reset (youtube_holds).
+      const videoUrl = await signedRecordingUrl(file.url, when || req.body?.queue === true || platforms.includes("youtube") ? 7 * 24 * 3600 : 21_600);
       const title = String(req.body?.title ?? row.title ?? "").trim() || row.title || "My session";
       const description = String(req.body?.description ?? "").trim();
       const youtube = await youtubeFrom(req.body);
