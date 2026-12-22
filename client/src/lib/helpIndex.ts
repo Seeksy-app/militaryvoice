@@ -247,9 +247,17 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "making",
   },
   {
+    title: "Edit your episode in Pōstify",
+    summary: "Pōstify, the pencil on your episode, then Trim start & end, Split and Delete, and Save to Library.",
+    href: "/help/edit-your-episode",
+    keywords: "edit episode editor pencil trim split cut take out delete remove section save to library copy",
+    audience: "podcasters",
+    category: "making",
+  },
+  {
     title: "Trim the start and end of an episode",
     summary: "Press Trim start & end (the bracket icon), drag the yellow handles, then Done.",
-    href: "/help/postify#trim",
+    href: "/help/edit-your-episode",
     keywords: "trim start end beginning handles yellow bracket cut the start cut the end",
     audience: "podcasters",
     category: "making",
@@ -257,7 +265,7 @@ export const HELP_INDEX: HelpEntry[] = [
   {
     title: "Take out a section with Split",
     summary: "Split (the scissors) at the start and end of it, click the piece, then Delete, or Take out … · Done.",
-    href: "/help/postify#split",
+    href: "/help/edit-your-episode",
     keywords: "split scissors cut out remove section middle delete piece take out done suggest edits",
     audience: "podcasters",
     category: "making",

@@ -46,6 +46,9 @@ async function makeAssets() {
   };
   vid("episode.mp4", "1280x720", "The Demo Show", 20);
   vid("clip.mp4", "720x1280", "Demo clip", 6);
+  // A full-length episode (31 minutes, one frame a second, small) for the editor's timeline, so its length matches the 31:00 card.
+  if (!existsSync(join(ASSETS, "episode-long.mp4"))) execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x053877:s=640x360:d=1860:r=1", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono",
+    "-vf", `drawtext=fontfile='${font}':text='The Demo Show':fontcolor=0xF0A71F:fontsize=40:x=(w-text_w)/2:y=(h-text_h)/2`, "-t", "1860", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "16k", "-y", join(ASSETS, "episode-long.mp4")]);
   // The studio's camera and mic: a drawn figure in a room (no real face) and a low tone, fed to Chrome as its devices.
   if (!existsSync(join(ASSETS, "cam.y4m"))) {
     const cam = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9d3df"/><stop offset="1" stop-color="#8fa1b6"/></linearGradient></defs><rect width="1280" height="720" fill="url(#g)"/><rect x="900" y="90" width="260" height="380" rx="8" fill="#e8edf3" opacity=".55"/><rect x="120" y="470" width="220" height="250" rx="6" fill="#6b7f96" opacity=".35"/><circle cx="640" cy="300" r="120" fill="#3b4b5f"/><path d="M360 720c20-190 140-270 280-270s260 80 280 270z" fill="#3b4b5f"/></svg>`;
@@ -93,7 +96,14 @@ async function newPage(browser, extra = {}) {
       v = pat ? routes[pat] : undefined;
     }
     if (typeof v === "function") v = await v(req);
-    if (v && typeof v === "object" && "file" in v) return r.fulfill({ status: 200, contentType: "video/mp4", body: readFileSync(join(ASSETS, v.file)) });
+    if (v && typeof v === "object" && "file" in v) {
+      // Byte ranges, so the player can seek (the editor's playhead and Split need a real currentTime).
+      const buf = readFileSync(join(ASSETS, v.file));
+      const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers()["range"] ?? "");
+      if (!m) return r.fulfill({ status: 200, contentType: "video/mp4", headers: { "accept-ranges": "bytes" }, body: buf });
+      const a = Number(m[1]), z = m[2] ? Math.min(Number(m[2]), buf.length - 1) : buf.length - 1;
+      return r.fulfill({ status: 206, contentType: "video/mp4", headers: { "accept-ranges": "bytes", "content-range": `bytes ${a}-${z}/${buf.length}` }, body: buf.subarray(a, z + 1) });
+    }
     if (v === undefined) { missing.add(key); v = req.method() === "GET" ? null : {}; }
     const [status, body] = Array.isArray(v) && typeof v[0] === "number" && v.length === 2 ? v : [200, v];
     r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });

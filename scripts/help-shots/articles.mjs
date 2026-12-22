@@ -580,5 +580,81 @@ const podcastStats = {
   },
 };
 
+// ---- Edit your episode in Pōstify ----------------------------------------------------------------------------------
+const editYourEpisode = {
+  slug: "edit-your-episode",
+  routes: {
+    // No episode still working, so Pōstify opens on the episode grid.
+    "GET /api/host/recordings": [allRecs[2]],
+    "GET /api/host/clips": [],
+    "GET /api/host/recordings/*/video": { file: "episode-long.mp4" },
+    "GET /api/host/recordings/*/clean/video": { file: "episode-long.mp4" },
+  },
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    await go("/host/dashboard/postify");
+    await shoot("edit-your-episode-1.webp", { area: { ...NAV, y: 120, height: 460 }, marks: await mark(page.locator('[data-testid^="nav-host-postify"]').first()) });
+
+    const pencil = page.getByTestId("post-episode-edit-603");
+    await pencil.waitFor();
+    await pencil.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    const pb = await pencil.boundingBox();
+    const gb = await page.getByTestId("post-episode-grid").boundingBox();
+    await shoot("edit-your-episode-2.webp", { area: { x: gb.x - 24, y: Math.max(0, pb.y - 300), width: 1280 - (gb.x - 24) - 24, height: 360 }, marks: await mark(pencil) });
+    await shootPhone("edit-your-episode-2.webp", { around: page.getByText("Episode 10: The long road").first(), marks: [pencil] });
+
+    await pencil.click();
+    await page.getByTestId("tool-trim").waitFor();
+    await page.waitForTimeout(1200);
+    const strip = page.getByTestId("trim-strip");
+    const tools = async (h = 0) => { const sb = await strip.boundingBox(); return { x: sb.x - 24, y: sb.y - 14, width: sb.width + 48, height: sb.height + 18 + h }; };
+    await shoot("edit-your-episode-3.webp", { area: await tools(), marks: await mark(page.getByTestId("tool-trim")) });
+
+    // Trim: drag the start handle in a little and the end handle back, as a host would. The playhead moves off the start first,
+    // so it doesn't sit on the start handle.
+    const ruler = page.getByTestId("trim-ruler");
+    const at = async (f) => { const rb = await ruler.boundingBox(); await page.mouse.click(rb.x + rb.width * f, rb.y + rb.height / 2); await page.waitForTimeout(400); };
+    await at(0.3);
+    await page.getByTestId("tool-trim").click();
+    await page.waitForTimeout(400);
+    const drag = async (tid, dx) => { const b = await page.getByTestId(tid).boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await page.mouse.move(b.x + b.width / 2 + dx, b.y + b.height / 2, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(300); };
+    await drag("trim-handle-start", 70);
+    await drag("trim-handle-end", -60);
+    await shoot("edit-your-episode-4.webp", { area: await tools(), marks: await mark(page.getByTestId("trim-handle-start"), page.getByTestId("trim-handle-end"), page.getByTestId("tool-done")), phoneFocus: [1, 2] });
+    await page.getByTestId("tool-done").click({ force: true });
+    await page.waitForTimeout(400);
+
+    // Split twice around a part in the middle: move the playhead on the ruler, then Split.
+    await at(0.42);
+    await page.getByTestId("tool-split").click({ force: true });
+    await page.waitForTimeout(300);
+    await at(0.55);
+    await shoot("edit-your-episode-5.webp", { area: await tools(), marks: await mark(page.getByTestId("tool-split"), page.getByTestId("trim-playhead")), phoneFocus: [1] });
+    await page.getByTestId("tool-split").click({ force: true });
+    await page.waitForTimeout(400);
+
+    // Pick the piece between the splits, then Delete.
+    const sb = await strip.boundingBox();
+    const kept = await page.getByTestId("trim-kept").first().boundingBox().catch(() => null);
+    const y = kept ? kept.y + kept.height / 2 : sb.y + sb.height - 40;
+    const rb = await ruler.boundingBox();
+    await page.mouse.click(rb.x + rb.width * 0.485, y);
+    await page.waitForTimeout(500);
+    await shoot("edit-your-episode-6.webp", { area: await tools(), marks: await mark(page.getByTestId("trim-delete")) });
+    // The gold "Take out" button does the same as Delete; the script presses it because Delete sits on the strip's edge.
+    await page.getByTestId("tool-done").click({ force: true });
+    await page.waitForTimeout(500);
+
+    const foot = await page.getByTestId("edit-footer").boundingBox();
+    await shoot("edit-your-episode-7.webp", { area: { x: foot.x - 16, y: foot.y - 2, width: foot.width + 32, height: foot.height + 18 }, marks: await mark(page.getByTestId("edit-make")) });
+
+    await page.getByTestId("edit-make").click();
+    const dlg = page.getByTestId("focus-ask");
+    await dlg.waitFor();
+    await page.waitForTimeout(400);
+    await shoot("edit-your-episode-8.webp", { area: dlg, marks: await mark(page.getByTestId("focus-yes"), page.getByTestId("focus-no")) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode];
