@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IconType } from "react-icons";
 import { SiApplepodcasts, SiAudible, SiCastbox, SiDeezer, SiIheartradio, SiOvercast, SiPatreon, SiPocketcasts, SiPodcastaddict, SiRss, SiSpotify, SiSubstack, SiYoutube, SiYoutubemusic } from "react-icons/si";
-import { Check, Copy, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Plus, Smartphone, Trash2, Wand2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Plus, RotateCcw, Smartphone, Trash2, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, apiUpload } from "@/lib/queryClient";
 import { SITE_EDITOR_KEY, fetchSiteEditor, useSiteEditor } from "@/lib/siteEditor";
+import { SITE_PALETTES, colorWarnings, normalizeHex, sameColors } from "@/lib/sitePalettes";
 import { SITE_LIMITS, type ListenLink, type SiteConfig, type SiteEditorState, type SiteSections, type SiteTemplate } from "@shared/siteConfig";
 
 type Err = Error & { status?: number; body?: { message?: string; upgrade?: boolean } };
@@ -208,6 +209,29 @@ function Field({ label, hint, children, htmlFor }: { label: string; hint?: React
 const COLOR_NAMES: { k: keyof SiteConfig["colors"]; name: string }[] = [
   { k: "accent", name: "Accent" }, { k: "ink", name: "Text" }, { k: "sand", name: "Sand" }, { k: "paper", name: "Paper" },
 ];
+/** A color's hex code, typed. Saves only a whole code; a half-typed one stays on screen, and a wrong one says how to write it. */
+function HexBox({ value, name, onColor }: { value: string; name: string; onColor: (hex: string) => void }) {
+  const [text, setText] = useState(value);
+  const [left, setLeft] = useState(false);
+  const box = useRef<HTMLInputElement>(null);
+  // The swatch, a set or Undo changed it: show the new code (while they're typing in this box, keep what they typed).
+  useEffect(() => { if (document.activeElement !== box.current || normalizeHex(text) !== value) setText(value); setLeft(false); }, [value]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ok = normalizeHex(text);
+  const wrong = !ok && (left || /[^#0-9a-f\s]/i.test(text) || text.replace(/[#\s]/g, "").length > 6);
+  const id = `website-hex-${name.toLowerCase()}`;
+  return (
+    <span className="flex min-w-0 flex-col">
+      <input ref={box} id={id} value={text} spellCheck={false} autoComplete="off" maxLength={9}
+        onChange={(e) => { const v = e.target.value; setText(v); setLeft(false); const n = normalizeHex(v); if (n && n !== value) onColor(n); }}
+        onBlur={() => { if (ok) setText(ok); else setLeft(true); }}
+        aria-label={`${name} color, hex code`} aria-invalid={wrong || undefined} aria-describedby={wrong ? `${id}-err` : undefined}
+        className={`h-10 w-full min-w-0 rounded-[6px] border bg-background px-2 font-mono text-sm lowercase text-foreground outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/40 ${wrong ? "border-[#b42318] dark:border-[#f97066]" : "border-border"}`}
+        data-testid={`website-hex-${name.toLowerCase()}`} />
+      {wrong && <span id={`${id}-err`} className="mt-0.5 text-[11px] text-[#b42318] dark:text-[#f97066]" data-testid={`website-hex-${name.toLowerCase()}-err`}>Use a hex like #053877</span>}
+    </span>
+  );
+}
+
 const SECTIONS: { k: keyof SiteSections; name: string; hint: string }[] = [
   { k: "latest", name: "Latest episodes", hint: "Your newest episodes, with a play button on each." },
   { k: "guests", name: "Be a guest", hint: "A form for people who want on your show. It lands in your SmartLink Messages." },
@@ -234,13 +258,15 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
   const [suggestion, setSuggestion] = useState("");
   const [copied, setCopied] = useState(false);
   const pending = useRef<Patch>({});
+  /** The colors when the editor opened, for Undo colors. */
+  const openedColors = useRef<SiteConfig["colors"] | null>(null);
   const timer = useRef<number | undefined>(undefined);
   const fileFor = useRef<"logoUrl" | "heroUrl">("logoUrl");
   const fileInput = useRef<HTMLInputElement>(null);
 
   // The draft is theirs once loaded: a refetch never overwrites what they're typing (only Publish or Discard reload it).
   useEffect(() => {
-    if (st && !draft) { setDraft(st.draft); setDirty(st.dirty); }
+    if (st && !draft) { setDraft(st.draft); setDirty(st.dirty); openedColors.current ??= st.draft.colors; }
   }, [st, draft]);
 
   // The newest episode, for the Episode tab.
@@ -252,6 +278,17 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
     staleTime: 5 * 60_000,
   });
   const epSlug = pub.data?.episodes?.[0]?.slug ?? "";
+
+  // "From your cover art": four colors read from the show's own cover (already made readable). Asked once when the editor
+  // opens, never blocking it; hidden when there's no cover, no color in it, or any error.
+  const cover = useQuery<{ ok: boolean; colors?: SiteConfig["colors"]; reason?: string }>({
+    queryKey: ["/api/host/site/cover-colors"],
+    queryFn: async () => (await apiRequest("GET", "/api/host/site/cover-colors")).json(),
+    enabled: !!st,
+    retry: false,
+    staleTime: 6 * 60 * 60_000,
+  });
+  const coverColors = cover.data?.ok && cover.data.colors ? cover.data.colors : null;
 
   const flush = async () => {
     window.clearTimeout(timer.current);
@@ -479,17 +516,49 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
             )}
           </Field>
 
-          <Field label="Brand colors" hint="Your accent shows on buttons and links. Click a color to change it.">
-            <div className="flex gap-3" data-testid="website-colors">
+          <Field label="Brand colors" hint="Your accent shows on buttons and links. Click a color or type its hex code, or pick a ready-made set.">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2.5" data-testid="website-colors">
               {COLOR_NAMES.map(({ k, name }) => (
-                <label key={k} className="flex cursor-pointer flex-col items-center gap-1 text-xs text-muted-foreground">
-                  <span className="relative block h-10 w-10 overflow-hidden rounded-[6px] border border-black/15 shadow-sm" style={{ background: draft.colors[k] }}>
-                    <input type="color" value={draft.colors[k]} onChange={(e) => change({ colors: { ...draft.colors, [k]: e.target.value } }, 900)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label={`${name} color`} data-testid={`website-color-${k}`} />
-                  </span>
-                  {name}
-                </label>
+                <div key={k} className="min-w-0">
+                  <label htmlFor={`website-hex-${name.toLowerCase()}`} className="mb-1 block text-xs text-muted-foreground">{name}</label>
+                  <div className="flex items-start gap-2">
+                    <span className="relative block h-10 w-10 shrink-0 overflow-hidden rounded-[6px] border border-black/15 shadow-sm dark:border-white/20" style={{ background: draft.colors[k] }}>
+                      <input type="color" value={draft.colors[k]} onChange={(e) => change({ colors: { ...draft.colors, [k]: e.target.value } }, 900)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" aria-label={`${name} color, color picker`} data-testid={`website-color-${k}`} />
+                    </span>
+                    <HexBox value={draft.colors[k]} name={name} onColor={(hex) => change({ colors: { ...draft.colors, [k]: hex } }, 900)} />
+                  </div>
+                </div>
               ))}
             </div>
+            <div aria-live="polite" data-testid="website-color-warnings">
+              {colorWarnings(draft.colors).map((w) => <p key={w} className="mt-2 text-xs text-[#93370d] dark:text-[#fdb022]">{w}</p>)}
+            </div>
+            <p className="mb-1.5 mt-4 text-xs font-semibold text-foreground" id="website-palettes-label">Color sets</p>
+            <div className="grid grid-cols-2 gap-1.5" role="group" aria-labelledby="website-palettes-label" data-testid="website-palettes">
+              {cover.isFetching && !cover.data && (
+                <span className="col-span-2 flex h-9 items-center gap-1.5 rounded-[6px] border border-dashed border-border px-2 text-xs text-muted-foreground" data-testid="website-palette-cover-loading">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />Looking at your cover…
+                </span>
+              )}
+              {[...(coverColors ? [{ id: "cover", name: "From your cover art", colors: coverColors }] : []), ...SITE_PALETTES].map((p) => {
+                const on = sameColors(draft.colors, p.colors);
+                return (
+                  <button key={p.id} type="button" aria-pressed={on} onClick={() => change({ colors: { ...p.colors } }, 300)}
+                    className={`flex h-9 min-w-0 items-center gap-1.5 rounded-[6px] border px-1.5 text-left text-xs font-semibold transition-colors ${p.id === "cover" ? "col-span-2" : ""} ${on ? "border-[#053877] bg-[#053877] text-white dark:border-[#8fb5e8] dark:bg-[#8fb5e8] dark:text-[#06142b]" : "border-border text-foreground hover:border-foreground/40"}`}
+                    data-testid={`website-palette-${p.id}`}>
+                    <span className="flex h-5 w-6 shrink-0 overflow-hidden rounded-[3px] ring-1 ring-black/15 dark:ring-white/25" aria-hidden>
+                      {(["accent", "ink", "sand", "paper"] as const).map((c) => <span key={c} className="flex-1" style={{ background: p.colors[c] }} />)}
+                    </span>
+                    <span className="min-w-0 truncate">{p.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {openedColors.current && !sameColors(draft.colors, openedColors.current) && (
+              <Button type="button" size="sm" variant="ghost" className="mt-2 h-8 px-2 text-xs" onClick={() => change({ colors: { ...openedColors.current! } }, 300)} data-testid="website-colors-undo">
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden />Undo colors
+              </Button>
+            )}
           </Field>
 
           {(["logoUrl", "heroUrl"] as const).map((k) => (

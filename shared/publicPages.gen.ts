@@ -5167,11 +5167,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d See it on a computer or a phone with Desktop and Mobile, and look at an episode page with Episode. On a phone, press Preview."
+    "d Colors not quite right? Under Brand colors, type a hex code like #053877 in the box beside a color, or press the color to pick one. If the words would be hard to read, a note under the colors says so. To change all four at once, pick one of the Color sets, like MV Navy & Gold or Olive Drab. If your show has a cover picture, the first set is From your cover art: four colors taken from your cover and made easy to read. Undo colors puts back the colors you had when you opened the editor."
    ],
    [
     "p",
-    "e Press Publish site. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change."
+    "e See it on a computer or a phone with Desktop and Mobile, and look at an episode page with Episode. On a phone, press Preview."
+   ],
+   [
+    "p",
+    "f Press Publish site. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change."
    ],
    [
     "p",
