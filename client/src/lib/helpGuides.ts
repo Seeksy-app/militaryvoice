@@ -298,7 +298,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     section: "growing",
     title: "Change the top of your SmartLink",
     lead: "Put your photo right across the top of your SmartLink, with your name over it.",
-    before: ["A photo on your SmartLink. Hero uses it across the top."],
+    before: ["A photo on your SmartLink. It shows across the top of your page."],
     steps: [
       { text: "In the menu, press **SmartLink**.", shot: "smartlink-hero-1.webp", alt: "The menu with SmartLink highlighted" },
       { text: "Press the **Design** tab.", shot: "smartlink-hero-2.webp", alt: "The SmartLink tabs, with Design highlighted" },

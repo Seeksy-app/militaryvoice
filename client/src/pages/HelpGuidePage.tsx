@@ -76,14 +76,18 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
               <figure className="-mx-3 mt-4 sm:mx-0 sm:ml-12">
                 {/* Tap for the full-size picture: on a phone the words in it are small. */}
                 <a href={`/help/shots/${s.shot}`} target="_blank" rel="noreferrer" className="block" aria-label={`Open the picture for step ${i + 1} full size`}>
-                <img
-                  src={`/help/shots/${s.shot}`}
-                  alt={s.alt ?? ""}
-                  width={1600}
-                  height={1000}
-                  loading={i < 2 ? "eager" : "lazy"}
-                  className="h-auto w-full rounded-lg border border-border bg-white shadow-sm sm:rounded-xl"
-                />
+                {/* Phones get a close crop round the red box (PM, 22 Dec), so the words are readable at 390; the run script makes both. */}
+                <picture>
+                  <source media="(max-width: 639px)" srcSet={`/help/shots/${s.shot.replace(/\.webp$/, "-phone.webp")}`} />
+                  <img
+                    src={`/help/shots/${s.shot}`}
+                    alt={s.alt ?? ""}
+                    width={1600}
+                    height={1000}
+                    loading={i < 2 ? "eager" : "lazy"}
+                    className="h-auto w-full rounded-lg border border-border bg-white shadow-sm sm:rounded-xl"
+                  />
+                </picture>
                 </a>
               </figure>
             )}

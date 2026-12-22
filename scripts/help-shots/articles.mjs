@@ -423,7 +423,7 @@ const listOnApple = {
     await page.getByTestId("hosting-dir-link-apple").fill("https://podcasts.apple.com/us/podcast/the-demo-show/id1000000000");
     await apple.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
-    await shoot("list-on-apple-and-spotify-6.webp", { area: await row(apple), marks: await mark(page.getByTestId("hosting-dir-link-apple"), page.getByTestId("hosting-dir-live-apple")) });
+    await shoot("list-on-apple-and-spotify-6.webp", { area: await row(apple), marks: await mark(page.getByTestId("hosting-dir-link-apple"), page.getByTestId("hosting-dir-live-apple")), phoneFocus: [1] });
     const spotify = page.getByTestId("hosting-dir-spotify");
     await spotify.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);

@@ -133,7 +133,7 @@ async function mark(page, locators) {
  * Crop to `area` (a locator, or {x,y,width,height} in the window), or to the marks with room round them, never
  * narrower than 760px so the words stay a readable size at 1600 wide; then scale to exactly 1600 wide.
  */
-async function shoot(page, file, { area, marks = [], pad = 32 } = {}) {
+async function shoot(page, file, { area, marks = [], pad = 32, phoneFocus } = {}) {
   const vw = 1280, vh = 800;
   let r;
   if (area && typeof area.boundingBox === "function") r = await area.boundingBox();
@@ -149,6 +149,21 @@ async function shoot(page, file, { area, marks = [], pad = 32 } = {}) {
   y = Math.max(0, y); height = Math.min(height, vh - y);
   const png = await page.screenshot({ clip: { x, y, width, height } });
   await sharp(png).resize({ width: 1600 }).webp({ quality: 86 }).toFile(join(OUT, file));
+  // The phone copy (PM, 22 Dec): just the red box and a little round it, about twice the size the whole picture
+  // would show at 390, so its words are readable. No box marked: the phone gets the whole picture.
+  const phone = join(OUT, file.replace(/\.webp$/, "-phone.webp"));
+  // phoneFocus: which marks the phone copy centres on, when two are far apart (a box on the left, its button on the right).
+  const pm = phoneFocus ? phoneFocus.map((i) => marks[i]) : marks;
+  if (pm.length) {
+    const x0 = Math.min(...pm.map((b) => b.x)), y0 = Math.min(...pm.map((b) => b.y));
+    const x1 = Math.max(...pm.map((b) => b.x + b.width)), y1 = Math.max(...pm.map((b) => b.y + b.height));
+    const pw = Math.min(vw, Math.max(400, x1 - x0 + 80)), ph = Math.min(vh, Math.max(240, y1 - y0 + 120));
+    const px = Math.max(0, Math.min((x0 + x1) / 2 - pw / 2, vw - pw)), py = Math.max(0, Math.min((y0 + y1) / 2 - ph / 2, vh - ph));
+    const small = await page.screenshot({ clip: { x: px, y: py, width: pw, height: ph } });
+    await sharp(small).resize({ width: 800 }).webp({ quality: 86 }).toFile(phone);
+  } else {
+    await sharp(png).resize({ width: 800 }).webp({ quality: 86 }).toFile(phone);
+  }
   await page.evaluate(() => document.querySelectorAll(".mv-help-mark").forEach((n) => n.remove()));
   console.log("  ✓", file);
 }

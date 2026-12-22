@@ -138,7 +138,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "Import past Zoom recordings",
     summary: "Press Import past on the Zoom card in Integrations, tick the ones you want from the last 3 months, and press Import.",
     href: "/help/connect-zoom",
-    keywords: "zoom past old recordings import 30 days mp4 importing from zoom automatic auto new recording switch",
+    keywords: "zoom past old recordings import 3 months look further back mp4 importing from zoom automatic auto new recording switch",
     audience: "podcasters",
     category: "making",
   },

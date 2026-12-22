@@ -41,6 +41,7 @@ for (const g of guides) {
     if (!s.alt) fail(g.slug, `step ${i + 1} has no alt text`);
     const f = join(root, "client/public/help/shots", s.shot);
     if (!existsSync(f)) { fail(g.slug, `missing ${s.shot} (run scripts/help-shots/run.mjs ${g.slug})`); continue; }
+    if (!existsSync(f.replace(/\.webp$/, "-phone.webp"))) fail(g.slug, `missing the phone copy of ${s.shot} (run scripts/help-shots/run.mjs ${g.slug})`);
     const m = await sharp(f).metadata();
     if (m.width !== 1600) fail(g.slug, `${s.shot} is ${m.width}px wide, not 1600`);
   }

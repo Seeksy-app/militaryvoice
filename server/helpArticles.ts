@@ -238,7 +238,7 @@ All help Help · Growing it
 Change the top of your SmartLink
 Put your photo right across the top of your SmartLink, with your name over it.
 Before you start
-A photo on your SmartLink. Hero uses it across the top.
+A photo on your SmartLink. It shows across the top of your page.
 1 Step 1: In the menu, press SmartLink.
 2 Step 2: Press the Design tab.
 3 Step 3: Under Top of the page, press Hero.
@@ -729,9 +729,9 @@ New recordings come in on their own
 When Zoom finishes processing a cloud recording, it tells us, and the video comes into your Library. Zoom can take a while after the meeting ends. It emails you when the recording is ready, and ours starts coming in then.
 The switch on the Zoom card, Bring each new cloud recording into my Library on its own, turns this on and off. It's on when you first connect.
 Bringing in past recordings
-a On the Zoom card, press Import past recordings.
-b You'll see your cloud recordings from the last 30 days, newest first, with the date, length and size.
-c Press Import next to the one you want. It changes to In your Library.
+a On the Zoom card, press Import past.
+b You'll see your cloud recordings from the last 3 months, newest first, with the date, length and size. Need older? Press Look further back for the last year.
+c Tick the ones you want and press Import. Each comes into your Library as its own episode. Step by step, with pictures: Connect Zoom.
 No video next to a recording means it has no MP4 video to bring in, such as an audio-only recording.
 What happens next
 Each recording shows in your Library as its own episode. It says "Importing from Zoom…" for a few minutes while we copy it, then it's ready to play.
@@ -739,10 +739,10 @@ Open the ⋯ menu on it and choose Pōstify it to make clips and a clean episode
 Zoom can save a meeting in several views. We keep one video: the shared screen with the speaker if there is one, otherwise the active speaker, otherwise any finished MP4.
 The recording stays in your Zoom account too. We copy it; we never move or delete it.
 Good to know
-The list covers the last 30 days. For an older recording, download it from Zoom (zoom.us → Recordings) and upload it to your Library.
+The list covers the last 3 months, or the last year with Look further back. For an older recording, download it from Zoom (zoom.us → Recordings) and upload it to your Library.
 MP4 video only. Audio-only files, chat and transcripts aren't brought in.
 Cloud recordings only. Upload recordings saved on your computer in the Library yourself.
-Recordings from before you connected don't come in on their own. Use Import past recordings.
+Recordings from before you connected don't come in on their own. Use Import past.
 "Couldn't bring it in" on a Library card means the copy failed. Write to us and we'll look.
 3 Removing the app
 You can remove it either way. Both delete the connection straight away.
@@ -764,7 +764,7 @@ The app asks Zoom for three permissions. In plain words:
 See your Zoom profile.
 user:read:user Read once, when you connect, for your Zoom user ID and email. That's how we match new recordings to you and show who's connected.
 See the list of your cloud recordings.
-cloud_recording:read:list_user_recordings Used for the Import past recordings list.
+cloud_recording:read:list_user_recordings Used for the Import past list.
 See the files in a recording.
 cloud_recording:read:list_recording_files Used to find and download the MP4 of a recording you import, or of each new one while automatic import is on.
 Zoom also sends us two notices: when a new cloud recording is ready, and when you remove the app.
@@ -832,7 +832,7 @@ Zoom
 Connected as host@yourshow.com
 Connected
 Bring each new cloud recording into my Library on its own
-Import past recordings Disconnect
+Import past Disconnect
 The Zoom card in Integrations once it's connected. That's the only setup. The switch, Bring each new cloud recording into my Library on its own, is on from the start. Want every screen step by step? See bringing your Zoom recordings into your Library.
 It works with Zoom cloud recordings. In your Zoom meeting, press Record, then Record to the cloud. Recordings saved on your computer can be uploaded to your Library yourself.
 3 It lands in your Library
@@ -845,7 +845,7 @@ ZOOM
 The Ready Room · Sep 25
 1 week ago · 52 min
 Pōstify it
-A Zoom recording arriving in the Library, and ready a few minutes later. Connected after some calls you already had? Press Import past recordings on the Zoom card. You'll see the last 30 days, and Import brings in the ones you want.
+A Zoom recording arriving in the Library, and ready a few minutes later. Connected after some calls you already had? Press Import past on the Zoom card. You'll see the last 3 months: tick the ones you want and press Import.
 4 Pōstify does the editing
 On the recording in your Library, press ⋯ and choose Pōstify it. Pōstify, our SI editor, watches the whole call and gives you:
 Short clips of the best moments, each with a title and word-by-word captions, in vertical for Reels, TikTok and Shorts and wide for YouTube and LinkedIn.

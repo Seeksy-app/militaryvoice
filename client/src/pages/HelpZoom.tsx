@@ -94,14 +94,15 @@ export default function HelpZoom() {
           </p>
 
           <h3 className="mt-6 font-semibold text-foreground">Bringing in past recordings</h3>
-          <Step k="a" text={<>On the Zoom card, press <strong>Import past recordings</strong>.</>} />
+          {/* The labels and the 3 months are the app's (ZoomConnect.tsx), as is the step-by-step at /help/connect-zoom (PM, 22 Dec). */}
+          <Step k="a" text={<>On the Zoom card, press <strong>Import past</strong>.</>} />
           <Step
             k="b"
-            text={<>You'll see your cloud recordings from the last 30 days, newest first, with the date, length and size.</>}
+            text={<>You'll see your cloud recordings from the last 3 months, newest first, with the date, length and size. Need older? Press <strong>Look further back</strong> for the last year.</>}
           />
           <Step
             k="c"
-            text={<>Press <strong>Import</strong> next to the one you want. It changes to <strong>In your Library</strong>.</>}
+            text={<>Tick the ones you want and press <strong>Import</strong>. Each comes into your Library as its own episode. Step by step, with pictures: <Link href="/help/connect-zoom" className="font-medium text-primary hover:underline">Connect Zoom</Link>.</>}
           />
           <p className="mt-3">
             <strong>No video</strong> next to a recording means it has no MP4 video to bring in, such as an audio-only
@@ -130,8 +131,8 @@ export default function HelpZoom() {
           <h3 className="mt-6 font-semibold text-foreground">Good to know</h3>
           <ul className="mt-2 list-disc space-y-2 pl-5">
             <li>
-              <strong>The list covers the last 30 days.</strong> For an older recording, download it from Zoom (zoom.us →
-              Recordings) and upload it to your Library.
+              <strong>The list covers the last 3 months</strong>, or the last year with <strong>Look further back</strong>. For an older
+              recording, download it from Zoom (zoom.us → Recordings) and upload it to your Library.
             </li>
             <li>
               <strong>MP4 video only.</strong> Audio-only files, chat and transcripts aren't brought in.
@@ -140,7 +141,7 @@ export default function HelpZoom() {
               <strong>Cloud recordings only.</strong> Upload recordings saved on your computer in the Library yourself.
             </li>
             <li>
-              <strong>Recordings from before you connected</strong> don't come in on their own. Use Import past recordings.
+              <strong>Recordings from before you connected</strong> don't come in on their own. Use <strong>Import past</strong>.
             </li>
             <li>
               <strong>"Couldn't bring it in"</strong> on a Library card means the copy failed. Write to us and we'll look.
@@ -216,7 +217,7 @@ export default function HelpZoom() {
             <Scope
               name="cloud_recording:read:list_user_recordings"
               plain="See the list of your cloud recordings."
-              why="Used for the Import past recordings list."
+              why="Used for the Import past list."
             />
             <Scope
               name="cloud_recording:read:list_recording_files"

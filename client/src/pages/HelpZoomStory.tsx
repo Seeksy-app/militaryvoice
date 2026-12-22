@@ -54,7 +54,7 @@ export default function HelpZoomStory() {
           <Figure caption="A Zoom recording arriving in the Library, and ready a few minutes later.">
             <LibraryPicture />
           </Figure>
-          <p className="mt-4">Connected after some calls you already had? Press <strong>Import past recordings</strong> on the Zoom card. You'll see the last 30 days, and <strong>Import</strong> brings in the ones you want.</p>
+          <p className="mt-4">Connected after some calls you already had? Press <strong>Import past</strong> on the Zoom card. You'll see the last 3 months: tick the ones you want and press <strong>Import</strong>.</p>
         </HelpSection>
 
         <HelpSection n={4} id="postify" title="Pōstify does the editing">
@@ -179,7 +179,7 @@ function ZoomCardPicture() {
         <span className="relative h-5 w-9 shrink-0 rounded-full bg-[#053877]"><span className="absolute right-0.5 top-0.5 h-4 w-4 rounded-full bg-white" /></span>
       </div>
       <div className="mt-3 flex gap-2">
-        <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground">Import past recordings</span>
+        <span className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground">Import past</span>
         <span className="rounded-full px-3 py-1 text-xs font-semibold text-muted-foreground">Disconnect</span>
       </div>
     </div>

@@ -3592,7 +3592,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "A photo on your SmartLink. Hero uses it across the top."
+    "A photo on your SmartLink. It shows across the top of your page."
    ],
    [
     "li",
@@ -5483,15 +5483,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a On the Zoom card, press Import past recordings."
+    "a On the Zoom card, press Import past."
    ],
    [
     "p",
-    "b You'll see your cloud recordings from the last 30 days, newest first, with the date, length and size."
+    "b You'll see your cloud recordings from the last 3 months, newest first, with the date, length and size. Need older? Press Look further back for the last year."
    ],
    [
     "p",
-    "c Press Import next to the one you want. It changes to In your Library."
+    "c Tick the ones you want and press Import. Each comes into your Library as its own episode. Step by step, with pictures: Connect Zoom."
    ],
    [
     "p",
@@ -5523,7 +5523,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "The list covers the last 30 days. For an older recording, download it from Zoom (zoom.us → Recordings) and upload it to your Library."
+    "The list covers the last 3 months, or the last year with Look further back. For an older recording, download it from Zoom (zoom.us → Recordings) and upload it to your Library."
    ],
    [
     "li",
@@ -5535,7 +5535,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Recordings from before you connected don't come in on their own. Use Import past recordings."
+    "Recordings from before you connected don't come in on their own. Use Import past."
    ],
    [
     "li",
@@ -5615,7 +5615,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "See the list of your cloud recordings. cloud_recording:read:list_user_recordings Used for the Import past recordings list."
+    "See the list of your cloud recordings. cloud_recording:read:list_user_recordings Used for the Import past list."
    ],
    [
     "li",
@@ -5755,7 +5755,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Connected after some calls you already had? Press Import past recordings on the Zoom card. You'll see the last 30 days, and Import brings in the ones you want."
+    "Connected after some calls you already had? Press Import past on the Zoom card. You'll see the last 3 months: tick the ones you want and press Import."
    ],
    [
     "h2",
