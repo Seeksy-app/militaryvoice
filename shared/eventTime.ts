@@ -33,7 +33,8 @@ export function eventTimes(startIso: string, endIso: string, tz: string): string
   if (!endIso) return `${eventTime(startIso, tz)} ${z}`;
   const a = eventTime(startIso, tz), b = eventTime(endIso, tz);
   const [at, am] = a.split(" "), [, bm] = b.split(" ");
-  return `${am === bm ? at : a} – ${b} ${z}`;
+  // "4:00–5:00 PM ET": one way everywhere an event's time shows (PM, 22 Dec).
+  return `${am === bm ? at : a}–${b} ${z}`;
 }
 
 export type EventQuestion = { q: string; type: "text" | "choice"; options: string[] };

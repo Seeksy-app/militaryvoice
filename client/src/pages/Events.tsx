@@ -51,8 +51,8 @@ export default function Events() {
       if (cta) {
         return {
           key: e.slug, title: e.name, tagline: e.description.split("\n")[0].slice(0, 180), image: e.imageUrl, start, end: new Date(endIso),
-          // The time stays on one line on a phone ("4:00 – 5:00 PM ET", never a lone "ET").
-          when: `${eventDay(e.startAtUtc, tz)} · ${eventTimes(e.startAtUtc, endIso, tz).replace(/ /g, "\u00a0").replace(/–/g, "–\u2060")}`, short: eventDay(e.startAtUtc, tz), zone: tz,
+          // The time stays on one line on a phone ("4:00–5:00 PM ET", never a lone "ET").
+          when: `${eventDay(e.startAtUtc, tz)} · ${eventTimes(e.startAtUtc, endIso, tz).replace(/ /g, "\u00a0").replace(/–/g, "\u2060–\u2060")}`, short: eventDay(e.startAtUtc, tz), zone: tz,
           href: `/event/${e.slug}`, ctaHref: e.joinUrl || undefined, cta, where: e.tagline ? `${e.tagline} · Online` : "Online", square: true,
         };
       }

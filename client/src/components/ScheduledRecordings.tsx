@@ -34,7 +34,12 @@ export function ScheduledRecordings({ rows }: { rows: ScheduledRow[] }) {
               <span className="block text-xs text-muted-foreground">
                 {r.state === "missed"
                   ? <><span className="font-semibold text-foreground">Not recorded yet</span> · <span className="whitespace-nowrap">{scheduleTime(r.at, r.tz)}</span></>
-                  : <span className="font-semibold text-[#053877] dark:text-[#8fb5e8]"><span className="whitespace-nowrap">{scheduledLine(r.at, r.tz)}</span></span>}
+                  : <span className="font-semibold text-[#053877] dark:text-[#8fb5e8]">{
+                      /* The day and the time each stay whole, but the time may drop to its own line, so on a phone it never runs
+                         under the icons (PM, 22 Dec). */
+                      scheduledLine(r.at, r.tz).split(" · ").map((part, i) => (
+                        <span key={i}>{i > 0 ? " · " : ""}<span className="whitespace-nowrap">{part}</span></span>
+                      ))}</span>}
                 {r.guest && !r.title.includes(r.guest) ? ` · with ${r.guest}` : ""}
               </span>
             </span>
