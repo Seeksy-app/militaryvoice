@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readableBrand, onAccent, ratio } from "../shared/siteLook.js";
+import { onColor } from "../shared/bio.js";
 import { brandFromPixels } from "../server/siteColors.js";
 
 const solid = (r: number, g: number, b: number, n = 4000) => { const px = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; px[i * 4 + 3] = 255; } return px; };
@@ -55,5 +56,14 @@ test("a pale cover (light yellow, pale mint, pale pink) gives an accent that rea
     const c = readableBrand(brand!);
     assert.ok(ratio(c.accent, c.paper) >= 4.5, `accent link ${rgb}`);
     assert.ok(ratio(onAccent(c.accent), c.accent) >= 4.5, `button words ${rgb}`);
+  }
+});
+
+test("the words on the accent read with BOTH pickers (looks 4-8's onAccent and Classic/Warm/Bold's onColor), on light and dark papers", () => {
+  for (const paper of ["#faf7f2", "#ffffff", "#12151b", "#0b0b0b", "#1a2233"]) for (const accent of ["#c2410c", "#777777", "#00a0a0", "#c08000", "#5a5aff", "#f5d90a", "#222222", "#cf6c43", "#3a7bd5"]) {
+    const c = readableBrand({ accent, ink: "#14213d", sand: "#e8dcc4", paper });
+    assert.ok(ratio(onAccent(c.accent), c.accent) >= 4.5, `onAccent ${accent} on ${paper} -> ${c.accent}`);
+    assert.ok(ratio(onColor(c.accent), c.accent) >= 4.5, `onColor ${accent} on ${paper} -> ${c.accent}`);
+    assert.ok(ratio(c.accent, paper) >= 4.5, `link ${accent} on ${paper} -> ${c.accent}`);
   }
 });

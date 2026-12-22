@@ -1,6 +1,8 @@
 // Colors for the template looks 4 to 8 (22 Dec 2026): the host's four brand colors bent so text always reads on the page
 // each look draws. Pure, so the tests can throw odd colors at it. Used by client/src/pages/ShowSiteMore.tsx.
 
+import { onColor } from "./bio.js";
+
 export type MoreKind = 4 | 5 | 6 | 7 | 8;
 
 const rgb = (h: string): [number, number, number] => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -44,7 +46,9 @@ export function readableBrand(c: { accent: string; ink: string; sand: string; pa
   let ink = reads(c.ink, c.paper, 9, to);
   ink = reads(ink, c.sand, 7, to);
   let accent = reads(c.accent, c.paper, 4.5, to);
-  // The words on a button of this color (white or near-black, see onAccent) must read too, 4.5:1; a mid-tone accent on a dark paper can miss.
-  for (let i = 0; i < 16 && ratio(onAccent(accent), accent) < 4.5; i++) accent = mix(accent, to === "#000000" ? "#000000" : "#ffffff", 0.1);
+  // The words on a button of this color must read too, 4.5:1, whichever look draws them; a mid-tone accent on a dark paper can miss.
+  // Both pickers: ours (onAccent, used by looks 4-8) and shared/bio's onColor (Classic, Warm, Bold: dark words only above 45% brightness, else white).
+  const reads2 = (x: string) => ratio(onAccent(x), x) >= 4.5 && ratio(onColor(x), x) >= 4.5;
+  for (let i = 0; i < 40 && !reads2(accent); i++) accent = mix(accent, to, 0.1);
   return { accent, ink, sand: c.sand, paper: c.paper };
 }
