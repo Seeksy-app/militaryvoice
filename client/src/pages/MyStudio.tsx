@@ -532,6 +532,10 @@ function PreviewToggle({ on, onClick, label, children }: { on: boolean; onClick:
 const STAGE_W = "var(--stage-w, min(100%, calc((100dvh - 415px) * 16 / 9)))"; // useStageFit sets --stage-w; the fallback guesses 415px
 /** The stage itself: the whole width, or less when the practice talk card stands beside it (TALK_ROOM, 20 Dec). */
 const STAGE_ONLY_W = `var(--stage-only, ${STAGE_W})`;
+/** The control bar's width as drawn with every button (750px) and a little air: below this it tightens. */
+const BAR_FULL = 760;
+/** The tightened bar's width (618px) and a little air: below this Teleprompter and Starters go to the rail only. */
+const BAR_COMPACT = 630;
 const TALK_ROOM = 360; // the talk card's 344px and a 16px gap
 
 /**
@@ -650,6 +654,27 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   const [addDest, setAddDest] = useState(false);
   const [settings, setSettings] = useState(false);
   const rail = useRailWidth();
+  // The control bar never runs past the stage column (PM, 22 Dec: "Leave must never be cut off"). It needs 750px as
+  // drawn; with Scenes and the panel open a laptop's column has 640px (1280) or 416px (1024). Under BAR_FULL the
+  // buttons tighten; under BAR_COMPACT (1024) Teleprompter and Starters leave the bar, since both are in the panel's
+  // rail beside it. If even that doesn't fit, the buttons scroll and Leave stays pinned at the end.
+  const [barEl, setBarEl] = useState<HTMLDivElement | null>(null);
+  const [barFit, setBarFit] = useState<"full" | "compact" | "tight">("full");
+  const barCompact = barFit !== "full";
+  useEffect(() => {
+    const col = barEl?.parentElement;
+    if (!col) return;
+    const check = () => {
+      const cs = getComputedStyle(col);
+      const w = col.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      // Below lg, Teleprompter and Starters aren't in the bar and it already fits as drawn: leave it as it was.
+      setBarFit(window.innerWidth < 1024 || w >= BAR_FULL ? "full" : w >= BAR_COMPACT ? "compact" : "tight");
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(col);
+    return () => ro.disconnect();
+  }, [barEl]);
   // Picking a panel always shows it, so a hidden panel never leaves a click doing nothing.
   const setTab = (t: Tab) => { setPicked(t); rail.setHidden(false); };
   const [busy, setBusy] = useState<"" | "rec" | "live">("");
@@ -887,16 +912,18 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
           {/* Below lg the bar sits above Ask Alex (bottom right on every page) so nothing is covered. At lg it stands 40px up
               (Andrew, 24 Nov: his dictation bar sits at the bottom of the screen and covered it). */}
           <div className="min-h-0 flex-1" data-fit="gap" aria-hidden />
-          <div className="mb-[calc(84px+env(safe-area-inset-bottom))] mt-3 flex shrink-0 items-center gap-0.5 rounded-[18px] border border-[#e4e7ec] bg-white px-1.5 py-2 shadow-[0_8px_24px_rgba(16,24,40,0.1)] sm:gap-1.5 sm:px-3 lg:mb-10" data-testid="my-studio-controls">
-            <BarButton label={isMicrophoneEnabled ? "Mic" : "Muted"} off={!isMicrophoneEnabled} onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}>{isMicrophoneEnabled ? <Mic className="h-[22px] w-[22px]" /> : <MicOff className="h-[22px] w-[22px]" />}</BarButton>
-            <BarButton label={isCameraEnabled ? "Camera" : "Camera off"} off={!isCameraEnabled} onClick={() => void localParticipant.setCameraEnabled(!isCameraEnabled)}>{isCameraEnabled ? <Video className="h-[22px] w-[22px]" /> : <VideoOff className="h-[22px] w-[22px]" />}</BarButton>
-            <BarButton label={isScreenShareEnabled ? "Stop share" : "Share"} active={isScreenShareEnabled} onClick={() => void share()}><MonitorUp className="h-[22px] w-[22px]" /></BarButton>
-            {owner && <BarButton label="Invite" onClick={copyInvite}><UserPlus className="h-[22px] w-[22px]" /></BarButton>}
+          <div ref={setBarEl} className={`mb-[calc(84px+env(safe-area-inset-bottom))] mt-3 flex max-w-full shrink-0 items-center gap-0.5 rounded-[18px] border border-[#e4e7ec] bg-white px-1.5 py-2 shadow-[0_8px_24px_rgba(16,24,40,0.1)] ${barFit === "tight" ? "sm:gap-1 sm:px-2" : "sm:gap-1.5 sm:px-3"} lg:mb-10`} data-testid="my-studio-controls">
+            <div className={`flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${barFit === "full" ? "sm:gap-1.5" : barFit === "compact" ? "sm:gap-1" : ""}`} data-testid="bar-buttons">
+            <BarButton compact={barCompact} label={isMicrophoneEnabled ? "Mic" : "Muted"} off={!isMicrophoneEnabled} onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}>{isMicrophoneEnabled ? <Mic className="h-[22px] w-[22px]" /> : <MicOff className="h-[22px] w-[22px]" />}</BarButton>
+            <BarButton compact={barCompact} label={isCameraEnabled ? "Camera" : "Camera off"} off={!isCameraEnabled} onClick={() => void localParticipant.setCameraEnabled(!isCameraEnabled)}>{isCameraEnabled ? <Video className="h-[22px] w-[22px]" /> : <VideoOff className="h-[22px] w-[22px]" />}</BarButton>
+            <BarButton compact={barCompact} label={isScreenShareEnabled ? "Stop share" : "Share"} active={isScreenShareEnabled} onClick={() => void share()}><MonitorUp className="h-[22px] w-[22px]" /></BarButton>
+            {owner && <BarButton compact={barCompact} label="Invite" onClick={copyInvite}><UserPlus className="h-[22px] w-[22px]" /></BarButton>}
             {/* Notes opens a side panel, which only shows at lg and up. */}
-            <BarButton label={notesLabel} wide={owner ? "min-w-[92px] px-2 whitespace-nowrap" : true} active={!rail.hidden && tab === "notes"} green={prompterOn} onClick={() => setTab("notes")}><NotebookPen className="h-[22px] w-[22px]" /></BarButton>
-            <BarButton label="Settings" onClick={() => setSettings(true)}><Settings className="h-[22px] w-[22px]" /></BarButton>
-            {owner && v3 && <TipsSwitch onOpen={() => setTab("tips")} />}
-            <div className="mx-1 h-9 w-px bg-[#e4e7ec]" />
+            {barFit !== "tight" && <BarButton compact={barCompact} label={notesLabel} wide={owner ? (barCompact ? "min-w-0 px-1 whitespace-nowrap" : "min-w-[92px] px-2 whitespace-nowrap") : true} active={!rail.hidden && tab === "notes"} green={prompterOn} onClick={() => setTab("notes")}><NotebookPen className="h-[22px] w-[22px]" /></BarButton>}
+            <BarButton compact={barCompact} label="Settings" onClick={() => setSettings(true)}><Settings className="h-[22px] w-[22px]" /></BarButton>
+            {owner && v3 && barFit !== "tight" && <TipsSwitch onOpen={() => setTab("tips")} />}
+            </div>
+            <div className="mx-1 h-9 w-px shrink-0 bg-[#e4e7ec]" />
             <button type="button" onClick={() => leave()} className="flex h-[58px] w-[54px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl bg-white text-[11px] font-bold text-[#b42318] shadow-[inset_0_0_0_1.5px_#b42318] hover:bg-[#b42318] hover:text-white sm:w-[76px] sm:text-xs" data-testid="my-studio-leave"><LogOut className="h-[22px] w-[22px]" />Leave</button>
           </div>
         </div>
@@ -1003,9 +1030,9 @@ export function LeaveDialog({ live, onEnd, onKeep, onCancel }: { live: boolean; 
 }
 
 /** `wide`: only at lg and up (a side panel opens), at the given width if a string. `green`: something it controls is on. */
-function BarButton({ label, onClick, off, active, wide, green, children }: { label: string; onClick: () => void; off?: boolean; active?: boolean; wide?: boolean | string; green?: boolean; children: ReactNode }) {
+function BarButton({ label, onClick, off, active, wide, green, compact, children }: { label: string; onClick: () => void; off?: boolean; active?: boolean; wide?: boolean | string; green?: boolean; compact?: boolean; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active || off ? true : undefined} className={`${wide ? "hidden lg:flex" : "flex"} relative h-[58px] flex-col items-center justify-center gap-1 rounded-xl text-center text-[11px] font-semibold leading-tight sm:text-xs ${typeof wide === "string" ? wide : "w-[54px] px-1 sm:w-auto sm:min-w-[76px] sm:px-2 sm:whitespace-nowrap"} ${off ? "bg-[#d92d20] text-white hover:bg-[#b42318]" : active ? "bg-[#053877] text-white hover:bg-[#042b5c]" : "text-[#344054] hover:bg-[#f2f4f7]"}`} data-testid={green ? "bar-prompter-on" : undefined}>
+    <button type="button" onClick={onClick} aria-pressed={active || off ? true : undefined} className={`${wide ? "hidden lg:flex" : "flex"} relative h-[58px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl text-center text-[11px] font-semibold leading-tight ${compact ? "" : "sm:text-xs"} ${typeof wide === "string" ? wide : compact ? "w-[54px] px-1 sm:w-auto sm:min-w-[56px] sm:px-1 sm:whitespace-nowrap" : "w-[54px] px-1 sm:w-auto sm:min-w-[76px] sm:px-2 sm:whitespace-nowrap"} ${off ? "bg-[#d92d20] text-white hover:bg-[#b42318]" : active ? "bg-[#053877] text-white hover:bg-[#042b5c]" : "text-[#344054] hover:bg-[#f2f4f7]"}`} data-testid={green ? "bar-prompter-on" : undefined}>
       {green && <span className={`absolute right-2 top-2 h-2 w-2 rounded-full ${active ? "bg-[#17b26a] ring-2 ring-white" : "bg-[#079455]"}`} aria-hidden="true" />}
       {children}{label}{green && <span className="sr-only"> (on)</span>}
     </button>
