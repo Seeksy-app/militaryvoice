@@ -12,6 +12,7 @@
 // is the expensive, personal step, so each member gets an allowance a month.
 import crypto from "node:crypto";
 import { adminKeyOk } from "./adminKey.js";
+import { COUNT_CACHE_MS, COUNT_SPENT_KEY, CountError, creditsOf, nichesOf, parseCountReq, runCount } from "./discoveryCount.js";
 import { buildProfile } from "./creatorProfile.js";
 import { registerPodcastRoutes } from "./podchaser.js";
 import type { Express, Request, Response } from "express";
@@ -867,6 +868,64 @@ export function registerDiscoveryRoutes(app: Express): void {
         // Growth (free) creators: their lifetime taste, 3 searches and 3 full profiles; upgrade once either is used up.
         free: getSessionEmail(req) && profile && !(await discoveryOpenTo(String(getSessionEmail(req)))) ? await freeState(String(getSessionEmail(req)).trim().toLowerCase()) : null,
       };
+    }),
+  );
+
+  /**
+   * How many creators match some words, as one number (22 Dec 2026, PM for the year-end infographic). Admin or script key only.
+   *   GET /api/admin/discover/count?platform=instagram|tiktok|youtube|x|twitch&words=veteran,military spouse&mode=keywords|ai
+   *   → { platform, words, mode, total, creditsLeft?, cached }   (no names, handles or pictures: see server/discoveryCount.ts)
+   * Asks the index for one result and keeps only the total. Cached 7 days per request. This route may spend at most 3 credits, ever.
+   */
+  app.get("/api/admin/discover/count", (req, res) =>
+    send(res, async () => {
+      if (!getAdminEmail(req) && !(await adminKeyOk(req))) throw new HttpError(403, "Only an admin can spend credits on this.");
+      res.setHeader("Cache-Control", "no-store");
+      try {
+        const r = parseCountReq(req.query as Record<string, unknown>);
+        return await runCount(r, {
+          spent: async () => Number(await storage.getSetting(COUNT_SPENT_KEY)) || 0,
+          addSpent: async (n) => { await storage.setSetting(COUNT_SPENT_KEY, String(Math.round(((Number(await storage.getSetting(COUNT_SPENT_KEY)) || 0) + n) * 1000) / 1000)); },
+          cachedAnswer: async (k) => {
+            const [row] = await db.select().from(discoveryCache).where(eq(discoveryCache.key, k));
+            if (!row || Date.now() - Date.parse(row.createdAt) >= COUNT_CACHE_MS) return null;
+            try { return JSON.parse(row.payload); } catch { return null; }
+          },
+          saveAnswer: async (k, a) => {
+            const payload = JSON.stringify(a); const createdAt = new Date().toISOString();
+            await db.insert(discoveryCache).values({ key: k, payload, createdAt }).onConflictDoUpdate({ target: discoveryCache.key, set: { payload, createdAt } });
+          },
+          search: (body) => ic("/discovery/", body),
+          estimate: priceOf("/discovery/", { paging: { limit: 1 } }),
+          balance: async () => creditsOf(await credits()),
+        });
+      } catch (e) {
+        if (e instanceof CountError) throw new HttpError(e.status, e.message);
+        throw e;
+      }
+    }),
+  );
+
+  /**
+   * The index's FREE niche labels (0 credits), to see whether it has a military, veteran or military-spouse niche.
+   *   GET /api/admin/discover/niches?platform=instagram|tiktok|youtube&level=niche|sub-niche&search=&offset=
+   *   → { platform, level, search, items, militaryMatches }   labels only
+   */
+  app.get("/api/admin/discover/niches", (req, res) =>
+    send(res, async () => {
+      if (!getAdminEmail(req) && !(await adminKeyOk(req))) throw new HttpError(403, "Admins only.");
+      res.setHeader("Cache-Control", "no-store");
+      const platform = ["instagram", "tiktok", "youtube"].includes(String(req.query.platform)) ? String(req.query.platform) : "instagram";
+      const level = req.query.level === "sub-niche" ? "sub-niche" : "niche";
+      const search = String(req.query.search ?? "").trim().slice(0, 60);
+      const offset = Math.max(0, Math.floor(Number(req.query.offset) || 0));
+      const qs = new URLSearchParams({ platform, ...(search ? { search } : {}), ...(offset ? { offset: String(offset) } : {}) });
+      const r = await fetch(`${BASE}/discovery/classifier/${level}/?${qs}`, { headers: { authorization: `Bearer ${key()}` } });
+      const text = await r.text();
+      if (!r.ok) throw new HttpError(502, `The index's niche list answered ${r.status}.`);
+      let json: unknown = null;
+      try { json = JSON.parse(text); } catch { /* not JSON */ }
+      return { platform, level, search, offset, ...nichesOf(json) };
     }),
   );
 
