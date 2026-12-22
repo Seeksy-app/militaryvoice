@@ -1102,12 +1102,89 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Watch one, take part in one, or put on your own."
    ],
    [
+    "h2",
+    "From PFC to Retired Marine to Author with Chas Henry"
+   ],
+   [
     "p",
-    "Nothing scheduled yet. Check back soon."
+    "Recording with Chas Henry."
+   ],
+   [
+    "a",
+    "See the show",
+    "/warriorsvoice"
+   ],
+   [
+    "h2",
+    "Recording with Ronald Perez"
+   ],
+   [
+    "p",
+    "Recording with Ronald Perez."
+   ],
+   [
+    "a",
+    "See the show",
+    "/warriorsvoice"
+   ],
+   [
+    "h2",
+    "Recording with Rodney Lawson"
+   ],
+   [
+    "p",
+    "Recording with Rodney Lawson."
+   ],
+   [
+    "a",
+    "See the show",
+    "/warriorsvoice"
+   ],
+   [
+    "h2",
+    "How Deployments Changed My Battle Rhythm"
+   ],
+   [
+    "a",
+    "See the show",
+    "/warriorsvoice"
+   ],
+   [
+    "h2",
+    "Recording with Surinder Goode"
+   ],
+   [
+    "p",
+    "Recording with Surinder Goode."
+   ],
+   [
+    "a",
+    "See the show",
+    "/warriorsvoice"
    ],
    [
     "h2",
     "Past events"
+   ],
+   [
+    "a",
+    "Friday, December 18 Holiday Stress, Gratitude, and Finding Your Community with LaFern Cusack Listen",
+    "/event/holiday-stress-gratitude-and-finding-your-commun"
+   ],
+   [
+    "a",
+    "Friday, December 11 Managing Holiday Season Stress for Military Families Listen",
+    "/event/managing-holiday-season-stress-for-military-fami"
+   ],
+   [
+    "a",
+    "Monday, December 7 Scott Mann on Task Force Pineapple, storytelling, and healing Listen",
+    "/event/scott-mann-on-task-force-pineapple-storytelling-"
+   ],
+   [
+    "a",
+    "Friday, November 27 Uber Connector - Gayle Goldner Listen",
+    "/event/uber-connector-gayle-goldner"
    ],
    [
     "a",
@@ -1379,11 +1456,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Your show on your own YouTube, too",
-    "/help/youtube"
-   ],
-   [
-    "li",
     "Live, or a recorded episode",
     "/prepare"
    ],
@@ -1516,7 +1588,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Record in your studio",
-    "/help/studio#record"
+    "/help/record-in-your-studio"
    ],
    [
     "li",
@@ -1554,11 +1626,16 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "8 articles"
+    "10 articles"
    ],
    [
     "p",
     "Trim and cut your episode, add music, fix up clips, and post them."
+   ],
+   [
+    "li",
+    "Make clips with captions",
+    "/help/clips-with-captions"
    ],
    [
     "li",
@@ -1597,6 +1674,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "Post a clip to social media",
+    "/help/post-a-clip"
+   ],
+   [
+    "li",
     "Post an episode or its clips",
     "/help/postify#post"
    ],
@@ -1606,11 +1688,16 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "15 articles"
+    "16 articles"
    ],
    [
     "p",
     "Your show in Apple and Spotify, your segment on your channel, your Zoom recordings in your Library."
+   ],
+   [
+    "li",
+    "Host your podcast",
+    "/help/host-your-podcast"
    ],
    [
     "li",
@@ -1649,8 +1736,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Your show on your own YouTube, too",
-    "/help/youtube"
+    "Connect your YouTube channel",
+    "/help/connect-youtube"
    ],
    [
     "li",
@@ -1722,7 +1809,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Invite a guest onto your podcast",
-    "/help/guests#invite"
+    "/help/invite-a-guest"
    ],
    [
     "li",
@@ -1732,7 +1819,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Find a guest for your show",
-    "/help/guests#find"
+    "/help/find-a-guest"
    ],
    [
     "li",
@@ -1763,8 +1850,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Plans and billing",
-    "/help/account#plans"
+    "Change or cancel your plan",
+    "/help/change-your-plan"
    ],
    [
     "li",
@@ -2480,6 +2567,785 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "p",
     "We read each airline's own pages. Rules change, so confirm with the airline before you fly."
+   ]
+  ]
+ },
+ "/help/host-your-podcast": {
+  "title": "Host your podcast — MilitaryVoices.io help",
+  "description": "Create your show here in about five minutes. We help you with the name, the description and the cover.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "h1",
+    "Host your podcast"
+   ],
+   [
+    "p",
+    "Create your show here in about five minutes. We help you with the name, the description and the cover."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Podcast."
+   ],
+   [
+    "li",
+    "2 Step 2: Press Create my podcast."
+   ],
+   [
+    "li",
+    "3 Step 3: Answer five short questions about your show. Press Next after each one."
+   ],
+   [
+    "li",
+    "4 Step 4: Pick a name, or type your own. Press Next."
+   ],
+   [
+    "li",
+    "5 Step 5: Read the description and change anything you like. Press Next."
+   ],
+   [
+    "li",
+    "6 Step 6: Pick a cover, then press Create my show."
+   ],
+   [
+    "li",
+    "7 Step 7: Pick how you'll record your first episode: Record in your studio, Upload an episode or Use Zoom."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "You'd like a different name or cover."
+   ],
+   [
+    "dd",
+    "Open Podcast, then Show details. You can change them any time."
+   ],
+   [
+    "dt",
+    "None of the covers is right."
+   ],
+   [
+    "dd",
+    "Press Make three more, or Use my own picture: a square JPG or PNG, at least 1400 pixels wide."
+   ],
+   [
+    "dt",
+    "Your podcast is already on another host."
+   ],
+   [
+    "dd",
+    "Press Bring in my podcast on the first screen instead. Your episodes come with it."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Get your podcast on Apple Podcasts and Spotify",
+    "/help/podcast#list"
+   ],
+   [
+    "li",
+    "Invite a guest",
+    "/help/invite-a-guest"
+   ],
+   [
+    "li",
+    "Make clips with captions",
+    "/help/clips-with-captions"
+   ],
+   [
+    "p",
+    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+   ]
+  ]
+ },
+ "/help/invite-a-guest": {
+  "title": "Invite a guest — MilitaryVoices.io help",
+  "description": "Send your guest one email with the day, the place, and a few questions to answer before you record.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "h1",
+    "Invite a guest"
+   ],
+   [
+    "p",
+    "Send your guest one email with the day, the place, and a few questions to answer before you record."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "Have your guest's email address."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Guests, then Invite a guest."
+   ],
+   [
+    "li",
+    "2 Step 2: Type your guest's name and email under Guest's name and Guest's email."
+   ],
+   [
+    "li",
+    "3 Step 3: Under Where will you record or go live?, pick your studio, Zoom or another place."
+   ],
+   [
+    "li",
+    "4 Step 4: Under When is the interview?, pick the day and time."
+   ],
+   [
+    "li",
+    "5 Step 5: Want to ask them something first? Press + Add your own questions and type them in."
+   ],
+   [
+    "li",
+    "6 Step 6: Press Send invite. We email them from you, and their answers come back to you."
+   ],
+   [
+    "li",
+    "7 Step 7: When they answer, press Your invitations, then See answers next to their name."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Send invite is grey."
+   ],
+   [
+    "dd",
+    "Fill in both your guest's name and email."
+   ],
+   [
+    "dt",
+    "Your guest didn't get the email."
+   ],
+   [
+    "dd",
+    "In Your invitations, press Fix email or resend next to their name, check the address, and send it again."
+   ],
+   [
+    "dt",
+    "You're not ready to send."
+   ],
+   [
+    "dd",
+    "Just leave. Your invite saves itself as a draft. Find it under Drafts at the top of the page."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Let guests pick a time on your booking page",
+    "/help/guests#booking"
+   ],
+   [
+    "li",
+    "Find guests for your show",
+    "/help/guests#find"
+   ],
+   [
+    "li",
+    "Record in your studio",
+    "/help/studio"
+   ],
+   [
+    "p",
+    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+   ]
+  ]
+ },
+ "/help/clips-with-captions": {
+  "title": "Make clips with captions — MilitaryVoices.io help",
+  "description": "Turn one episode into short, captioned clips for social media, plus a clean copy of the whole episode.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "h1",
+    "Make clips with captions"
+   ],
+   [
+    "p",
+    "Turn one episode into short, captioned clips for social media, plus a clean copy of the whole episode."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "Your first episode is free. After that, each one uses credits from your plan."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Pōstify."
+   ],
+   [
+    "li",
+    "2 Step 2: Drop your video into Add a recording, or pick an episode under From your podcast."
+   ],
+   [
+    "li",
+    "3 Step 3: Want plain captions instead of animated ones? Press Options and pick Classic."
+   ],
+   [
+    "li",
+    "4 Step 4: Press Start Pōstify."
+   ],
+   [
+    "li",
+    "5 Step 5: Wait a few minutes. You can leave this page; we email you when your clips are ready."
+   ],
+   [
+    "li",
+    "6 Step 6: In the menu, under Pōstify, press Clips. Press a clip to play it."
+   ],
+   [
+    "li",
+    "7 Step 7: To change a clip's words or captions, press ⋯ under it, then Edit text and captions."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Start Pōstify isn't there."
+   ],
+   [
+    "dd",
+    "You're out of credits. Pick a plan or add credits on the same screen."
+   ],
+   [
+    "dt",
+    "Your video won't upload."
+   ],
+   [
+    "dd",
+    "Use an MP4, MOV or WebM file, up to 2GB."
+   ],
+   [
+    "dt",
+    "A caption word is wrong."
+   ],
+   [
+    "dd",
+    "Fix it in Edit text and captions. The clip is made again with your change."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Post your clips to social media",
+    "/help/postify#post"
+   ],
+   [
+    "li",
+    "Trim your episode and add music",
+    "/help/postify"
+   ],
+   [
+    "li",
+    "How credits work",
+    "/help/credits"
+   ],
+   [
+    "p",
+    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+   ]
+  ]
+ },
+ "/help/connect-youtube": {
+  "title": "Connect your YouTube channel — MilitaryVoices.io help",
+  "description": "Connect once. Then every time you go live in your studio, your show goes live on your YouTube channel too.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "h1",
+    "Connect your YouTube channel"
+   ],
+   [
+    "p",
+    "Connect once. Then every time you go live in your studio, your show goes live on your YouTube channel too."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "Live streaming has to be on for your channel. YouTube can take up to a day to turn it on the first time, so do it a day ahead in YouTube Studio."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Studios."
+   ],
+   [
+    "li",
+    "2 Step 2: At the top, press Connections."
+   ],
+   [
+    "li",
+    "3 Step 3: Under Add another place, press YouTube."
+   ],
+   [
+    "li",
+    "4 Step 4: Press Connect YouTube."
+   ],
+   [
+    "li",
+    "5 Step 5: Sign in with the Google account that owns your channel. When Google asks, press Continue."
+   ],
+   [
+    "li",
+    "6 Step 6: You're back on Studios. YouTube now shows in colour at the top, so it's ready to go."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "It didn't connect"
+   ],
+   [
+    "dd",
+    "Press Connect YouTube again. Or press or paste a stream key and paste the key from YouTube Studio."
+   ],
+   [
+    "dt",
+    "YouTube says your channel can't go live yet"
+   ],
+   [
+    "dd",
+    "Turn on live streaming in YouTube Studio and wait up to a day."
+   ],
+   [
+    "dt",
+    "You want to skip YouTube for one show"
+   ],
+   [
+    "dd",
+    "In Connections, switch YouTube off. Switch it back on next time."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Record in your studio",
+    "/help/record-in-your-studio"
+   ],
+   [
+    "li",
+    "Post a clip to social media",
+    "/help/post-a-clip"
+   ],
+   [
+    "li",
+    "Use a stream key instead",
+    "/help/youtube#key"
+   ],
+   [
+    "p",
+    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+   ]
+  ]
+ },
+ "/help/post-a-clip": {
+  "title": "Post a clip to social media — MilitaryVoices.io help",
+  "description": "Send a clip to Instagram, TikTok, YouTube and your other accounts, now or at a time you pick.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "h1",
+    "Post a clip to social media"
+   ],
+   [
+    "p",
+    "Send a clip to Instagram, TikTok, YouTube and your other accounts, now or at a time you pick."
+   ],
+   [
+    "h2",
+    "Before you start"
+   ],
+   [
+    "li",
+    "Connect your accounts once: in the menu press Social media post, then Connect accounts."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, under Pōstify, press Clips."
+   ],
+   [
+    "li",
+    "2 Step 2: Find your clip and press Post under it."
+   ],
+   [
+    "li",
+    "3 Step 3: Under Where it goes, untick any account you want to skip."
+   ],
+   [
+    "li",
+    "4 Step 4: Under When, pick Next open slot, Now or Pick a time."
+   ],
+   [
+    "li",
+    "5 Step 5: Check the Title and the Caption. Change any words you like."
+   ],
+   [
+    "li",
+    "6 Step 6: Press the blue button at the bottom. It says what will happen, like Schedule for a day and time."
+   ],
+   [
+    "li",
+    "7 Step 7: To see what's going out and when, press Calendar in the menu."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "An account is greyed out"
+   ],
+   [
+    "dd",
+    "Press it. It says why, and how to fix it, like connecting it again."
+   ],
+   [
+    "dt",
+    "A post says Waiting on YouTube's daily limit"
+   ],
+   [
+    "dd",
+    "Nothing to do. We send it again after 3 AM Eastern."
+   ],
+   [
+    "dt",
+    "No clips yet"
+   ],
+   [
+    "dd",
+    "Make them first: see Make clips with captions."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Make clips with captions",
+    "/help/clips-with-captions"
+   ],
+   [
+    "li",
+    "Post a whole episode or a picture",
+    "/help/postify#post"
+   ],
+   [
+    "li",
+    "Connect your YouTube channel",
+    "/help/connect-youtube"
+   ],
+   [
+    "p",
+    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+   ]
+  ]
+ },
+ "/help/record-in-your-studio": {
+  "title": "Record in your studio — MilitaryVoices.io help",
+  "description": "Record your show with your guests. A few minutes later it's in your Library, ready for clips.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "h1",
+    "Record in your studio"
+   ],
+   [
+    "p",
+    "Record your show with your guests. A few minutes later it's in your Library, ready for clips."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Studios, then Open."
+   ],
+   [
+    "li",
+    "2 Step 2: Check your picture, your sound and your name on screen. Then press Enter studio."
+   ],
+   [
+    "li",
+    "3 Step 3: Press Invite guests at the top. It copies your link. Send it to your guest by text or email."
+   ],
+   [
+    "li",
+    "4 Step 4: Press Record. A red timer shows it's running."
+   ],
+   [
+    "li",
+    "5 Step 5: When something good happens, press Mark a clip. We'll make a clip of that moment."
+   ],
+   [
+    "li",
+    "6 Step 6: When you're done, press Stop beside the timer."
+   ],
+   [
+    "li",
+    "7 Step 7: In the menu, press Library. Your recording is there a minute or two later, and we email you."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "No picture or sound"
+   ],
+   [
+    "dd",
+    "Press the camera icon in your browser's address bar, allow the camera and microphone, then reload."
+   ],
+   [
+    "dt",
+    "Record doesn't start"
+   ],
+   [
+    "dd",
+    "The recorder needs a camera on. Turn yours on and press Record again."
+   ],
+   [
+    "dt",
+    "Your guest can't get in"
+   ],
+   [
+    "dd",
+    "Press Invite guests again and send them the link once more."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Invite a guest",
+    "/help/invite-a-guest"
+   ],
+   [
+    "li",
+    "Make clips with captions",
+    "/help/clips-with-captions"
+   ],
+   [
+    "li",
+    "Connect your YouTube channel",
+    "/help/connect-youtube"
+   ],
+   [
+    "p",
+    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+   ]
+  ]
+ },
+ "/help/change-your-plan": {
+  "title": "Change or cancel your plan — MilitaryVoices.io help",
+  "description": "Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "h1",
+    "Change or cancel your plan"
+   ],
+   [
+    "p",
+    "Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way."
+   ],
+   [
+    "li",
+    "1 Step 1: Press your picture at the top right, then Plan & billing."
+   ],
+   [
+    "li",
+    "2 Step 2: To start a plan, press Upgrade to Scale or Upgrade to Pro, then pay on the secure Stripe page."
+   ],
+   [
+    "li",
+    "3 Step 3: Already on a plan? Press Manage billing."
+   ],
+   [
+    "li",
+    "4 Step 4: Stripe's secure billing page comes up. Change your card, see your invoices, or cancel your plan there."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "A payment didn't go through"
+   ],
+   [
+    "dd",
+    "Your plan says so. Press Manage billing and update your card."
+   ],
+   [
+    "dt",
+    "There's no Manage billing button"
+   ],
+   [
+    "dd",
+    "Your plan is a gift from us. Press Ask Alex to change it."
+   ],
+   [
+    "dt",
+    "You only need more credits"
+   ],
+   [
+    "dd",
+    "Buy a credit pack on Plan & billing. Packs don't run out."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "How credits work",
+    "/help/credits"
+   ],
+   [
+    "li",
+    "What's free on Growth",
+    "/help/account#free"
+   ],
+   [
+    "p",
+    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
+   ]
+  ]
+ },
+ "/help/find-a-guest": {
+  "title": "Find a guest — MilitaryVoices.io help",
+  "description": "Search people who've been guests on other podcasts, the most-booked first, and invite them onto your show.",
+  "blocks": [
+   [
+    "a",
+    "All help",
+    "/help"
+   ],
+   [
+    "h1",
+    "Find a guest"
+   ],
+   [
+    "p",
+    "Search people who've been guests on other podcasts, the most-booked first, and invite them onto your show."
+   ],
+   [
+    "li",
+    "1 Step 1: In the menu, press Guests, then Find guests."
+   ],
+   [
+    "li",
+    "2 Step 2: Type a topic they're known for, or a name. Then press Search."
+   ],
+   [
+    "li",
+    "3 Step 3: Press someone in the results, like Jordan Demo here, to see their shows and recent episodes."
+   ],
+   [
+    "li",
+    "4 Step 4: Press Invite to my show. Your invite opens with their name filled in."
+   ],
+   [
+    "li",
+    "5 Step 5: Not ready yet? Press Save to Guests. They wait under Saved guests."
+   ],
+   [
+    "h2",
+    "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Nobody comes up"
+   ],
+   [
+    "dd",
+    "Try a wider topic, like “leadership” instead of a job title."
+   ],
+   [
+    "dt",
+    "You need their email"
+   ],
+   [
+    "dd",
+    "On their page, press Find their email. It works when they have an X account on file."
+   ],
+   [
+    "h2",
+    "Related"
+   ],
+   [
+    "li",
+    "Invite a guest",
+    "/help/invite-a-guest"
+   ],
+   [
+    "li",
+    "Your booking page",
+    "/help/guests#booking"
+   ],
+   [
+    "li",
+    "Record in your studio",
+    "/help/record-in-your-studio"
+   ],
+   [
+    "p",
+    "Still stuck? Press Ask Alex at the bottom of any page, or email hello@militaryvoices.ai."
    ]
   ]
  },
@@ -5452,4 +6318,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Most asked"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Most asked"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/zoom-story","Your Zoom calls, turned into episodes and clips on their own"],["/help/youtube","Your show on your own YouTube, too"],["/help/facebook","Your show on Facebook Live, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","What uses credits"],["/help/account","Your plan, credits, and what you deleted"]];

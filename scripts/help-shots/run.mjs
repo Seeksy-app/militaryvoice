@@ -12,7 +12,7 @@
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import sharp from "sharp";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -46,15 +46,35 @@ async function makeAssets() {
   };
   vid("episode.mp4", "1280x720", "The Demo Show", 20);
   vid("clip.mp4", "720x1280", "Demo clip", 6);
+  // The studio's camera and mic: a drawn figure in a room (no real face) and a low tone, fed to Chrome as its devices.
+  if (!existsSync(join(ASSETS, "cam.y4m"))) {
+    const cam = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9d3df"/><stop offset="1" stop-color="#8fa1b6"/></linearGradient></defs><rect width="1280" height="720" fill="url(#g)"/><rect x="900" y="90" width="260" height="380" rx="8" fill="#e8edf3" opacity=".55"/><rect x="120" y="470" width="220" height="250" rx="6" fill="#6b7f96" opacity=".35"/><circle cx="640" cy="300" r="120" fill="#3b4b5f"/><path d="M360 720c20-190 140-270 280-270s260 80 280 270z" fill="#3b4b5f"/></svg>`;
+    await sharp(Buffer.from(cam)).png().toFile(join(ASSETS, "cam.png"));
+    execFileSync("ffmpeg", ["-loglevel", "error", "-loop", "1", "-i", join(ASSETS, "cam.png"), "-t", "1", "-r", "15", "-pix_fmt", "yuv420p", "-y", join(ASSETS, "cam.y4m")]);
+  }
+  if (!existsSync(join(ASSETS, "mic.wav"))) execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=220:duration=5", "-y", join(ASSETS, "mic.wav")]);
+}
+
+/**
+ * The studio needs a real media server to open. Articles with `livekit: true` get a throwaway one on this machine
+ * (`livekit-server --dev`, brew install livekit), started here if it isn't running and stopped at the end.
+ */
+let livekit = null;
+async function ensureLivekit() {
+  const up = () => fetch("http://127.0.0.1:7880").then(() => true, () => false);
+  if (await up()) return;
+  livekit = spawn("livekit-server", ["--dev", "--bind", "127.0.0.1"], { stdio: "ignore" });
+  livekit.on("error", () => { throw new Error("livekit-server isn't installed: brew install livekit"); });
+  for (let i = 0; i < 40 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250));
 }
 
 const FILES = { "/__demo/cover1.png": "cover1.png", "/__demo/cover2.png": "cover2.png", "/__demo/cover3.png": "cover3.png", "/__demo/episode.mp4": "episode.mp4", "/__demo/clip.mp4": "clip.mp4" };
 
 // ---- The page ---------------------------------------------------------------------------------------------------
-const HIDE = `[data-testid="button-help-open"],[data-testid="button-checklist-open"],[data-testid="panel-checklist"]{display:none!important}`;
+const HIDE = `[data-testid="button-help-open"],[data-testid="button-checklist-open"],[data-testid="panel-checklist"],[data-testid="guide"]{display:none!important}`;
 
 async function newPage(browser, extra = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: "light", locale: "en-US", timezoneId: "America/New_York" });
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: "light", locale: "en-US", timezoneId: "America/New_York", permissions: ["camera", "microphone"] });
   await ctx.addInitScript(() => { try { localStorage.setItem("theme", "light"); } catch { /* */ } });
   const page = await ctx.newPage();
   const routes = { ...baseRoutes, ...extra };
@@ -64,7 +84,7 @@ async function newPage(browser, extra = {}) {
     if (!f) return r.fulfill({ status: 404 });
     r.fulfill({ status: 200, contentType: f.endsWith(".png") ? "image/png" : "video/mp4", body: readFileSync(join(ASSETS, f)) });
   });
-  await page.route("**/api/**", (r) => {
+  await page.route("**/api/**", async (r) => {
     const req = r.request(), u = new URL(req.url());
     const key = `${req.method()} ${u.pathname}`;
     let v = routes[key + u.search] ?? routes[key];
@@ -72,7 +92,7 @@ async function newPage(browser, extra = {}) {
       const pat = Object.keys(routes).find((k) => k.includes("*") && new RegExp(`^${k.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+")}$`).test(key));
       v = pat ? routes[pat] : undefined;
     }
-    if (typeof v === "function") v = v(req);
+    if (typeof v === "function") v = await v(req);
     if (v && typeof v === "object" && "file" in v) return r.fulfill({ status: 200, contentType: "video/mp4", body: readFileSync(join(ASSETS, v.file)) });
     if (v === undefined) { missing.add(key); v = req.method() === "GET" ? null : {}; }
     const [status, body] = Array.isArray(v) && typeof v[0] === "number" && v.length === 2 ? v : [200, v];
@@ -138,12 +158,13 @@ await makeAssets();
 const vite = await createServer({ configFile: join(root, "vite.config.ts"), logLevel: "error", server: { port: 5198 } });
 await vite.listen();
 const ORIGIN = "http://localhost:5198";
-const browser = await chromium.launch({ channel: "chrome" });
+const browser = await chromium.launch({ channel: "chrome", args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-video-capture=${join(ASSETS, "cam.y4m")}`, `--use-file-for-fake-audio-capture=${join(ASSETS, "mic.wav")}`] });
 const want = process.argv.slice(2);
 let failed = 0;
 try {
   for (const a of ARTICLES.filter((x) => !want.length || want.includes(x.slug))) {
     console.log(a.slug);
+    if (a.livekit) await ensureLivekit();
     const page = await newPage(browser, a.routes);
     try {
       await a.shots({ page, go: async (path) => { await page.goto(ORIGIN + path); await settle(page); }, settle: () => settle(page), mark: (...l) => mark(page, l), shoot: (file, opts) => shoot(page, file, opts) });
@@ -159,6 +180,7 @@ try {
 } finally {
   await browser.close();
   await vite.close();
+  livekit?.kill();
 }
 writeFileSync(join(ASSETS, "last-run.txt"), new Date().toISOString());
 process.exit(failed ? 1 : 0);

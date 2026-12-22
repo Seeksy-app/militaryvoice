@@ -3,15 +3,19 @@
 // article text and writes server/helpArticles.ts. Re-run after changing any
 // help article, FAQ or the podcaster guide, then commit:
 //   node scripts/build-help-kb.mjs [origin]
+// To build it from this checkout before a release (so new articles reach Alex in the same push), run the client
+// (npx vite --port 5199) and pass http://localhost:5199: the text still names www.militaryvoices.io.
 import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { writeFileSync } from "node:fs";
 import { promisify } from "node:util";
 
 const ORIGIN = (process.argv[2] || "https://www.militaryvoices.io").replace(/\/+$/, "");
+const SHOWN = /localhost|127\.0\.0\.1/.test(ORIGIN) ? "www.militaryvoices.io" : ORIGIN.replace(/^https?:\/\//, "");
 const CHROME = process.env.CHROME || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const PAGES = [
   ["/help/host-your-podcast", "platform"], ["/help/invite-a-guest", "platform"], ["/help/clips-with-captions", "platform"],
+  ["/help/connect-youtube", "platform"], ["/help/post-a-clip", "platform"], ["/help/record-in-your-studio", "platform"], ["/help/change-your-plan", "platform"], ["/help/find-a-guest", "platform"],
   ["/help/studio", "platform"], ["/help/booth", "platform"], ["/help/library", "platform"], ["/help/postify", "platform"], ["/help/podcast", "platform"],
   ["/help/youtube", "platform"], ["/help/facebook", "platform"], ["/help/zoom", "platform"], ["/help/send-a-recording", "platform"], ["/help/zoom-story", "platform"], ["/help/smartlink", "platform"], ["/help/guests", "platform"], ["/help/stats", "platform"],
   ["/help/account", "platform"], ["/help/credits", "platform"], ["/features", "platform"], ["/faq?all", "marathon"], ["/prepare", "marathon"],
@@ -34,7 +38,9 @@ const text = (html) => {
 const relay = createServer(async (req, res) => {
   if (req.method !== "GET" || req.url.split("?")[0] === "/api/radio") { res.writeHead(503).end(); return; }
   try {
-    const r = await fetch(ORIGIN + req.url, { headers: { accept: req.headers.accept ?? "*/*" } });
+    // From a local client, the page's own data (/api, GET only) still comes from the live site, as it would for a visitor.
+    const from = req.url.startsWith("/api/") && SHOWN !== ORIGIN.replace(/^https?:\/\//, "") ? `https://${SHOWN}` : ORIGIN;
+    const r = await fetch(from + req.url, { headers: { accept: req.headers.accept ?? "*/*" } });
     res.writeHead(r.status, { "content-type": r.headers.get("content-type") ?? "application/octet-stream" }).end(Buffer.from(await r.arrayBuffer()));
   } catch { res.writeHead(502).end(); }
 });
@@ -46,7 +52,7 @@ for (const [path, kind] of PAGES) {
   const { stdout: html } = await promisify(execFile)(CHROME, ["--headless=new", "--disable-gpu", "--virtual-time-budget=15000", "--dump-dom", READ_FROM + path], { encoding: "utf8", maxBuffer: 50e6 });
   const t = text(html);
   if (t.length < 400) throw new Error(`${path} came back nearly empty (${t.length} chars)`);
-  out.push(`=== ${kind === "marathon" ? "THE PODCAST MARATHON (yearly event)" : "MILITARYVOICES.IO PLATFORM"} · ${ORIGIN.replace(/^https?:\/\//, "")}${path.replace(/\?.*$/, "")} ===\n${t}`);
+  out.push(`=== ${kind === "marathon" ? "THE PODCAST MARATHON (yearly event)" : "MILITARYVOICES.IO PLATFORM"} · ${SHOWN}${path.replace(/\?.*$/, "")} ===\n${t}`);
   console.log(path, t.length, "chars");
 }
 relay.close();

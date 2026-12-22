@@ -16,6 +16,15 @@ export const PUBLIC_PATHS: readonly string[] = [
 ];
 /** Help articles in the help centre (/help/booth is left out while Radio is off; /help/rooms redirects to /help/studio). */
 export const HELP_PAGES: readonly { path: string; title: string }[] = [
+  // One-task guides (help rebuild, 22 Dec): client/src/lib/helpGuides.ts.
+  { path: "/help/host-your-podcast", title: "Host your podcast" },
+  { path: "/help/invite-a-guest", title: "Invite a guest" },
+  { path: "/help/clips-with-captions", title: "Make clips with captions" },
+  { path: "/help/connect-youtube", title: "Connect your YouTube channel" },
+  { path: "/help/post-a-clip", title: "Post a clip to social media" },
+  { path: "/help/record-in-your-studio", title: "Record in your studio" },
+  { path: "/help/change-your-plan", title: "Change or cancel your plan" },
+  { path: "/help/find-a-guest", title: "Find a guest" },
   { path: "/help/podcast", title: "Host your podcast: publish episodes, your RSS feed, Apple and Spotify" },
   { path: "/help/studio", title: "The Studio: invite guests, scenes, record and go live" },
   { path: "/help/guests", title: "Invite podcast guests" },

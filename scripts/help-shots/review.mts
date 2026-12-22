@@ -33,6 +33,7 @@ for (const g of guides) {
   for (const r of g.related) if (!KNOWN.has(r.href.split("#")[0])) fail(g.slug, `related link goes nowhere: ${r.href}`);
   for (const [i, s] of g.steps.entries()) {
     if (/\*\*[^*]+\*\*/.test(s.text) === false && /press|pick|type|tick|open/i.test(s.text)) fail(g.slug, `step ${i + 1} names a control without bolding it`);
+    if (s.external) { if (s.shot) fail(g.slug, `step ${i + 1} is on another site but has a picture`); continue; }
     if (!s.shot) { fail(g.slug, `step ${i + 1} has no screenshot`); continue; }
     if (!s.alt) fail(g.slug, `step ${i + 1} has no alt text`);
     const f = join(root, "client/public/help/shots", s.shot);
@@ -47,8 +48,9 @@ const vite = await createServer({ configFile: join(root, "vite.config.ts"), logL
 await vite.listen();
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  for (const [name, viewport, mobile] of [["desktop", { width: 1440, height: 900 }, false], ["phone", { width: 390, height: 844 }, true]] as const) {
-    const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, colorScheme: "light" });
+  const views = [["desktop", { width: 1440, height: 900 }, false, "light"], ["phone", { width: 390, height: 844 }, true, "light"], ["desktop-dark", { width: 1440, height: 900 }, false, "dark"], ["phone-dark", { width: 390, height: 844 }, true, "dark"]] as const;
+  for (const [name, viewport, mobile, colorScheme] of views) {
+    const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, colorScheme });
     const page = await ctx.newPage();
     await page.route("**/api/**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: '{"message":"Signed out"}' }));
     const errs: string[] = [];

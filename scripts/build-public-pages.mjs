@@ -19,6 +19,8 @@ const DIST = "dist/public";
 // Marathon's, a past event), and the two unlisted ones; and the help articles (the help centre's, less Radio's booth).
 const PAGES = [
   "/", "/pricing", "/features", "/discover", "/directory", "/events", "/for-brands", "/about-us", "/help", "/privacy", "/terms", "/military-travel-benefits",
+  "/help/host-your-podcast", "/help/invite-a-guest", "/help/clips-with-captions", "/help/connect-youtube", "/help/post-a-clip",
+  "/help/record-in-your-studio", "/help/change-your-plan", "/help/find-a-guest",
   "/help/podcast", "/help/studio", "/help/guests", "/help/postify", "/help/library", "/help/send-a-recording", "/help/zoom", "/help/zoom-story",
   "/help/youtube", "/help/facebook", "/help/smartlink", "/help/stats", "/help/credits", "/help/account",
 ];

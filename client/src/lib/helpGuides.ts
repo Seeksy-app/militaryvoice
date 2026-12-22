@@ -13,6 +13,8 @@ export interface GuideStep {
   /** File name under /help/shots, without the folder. */
   shot?: string;
   alt?: string;
+  /** The step happens on another company's page (Google's sign-in, Stripe's billing page), so it has no picture of ours. */
+  external?: boolean;
 }
 
 export interface HelpGuide {
@@ -107,6 +109,125 @@ export const HELP_GUIDES: HelpGuide[] = [
       { title: "How credits work", href: "/help/credits" },
     ],
     screens: ["Pōstify: pick a recording", "Pōstify: ready", "Pōstify: working", "Pōstify: clips"],
+  },
+  {
+    slug: "connect-youtube",
+    title: "Connect your YouTube channel",
+    lead: "Connect once. Then every time you go live in your studio, your show goes live on your YouTube channel too.",
+    before: ["Live streaming has to be on for your channel. YouTube can take up to a day to turn it on the first time, so do it a day ahead in YouTube Studio."],
+    steps: [
+      { text: "In the menu, press **Studios**.", shot: "connect-youtube-1.webp", alt: "The menu, with Studios marked" },
+      { text: "At the top, press **Connections**.", shot: "connect-youtube-2.webp", alt: "Studios, with the Connections button marked at the top" },
+      { text: "Under **Add another place**, press **YouTube**.", shot: "connect-youtube-3.webp", alt: "Connections, with YouTube marked under Add another place" },
+      { text: "Press **Connect YouTube**.", shot: "connect-youtube-4.webp", alt: "Connections, with the Connect YouTube button marked" },
+      { text: "Sign in with the Google account that owns your channel. When Google asks, press **Continue**.", external: true },
+      { text: "You're back on **Studios**. YouTube now shows in colour at the top, so it's ready to go.", shot: "connect-youtube-6.webp", alt: "Studios, with the YouTube mark in colour at the top" },
+    ],
+    problems: [
+      ["It didn't connect", "Press **Connect YouTube** again. Or press **or paste a stream key** and paste the key from YouTube Studio."],
+      ["YouTube says your channel can't go live yet", "Turn on live streaming in YouTube Studio and wait up to a day."],
+      ["You want to skip YouTube for one show", "In **Connections**, switch YouTube off. Switch it back on next time."],
+    ],
+    related: [
+      { title: "Record in your studio", href: "/help/record-in-your-studio" },
+      { title: "Post a clip to social media", href: "/help/post-a-clip" },
+      { title: "Use a stream key instead", href: "/help/youtube#key" },
+    ],
+    screens: ["Studios", "Studios: Connections"],
+  },
+  {
+    slug: "post-a-clip",
+    title: "Post a clip to social media",
+    lead: "Send a clip to Instagram, TikTok, YouTube and your other accounts, now or at a time you pick.",
+    before: ["Connect your accounts once: in the menu press **Social media post**, then **Connect accounts**."],
+    steps: [
+      { text: "In the menu, under **Pōstify**, press **Clips**.", shot: "post-a-clip-1.webp", alt: "The menu, with Clips marked under Pōstify" },
+      { text: "Find your clip and press **Post** under it.", shot: "post-a-clip-2.webp", alt: "A clip, with its Post button marked" },
+      { text: "Under **Where it goes**, untick any account you want to skip.", shot: "post-a-clip-3.webp", alt: "The post window, with Where it goes marked" },
+      { text: "Under **When**, pick **Next open slot**, **Now** or **Pick a time**.", shot: "post-a-clip-4.webp", alt: "The post window, with the When choices marked" },
+      { text: "Check the **Title** and the **Caption**. Change any words you like.", shot: "post-a-clip-5.webp", alt: "The post window, with the Title and Caption boxes marked" },
+      { text: "Press the blue button at the bottom. It says what will happen, like **Schedule for** a day and time.", shot: "post-a-clip-6.webp", alt: "The post window, with the blue button at the bottom marked" },
+      { text: "To see what's going out and when, press **Calendar** in the menu.", shot: "post-a-clip-7.webp", alt: "The menu, with Calendar marked" },
+    ],
+    problems: [
+      ["An account is greyed out", "Press it. It says why, and how to fix it, like connecting it again."],
+      ["A post says **Waiting on YouTube's daily limit**", "Nothing to do. We send it again after 3 AM Eastern."],
+      ["No clips yet", "Make them first: see [Make clips with captions](/help/clips-with-captions)."],
+    ],
+    related: [
+      { title: "Make clips with captions", href: "/help/clips-with-captions" },
+      { title: "Post a whole episode or a picture", href: "/help/postify#post" },
+      { title: "Connect your YouTube channel", href: "/help/connect-youtube" },
+    ],
+    screens: ["Pōstify: Clips", "Post window", "Calendar"],
+  },
+  {
+    slug: "record-in-your-studio",
+    title: "Record in your studio",
+    lead: "Record your show with your guests. A few minutes later it's in your Library, ready for clips.",
+    steps: [
+      { text: "In the menu, press **Studios**, then **Open**.", shot: "record-in-your-studio-1.webp", alt: "Studios, with the Open button marked" },
+      { text: "Check your picture, your sound and your name on screen. Then press **Enter studio**.", shot: "record-in-your-studio-2.webp", alt: "Set up your studio, with Enter studio marked" },
+      { text: "Press **Invite guests** at the top. It copies your link. Send it to your guest by text or email.", shot: "record-in-your-studio-3.webp", alt: "Your studio, with Invite guests marked" },
+      { text: "Press **Record**. A red timer shows it's running.", shot: "record-in-your-studio-4.webp", alt: "Your studio, with the Record button marked" },
+      { text: "When something good happens, press **Mark a clip**. We'll make a clip of that moment.", shot: "record-in-your-studio-5.webp", alt: "Your studio while recording, with Mark a clip marked" },
+      { text: "When you're done, press **Stop** beside the timer.", shot: "record-in-your-studio-6.webp", alt: "The red recording timer, with Stop marked" },
+      { text: "In the menu, press **Library**. Your recording is there a minute or two later, and we email you.", shot: "record-in-your-studio-7.webp", alt: "The Library, with the new recording marked" },
+    ],
+    problems: [
+      ["No picture or sound", "Press the camera icon in your browser's address bar, allow the camera and microphone, then reload."],
+      ["**Record** doesn't start", "The recorder needs a camera on. Turn yours on and press **Record** again."],
+      ["Your guest can't get in", "Press **Invite guests** again and send them the link once more."],
+    ],
+    related: [
+      { title: "Invite a guest", href: "/help/invite-a-guest" },
+      { title: "Make clips with captions", href: "/help/clips-with-captions" },
+      { title: "Connect your YouTube channel", href: "/help/connect-youtube" },
+    ],
+    screens: ["Studios", "Studio: set up", "Studio: the room", "Library"],
+  },
+  {
+    slug: "change-your-plan",
+    title: "Change or cancel your plan",
+    lead: "Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way.",
+    steps: [
+      { text: "Press your picture at the top right, then **Plan & billing**.", shot: "change-your-plan-1.webp", alt: "Your account menu, with Plan & billing marked" },
+      { text: "To start a plan, press **Upgrade to Scale** or **Upgrade to Pro**, then pay on the secure Stripe page.", shot: "change-your-plan-2.webp", alt: "Plan & billing, with the two Upgrade buttons marked" },
+      { text: "Already on a plan? Press **Manage billing**.", shot: "change-your-plan-3.webp", alt: "Plan & billing on the Pro plan, with Manage billing marked" },
+      { text: "Stripe's secure billing page comes up. Change your card, see your invoices, or cancel your plan there.", external: true },
+    ],
+    problems: [
+      ["A payment didn't go through", "Your plan says so. Press **Manage billing** and update your card."],
+      ["There's no **Manage billing** button", "Your plan is a gift from us. Press **Ask Alex** to change it."],
+      ["You only need more credits", "Buy a credit pack on **Plan & billing**. Packs don't run out."],
+    ],
+    related: [
+      { title: "How credits work", href: "/help/credits" },
+      { title: "What's free on Growth", href: "/help/account#free" },
+    ],
+    screens: ["Account menu", "Plan & billing"],
+  },
+  {
+    slug: "find-a-guest",
+    title: "Find a guest",
+    lead: "Search people who've been guests on other podcasts, the most-booked first, and invite them onto your show.",
+    steps: [
+      { text: "In the menu, press **Guests**, then **Find guests**.", shot: "find-a-guest-1.webp", alt: "The menu, with Find guests marked under Guests" },
+      { text: "Type a topic they're known for, or a name. Then press **Search**.", shot: "find-a-guest-2.webp", alt: "Find a guest, with the search box and Search marked" },
+      { text: "Press someone in the results, like **Jordan Demo** here, to see their shows and recent episodes.", shot: "find-a-guest-3.webp", alt: "The search results, with the first person marked" },
+      { text: "Press **Invite to my show**. Your invite opens with their name filled in.", shot: "find-a-guest-4.webp", alt: "A guest's page, with Invite to my show marked" },
+      { text: "Not ready yet? Press **Save to Guests**. They wait under **Saved guests**.", shot: "find-a-guest-5.webp", alt: "A guest's page, with Save to Guests marked" },
+    ],
+    problems: [
+      ["Nobody comes up", "Try a wider topic, like \u201cleadership\u201d instead of a job title."],
+      ["You need their email", "On their page, press **Find their email**. It works when they have an X account on file."],
+    ],
+    related: [
+      { title: "Invite a guest", href: "/help/invite-a-guest" },
+      { title: "Your booking page", href: "/help/guests#booking" },
+      { title: "Record in your studio", href: "/help/record-in-your-studio" },
+    ],
+    screens: ["Guests: Find guests", "Guest's page"],
   },
 ];
 

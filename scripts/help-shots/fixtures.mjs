@@ -23,6 +23,13 @@ export const event = {
   mode: "", timezone: "America/New_York", endAtUtc: "", signupMode: "", questions: "", joinUrl: "",
 };
 
+export const studio = {
+  id: 501, name: "The Demo Show", inviteLink: "https://www.militaryvoices.io/my-studio/join/demo", recording: null, live: null,
+  livePage: { on: false, url: "" }, youtube: false, youtubeKey: "", youtubeLegacy: false, youtubeOn: false, streams: [],
+  ready: true, canRecord: true, v3: true, you: "Demo Host", studioName: "The Demo Show", showTitle: "The Demo Show", showTyped: false,
+  showFrom: "profile", shows: [], showId: null,
+};
+
 export const routes = {
   "GET /api/host/session": { email: DEMO_EMAIL, expiresAt: iso(30), remember: true, signedInAt: iso(-1) },
   "GET /api/host/profile": profile,
@@ -56,5 +63,9 @@ export const routes = {
   "GET /api/host/brands-fit": null,
   "GET /api/host/opportunities": [],
   "GET /api/host/podcast-episodes": [],
+  "GET /api/host/my-studio": studio,
+  "GET /api/host/my-studio/setups": { setups: [], current: { scenes: 4 } },
+  "GET /api/host/posts": [],
+  "GET /api/host/social/queue": [],
   "GET /api/host/hosting": { shows: [], archived: [], categories: { Society: ["Documentary"], History: [], "Government": [] }, youtubeReady: false },
 };
