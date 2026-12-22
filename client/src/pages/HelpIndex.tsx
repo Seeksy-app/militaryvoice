@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { ArrowRight, ExternalLink, KeyRound, Headphones, Youtube, Radio, Handshake, Clapperboard, Globe, CreditCard, Wand2 } from "lucide-react";
+import { ArrowRight, ExternalLink, KeyRound, Headphones, Youtube, Handshake, Clapperboard, Globe, CreditCard, Wand2 } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HelpSearch, askAlex } from "@/components/HelpSearch";
@@ -17,7 +17,6 @@ const CATEGORY_ICON: Record<HelpCategory, typeof KeyRound> = {
   youtube: Youtube,
   grow: Globe,
   account: CreditCard,
-  watching: Radio,
   sponsors: Handshake,
 };
 
@@ -114,7 +113,7 @@ export default function HelpIndex() {
                     ))}
                     {faqCount > 0 && (
                       <li>
-                        <Link href={`/faq#${c.key === "watching" ? "listeners" : c.key === "lineup" || c.key === "showday" ? "podcasters" : "general"}`} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium text-[#053877] hover:underline">
+                        <Link href={`/faq#${c.key === "youtube" || c.key === "grow" ? "podcast" : c.key === "create" || c.key === "postify" ? "making" : "start"}`} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium text-[#053877] hover:underline">
                           <span>{faqCount} more in the FAQ</span>
                           <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
                         </Link>

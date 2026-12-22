@@ -1093,55 +1093,38 @@ Yes. Add a practice guest: a stand-in picture in a guest's spot, so you can try 
 Your show, all in one place.
 Start free See plans and prices
 
-=== THE PODCAST MARATHON (yearly event) · www.militaryvoices.io/faq ===
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/faq ===
 MilitaryVoices.io — The platform for military voices
 All help Help · FAQ
 Questions, answered.
-Everything podcasters and listeners ask about The Podcast Marathon. Search, or jump to your section.
-General For podcasters For listeners
-General
-What is the Podcast Marathon?
-26.2 miles of live and ‘Best of MilVet’ podcasting for National Military Podcast Day—featuring back-to-back shows, special guests, and stories from the military and veteran community, streaming around the clock. Shows hand off to each other every 30 minutes, so someone is always on the air.
-When is it?
-It starts Mon, Oct 5 at 7:00 AM US Eastern and runs for 16 hours. Every time on this site is shown in your own time zone, and you can switch zones on the schedule and agenda.
-Who is hosting?
-Riccoh Player. Thirty-three years in the Marine Corps, five combat tours, an Emmy, and a seat beside a global media executive. He anchors the day and hands off to each show as it goes live.
-Does it cost anything?
-No. It's free for podcasters to claim a slot and free for listeners to follow along.
-For podcasters
-Who can claim a slot?
-Veteran and military-community podcasters. If your show is by, for, or about the military community, you belong on the board. Solo hosts and two-person shows are both welcome.
-How do I claim a slot?
-Three steps. Pick an open time on the schedule, enter your email and the one-time code we send you, then set up your show once with a photo, your show name, and your RSS feed. Your slot is confirmed the moment you save.
+What podcasters ask us most. Search, or jump to a section.
+Getting started
+What does it cost?
+Your SmartLink, podcast hosting and Ask my show are free, always, on the free Growth plan. Your first Pōstify episode is free too. For more clips each month there are two plans: Scale is $19.95 a month with 30 credits, and Pro is $49 a month, paid every three months ($147), with 90 credits. You can cancel any time. See Pricing.
 Do I need a password?
-No. Every sign-in uses a 6-digit code emailed to you. Your email is your account, so use the same one each time you come back.
-How long is a slot, and how much of it am I on the air?
-Each slot is 30 minutes. You're live for 25 of them, with a 5-minute handoff after your show for the transition to the next podcaster. Your confirmation email and your card on the agenda both show the exact on-air window.
-Can I hold more than one slot?
-One slot per show. If you want a different time, open your dashboard, use the pencil on your slot card to release it, and pick another. Choosing a new time from the schedule while you hold one swaps it for you.
-Can I change or cancel my slot?
-Yes, any time before the event from your dashboard. Releasing a slot puts it straight back on the open schedule for someone else.
-Can I play an episode I already recorded instead of going live?
-Yes. In your profile, under "How your slot runs", choose Play a recorded episode and paste a link to the file — an unlisted YouTube or Vimeo link, or Google Drive, Dropbox, or WeTransfer all work. Set sharing so anyone with the link can view it. We download it and check the audio before the event. You then pick whether to open with a short live virtual intro on camera, or go straight into the recording with nothing needed from you on the day.
-Where do I broadcast from?
-Your own setup. Record or stream from wherever you normally do. We give you the time block, the lineup, and the audience. Show-day connection details are emailed to every confirmed podcaster before the event. If you're playing a pre-recorded episode instead, you don't need to be anywhere unless you chose the live virtual intro.
-Why do you ask for my RSS feed?
-It's how we pull your episodes so listeners can hit play right from your card on the lineup, and follow your show after your slot. It's optional but strongly recommended. You'll find it in your hosting platform's settings (Buzzsprout, Spotify for Creators, Libsyn, Transistor, Podbean, and the rest all have one).
-What does connecting my social accounts do?
-Your connected accounts show on your card with your avatar and follower count, so listeners can tap straight through and follow you. We only read the public profile info. Nothing is ever posted on your behalf.
-What should I have ready?
-Start with the podcaster guide, which walks through show day end to end. In short: a good square photo of yourself, your show name, and your RSS feed. If you're bringing a video intro or outro, slides, or images, tick those boxes in your profile so the production team can plan the transitions. If you'd like to be paired with an interviewer, say so there too and we'll line someone up before air time.
-For listeners
-Do listeners need to claim anything?
-No. Claiming is only for podcasters. As a listener, head to the agenda to see who's on and when, then pick the shows you want to catch.
-How do I know when a show I care about is starting?
-Every show's card on the agenda has a Remind me button. Give us your name and email (and a mobile number if you'd like a text) and we'll message you before that show goes live. The confirmation email includes add-to-calendar links for Google, Outlook, and Apple.
-Where do I watch or listen?
-On the day, the agenda is your home base. Each show's card links to the podcaster's channels, and stream details are posted there before the event starts.
-I'm overseas. Will the times make sense?
-Yes. The schedule and agenda both show times in the zone you pick, and default to wherever your device is. Twenty-four hours means there's something live no matter where you are.
-Can I share a show?
-Every card has a Share button that copies a ready-to-post line with the show, the host, and the time.
+No. Each time you sign in, we email a 6-digit code to you. Your email is your account, so use the same one each time you come back.
+Can my co-host or my team use my account?
+Your co-hosts don't need an account. They join your studio on your invite link, the same way a guest does. Separate logins for a team aren't here yet: an account belongs to one email address. If you need one now, write to us.
+I deleted something by mistake. Can I get it back?
+Yes, for 15 days. Press your photo at the top right, then Recently deleted, and press Put it back. Episodes, clips, podcast episodes and whole podcasts all come back just as they were.
+Your podcast
+Can you host my podcast?
+Yes, for free. We keep your show's feed, the one web address every podcast app reads. You give it to Apple Podcasts and Spotify once. After that, each episode you publish reaches them by itself, usually within the hour. See Your podcast.
+How do I move my show here from another host?
+On your Podcast screen, paste your current feed address and your episodes come over. Then, at your old host, turn on the redirect to your new MilitaryVoices feed. Press Check the redirect here. Apple and Spotify follow within a few days, and nobody has to subscribe again. Keep your old host until they have.
+What is a SmartLink?
+Your own free page at militaryvoices.io/your-name: your podcast, your links, and a way for listeners to reach you. It comes with a free website for your show, where your episodes appear by themselves. See SmartLink.
+How do I put my show on the Events calendar?
+On your Podcast screen, press the calendar with a plus beside an episode or a recording you have scheduled. Check the title and the words, then press Add. It goes on Events with one button: Listen, Watch or See the show. Nobody signs up, and we send no emails.
+Making your show
+How do I record with a guest?
+Open Studio in your dashboard and press Enter studio. Press Invite guests to copy your link and send it. Your guest doesn't need an account: they open the link, type their name and join. What you record lands in your Library. See Your studio.
+How do I go live on my own YouTube channel?
+Connect your channel once: on Studios, press Connections, pick YouTube and press Connect YouTube. YouTube has to turn on live streaming for your channel first, which can take up to a day, so do it before your first show. Then press Go live + record in your studio. See Going out live.
+What is Pōstify, and what are credits?
+Pōstify turns an episode into short clips with captions, in tall, square and wide shapes, plus a clean episode. Credits pay for that work: an episode is 8 credits on Scale and 12 on Pro, and your first episode is free. Credits you buy don't run out. See What uses credits.
+How do I get help?
+Search the help, or press Ask Alex. If Alex can't answer, we email you the answer, and it opens in your chat the next time you're here. You can also email hello@militaryvoices.ai.
 Still have a question?
 Ask Alex, or email hello@militaryvoices.ai and someone will get back to you as soon as possible.
 

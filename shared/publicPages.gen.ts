@@ -1475,11 +1475,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/host/dashboard"
    ],
    [
-    "li",
-    "When is it, and how do I watch?",
-    "/agenda"
-   ],
-   [
     "h3",
     "Getting on the lineup"
    ],
@@ -1512,11 +1507,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/host/dashboard"
    ],
    [
-    "li",
-    "7 more in the FAQ",
-    "/faq#podcasters"
-   ],
-   [
     "h3",
     "Show day"
    ],
@@ -1547,11 +1537,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Recordings and clips after the show",
     "/help/library"
-   ],
-   [
-    "li",
-    "4 more in the FAQ",
-    "/faq#podcasters"
    ],
    [
     "h3",
@@ -1621,6 +1606,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/library#clips"
    ],
    [
+    "li",
+    "2 more in the FAQ",
+    "/faq#making"
+   ],
+   [
     "h3",
     "Pōstify: edit and post"
    ],
@@ -1681,6 +1671,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Post an episode or its clips",
     "/help/postify#post"
+   ],
+   [
+    "li",
+    "1 more in the FAQ",
+    "/faq#making"
    ],
    [
     "h3",
@@ -1775,6 +1770,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/podcast#unlist"
    ],
    [
+    "li",
+    "2 more in the FAQ",
+    "/faq#podcast"
+   ],
+   [
     "h3",
     "SmartLink and guests"
    ],
@@ -1832,6 +1832,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/guests#saved"
    ],
    [
+    "li",
+    "2 more in the FAQ",
+    "/faq#podcast"
+   ],
+   [
     "h3",
     "Your account"
    ],
@@ -1864,36 +1869,9 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/help/account#discovery"
    ],
    [
-    "h3",
-    "Watching the marathon"
-   ],
-   [
-    "p",
-    "3 articles"
-   ],
-   [
-    "p",
-    "What it is, when it is, and how to catch a show."
-   ],
-   [
     "li",
-    "When is it, and how do I watch?",
-    "/agenda"
-   ],
-   [
-    "li",
-    "Get a reminder for a show",
-    "/agenda"
-   ],
-   [
-    "li",
-    "Does it cost anything?",
-    "/faq"
-   ],
-   [
-    "li",
-    "8 more in the FAQ",
-    "/faq#listeners"
+    "5 more in the FAQ",
+    "/faq#start"
    ],
    [
     "h3",

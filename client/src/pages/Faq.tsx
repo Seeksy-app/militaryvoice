@@ -1,13 +1,10 @@
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { HelpSearch, askAlex } from "@/components/HelpSearch";
 import { NavBar } from "@/components/NavBar";
 import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import type { PublicEvent } from "@shared/schema";
-import { detectLocalTimeZone, formatDateInZone, formatTimeInZone, zoneLabel } from "@/lib/schedule";
-import { Mic2, Headphones, HelpCircle, ArrowRight, Mail, ArrowLeft } from "lucide-react";
+import { Mic2, Podcast, Rocket, ArrowRight, Mail, ArrowLeft } from "lucide-react";
 import { SiteFooter } from "@/components/SiteFooter";
 import { IconTile } from "@/components/ui/icon-tile";
 
@@ -24,71 +21,19 @@ export function faqSlug(q: string): string {
 }
 
 export default function Faq() {
-  const { data: event } = useQuery<PublicEvent>({ queryKey: ["/api/event"] });
-  const zone = detectLocalTimeZone();
-  const start = event ? new Date(event.startAtUtc) : null;
-  const slotMin = event?.slotMinutes ?? 30;
-  const onAir = event?.onAirMinutes ?? 25;
-  const buffer = event?.bufferMinutes ?? 5;
+  const L = ({ href, children }: { href: string; children: React.ReactNode }) => (
+    <Link href={href} className="text-primary underline-offset-2 hover:underline">{children}</Link>
+  );
 
-  const general: QA[] = [
+  // The platform FAQ (PM, 22 Dec): what podcasters ask most, answered from the help articles. No Radio, no Marathon.
+  const start: QA[] = [
     {
-      q: "What is the Podcast Marathon?",
+      q: "What does it cost?",
       a: (
         <>
-          26.2 miles of live and &lsquo;Best of MilVet&rsquo; podcasting for National Military Podcast
-          Day&mdash;featuring back-to-back shows, special guests, and stories from the military and veteran community,
-          streaming around the clock. Shows hand off to each other every {slotMin} minutes, so someone is always on the air.
-        </>
-      ),
-    },
-    {
-      q: "When is it?",
-      a: start ? (
-        <>
-          It starts {formatDateInZone(start, zone)} at {formatTimeInZone(start, zone)} {zoneLabel(zone)} and runs for{" "}
-          {event?.durationHours ?? 24} hours. Every time on this site is shown in your own time zone, and you can switch zones
-          on the schedule and agenda.
-        </>
-      ) : (
-        <>October 5, 2026, 7:00 AM to about 10:45 PM Eastern. Every time on this site is shown in your own time zone.</>
-      ),
-    },
-    {
-      q: "Who is hosting?",
-      a: (
-        <>
-          Riccoh Player. Thirty-three years in the Marine Corps, five combat tours, an Emmy, and a seat beside a global media
-          executive. He anchors the day and hands off to each show as it goes live.
-        </>
-      ),
-    },
-    {
-      q: "Does it cost anything?",
-      a: <>No. It's free for podcasters to claim a slot and free for listeners to follow along.</>,
-    },
-  ];
-
-  const podcasters: QA[] = [
-    {
-      q: "Who can claim a slot?",
-      a: (
-        <>
-          Veteran and military-community podcasters. If your show is by, for, or about the military community, you belong on
-          the board. Solo hosts and two-person shows are both welcome.
-        </>
-      ),
-    },
-    {
-      q: "How do I claim a slot?",
-      a: (
-        <>
-          Three steps. Pick an open time on the{" "}
-          <Link href="/schedule#schedule" className="text-primary underline-offset-2 hover:underline">
-            schedule
-          </Link>
-          , enter your email and the one-time code we send you, then set up your show once with a photo, your show name, and
-          your RSS feed. Your slot is confirmed the moment you save.
+          Your SmartLink, podcast hosting and Ask my show are free, always, on the free Growth plan. Your first Pōstify episode is
+          free too. For more clips each month there are two plans: Scale is $19.95 a month with 30 credits, and Pro is $49 a
+          month, paid every three months ($147), with 90 credits. You can cancel any time. See <L href="/pricing">Pricing</L>.
         </>
       ),
     },
@@ -96,140 +41,112 @@ export default function Faq() {
       q: "Do I need a password?",
       a: (
         <>
-          No. Every sign-in uses a 6-digit code emailed to you. Your email is your account, so use the same one each time you
-          come back.
+          No. Each time you sign in, we email a 6-digit code to you. Your email is your account, so use the same one each time
+          you come back.
         </>
       ),
     },
     {
-      q: "How long is a slot, and how much of it am I on the air?",
+      q: "Can my co-host or my team use my account?",
       a: (
         <>
-          Each slot is {slotMin} minutes. You're live for {onAir} of them, with a {buffer}-minute handoff{" "}
-          {event?.bufferPosition === "before" ? "before" : "after"} your show for the transition to the next podcaster. Your
-          confirmation email and your card on the agenda both show the exact on-air window.
+          Your co-hosts don't need an account. They join your studio on your invite link, the same way a guest does. Separate
+          logins for a team aren't here yet: an account belongs to one email address. If you need one now, write to us.
         </>
       ),
     },
     {
-      q: "Can I hold more than one slot?",
+      q: "I deleted something by mistake. Can I get it back?",
       a: (
         <>
-          One slot per show. If you want a different time, open your dashboard, use the pencil on your slot card to release
-          it, and pick another. Choosing a new time from the schedule while you hold one swaps it for you.
-        </>
-      ),
-    },
-    {
-      q: "Can I change or cancel my slot?",
-      a: (
-        <>
-          Yes, any time before the event from your dashboard. Releasing a slot puts it straight back on the open schedule for
-          someone else.
-        </>
-      ),
-    },
-    {
-      q: "Can I play an episode I already recorded instead of going live?",
-      a: (
-        <>
-          Yes. In your profile, under "How your slot runs", choose <strong>Play a recorded episode</strong> and paste a link
-          to the file — an unlisted YouTube or Vimeo link, or Google Drive, Dropbox, or WeTransfer all work. Set sharing so
-          anyone with the link can view it. We download it and check the audio before the event. You then pick whether to
-          open with a short live virtual intro on camera, or go straight into the recording with nothing needed from you on
-          the day.
-        </>
-      ),
-    },
-    {
-      q: "Where do I broadcast from?",
-      a: (
-        <>
-          Your own setup. Record or stream from wherever you normally do. We give you the time block, the lineup, and the
-          audience. Show-day connection details are emailed to every confirmed podcaster before the event. If you're playing
-          a pre-recorded episode instead, you don't need to be anywhere unless you chose the live virtual intro.
-        </>
-      ),
-    },
-    {
-      q: "Why do you ask for my RSS feed?",
-      a: (
-        <>
-          It's how we pull your episodes so listeners can hit play right from your card on the lineup, and follow your show
-          after your slot. It's optional but strongly recommended. You'll find it in your hosting platform's settings
-          (Buzzsprout, Spotify for Creators, Libsyn, Transistor, Podbean, and the rest all have one).
-        </>
-      ),
-    },
-    {
-      q: "What does connecting my social accounts do?",
-      a: (
-        <>
-          Your connected accounts show on your card with your avatar and follower count, so listeners can tap straight
-          through and follow you. We only read the public profile info. Nothing is ever posted on your behalf.
-        </>
-      ),
-    },
-    {
-      q: "What should I have ready?",
-      a: (
-        <>
-          Start with the{" "}
-          <Link href="/prepare" className="text-primary underline-offset-2 hover:underline">
-            podcaster guide
-          </Link>
-          , which walks through show day end to end. In short: a good square photo of yourself, your show name, and your RSS feed. If you're bringing a video intro or outro,
-          slides, or images, tick those boxes in your profile so the production team can plan the transitions. If you'd like
-          to be paired with an interviewer, say so there too and we'll line someone up before air time.
+          Yes, for 15 days. Press your photo at the top right, then Recently deleted, and press Put it back. Episodes, clips,
+          podcast episodes and whole podcasts all come back just as they were.
         </>
       ),
     },
   ];
 
-  const listeners: QA[] = [
+  const podcast: QA[] = [
     {
-      q: "Do listeners need to claim anything?",
+      q: "Can you host my podcast?",
       a: (
         <>
-          No. Claiming is only for podcasters. As a listener, head to the{" "}
-          <Link href="/agenda" className="text-primary underline-offset-2 hover:underline">
-            agenda
-          </Link>{" "}
-          to see who's on and when, then pick the shows you want to catch.
+          Yes, for free. We keep your show's feed, the one web address every podcast app reads. You give it to Apple Podcasts and
+          Spotify once. After that, each episode you publish reaches them by itself, usually within the hour. See{" "}
+          <L href="/help/podcast">Your podcast</L>.
         </>
       ),
     },
     {
-      q: "How do I know when a show I care about is starting?",
+      q: "How do I move my show here from another host?",
       a: (
         <>
-          Every show's card on the agenda has a Remind me button. Give us your name and email (and a mobile number if you'd
-          like a text) and we'll message you before that show goes live. The confirmation email includes add-to-calendar
-          links for Google, Outlook, and Apple.
+          On your Podcast screen, paste your current feed address and your episodes come over. Then, at your old host, turn on
+          the redirect to your new MilitaryVoices feed. Press Check the redirect here. Apple and Spotify follow within a few days,
+          and nobody has to subscribe again. Keep your old host until they have.
         </>
       ),
     },
     {
-      q: "Where do I watch or listen?",
+      q: "What is a SmartLink?",
       a: (
         <>
-          On the day, the agenda is your home base. Each show's card links to the podcaster's channels, and stream details
-          are posted there before the event starts.
+          Your own free page at militaryvoices.io/your-name: your podcast, your links, and a way for listeners to reach you. It
+          comes with a free website for your show, where your episodes appear by themselves. See <L href="/help/smartlink">SmartLink</L>.
         </>
       ),
     },
     {
-      q: "I'm overseas. Will the times make sense?",
+      q: "How do I put my show on the Events calendar?",
       a: (
         <>
-          Yes. The schedule and agenda both show times in the zone you pick, and default to wherever your device is. Twenty-four
-          hours means there's something live no matter where you are.
+          On your Podcast screen, press the calendar with a plus beside an episode or a recording you have scheduled. Check the
+          title and the words, then press Add. It goes on <L href="/events">Events</L> with one button: Listen, Watch or See the
+          show. Nobody signs up, and we send no emails.
+        </>
+      ),
+    },
+  ];
+
+  const making: QA[] = [
+    {
+      q: "How do I record with a guest?",
+      a: (
+        <>
+          Open Studio in your dashboard and press Enter studio. Press Invite guests to copy your link and send it. Your guest
+          doesn't need an account: they open the link, type their name and join. What you record lands in your Library. See{" "}
+          <L href="/help/studio">Your studio</L>.
         </>
       ),
     },
     {
-      q: "Can I share a show?",
-      a: <>Every card has a Share button that copies a ready-to-post line with the show, the host, and the time.</>,
+      q: "How do I go live on my own YouTube channel?",
+      a: (
+        <>
+          Connect your channel once: on Studios, press Connections, pick YouTube and press Connect YouTube. YouTube has to turn on
+          live streaming for your channel first, which can take up to a day, so do it before your first show. Then press Go live
+          + record in your studio. See <L href="/help/youtube">Going out live</L>.
+        </>
+      ),
+    },
+    {
+      q: "What is Pōstify, and what are credits?",
+      a: (
+        <>
+          Pōstify turns an episode into short clips with captions, in tall, square and wide shapes, plus a clean episode. Credits
+          pay for that work: an episode is 8 credits on Scale and 12 on Pro, and your first episode is free. Credits you buy
+          don't run out. See <L href="/help/credits">What uses credits</L>.
+        </>
+      ),
+    },
+    {
+      q: "How do I get help?",
+      a: (
+        <>
+          Search the <L href="/help">help</L>, or press Ask Alex. If Alex can't answer, we email you the answer, and it opens in
+          your chat the next time you're here. You can also email hello@militaryvoices.ai.
+        </>
+      ),
     },
   ];
 
@@ -291,27 +208,26 @@ export default function Faq() {
             Questions, answered.
           </h1>
           <p className="mt-3 max-w-2xl text-base text-white/75 sm:text-lg">
-            Everything podcasters and listeners ask about The Podcast Marathon. Search, or jump to your section.
+            What podcasters ask us most. Search, or jump to a section.
           </p>
           <div className="mt-6 text-left"><HelpSearch compact /></div>
-          <div className="mt-5 flex flex-wrap gap-2">
+          {/* Plain links, no pills (UI/UX). */}
+          <nav className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium" aria-label="FAQ sections">
             {[
-              ["#general", "General"],
-              ["#podcasters", "For podcasters"],
-              ["#listeners", "For listeners"],
+              ["#start", "Getting started"],
+              ["#podcast", "Your podcast"],
+              ["#making", "Making your show"],
             ].map(([href, label]) => (
-              <a key={href} href={href} className="rounded-full border border-white/30 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/10">
-                {label}
-              </a>
+              <a key={href} href={href} className="whitespace-nowrap text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">{label}</a>
             ))}
-          </div>
+          </nav>
         </div>
       </section>
 
       <div className="mx-auto flex max-w-4xl flex-col gap-12 px-4 py-14 sm:px-6">
-        <Group id="general" icon={HelpCircle} title="General" items={general} />
-        <Group id="podcasters" icon={Mic2} title="For podcasters" items={podcasters} />
-        <Group id="listeners" icon={Headphones} title="For listeners" items={listeners} />
+        <Group id="start" icon={Rocket} title="Getting started" items={start} />
+        <Group id="podcast" icon={Podcast} title="Your podcast" items={podcast} />
+        <Group id="making" icon={Mic2} title="Making your show" items={making} />
 
         <section className="rounded-2xl border border-border bg-muted/40 p-6 sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -336,9 +252,9 @@ export default function Faq() {
                   <Mail className="h-4 w-4" /> Email us
                 </Button>
               </a>
-              <Link href="/schedule">
+              <Link href="/host/dashboard?start">
                 <Button className="gap-1.5 rounded-full">
-                  <Mic2 className="h-4 w-4" /> Pick a slot <ArrowRight className="h-3.5 w-3.5" />
+                  Start free <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               </Link>
             </div>
