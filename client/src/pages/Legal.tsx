@@ -105,9 +105,10 @@ export function PrivacyPolicy() {
 
       <Section heading="If you connect your YouTube channel" id="youtube">
         <p>
-          Connecting is optional and exists for one purpose: so your live shows go out on your own channel, when you
-          press Go live in your studio and when your booked Radio or event slot comes up. When you connect, we store a
-          Google refresh token, your channel ID and your channel name. Nothing else.
+          Connecting is optional and exists so your live shows, and the episodes and clips you choose to post, go out
+          on your own channel: when you press Go live in your studio, when your booked event slot comes up, or when
+          you press Post or Schedule. When you connect, we store a Google refresh token, your channel ID and your
+          channel name.
         </p>
         <p>
           We use that access to show you which channel is connected; to create a live broadcast on your channel each
