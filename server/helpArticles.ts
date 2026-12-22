@@ -327,6 +327,9 @@ Reschedule (a calendar) shows once a guest is invited or booked. For a booking, 
 Open the studio (a camera) opens that recording's studio. On a Zoom recording it opens the Zoom link instead, and it is left out when there is no link.
 Delete (a trash can) asks first, in plain words. Say yes and the time comes off your list. A guest who booked a time gets an email that it is cancelled. An invitation comes off your list in Guests. A studio stays, and only its time is cleared. Your recordings and episodes are never touched.
 After you record, the line is replaced by the episode we make from the recording, ready for you to work on. If the time passes and nothing was recorded, the line stays for a day as Not recorded yet, so you can still go in and record, then it goes away.
+Put it on the Events calendar. Each published or scheduled episode, and each scheduled recording, has a calendar icon with a plus: Add to Events. Press it to put it on the MilitaryVoices Events page, so people find your show there. You see what goes up first: the title, the day and time, your show's cover and a line or two about it. Change the title or the words if you like, then press Add.
+On Events it has one button: Listen for an episode, Watch for a live show, See the show for a recording. Nobody signs up, and we send no emails. Once it's on, the icon turns into a check. Press the check to see its page. To change it or take it off, go to My events.
+After an episode comes out, one line may show under it: Put this on the Events calendar? Press Add, or Not now. We ask once for each episode.
 7 Taking it down
 The apps keep a show listed for as long as they can read its feed, so take it down in the apps first, then here.
 Apple Podcasts: in Podcasts Connect, open your show and remove it from Apple Podcasts. It disappears within about a day.

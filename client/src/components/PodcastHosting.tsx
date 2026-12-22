@@ -10,7 +10,8 @@ import { BrandMark } from "@/components/BrandMark";
 import { PodcastSetup, type SetupNext } from "@/components/PodcastSetup";
 import { IntroOutroPanel } from "@/components/IntroOutroPanel";
 import { SpellingList } from "@/components/SpellingList";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { AddToEventsButton, AddToEventsNudge } from "@/components/AddToEvents";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -432,7 +433,8 @@ export function PodcastHosting() {
               <ul className="divide-y divide-border">
                 {/* What still needs them (post-production, final drafts) first, newest first; then what is out. */}
                 {[...h.episodes].sort((a, b) => Number(b.status === "draft") - Number(a.status === "draft") || (a.status === "draft" && b.status === "draft" ? (b.episodeNumber ?? 0) - (a.episodeNumber ?? 0) || b.createdAt.localeCompare(a.createdAt) : 0)).map((e) => (
-                  <li key={e.id} className={`flex items-center gap-3 py-2.5 ${selecting && picked.includes(e.id) ? "bg-[#053877]/5" : ""}`} data-testid={`hosting-episode-${e.id}`}>
+                  <Fragment key={e.id}>
+                  <li className={`flex items-center gap-3 py-2.5 ${selecting && picked.includes(e.id) ? "bg-[#053877]/5" : ""}`} data-testid={`hosting-episode-${e.id}`}>
                     {selecting && <input type="checkbox" checked={picked.includes(e.id)} onChange={() => setPicked((p) => (p.includes(e.id) ? p.filter((x) => x !== e.id) : [...p, e.id]))} aria-label={`Select ${e.title}`} className="h-4 w-4 shrink-0 accent-[#053877]" data-testid={`hosting-pick-${e.id}`} />}
                     <EpisodeArt ep={e} fallback={s.artworkUrl} onDone={refresh} />
                     {/* On a phone the badge moves under the title, which gets the width (8 Oct: "8. MCDP 1 Warfig…"). */}
@@ -445,8 +447,12 @@ export function PodcastHosting() {
                       <DeliveryChips ep={e} />
                     </button>
                     <span className="hidden w-24 shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:block"><b className="text-foreground">{compact(e.downloads)}</b> downloads</span>
+                    {/* Add to Events (22 Dec): published or scheduled ones only; a check once it's on the calendar. */}
+                    {!selecting && e.status === "published" && <AddToEventsButton source={`episode:${e.id}`} />}
                     {!selecting && <Button size="sm" variant="outline" className="h-8 shrink-0 rounded-full" onClick={() => setEditEp(e)}>{stageOf(e) === "final" ? "Publish" : stageOf(e) === "post" ? "Open" : "Edit"}</Button>}
                   </li>
+                  {!selecting && e.status === "published" && <AddToEventsNudge episodeId={e.id} />}
+                  </Fragment>
                 ))}
               </ul>
             ) : (

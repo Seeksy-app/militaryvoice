@@ -7,6 +7,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { scheduleTime, scheduledLine } from "@shared/studioSchedule";
 import { ScheduledActions, type ScheduledRow } from "@/components/ScheduledActions";
+import { AddToEventsButton } from "@/components/AddToEvents";
 
 export type { ScheduledRow };
 
@@ -39,6 +40,9 @@ export function ScheduledRecordings({ rows }: { rows: ScheduledRow[] }) {
             </span>
             {busy === r.key && <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />}
           </button>
+          {/* Add to Events (22 Dec): upcoming rows only (the server leaves out a missed one). Not on a phone, where a fourth
+              icon runs over the time. */}
+          <span className="contents max-sm:hidden"><AddToEventsButton source={`sched:${r.key}`} /></span>
           <ScheduledActions row={r} />
         </li>
       ))}

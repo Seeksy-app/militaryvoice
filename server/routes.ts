@@ -166,6 +166,7 @@ import { registerDirectories, listenLinks } from "./directories.js";
 import { registerListenLinks } from "./listenLinks.js";
 import { registerSpotifyFollow } from "./spotifyFollow.js";
 import { registerOrganizer } from "./organizer.js";
+import { registerAddToEvents } from "./addToEvents.js";
 import { registerProjects } from "./projects.js";
 import { registerTeamDesk } from "./teamDesk.js";
 import { registerAdminOverview } from "./adminOverview.js";
@@ -7722,6 +7723,7 @@ export function registerRoutes(app: Express): void {
   registerDirectories(app, requireAdmin);
   registerListenLinks(app, requireAdmin);
   registerOrganizer(app, requireHostSession, requireAdmin);
+  registerAddToEvents(app, requireHostSession, requireAdmin);
   registerProjects(app, requireAdmin);
   registerTeamDesk(app, requireAdmin);
   registerAdminOverview(app, requireAdmin);

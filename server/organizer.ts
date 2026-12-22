@@ -13,6 +13,7 @@ import { sendOneOffEmail } from "./email.js";
 import { creditExempt } from "./creditsAlert.js";
 import { orgIdsOf, organizerOrgFor } from "./orgs.js";
 import { SITE_ORIGIN } from "./origins.js";
+import { isShowEvent } from "../shared/episodeEvent.js";
 
 const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
@@ -182,7 +183,8 @@ export function registerOrganizer(app: Express, requireHostSession: RequestHandl
     if (!d.name) return res.status(400).json({ message: "Give your event a name." });
     if (!d.startAtUtc) return res.status(400).json({ message: "Pick when it starts." });
     // A planner can have a few drafts going, not hundreds.
-    const count = (await db.select({ id: events.id }).from(events).where(and(eq(events.ownerEmail, me), ne(events.occasion, "Personal studio")))).length;
+    // Episodes and shows put on the calendar (server/addToEvents.ts) don't count.
+    const count = (await db.select({ occasion: events.occasion }).from(events).where(and(eq(events.ownerEmail, me), ne(events.occasion, "Personal studio")))).filter((e) => !isShowEvent(e.occasion)).length;
     if (count >= 10) return res.status(429).json({ message: "That's ten events. Finish or remove one first, or write to hello@militaryvoices.ai." });
     // It belongs to their organizer account (made now, the first time).
     const org = await organizerOrgFor(me, typeof req.body?.orgName === "string" ? req.body.orgName.slice(0, 120) : undefined);

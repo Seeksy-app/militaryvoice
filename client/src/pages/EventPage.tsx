@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Check, Clock, Link2, Loader2, MapPin, Mic2, Share2 } from "lucide-react";
+import { CalendarDays, Check, Clock, Headphones, Link2, Loader2, MapPin, Mic2, Play, Share2 } from "lucide-react";
+import { isShowEvent, showEventCta } from "@shared/episodeEvent";
 import type { PublicEvent } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { NavBar } from "@/components/NavBar";
@@ -59,7 +60,7 @@ function EventPage({ ev }: { ev: HostedEvent }) {
       <section className="text-white" style={{ background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" }}>
         <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-9 sm:px-6 lg:grid-cols-[1.25fr_1fr] lg:py-12">
           <div className="min-w-0">
-            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#F0A71F]">Event · {inPerson ? "In person" : "Online"}{ev.kind === "lineup" ? " · Lineup" : ""}</p>
+            <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#F0A71F]">{isShowEvent(ev.occasion) ? ev.occasion : "Event"} · {inPerson ? "In person" : "Online"}{ev.kind === "lineup" ? " · Lineup" : ""}</p>
             <h1 className="mt-2 text-4xl font-bold leading-[1.04] tracking-tight [text-wrap:balance] sm:text-[52px]" data-testid="event-title">{ev.name}</h1>
             {ev.tagline && <p className="mt-3 max-w-lg text-[17px] text-white/85">{ev.tagline}</p>}
             {hostLine && (
@@ -111,6 +112,27 @@ function SignupCard({ ev, over, src }: { ev: HostedEvent; over: boolean; src: st
   const [err, setErr] = useState("");
   const [done, setDone] = useState<{ joinUrl: string } | null>(null);
   const online = ev.mode !== "person";
+
+  // An episode or show on the calendar (Add to Events, 22 Dec): nothing to sign up for, one button to it. An episode
+  // stays worth a listen after its day, so this comes before "over".
+  const cta = showEventCta(ev.occasion);
+  if (cta) {
+    const upcoming = Date.parse(ev.startAtUtc) > Date.now();
+    const line = cta === "Listen" ? (upcoming ? `It comes out ${eventDay(ev.startAtUtc, ev.timezone || "America/New_York")}.` : "Out now. No sign-up needed.")
+      : cta === "Watch" ? (over ? "This one has aired. See what's on now." : "Watch it live. No sign-up needed.") : "Hear the show and its episodes.";
+    return (
+      <div data-testid="event-show">
+        <div className="flex items-center gap-4">
+          {ev.imageUrl && <img src={ev.imageUrl} alt="" className="h-20 w-20 shrink-0 rounded-xl object-cover" />}
+          <div className="min-w-0">
+            <div className="text-2xl font-bold">Free</div>
+            <p className="mt-1 text-sm text-muted-foreground">{line}</p>
+          </div>
+        </div>
+        {ev.joinUrl && <a href={ev.joinUrl} target="_blank" rel="noreferrer" className="mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#F0A71F] text-[15.5px] font-semibold text-[#1a1200] hover:bg-[#f5b944]" data-testid="event-show-cta">{cta === "Watch" ? <Play className="h-4 w-4" /> : <Headphones className="h-4 w-4" />} {cta}</a>}
+      </div>
+    );
+  }
 
   if (over) return <><div className="text-2xl font-bold">This event is over</div><p className="mt-1 text-sm text-muted-foreground">Thanks to everyone who came.</p></>;
 

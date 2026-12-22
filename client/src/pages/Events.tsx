@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { NavBar } from "@/components/NavBar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CalendarDays, MapPin, Plus, ArrowRight } from "lucide-react";
+import { CalendarDays, MapPin, Mic2, Plus, ArrowRight } from "lucide-react";
 import type { PublicEvent } from "@shared/schema";
 import { detectLocalTimeZone, formatDateInZone, formatTimeInZone } from "@/lib/schedule";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -11,6 +11,7 @@ import { eventDay, eventTimes } from "@shared/eventTime";
 import { InterestDialog } from "@/components/InterestDialog";
 import { IconTile } from "@/components/ui/icon-tile";
 import { useRadioSwitch } from "@/lib/radioSwitch";
+import { showEventCta } from "@shared/episodeEvent";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
@@ -24,7 +25,9 @@ type Item = { key: string; title: string; tagline: string; image: string; start:
   /** The date alone, for a past event's small card. */
   short?: string;
   /** A member's own event (24 Nov): its tag, where, and how to get in, in its own zone. */
-  tag?: string; where?: string; entry?: string; zone?: string };
+  tag?: string; where?: string; entry?: string; zone?: string;
+  /** An episode or show on the calendar (Add to Events, 22 Dec): its square cover sits whole on navy, and the button goes straight out. */
+  square?: boolean; ctaHref?: string };
 
 /** The next week MilitaryVoices Radio is on air (Andrew, 21 Nov 2026): Mon 7 – Fri 11 Dec, 7 am – 10 pm ET. Shown until its days are in the schedule. */
 /** Radio launch week, Mon 16 – Fri 20 Nov 2026 (never "the Marathon"). */
@@ -43,6 +46,16 @@ export default function Events() {
       const tz = e.timezone || "America/New_York";
       const endIso = e.endAtUtc || new Date(start.getTime() + e.durationHours * 3600_000).toISOString();
       const city = (e.venueAddress.split(",").slice(-2).join(",").trim() || e.venueName);
+      // An episode or show (Add to Events): Listen, Watch or See the show, straight to it; no sign-up line, no tag.
+      const cta = showEventCta(e.occasion);
+      if (cta) {
+        return {
+          key: e.slug, title: e.name, tagline: e.description.split("\n")[0].slice(0, 180), image: e.imageUrl, start, end: new Date(endIso),
+          // The time stays on one line on a phone ("4:00 – 5:00 PM ET", never a lone "ET").
+          when: `${eventDay(e.startAtUtc, tz)} · ${eventTimes(e.startAtUtc, endIso, tz).replace(/ /g, "\u00a0").replace(/–/g, "–\u2060")}`, short: eventDay(e.startAtUtc, tz), zone: tz,
+          href: `/event/${e.slug}`, ctaHref: e.joinUrl || undefined, cta, where: e.tagline ? `${e.tagline} · Online` : "Online", square: true,
+        };
+      }
       return {
         key: e.slug, title: e.name, tagline: e.tagline || e.description.split("\n")[0].slice(0, 180), image: e.imageUrl, start, end: new Date(endIso),
         when: `${eventDay(e.startAtUtc, tz)} · ${eventTimes(e.startAtUtc, endIso, tz)}`, short: eventDay(e.startAtUtc, tz), zone: tz,
@@ -122,7 +135,12 @@ export default function Events() {
             upcoming.map((item) => (
               <article key={item.key} className="group flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition-shadow hover:shadow-lg lg:col-span-2" data-testid={`event-${item.key}`}>
                 <Link href={item.href} className="relative block aspect-video overflow-hidden bg-[#000741]">
-                  {item.image ? <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" /> : item.zone ? (
+                  {item.image && item.square ? (
+                    // A show's square cover, whole, on navy (Add to Events).
+                    <span className="flex h-full w-full items-center justify-center p-[6%]" style={{ background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" }}>
+                      <img src={item.image} alt="" className="aspect-square h-full rounded-xl object-cover shadow-[0_12px_32px_rgba(0,0,0,0.35)] transition-transform duration-500 group-hover:scale-[1.02]" />
+                    </span>
+                  ) : item.image ? <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" /> : item.zone ? (
                     // No artwork: the date, big, in the event's own zone.
                     <span className="flex h-full w-full flex-col items-center justify-center text-white" style={{ background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" }}>
                       <span className="text-sm font-bold uppercase tracking-[0.2em] text-[#F0A71F]">{item.start.toLocaleDateString("en-US", { timeZone: item.zone, month: "short" })}</span>
@@ -134,16 +152,22 @@ export default function Events() {
                 <div className="flex flex-1 flex-col p-6">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-[#F0A71F]" /> {item.when}</span>
-                    {item.where && <span className="inline-flex items-center gap-1.5"><MapPin className="h-4 w-4 text-[#F0A71F]" /> {item.where}</span>}
+                    {item.where && <span className="inline-flex items-center gap-1.5">{item.square ? <Mic2 className="h-4 w-4 text-[#F0A71F]" /> : <MapPin className="h-4 w-4 text-[#F0A71F]" />} {item.where}</span>}
                     {item.tag && <span className="rounded-full bg-[#F0A71F]/20 px-2 py-0.5 text-xs font-semibold text-[#8a5a00] dark:text-[#F0A71F]">{item.tag}</span>}
                   </div>
                   <h2 className="mt-3 text-balance text-2xl font-bold tracking-tight text-card-foreground" style={HEADLINE_FONT}>{item.title}</h2>
                   {item.tagline && <p className="mt-1.5 text-muted-foreground">{item.tagline}</p>}
                   {item.entry && <p className="mt-2 text-sm font-semibold text-[#053877] dark:text-[#8ab4f8]">{item.entry}</p>}
                   <div className="mt-6 flex flex-wrap gap-3">
-                    <Link href={item.href}>
-                      <Button className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">{item.cta} <ArrowRight className="h-4 w-4" /></Button>
-                    </Link>
+                    {item.ctaHref ? (
+                      <Button asChild className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">
+                        <a href={item.ctaHref} target="_blank" rel="noreferrer" data-testid={`event-cta-${item.key}`}>{item.cta} <ArrowRight className="h-4 w-4" /></a>
+                      </Button>
+                    ) : (
+                      <Link href={item.href}>
+                        <Button className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">{item.cta} <ArrowRight className="h-4 w-4" /></Button>
+                      </Link>
+                    )}
                     {item.agenda && (
                       <Link href={item.agenda}>
                         <Button variant="outline" className="rounded-full">Agenda</Button>
@@ -177,12 +201,12 @@ export default function Events() {
               {past.map((item) => (
                 <Link key={item.key} href={item.href} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`past-${item.key}`}>
                   <span className="block aspect-video overflow-hidden bg-[#000741]">
-                    {item.image && <img src={item.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />}
+                    {item.image && <img src={item.image} alt="" loading="lazy" className={`h-full w-full transition-transform duration-500 group-hover:scale-[1.03] ${item.square ? "object-contain py-2" : "object-cover"}`} />}
                   </span>
                   <span className="flex flex-1 flex-col p-3 sm:p-4">
                     <span className="text-xs text-muted-foreground">{item.short ?? item.when}</span>
                     <span className="mt-1 text-balance font-semibold leading-snug text-card-foreground">{item.title}</span>
-                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-[#053877] group-hover:underline dark:text-[#8ab4f8]">See how it went <ArrowRight className="h-3.5 w-3.5" /></span>
+                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-[#053877] group-hover:underline dark:text-[#8ab4f8]">{item.square ? item.cta : "See how it went"} <ArrowRight className="h-3.5 w-3.5" /></span>
                   </span>
                 </Link>
               ))}

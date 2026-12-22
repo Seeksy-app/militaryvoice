@@ -125,6 +125,22 @@ async function buildShow(row: BioPageRow): Promise<Show | null> {
   };
 }
 
+/**
+ * An episode's own page on the host's show website (/<handle>/show/<slug>), for Add to Events: only when their SmartLink is
+ * published and on, and its show is this episode's show. Else "" (the caller falls back to the show's listening links).
+ */
+export async function episodePageUrl(email: string, showId: number, ep: { id: number; title: string }): Promise<string> {
+  await schemaIsReady();
+  const [row] = await db.select().from(bioPages).where(eq(bioPages.email, email.trim().toLowerCase())).limit(1);
+  if (!row || !row.published || (await storage.getSetting(offKey(row.id))) === "1") return "";
+  const source = parseTheme(row.theme).podcast?.source ?? "";
+  if (source === "rss") return "";
+  const shows = await db.select({ id: hostedShows.id, newFeedUrl: hostedShows.newFeedUrl }).from(hostedShows).where(eq(hostedShows.email, row.email)).orderBy(hostedShows.archivedAt, hostedShows.id);
+  const hosted = source.startsWith("show:") ? shows.find((s) => s.id === Number(source.slice(5))) ?? shows[0] : shows[0];
+  if (!hosted || hosted.id !== showId || hosted.newFeedUrl) return "";
+  return `${ORIGIN}/${row.handle}/show/${slugOf(decode(ep.title))}-h${ep.id}`;
+}
+
 async function pageFor(handle: string): Promise<BioPageRow | null> {
   await schemaIsReady();
   const [row] = await db.select().from(bioPages).where(eq(bioPages.handle, handle.toLowerCase())).limit(1);
