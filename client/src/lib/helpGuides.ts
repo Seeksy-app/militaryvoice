@@ -599,6 +599,32 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Library", "Send us a recording"],
   },
   {
+    slug: "take-your-podcast-down",
+    section: "growing",
+    title: "Take your podcast down",
+    lead: "The apps keep your show for as long as they can read its feed. Take it down in the apps first, then delete it here.",
+    steps: [
+      { text: "In Apple's **Podcasts Connect**, open your show and remove it from Apple Podcasts. It's gone in about a day.", external: true },
+      { text: "In **Spotify for Creators**, open your show's settings and remove it from Spotify.", external: true },
+      { text: "Back here, in the menu, press **Podcast**.", shot: "take-your-podcast-down-3.webp", alt: "The menu, with Podcast highlighted" },
+      { text: "Press **Settings**.", shot: "take-your-podcast-down-4.webp", alt: "Your podcast, with the Settings tab highlighted" },
+      { text: "Press **Redirect**.", shot: "take-your-podcast-down-5.webp", alt: "Settings, with Redirect highlighted" },
+      { text: "At the bottom, press **Delete this show**.", shot: "take-your-podcast-down-6.webp", alt: "The bottom of Redirect, with Delete this show highlighted" },
+      { text: "Type your show's name, then press **Delete this show**. Its feed stops, so any app still reading it drops the show.", shot: "take-your-podcast-down-7.webp", alt: "Delete your show, with the name typed in and Delete this show highlighted" },
+    ],
+    problems: [
+      ["You only want one episode gone", "Open it on your **Podcast** screen and press **Delete**. It leaves your feed and the apps drop it."],
+      ["You're moving to another host", "Don't delete it. Move it first under **Redirect**, so your listeners follow."],
+      ["You deleted the wrong show", "It waits in **Recently deleted** for 15 days. See [Put back something you deleted](/help/put-back-deleted)."],
+    ],
+    related: [
+      { title: "Put back something you deleted", href: "/help/put-back-deleted" },
+      { title: "Get your podcast on Apple Podcasts and Spotify", href: "/help/list-on-apple-and-spotify" },
+      { title: "Host your podcast", href: "/help/host-your-podcast" },
+    ],
+    screens: ["Podcast → Settings → Redirect"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",

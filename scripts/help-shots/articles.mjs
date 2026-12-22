@@ -1257,5 +1257,39 @@ const sendARecording = {
   },
 };
 
+// ---- Take your podcast down --------------------------------------------------------------------------------------
+const takeDown = {
+  slug: "take-your-podcast-down",
+  routes: { "GET /api/host/hosting": () => hostedWithShow({ directories: "{}" }) },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard/podcast");
+    await shoot("take-your-podcast-down-3.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
+    const settings = page.getByRole("tab", { name: /^Settings/ });
+    await settings.waitFor();
+    await shoot("take-your-podcast-down-4.webp", { area: { x: 270, y: 0, width: 760, height: 230 }, marks: await mark(settings) });
+    await settings.click();
+    const redirect = page.getByRole("tab", { name: /^Redirect/ });
+    await redirect.waitFor();
+    await page.waitForTimeout(300);
+    const rb = await redirect.boundingBox();
+    await shoot("take-your-podcast-down-5.webp", { area: { x: Math.min(520, Math.max(0, rb.x - 380)), y: Math.max(0, rb.y - 150), width: 760, height: 230 }, marks: await mark(redirect) });
+    await redirect.click();
+    const del = page.getByTestId("hosting-delete");
+    await del.waitFor();
+    await del.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    const db = await del.boundingBox();
+    await shoot("take-your-podcast-down-6.webp", { area: { x: 280, y: Math.max(0, db.y - 200), width: 1000, height: 260 }, marks: await mark(del) });
+    await del.click();
+    const dlg = page.getByRole("dialog");
+    await page.getByTestId("hosting-delete-confirm").waitFor();
+    await page.waitForTimeout(400);
+    await page.getByTestId("hosting-delete-confirm").fill("The Demo Show");
+    await page.waitForTimeout(300);
+    const b = await dlg.boundingBox();
+    await shoot("take-your-podcast-down-7.webp", { area: { x: b.x - 16, y: Math.max(0, b.y - 16), width: b.width + 32, height: Math.min(800, b.height + 32) }, marks: await mark(page.getByTestId("hosting-delete-confirm"), page.getByTestId("hosting-delete-go")) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown];

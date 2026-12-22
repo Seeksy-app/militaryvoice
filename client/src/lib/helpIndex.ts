@@ -65,7 +65,7 @@ export const HELP_INDEX: HelpEntry[] = [
   {
     title: "Take your podcast down from Apple and Spotify",
     summary: "Remove it in Podcasts Connect and Spotify for Creators first, then delete the show here.",
-    href: "/help/podcast#unlist",
+    href: "/help/take-your-podcast-down",
     keywords: "podcast unlist remove delete take down apple spotify hide show feed",
     audience: "podcasters",
     category: "growing",
