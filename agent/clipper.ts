@@ -64,6 +64,7 @@ import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
+import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
 const API_BASE = (process.env.API_BASE || "http://localhost:3000").replace(/\/+$/, "");
 const AGENT_TOKEN = process.env.AGENT_TOKEN || "";
@@ -135,6 +136,8 @@ interface Job {
   mediaCheck?: { id: number };
   /** A Radio show to cut out of the day's recording (read straight from storage): where it starts and how long it runs, in seconds. */
   radioCut?: { signupId: number; ss: number; dur: number; copies?: number };
+  /** Separate tracks (Pro, 22 Dec): a finished studio recording's people to line up on it (agent/tracksAlign.ts). */
+  tracks?: TracksJobIn;
   episodeBookends?: { episodeId: number; introUrl: string; outroUrl: string; sig: string };
   /** A published episode getting its show's voiced intro and outro (22 Dec 2026): downloadUrl is the episode; job.transcript may be empty. See handleEpisodeVoiced. */
   episodeVoiced?: { episodeId: number; voiced: VoicedBookends };
@@ -2992,6 +2995,83 @@ async function handleRadioCut(job: Job): Promise<void> {
 }
 
 /**
+ * Separate tracks (Pro, 22 Dec 2026): each person's parts lined up on the composite and padded to its length, one MP4
+ * and one WAV per person, and a zip of the WAVs. See agent/tracksAlign.ts. Never throws.
+ */
+async function handleTracks(job: Job): Promise<void> {
+  const t = job.tracks!;
+  const tag = `[tracks ${t.recordingId}]`;
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `tracks-${t.id}-`));
+  // The main recording may have failed: then the earliest part is 0:00 and the longest reach is the length.
+  const t0 = t.mainStartMs || Math.min(...t.people.flatMap((p) => p.parts.map((x) => x.startMs)));
+  const durSec = t.mainDurSec > 0 ? t.mainDurSec
+    : Math.max(1, ...t.people.flatMap((p) => p.parts.map((x) => (x.startMs - t0) / 1000 + x.durationSec)));
+  const timeline = { mainUrl: t.mainDurSec > 0 ? t.mainUrl : "", mainStartMs: t0, mainDurSec: durSec };
+  // About 1.6 Mbps of video and a 48 kHz WAV per person, with room to spare.
+  const release = await reserveTmp(Math.round(durSec * t.people.length * (200_000 + 96_000) * 1.4) + 50e6, tag);
+  try {
+    console.log(`${tag}: ${t.people.length} people, ${Math.round(durSec / 60)} min`);
+    const probe = async (url: string) => {
+      const out = await run("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", url]).catch(() => "");
+      return { v: /video/.test(out), a: /audio/.test(out) };
+    };
+    // Each file's whole sound at 8 kHz, from its start (never a seek: see placePart). An hour is about 58 MB.
+    let n = 0;
+    const sound = async (url: string) => {
+      const raw = path.join(dir, `env-${++n}.raw`);
+      await ffmpeg(["-i", url, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", raw]).catch(() => {});
+      const buf = await fs.readFile(raw).catch(() => Buffer.alloc(0));
+      await fs.rm(raw, { force: true }).catch(() => {});
+      return soundOf(buf);
+    };
+    const mainEnv = timeline.mainUrl ? await sound(timeline.mainUrl) : null;
+    const used = new Set<string>();
+    const out: { person: string; name: string; mp4Key: string; wavKey: string; durationSec: number; offsets: PartOffset[]; wav: string | null }[] = [];
+    for (const p of t.people) {
+      const placed = [];
+      for (const part of p.parts) {
+        const has = await probe(part.url);
+        const withSound = has.a && p.kind === "av";
+        const off = placePart(part, timeline.mainStartMs, withSound && mainEnv ? await sound(part.url) : null, mainEnv);
+        placed.push({ url: part.url, at: off.usedSec, durationSec: part.durationSec, hasVideo: has.v, hasAudio: withSound, off });
+        console.log(`${tag}: ${p.name} part ${part.part}: stamp ${off.stampSec}s, sound ${off.soundSec ?? "-"}s (score ${off.score}), using ${off.how}`);
+      }
+      const kept = dropDoubles(placed);
+      if (!kept.length) continue;
+      let base = safeName(p.name);
+      for (let i = 2; used.has(base); i++) base = `${safeName(p.name)}-${i}`;
+      used.add(base);
+      const mp4 = path.join(dir, `${base}.mp4`);
+      const wav = kept.some((k) => k.hasAudio) ? path.join(dir, `${base}.wav`) : null;
+      await ffmpeg(padArgs(kept, durSec, { mp4, wav }));
+      const mp4Key = await uploadBig(mp4, "video/mp4");
+      const wavKey = wav ? await uploadBig(wav, "audio/wav") : "";
+      await fs.rm(mp4, { force: true }).catch(() => {});
+      out.push({ person: p.person, name: p.name, mp4Key, wavKey, durationSec: Math.round(durSec), offsets: placed.map((x) => x.off), wav });
+    }
+    // One zip of the WAVs, when it fits in a single upload.
+    let zipKey = "";
+    const notes: string[] = [];
+    const wavs = out.map((o) => o.wav).filter((w): w is string => !!w);
+    if (wavs.length) {
+      const zip = path.join(dir, "tracks.zip");
+      await run("zip", ["-q", "-j", "-1", zip, ...wavs]);
+      const size = (await fs.stat(zip)).size;
+      if (size < 4.9e9) zipKey = await uploadBig(zip, "application/zip");
+      else notes.push(`the zip came to ${(size / 1e9).toFixed(1)} GB, past the 5 GB upload limit, so the WAVs are separate downloads only`);
+    }
+    await api("POST", `/api/agent/tracks/${t.id}/done`, { people: out.map(({ wav: _w, ...r }) => r), zipKey, notes });
+    console.log(`${tag}: done`);
+  } catch (err) {
+    console.warn(`${tag} failed: ${(err as Error).message}`);
+    await api("POST", `/api/agent/tracks/${t.id}/failed`, { error: (err as Error).message.slice(0, 300) }).catch(() => {});
+  } finally {
+    release();
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
  * A podcast episode from a Library video: the sound only, as a 128k stereo
  * MP3 at podcast loudness (-16 LUFS, what Apple and Spotify play at), then
  * into storage for the feed. Never throws.
@@ -3250,6 +3330,7 @@ async function handle(job: Job): Promise<void> {
   if (job.episodeAudio) return handleEpisodeAudio(job);
   if (job.mediaCheck) return handleMediaCheck(job);
   if (job.radioCut) return handleRadioCut(job);
+  if (job.tracks) return handleTracks(job);
   if (job.episodeBookends) return handleEpisodeBookends(job);
   if (job.episodeVoiced) return handleEpisodeVoiced(job);
   if (job.episodeStitch) return handleEpisodeStitch(job);
@@ -3612,7 +3693,7 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 async function tick(quick = false): Promise<boolean> {
   const { job } = await api<{ job: Job | null }>("POST", "/api/agent/clip-jobs/claim", quick
     ? { can: ["edit", "music"], quickOnly: true }
-    : { can: ["edit", "episode-edit", "segment-cut", "episode-audio", "episode-bookends", "episode-voiced", "episode-stitch", "episode-segments", "radio-cut", "media-check", "episode-copy", "episode-still", "episode-video", "living-squeeze", "transcript", "import", "music", "suggest", "layout"] });
+    : { can: ["edit", "episode-edit", "segment-cut", "episode-audio", "episode-bookends", "episode-voiced", "episode-stitch", "episode-segments", "radio-cut", "tracks", "media-check", "episode-copy", "episode-still", "episode-video", "living-squeeze", "transcript", "import", "music", "suggest", "layout"] });
   if (!job) return false;
   markBusy(1);
   try {
@@ -3625,7 +3706,7 @@ async function tick(quick = false): Promise<boolean> {
 async function work(job: Job): Promise<boolean> {
   // An edit is one clip, not the recording: a shutdown mid-edit leaves it to
   // the 15-minute reclaim rather than requeuing the whole episode.
-  const clipJob = !(job.clipEdit || job.episodeEdit || job.segmentCut || job.episodeAudio || job.radioCut || job.episodeBookends || job.episodeVoiced || job.episodeStitch || job.episodeStill || job.episodeVideo || job.transcriptJob || job.importFrom || job.musicMix || job.suggestEdits || job.layoutProbe || job.mediaCheck);
+  const clipJob = !(job.clipEdit || job.episodeEdit || job.segmentCut || job.episodeAudio || job.radioCut || job.episodeBookends || job.episodeVoiced || job.episodeStitch || job.episodeStill || job.episodeVideo || job.transcriptJob || job.importFrom || job.musicMix || job.suggestEdits || job.layoutProbe || job.mediaCheck || job.tracks);
   if (clipJob) holding.add(job.recordingId);
   if (job.episodeEdit) editing.add(job.recordingId);
   // "Still on it", every minute: a long quiet stretch (waiting on Creatomate)
@@ -3663,7 +3744,7 @@ async function main(): Promise<void> {
   // Leftovers from a worker that was killed mid-job fill the disk, and a full
   // disk stalls every render after it.
   for (const f of await fs.readdir(os.tmpdir()).catch(() => [] as string[])) {
-    if (/^(clip|clean|edit|suggest|epedit|import|music|epaudio|living|epstill|tr|segment|mediacheck)-/.test(f)) await fs.rm(path.join(os.tmpdir(), f), { recursive: true, force: true }).catch(() => {});
+    if (/^(clip|clean|edit|suggest|epedit|import|music|epaudio|living|epstill|tr|segment|mediacheck|tracks)-/.test(f)) await fs.rm(path.join(os.tmpdir(), f), { recursive: true, force: true }).catch(() => {});
   }
   console.log(`Clipper watching ${API_BASE}, every ${Math.round(POLL_MS / 1000)}s`);
   if (!process.env.ANTHROPIC_API_KEY) {

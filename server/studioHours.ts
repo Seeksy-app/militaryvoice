@@ -35,7 +35,11 @@ function nextMonthStart(d = new Date()): string {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toISOString();
 }
 
-async function planKeyOf(email: string): Promise<PlanKey> {
+/** The owner's own accounts (OWNER_ACCOUNTS + SOCIAL_TRIAL_EXEMPT), which get every plan feature. */
+export const isOwnerAccount = (email: string) => owners().has(norm(email));
+
+/** growth | creator (Scale) | pro, from their subscription (active, trialing or past due; a comped Pro is Pro). */
+export async function planKeyOf(email: string): Promise<PlanKey> {
   const sub = await storage.getSubscription(email).catch(() => undefined);
   if (sub && ["active", "trialing", "past_due"].includes(sub.status) && (sub.plan === "pro" || sub.plan === "creator")) return sub.plan;
   return "growth";

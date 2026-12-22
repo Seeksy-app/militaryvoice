@@ -229,6 +229,7 @@ import { registerSponsorFinder } from "./sponsorFinder.js";
 import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
+import { claimTracksJob, onTracksEgressEnded, onTracksJoin, registerRecordingTracks } from "./recordingTracks.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds, voicedProduction } from "./hosting.js";
 import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
 import { DEFAULT_INTRO, fillIntro, introProblem } from "../shared/introLine.js";
@@ -7649,6 +7650,7 @@ export function registerRoutes(app: Express): void {
   registerIntroOutro(app);
   registerRadioLibrary(app, requireAgent);
   registerMediaCheck(app, requireAgent);
+  registerRecordingTracks(app, requireAgent, requireAdmin);
   registerBioAgent(app, requireAgent);
   registerGuests(app, requireAdmin);
   registerGuestInvites(app, requireHostSession);
@@ -7921,6 +7923,11 @@ export function registerRoutes(app: Express): void {
     if (Array.isArray(req.body?.can) && req.body.can.includes("episode-voiced")) {
       const ev = await claimVoicedSwap().catch((err) => { console.error("Episode voiced claim failed:", err); return null; });
       if (ev) return res.json({ job: { recordingId: ev.id, title: ev.title, durationSec: ev.durationSec, downloadUrl: ev.audioUrl, show: "", host: "", transcript: ev.transcript, episodeVoiced: { episodeId: ev.id, voiced: ev.voiced } } });
+    }
+    // Separate tracks (Pro, 22 Dec): a finished recording's people to line up, pad and zip. Someone is waiting on the files.
+    if (Array.isArray(req.body?.can) && req.body.can.includes("tracks")) {
+      const tj = await claimTracksJob().catch((err) => { console.error("Tracks claim failed:", err); return null; });
+      if (tj) return res.json({ job: { recordingId: tj.recordingId, title: tj.title, durationSec: tj.mainDurSec, downloadUrl: tj.mainUrl, show: "", host: "", transcript: [], tracks: tj } });
     }
     // A Radio show to cut out of the day's recording into its host's Library (once every half minute at most).
     if (Array.isArray(req.body?.can) && req.body.can.includes("radio-cut")) {
@@ -11151,7 +11158,12 @@ export function registerRoutes(app: Express): void {
     await onStreamInWebhook(event as never).catch((err) => console.error("Stream-in webhook failed:", err));
     // A Radio booking's own stream key: tag its participant so the program finds it.
     await onRadioFeedWebhook(event as never).catch((err) => console.error("Radio feed webhook failed:", err));
+    // Separate tracks (Pro, 22 Dec): someone on stage joining a studio that records gets a track; a track that ended is
+    // filed. A person's track is not a recording, so it stops here; the composite carries on to be finished below.
+    await onTracksJoin(event as never).catch((err) => console.error("Tracks join webhook failed:", err));
+    const trackEnded = await onTracksEgressEnded(event as never).catch((err) => { console.error("Tracks egress webhook failed:", err); return null; });
     res.json({ ok: true });
+    if (trackEnded === "person") return;
 
     if (event.event !== "egress_ended" || !event.egressInfo) return;
     const info = event.egressInfo;

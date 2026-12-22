@@ -285,6 +285,15 @@ export async function startSegmentRecording(
 }
 
 /**
+ * One person's own recording (separate tracks, 22 Dec 2026): their camera and mic, as LiveKit received them, to an MP4
+ * at 720p. It stops by itself when they leave the room; stopEgressById ends it sooner (backstage, or the recording's end).
+ */
+export async function startPersonRecording(room: string, identity: string, filepath: string): Promise<string> {
+  const info = await egress().startParticipantEgress(room, identity, { file: mp4Output(filepath) }, { encodingOptions: EncodingOptionsPreset.H264_720P_30 });
+  return info.egressId;
+}
+
+/**
  * An outside show, recorded: the room's one feed (an RTMP stream) to a single
  * MP4, in LiveKit's own speaker layout (the feed fills the frame).
  */

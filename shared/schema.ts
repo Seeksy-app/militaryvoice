@@ -3824,6 +3824,53 @@ export const mediaChecks = pgTable("media_checks", {
 export type MediaCheckRow = typeof mediaChecks.$inferSelect;
 
 /**
+ * Separate tracks per person (Andrew, 22 Dec 2026: "Pro only"; server/recordingTracks.ts). One row per LiveKit egress
+ * that belongs to a studio recording: role "main" is the recording's own composite (one per recording, the timeline the
+ * others are lined up on), role "person" is one stretch of one person on stage (a participant egress). Someone who goes
+ * backstage and comes back, or leaves and rejoins, gets another "person" row (part 2, 3…); the worker pads and lines
+ * the parts up into one file per person. The main row also carries the alignment job and the zip.
+ */
+export const recordingTracks = pgTable("recording_tracks", {
+  id: serial("id").primaryKey(),
+  recordingId: integer("recording_id").notNull(),
+  studioId: integer("studio_id").notNull(),
+  /** main | person */
+  role: text("role").notNull(),
+  egressId: text("egress_id").notNull(),
+  /** LiveKit identity (person rows); "" for main. */
+  identity: text("identity").notNull().default(""),
+  /** Who this is, for the file name and the Library: the name they joined with. */
+  name: text("name").notNull().default(""),
+  /** One file per person: the owner is "owner", a guest is their name, an extra camera "cam:<name>" (shared/tracks.ts). */
+  person: text("person").notNull().default(""),
+  /** av | video (an extra camera has no sound, so no WAV). */
+  kind: text("kind").notNull().default("av"),
+  /** The raw file LiveKit writes, in the recordings bucket. */
+  path: text("path").notNull().default(""),
+  /** recording | done | failed */
+  status: text("status").notNull().default("recording"),
+  /** LiveKit's own start and end of the file, nanoseconds since 1970, as text (they pass 2^53). */
+  startedNs: text("started_ns").notNull().default(""),
+  endedNs: text("ended_ns").notNull().default(""),
+  durationSec: integer("duration_sec").notNull().default(0),
+  sizeBytes: bigint("size_bytes", { mode: "number" }).notNull().default(0),
+  /** Main row only: none | waiting | queued | running | done | failed. */
+  alignStatus: text("align_status").notNull().default("none"),
+  alignAttempts: integer("align_attempts").notNull().default(0),
+  alignClaimedAt: text("align_claimed_at").notNull().default(""),
+  /** Main row: the worker's report (JSON: each person's files, offsets and how they were measured), and the zip's key. */
+  result: text("result").notNull().default(""),
+  error: text("error").notNull().default(""),
+  createdAt: text("created_at").notNull(),
+  endedAt: text("ended_at").notNull().default(""),
+}, (t) => [
+  index("recording_tracks_recording").on(t.recordingId),
+  index("recording_tracks_egress").on(t.egressId),
+  index("recording_tracks_align").on(t.alignStatus, t.id),
+]);
+export type RecordingTrackRow = typeof recordingTracks.$inferSelect;
+
+/**
  * Text messages, both ways: show-day texts we send (a cue, the green room
  * link) and replies that come back. One row per message; `providerId` is
  * Telnyx's, so a delivery report can find its row.

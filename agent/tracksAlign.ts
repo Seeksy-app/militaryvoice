@@ -1,0 +1,184 @@
+// Separate tracks per person (22 Dec 2026, Pro): the worker's half. server/recordingTracks.ts hands over one finished
+// studio recording: the composite (the timeline) and every person's parts, each with LiveKit's own start time.
+//
+// For each part:
+//   1. Stamp: its start minus the composite's start puts it on the composite's timeline.
+//   2. Sound check: its sound is cross-correlated with the composite's sound (5 ms energy envelopes, at most ±3 s from
+//      the stamp, over the loudest minute of the part). A clear match moves the part to where its sound really is in the
+//      composite. The composite is a browser filming our page, so it hears everyone a little late; this follows it, so
+//      the files line up with the composite's picture as well as with each other. No clear match (they never spoke, or
+//      their sound isn't in the composite): the stamp stands.
+//   3. Pad: every part of one person goes on one silent, black timeline as long as the composite: one MP4 (720p) and
+//      one WAV (48 kHz mono, 16-bit), so each file drops into an editor at 0:00 already in sync.
+// Then one zip of the WAVs (the videos stay separate files: a single upload stops at 5 GB).
+//
+// Pure where it can be (envelopes, correlation, the ffmpeg graph), so scripts can test it without the API.
+
+export type TrackPart = { part: number; url: string; startMs: number; durationSec: number };
+export type TrackPerson = { person: string; name: string; kind: "av" | "video"; parts: TrackPart[] };
+export type TracksJobIn = { id: number; recordingId: number; title: string; mainUrl: string; mainStartMs: number; mainDurSec: number; people: TrackPerson[] };
+export type PartOffset = { part: number; stampSec: number; soundSec: number | null; score: number; usedSec: number; how: "sound" | "stamp" };
+
+/** Samples per second of the envelopes the sound check compares (one value per 5 ms). */
+export const ENV_RATE = 200;
+/** The sound check's decode rate: 8 kHz mono s16le (decode with -ac 1 -ar 8000 -f s16le). */
+export const DECODE_RATE = 8000;
+const MAX_SHIFT_SEC = 3;
+const WINDOW_SEC = 60;
+/** An envelope ready for placePart, from the whole file's 8 kHz PCM; null when there's no sound. */
+export const soundOf = (pcm: Buffer): Float32Array | null => (pcm.length >= 2 * DECODE_RATE ? onsets(envelope(pcm)) : null);
+
+/** A loudness envelope from 8 kHz mono 16-bit PCM: mean absolute level per 5 ms, then log-compressed so quiet talk counts. */
+export function envelope(pcm: Buffer): Float32Array {
+  const per = DECODE_RATE / ENV_RATE;
+  const n = Math.floor(pcm.length / 2 / per);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0;
+    for (let j = 0; j < per; j++) s += Math.abs(pcm.readInt16LE((i * per + j) * 2));
+    out[i] = Math.log1p(s / per);
+  }
+  return out;
+}
+
+/** Onsets: how much louder each 5 ms got than the one before. Talk lines up on its starts, which gives a sharp match. */
+export function onsets(env: Float32Array): Float32Array {
+  const out = new Float32Array(env.length);
+  for (let i = 1; i < env.length; i++) out[i] = Math.max(0, env[i] - env[i - 1]);
+  return out;
+}
+
+/** Shifts closer than this to the best one are the same match, not a rival (150 ms). */
+const NEAR = Math.round(0.15 * 200);
+
+/**
+ * Where `part` sits inside `main` (both at ENV_RATE): the lag, in samples, with the best normalised correlation,
+ * searched over 0..maxLag. Returns the lag, its score (-1..1), and the best score of any shift more than 150 ms away
+ * (the runner-up), so a caller can tell a real match from a lucky one.
+ */
+export function bestLag(main: Float32Array, part: Float32Array, maxLag: number): { lag: number; score: number; far: number } {
+  const n = part.length;
+  let pm = 0;
+  for (let i = 0; i < n; i++) pm += part[i];
+  pm /= n;
+  let pv = 0;
+  for (let i = 0; i < n; i++) pv += (part[i] - pm) ** 2;
+  const scores: number[] = [];
+  let best = { lag: 0, score: -2 };
+  for (let lag = 0; lag <= maxLag && lag + n <= main.length; lag++) {
+    let mm = 0;
+    for (let i = 0; i < n; i++) mm += main[lag + i];
+    mm /= n;
+    let cov = 0;
+    let mv = 0;
+    for (let i = 0; i < n; i++) {
+      const a = part[i] - pm;
+      const b = main[lag + i] - mm;
+      cov += a * b;
+      mv += b * b;
+    }
+    const score = pv > 0 && mv > 0 ? cov / Math.sqrt(pv * mv) : 0;
+    scores.push(score);
+    if (score > best.score) best = { lag, score };
+  }
+  let far = -1;
+  scores.forEach((sc, lag) => { if (Math.abs(lag - best.lag) > NEAR && sc > far) far = sc; });
+  return { lag: best.lag, score: best.score, far };
+}
+
+/** A sound match we trust: a real correlation, well clear of the best shift anywhere else. */
+export const trusted = (m: { score: number; far: number }) => m.score >= 0.25 && m.score - m.far >= 0.08;
+
+/** The loudest WINDOW_SEC of an envelope (in 10 s steps): where someone is talking, so the match has something to hold. */
+export function loudestWindow(env: Float32Array, windowSec = WINDOW_SEC): { from: number; len: number } {
+  const len = Math.min(env.length, windowSec * ENV_RATE);
+  let best = { from: 0, sum: -1 };
+  for (let from = 0; from + len <= env.length; from += 10 * ENV_RATE) {
+    let s = 0;
+    for (let i = from; i < from + len; i++) s += env[i];
+    if (s > best.sum) best = { from, sum: s };
+  }
+  return { from: best.from, len };
+}
+
+/**
+ * Line one part up: the stamp, then the sound check. mainEnv and partEnv are onset envelopes (onsets(envelope(pcm)))
+ * of the whole composite and the whole part, each decoded once from its start: seeking into AAC moves the sound by a
+ * frame or so, which is the very error this is here to remove. Null: no sound to check (the stamp stands).
+ */
+export function placePart(part: TrackPart, mainStartMs: number, partEnv: Float32Array | null, mainEnv: Float32Array | null): PartOffset {
+  const stampSec = (part.startMs - mainStartMs) / 1000;
+  const keep = (soundSec: number | null, score: number): PartOffset =>
+    ({ part: part.part, stampSec: round3(stampSec), soundSec: soundSec === null ? null : round3(soundSec), score: round3(score), usedSec: round3(soundSec ?? stampSec), how: soundSec === null ? "stamp" : "sound" });
+  if (!partEnv || !mainEnv || partEnv.length < 5 * ENV_RATE) return keep(null, 0);
+  const w = loudestWindow(partEnv);
+  const slice = partEnv.subarray(w.from, w.from + w.len);
+  // The same stretch of the composite, MAX_SHIFT_SEC wider on each side.
+  const from = Math.max(0, Math.round((stampSec - MAX_SHIFT_SEC) * ENV_RATE) + w.from);
+  const span = mainEnv.subarray(from, Math.min(mainEnv.length, from + w.len + 2 * MAX_SHIFT_SEC * ENV_RATE));
+  if (span.length < slice.length) return keep(null, 0);
+  const m = bestLag(span, slice, 2 * MAX_SHIFT_SEC * ENV_RATE);
+  if (!trusted(m)) return keep(null, m.score);
+  // The window starts at w.from in the part and at from + lag in the composite.
+  return keep((from + m.lag - w.from) / ENV_RATE, m.score);
+}
+
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/**
+ * The ffmpeg arguments for one person's padded files: every part at its place on a black, silent timeline durSec long.
+ * parts[i].hasVideo/hasAudio say what that part's file holds. Writes the MP4, and the WAV when there's sound.
+ */
+export function padArgs(
+  parts: { url: string; at: number; hasVideo: boolean; hasAudio: boolean }[],
+  durSec: number,
+  out: { mp4: string; wav: string | null },
+): string[] {
+  const D = durSec.toFixed(3);
+  const args: string[] = ["-f", "lavfi", "-t", D, "-i", "color=c=black:s=1280x720:r=30", "-f", "lavfi", "-t", D, "-i", "anullsrc=r=48000:cl=mono"];
+  for (const p of parts) args.push("-i", p.url);
+  const f: string[] = [];
+  let v = "[0:v]";
+  const auds: string[] = ["[1:a]"];
+  parts.forEach((p, i) => {
+    const k = i + 2;
+    // A part that started before the composite loses its head; one that starts later waits.
+    const skip = Math.max(0, -p.at);
+    const at = Math.max(0, p.at);
+    if (p.hasVideo) {
+      f.push(`[${k}:v]trim=start=${skip.toFixed(3)},setpts=PTS-STARTPTS+${at.toFixed(3)}/TB,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30[v${i}]`);
+      f.push(`${v}[v${i}]overlay=eof_action=pass[o${i}]`);
+      v = `[o${i}]`;
+    }
+    if (p.hasAudio && out.wav !== null) {
+      f.push(`[${k}:a]atrim=start=${skip.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=mono,adelay=delays=${Math.round(at * 1000)}:all=1[a${i}]`);
+      auds.push(`[a${i}]`);
+    }
+  });
+  f.push(`${v}null[vout]`);
+  const withSound = out.wav !== null;
+  if (withSound) f.push(`${auds.join("")}amix=inputs=${auds.length}:duration=first:normalize=0,atrim=0:${D},asplit=2[am][aw]`);
+  args.push("-filter_complex", f.join(";"));
+  args.push("-map", "[vout]");
+  if (withSound) args.push("-map", "[am]", "-c:a", "aac", "-b:a", "160k");
+  args.push("-t", D, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out.mp4);
+  if (withSound) args.push("-map", "[aw]", "-t", D, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "1", out.wav!);
+  return args;
+}
+
+/** A file name inside the zip and on the worker's disk: letters, digits and dashes. */
+export const safeName = (s: string) => s.normalize("NFKD").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-").slice(0, 50) || "person";
+
+/** Parts of the same person that overlap a lot are one stretch counted twice (two starts raced): keep the first. */
+export function dropDoubles<T extends { at: number; durationSec: number }>(parts: T[]): T[] {
+  const kept: T[] = [];
+  for (const p of [...parts].sort((a, b) => a.at - b.at)) {
+    const clash = kept.some((k) => {
+      const lo = Math.max(k.at, p.at);
+      const hi = Math.min(k.at + k.durationSec, p.at + p.durationSec);
+      return hi - lo > 0.5 * Math.min(k.durationSec, p.durationSec);
+    });
+    if (!clash) kept.push(p);
+  }
+  return kept;
+}

@@ -24,7 +24,7 @@ RUN git clone -q --depth 1 --branch v1.9.5 https://github.com/ggml-org/whisper.c
 FROM node:22-slim
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg curl ca-certificates \
+ && apt-get install -y --no-install-recommends ffmpeg curl ca-certificates zip \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

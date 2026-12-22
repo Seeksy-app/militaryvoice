@@ -22,6 +22,7 @@ import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
 import { inviteShow, ownerShows, studioShow, studioShowKey, studioTitle, studioTypedTitle, studioTypedTitleKey, TYPED_TITLE_MAX } from "./hostShows.js";
 import { endStudioSession, markStudioStatus, registerStudioSetups } from "./studioSetups.js";
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
+import { startTracks } from "./recordingTracks.js";
 import { SITE_ORIGIN } from "./origins.js";
 
 const ORIGIN = SITE_ORIGIN;
@@ -378,6 +379,8 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         // A Library recording like an upload's: no event, no studio row, theirs by email.
         const rec = await storage.createRecording({ eventId: 0, studioId: 0, signupId: null, email, title, egressId, filepath });
         [s] = await db.update(personalStudios).set({ recordingEgressId: egressId, recordingSince: now() }).where(eq(personalStudios.id, s.id)).returning();
+        // Pro (22 Dec): everyone on stage gets a recording of their own too. Never holds up or fails the recording.
+        await startTracks(s, rec.id, egressId, filepath);
         void noteMusicOnAir(s.id);
         // The studio they're in shows Recorded on the Studios page (28 Nov), and carries this recording so its card can
         // show a frame from it (UI/UX via PM, 30 Nov). Never holds up or fails the recording.

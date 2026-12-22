@@ -20,6 +20,7 @@ import { personalStudios, roomAssets, type PersonalStudioRow } from "../shared/s
 import { studioTitle } from "./hostShows.js";
 import { clipOf, ROOM_CARD_SLOTS, type RoomCardSlot, type RoomLook, type RoomLive } from "../shared/roomLook.js";
 import { SITE_ORIGIN } from "./origins.js";
+import { onStageChange } from "./recordingTracks.js";
 
 const ORIGIN = SITE_ORIGIN;
 /** Studio v3 (scene types, ready-made cards, sounds and music through the player bot). Off until all three teams are in. */
@@ -338,10 +339,13 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
     const on = req.body?.on === true;
     try {
       const people = await rooms().listParticipants(roomOf(got.row));
-      if (!people.some((p) => p.identity === identity)) return res.status(404).json({ message: "They've left the studio." });
+      const them = people.find((p) => p.identity === identity);
+      if (!them) return res.status(404).json({ message: "They've left the studio." });
       // onStageAt: when they came on, so a scene's seats (Guest 1, Guest 2…) fill in the order people were brought on
       // (Andrew via UI/UX, 20 Dec). An empty value removes it when they go backstage.
       await rooms().updateParticipant(roomOf(got.row), identity, { attributes: { stage: on ? "on" : "off", onStageAt: on ? String(Date.now()) : "" } });
+      // Separate tracks (Pro): their own recording starts on stage and stops backstage. Never throws.
+      await onStageChange(got.row, { identity, name: them.name, attributes: them.attributes }, on);
     } catch {
       return res.status(502).json({ message: "The studio didn't answer. Try again in a moment." });
     }
