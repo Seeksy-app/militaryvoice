@@ -4420,3 +4420,21 @@ export const siteConfigs = pgTable("site_configs", {
   updatedAt: text("updated_at").notNull(),
 }, (t) => [uniqueIndex("site_configs_page_idx").on(t.pageId)]);
 export type SiteConfigRow = typeof siteConfigs.$inferSelect;
+
+/**
+ * Website Version History (22 Dec 2026, Andrew via PM: "Version History, matching and beating PodcastAI"): one row each time a
+ * host's site is published, restored, or is about to be changed by a new look or "Write it for me", so every change can be
+ * undone. `config` is the full SiteConfig JSON (shared/siteConfig.ts). The newest 30 per page are kept; older ones are pruned
+ * by server/siteEditor.ts. Additive: nothing reads this table but the version routes. Server-only (RLS on).
+ */
+export const siteVersions = pgTable("site_versions", {
+  id: serial("id").primaryKey(),
+  pageId: integer("page_id").notNull(),
+  createdAt: text("created_at").notNull(),
+  /** "host" (a publish) | "template" (saved before a new look) | "ai" (saved before Write it for me) | "restore" | "admin". */
+  madeBy: text("made_by").notNull().default("host"),
+  /** One short line in plain words, made without AI (shared/siteVersions.ts). */
+  summary: text("summary").notNull().default(""),
+  config: text("config").notNull().default(""),
+}, (t) => [index("site_versions_page_idx").on(t.pageId, t.id)]);
+export type SiteVersionRow = typeof siteVersions.$inferSelect;

@@ -115,7 +115,7 @@ function Frame({ d, qs, L, kind, overlay = false, children }: { d: SitePublic; q
     </div>
   );
   const pad = p.track ? "pb-44 sm:pb-28" : "pb-24 sm:pb-10";
-  const shell = (inner: ReactNode) => <div className={`min-h-screen ${pad}`} style={{ background: L.bg, color: L.fg, fontFamily: font }} data-testid={`more-site-${kind}`}>{s.preview && <PreviewBar />}{inner}{bar}</div>;
+  const shell = (inner: ReactNode) => <div className={`min-h-screen ${pad}`} style={{ background: L.bg, color: L.fg, fontFamily: font }} data-testid={`more-site-${kind}`}>{s.preview && <PreviewBar note={s.previewNote} />}{inner}{bar}</div>;
   const logo = mark ? <FitPicture logo src={mark} className="h-9 w-9 shrink-0 rounded-[6px]" /> : null;
 
   if (kind === 5) {

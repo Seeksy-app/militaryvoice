@@ -141,6 +141,7 @@ function privately(res: import("express").Response): void {
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
 }
 const templateOf = (req: import("express").Request) => Number(req.query.template) || undefined;
+const versionQ = (req: import("express").Request) => Number(req.query.version) || undefined;
 
 /** For the newsletter writer: a podcaster's own show with every episode's notes, and its public address ("" when their
  *  page or show site isn't up, so nothing links to a page that isn't there). */
@@ -189,7 +190,7 @@ export function registerSite(app: Express, requireHostSession: RequestHandler, r
       clips: made.map((c) => ({ id: c.id, title: c.editTitle || c.title, caption: c.caption, url: c.url, verticalUrl: c.verticalUrl, squareUrl: c.squareUrl })),
       brandsOn: parseBrands(row.brands).on,
       askEnabled: row.askEnabled,
-      site: await siteLookFor(row, show, { preview, template: preview ? templateOf(req) : undefined }),
+      site: await siteLookFor(row, show, { preview, template: preview ? templateOf(req) : undefined, version: preview ? versionQ(req) : undefined }),
     };
     // A minute at the edge (it was five): what a host publishes shows up for visitors within about a minute.
     if (preview) privately(res); else res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60");
@@ -216,7 +217,7 @@ export function registerSite(app: Express, requireHostSession: RequestHandler, r
       newer: i > 0 ? { slug: eps[i - 1].slug, title: eps[i - 1].title } : null,
       older: i < eps.length - 1 ? { slug: eps[i + 1].slug, title: eps[i + 1].title } : null,
       show: show ? { title: show.title, artworkUrl: show.artworkUrl } : null, name: row.displayName, color: parseTheme(row.theme).color,
-      site: await siteLookFor(row, show, { preview, template: preview ? templateOf(req) : undefined }),
+      site: await siteLookFor(row, show, { preview, template: preview ? templateOf(req) : undefined, version: preview ? versionQ(req) : undefined }),
     };
     if (preview) privately(res); else res.setHeader("Cache-Control", "public, max-age=30, s-maxage=60");
     res.json(out);

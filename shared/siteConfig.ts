@@ -197,6 +197,8 @@ export interface SiteDraftSaved { draft: SiteConfig; dirty: boolean; prefilled: 
 export interface SiteLook extends SiteConfig {
   /** True on a private preview of the draft (the page shows a "Preview" bar and sends noindex). */
   preview: boolean;
+  /** On a preview of a saved version (?version=<id>): the line for the Preview bar. "" otherwise (the bar says it's the draft). */
+  previewNote?: string;
   /** The Classic site, nothing saved: draw it exactly as today. */
   legacy: boolean;
   /** Where the signup box posts: /api/public/site/:handle/subscribe (only when sections.newsletter is on). */

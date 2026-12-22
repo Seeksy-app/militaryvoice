@@ -62,7 +62,7 @@ function Frame({ d, qs, L, children }: { d: SitePublic; qs: string; L: Look; chi
   const pct = p.dur ? (p.at / p.dur) * 100 : 0;
   return (
     <div className={`min-h-screen ${p.track ? "pb-44 sm:pb-28" : "pb-24 sm:pb-10"}`} style={{ background: L.paper, color: L.ink, fontFamily: SERIF }} data-testid="warm-site">
-      {s.preview && <PreviewBar />}
+      {s.preview && <PreviewBar note={s.previewNote} />}
       <header className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-4 sm:px-8">
         <Link href={base} className="flex min-w-0 items-center gap-3">
           {art && <FitPicture logo src={art} className="h-10 w-10 shrink-0 rounded-md" />}

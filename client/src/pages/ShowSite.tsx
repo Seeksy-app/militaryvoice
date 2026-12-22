@@ -144,23 +144,23 @@ function SectionTitle({ id, children, accent }: { id: string; children: ReactNod
 }
 
 // ---- Home -----------------------------------------------------------------------------
-/** A host's private preview of their draft: ?preview=<key>&template=<n> is handed on to the data and kept on the page's links. */
+/** A host's private preview of their draft: ?preview=<key>&template=<n> (or &version=<id>, an earlier version) is handed on to the data and kept on the page's links. */
 export function previewQs(): string {
   const now = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
   const keep = new URLSearchParams();
-  for (const k of ["preview", "template"]) { const v = now.get(k); if (v) keep.set(k, v); }
+  for (const k of ["preview", "template", "version"]) { const v = now.get(k); if (v) keep.set(k, v); }
   const out = keep.toString();
   return out ? `?${out}` : "";
 }
 /** The bar over a private preview, and the "don't index this" mark on it. */
-export function PreviewBar() {
+export function PreviewBar({ note }: { note?: string }) {
   useEffect(() => {
     const m = document.createElement("meta");
     m.name = "robots"; m.content = "noindex, nofollow";
     document.head.appendChild(m);
     return () => { m.remove(); };
   }, []);
-  return <div className="sticky top-0 z-50 bg-[#0b1020] px-4 py-2 text-center text-[13px] font-semibold text-white" data-testid="site-preview-bar">Preview of your draft. Visitors can't see this yet.</div>;
+  return <div className="sticky top-0 z-50 bg-[#0b1020] px-4 py-2 text-center text-[13px] font-semibold text-white" data-testid="site-preview-bar">{note || "Preview of your draft. Visitors can't see this yet."}</div>;
 }
 const Spinner = () => <div className="flex min-h-screen items-center justify-center bg-white"><Loader2 className="h-6 w-6 animate-spin text-slate-400" /></div>;
 // The Warm template (template 2) loads only for sites that picked it, so the Classic page stays as light as it was.
@@ -190,7 +190,7 @@ export default function ShowSite({ handle }: { handle: string }) {
   if (useBold(d.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><BoldPages.Home d={d} qs={qs} /></Suspense></PlayerProvider>;
   const mk = moreKind(d.site);
   if (mk) return <PlayerProvider><Suspense fallback={<Spinner />}><MoreHome d={d} qs={qs} kind={mk} /></Suspense></PlayerProvider>;
-  return <PlayerProvider>{d.site?.preview && <PreviewBar />}<Home d={d} /></PlayerProvider>;
+  return <PlayerProvider>{d.site?.preview && <PreviewBar note={d.site.previewNote} />}<Home d={d} /></PlayerProvider>;
 }
 
 function Home({ d }: { d: SitePublic }) {
@@ -440,7 +440,7 @@ export function ShowEpisode({ handle, slug }: { handle: string; slug: string }) 
   if (useBold(q.data.site)) return <PlayerProvider><Suspense fallback={<Spinner />}><BoldPages.Episode e={q.data} d={site.data} qs={qs} /></Suspense></PlayerProvider>;
   const mk = moreKind(q.data.site);
   if (mk) return <PlayerProvider><Suspense fallback={<Spinner />}><MoreEpisode e={q.data} d={site.data} qs={qs} kind={mk} /></Suspense></PlayerProvider>;
-  return <PlayerProvider>{q.data.site?.preview && <PreviewBar />}<Episode e={q.data} d={site.data} /></PlayerProvider>;
+  return <PlayerProvider>{q.data.site?.preview && <PreviewBar note={q.data.site.previewNote} />}<Episode e={q.data} d={site.data} /></PlayerProvider>;
 }
 
 function Episode({ e, d }: { e: SiteEpisodeFull; d: SitePublic }) {

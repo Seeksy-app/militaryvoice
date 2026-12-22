@@ -12,15 +12,16 @@
 import type { Express, Request, RequestHandler } from "express";
 import crypto from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
-import { eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getAdminEmail } from "./session.js";
 import { brandFromArt } from "./siteColors.js";
 import { readableBrand } from "../shared/siteLook.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
-import { bioEvents, bioPages, bioSubscribers, hostedShows, listenerQuestions, podcasterProfiles, siteConfigs, type BioPageRow } from "../shared/schema.js";
+import { bioEvents, bioPages, bioSubscribers, hostedShows, listenerQuestions, podcasterProfiles, siteConfigs, siteVersions, type BioPageRow } from "../shared/schema.js";
 import { parseBrands } from "../shared/bio.js";
 import { SERVER_OWNED_DIRECTORIES } from "./hostDirectories.js";
+import { VERSIONS_KEPT, VERSION_LINES, summarizeChange, type SiteVersionItem, type VersionBy } from "../shared/siteVersions.js";
 import { SITE_TEMPLATES, DEFAULT_SITE, cleanSite, isSiteTemplate, cleanListenUrl, type ListenLink, type SiteConfig, type SiteDraftSaved, type SiteEditorState, type SiteLook } from "../shared/siteConfig.js";
 
 const ORIGIN = SITE_ORIGIN;
@@ -82,6 +83,49 @@ async function pageOfHost(hostEmail: string): Promise<BioPageRow | undefined> {
   return r;
 }
 
+// ---- version history (22 Dec 2026) ----
+/** The day a version was made, for "Restored the version from Dec 22". UTC, since a host's own zone is not known here. */
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+export type SaveOpts = {
+  /** The line to store. Default: what changed since `against`. */
+  summary?: string;
+  /** What to compare with for the default line: null = nothing before it. Default: the newest saved version. */
+  against?: SiteConfig | null;
+  /** Saved just before a change. Not saved again when the newest version already holds exactly these settings. */
+  snapshot?: boolean;
+  /** A restore always makes a new version, even when the settings match one already saved. */
+  force?: boolean;
+};
+/**
+ * Save one version of a site's settings, then keep only the newest VERSIONS_KEPT. Returns the version's id (the newest one
+ * when nothing new needed saving). Never throws into the caller's request: a failed save is logged and the host's real
+ * action goes ahead, since the history is a safety net, not the thing they asked for.
+ */
+export async function saveVersion(pageId: number, config: SiteConfig, by: VersionBy, opts: SaveOpts = {}): Promise<number | null> {
+  try {
+    await schemaIsReady();
+    const body = canon(config);
+    const [last] = await db.select().from(siteVersions).where(eq(siteVersions.pageId, pageId)).orderBy(desc(siteVersions.id)).limit(1);
+    if (!opts.force && last && last.config === body && (opts.snapshot || last.madeBy === by)) return last.id;
+    const against = opts.against !== undefined ? opts.against : last ? parse(last.config) : null;
+    const [made] = await db.insert(siteVersions).values({ pageId, createdAt: now(), madeBy: by, summary: opts.summary ?? summarizeChange(against, config), config: body }).returning({ id: siteVersions.id });
+    // The newest VERSIONS_KEPT stay: everything older than the 30th newest goes.
+    const [edge] = await db.select({ id: siteVersions.id }).from(siteVersions).where(eq(siteVersions.pageId, pageId)).orderBy(desc(siteVersions.id)).limit(1).offset(VERSIONS_KEPT - 1);
+    if (edge) await db.delete(siteVersions).where(and(eq(siteVersions.pageId, pageId), lt(siteVersions.id, edge.id)));
+    return made.id;
+  } catch (e) {
+    console.warn("Site version not saved:", (e as Error).message);
+    return null;
+  }
+}
+/** One saved version of this page, or nothing (another page's version is nothing too). */
+async function versionOf(pageId: number, id: number) {
+  if (!Number.isInteger(id) || id < 1) return undefined;
+  await schemaIsReady();
+  const [v] = await db.select().from(siteVersions).where(and(eq(siteVersions.id, id), eq(siteVersions.pageId, pageId))).limit(1);
+  return v;
+}
+
 // ---- the pre-filled draft ----
 const DIR_NAMES: Record<string, string> = {
   apple: "Apple Podcasts", spotify: "Spotify", amazon: "Amazon Music", iheart: "iHeartRadio", youtube: "YouTube", youtubemusic: "YouTube Music",
@@ -137,21 +181,25 @@ export async function previewOk(row: { id: number }, token: string): Promise<boo
 }
 
 // ---- what the public site draws ----
-export interface LookOpts { preview?: boolean; template?: number }
+export interface LookOpts { preview?: boolean; template?: number; /** A saved version of this page to draw (private preview only). */ version?: number }
 /** The `site` part of the public site's answer: published settings for visitors, the draft for a private preview. */
 export async function siteLookFor(row: BioPageRow, show: ShowLite | null, opts: LookOpts = {}): Promise<SiteLook> {
   const cfg = await rowOf(row.id).catch(() => undefined);
   const paid = (await planNameOf(row.email)) !== "growth";
   let base: SiteConfig | null;
   let legacy = false;
+  let previewNote = "";
   if (opts.preview) {
-    base = parse(cfg?.draft) ?? (await prefillFor(row, show));
+    const was = opts.version ? await versionOf(row.id, opts.version).catch(() => undefined) : undefined;
+    const wasConfig = was ? parse(was.config) : null;
+    base = wasConfig ?? parse(cfg?.draft) ?? (await prefillFor(row, show));
+    if (wasConfig && was) previewNote = `Preview of the version from ${dayOf(was.createdAt)}. Nothing is changed until you restore it.`;
     if (isSiteTemplate(opts.template)) base = { ...base, template: opts.template };
   } else {
     base = parse(cfg?.published);
     if (!base) { base = { ...DEFAULT_SITE, showName: show?.title || row.displayName }; legacy = true; }
   }
-  return { ...base, poweredBy: paid ? base.poweredBy : true, preview: !!opts.preview, legacy, subscribeUrl: base.sections.newsletter ? `/api/public/site/${row.handle}/subscribe` : "" };
+  return { ...base, poweredBy: paid ? base.poweredBy : true, preview: !!opts.preview, previewNote, legacy, subscribeUrl: base.sections.newsletter ? `/api/public/site/${row.handle}/subscribe` : "" };
 }
 
 // ---- "Write it for me" ----
@@ -250,6 +298,8 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
     const cur = parse(cfg?.draft) ?? (await prefillFor(row, show));
     const next = cleanSite(req.body, cur);
     if (!paid) next.poweredBy = true;
+    // A new look is the one change that rewrites the whole page, so what the draft holds now is saved first and can be gone back to.
+    if (next.template !== cur.template) await saveVersion(row.id, cur, "template", { snapshot: true, summary: VERSION_LINES.beforeLook(SITE_TEMPLATES.find((x) => x.id === next.template)?.name ?? `look ${next.template}`) });
     const t = now();
     await db.insert(siteConfigs).values({ pageId: row.id, ownerEmail: row.email, draft: canon(next), createdAt: t, updatedAt: t })
       .onConflictDoUpdate({ target: siteConfigs.pageId, set: { draft: canon(next), updatedAt: t } });
@@ -265,6 +315,8 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
     const t = now();
     await db.insert(siteConfigs).values({ pageId: row.id, ownerEmail: row.email, draft: canon(cur), published: canon(cur), publishedAt: t, createdAt: t, updatedAt: t })
       .onConflictDoUpdate({ target: siteConfigs.pageId, set: { draft: canon(cur), published: canon(cur), publishedAt: t, updatedAt: t } });
+    // Every publish is a version, described against what visitors saw before (the first publish is "The first version").
+    await saveVersion(row.id, cur, "host", { against: parse(cfg?.published) });
     res.json({ publishedAt: t, url: urlOf(row), published: cur });
   });
 
@@ -297,11 +349,69 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
       const text = tidyAbout(await ask({ system: ABOUT_SYSTEM, prompt: `${material}\n\nWrite the About text.` }));
       if (text.length < 40) throw new Error("too short");
       await storage.setSetting(writeKey(row.id), String(used + 1)); // only a good answer counts against the day
+      // The host may now put this text in the About box, so what the draft holds is saved first (a version they can go back to).
+      const draftNow = parse((await rowOf(row.id))?.draft) ?? (await prefillFor(row, show));
+      await saveVersion(row.id, draftNow, "ai", { snapshot: true, summary: VERSION_LINES.beforeWrite });
       res.json({ text, writesLeft: Math.max(0, WRITES_PER_DAY - used - 1) });
     } catch (err) {
       console.warn("Site About write failed:", (err as Error).message);
       res.status(502).json({ message: "We couldn't write it just now. Try again in a minute." });
     }
+  });
+
+  // ---- Version History (22 Dec 2026): contract in shared/siteVersions.ts ----
+  app.get("/api/host/site/versions", requireHostSession, async (req, res) => {
+    const row = await mine(req, res);
+    if (!row) return;
+    res.setHeader("Cache-Control", "no-store");
+    const [cfg, list] = await Promise.all([rowOf(row.id), db.select().from(siteVersions).where(eq(siteVersions.pageId, row.id)).orderBy(desc(siteVersions.id)).limit(VERSIONS_KEPT)]);
+    const published = cfg?.published ? canon(parse(cfg.published) ?? DEFAULT_SITE) : "";
+    const draft = cfg?.draft ? canon(parse(cfg.draft) ?? DEFAULT_SITE) : "";
+    // "Now" marks the newest version that holds exactly those settings, so one row says "live" and one says "in your editor".
+    const firstPublished = published ? list.find((v) => v.config === published)?.id : undefined;
+    const firstDraft = draft ? list.find((v) => v.config === draft)?.id : undefined;
+    const versions: SiteVersionItem[] = list.map((v) => ({ id: v.id, createdAt: v.createdAt, by: v.madeBy as VersionBy, summary: v.summary, isPublished: v.id === firstPublished, isDraft: v.id === firstDraft }));
+    res.json({ versions, keep: VERSIONS_KEPT });
+  });
+
+  app.get("/api/host/site/versions/:id/preview", requireHostSession, async (req, res) => {
+    const row = await mine(req, res);
+    if (!row) return;
+    res.setHeader("Cache-Control", "private, no-store");
+    const v = await versionOf(row.id, Number(req.params.id));
+    const config = v ? parse(v.config) : null;
+    if (!v || !config) return res.status(404).json({ message: "We can't find that version." });
+    const token = previewToken(row, (await rowOf(row.id))?.draftToken ?? "");
+    res.json({ id: v.id, createdAt: v.createdAt, by: v.madeBy, summary: v.summary, config, previewUrl: token ? `${urlOf(row)}?preview=${token}&version=${v.id}` : "" });
+  });
+
+  /** Put a saved version back in the draft (and publish it when { publish: true }). Always saves a new version; nothing is lost. */
+  app.post("/api/host/site/versions/:id/restore", requireHostSession, async (req, res) => {
+    const row = await mine(req, res);
+    if (!row) return;
+    const v = await versionOf(row.id, Number(req.params.id));
+    const config = v ? parse(v.config) : null;
+    if (!v || !config) return res.status(404).json({ message: "We can't find that version." });
+    const publish = req.body?.publish === true;
+    const [cfg, show] = await Promise.all([rowOf(row.id), deps.showFor(row).catch(() => null)]);
+    const before = parse(cfg?.draft) ?? (await prefillFor(row, show));
+    const next: SiteConfig = { ...config };
+    if ((await planNameOf(row.email)) === "growth") next.poweredBy = true; // the same rule as Publish
+    // What they have now is kept first, unless it is already a version or is what they are going back to.
+    if (canon(before) !== canon(next)) await saveVersion(row.id, before, "restore", { snapshot: true, summary: VERSION_LINES.beforeRestore });
+    const newId = await saveVersion(row.id, next, "restore", { force: true, summary: VERSION_LINES.restored(dayOf(v.createdAt)) });
+    if (!newId) return res.status(500).json({ message: "We couldn't save that just now. Nothing was changed. Try again in a minute." });
+    const t = now();
+    if (publish) {
+      await db.insert(siteConfigs).values({ pageId: row.id, ownerEmail: row.email, draft: canon(next), published: canon(next), publishedAt: t, createdAt: t, updatedAt: t })
+        .onConflictDoUpdate({ target: siteConfigs.pageId, set: { draft: canon(next), published: canon(next), publishedAt: t, updatedAt: t } });
+    } else {
+      await db.insert(siteConfigs).values({ pageId: row.id, ownerEmail: row.email, draft: canon(next), createdAt: t, updatedAt: t })
+        .onConflictDoUpdate({ target: siteConfigs.pageId, set: { draft: canon(next), updatedAt: t } });
+    }
+    const [made] = await db.select().from(siteVersions).where(eq(siteVersions.id, newId)).limit(1);
+    const restored: SiteVersionItem = { id: newId, createdAt: made?.createdAt ?? t, by: "restore", summary: made?.summary ?? "", isPublished: publish, isDraft: true };
+    res.json({ restored, draft: next, published: publish, publishedAt: publish ? t : cfg?.publishedAt ?? "", url: urlOf(row) });
   });
 
   /** The signup box on a show website (template switch "newsletter"): onto the host's own Audience → Email list. */

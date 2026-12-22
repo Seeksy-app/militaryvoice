@@ -56,7 +56,7 @@ function Frame({ d, qs, L, children }: { d: SitePublic; qs: string; L: Look; chi
   const pct = p.dur ? (p.at / p.dur) * 100 : 0;
   return (
     <div className={`min-h-screen ${p.track ? "pb-44 sm:pb-28" : "pb-24 sm:pb-10"}`} style={{ background: L.bg, color: L.fg, fontFamily: SANS }} data-testid="bold-site">
-      {s.preview && <PreviewBar />}
+      {s.preview && <PreviewBar note={s.previewNote} />}
       <header className="mx-auto flex max-w-6xl items-center gap-4 px-5 py-5 sm:px-8">
         <Link href={base} className={`min-w-0 text-balance text-[15px] font-black leading-tight sm:text-xl ${caps}`} style={{ color: L.fg }}>{name}</Link>
         <nav className={`ml-auto flex items-center gap-6 text-[13px] font-semibold ${caps}`} aria-label="Site">
