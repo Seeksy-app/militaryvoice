@@ -490,6 +490,14 @@ export const HELP_INDEX: HelpEntry[] = [
     faq: true,
   },
   {
+    title: "Bring your co-host into your studio",
+    summary: "Studios, Open, Enter studio, Invite guests, and send them the link. They arrive backstage: press On stage under their picture.",
+    href: "/help/cohost-in-your-studio",
+    keywords: "co-host cohost co host partner team join studio link invite on stage backstage second host login account",
+    audience: "podcasters",
+    category: "start",
+  },
+  {
     title: "Can my co-host or my team use my account?",
     summary: "From the FAQ.",
     href: "/faq#can-my-co-host-or-my-team-use-my-account",

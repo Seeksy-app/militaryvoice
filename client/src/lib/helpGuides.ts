@@ -344,6 +344,30 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Account menu", "Recently deleted"],
   },
   {
+    slug: "cohost-in-your-studio",
+    section: "start",
+    title: "Bring your co-host into your studio",
+    lead: "Your co-host doesn't need an account. They join your studio on your link, the same way a guest does.",
+    steps: [
+      { text: "In the menu, press **Studios**, then **Open**.", shot: "cohost-in-your-studio-1.webp", alt: "Studios, with the Open button highlighted" },
+      { text: "Press **Enter studio**.", shot: "cohost-in-your-studio-2.webp", alt: "Set up your studio, with Enter studio highlighted" },
+      { text: "Press **Invite guests** at the top. It copies your link. Send it to your co-host by text or email.", shot: "cohost-in-your-studio-3.webp", alt: "Your studio, with Invite guests highlighted" },
+      { text: "Your co-host opens the link, types their name and presses **Join**.", shot: "cohost-in-your-studio-4.webp", alt: "The screen your co-host sees, with their name and Join highlighted" },
+      { text: "They arrive backstage: in your studio, but not in the recording or the live show. Press **On stage** under their picture to bring them in.", shot: "cohost-in-your-studio-5.webp", alt: "Your co-host's picture marked Backstage, with On stage highlighted" },
+    ],
+    problems: [
+      ["Your co-host wants their own login", "Separate logins aren't available yet. An account belongs to one email address."],
+      ["Your co-host can't press **Record**", "Recording, going live and inviting stay with you. Your co-host has their mic, camera, screen share and notes."],
+      ["Your co-host can't get in", "Press **Invite guests** again and send them the link once more."],
+    ],
+    related: [
+      { title: "Record in your studio", href: "/help/record-in-your-studio" },
+      { title: "Invite a guest", href: "/help/invite-a-guest" },
+      { title: "Connect your YouTube channel", href: "/help/connect-youtube" },
+    ],
+    screens: ["Studios", "Studio setup", "Studio (people strip)", "Guest join screen"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",

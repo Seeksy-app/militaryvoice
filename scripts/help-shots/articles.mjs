@@ -686,5 +686,93 @@ const putBackDeleted = {
   },
 };
 
+// ---- Bring your co-host into your studio -------------------------------------------------------------------------
+const cohostStudio = {
+  slug: "cohost-in-your-studio",
+  livekit: true,
+  routes: {
+    "GET /api/host/my-studio": () => studio,
+    "POST /api/host/my-studio/token": async () => {
+      const identity = "owner-501-demo";
+      const at = new AccessToken("devkey", "secret", { identity, name: "Demo Host", attributes: { role: "host", stage: "on", who: identity } });
+      at.addGrant({ room: "studio-501", roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: true });
+      return { url: "ws://127.0.0.1:7880", token: await at.toJwt(), name: "Demo Host" };
+    },
+    // A real studio always has a look (the server's starter one: two scenes); with it the host's tiles carry On stage.
+    "GET /api/host/room/look": () => ({ look: {
+      rev: 1, background: { kind: "color", value: "blue" }, logo: null, logos: [], backgrounds: [], banners: [], intro: null, outro: null,
+      scenes: [
+        { id: "s1", n: 1, name: "Just us", layout: "side", stage: [], type: "two", people: 2, look: { background: { kind: "color", value: "blue" } } },
+        { id: "s2", n: 2, name: "Sharing a screen", layout: "screen", stage: [], type: "media", people: 1, look: { background: { kind: "color", value: "blue" } } },
+      ],
+      videos: [], sounds: [], music: [], soundVolume: 0.8, musicVolume: 0.25, musicLoop: true,
+    } }),
+    // What your co-host's browser asks when they open your link.
+    "GET /api/my-studio/invite/*": () => ({ name: studio.name }),
+  },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard/studio");
+    await shoot("cohost-in-your-studio-1.webp", { area: { x: 280, y: 0, width: 1000, height: 360 }, marks: await mark(page.getByTestId("saved-studio-open")) });
+
+    // Your co-host's side first (it's step 4): the link opens this screen. They type their name and press Join.
+    await go("/my-studio/join/demo-invite");
+    const join = page.getByRole("button", { name: /^Join/ });
+    await join.waitFor();
+    await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+    await page.locator("#studio-name").fill("Co-host");
+    await page.waitForTimeout(800);
+    await shoot("cohost-in-your-studio-4.webp", { area: { x: 70, y: 90, width: 1140, height: 470 }, marks: await mark(page.locator("#studio-name"), join), phoneFocus: [1] });
+
+    await go("/my-studio");
+    const enter = page.getByRole("button", { name: /Enter studio/ });
+    await enter.waitFor();
+    await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    await shoot("cohost-in-your-studio-2.webp", { area: { x: 70, y: 90, width: 1140, height: 470 }, marks: await mark(enter) });
+    await enter.click();
+    await page.getByRole("button", { name: /^Record/ }).waitFor({ timeout: 20000 });
+    await page.waitForTimeout(3500);
+    await page.getByRole("button", { name: "Got it" }).click().catch(() => {});
+    await page.waitForTimeout(300);
+    await shoot("cohost-in-your-studio-3.webp", { area: { x: 520, y: 0, width: 760, height: 300 }, marks: await mark(page.getByRole("button", { name: /Invite guests/ })) });
+
+    // A demo co-host comes in on the link, in a second tab, and arrives backstage, as every guest does.
+    const g = await page.context().newPage();
+    const origin = new URL(page.url()).origin;
+    await g.route("**/api/**", async (r) => {
+      const path = new URL(r.request().url()).pathname;
+      let body = base[`${r.request().method()} ${path}`] ?? null;
+      if (typeof body === "function") body = await body(r.request());
+      if (path.endsWith("/token")) {
+        const identity = "guest-demo1";
+        const at = new AccessToken("devkey", "secret", { identity, name: "Co-host", attributes: { role: "guest", stage: "off", who: identity } });
+        at.addGrant({ room: "studio-501", roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true });
+        body = { url: "ws://127.0.0.1:7880", token: await at.toJwt(), name: "Co-host" };
+      } else if (path.startsWith("/api/my-studio/invite/")) body = { name: studio.name };
+      await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+    });
+    await g.goto(origin + "/my-studio/join/demo-invite");
+    await g.locator("#studio-name").waitFor({ timeout: 20000 }).catch(async (e) => { await g.screenshot({ path: "/private/tmp/claude-501/s/716711446144/scratchpad/guest.png" }); console.log("GUEST url", g.url(), (await g.content()).slice(0, 600)); throw e; });
+    await g.locator("#studio-name").fill("Co-host");
+    await g.getByRole("button", { name: /^Join/ }).click();
+    // Let the co-host's camera start while their tab is in front (Chrome holds back video in a hidden tab).
+    await g.getByTestId("you-backstage").waitFor({ timeout: 20000 });
+    await g.waitForTimeout(5000);
+    await page.bringToFront();
+    const onStage = page.getByTestId("strip-stage-on").first();
+    await onStage.waitFor({ state: "attached", timeout: 20000 });
+    // The row scrolls; bring the co-host's picture into view.
+    // At 1280 with the scenes panel open the tile row is narrower than one tile (sent to UI/UX); 1440 shows it whole.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(1200);
+    await page.getByTestId("my-studio-strip").evaluate((e) => { e.scrollLeft = e.scrollWidth; });
+    await page.waitForTimeout(1500);
+    const tb = await onStage.locator("xpath=ancestor::*[@data-testid='strip-person'][1]").boundingBox();
+    await shoot("cohost-in-your-studio-5.webp", { area: { x: Math.max(0, tb.x + tb.width + 40 - 760), y: tb.y - 24, width: 760, height: tb.height + 48 }, marks: await mark(onStage) });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await g.close();
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio];
