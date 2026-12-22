@@ -69,6 +69,18 @@ test("placePart: the sound beats a stamp that's 250 ms early", () => {
   assert.equal(off.stampSec, 12);
 });
 
+test("placePart: a part that covers the whole recording and really starts before it (studio 13, 22 Dec)", () => {
+  // Three people mixed into a 62 s composite; this one's stamp says 1.07 s, the truth is −0.3 s.
+  const R = ENV_RATE;
+  const person = hits(61 * R, 7);
+  const a = hits(62 * R, 13), b = hits(62 * R, 17);
+  const main = new Float32Array(62 * R);
+  for (let i = 0; i < main.length; i++) main[i] = (person[i + 0.3 * R] ?? 0) + a[i] + b[i];
+  const off = placePart({ part: 1, url: "", startMs: 1_000_000 + 1_070, durationSec: 61 }, 1_000_000, person, main);
+  assert.equal(off.how, "sound", JSON.stringify(off));
+  assert.equal(off.usedSec, -0.3);
+});
+
 test("placePart: no clear match leaves the stamp", () => {
   const main = hits(60 * ENV_RATE, 5);
   const unrelated = hits(20 * ENV_RATE, 99);

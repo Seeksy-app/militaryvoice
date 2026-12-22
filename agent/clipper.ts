@@ -3004,7 +3004,11 @@ async function handleTracks(job: Job): Promise<void> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), `tracks-${t.id}-`));
   // The main recording may have failed: then the earliest part is 0:00 and the longest reach is the length.
   const t0 = t.mainStartMs || Math.min(...t.people.flatMap((p) => p.parts.map((x) => x.startMs)));
-  const durSec = t.mainDurSec > 0 ? t.mainDurSec
+  // The composite file's own length when there is one: LiveKit's end − start came out 1.3 s short (recording 579).
+  const probed = t.mainUrl && t.mainDurSec > 0
+    ? Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", t.mainUrl]).catch(() => "")).trim()) || 0
+    : 0;
+  const durSec = probed > 0 ? probed : t.mainDurSec > 0 ? t.mainDurSec
     : Math.max(1, ...t.people.flatMap((p) => p.parts.map((x) => (x.startMs - t0) / 1000 + x.durationSec)));
   const timeline = { mainUrl: t.mainDurSec > 0 ? t.mainUrl : "", mainStartMs: t0, mainDurSec: durSec };
   // About 1.6 Mbps of video and a 48 kHz WAV per person, with room to spare.

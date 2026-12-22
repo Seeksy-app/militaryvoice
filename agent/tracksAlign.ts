@@ -17,7 +17,7 @@
 export type TrackPart = { part: number; url: string; startMs: number; durationSec: number };
 export type TrackPerson = { person: string; name: string; kind: "av" | "video"; parts: TrackPart[] };
 export type TracksJobIn = { id: number; recordingId: number; title: string; mainUrl: string; mainStartMs: number; mainDurSec: number; people: TrackPerson[] };
-export type PartOffset = { part: number; stampSec: number; soundSec: number | null; score: number; usedSec: number; how: "sound" | "stamp" };
+export type PartOffset = { part: number; stampSec: number; soundSec: number | null; score: number; far?: number; usedSec: number; how: "sound" | "stamp" };
 
 /** Samples per second of the envelopes the sound check compares (one value per 5 ms). */
 export const ENV_RATE = 200;
@@ -87,7 +87,9 @@ export function bestLag(main: Float32Array, part: Float32Array, maxLag: number):
 }
 
 /** A sound match we trust: a real correlation, well clear of the best shift anywhere else. */
-export const trusted = (m: { score: number; far: number }) => m.score >= 0.25 && m.score - m.far >= 0.08;
+// A composite mixes everyone, so one person's match scores low even when right (studio 13 test, 22 Dec, three people:
+// 0.25–0.39 with the runner-up at 0.05–0.07). Trust a match by how far it stands above the next best, not by its size.
+export const trusted = (m: { score: number; far: number }) => m.score >= 0.15 && m.score - m.far >= 0.1 && m.score >= 2 * m.far;
 
 /** The loudest WINDOW_SEC of an envelope (in 10 s steps): where someone is talking, so the match has something to hold. */
 export function loudestWindow(env: Float32Array, windowSec = WINDOW_SEC): { from: number; len: number } {
@@ -108,19 +110,29 @@ export function loudestWindow(env: Float32Array, windowSec = WINDOW_SEC): { from
  */
 export function placePart(part: TrackPart, mainStartMs: number, partEnv: Float32Array | null, mainEnv: Float32Array | null): PartOffset {
   const stampSec = (part.startMs - mainStartMs) / 1000;
-  const keep = (soundSec: number | null, score: number): PartOffset =>
-    ({ part: part.part, stampSec: round3(stampSec), soundSec: soundSec === null ? null : round3(soundSec), score: round3(score), usedSec: round3(soundSec ?? stampSec), how: soundSec === null ? "stamp" : "sound" });
+  const keep = (soundSec: number | null, score: number, far?: number): PartOffset =>
+    ({ part: part.part, stampSec: round3(stampSec), soundSec: soundSec === null ? null : round3(soundSec), score: round3(score), ...(far === undefined ? {} : { far: round3(far) }), usedSec: round3(soundSec ?? stampSec), how: soundSec === null ? "stamp" : "sound" });
   if (!partEnv || !mainEnv || partEnv.length < 5 * ENV_RATE) return keep(null, 0);
-  const w = loudestWindow(partEnv);
-  const slice = partEnv.subarray(w.from, w.from + w.len);
-  // The same stretch of the composite, MAX_SHIFT_SEC wider on each side.
-  const from = Math.max(0, Math.round((stampSec - MAX_SHIFT_SEC) * ENV_RATE) + w.from);
-  const span = mainEnv.subarray(from, Math.min(mainEnv.length, from + w.len + 2 * MAX_SHIFT_SEC * ENV_RATE));
-  if (span.length < slice.length) return keep(null, 0);
-  const m = bestLag(span, slice, 2 * MAX_SHIFT_SEC * ENV_RATE);
-  if (!trusted(m)) return keep(null, m.score);
-  // The window starts at w.from in the part and at from + lag in the composite.
-  return keep((from + m.lag - w.from) / ENV_RATE, m.score);
+  // Part index i sits near composite index stamp + i. The window is chosen only where the composite has the whole
+  // ±MAX_SHIFT_SEC search around it (studio 13 test, 22 Dec: parts start a second in, cover nearly all of a short
+  // recording, and really sit 1.4 s earlier, so a window at the part's start or end had its search cut off and never matched).
+  const shift = MAX_SHIFT_SEC * ENV_RATE;
+  const stamp = Math.round(stampSec * ENV_RATE);
+  const lo = Math.max(0, shift - stamp);
+  const hi = Math.min(partEnv.length, mainEnv.length - stamp - shift);
+  const len = Math.min(WINDOW_SEC * ENV_RATE, hi - lo);
+  if (len < 5 * ENV_RATE) return keep(null, 0);
+  const w = loudestWindow(partEnv.subarray(lo, hi), len / ENV_RATE);
+  const wFrom = lo + w.from;
+  const slice = partEnv.subarray(wFrom, wFrom + len);
+  // The same stretch of the composite, MAX_SHIFT_SEC wider on each side (inside the composite by the choice above).
+  const from = stamp + wFrom - shift;
+  const span = mainEnv.subarray(from, from + len + 2 * shift);
+  if (span.length < slice.length + 2 * shift) return keep(null, 0);
+  const m = bestLag(span, slice, 2 * shift);
+  if (!trusted(m)) return keep(null, m.score, m.far);
+  // The window starts at wFrom in the part and at from + lag in the composite.
+  return keep((from + m.lag - wFrom) / ENV_RATE, m.score, m.far);
 }
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
