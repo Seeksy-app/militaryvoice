@@ -2690,7 +2690,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the Social media post screen, press Delete from queue, then post the fixed clip again. There's no undo once the spellings are merged, so check the ticks before you press the button."
+    "Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the Social media post screen, press Delete from queue, then post the fixed clip again."
+   ],
+   [
+    "p",
+    "Your show's spelling list. Some accounts have a Spelling list at the bottom of Settings → Show details. We're starting with a few. Add a guest's name, a rank, a unit or an acronym the way your show spells it, and any wrong spellings you've seen. New transcripts, captions and clips for that show come out spelled your way. When you fix a misspelled name, tick Always spell it this way for this show to add it to the list at the same time."
+   ],
+   [
+    "p",
+    "Under the list, Recent fixes shows each fix and what it changed. Undo puts back what that one fix changed. You can also undo right after a fix, in the same window. Anything you edited since stays the way you left it, and a clip video we made again keeps the new spelling. Without the spelling list there's no undo once the spellings are merged, so check the ticks before you press the button."
    ],
    [
     "h2",
