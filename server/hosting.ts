@@ -21,6 +21,7 @@ import { slackNote } from "./slack.js";
 import { XMLParser } from "fast-xml-parser";
 import Anthropic from "@anthropic-ai/sdk";
 import { waitUntil } from "@vercel/functions";
+import { setClipTick, clipTickIds, postClipsIfDue, sweepClipPosts, unpostedClips } from "./clipTick.js";
 import { isListenNotesConfigured, submitToListenNotes, spendListenNotes } from "./listenNotes.js";
 import { showTranscripts, recordings, hostedFeedHits, bioPages, hostPosts, hostedShows, hostedEpisodes, hostedDownloads, type HostedShowRow, type HostedEpisodeRow, type CleanResult, type PodcastStatsData } from "../shared/schema.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
@@ -1625,6 +1626,9 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
       // The YouTube video's link, for "Open" (UI/UX, A build, 2 Dec): what's kept; a missing one is asked of Upload-Post in
       // the background (a few per load), so it's there on the next load.
       const ytLib = new Map(await Promise.all(eps.map(async (e) => [e.id, await libraryYouTubeAt(e.recordingId)] as const)));
+      // "Post associated clips?": how many of each episode's clips are not posted yet, and which episodes have the tick.
+      const clipLeft = await unpostedClips(eps.map((e) => e.recordingId ?? 0)).catch(() => new Map<number, number>());
+      const clipTicked = new Set(await clipTickIds().catch(() => [] as number[]));
       const { youtubeUrl } = await import("./episodeDayMail.js");
       const yOf = (e: HostedEpisodeRow) => { try { return JSON.parse(e.youtube || "{}") as { state?: string; post?: number }; } catch { return {}; } };
       const ytUrls = new Map(await Promise.all(eps.map(async (e) => [e.id, onYouTube(e) || ytLib.get(e.id) ? await youtubeUrl(e, yOf(e), false).catch(() => "") : ""] as const)));
@@ -1640,7 +1644,7 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
         // Host only, never in the feed or the show's website. A row with no show of its own sits under each show they have.
         scheduled: scheduledAll.filter((x) => x.showId === s.id || (x.showId === null && shows.length > 1)),
         // announcedAt: when we told the apps about it (WebSub, Podcast Index, Podping), "" if not yet.
-        episodes: await Promise.all(eps.map(async (e) => ({ ...e, announcedAt: ann?.episodes[String(e.id)] ?? "", delivery: deliveryOf(e, hitRows, listedApps), downloads: st.episodes.get(e.id) ?? 0, live: live(e), hasVideo: hasVideo(e), ytLibrary: ytLib.get(e.id) ?? "", ytUrl: ytUrls.get(e.id) ?? "", bookend: { wanted: planOf(s, e, spotRows).any, state: !planOf(s, e, spotRows).any ? "" : served(s, e, spotRows) ? "ready" : e.bookendJob === "failed" ? "failed" : "working" } }))),
+        episodes: await Promise.all(eps.map(async (e) => ({ ...e, announcedAt: ann?.episodes[String(e.id)] ?? "", delivery: deliveryOf(e, hitRows, listedApps), downloads: st.episodes.get(e.id) ?? 0, live: live(e), hasVideo: hasVideo(e), clipsLeft: e.recordingId ? clipLeft.get(e.recordingId) ?? 0 : 0, postClips: clipTicked.has(e.id), ytLibrary: ytLib.get(e.id) ?? "", ytUrl: ytUrls.get(e.id) ?? "", bookend: { wanted: planOf(s, e, spotRows).any, state: !planOf(s, e, spotRows).any ? "" : served(s, e, spotRows) ? "ready" : e.bookendJob === "failed" ? "failed" : "working" } }))),
         stats: { total: st.total, last30: st.series.reduce((a, d) => a + d.count, 0), series: st.series, apps: st.apps },
         // Apps that read this feed in the last 14 days: after a move, the proof each one followed.
         reading: Array.from(new Set(hitRows.filter((r) => Date.now() - Date.parse(r.lastAt) < 14 * 86400000).map((r) => r.app))),
@@ -1652,7 +1656,9 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
     // Put away, for "Archived shows" in Podcast Settings (one Unarchive each).
     const archived = await db.select({ id: hostedShows.id, title: hostedShows.title, artworkUrl: hostedShows.artworkUrl, archivedAt: hostedShows.archivedAt })
       .from(hostedShows).where(and(eq(hostedShows.email, email), ne(hostedShows.archivedAt, ""))).orderBy(hostedShows.id).catch(() => []);
-    res.json({ shows: out, archived, categories: CATEGORIES, youtubeReady });
+    // Any account connected for posting clips (the Social screen)?
+    const clipsReady = !!profile?.uploadPostUsername && !!(profile.socialAccounts ?? "").trim();
+    res.json({ shows: out, archived, categories: CATEGORIES, youtubeReady, clipsReady });
   });
 
   // Archive (24 Nov 2026): the team archives a show for them (Admin → contact); they bring it back here.
@@ -2229,6 +2235,10 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       ...(!publish && at ? { publishedAt: at } : {}),
       ...(typeof b.youtube === "boolean" ? { youtubeWanted: b.youtube && hasVideo(e) && !onYouTube(e) } : {}),
     }).where(eq(hostedEpisodes.id, e.id)).returning();
+    // "Post associated clips?" (22 Dec): the tick is kept for this episode; the clips go out once it is live (now, or when its time comes).
+    if (typeof b.postClips === "boolean") await setClipTick(out.id, b.postClips && !!out.recordingId).catch(() => undefined);
+    if (out.status !== "published") await setClipTick(out.id, false).catch(() => undefined);
+    else if (Date.parse(out.publishedAt) <= Date.now()) { const job = postClipsIfDue(out.id); try { waitUntil(job); } catch { /* not on Vercel */ } }
     // First episode out: the show goes to Listen Notes by itself.
     if (out.status === "published") { const job = listOnListenNotes(out.showId); try { waitUntil(job); } catch { /* not on Vercel */ } }
     // Out now: tell the apps (a scheduled one is told by the 15-minute cron when its time comes).
@@ -2309,6 +2319,8 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       try { await postEpisodeToYouTube(e, show, show.youtubePrivacy); sent++; }
       catch (err) { if ([202, 409].includes((err as { status?: number }).status ?? 0)) continue; await db.update(hostedEpisodes).set({ youtube: JSON.stringify({ state: "failed", at: now(), error: (err as Error).message }) }).where(eq(hostedEpisodes.id, e.id)); }
     }
+    // Episodes ticked "Post associated clips?" whose time has come.
+    const clipsPosted = await sweepClipPosts().catch(() => 0);
     // Every show with an episode that went live since we last told the apps (a scheduled one whose time came,
     // or one we missed): tell them now. Only shows with something new make any request.
     const showIds = (await db.selectDistinct({ id: hostedEpisodes.showId }).from(hostedEpisodes).where(eq(hostedEpisodes.status, "published"))).map((r) => r.id);
@@ -2322,7 +2334,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       sql`(${hostedShows.redirectCheckedAt} = '' or ${hostedShows.redirectCheckedAt} < ${dayAgo})`)).orderBy(hostedShows.redirectCheckedAt).limit(3).catch(() => []);
     let forwarded = 0;
     for (const s of waiting) if ((await checkForward(s).catch(() => null))?.ok) forwarded++;
-    res.json({ sent, announced, forwardChecked: waiting.length, forwarded });
+    res.json({ sent, clipsPosted, announced, forwardChecked: waiting.length, forwarded });
   });
 
   // Confirm the owner email with a code, before it goes in the feed.

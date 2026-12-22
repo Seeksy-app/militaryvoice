@@ -48,6 +48,7 @@ export default function HelpPodcast() {
             <li><strong>A category</strong>, in Show details.</li>
             <li><strong>One published episode</strong>. <em>New episode</em> → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press <strong>⋯</strong> on a recording, then <strong>Publish now</strong> or <strong>Schedule publish…</strong>. It shows as <strong>Live</strong> or <strong>Scheduled</strong> here.</li>
           </ul>
+          <p className="mt-4"><strong>Post its clips too.</strong> When an episode comes from a Library recording that has clips, the publish box has a <strong>Post associated clips?</strong> tick, next to your YouTube channel. It starts unticked. Tick it and the clips go on your own posting queue, to the accounts you connected on the Social screen, once the episode is out. If you scheduled the episode, they go when it goes live. Leave it unticked and nothing is posted: you can schedule a clip or post it right away from Social, as&nbsp;always.</p>
         </Section>
 
         <Section n={3} id="list" title="Listing your show">

@@ -42,10 +42,10 @@ import { SpellCheck } from "lucide-react";
  */
 
 type Delivery = { apps: { app: string; got: boolean; checked: string }[] };
-type Ep = HostedEpisodeRow & { downloads: number; live: boolean; hasVideo?: boolean; ytLibrary?: string; /** The episode's video on YouTube, when there is one. */ ytUrl?: string; delivery?: Delivery | null; announcedAt?: string };
+type Ep = HostedEpisodeRow & { downloads: number; live: boolean; hasVideo?: boolean; /** Its clips not posted yet, and whether "Post associated clips?" is ticked. */ clipsLeft?: number; postClips?: boolean; ytLibrary?: string; /** The episode's video on YouTube, when there is one. */ ytUrl?: string; delivery?: Delivery | null; announcedAt?: string };
 type Hosted = { show: HostedShowRow; feedUrl: string; missing: string[]; ownerConfirmed: boolean; production?: boolean; scheduled?: ScheduledRow[]; episodes: Ep[]; stats: { total: number; last30: number; series: { date: string; count: number }[]; apps: Record<string, number> }; reading?: string[] };
 type Archived = { id: number; title: string; artworkUrl: string; archivedAt: string };
-type Resp = { shows: Hosted[]; archived?: Archived[]; categories: Record<string, string[]>; youtubeReady?: boolean };
+type Resp = { shows: Hosted[]; archived?: Archived[]; categories: Record<string, string[]>; youtubeReady?: boolean; clipsReady?: boolean };
 
 // Phone sweep (27 Nov): every button and link in the Podcast tab gets a 44px tap area without changing its look (as .tap-44).
 const TAP44 = "[&_:is(button,a[href]):not(.absolute,.fixed,.sticky)]:relative [&_:is(button,a[href])]:before:absolute [&_:is(button,a[href])]:before:content-[''] [&_:is(button,a[href])]:before:[inset:min(0px,calc((100%_-_44px)/2))]";
@@ -370,7 +370,7 @@ export function PodcastHosting() {
       )}
 
       {tab === "episodes" && editEp && (
-        <EpisodePage ep={h.episodes.find((x) => x.id === editEp.id) ?? editEp} show={s} shows={shows.map((x) => x.show)} onMoved={(id) => { setOpenId(id); refresh(); }} youtubeReady={!!q.data?.youtubeReady} production={!!h.production} onDirectories={() => { setEditEp(null); go("directories"); }} onBack={() => setEditEp(null)} onSaved={refresh} onAddSpot={(id) => { setSpotFor(id); setEditEp(null); go("sponsors"); }} onShowDetails={() => { setEditEp(null); setFocus("signoff"); go("details"); }} />
+        <EpisodePage ep={h.episodes.find((x) => x.id === editEp.id) ?? editEp} show={s} shows={shows.map((x) => x.show)} onMoved={(id) => { setOpenId(id); refresh(); }} youtubeReady={!!q.data?.youtubeReady} clipsReady={!!q.data?.clipsReady} production={!!h.production} onDirectories={() => { setEditEp(null); go("directories"); }} onBack={() => setEditEp(null)} onSaved={refresh} onAddSpot={(id) => { setSpotFor(id); setEditEp(null); go("sponsors"); }} onShowDetails={() => { setEditEp(null); setFocus("signoff"); go("details"); }} />
       )}
       {tab === "episodes" && !editEp && adding && (
         <NewEpisodePage show={s} onBack={() => setAdding(false)} onCreated={(e) => { refresh(); setAdding(false); setEditEp({ ...e, downloads: 0, live: false }); }} />
@@ -1398,7 +1398,7 @@ function BookendListen({ show, ep, state }: { show: HostedShowRow; ep: Ep; state
   );
 }
 
-function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDirectories, onBack, onSaved, onAddSpot, onShowDetails }: { ep: Ep; show: HostedShowRow; /** All their shows, for Move to another show. */ shows: HostedShowRow[]; onMoved: (showId: number) => void; youtubeReady: boolean; production: boolean; onDirectories?: () => void; onBack: () => void; onSaved: () => void; onAddSpot: (episodeId: number) => void; /** Settings → Show details, at the host details box. */ onShowDetails: () => void }) {
+function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipsReady, production, onDirectories, onBack, onSaved, onAddSpot, onShowDetails }: { ep: Ep; show: HostedShowRow; /** All their shows, for Move to another show. */ shows: HostedShowRow[]; onMoved: (showId: number) => void; youtubeReady: boolean; clipsReady: boolean; production: boolean; onDirectories?: () => void; onBack: () => void; onSaved: () => void; onAddSpot: (episodeId: number) => void; /** Settings → Show details, at the host details box. */ onShowDetails: () => void }) {
   const { toast } = useToast();
   const [f, setF] = useState<Record<string, unknown>>({});
   const [at, setAt] = useState("");
@@ -1406,6 +1406,8 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
   const when: "now" | "later" = at ? "later" : "now";
   const [writing, setWriting] = useState(false);
   const [yt, setYt] = useState<boolean | null>(null);
+  // "Post associated clips?": off unless they tick it, for this episode only.
+  const [clipsOn, setClipsOn] = useState(false);
   const [pull, setPull] = useState<{ open: boolean; url: string; busy: boolean }>({ open: false, url: "", busy: false });
   const [pct, setPct] = useState<number | null>(null);
   const fileIn = useRef<HTMLInputElement>(null);
@@ -1415,6 +1417,8 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
   // The YouTube tick starts from the show's saved choice (youtubeMode "always" = Post my videos in Directories; any other
   // show starts unticked). The tick is for THIS episode only: it never changes the show's mode (Andrew via PM, 20 Dec 2026,
   // after a tick had armed Riccoh's #338). Who can see it is the show's (youtubePrivacy), changed here.
+  // Its clips (made from the same recording) that aren't posted yet: the creator decides here, every time.
+  const offerClips = ep.status === "draft" && (ep.clipsLeft ?? 0) > 0;
   const ytOn = yt ?? youtubeTickStart({ youtubeReady, mode: show.youtubeMode, ytState });
   const [privacy, setPrivacy] = useState(show.youtubePrivacy || "public");
   const v = { ...ep, ...f } as Ep;
@@ -1445,6 +1449,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
       if (status) body.status = status;
       if (status === "published" && when === "later" && at) body.publishedAt = new Date(at).toISOString();
       if (status === "published" && ep.status !== "published" && when === "now") body.publishedAt = new Date().toISOString();
+      if (status === "published" && offerClips && clipsReady) body.postClips = clipsOn;
       if (status === "published" && offerYt && youtubeReady) {
         body.youtube = ytOn;
         // Only who can see it is saved on the show, before the episode goes (it's posted with the show's privacy). The
@@ -1700,6 +1705,14 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, production, onDir
                         </li>
                       ) : (
                         <li className="text-xs text-muted-foreground">Your YouTube channel too? <a href="/host/dashboard/social" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">Connect YouTube</a> first.</li>
+                      ))}
+                      {offerClips && (clipsReady ? (
+                        <li>
+                          <label className="flex items-center gap-2"><input type="checkbox" checked={clipsOn} onChange={(e) => setClipsOn(e.target.checked)} className="h-4 w-4" data-testid="hosting-publish-clips" /> Post associated clips?</label>
+                          <p className="ml-6 mt-0.5 text-[11px] text-muted-foreground">{clipsOn ? <>Its {ep.clipsLeft === 1 ? "clip goes" : `${ep.clipsLeft} clips go`} on your posting queue once the episode is&nbsp;out.</> : <>Left unticked, nothing posts. You can schedule or post {ep.clipsLeft === 1 ? "it" : "them"} yourself in&nbsp;Social.</>}</p>
+                        </li>
+                      ) : (
+                        <li className="text-xs text-muted-foreground">Post its {ep.clipsLeft === 1 ? "clip" : "clips"} too? <a href="/host/dashboard/social" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">Connect your accounts</a> first.</li>
                       ))}
                     </ul>
                     {offerYt && youtubeReady && !ytOn && <p className="mt-2 text-[11px] text-muted-foreground">Tick YouTube to post this one there&nbsp;too.</p>}
