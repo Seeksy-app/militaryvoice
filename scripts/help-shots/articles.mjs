@@ -774,5 +774,47 @@ const cohostStudio = {
   },
 };
 
+// ---- Go live on YouTube with a stream key ------------------------------------------------------------------------
+let ytKeySaved = false;
+const youtubeStreamKey = {
+  slug: "youtube-stream-key",
+  routes: {
+    "GET /api/host/my-studio": () => (ytKeySaved ? { ...studio, youtube: true, youtubeOn: true } : studio),
+    "GET /api/host/youtube-key": () => (ytKeySaved ? { saved: true, hint: "…k3p9", legacy: null, canConnect: true } : { saved: false, hint: "", legacy: null, canConnect: true }),
+    "PUT /api/host/youtube-key": () => { ytKeySaved = true; return { saved: true, hint: "…k3p9", legacy: null, canConnect: true }; },
+    "PATCH /api/host/my-studio": () => ({ ...studio, youtube: true, youtubeOn: true }),
+  },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard/studio");
+    await shoot("youtube-stream-key-1.webp", { area: { ...NAV, y: 40, height: 400 }, marks: await mark(page.getByTestId("nav-host-studio")) });
+
+    const places = page.getByTestId("studio-places");
+    const conn = places.getByRole("button", { name: /Connections/ }).last();
+    await shoot("youtube-stream-key-2.webp", { area: { x: 520, y: 0, width: 760, height: 220 }, marks: await mark(conn) });
+    await conn.click();
+    await page.getByTestId("studio-where-live").waitFor();
+    await page.waitForTimeout(400);
+    const drawer = page.getByRole("dialog", { name: "Connections" });
+    const top = async (l, extra = 70) => { const d = await drawer.boundingBox(), b = await l.boundingBox(); return { x: d.x, y: 0, width: d.width, height: b.y + b.height + extra }; };
+    await shoot("youtube-stream-key-3.webp", { area: await top(page.getByText("Somewhere else")), marks: await mark(page.getByTestId("studio-add-youtube")) });
+    await page.getByTestId("studio-add-youtube").click();
+    await page.getByTestId("studio-youtube-paste").waitFor();
+    await page.waitForTimeout(250);
+    await shoot("youtube-stream-key-4.webp", { area: await top(page.getByTestId("studio-youtube-paste"), 40), marks: await mark(page.getByTestId("studio-youtube-paste")) });
+
+    await page.getByTestId("studio-youtube-paste").click();
+    const input = page.getByTestId("youtube-key-input");
+    await input.waitFor();
+    await input.fill("abcd-efgh-ijkl-mnop-k3p9");
+    await page.waitForTimeout(250);
+    await shoot("youtube-stream-key-6.webp", { area: await top(input, 50), marks: await mark(input, page.getByTestId("youtube-key-save")), phoneFocus: [1] });
+    await page.getByTestId("youtube-key-save").click();
+    await page.waitForTimeout(800);
+
+    await go("/host/dashboard/studio");
+    await shoot("youtube-stream-key-7.webp", { area: { x: 520, y: 0, width: 760, height: 220 }, marks: await mark(page.getByTestId("studio-place-youtube")) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey];

@@ -368,6 +368,33 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Studios", "Studio setup", "Studio (people strip)", "Guest join screen"],
   },
   {
+    slug: "youtube-stream-key",
+    section: "making",
+    title: "Go live on YouTube with a stream key",
+    lead: "Rather not sign in with Google? Paste your channel's stream key once, and your shows go live on YouTube.",
+    before: ["Live streaming has to be on for your channel. YouTube can take up to a day to turn it on the first time."],
+    steps: [
+      { text: "In the menu, press **Studios**.", shot: "youtube-stream-key-1.webp", alt: "The menu, with Studios highlighted" },
+      { text: "At the top, press **Connections**.", shot: "youtube-stream-key-2.webp", alt: "Studios, with Connections highlighted at the top" },
+      { text: "Under **Add another place**, press **YouTube**.", shot: "youtube-stream-key-3.webp", alt: "Connections, with YouTube highlighted under Add another place" },
+      { text: "Press **or paste a stream key**.", shot: "youtube-stream-key-4.webp", alt: "The YouTube choices, with or paste a stream key highlighted" },
+      { text: "In another tab, open YouTube Studio with the account that owns your channel. Press **Create**, then **Go live**, then the **Stream** tab. Copy the **stream key** (the default one) and turn on **Auto-start**.", external: true },
+      { text: "Come back, paste the key and press **Save**.", shot: "youtube-stream-key-6.webp", alt: "The stream key box filled in, with Save highlighted" },
+      { text: "YouTube now shows in colour at the top of **Studios**. Your next **Go live** reaches your channel.", shot: "youtube-stream-key-7.webp", alt: "Studios, with the YouTube mark in colour at the top" },
+    ],
+    problems: [
+      ["Your channel didn't go live", "In YouTube Studio, on the **Stream** tab, turn on **Auto-start**."],
+      ["Someone else may have your key", "Anyone with it can stream to your channel. Make a new one in YouTube Studio and paste it here."],
+      ["You'd rather sign in with Google", "Press **Connect YouTube** instead."],
+    ],
+    related: [
+      { title: "Connect your YouTube channel", href: "/help/connect-youtube" },
+      { title: "Record in your studio", href: "/help/record-in-your-studio" },
+      { title: "Bring your co-host into your studio", href: "/help/cohost-in-your-studio" },
+    ],
+    screens: ["Studios", "Connections"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",

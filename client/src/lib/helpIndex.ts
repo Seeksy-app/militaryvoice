@@ -111,6 +111,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "making",
   },
   {
+    title: "Go live on YouTube with a stream key",
+    summary: "Studios, Connections, YouTube, or paste a stream key. Copy the key from YouTube Studio, paste it and press Save.",
+    href: "/help/youtube-stream-key",
+    keywords: "youtube stream key paste key go live auto-start youtube studio create go live stream tab without google sign in",
+    audience: "podcasters",
+    category: "making",
+  },
+  {
     title: "What Zoom adds: your calls turned into episodes and clips",
     summary: "Connect Zoom once and every cloud recording lands in your Library, ready for Pōstify's clips, a clean episode, your podcast and social.",
     href: "/help/zoom-story",
