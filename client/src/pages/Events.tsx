@@ -3,7 +3,10 @@ import { Link } from "wouter";
 import { NavBar } from "@/components/NavBar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CalendarDays, Plus, ArrowRight } from "lucide-react";
+import { Plus, ArrowRight } from "lucide-react";
+
+/** The cards' one action style: a bold navy text link with an arrow (UI/UX, 22 Dec: "one style per grid, and no pills"). */
+const LINK = "inline-flex items-center gap-1 text-[#053877] underline-offset-4 hover:underline dark:text-[#8fb5e8]";
 import type { PublicEvent } from "@shared/schema";
 import { detectLocalTimeZone, formatDateInZone, formatTimeInZone } from "@/lib/schedule";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -128,11 +131,11 @@ export default function Events() {
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
         {/* What's coming, then what's over, in the same compact cards (Andrew, 22 Dec: "Make them the same size as the
             previous"). No Upcoming/Past tabs (25 Nov). */}
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
           {isLoading ? (
             <Skeleton className="aspect-[3/4] w-full rounded-2xl" />
           ) : upcoming.length === 0 ? (
-            <p className="col-span-2 rounded-2xl border border-dashed border-border p-8 text-center text-muted-foreground">Nothing scheduled yet. Check back soon.</p>
+            <p className="col-span-full rounded-2xl border border-dashed border-border p-8 text-center text-muted-foreground">Nothing scheduled yet. Check back soon.</p>
           ) : (
             upcoming.map((item) => (
               <article key={item.key} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`event-${item.key}`}>
@@ -148,27 +151,20 @@ export default function Events() {
                   ) : null}
                 </Link>
                 <div className="flex flex-1 flex-col p-3 sm:p-4">
-                  {/* The day on one line, the time on the next, so a narrow card never splits "December 22". */}
-                  <span className="inline-flex items-start gap-1.5 text-xs text-muted-foreground"><CalendarDays className="mt-px h-3.5 w-3.5 shrink-0 text-[#F0A71F]" /> <span className="flex flex-col">{item.when.split(" · ").map((part, i) => <span key={i}>{part.replace(/ (\d)/g, "\u00a0$1")}</span>)}</span></span>
+                  {/* The day on one line, the time on the next, so a narrow card never splits "December 22". No icon, like the past cards (UI/UX). */}
+                  <span className="flex flex-col text-xs text-muted-foreground">{item.when.split(" · ").map((part, i) => <span key={i}>{part.replace(/ (\d)/g, "\u00a0$1")}</span>)}</span>
                   <Link href={item.href} className="mt-1 text-balance font-semibold leading-snug text-card-foreground hover:underline">{item.title}</Link>
                   {item.where && <span className="mt-1 text-xs text-muted-foreground">{item.where}</span>}
                   {item.tag && <span className="mt-1 text-xs font-semibold text-[#8a5a00] dark:text-[#F0A71F]">{item.tag}</span>}
                   {item.entry && <span className="mt-1 text-xs font-semibold text-[#053877] dark:text-[#8ab4f8]">{item.entry}</span>}
-                  <div className="mt-auto flex flex-wrap gap-2 pt-3">
+                  {/* The same bold navy link as the past cards' Listen →: one style per grid, no pills (UI/UX). */}
+                  <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 pt-3 text-sm font-semibold">
                     {item.ctaHref ? (
-                      <Button asChild size="sm" className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">
-                        <a href={item.ctaHref} target="_blank" rel="noreferrer" data-testid={`event-cta-${item.key}`}>{item.cta} <ArrowRight className="h-3.5 w-3.5" /></a>
-                      </Button>
+                      <a href={item.ctaHref} target="_blank" rel="noreferrer" className={LINK} data-testid={`event-cta-${item.key}`}>{item.cta} <ArrowRight className="h-3.5 w-3.5" /></a>
                     ) : (
-                      <Button asChild size="sm" className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">
-                        <Link href={item.href}>{item.cta} <ArrowRight className="h-3.5 w-3.5" /></Link>
-                      </Button>
+                      <Link href={item.href} className={LINK}>{item.cta} <ArrowRight className="h-3.5 w-3.5" /></Link>
                     )}
-                    {item.agenda && (
-                      <Button asChild size="sm" variant="outline" className="rounded-full">
-                        <Link href={item.agenda}>Agenda</Link>
-                      </Button>
-                    )}
+                    {item.agenda && <Link href={item.agenda} className={LINK}>Agenda</Link>}
                   </div>
                 </div>
               </article>
@@ -182,7 +178,7 @@ export default function Events() {
               <button type="button" className="flex min-h-48 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#053877]/30 bg-[#053877]/[0.03] p-4 text-center sm:p-6 transition-colors hover:border-[#053877]/60 hover:bg-[#053877]/[0.06] dark:border-white/20 dark:bg-white/[0.03]" data-testid="card-add-event">
                 <IconTile icon={Plus} art="calendar" />
                 <span className="mt-3 text-lg font-bold tracking-tight text-foreground" style={HEADLINE_FONT}>Add your event</span>
-                <span className="mt-1.5 max-w-xs text-xs text-muted-foreground sm:text-sm">
+                <span className="mt-1.5 max-w-xs text-xs text-muted-foreground [text-wrap:pretty] sm:text-sm">
                   Running a day for your community? Put it on MilitaryVoices, with the studio, the green room and a page like this one.
                 </span>
               </button>
@@ -193,7 +189,7 @@ export default function Events() {
         {past.length > 0 && (
           <section className="mt-12" data-testid="events-past">
             <h2 className="text-lg font-bold tracking-tight text-foreground" style={HEADLINE_FONT}>Past events</h2>
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
               {past.map((item) => (
                 <Link key={item.key} href={item.href} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`past-${item.key}`}>
                   <span className="block aspect-video overflow-hidden bg-[#000741]">
@@ -202,7 +198,7 @@ export default function Events() {
                   <span className="flex flex-1 flex-col p-3 sm:p-4">
                     <span className="text-xs text-muted-foreground">{item.short ?? item.when}</span>
                     <span className="mt-1 text-balance font-semibold leading-snug text-card-foreground">{item.title}</span>
-                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-[#053877] group-hover:underline dark:text-[#8ab4f8]">{item.square ? item.cta : "See how it went"} <ArrowRight className="h-3.5 w-3.5" /></span>
+                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-semibold text-[#053877] group-hover:underline dark:text-[#8fb5e8]">{item.square ? item.cta : "See how it went"} <ArrowRight className="h-3.5 w-3.5" /></span>
                   </span>
                 </Link>
               ))}
