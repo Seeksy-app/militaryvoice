@@ -24,10 +24,12 @@ import { endStudioSession, markStudioStatus, registerStudioSetups } from "./stud
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
 import { startTracks } from "./recordingTracks.js";
 import { SITE_ORIGIN } from "./origins.js";
+import { clearCohosts, cohostOnFor, cohostSeatFor, cohostsOf, registerStudioCohost, studioCohostOf, studioControl, studioEmailOf } from "./studioCohost.js";
 
 const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
-const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
+// The studio's owner: the signed-in owner, or the host of a co-host on a route that lets co-hosts in (studioControl).
+const me = (req: Request) => studioEmailOf(req);
 const newToken = () => crypto.randomBytes(12).toString("base64url");
 
 type Stream = { id: string; name: string; url: string; key: string; on: boolean };
@@ -145,6 +147,9 @@ export async function roomInviteLink(email: string): Promise<string> {
 export function registerMyStudio(app: Express, requireHostSession: RequestHandler, deps: { youtubeToken: (email: string) => Promise<string | null>; requireAdmin: RequestHandler }) {
   registerRoomStage(app, requireHostSession);
   registerStudioSetups(app, requireHostSession, deps.requireAdmin);
+  registerStudioCohost(app, requireHostSession, deps.requireAdmin);
+  // The studio routes a co-host can use too (studioCohost.ts): everything in the room, nothing account-wide.
+  const control = studioControl(requireHostSession);
   // Podcasting's saved look is read through its key, and a save refreshes any room that is live.
   useRoomKit({ roomLookKey });
   onLookSaved((studioId, look) => bumpLookRev(studioId, look.rev));
@@ -216,15 +221,19 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     if (await studioTypedTitle(s.id)) await storage.setSetting(studioTypedTitleKey(s.id), "");
   };
 
-  app.get("/api/host/my-studio", requireHostSession, async (req, res) => {
+  app.get("/api/host/my-studio", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const email = me(req);
+    const co = studioCohostOf(req);
     const s = await settle(await mine(email));
     // Opened for one of their shows (?show=<id>, hosts with 2 or more): that show from now on, until they pick another.
-    // A different show than before is a pick, so it clears a typed name like the Show panel's pick does.
-    const picked = req.query.show ? await inviteShow(email, req.query.show).catch(() => null) : null;
+    // A different show than before is a pick, so it clears a typed name like the Show panel's pick does. The host's only.
+    const picked = req.query.show && !co ? await inviteShow(email, req.query.show).catch(() => null) : null;
     if (picked && (await storage.getSetting(studioShowKey(s.id)).catch(() => null)) !== String(picked.id)) await setStudioShow(s, picked.id).catch(() => {});
-    res.json(await panel(email, s, picked?.id));
+    const out = await panel(email, s, picked?.id);
+    // Co-hosts (22 Dec): who's asking, and the host's list for "Make co-host" / "Remove co-host". A co-host sees their own name.
+    const cohost = { on: await cohostOnFor(email), list: await cohostsOf(s.id) };
+    res.json(co ? { ...out, you: co.name, role: "cohost", cohost } : { ...out, role: "host", cohost });
   });
 
   app.patch("/api/host/my-studio", requireHostSession, async (req, res) => {
@@ -265,6 +274,8 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     patch.streams = JSON.stringify(streams);
     if (b.newInvite === true) patch.inviteToken = newToken();
     const [out] = await db.update(personalStudios).set(patch).where(eq(personalStudios.id, s.id)).returning();
+    // A new invite link is a new set of seats: every co-host's key ends with the old link.
+    if (b.newInvite === true) await clearCohosts(s.id).catch(() => {});
     res.json(view(await titled(out), await yt(email)));
   });
 
@@ -278,11 +289,11 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
   const readNotes = async (id: number): Promise<{ text: string; at: string }> => {
     try { const v = JSON.parse((await storage.getSetting(notesKey(id))) ?? "{}"); return { text: typeof v.text === "string" ? v.text : "", at: typeof v.at === "string" ? v.at : "" }; } catch { return { text: "", at: "" }; }
   };
-  app.get("/api/host/my-studio/notes", requireHostSession, async (req, res) => {
+  app.get("/api/host/my-studio/notes", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json(await readNotes((await mine(me(req))).id));
   });
-  app.put("/api/host/my-studio/notes", requireHostSession, async (req, res) => {
+  app.put("/api/host/my-studio/notes", control, async (req, res) => {
     const text = req.body?.text;
     if (typeof text !== "string") return res.status(400).json({ message: "Those notes didn't come through." });
     if (text.length > NOTES_MAX) return res.status(400).json({ message: "Your notes are too long to save. Make them a little shorter." });
@@ -302,11 +313,11 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
   const readScripts = async (id: number): Promise<Script[]> => {
     try { const v = JSON.parse((await storage.getSetting(scriptsKey(id))) ?? "[]"); return Array.isArray(v) ? (v as Script[]) : []; } catch { return []; }
   };
-  app.get("/api/host/my-studio/scripts", requireHostSession, async (req, res) => {
+  app.get("/api/host/my-studio/scripts", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json({ scripts: await readScripts((await mine(me(req))).id) });
   });
-  app.put("/api/host/my-studio/scripts", requireHostSession, async (req, res) => {
+  app.put("/api/host/my-studio/scripts", control, async (req, res) => {
     const list = req.body?.scripts;
     if (!Array.isArray(list)) return res.status(400).json({ message: "Those scripts didn't come through." });
     if (list.length > SCRIPTS_MAX) return res.status(400).json({ message: `You can keep up to ${SCRIPTS_MAX} scripts. Delete one to save another.` });
@@ -353,13 +364,16 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     if (!s) return res.status(404).json({ message: "This invite link has expired. Ask the host for a new one." });
     const name = String(req.body?.name ?? "").trim().slice(0, 60);
     if (!name) return res.status(400).json({ message: "Your name, please." });
-    const identity = `guest-${crypto.randomBytes(5).toString("hex")}`;
-    const token = await studioToken({ room: room(s), identity, name, canPublish: true, attributes: { role: "guest", stage: GUEST_STAGE, who: identity, ...titleOf(req) } });
-    res.json({ url: publicLiveKitUrl(), token, name: await studioTitle(s.ownerEmail, s.id, s.name), v3: v3For(s.id) });
+    // A co-host coming back (their key from the first time): the same seat, so they're still co-host. Backstage like any
+    // guest; they can bring themselves on stage. A key that's over gives a plain guest place (cohost: false).
+    const seat = req.body?.cohostKey ? await cohostSeatFor(s.id, req.body.cohostKey).catch(() => null) : null;
+    const identity = seat?.identity ?? `guest-${crypto.randomBytes(5).toString("hex")}`;
+    const token = await studioToken({ room: room(s), identity, name, canPublish: true, attributes: { role: "guest", stage: GUEST_STAGE, who: identity, ...(seat ? { cohost: "1" } : {}), ...titleOf(req) } });
+    res.json({ url: publicLiveKitUrl(), token, name: await studioTitle(s.ownerEmail, s.id, s.name), v3: v3For(s.id), cohost: !!seat });
   });
 
   /** Record: the whole room, to an MP4 in their Library. */
-  app.post("/api/host/my-studio/record", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/record", control, async (req, res) => {
     const email = me(req);
     let s = await settle(await mine(email));
     const on = req.body?.on === true;
@@ -403,7 +417,7 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
   });
 
   /** Go live: the room to their YouTube (a new broadcast) and any streaming keys that are on. */
-  app.post("/api/host/my-studio/live", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/live", control, async (req, res) => {
     const email = me(req);
     let s = await settle(await mine(email));
     const on = req.body?.on === true;

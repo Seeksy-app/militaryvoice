@@ -10,6 +10,7 @@ import {
   AudioCodec,
   VideoCodec,
   WebhookReceiver,
+  TokenVerifier,
 } from "livekit-server-sdk";
 import type { EncodedFileOutput, StreamOutput } from "livekit-server-sdk";
 
@@ -69,6 +70,19 @@ interface TokenArgs {
   /** Producers get roomAdmin so they can move people and stop the room. */
   admin?: boolean;
   attributes?: Record<string, string>;
+}
+
+/** Who a room token we issued belongs to: its identity and room, or null when it isn't ours, has expired, or is no room token. */
+export async function verifyStudioToken(jwt: string): Promise<{ identity: string; room: string } | null> {
+  if (!LIVEKIT_API_KEY || !LIVEKIT_API_SECRET || !jwt) return null;
+  try {
+    const claims = await new TokenVerifier(LIVEKIT_API_KEY, LIVEKIT_API_SECRET).verify(jwt);
+    const identity = String(claims.sub ?? "");
+    const room = String(claims.video?.room ?? "");
+    return identity && room && claims.video?.roomJoin ? { identity, room } : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function studioToken({ room, identity, name, canPublish, admin, attributes }: TokenArgs): Promise<string> {

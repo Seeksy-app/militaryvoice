@@ -15,6 +15,7 @@ import { noteMusicPlayed, toAsset } from "./roomKit.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
+import { dropCohost, studioControl, studioEmailOf } from "./studioCohost.js";
 import { isLiveKitConfigured, publicLiveKitUrl, rooms } from "./livekit.js";
 import { personalStudios, roomAssets, type PersonalStudioRow } from "../shared/schema.js";
 import { studioTitle } from "./hostShows.js";
@@ -40,7 +41,8 @@ export function useRoomKit(k: { roomLookKey: (studioId: number) => string }) { k
 const roomOf = (s: PersonalStudioRow) => `my-${s.id}`;
 
 async function studioOf(req: Parameters<RequestHandler>[0]): Promise<{ row: PersonalStudioRow; email: string } | null> {
-  const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
+  // The owner, or a co-host's host on the routes that let co-hosts in (studioCohost.ts).
+  const email = studioEmailOf(req);
   if (!email) return null;
   await schemaIsReady();
   const [row] = await db.select().from(personalStudios).where(eq(personalStudios.ownerEmail, email)).limit(1);
@@ -129,6 +131,8 @@ export async function roomTemplateUrl(studioId: number, o: { clean?: boolean } =
 const isPerson = (identity: string) => /^(owner|guest)-/.test(identity);
 
 export function registerRoomStage(app: Express, requireHostSession: RequestHandler) {
+  // Everything here is in the room, so a co-host can use it too (studioCohost.ts).
+  const control = studioControl(requireHostSession);
   /**
    * The player bot on the stream box asks every few seconds which studios have someone in them,
    * and gets a token to join each one. Only occupied studios, so it is in a room (and costs) only
@@ -157,7 +161,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /** Switch scene. Idempotent, so the room UI can also call it after joining to put the live state on the room. */
-  app.post("/api/host/my-studio/scene", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/scene", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const want = String(req.body?.sceneId ?? "").trim();
@@ -175,7 +179,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
    * sends it once per share (`key` = the share's track id) and `scene: null` when it stops. Scenes with no place for a
    * share show it only on this scene; the share itself is never touched here.
    */
-  app.post("/api/host/my-studio/share", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/share", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const key = String(req.body?.key ?? "").slice(0, 80);
@@ -194,7 +198,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
    * Pause, play or start again the clip of the scene on air (the host's player bar). Every copy of the clip
    * follows: the filmed page, the host's preview and the room's sound.
    */
-  app.post("/api/host/my-studio/clip", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/clip", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const scene = String(req.body?.scene ?? "").slice(0, 40);
@@ -208,7 +212,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /** Show a banner on the stage for its own number of seconds, or take it off (bannerId null). */
-  app.post("/api/host/my-studio/banner", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/banner", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const id = req.body?.bannerId == null ? "" : String(req.body.bannerId);
@@ -227,7 +231,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /** The scrolling banner: on with its words, or off (the words kept for next time). The filmed page draws it through every scene. */
-  app.post("/api/host/my-studio/ticker", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/ticker", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const text = String(req.body?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -240,7 +244,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /** Play the room's intro or outro on the stage (so the recording and the stream carry it), or stop. */
-  app.post("/api/host/my-studio/media", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/media", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const action = String(req.body?.action ?? "");
@@ -265,7 +269,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /** Play a sound pad once. Everyone in the studio hears it, and so do the recording and the stream (the player bot). */
-  app.post("/api/host/my-studio/sound", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/sound", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     if (!v3For(got.row.id)) return res.status(404).json({ message: "Sounds aren't switched on yet." });
@@ -279,7 +283,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /** Start a music bed (it loops under the voices) or stop it (id null). */
-  app.post("/api/host/my-studio/music", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/music", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     if (!v3For(got.row.id)) return res.status(404).json({ message: "Music isn't switched on yet." });
@@ -301,7 +305,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
    * so it never knocks the host's own connection out. Also returns what the view needs to read
    * the look.
    */
-  app.post("/api/host/my-studio/preview-token", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/preview-token", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
@@ -319,7 +323,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
    * Publish only (it hears nothing); the recording ignores it (isClipSound), since its own copy of
    * the video carries the sound in sync. The owner only.
    */
-  app.post("/api/host/my-studio/clip-token", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/clip-token", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
@@ -331,7 +335,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /** Bring a guest on stage, or send them backstage. Only guests move; the host is always on stage. */
-  app.post("/api/host/my-studio/backstage", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/backstage", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const identity = String(req.body?.identity ?? "");
@@ -359,7 +363,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
    */
   const guestIn = async (row: PersonalStudioRow, identity: string) =>
     (await rooms().listParticipants(roomOf(row))).find((p) => p.identity === identity);
-  app.post("/api/host/my-studio/mute", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/mute", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const identity = String(req.body?.identity ?? "");
@@ -374,13 +378,15 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
     }
     res.json({ identity, muted: true });
   });
-  app.post("/api/host/my-studio/remove", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/remove", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const identity = String(req.body?.identity ?? "");
     if (!/^guest-[a-z0-9]+$/i.test(identity)) return res.status(400).json({ message: "Only guests can be removed." });
     try {
       if (await guestIn(got.row, identity)) await rooms().removeParticipant(roomOf(got.row), identity);
+      // Removed from the studio is removed as co-host too: the invite link gives them a plain guest place.
+      await dropCohost(got.row.id, identity);
     } catch {
       return res.status(502).json({ message: "The studio didn't answer. Try again in a moment." });
     }
@@ -404,13 +410,13 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
     const pages = ids.map((i) => byId.get(i)).filter((a): a is NonNullable<typeof a> => !!a);
     return pages.length ? { name: String(saved.name ?? "").slice(0, 120), pages } : null;
   };
-  app.get("/api/host/my-studio/deck", requireHostSession, async (req, res) => {
+  app.get("/api/host/my-studio/deck", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     res.json({ deck: await readDeck(got.row.id) });
   });
-  app.put("/api/host/my-studio/deck", requireHostSession, async (req, res) => {
+  app.put("/api/host/my-studio/deck", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const ids = (Array.isArray(req.body?.ids) ? req.body.ids : []).map((x: unknown) => String(x)).filter((x: string) => /^[\w-]{1,64}$/.test(x));
@@ -427,7 +433,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
    * joins as its own picture, owner-<id>-cam-<hex>, so it goes on stage or backstage like a guest.
    * Video only: it can't publish sound or listen in.
    */
-  app.post("/api/host/my-studio/camera-token", requireHostSession, async (req, res) => {
+  app.post("/api/host/my-studio/camera-token", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });

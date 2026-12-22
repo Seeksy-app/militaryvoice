@@ -17,6 +17,7 @@ import { and, asc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import { AccessToken } from "livekit-server-sdk";
 import { db, inTransaction, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
+import { studioControl, studioEmailOf } from "./studioCohost.js";
 import { isLiveKitConfigured, publicLiveKitUrl, rooms, runningEgressIds } from "./livekit.js";
 import { captionLines, personalStudios, recordings } from "../shared/schema.js";
 import {
@@ -226,8 +227,10 @@ const cleanName = (v: unknown) => String(v ?? "").replace(/[\u0000-\u001f]/g, " 
 
 export function registerLiveCaptions(app: Express, deps: { requireHostSession: RequestHandler; requireAgent: RequestHandler; requireAdmin: RequestHandler }) {
   const { requireHostSession, requireAgent, requireAdmin } = deps;
+  // Captions are in the room, so a co-host can switch them too (studioCohost.ts).
+  const control = studioControl(requireHostSession);
   const myStudio = async (req: Parameters<RequestHandler>[0]) => {
-    const email = norm(getSessionEmail(req));
+    const email = norm(studioEmailOf(req));
     if (!email) return null;
     await schemaIsReady();
     const [row] = await db.select().from(personalStudios).where(eq(personalStudios.ownerEmail, email)).limit(1);
@@ -235,13 +238,13 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
   };
 
   // ---- The host's two settings -------------------------------------------------------------------------------------
-  app.get("/api/host/my-studio/captions", requireHostSession, async (req, res) => {
+  app.get("/api/host/my-studio/captions", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await myStudio(req);
     res.json(s ? await captionSettings(s.id) : DEFAULT_CAPTION_SETTINGS);
   });
 
-  app.patch("/api/host/my-studio/captions", requireHostSession, async (req, res) => {
+  app.patch("/api/host/my-studio/captions", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await myStudio(req);
     if (!s) return res.status(404).json({ message: "Open your studio first." });
