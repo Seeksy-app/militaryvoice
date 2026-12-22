@@ -69,3 +69,43 @@ export const routes = {
   "GET /api/host/social/queue": [],
   "GET /api/host/hosting": { shows: [], archived: [], categories: { Society: ["Documentary"], History: [], "Government": [] }, youtubeReady: false },
 };
+
+// ---- A hosted show, for the Podcast, Directory and Stats articles ------------------------------------------------
+// The fields of hosted_shows / hosted_episodes (shared/schema.ts). Made up: "The Demo Show".
+export const demoShowRow = {
+  id: 77, email: DEMO_EMAIL, slug: "the-demo-show", title: "The Demo Show", description: "A weekly conversation with veterans about the moments that shaped their service and what came next.",
+  author: "Demo Host", ownerName: "Demo Host", ownerEmail: DEMO_EMAIL, artworkUrl: "/__demo/cover1.png", category: "Government", subcategory: "", language: "en-us", explicit: false,
+  showType: "episodic", aiVoice: false, website: "", copyright: "", guid: "demo-guid", importedFrom: "", redirectOk: false, redirectCheckedAt: "", ownerEmailVerified: iso(-30), ownerCode: "",
+  ownerCodeAt: "", appleUrl: "", spotifyUrl: "", directories: "{}", youtubeMode: "ask", youtubePrivacy: "public", youtubePlaylistId: "", episodeFooter: "", autoPublish: false,
+  introKey: "", introName: "", introSec: 0, outroKey: "", outroName: "", outroSec: 0, bookendsSince: "", newFeedUrl: "", archivedAt: "", createdAt: iso(-60), updatedAt: iso(-1),
+};
+const ep = (id, n, title, daysAgo, downloads) => ({
+  id, showId: 77, title, description: `Episode ${n} of The Demo Show.`, notesFormat: "text", stage: "", spotsOff: false, servedSpots: "", folderId: 0, bookends: "", servedKey: "", servedSec: 0,
+  servedSig: "", introKey: "", autoWrite: "", bookendJob: "", bookendJobAt: "", guest: "", footerOff: false, audioKey: `demo/${id}.mp3`, audioUrl: "/__demo/episode.mp4", mime: "audio/mpeg",
+  durationSec: 1800 + n * 60, episodeNumber: n, season: null, episodeType: "full", explicit: false, artworkUrl: "", guid: `demo-ep-${id}`, status: "published", publishedAt: iso(-daysAgo),
+  createdAt: iso(-daysAgo), updatedAt: iso(-daysAgo), downloads, live: true,
+});
+export const demoEpisodes = [ep(503, 12, "Episode 12: Coming home", 2, 184), ep(502, 11, "Episode 11: First day back", 9, 263), ep(501, 10, "Episode 10: The long road", 16, 341)];
+const series = Array.from({ length: 30 }, (_, i) => ({ date: iso(i - 29).slice(0, 10), count: [4, 6, 5, 9, 12, 8, 7][i % 7] + Math.floor(i / 3) }));
+export const hostedWithShow = (show = {}) => ({
+  shows: [{ show: { ...demoShowRow, ...show }, feedUrl: "https://www.militaryvoices.io/feed/the-demo-show.xml", missing: [], ownerConfirmed: true, scheduled: [], episodes: demoEpisodes,
+    stats: { total: 788, last30: series.reduce((a, b) => a + b.count, 0), series, apps: { "Apple Podcasts": 312, Spotify: 268, Overcast: 74, "Pocket Casts": 41, Other: 93 } }, reading: [] }],
+  archived: [], categories: { Government: [], History: [], "Society & Culture": ["Personal Journals"] }, youtubeReady: false,
+});
+
+// ---- A SmartLink page, for the SmartLink article ------------------------------------------------------------------
+// The shape of GET /api/host/bio (BioBuilder.tsx's Resp). The photo is the drawn host from the fake camera, no real face.
+const THEME = { template: "bold", color: "#F0A71F", shade: "dark", font: "sans", linkShape: "pill", linkStyle: "fill", layout: "blend", podcastStyle: "spotlight", podcastFrame: "full",
+  podcast: { on: true, heading: "", count: 5, apple: false, spotify: false, all: false, rss: false, cardSize: "s" }, linkColor: "", background: { mode: "solid", color: "", image: "" },
+  imageY: 50, avatarSize: "m", branding: true, hideName: false, bgTint: 0, bgBrightness: 0, bgWash: 65, cutoutY: 0, cutoutSize: 100 };
+const BRANDS = { on: true, pitch: "", audience: "", showRates: false, partners: [], photo: "", name: "", sponsorOn: true, video: "", sample: "", layout: "", order: [], hidden: [] };
+const FAMILY = { on: true, key: "", note: "", story: "", milestones: [], photos: [], favorites: [], photo: "", name: "", video: "", audio: "", layout: "", order: [], hidden: [] };
+const SECTIONS = [{ id: "s1", type: "links", visible: true, title: "", links: [{ id: "l1", label: "Listen to the latest episode", url: "https://www.militaryvoices.io/the-demo-show/show" }] }];
+export const bioWith = (theme = {}) => {
+  const t = { ...THEME, ...theme };
+  const page = { id: 31, handle: "thedemoshow", displayName: "The Demo Show", bio: "Veterans tell the stories behind their service, and what came next.", avatarUrl: "/__demo/host.png", heroUrl: "/__demo/host.png",
+    theme: t, sections: SECTIONS, socials: [], rssUrl: "", askEnabled: true, welcome: "", aiEnabled: false, published: true, brands: BRANDS, family: FAMILY, cutoutUrl: "", cutoutFrom: "" };
+  const preview = { handle: page.handle, displayName: page.displayName, bio: page.bio, avatarUrl: page.avatarUrl, heroUrl: page.heroUrl, branch: "Army", theme: t, socials: [], sections: SECTIONS,
+    podcast: null, welcome: "", brandsOn: false, siteUrl: "", cutoutUrl: "", livingUrl: "", introUrl: "", askEnabled: true, ai: { enabled: false, episodes: 0 } };
+  return { pro: false, page, url: "https://www.militaryvoices.io/thedemoshow", preview, brandsPreview: null, familyPreview: null, stats: {}, questions: [], knowledge: { done: 0, total: 0 } };
+};
