@@ -59,6 +59,10 @@ export async function reconcilePost(r: HostPostRow): Promise<Partial<HostPostRow
     // and working it out again would push the send a whole day on.)
     const keepAt = hold?.state === "waiting" && hold.retryAt ? hold.retryAt : "";
     if (keepAt) results = results.map((x) => (x.platform === "youtube" && x.waiting ? { ...x, retryAt: keepAt } : x));
+    // A YouTube upload that already went out (ours, sent straight to the channel) stays: Upload-Post's older failed row doesn't undo it.
+    let had: PostResult | undefined;
+    try { had = (JSON.parse(r.results || "[]") as PostResult[]).find((x) => x.platform === "youtube" && x.ok && /youtube\.com\/watch/.test(x.url)); } catch { had = undefined; }
+    if (had) results = results.map((x) => (x.platform === "youtube" ? had! : x));
     const failed = results.every((x) => !x.ok && !x.waiting);
     // Upload-Post's own request id (a queued post only gets one when it goes out): per-post analytics use it.
     const rid = history.find((h) => h.request_id)?.request_id ?? "";

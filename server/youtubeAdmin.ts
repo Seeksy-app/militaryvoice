@@ -9,7 +9,7 @@
 import type { Express, RequestHandler } from "express";
 import { eq } from "drizzle-orm";
 import { db, storage } from "./storage.js";
-import { youtubeAccounts, type PostResult } from "../shared/schema.js";
+import { youtubeAccounts, youtubeHolds, type PostResult } from "../shared/schema.js";
 import { refreshAccessToken } from "./youtube.js";
 import { holdYoutubeFor } from "./postReconcile.js";
 import { accessTokenFor as openToken, type TokenDeps } from "./youtubeToken.js";
@@ -94,6 +94,63 @@ export function registerYoutubeAdmin(app: Express, requireAdmin: RequestHandler)
       res.json({ deleted: del.status === 204, status: del.status, unitsUsed: 50 });
     } catch (err: any) {
       res.status(502).json({ message: err?.message ?? "Couldn't delete it." });
+    }
+  });
+
+  /**
+   * Publish one clip post to a connected channel NOW through our own Google app, on the owner's word (approvedBy says where it was
+   * said). One upload (videos.insert, about 1,600 units), privacy read back, the live link written onto the post, and any waiting
+   * YouTube hold for that post closed so it can't go out a second time. Refuses a post whose YouTube already went out.
+   */
+  app.post("/api/admin/host-posts/:id/youtube-publish-now", requireAdmin, async (req, res) => {
+    const id = Number(req.params.id);
+    const accountId = Number(req.body?.accountId);
+    const expect = String(req.body?.expectChannelTitle ?? "");
+    const approvedBy = String(req.body?.approvedBy ?? "").trim().slice(0, 200);
+    if (!approvedBy) return res.status(400).json({ message: "approvedBy: say where the owner said yes." });
+    if (!expect) return res.status(400).json({ message: "expectChannelTitle: say which channel this is for." });
+    try {
+      const post = await storage.getHostPost(id);
+      const clip = post ? await clipUrlOf(id) : null;
+      if (!post || !clip) return res.status(404).json({ message: "No clip post with that id." });
+      let results: PostResult[] = [];
+      try { results = JSON.parse(post.results || "[]") as PostResult[]; } catch { results = []; }
+      if (results.some((r) => r.platform === "youtube" && r.ok)) return res.status(409).json({ message: "That post's YouTube already went out. Nothing sent." });
+      let auth = await accessTokenFor(accountId);
+      if (!auth) return res.status(404).json({ message: "No such connected channel." });
+      const whoami = async (token: string) => fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: { Authorization: `Bearer ${token}` } });
+      let me = await whoami(auth.token);
+      if (me.status === 401) { auth = (await accessTokenFor(accountId, true)) ?? auth; me = await whoami(auth.token); }
+      if (!me.ok) return res.status(502).json({ message: `YouTube won't accept this channel's sign-in (${me.status}).` });
+      const mine = ((await me.json().catch(() => ({}))) as { items?: { snippet?: { title?: string } }[] }).items?.[0];
+      if (mine?.snippet?.title !== expect) return res.status(409).json({ message: `That sign-in belongs to "${mine?.snippet?.title ?? "?"}", not "${expect}". Nothing uploaded.` });
+      if (req.body?.dryRun === true) return res.json({ dryRun: true, channel: mine?.snippet?.title, title: clip.title, descriptionChars: clip.description.length });
+      const src = await fetch(clip.url);
+      if (!src.ok) return res.status(502).json({ message: `Couldn't read the clip (${src.status}).` });
+      const bytes = Buffer.from(await src.arrayBuffer());
+      if (!bytes.length || bytes.length > MAX_BYTES) return res.status(400).json({ message: "The clip is empty or too big for this tool." });
+      const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${auth.token}`, "content-type": "application/json; charset=UTF-8", "X-Upload-Content-Length": String(bytes.length), "X-Upload-Content-Type": "video/mp4" },
+        body: JSON.stringify({ snippet: { title: clip.title.slice(0, 100), description: clip.description.slice(0, 5000), categoryId: "22" }, status: { privacyStatus: "public", selfDeclaredMadeForKids: false } }),
+      });
+      const session = init.headers.get("location");
+      if (!init.ok || !session) return res.status(502).json({ message: `YouTube refused to start the upload (${init.status}).`, detail: (await init.text()).slice(0, 400) });
+      const put = await fetch(session, { method: "PUT", headers: { "content-type": "video/mp4", "content-length": String(bytes.length) }, body: bytes });
+      const made = (await put.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
+      if (!put.ok || !made.id) return res.status(502).json({ message: `The upload failed (${put.status}).`, detail: made.error?.message ?? "" });
+      const back = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status&id=${encodeURIComponent(made.id)}`, { headers: { Authorization: `Bearer ${auth.token}` } });
+      const status = ((await back.json().catch(() => ({}))) as { items?: { status?: Record<string, unknown> }[] }).items?.[0]?.status ?? {};
+      const url = `https://www.youtube.com/watch?v=${made.id}`;
+      const done: PostResult = { platform: "youtube", ok: true, url, error: "", at: new Date().toISOString() };
+      results = results.some((r) => r.platform === "youtube") ? results.map((r) => (r.platform === "youtube" ? done : r)) : [...results, done];
+      await storage.updateHostPost(id, { results: JSON.stringify(results), status: "sent", error: "" });
+      await db.update(youtubeHolds).set({ state: "done", retryAt: "", updatedAt: new Date().toISOString() }).where(eq(youtubeHolds.hostPostId, id));
+      console.log(`YouTube publish-now hp-${id} -> ${mine?.snippet?.title}: ${made.id} (${approvedBy})`);
+      res.json({ ok: true, channel: mine?.snippet?.title, videoId: made.id, url, privacyStatus: status.privacyStatus, uploadStatus: status.uploadStatus, rejectionReason: status.rejectionReason ?? null, unitsUsed: 1602, bytes: bytes.length });
+    } catch (err: any) {
+      console.error("YouTube publish-now failed:", err?.message);
+      res.status(502).json({ message: err?.message ?? "It failed." });
     }
   });
 
