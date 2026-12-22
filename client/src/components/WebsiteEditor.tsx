@@ -54,15 +54,75 @@ const httpsOk = (u: string) => /^https:\/\/[^\s/]+\.[^\s/]+/i.test(u.trim());
 const newId = () => `l${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
 
 // ── Template thumbnails: each look drawn small, so the strip loads at once (the full look is the preview). ──
+// Demo colours only (the real looks take the host's palette): cream, near-black, orange accent, ink.
+const T_CREAM = "bg-[#faf7f2]", T_INK = "bg-[#1c2430]", T_ORANGE = "bg-[#c4501a]";
 function Thumb({ id }: { id: SiteTemplate }) {
-  if (id === 2) return (
+  const n: number = id;
+  if (n === 4) return ( // Plain: one narrow column, big headline, a button, three ruled rows.
+    <span className={`flex h-full w-full justify-center ${T_CREAM} p-1.5`}>
+      <span className="flex w-[66%] flex-col gap-[2px]">
+        <span className={`h-[3px] w-5 rounded-[1px] ${T_INK}`} />
+        <span className={`mt-[2px] h-[5px] w-full rounded-[1px] ${T_INK}`} />
+        <span className={`h-[5px] w-2/3 rounded-[1px] ${T_INK}`} />
+        <span className={`h-1 w-5 rounded-[1px] ${T_ORANGE}`} />
+        <span className="mt-auto flex flex-col">
+          {[0, 1, 2].map((i) => <span key={i} className="flex items-center gap-1 border-t border-[#1c2430]/20 py-[1px]"><span className="h-[2px] w-2 bg-[#1c2430]/40" /><span className="h-[3px] flex-1 bg-[#1c2430]/70" /></span>)}
+        </span>
+      </span>
+    </span>
+  );
+  if (n === 5) return ( // Night: a lighter left rail with name, button and links; headline, a framed card and rows on the right.
+    <span className="flex h-full w-full bg-[#12151b]">
+      <span className="flex w-1/3 flex-col gap-[3px] bg-white/[0.07] p-1">
+        <span className="h-[3px] w-full rounded-[1px] bg-white/80" />
+        <span className={`h-1 w-3/4 rounded-[1px] ${T_ORANGE}`} />
+        <span className="mt-1 h-[2px] w-2/3 bg-white/35" />
+        <span className="h-[2px] w-1/2 bg-white/35" />
+        <span className="h-[2px] w-2/3 bg-white/35" />
+      </span>
+      <span className="flex flex-1 flex-col gap-[3px] p-1.5">
+        <span className="h-[5px] w-full rounded-[1px] bg-white" />
+        <span className="flex h-3.5 items-end rounded-[2px] border border-white/30 p-[2px]"><span className="h-[3px] w-2/3 bg-white/60" /></span>
+        <span className="mt-auto border-t border-white/15 pt-[2px]"><span className="block h-[3px] w-3/4 bg-white/45" /></span>
+        <span className="border-t border-white/15 pt-[2px]"><span className="block h-[3px] w-1/2 bg-white/45" /></span>
+      </span>
+    </span>
+  );
+  if (n === 6) return ( // Magazine: name between a double rule, square art with a headline, three small cards.
+    <span className={`flex h-full w-full flex-col gap-[3px] ${T_CREAM} p-1.5`}>
+      <span className="flex justify-center border-y-[3px] border-double border-[#1c2430] py-[2px]"><span className={`h-[3px] w-8 rounded-[1px] ${T_INK}`} /></span>
+      <span className="flex gap-1">
+        <span className="h-4 w-4 shrink-0 rounded-[1px] bg-[#d9c3a3]" />
+        <span className="flex flex-1 flex-col gap-[2px]"><span className={`h-1 w-full rounded-[1px] ${T_INK}`} /><span className={`h-1 w-full rounded-[1px] ${T_INK}`} /><span className={`h-1 w-2/3 rounded-[1px] ${T_INK}`} /></span>
+      </span>
+      <span className="mt-auto flex gap-1">{[0, 1, 2].map((i) => <span key={i} className="h-2 flex-1 rounded-[1px] border border-[#1c2430]/15 bg-[#e8dcc4]" />)}</span>
+    </span>
+  );
+  if (n === 7) return ( // Screen: a big video with a play dot, three small videos beside it, a grid below.
+    <span className="flex h-full w-full flex-col gap-[3px] bg-[#e9ebee] p-1.5">
+      <span className="flex gap-1">
+        <span className="flex h-[30px] flex-1 items-center justify-center rounded-[2px] bg-[#12151b]"><span className={`h-2 w-2 rounded-full ${T_ORANGE}`} /></span>
+        <span className="flex w-[17px] flex-col gap-[1px]">{[0, 1, 2].map((i) => <span key={i} className="h-[9.33px] rounded-[1px] bg-[#1c2430]/70" />)}</span>
+      </span>
+      <span className="grid flex-1 grid-cols-5 gap-[2px]">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="rounded-[1px] bg-[#1c2430]/25" />)}</span>
+    </span>
+  );
+  if (n === 8) return ( // Spotlight: a big dark picture with the headline and button on it, three episode rows below.
+    <span className={`flex h-full w-full flex-col ${T_CREAM}`}>
+      <span className="relative h-[60%] bg-gradient-to-b from-[#4a5363] to-[#12151b]">
+        <span className="absolute bottom-1 left-1.5 flex flex-col gap-[2px]"><span className="h-1 w-10 rounded-[1px] bg-white" /><span className="h-1 w-7 rounded-[1px] bg-white" /><span className={`mt-[1px] h-1 w-5 rounded-[1px] ${T_ORANGE}`} /></span>
+      </span>
+      <span className="flex flex-1 flex-col justify-around px-1.5 py-[1px]">{[0, 1, 2].map((i) => <span key={i} className="flex items-center gap-1 border-b border-[#1c2430]/15 pb-[1px] last:border-0"><span className="h-[3px] w-[3px] rounded-full bg-[#c4501a]" /><span className="h-[3px] flex-1 bg-[#1c2430]/60" /></span>)}</span>
+    </span>
+  );
+  if (n === 2) return (
     <span className="flex h-full w-full flex-col gap-1 bg-[#faf7f2] p-1.5">
       <span className="h-1 w-8 rounded-[1px] bg-[#1c2430]" />
       <span className="mt-0.5 flex gap-1"><span className="flex flex-1 flex-col gap-[3px]"><span className="h-1.5 w-full rounded-[1px] bg-[#1c2430]" /><span className="h-1.5 w-3/4 rounded-[1px] bg-[#1c2430]" /><span className="mt-0.5 h-1.5 w-6 rounded-[1px] bg-[#c4501a]" /></span><span className="h-8 w-8 rounded-[2px] bg-[#d9c3a3]" /></span>
       <span className="mt-auto h-1 w-full rounded-[1px] bg-[#e8dcc4]" />
     </span>
   );
-  if (id === 3) return (
+  if (n === 3) return (
     <span className="flex h-full w-full flex-col gap-1 bg-[#0d0d0f] p-1.5">
       <span className="h-1 w-6 rounded-[1px] bg-white/80" />
       <span className="mt-0.5 h-2.5 w-full rounded-[1px] bg-white" />
