@@ -15,10 +15,10 @@ import { holdYoutubeFor } from "./postReconcile.js";
 
 const MAX_BYTES = 120 * 1024 * 1024;
 
-async function accessTokenFor(id: number): Promise<{ token: string; channelTitle: string } | null> {
+async function accessTokenFor(id: number, force = false): Promise<{ token: string; channelTitle: string } | null> {
   const [acct] = await db.select().from(youtubeAccounts).where(eq(youtubeAccounts.id, id)).limit(1);
   if (!acct) return null;
-  if (acct.accessToken && acct.expiresAt && new Date(acct.expiresAt).getTime() > Date.now() + 60_000) return { token: acct.accessToken, channelTitle: acct.channelTitle };
+  if (!force && acct.accessToken && acct.expiresAt && new Date(acct.expiresAt).getTime() > Date.now() + 60_000) return { token: acct.accessToken, channelTitle: acct.channelTitle };
   const t = await refreshAccessToken(acct.refreshToken);
   await db.update(youtubeAccounts).set({ accessToken: t.access_token, expiresAt: new Date(Date.now() + t.expires_in * 1000).toISOString() }).where(eq(youtubeAccounts.id, id));
   return { token: t.access_token, channelTitle: acct.channelTitle };
@@ -45,8 +45,16 @@ export function registerYoutubeAdmin(app: Express, requireAdmin: RequestHandler)
     const accountId = Number(req.body?.accountId);
     const hostPostId = Number(req.body?.hostPostId);
     try {
-      const auth = await accessTokenFor(accountId);
+      let auth = await accessTokenFor(accountId);
       if (!auth) return res.status(404).json({ message: "No such connected channel." });
+      // Is the saved token good, and whose channel is it? (1 unit.) A refused token is replaced once from the refresh token.
+      const whoami = async (token: string) => fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: { Authorization: `Bearer ${token}` } });
+      let me = await whoami(auth.token);
+      if (me.status === 401) { auth = (await accessTokenFor(accountId, true)) ?? auth; me = await whoami(auth.token); }
+      if (!me.ok) return res.status(502).json({ message: `YouTube won't accept this channel's sign-in (${me.status}). It needs to be connected again.`, detail: (await me.text()).slice(0, 300) });
+      const mine = ((await me.json().catch(() => ({}))) as { items?: { id?: string; snippet?: { title?: string } }[] }).items?.[0];
+      const expect = String(req.body?.expectChannelTitle ?? "");
+      if (expect && mine?.snippet?.title !== expect) return res.status(409).json({ message: `That sign-in belongs to "${mine?.snippet?.title ?? "?"}", not "${expect}". Nothing uploaded.` });
       const clip = await clipUrlOf(hostPostId);
       if (!clip) return res.status(404).json({ message: "No clip behind that post." });
       const src = await fetch(clip.url);
@@ -69,7 +77,7 @@ export function registerYoutubeAdmin(app: Express, requireAdmin: RequestHandler)
       const back = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=status&id=${encodeURIComponent(made.id)}`, { headers: { Authorization: `Bearer ${auth.token}` } });
       const status = ((await back.json().catch(() => ({}))) as { items?: { status?: Record<string, unknown> }[] }).items?.[0]?.status ?? {};
       const asked = "unlisted";
-      res.json({ channel: auth.channelTitle, videoId: made.id, asked, privacyStatus: status.privacyStatus, uploadStatus: status.uploadStatus, rejectionReason: status.rejectionReason ?? null, failureReason: status.failureReason ?? null, lockedToPrivate: status.privacyStatus !== asked, unitsUsed: 1600 + 1, bytes: bytes.length });
+      res.json({ channel: mine?.snippet?.title ?? auth.channelTitle, videoId: made.id, asked, privacyStatus: status.privacyStatus, uploadStatus: status.uploadStatus, rejectionReason: status.rejectionReason ?? null, failureReason: status.failureReason ?? null, lockedToPrivate: status.privacyStatus !== asked, unitsUsed: 1600 + 2, bytes: bytes.length });
     } catch (err: any) {
       console.error("YouTube test upload failed:", err?.message);
       res.status(502).json({ message: err?.message ?? "The test failed." });
