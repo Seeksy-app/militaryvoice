@@ -1,0 +1,204 @@
+/**
+ * The voiced intro and outro on a show's already-published hosted episodes (22 Dec 2026).
+ *
+ * The show's voiced preset (voiced:<owner>) says how an intro and outro sound. A new episode gets them when it is saved
+ * in the editor. An episode that was imported with the show, or published before the preset, has no Library edit to put
+ * them on, so the team does it here, one episode at a time:
+ *   - a read-only list (what is out, what already has them, what is queued),
+ *   - "queue one": the worker writes the words from the episode's own transcript, the show's voice reads them over the
+ *     show's music, and the intro, the episode and the outro are joined into one MP3,
+ *   - the finished file takes the episode's place IN PLACE (same id, same GUID, same page and link; the length and size
+ *     are updated). The file it replaces is kept, and recorded, so "undo" puts it back.
+ * Nothing is posted anywhere, nothing is emailed, and YouTube is never touched.
+ */
+import type { Express, RequestHandler } from "express";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { db, storage, schemaIsReady } from "./storage.js";
+import { hostedShows, hostedEpisodes, showTranscripts, recordings, type VoicedPreset } from "../shared/schema.js";
+import { signedRecordingUrl } from "./recordingStorage.js";
+import { wantsBookends } from "./hosting.js";
+
+const swapKey = (id: number) => `voiced-swap:${id}`;
+const QUEUE = "voiced-swap-queue";
+/** A swap that has been "running" this long is taken as lost, and goes back in the queue. */
+const STALE_MS = 90 * 60_000;
+
+export interface Swap {
+  status: "queued" | "running" | "done" | "failed";
+  queuedAt: string;
+  startedAt?: string;
+  doneAt?: string;
+  error?: string;
+  /** Left blank: the worker names the guest from the conversation (an imported episode has none on file). */
+  guestName?: string;
+  /** Written by the worker (or given by us); kept so the words can be read back. */
+  introText?: string;
+  /** What was playing before, so it can be put back. The files stay where they are. */
+  prev?: { audioKey: string; audioUrl: string; mime: string; sizeBytes: number; durationSec: number; bookends: string };
+  restoredAt?: string;
+}
+
+async function getSwap(id: number): Promise<Swap | null> {
+  try { return JSON.parse((await storage.getSetting(swapKey(id))) || "null") as Swap | null; } catch { return null; }
+}
+const putSwap = (id: number, s: Swap) => storage.setSetting(swapKey(id), JSON.stringify(s));
+async function getQueue(): Promise<number[]> {
+  try { const q = JSON.parse((await storage.getSetting(QUEUE)) || "{}") as { ids?: number[] }; return Array.isArray(q.ids) ? q.ids.filter((n) => Number.isSafeInteger(n)) : []; } catch { return []; }
+}
+const putQueue = (ids: number[]) => storage.setSetting(QUEUE, JSON.stringify({ ids }));
+
+async function presetOf(ownerEmail: string): Promise<VoicedPreset | null> {
+  try {
+    const p = JSON.parse((await storage.getSetting(`voiced:${ownerEmail.trim().toLowerCase()}`)) || "null") as VoicedPreset | null;
+    return p && p.on && p.voiceId && p.bedKey ? p : null;
+  } catch { return null; }
+}
+
+const now = () => new Date().toISOString();
+
+/** The next queued swap for the worker (one at a time), with everything it needs; null when there is none. */
+export async function claimVoicedSwap(): Promise<null | {
+  id: number; title: string; durationSec: number; audioUrl: string; transcript: { speaker: string; text: string; startSec: number; endSec: number }[];
+  voiced: Record<string, unknown>;
+}> {
+  await schemaIsReady();
+  const ids = await getQueue();
+  if (!ids.length) return null;
+  // One at a time: nothing starts while another is running (unless that one has gone quiet).
+  const swaps = await Promise.all(ids.map(async (id) => ({ id, s: await getSwap(id) })));
+  const live = swaps.some(({ s }) => s?.status === "running" && s.startedAt && Date.now() - Date.parse(s.startedAt) < STALE_MS);
+  if (live) return null;
+  const next = swaps.find(({ s }) => s && (s.status === "queued" || s.status === "running"));
+  if (!next || !next.s) { await putQueue([]); return null; }
+  const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, next.id)).limit(1);
+  const [sh] = e ? await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1) : [];
+  const preset = sh ? await presetOf(sh.email) : null;
+  const src = e ? (e.audioKey ? await signedRecordingUrl(e.audioKey, 6 * 3600).catch(() => "") : e.audioUrl) : "";
+  if (!e || !sh || !preset || !src) {
+    await putSwap(next.id, { ...next.s, status: "failed", error: "The episode, its show's voiced intro, or its audio couldn't be found." });
+    await putQueue(ids.filter((n) => n !== next.id));
+    return null;
+  }
+  await putSwap(next.id, { ...next.s, status: "running", startedAt: now(), error: undefined });
+  // What was said in it, when Ask my show has already listened; otherwise the worker listens.
+  let transcript: { speaker: string; text: string; startSec: number; endSec: number }[] = [];
+  try {
+    const [t] = await db.select().from(showTranscripts).where(and(eq(showTranscripts.email, sh.email), eq(showTranscripts.episodeKey, `hosted:${e.id}`))).limit(1);
+    if (t?.status === "done" && t.lines) {
+      transcript = (JSON.parse(t.lines) as [number, number, string, string][]).map((l) => ({ startSec: l[0], endSec: l[1], speaker: l[2], text: l[3] }));
+    }
+  } catch { transcript = []; }
+  const sign = async (k?: string) => (!k ? "" : /^https?:\/\//i.test(k) ? k : await signedRecordingUrl(k, 6 * 3600).catch(() => ""));
+  const guest = (next.s.guestName ?? "").trim();
+  return {
+    id: e.id, title: e.title, durationSec: e.durationSec, audioUrl: src, transcript,
+    voiced: {
+      ...preset, intro: true, outro: !!preset.outroAudioKey, guestName: guest, findGuest: !guest || undefined, soloCheck: undefined,
+      introText: next.s.introText?.trim() || undefined, title: e.title,
+      bedUrl: await sign(preset.bedKey), outroAudioUrl: preset.outroAudioKey ? await sign(preset.outroAudioKey) : undefined,
+    },
+  };
+}
+
+export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler, requireAdmin: RequestHandler) {
+  const adminOnly = (req: any, res: any) => {
+    if (req.studioHost || req.eventAdmin) { res.status(403).json({ message: "Admins only." }); return false; }
+    return true;
+  };
+
+  // Read only: a show's episodes, and where each stands. Nothing here changes anything, and no one's address is returned.
+  app.get("/api/admin/hosted-shows/:id/voiced-swaps", requireAdmin, async (req, res) => {
+    if (!adminOnly(req, res)) return;
+    const showId = Number(req.params.id);
+    const [sh] = Number.isSafeInteger(showId) ? await db.select().from(hostedShows).where(eq(hostedShows.id, showId)).limit(1) : [];
+    if (!sh) return res.status(404).json({ message: "No such show." });
+    const preset = await presetOf(sh.email);
+    const eps = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.showId, showId)).orderBy(asc(hostedEpisodes.publishedAt));
+    const recIds = eps.map((e) => e.recordingId).filter((n): n is number => !!n);
+    const recs = recIds.length ? await db.select({ id: recordings.id, episodeEdit: recordings.episodeEdit }).from(recordings).where(inArray(recordings.id, recIds)) : [];
+    const editOf = new Map(recs.map((r) => [r.id, r.episodeEdit]));
+    const out = [];
+    for (const e of eps) {
+      const swap = await getSwap(e.id);
+      let libraryEdit = "";
+      try { const x = JSON.parse((e.recordingId && editOf.get(e.recordingId)) || "{}") as { status?: string; voiced?: unknown }; libraryEdit = x.voiced ? (x.status ?? "voiced") : ""; } catch { libraryEdit = ""; }
+      out.push({
+        id: e.id, number: e.episodeNumber, title: e.title, status: e.status, publishedAt: e.publishedAt, durationSec: e.durationSec, sizeBytes: e.sizeBytes,
+        hasOurFile: !!e.audioKey, hasOwnIntro: !!e.introKey, showBookendsApply: wantsBookends(sh, e), recordingId: e.recordingId ?? null,
+        libraryVoicedEdit: libraryEdit, swap: swap ? { status: swap.status, queuedAt: swap.queuedAt, doneAt: swap.doneAt ?? null, error: swap.error ?? null, introText: swap.introText ?? null, restored: !!swap.restoredAt } : null,
+      });
+    }
+    res.json({
+      show: { id: sh.id, title: sh.title, slug: sh.slug },
+      voicedPreset: preset ? { voiceId: preset.voiceId, show: preset.show, host: preset.host, hasMusic: !!preset.bedKey, musicName: preset.bedName ?? "", hasOutro: !!preset.outroAudioKey, outroName: preset.outroName ?? "", ownWords: !!preset.introTemplate?.trim() } : null,
+      queue: await getQueue(),
+      episodes: out,
+    });
+  });
+
+  // Queue ONE episode. Body { guestName?, introText?, dryRun? }. Refused for a draft, for an episode with no audio, when
+  // the show has no voiced intro, or while another is queued or running (one at a time).
+  app.post("/api/admin/hosted-episodes/:id/voiced-swap", requireAdmin, async (req, res) => {
+    if (!adminOnly(req, res)) return;
+    const id = Number(req.params.id);
+    const [e] = Number.isSafeInteger(id) ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
+    if (!e) return res.status(404).json({ message: "No such episode." });
+    if (e.status !== "published") return res.status(409).json({ message: "That episode isn't published. Only published ones are swapped this way." });
+    if (!e.audioKey && !e.audioUrl) return res.status(409).json({ message: "That episode has no audio." });
+    const [sh] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
+    const preset = sh ? await presetOf(sh.email) : null;
+    if (!sh || !preset) return res.status(409).json({ message: "That show has no voiced intro turned on." });
+    const prior = await getSwap(id);
+    if (prior && (prior.status === "queued" || prior.status === "running")) return res.status(409).json({ message: "That one is already queued." });
+    if (prior?.status === "done" && !prior.restoredAt) return res.status(409).json({ message: "That episode already has its intro and outro. Undo it first to make it again." });
+    const queue = await getQueue();
+    for (const other of queue) {
+      const s = await getSwap(other);
+      if (s && (s.status === "queued" || (s.status === "running" && s.startedAt && Date.now() - Date.parse(s.startedAt) < STALE_MS))) return res.status(409).json({ message: `Episode ${other} is still being made. One at a time.` });
+    }
+    const guestName = String(req.body?.guestName ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    const introText = String(req.body?.introText ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
+    const plan = { episode: { id: e.id, number: e.episodeNumber, title: e.title, durationSec: e.durationSec }, guestName: guestName || "(named from the conversation)", ownWords: !!introText, outro: !!preset.outroAudioKey, showBookendsApply: wantsBookends(sh, e) };
+    if (req.body?.dryRun === true) return res.json({ dryRun: true, ...plan });
+    await putSwap(id, { status: "queued", queuedAt: now(), guestName: guestName || undefined, introText: introText || undefined, ...(prior?.prev ? { prev: prior.prev } : {}) });
+    await putQueue([id]);
+    res.json({ queued: true, ...plan });
+  });
+
+  // Undo: the episode plays the file it had before. The made file stays in storage.
+  app.post("/api/admin/hosted-episodes/:id/voiced-swap/undo", requireAdmin, async (req, res) => {
+    if (!adminOnly(req, res)) return;
+    const id = Number(req.params.id);
+    const swap = Number.isSafeInteger(id) ? await getSwap(id) : null;
+    if (!swap || swap.status !== "done" || !swap.prev || swap.restoredAt) return res.status(409).json({ message: "There is nothing to put back for that episode." });
+    await db.update(hostedEpisodes).set({ audioKey: swap.prev.audioKey, audioUrl: swap.prev.audioUrl, mime: swap.prev.mime, sizeBytes: swap.prev.sizeBytes, durationSec: swap.prev.durationSec, bookends: swap.prev.bookends }).where(eq(hostedEpisodes.id, id));
+    await putSwap(id, { ...swap, restoredAt: now() });
+    res.json({ restored: true, episodeId: id });
+  });
+
+  // The worker is done: the new file takes the episode's place. Same row, so the id, GUID, page and link do not change.
+  app.post("/api/agent/episode-voiced/:id/done", requireAgent, async (req, res) => {
+    const id = Number(req.params.id);
+    const key = String(req.body?.audioKey ?? "");
+    if (!/^clean\/[\w.-]+$/.test(key)) return res.status(400).json({ message: "No audio." });
+    const sizeBytes = Math.round(Number(req.body?.sizeBytes));
+    const durationSec = Math.round(Number(req.body?.durationSec));
+    if (!(sizeBytes > 100_000) || !(durationSec > 30)) return res.status(400).json({ message: "That file is too small to be an episode." });
+    const swap = await getSwap(id);
+    const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
+    if (!swap || swap.status !== "running" || !e) return res.status(409).json({ message: "Nothing is waiting for that." });
+    const prev = { audioKey: e.audioKey, audioUrl: e.audioUrl, mime: e.mime, sizeBytes: e.sizeBytes, durationSec: e.durationSec, bookends: e.bookends };
+    // bookends "off": the show's own intro and outro are not put on top of these.
+    await db.update(hostedEpisodes).set({ audioKey: key, mime: "audio/mpeg", sizeBytes, durationSec, bookends: "off" }).where(eq(hostedEpisodes.id, id));
+    await putSwap(id, { ...swap, status: "done", doneAt: now(), prev, introText: String(req.body?.introText ?? swap.introText ?? "").slice(0, 600) || undefined, error: undefined });
+    await putQueue((await getQueue()).filter((n) => n !== id));
+    res.json({ ok: true });
+  });
+  app.post("/api/agent/episode-voiced/:id/failed", requireAgent, async (req, res) => {
+    const id = Number(req.params.id);
+    const swap = await getSwap(id);
+    if (swap) await putSwap(id, { ...swap, status: "failed", error: String(req.body?.error ?? "It didn't finish.").slice(0, 300) });
+    await putQueue((await getQueue()).filter((n) => n !== id));
+    res.json({ ok: true });
+  });
+}

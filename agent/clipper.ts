@@ -136,6 +136,8 @@ interface Job {
   /** A Radio show to cut out of the day's recording (read straight from storage): where it starts and how long it runs, in seconds. */
   radioCut?: { signupId: number; ss: number; dur: number; copies?: number };
   episodeBookends?: { episodeId: number; introUrl: string; outroUrl: string; sig: string };
+  /** A published episode getting its show's voiced intro and outro (22 Dec 2026): downloadUrl is the episode; job.transcript may be empty. See handleEpisodeVoiced. */
+  episodeVoiced?: { episodeId: number; voiced: VoicedBookends };
   /** The episode with whatever goes before and after it (intro, sponsor spots, outro), in play order; the parts are download addresses. */
   episodeStitch?: { episodeId: number; parts: string[]; sig: string; spots: string; /** When the episode is cut for a mid-roll: the files, and the pieces in order (which file, from and to in seconds). */ sources?: string[]; segments?: { src: number; start?: number; end?: number }[] };
   /** The magazine: one show's segment, cut from the day's recording (downloadUrl) from startSec for durationSec, as an MP3. */
@@ -2628,6 +2630,67 @@ async function handleEpisodeBookends(job: Job): Promise<void> {
 }
 
 /**
+ * A published episode with the show's voiced intro and outro put on (22 Dec 2026), as one 128k stereo MP3 at podcast
+ * loudness: the show's voice reading a line about THIS episode over the show's music (the words come from the episode's own
+ * transcript), then the episode untouched, then the show's outro. The original file is never touched: the server keeps it
+ * and can put it back. Never throws.
+ */
+export async function handleEpisodeVoiced(job: Job): Promise<void> {
+  const b = job.episodeVoiced!;
+  const v = b.voiced;
+  const id = b.episodeId;
+  const tag = `[episode ${id}] voiced intro and outro`;
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), `epvoiced-${id}-`));
+  try {
+    console.log(`${tag}: ${job.title}`);
+    const get = async (url: string, name: string) => {
+      const file = path.join(dir, name);
+      await run("curl", ["-s", "-f", "-L", "--retry", "3", "--max-time", "1800", "-A", "MilitaryVoices.ai host", "-o", file, url]);
+      if ((await fs.stat(file)).size < 1024) throw new Error(`${name} came back empty`);
+      return file;
+    };
+    const episode = await get(job.downloadUrl, "episode.audio");
+    // The words: ours when given, else written from what was said at the start of the episode.
+    let introText = (v.introText ?? "").trim();
+    if (!introText) {
+      let lines: Line[] = job.transcript ?? [];
+      if (lines.length < 10) lines = await transcribeWithDeepgram(episode, dir);
+      if (lines.length < 3) throw new Error("there wasn't enough speech in the episode to write the intro from");
+      introText = await writeIntroLine(v, lines);
+    }
+    console.log(`${tag}: words: "${introText}"`);
+    const voice = path.join(dir, "intro-voice.mp3");
+    await speak(v, spoken(v, introText), voice, async (body) => {
+      const r = await fetch(`${API_BASE}/api/agent/voiced-tts`, { method: "POST", headers: { "content-type": "application/json", "x-agent-token": AGENT_TOKEN }, body: JSON.stringify(body) });
+      if (!r.ok) throw new Error(`the voice didn't come back (${r.status}: ${(await r.text()).slice(0, 160)})`);
+      return Buffer.from(await r.arrayBuffer());
+    });
+    const introSound = path.join(dir, "intro-sound.wav");
+    await mixIntro(v, voice, introSound, dir);
+    const parts = [introSound, episode];
+    if (v.outro !== false && v.outroAudioUrl) parts.push(await get(v.outroAudioUrl, "outro.audio"));
+    const out = path.join(dir, `episode-${id}-voiced.mp3`);
+    const args: string[] = [];
+    for (const f of parts) args.push("-i", f);
+    const norm = parts.map((_, i) => `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`).join(";");
+    const join = `${parts.map((_, i) => `[a${i}]`).join("")}concat=n=${parts.length}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11[out]`;
+    await ffmpeg([...args, "-filter_complex", `${norm};${join}`, "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "128k", "-ar", "44100", "-id3v2_version", "3", out]);
+    const sizeBytes = (await fs.stat(out)).size;
+    const durationSec = Math.round(Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).catch(() => "0")).trim()) || 0);
+    // The new file must be longer than the old one by about an intro and an outro: a result that isn't is not put in place.
+    if (!durationSec || durationSec < job.durationSec) throw new Error(`the finished file is ${durationSec}s, shorter than the episode (${job.durationSec}s)`);
+    const audioKey = await uploadBig(out, "audio/mpeg");
+    await api("POST", `/api/agent/episode-voiced/${id}/done`, { audioKey, sizeBytes, durationSec, introText });
+    console.log(`${tag}: done (${Math.round(sizeBytes / 1048576)}MB, ${durationSec}s)`);
+  } catch (err) {
+    console.warn(`${tag} failed: ${(err as Error).message}`);
+    await api("POST", `/api/agent/episode-voiced/${id}/failed`, { error: (err as Error).message }).catch(() => {});
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
  * A podcast episode with everything that goes around it put on: the show's intro, a sponsor's spot before and after,
  * the outro, in the order the server gave. One 128k stereo MP3 at podcast loudness; the original is never touched.
  * Never throws.
@@ -3188,6 +3251,7 @@ async function handle(job: Job): Promise<void> {
   if (job.mediaCheck) return handleMediaCheck(job);
   if (job.radioCut) return handleRadioCut(job);
   if (job.episodeBookends) return handleEpisodeBookends(job);
+  if (job.episodeVoiced) return handleEpisodeVoiced(job);
   if (job.episodeStitch) return handleEpisodeStitch(job);
   if (job.episodeStill) return handleEpisodeStill(job);
   if (job.episodeVideo) return handleEpisodeVideo(job);
@@ -3548,7 +3612,7 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
 async function tick(quick = false): Promise<boolean> {
   const { job } = await api<{ job: Job | null }>("POST", "/api/agent/clip-jobs/claim", quick
     ? { can: ["edit", "music"], quickOnly: true }
-    : { can: ["edit", "episode-edit", "segment-cut", "episode-audio", "episode-bookends", "episode-stitch", "episode-segments", "radio-cut", "media-check", "episode-copy", "episode-still", "episode-video", "living-squeeze", "transcript", "import", "music", "suggest", "layout"] });
+    : { can: ["edit", "episode-edit", "segment-cut", "episode-audio", "episode-bookends", "episode-voiced", "episode-stitch", "episode-segments", "radio-cut", "media-check", "episode-copy", "episode-still", "episode-video", "living-squeeze", "transcript", "import", "music", "suggest", "layout"] });
   if (!job) return false;
   markBusy(1);
   try {
@@ -3561,7 +3625,7 @@ async function tick(quick = false): Promise<boolean> {
 async function work(job: Job): Promise<boolean> {
   // An edit is one clip, not the recording: a shutdown mid-edit leaves it to
   // the 15-minute reclaim rather than requeuing the whole episode.
-  const clipJob = !(job.clipEdit || job.episodeEdit || job.segmentCut || job.episodeAudio || job.radioCut || job.episodeBookends || job.episodeStitch || job.episodeStill || job.episodeVideo || job.transcriptJob || job.importFrom || job.musicMix || job.suggestEdits || job.layoutProbe || job.mediaCheck);
+  const clipJob = !(job.clipEdit || job.episodeEdit || job.segmentCut || job.episodeAudio || job.radioCut || job.episodeBookends || job.episodeVoiced || job.episodeStitch || job.episodeStill || job.episodeVideo || job.transcriptJob || job.importFrom || job.musicMix || job.suggestEdits || job.layoutProbe || job.mediaCheck);
   if (clipJob) holding.add(job.recordingId);
   if (job.episodeEdit) editing.add(job.recordingId);
   // "Still on it", every minute: a long quiet stretch (waiting on Creatomate)

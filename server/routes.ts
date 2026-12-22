@@ -232,6 +232,7 @@ import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds, voicedProduction } from "./hosting.js";
 import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
 import { DEFAULT_INTRO, fillIntro, introProblem } from "../shared/introLine.js";
+import { claimVoicedSwap, registerEpisodeVoiced } from "./episodeVoiced.js";
 // The worker's own intro writer and spelling, so the editor's preview says exactly what the saved episode will (22 Dec 2026).
 import { writeIntroLine, spoken, type VoicedBookends } from "../agent/voicedIntro.js";
 import { decideAdvance } from "../shared/showClock.js";
@@ -7644,6 +7645,7 @@ export function registerRoutes(app: Express): void {
   registerSponsorFinder(app, requireAdmin);
   registerPodcastStats(app);
   registerHosting(app, requireAgent);
+  registerEpisodeVoiced(app, requireAgent, requireAdmin);
   registerIntroOutro(app);
   registerRadioLibrary(app, requireAgent);
   registerMediaCheck(app, requireAgent);
@@ -7914,6 +7916,11 @@ export function registerRoutes(app: Express): void {
       const eb = await claimEpisodeBookends(canStitch, req.body.can.includes("episode-segments")).catch((err) => { console.error("Episode bookends claim failed:", err); return null; });
       if (eb && canStitch) return res.json({ job: { recordingId: eb.id, title: eb.title, durationSec: eb.durationSec, downloadUrl: eb.audioUrl, show: "", host: "", transcript: [], episodeStitch: { episodeId: eb.id, parts: eb.parts, sig: eb.sig, spots: eb.spots, sources: eb.sources, segments: eb.segments } } });
       if (eb) return res.json({ job: { recordingId: eb.id, title: eb.title, durationSec: eb.durationSec, downloadUrl: eb.audioUrl, show: "", host: "", transcript: [], episodeBookends: { episodeId: eb.id, introUrl: eb.introUrl, outroUrl: eb.outroUrl, sig: eb.sig } } });
+    }
+    // A published episode that is having its show's voiced intro and outro put on (22 Dec 2026): one at a time, by the team.
+    if (Array.isArray(req.body?.can) && req.body.can.includes("episode-voiced")) {
+      const ev = await claimVoicedSwap().catch((err) => { console.error("Episode voiced claim failed:", err); return null; });
+      if (ev) return res.json({ job: { recordingId: ev.id, title: ev.title, durationSec: ev.durationSec, downloadUrl: ev.audioUrl, show: "", host: "", transcript: ev.transcript, episodeVoiced: { episodeId: ev.id, voiced: ev.voiced } } });
     }
     // A Radio show to cut out of the day's recording into its host's Library (once every half minute at most).
     if (Array.isArray(req.body?.can) && req.body.can.includes("radio-cut")) {
