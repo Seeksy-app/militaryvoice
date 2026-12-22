@@ -3,7 +3,7 @@
 //
 //   episodeClipPlan(episodeId)        what the checkbox shows: how many clips would go, which accounts ("Posts to Instagram, TikTok ·
 //                                     Change"), or why it can't ({disabled:"connect"|"none"|"over"}).
-//   postEpisodeClips(episodeId, o?)   call it when the episode actually goes out (a scheduled one, at go-live), only if they ticked it.
+//   postEpisodeClips(episodeId, o?)   never throws; call it when the episode actually goes out (a scheduled one, at go-live), only if they ticked it.
 //                                     Idempotent: a clip already queued or posted is never queued again.
 //   runEpisodeClips()                 the 5-minute job: ONE waiting clip a run, on their posting queue ("next open slot"), so clips are
 //                                     spread, never sent all at once; a clip whose render isn't ready waits (it is not skipped).
@@ -72,21 +72,30 @@ export async function episodeClipPlan(episodeId: number): Promise<ClipPlan> {
  * They ticked it and the episode went out: line up every clip not yet posted, then send the first right away.
  * `platforms` is what they saw under the checkbox (or changed it to); omitted = the accounts of their last clip post.
  */
-export async function postEpisodeClips(episodeId: number, o: { platforms?: string[] } = {}): Promise<{ queued: number; posted: number; reason?: string }> {
-  const owner = await episodeOwner(episodeId);
-  if (!owner) return { queued: 0, posted: 0, reason: "no such episode" };
-  if (owner.status !== "published") return { queued: 0, posted: 0, reason: "not published" };
-  const profile = await storage.getProfileByEmail(owner.email);
-  if (!profile?.uploadPostUsername) return { queued: 0, posted: 0, reason: "connect" };
-  if ((await socialTrial(owner.email)).over) return { queued: 0, posted: 0, reason: "over" };
-  const platforms = await dropFacebookIfOff(owner.email, (o.platforms?.length ? o.platforms : await lastPlatforms(owner.email)).map((p) => p.trim().toLowerCase()).filter(Boolean));
-  if (platforms.length === 0) return { queued: 0, posted: 0, reason: "connect" };
-  const clips = await unpostedClips(owner.email, owner.recordingId, episodeId);
-  for (const c of clips) {
-    await db.insert(episodeClipPosts).values({ episodeId, clipId: c.id, email: owner.email, platforms: platforms.join(","), state: "waiting", createdAt: nowIso(), updatedAt: nowIso() }).onConflictDoNothing();
+export async function postEpisodeClips(episodeId: number, o: { platforms?: string[] } = {}): Promise<{ posted: number; skipped: number; queued: number; reason?: string }> {
+  // Never throws: a failed clip post must not undo the episode's publish.
+  try {
+    const owner = await episodeOwner(episodeId);
+    if (!owner) return { posted: 0, skipped: 0, queued: 0, reason: "no such episode" };
+    if (owner.status !== "published") return { posted: 0, skipped: 0, queued: 0, reason: "not published" };
+    const profile = await storage.getProfileByEmail(owner.email);
+    if (!profile?.uploadPostUsername) return { posted: 0, skipped: 0, queued: 0, reason: "connect" };
+    if ((await socialTrial(owner.email)).over) return { posted: 0, skipped: 0, queued: 0, reason: "over" };
+    const platforms = await dropFacebookIfOff(owner.email, (o.platforms?.length ? o.platforms : await lastPlatforms(owner.email)).map((p) => p.trim().toLowerCase()).filter(Boolean));
+    if (platforms.length === 0) return { posted: 0, skipped: 0, queued: 0, reason: "connect" };
+    const clips = await unpostedClips(owner.email, owner.recordingId, episodeId);
+    let queued = 0;
+    for (const c of clips) {
+      const r = await db.insert(episodeClipPosts).values({ episodeId, clipId: c.id, email: owner.email, platforms: platforms.join(","), state: "waiting", createdAt: nowIso(), updatedAt: nowIso() }).onConflictDoNothing().returning({ id: episodeClipPosts.id });
+      queued += r.length;
+    }
+    // The first goes out now; the rest follow one per 5-minute run, so they are spread on the creator's queue.
+    const first = await runEpisodeClips({ episodeId });
+    return { posted: first.posted, skipped: clips.length - queued, queued };
+  } catch (err) {
+    console.warn(`Episode clips ${episodeId}:`, (err as Error).message);
+    return { posted: 0, skipped: 0, queued: 0, reason: "error" };
   }
-  const first = await runEpisodeClips({ episodeId });
-  return { queued: clips.length, posted: first.posted };
 }
 
 /** One waiting clip, on their posting queue. Returns "wait" when its render isn't ready (it stays waiting). */
