@@ -35,7 +35,7 @@ export const routes = {
   "GET /api/host/profile": profile,
   "GET /api/host/dashboard": { email: DEMO_EMAIL, event, signups: [], mySignups: [], contacts: [] },
   "GET /api/admin/me": [401, { message: "no" }],
-  "GET /api/radio": { on: false },
+  "GET /api/radio": { off: true, day: null }, // Radio is off (14 Dec): the nav reads `off`
   "GET /api/signups": [],
   "GET /api/events": [],
   "GET /api/host/events": [],
