@@ -2698,6 +2698,8 @@ export async function handleEpisodeVoiced(job: Job): Promise<void> {
       const secOf = async (f: string) => Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).catch(() => "0")).trim()) || 0;
       const introDur = await secOf(introSound);
       const outroDur = hasOutro ? await secOf(parts[2]) : 0;
+      // A part that measures as nothing would make its still picture run on forever (-t 0 is no limit): stop instead.
+      if (!(introDur > 1) || (hasOutro && !(outroDur > 1))) throw new Error(`the intro or outro came out empty (${introDur}s, ${outroDur}s)`);
       const still = path.join(dir, "still.png");
       const bg = v.cardBgUrl ? await get(v.cardBgUrl, "card-bg.img").catch(() => "") : "";
       const logo = v.logoUrl ? await get(v.logoUrl, "card-logo.img").catch(() => "") : "";
