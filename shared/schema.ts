@@ -3140,6 +3140,26 @@ export const youtubeUploads = pgTable("youtube_uploads", {
 }, (t) => [uniqueIndex("youtube_uploads_post_idx").on(t.hostPostId)]);
 export type YoutubeUploadRow = typeof youtubeUploads.$inferSelect;
 
+/**
+ * "Post associated clips?" (Andrew, 22 Dec 2026): when a creator ticks it on an episode's publish box, each of that episode's clips gets a
+ * row here and goes out one a run on their own posting queue (server/episodeClips.ts). state: waiting (its render isn't ready, or it
+ * is next in line) | posted | skipped | failed. Create-only.
+ */
+export const episodeClipPosts = pgTable("episode_clip_posts", {
+  id: serial("id").primaryKey(),
+  episodeId: integer("episode_id").notNull(),
+  clipId: integer("clip_id").notNull(),
+  email: text("email").notNull().default(""),
+  /** The accounts it goes to, comma-separated (what they saw under the checkbox). */
+  platforms: text("platforms").notNull().default(""),
+  state: text("state").notNull().default("waiting"),
+  hostPostId: integer("host_post_id").notNull().default(0),
+  error: text("error").notNull().default(""),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull().default(""),
+}, (t) => [uniqueIndex("episode_clip_posts_once").on(t.episodeId, t.clipId)]);
+export type EpisodeClipPostRow = typeof episodeClipPosts.$inferSelect;
+
 /** A device (browser or installed app) that's asked for notifications: its Web Push subscription. */
 export const pushSubscriptions = pgTable("push_subscriptions", {
   id: serial("id").primaryKey(),

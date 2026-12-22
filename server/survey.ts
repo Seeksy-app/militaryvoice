@@ -544,7 +544,9 @@ export function registerSurvey(app: Express, requireAdmin: RequestHandler): void
     const youtubeHolds = await import("./postReconcile.js").then((m) => m.retryYoutubeHolds()).catch((e: Error) => { console.warn("youtube holds:", e.message); return null; });
     // YouTube uploads we send ourselves, through our own Google app: one chunked run a time (22 Dec 2026; none unless an account's switch is on).
     const youtubeDirect = await import("./youtubeUpload.js").then((m) => m.runYoutubeUploads()).catch((e: Error) => { console.warn("youtube direct:", e.message); return null; });
-    res.json({ sent, texted, given, ended: ended.length, reminded, example, posts, youtubeHolds, youtubeDirect });
+    // Clips a creator ticked "Post associated clips?" for: one waiting clip a run, on their posting queue (episodeClips.ts, 22 Dec 2026).
+    const episodeClips = await import("./episodeClips.js").then((m) => m.runEpisodeClips()).catch((e: Error) => { console.warn("episode clips:", e.message); return null; });
+    res.json({ sent, texted, given, ended: ended.length, reminded, example, posts, youtubeHolds, youtubeDirect, episodeClips });
   };
   /**
    * Text everyone from the event who gave us a mobile number and hasn't answered
