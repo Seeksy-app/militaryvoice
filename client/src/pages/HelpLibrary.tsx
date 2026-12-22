@@ -63,11 +63,13 @@ export default function HelpLibrary() {
             <li><strong>Rename</strong> it.</li>
             <li><strong>Add as an episode</strong> makes it an episode of your show (with more than one show, pick which). Nothing goes to your podcast until you do this. No show yet? It reads <strong>Start my podcast</strong>.</li>
             <li>Already an episode? The menu says which show it's in. With more than one show, <strong>Move episode to</strong> moves it to another; a published one asks first, since it leaves one show's feed for the other. You can do the same from the episode's own page: <strong>Move to another show</strong>.</li>
-            <li><strong>Post it</strong> sends the whole video to YouTube. Other apps get its clips (see below).</li>
+            <li><strong>Publish now</strong> publishes this recording as an episode of your podcast. It asks first, with the show's name. Not an episode yet? It becomes one in your show, then goes out. In <strong>Podcast → Episodes</strong> it then reads <strong>Live</strong>. With more than one show, pick which. It never sends anything to YouTube.</li>
+            <li><strong>Schedule publish…</strong> does the same at a day and time you pick. In <strong>Podcast → Episodes</strong> it reads <strong>Scheduled</strong> until then. Once an episode is out, the menu just says <strong>Published</strong>; to take it down, use <strong>Unpublish</strong> on its page in Podcast → Episodes.</li>
+            <li>Want it on social media instead? Go to <strong>Social → Create</strong> and use <strong>Choose an episode</strong>.</li>
             <li><strong>Move to folder</strong>, or make a <strong>New folder…</strong>.</li>
             <li><strong>Delete</strong>, for uploads, Zoom imports and Pōstify's copies.</li>
           </ul>
-          <HelpNote>A whole recording goes to YouTube only. For Instagram, TikTok, Facebook, LinkedIn, X and Threads, post its clips: short videos do better there, and Instagram only takes videos up to 15 minutes.</HelpNote>
+          <HelpNote>A whole recording goes to YouTube only, from Social. For Instagram, TikTok, Facebook, LinkedIn, X and Threads, post its clips: short videos do better there, and Instagram only takes videos up to 15 minutes.</HelpNote>
         </HelpSection>
 
         <HelpSection n={5} id="clips" title="Scheduled or Posted">

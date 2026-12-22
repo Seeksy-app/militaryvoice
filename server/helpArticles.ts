@@ -155,10 +155,12 @@ Pōstify it makes clips and a clean episode. Once made, it reads Clips in Pōsti
 Rename it.
 Add as an episode makes it an episode of your show (with more than one show, pick which). Nothing goes to your podcast until you do this. No show yet? It reads Start my podcast.
 Already an episode? The menu says which show it's in. With more than one show, Move episode to moves it to another; a published one asks first, since it leaves one show's feed for the other. You can do the same from the episode's own page: Move to another show.
-Post it sends the whole video to YouTube. Other apps get its clips (see below).
+Publish now publishes this recording as an episode of your podcast. It asks first, with the show's name. Not an episode yet? It becomes one in your show, then goes out. In Podcast → Episodes it then reads Live. With more than one show, pick which. It never sends anything to YouTube.
+Schedule publish… does the same at a day and time you pick. In Podcast → Episodes it reads Scheduled until then. Once an episode is out, the menu just says Published; to take it down, use Unpublish on its page in Podcast → Episodes.
+Want it on social media instead? Go to Social → Create and use Choose an episode.
 Move to folder, or make a New folder….
 Delete, for uploads, Zoom imports and Pōstify's copies.
-A whole recording goes to YouTube only. For Instagram, TikTok, Facebook, LinkedIn, X and Threads, post its clips: short videos do better there, and Instagram only takes videos up to 15 minutes.
+A whole recording goes to YouTube only, from Social. For Instagram, TikTok, Facebook, LinkedIn, X and Threads, post its clips: short videos do better there, and Instagram only takes videos up to 15 minutes.
 5 Scheduled or Posted
 On the Clips tab, each clip shows where it stands:
 Scheduled (navy): waiting in your queue to go out.
@@ -273,7 +275,7 @@ A show name and a description of a sentence or two: what it's about, who it's fo
 Cover art: a square JPG or PNG, 1400 to 3000 pixels on a side. Press the cover art square to add it.
 An owner email, confirmed with the 6-digit code we send it. Apple and Spotify send their own confirmation there.
 A category, in Show details.
-One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish.
+One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press ⋯ on a recording, then Publish now or Schedule publish…. It shows as Live or Scheduled here.
 3 Listing your show
 Apple Podcasts
 a On your Podcast screen, open your show's Directory tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.

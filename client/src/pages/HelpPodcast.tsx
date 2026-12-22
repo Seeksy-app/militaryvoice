@@ -46,7 +46,7 @@ export default function HelpPodcast() {
             <li><strong>Cover art</strong>: a square JPG or PNG, 1400 to 3000 pixels on a side. Press the cover art square to add it.</li>
             <li><strong>An owner email</strong>, confirmed with the 6-digit code we send it. Apple and Spotify send their own confirmation there.</li>
             <li><strong>A category</strong>, in Show details.</li>
-            <li><strong>One published episode</strong>. <em>New episode</em> → upload the audio (or pick a clean episode from your Library) → Publish.</li>
+            <li><strong>One published episode</strong>. <em>New episode</em> → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press <strong>⋯</strong> on a recording, then <strong>Publish now</strong> or <strong>Schedule publish…</strong>. It shows as <strong>Live</strong> or <strong>Scheduled</strong> here.</li>
           </ul>
         </Section>
 

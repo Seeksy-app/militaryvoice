@@ -6,11 +6,11 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useMoveEpisode } from "@/components/MoveEpisode";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { PostDialog } from "@/components/PostDialog";
+import { PublishDialog, PublishItems, type Asking } from "@/components/LibraryPublish";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { DEFAULT_CLIP_OPTIONS, parseClipOptions, type RecordingRow } from "@shared/schema";
 import { RecordingCaptionsDialog } from "@/components/captions/LiveCaptions";
-import { CalendarClock, Captions as CaptionsIcon, Check, Download, Film, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Share2, Sparkles, Trash2, Upload, Video, Wand2, X, Send } from "lucide-react";
+import { Captions as CaptionsIcon, Check, Download, Film, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Sparkles, Trash2, Upload, Video, Wand2, X, Send } from "lucide-react";
 import { PodcastEpisodeGrid, usePodcastEpisodes } from "@/components/PodcastEpisodes";
 import { FolderGrip, MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
 import { seesTwoPeople } from "@/components/LayoutPicker";
@@ -125,10 +125,10 @@ export function MyRecordings({
   /** Say so when there is nothing, instead of rendering nothing at all. */
   showEmpty?: boolean;
 }) {
-  const [publishing, setPublishing] = useState<RecordingRow | null>(null);
-  const [scheduling, setScheduling] = useState(false);
+  // Publish now / Schedule publish… publish the podcast episode (LibraryPublish.tsx); social posting is under Social.
+  const [asking, setAsking] = useState<Asking | null>(null);
   // Their podcast shows, so a recording becomes an episode in one step (then its words, on the Podcast screen).
-  const showsQ = useQuery<{ shows: { show: { id: number; title: string }; episodes?: { id: number; title: string; recordingId: number | null; live?: boolean }[] }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000 });
+  const showsQ = useQuery<{ shows: { show: { id: number; title: string }; episodes?: { id: number; title: string; recordingId: number | null; live?: boolean; status: string; stage?: string; publishedAt?: string }[] }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000 });
   const podShows = showsQ.data?.shows ?? [];
   // Folders are the Library's, one set for episodes, podcast episodes and clips (LibraryFolders.tsx).
   const lib = useLibraryFolders();
@@ -474,12 +474,7 @@ export function MyRecordings({
                         {makingEp ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic2 className="h-4 w-4" />} {podShows[0] ? "Add as an episode" : "Start my podcast"}
                       </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem onSelect={() => { setScheduling(false); setPublishing(r); }} className="gap-2" data-testid={`button-publish-recording-${r.id}`}>
-                      <Share2 className="h-4 w-4" /> Post now
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => { setScheduling(true); setPublishing(r); }} className="gap-2" data-testid={`button-schedule-recording-${r.id}`}>
-                      <CalendarClock className="h-4 w-4" /> Schedule…
-                    </DropdownMenuItem>
+                    <PublishItems recId={r.id} recTitle={plainTitle(r.title)} inShow={inShow} shows={podShows.map((x) => x.show)} onAsk={setAsking} />
                     <MoveToFolder item={{ kind: "recording", id: main.id }} current={main.folderId} />
                     </>)}
                     {/* Every item (Andrew, 24 Nov). A studio or event session only leaves their Library: the event keeps its copy. */}
@@ -532,7 +527,7 @@ export function MyRecordings({
       </ul>}
 
       <RecordingCaptionsDialog recordingId={captionsOf?.id ?? null} title={captionsOf?.title ?? ""} onClose={() => setCaptionsOf(null)} />
-      <PostDialog target={publishing ? { kind: "recording", id: publishing.id, title: publishing.title, clipsFrom: sourceOf(publishing) ?? publishing.id } : null} onClose={() => setPublishing(null)} schedule={scheduling} />
+      <PublishDialog asking={asking} onClose={() => setAsking(null)} />
       <ConfirmDelete
         open={!!deleting}
         onOpenChange={(v) => !v && setDeleting(null)}
