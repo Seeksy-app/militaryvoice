@@ -3609,6 +3609,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar."
    ],
    [
+    "li",
+    "A podcast episode post looks different from a clip or a picture: the cover art of its show, a small podcast mark and a gold edge, on your Calendar, on Social media post and in its post sheet."
+   ],
+   [
     "p",
     "Your podcast can post episodes to YouTube too. See your episodes on YouTube."
    ],

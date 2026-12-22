@@ -9,14 +9,15 @@ import { PostDialog, type PostTarget } from "@/components/PostDialog";
 import { SocialTrialLine, isSocialLocked402, socialLocked, useSocialUpgrade, type SocialTrial } from "@/components/SocialTrial";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { UploadRecording } from "@/components/UploadRecording";
-import { PodcastEpisodeGrid } from "@/components/PodcastEpisodes";
+import { PodcastEpisodeGrid, usePodcastEpisodes } from "@/components/PodcastEpisodes";
+import { pickRecordingShow } from "@shared/recordingShow";
 import { uploadToStorage } from "@/lib/upload";
 import { PlatformIcon, platformLabel, platformBackground } from "@/components/SocialIcons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ClipRow, HostPostRow, PostMetrics, PostResult, RecordingRow, SocialPlatform } from "@shared/schema";
-import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Download, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X, GripVertical } from "lucide-react";
+import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Podcast, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Download, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X, GripVertical } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
 
 /**
@@ -32,7 +33,9 @@ import { IconTile } from "@/components/ui/icon-tile";
 
 type Queue = { settings: { timezone: string; slots: { hour: number; minute: number }[]; days_of_week: number[] } | null; slots: { datetime_utc: string; available: boolean; post_count: number; is_full: boolean }[]; next?: string };
 /** off: networks switched off for this account (Facebook for Riccoh, 18 Dec), shown muted, never as a failure. */
-type Post = HostPostRow & { at: number; results_: PostResult[]; thumb: string; wide: boolean; off: string[] };
+/** A podcast episode post (a Library recording posted as a video): the show's own art for its picture, never the video's dark first frame (Andrew via PM, 22 Dec). */
+type EpisodeLook = { art: string; show: string };
+type Post = HostPostRow & { at: number; results_: PostResult[]; thumb: string; wide: boolean; off: string[]; ep: EpisodeLook | null };
 /** A network that's switched off and didn't go live: muted "off", not red. */
 const isOff = (p: Post, pl: string, r?: PostResult) => p.off.includes(pl) && !(r?.ok && r.url);
 
@@ -92,6 +95,9 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
     queryFn: async () => { try { const j = await (await apiRequest("GET", "/api/host/episodes/upcoming")).json(); return Array.isArray(j?.episodes) ? j.episodes : []; } catch { return []; } },
     enabled: view === "calendar", retry: false, staleTime: 5 * 60_000,
   });
+  // Their shows and episodes: the picture on an episode post is its own art, else its show's cover (the calendar, the lists, the post sheet).
+  const hosting = useQuery<{ shows: { show: { id: number; title: string; artworkUrl: string } }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
+  const podEps = usePodcastEpisodes();
   const queue = useQuery<Queue>({ queryKey: ["/api/host/social/queue"], queryFn: async () => (await apiRequest("GET", "/api/host/social/queue")).json(), retry: false });
 
   const accounts = social.data?.accounts ?? [];
@@ -101,6 +107,16 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   const episodes = (recs.data ?? []).filter((r) => r.status === "Ready");
   // A cancelled post isn't anywhere: not Up next, not Recently posted (it showed as "Posted" on its old, later date:
   // Riccoh's Social Home, 24 Nov 2026), not the calendar, and its clip is free to post again.
+  const episodeLook = useMemo(() => {
+    const shows = (hosting.data?.shows ?? []).map((s) => ({ id: s.show.id, title: s.show.title, art: s.show.artworkUrl || "" }));
+    return (recordingId: number): EpisodeLook => {
+      const ep = (podEps.data ?? []).find((e) => e.recordingId === recordingId);
+      if (ep) return { art: ep.art || shows.find((s) => s.id === ep.showId)?.art || "", show: ep.show };
+      const rec = (recs.data ?? []).find((r) => r.id === recordingId);
+      const show = rec ? pickRecordingShow(shows, [], rec.title) : null;
+      return { art: show?.art ?? "", show: show?.title ?? "" };
+    };
+  }, [hosting.data, podEps.data, recs.data]);
   const posts: Post[] = useMemo(() => (postsQ.data ?? []).filter((p) => p.status !== "cancelled").map((p) => {
     const clip = p.kind === "clip" ? clipList.find((c) => c.id === p.refId) : undefined;
     let results_: PostResult[] = [];
@@ -112,8 +128,9 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
       thumb: postThumb(p, clip),
       wide: p.kind === "recording" || p.shape === "wide",
       off: fbOff ? ["facebook"] : [],
+      ep: p.kind === "recording" ? episodeLook(p.refId) : null,
     };
-  }), [postsQ.data, clipList, fbOff]);
+  }), [postsQ.data, clipList, fbOff, episodeLook]);
   const now = Date.now();
   const upcoming = posts.filter((p) => p.status === "scheduled" && p.at > now).sort((a, b) => a.at - b.at);
   const gone = posts.filter((p) => !(p.status === "scheduled" && p.at > now) && p.status !== "sending").sort((a, b) => b.at - a.at);
@@ -374,7 +391,21 @@ function postThumb(p: { id: number; kind: string; refId: number; shape: string; 
 /** A still picture (a photo post, or a go-to-market image) rather than a video. */
 const isStill = (p: { kind: string; shape: string }) => p.kind === "photo" || (p.kind === "gtm" && p.shape === "image");
 
-function Thumb({ p, className = "h-12 w-9" }: { p: Post; className?: string }) {
+/** An episode's picture is square (its show's art), so the portrait sizes the video thumbnails use become squares. */
+const EP_SQUARE: Record<string, string> = { "h-12 w-9": "h-12 w-12", "h-9 w-7": "h-9 w-9", "h-28 w-20": "h-28 w-28" };
+/** The gold brand edge on a podcast episode post, as a left border (the week's card, the list's picture). */
+const EP_EDGE = "border-l-[3px] border-l-[#F0A71F]";
+
+function Thumb({ p, className = "h-12 w-9", edge = false }: { p: Post; className?: string; edge?: boolean }) {
+  if (p.ep) {
+    // The show's art over a navy tile with the podcast mark: a picture that won't load, or a show with no art, still reads as an episode, never a blank box.
+    return (
+      <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-[#053877] text-white ${edge ? `${EP_EDGE} rounded-l-none rounded-r-md` : "rounded-md"} ${EP_SQUARE[className] ?? className}`} data-testid={`social-episode-art-${p.id}`}>
+        <Podcast className="h-1/2 w-1/2" aria-hidden />
+        {p.ep.art && <img src={p.ep.art} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+      </span>
+    );
+  }
   return (
     <span className={`relative block shrink-0 overflow-hidden rounded-md bg-black ${p.wide ? "w-16" : ""} ${className}`}>
       {p.thumb && (isStill(p) ? <img src={p.thumb} alt="" className="h-full w-full object-cover" /> : <video src={`${p.thumb}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />)}
@@ -407,11 +438,11 @@ function PostRow({ p, onOpen, onRemove, compactRow }: { p: Post; onOpen: () => v
   return (
     <li className="group flex items-center gap-1">
       <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left hover:bg-muted/40" data-testid={`social-post-row-${p.id}`}>
-        <Thumb p={p} />
+        <Thumb p={p} edge />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{p.title || "Untitled"}</span>
           <span className={`block text-xs ${failed ? "text-destructive" : "text-muted-foreground"}`}>
-            {failed ? <><AlertTriangle className="mr-1 inline h-3 w-3" />{p.error || "Didn't go out"}</> : p.status === "scheduled" && p.at > Date.now() ? fmtWhen(p.at) : `Posted ${fmtWhen(p.at)}`}
+            {p.ep && <><Podcast className="mr-1 inline h-3 w-3 text-[#8a5a00] dark:text-[#F0A71F]" aria-hidden />Episode · </>}{failed ? <><AlertTriangle className="mr-1 inline h-3 w-3" />{p.error || "Didn't go out"}</> : p.status === "scheduled" && p.at > Date.now() ? fmtWhen(p.at) : `Posted ${fmtWhen(p.at)}`}
           </span>
         </span>
         {!compactRow && <Outcomes p={p} />}
@@ -493,12 +524,12 @@ function Calendar({ posts, launches = [], slots, onOpen, onSlot, onMove, onRemov
                     onDragStart={() => setDragging(p)}
                     onDragEnd={() => { setDragging(null); setOver(null); }}
                     onClick={() => onOpen(p)}
-                    className={`flex w-full items-center gap-1.5 rounded-lg border p-1 text-left text-[11px] leading-tight ${p.status === "failed" ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40" : p.status === "scheduled" && p.at > Date.now() ? "border-[#053877]/30 bg-[#053877]/[0.06]" : "border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-950/30"} ${movable(p) ? "cursor-grab active:cursor-grabbing" : ""}`}
+                    className={`flex w-full items-center gap-1.5 rounded-lg border p-1 text-left text-[11px] leading-tight ${p.status === "failed" ? "border-red-300 bg-red-50 dark:border-red-900 dark:bg-red-950/40" : p.status === "scheduled" && p.at > Date.now() ? "border-[#053877]/30 bg-[#053877]/[0.06]" : "border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-950/30"} ${p.ep ? `${EP_EDGE} rounded-l-none` : ""} ${movable(p) ? "cursor-grab active:cursor-grabbing" : ""}`}
                     data-testid={`social-cal-post-${p.id}`}
                   >
                     <Thumb p={p} className="h-9 w-7" />
                     <span className="min-w-0 flex-1">
-                      <span className="block font-semibold tabular-nums">{fmtTime(p.at)}</span>
+                      <span className="flex items-center gap-1 font-semibold tabular-nums">{fmtTime(p.at)}{p.ep && <Podcast className="h-3 w-3 shrink-0 text-[#8a5a00] dark:text-[#F0A71F]" aria-label="Podcast episode" />}</span>
                       <span className="line-clamp-2">{p.title || "Untitled"}</span>
                     </span>
                     {/* A post that can move to another day shows its grip, always (Andrew, 18 Dec). */}
@@ -658,6 +689,7 @@ function PostDetail({ p, onClose, onMove, onCancel, busy }: { p: Post | null; on
             <div className="flex gap-3">
               <Thumb p={p} className="h-28 w-20" />
               <div className="min-w-0 flex-1 space-y-2 text-sm">
+                {p.ep && <p className="flex items-center gap-1.5 text-xs font-semibold text-[#8a5a00] dark:text-[#F0A71F]" data-testid="social-detail-episode"><Podcast className="h-3.5 w-3.5 shrink-0" aria-hidden />Podcast episode{p.ep.show ? ` · ${p.ep.show}` : ""}</p>}
                 {p.description && <p className="line-clamp-4 text-muted-foreground">{p.description}</p>}
                 <div className="space-y-1">
                   {(p.platforms.split(",").filter(Boolean) as SocialPlatform[]).map((pl) => {

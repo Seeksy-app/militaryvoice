@@ -251,6 +251,7 @@ Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads
 A whole episode goes to YouTube only. Instagram takes videos up to 15 minutes, and short videos do better on the other apps. So for Instagram, TikTok, Facebook, LinkedIn, X and Threads, post the episode's clips: Choose clips to post → takes you to them.
 A picture: on Social media post, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up.
 Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar.
+A podcast episode post looks different from a clip or a picture: the cover art of its show, a small podcast mark and a gold edge, on your Calendar, on Social media post and in its post sheet.
 Your podcast can post episodes to YouTube too. See your episodes on YouTube.
 10 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
