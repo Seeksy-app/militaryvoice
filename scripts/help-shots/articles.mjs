@@ -1108,5 +1108,66 @@ const bookingPage = {
   },
 };
 
+// ---- Trim a clip or change its title ---------------------------------------------------------------------------------
+const trimAClip = {
+  slug: "trim-a-clip",
+  routes: {
+    "GET /api/host/recordings": allRecs.slice(2),
+    "GET /api/host/clips": [clip(901, "Why I almost didn't come home", 210), clip(902, "The letter that changed everything", 640), clip(903, "What I'd tell my younger self", 1320)],
+    "GET /api/host/clips/*/video": { file: "clip.mp4" },
+  },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard/clips");
+    await page.getByTestId("clip-post-901").waitFor();
+    await shoot("trim-a-clip-1.webp", { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
+
+    const more = page.getByTestId("clip-more-901");
+    const pb = await page.getByTestId("clip-post-901").boundingBox();
+    const cardArea = { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 };
+    await shoot("trim-a-clip-2.webp", { area: cardArea, marks: await mark(more) });
+    await more.click();
+    await page.getByTestId("clip-trim").waitFor();
+    await page.waitForTimeout(300);
+    const menuBox = async () => { const m = await page.getByRole("menu").boundingBox(); return { x: Math.max(0, m.x + m.width / 2 - 380), y: Math.max(0, m.y - 200), width: 760, height: Math.min(800 - Math.max(0, m.y - 200), m.height + 240) }; };
+    await shoot("trim-a-clip-3.webp", { area: await menuBox(), marks: await mark(page.getByTestId("clip-trim")) });
+    await page.getByTestId("clip-trim").click();
+    const dlg = page.getByRole("dialog", { name: "Trim this clip" });
+    await dlg.waitFor();
+    await page.waitForTimeout(800);
+    // As if the host played to 0:05 and pressed Start here: the start slider moves the same thing.
+    await dlg.locator('input[type="range"]').first().fill("5");
+    await page.waitForTimeout(400);
+    const db = await dlg.boundingBox();
+    const dArea = { x: db.x - 16, y: Math.max(0, db.y - 16), width: db.width + 32, height: Math.min(800 - Math.max(0, db.y - 16), db.height + 32) };
+    await shoot("trim-a-clip-4.webp", { area: dArea, marks: await mark(page.getByTestId("clip-trim-start"), page.getByTestId("clip-trim-end")), phoneFocus: [0, 1] });
+    await shoot("trim-a-clip-5.webp", { area: dArea, marks: await mark(page.getByTestId("clip-trim-save")) });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+
+    await more.click();
+    const editItem = page.getByRole("menuitem", { name: /Edit text and captions/ });
+    await editItem.waitFor();
+    await page.waitForTimeout(300);
+    await shoot("trim-a-clip-6.webp", { area: await menuBox(), marks: await mark(editItem) });
+    await editItem.click();
+    const ed = page.getByRole("dialog", { name: "Edit text and captions" });
+    await ed.waitFor();
+    await page.waitForTimeout(600);
+    await page.getByTestId("input-clip-title").fill("The night I almost didn't come home");
+    await page.waitForTimeout(400);
+    const tb = await page.getByTestId("input-clip-title").boundingBox();
+    const eb = await ed.boundingBox();
+    const y0 = Math.max(0, tb.y - 60);
+    await shoot("trim-a-clip-7.webp", { area: { x: eb.x - 16, y: y0, width: eb.width + 32, height: 260 }, marks: await mark(page.getByTestId("input-clip-title")) });
+    const save = page.getByTestId("button-clip-text-save");
+    await save.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(400);
+    const sb = await save.boundingBox();
+    const eb2 = await ed.boundingBox();
+    const y1 = Math.max(0, sb.y + sb.height + 24 - 260);
+    await shoot("trim-a-clip-8.webp", { area: { x: eb2.x - 16, y: y1, width: eb2.width + 32, height: 260 }, marks: await mark(save) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip];

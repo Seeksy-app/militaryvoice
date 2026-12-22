@@ -523,6 +523,33 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Guests → Booking page"],
   },
   {
+    slug: "trim-a-clip",
+    section: "growing",
+    title: "Trim a clip or change its title",
+    lead: "Cut a clip's start or end, or put new words in its title band. Its captions and music stay.",
+    steps: [
+      { text: "In the menu, under **Pōstify**, press **Clips**.", shot: "trim-a-clip-1.webp", alt: "The menu, with Clips highlighted under Pōstify" },
+      { text: "On the clip, press **⋯**.", shot: "trim-a-clip-2.webp", alt: "A clip card, with its ⋯ button highlighted" },
+      { text: "To shorten it, press **Trim this clip**.", shot: "trim-a-clip-3.webp", alt: "The clip's menu, with Trim this clip highlighted" },
+      { text: "Play it. Where it should start, press **Start here**. Where it should end, press **End here**. Or drag the sliders.", shot: "trim-a-clip-4.webp", alt: "Trim this clip, with Start here and End here highlighted" },
+      { text: "Press **Trim the clip**. The new version is ready in about a minute.", shot: "trim-a-clip-5.webp", alt: "Trim this clip, with Trim the clip highlighted" },
+      { text: "To change its title, press **⋯** again, then **Edit text and captions**.", shot: "trim-a-clip-6.webp", alt: "The clip's menu, with Edit text and captions highlighted" },
+      { text: "Type the new **Title**. Short reads best, about six words. Or press **Suggest titles**.", shot: "trim-a-clip-7.webp", alt: "The Title box with a new title typed in" },
+      { text: "Press **Update clip**. Every size of the clip gets the new title in about a minute.", shot: "trim-a-clip-8.webp", alt: "Edit text and captions, with Update clip highlighted" },
+    ],
+    problems: [
+      ["**Trim the clip** is grey", "Move the start or the end first. A clip is at least 5 seconds."],
+      ["You already posted it", "Posts that went out keep the old version. Post it again to share the new one."],
+      ["You only want different words in the post", "Change **Caption for your posts** and press **Save caption**. The video stays as it is."],
+    ],
+    related: [
+      { title: "Post a clip to social media", href: "/help/post-a-clip" },
+      { title: "Make clips with captions", href: "/help/clips-with-captions" },
+      { title: "Edit your episode in Pōstify", href: "/help/edit-your-episode" },
+    ],
+    screens: ["Clips", "Clip menu", "Trim this clip", "Edit text and captions"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",
