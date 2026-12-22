@@ -3,7 +3,6 @@ import { Link } from "wouter";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
-import { HelpSearch } from "@/components/HelpSearch";
 import { HelpClosing } from "@/components/HelpClosing";
 import { sectionTitle } from "@/lib/helpSections";
 import { guideBySlug, type HelpGuide } from "@/lib/helpGuides";
@@ -122,8 +121,8 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
         </ul>
       </section>
 
-      <div className="mt-12"><HelpSearch compact /></div>
-      <div className="mt-8"><HelpClosing testid="help-guide" stacked /></div>
+      {/* One Ask Alex at the end, in the closing box (PM, 22 Dec): no search box with a second one above it. */}
+      <div className="mt-12"><HelpClosing testid="help-guide" stacked /></div>
     </div>
     </main>
   );

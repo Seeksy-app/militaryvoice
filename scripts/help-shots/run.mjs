@@ -168,6 +168,37 @@ async function shoot(page, file, { area, marks = [], pad = 32, phoneFocus } = {}
   console.log("  ✓", file);
 }
 
+/**
+ * The phone copy taken from the real phone layout (PM, 22 Dec), for a step whose close crop would lose the row's name
+ * (a button at the far right of a wide row). The window goes to 390 wide, `around` (the row) is brought to the middle,
+ * `marks` get their box, and the picture is the full phone width round the row. Then the window goes back.
+ * Call it right after shoot() for the same file: it replaces that shot's -phone copy.
+ */
+async function shootPhone(page, file, { marks: locs, around }) {
+  const back = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(700);
+  const target = around ?? locs[0];
+  let r = null;
+  // The dashboard can scroll itself back to the top after a resize: bring the row back until it stays in view.
+  for (let i = 0; i < 5; i++) {
+    await target.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    r = await target.boundingBox();
+    if (r && r.y > 40 && r.y + r.height < 804) break;
+  }
+  if (!r) throw new Error(`nothing to show on the phone: ${target}`);
+  const boxes = await mark(page, locs);
+  const y0 = Math.min(r.y, ...boxes.map((b) => b.y)), y1 = Math.max(r.y + r.height, ...boxes.map((b) => b.y + b.height));
+  const y = Math.max(0, y0 - 28), height = Math.min(844 - y, y1 - y0 + 56);
+  const png = await page.screenshot({ clip: { x: 0, y, width: 390, height } });
+  await sharp(png).resize({ width: 780 }).webp({ quality: 86 }).toFile(join(OUT, file.replace(/\.webp$/, "-phone.webp")));
+  await page.evaluate(() => document.querySelectorAll(".mv-help-mark").forEach((n) => n.remove()));
+  await page.setViewportSize(back);
+  await page.waitForTimeout(700);
+  console.log("  ✓", file.replace(/\.webp$/, "-phone.webp"), "(phone layout)");
+}
+
 // ---- Run ----------------------------------------------------------------------------------------------------------
 await makeAssets();
 const vite = await createServer({ configFile: join(root, "vite.config.ts"), logLevel: "error", server: { port: 5198 } });
@@ -182,7 +213,7 @@ try {
     if (a.livekit) await ensureLivekit();
     const page = await newPage(browser, a.routes);
     try {
-      await a.shots({ page, go: async (path) => { await page.goto(ORIGIN + path); await settle(page); }, settle: () => settle(page), mark: (...l) => mark(page, l), shoot: (file, opts) => shoot(page, file, opts) });
+      await a.shots({ page, go: async (path) => { await page.goto(ORIGIN + path); await settle(page); }, settle: () => settle(page), mark: (...l) => mark(page, l), shoot: (file, opts) => shoot(page, file, opts), shootPhone: (file, opts) => shootPhone(page, file, opts) });
     } catch (e) {
       failed++;
       console.error(`  ✗ ${a.slug}: ${e.message}`);

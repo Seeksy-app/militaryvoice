@@ -398,7 +398,7 @@ let dirs = "{}";
 const listOnApple = {
   slug: "list-on-apple-and-spotify",
   routes: { "GET /api/host/hosting": () => hostedWithShow({ directories: dirs }) },
-  async shots({ page, go, mark, shoot }) {
+  async shots({ page, go, mark, shoot, shootPhone }) {
     dirs = "{}";
     await go("/host/dashboard/podcast");
     await shoot("list-on-apple-and-spotify-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
@@ -411,6 +411,8 @@ const listOnApple = {
     await page.waitForTimeout(300);
     const row = async (l, below = 0) => { const b = await l.boundingBox(); return { x: b.x, y: b.y - 60, width: b.width, height: b.height + 60 + below }; };
     await shoot("list-on-apple-and-spotify-3.webp", { area: await row(apple, 70), marks: await mark(page.getByTestId("hosting-dir-list-apple")) });
+    // On a phone the close crop would show List it without "Apple Podcasts": take it from the phone layout instead.
+    await shootPhone("list-on-apple-and-spotify-3.webp", { around: apple, marks: [page.getByTestId("hosting-dir-list-apple")] });
     await page.getByTestId("hosting-dir-list-apple").click();
     await page.getByTestId("hosting-dir-site-apple").waitFor();
     await page.waitForTimeout(300);
@@ -429,6 +431,7 @@ const listOnApple = {
     await page.waitForTimeout(300);
     const sb = await spotify.boundingBox();
     await shoot("list-on-apple-and-spotify-7.webp", { area: { x: sb.x, y: sb.y - 16, width: sb.width, height: sb.height + 86 }, marks: await mark(page.getByTestId("hosting-dir-list-spotify")) });
+    await shootPhone("list-on-apple-and-spotify-7.webp", { around: spotify, marks: [page.getByTestId("hosting-dir-list-spotify")] });
   },
 };
 
@@ -499,7 +502,7 @@ const connectZoom = {
     "GET /api/host/zoom": () => ({ configured: true, connected: zoomOn, zoomEmail: zoomOn ? DEMO_EMAIL : "", autoImport: true }),
     "GET /api/host/zoom/recordings": zoomRecs,
   },
-  async shots({ page, go, mark, shoot }) {
+  async shots({ page, go, mark, shoot, shootPhone }) {
     zoomOn = false;
     await go("/host/dashboard");
     const acct = page.getByTestId("topbar-account");
@@ -527,6 +530,8 @@ const connectZoom = {
       throw new Error(`Zoom card won't come into view: ${JSON.stringify(b)} scroll ${sy}`);
     };
     await shoot("connect-zoom-2.webp", { area: await around(), marks: await mark(page.getByTestId("zoom-connect-button")) });
+    // The phone copy shows the whole Zoom card, its name beside the button, as a phone lays it out.
+    await shootPhone("connect-zoom-2.webp", { around: card, marks: [page.getByTestId("zoom-connect-button")] });
 
     zoomOn = true;
     await go("/host/dashboard/integrations");
