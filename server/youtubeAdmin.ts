@@ -12,17 +12,18 @@ import { db, storage } from "./storage.js";
 import { youtubeAccounts, type PostResult } from "../shared/schema.js";
 import { refreshAccessToken } from "./youtube.js";
 import { holdYoutubeFor } from "./postReconcile.js";
+import { accessTokenFor as openToken, type TokenDeps } from "./youtubeToken.js";
 
 const MAX_BYTES = 120 * 1024 * 1024;
 
-async function accessTokenFor(id: number, force = false): Promise<{ token: string; channelTitle: string } | null> {
-  const [acct] = await db.select().from(youtubeAccounts).where(eq(youtubeAccounts.id, id)).limit(1);
-  if (!acct) return null;
-  if (!force && acct.accessToken && acct.expiresAt && new Date(acct.expiresAt).getTime() > Date.now() + 60_000) return { token: acct.accessToken, channelTitle: acct.channelTitle };
-  const t = await refreshAccessToken(acct.refreshToken);
-  await db.update(youtubeAccounts).set({ accessToken: t.access_token, expiresAt: new Date(Date.now() + t.expires_in * 1000).toISOString() }).where(eq(youtubeAccounts.id, id));
-  return { token: t.access_token, channelTitle: acct.channelTitle };
-}
+/** Their sign-in, opened through storage (the tokens are sealed at rest) and renewed through storage. */
+const tokenDeps: TokenDeps = {
+  emailOf: async (id) => (await db.select({ email: youtubeAccounts.email }).from(youtubeAccounts).where(eq(youtubeAccounts.id, id)).limit(1))[0]?.email ?? null,
+  getAccount: (email) => storage.getYoutubeAccount(email),
+  saveAccount: (email, patch) => storage.upsertYoutubeAccount(email, patch),
+  refresh: refreshAccessToken,
+};
+const accessTokenFor = (id: number, force = false) => openToken(id, tokenDeps, force);
 
 /** The clip's video link for a post of ours (a clip post only). */
 async function clipUrlOf(hostPostId: number): Promise<{ url: string; title: string; description: string; email: string } | null> {
