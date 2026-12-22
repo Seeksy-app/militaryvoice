@@ -52,7 +52,10 @@ try {
   for (const [name, viewport, mobile, colorScheme] of views) {
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, colorScheme });
     const page = await ctx.newPage();
-    await page.route("**/api/**", (r) => r.fulfill({ status: 401, contentType: "application/json", body: '{"message":"Signed out"}' }));
+    // Signed out, with Radio off as it is live (a 401 there would read as Radio on and put it in the nav).
+    await page.route("**/api/**", (r) => new URL(r.request().url()).pathname === "/api/radio"
+      ? r.fulfill({ status: 200, contentType: "application/json", body: '{"off":true,"day":null}' })
+      : r.fulfill({ status: 401, contentType: "application/json", body: '{"message":"Signed out"}' }));
     const errs: string[] = [];
     page.on("pageerror", (e) => errs.push(e.message));
     for (const g of guides) {
