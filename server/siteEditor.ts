@@ -389,6 +389,8 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
   app.post("/api/host/site/versions/:id/restore", requireHostSession, async (req, res) => {
     const row = await mine(req, res);
     if (!row) return;
+    // Whatever goes wrong below, the person reads one plain sentence (the screen shows the message as it is).
+    try {
     const v = await versionOf(row.id, Number(req.params.id));
     const config = v ? parse(v.config) : null;
     if (!v || !config) return res.status(404).json({ message: "We can't find that version." });
@@ -412,6 +414,10 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
     const [made] = await db.select().from(siteVersions).where(eq(siteVersions.id, newId)).limit(1);
     const restored: SiteVersionItem = { id: newId, createdAt: made?.createdAt ?? t, by: "restore", summary: made?.summary ?? "", isPublished: publish, isDraft: true };
     res.json({ restored, draft: next, published: publish, publishedAt: publish ? t : cfg?.publishedAt ?? "", url: urlOf(row) });
+    } catch (e) {
+      console.warn("Site version restore failed:", (e as Error)?.message);
+      if (!res.headersSent) res.status(500).json({ message: "We couldn't finish that just now. Open Version History to see where things stand, then try again in a minute." });
+    }
   });
 
   /** The signup box on a show website (template switch "newsletter"): onto the host's own Audience → Email list. */
