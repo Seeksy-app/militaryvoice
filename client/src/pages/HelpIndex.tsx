@@ -42,8 +42,8 @@ export default function HelpIndex() {
           <h1 className="mt-3 text-4xl font-bold tracking-tight sm:text-5xl" style={HEADLINE_FONT} data-testid="text-help-title">How can we help?</h1>
           <p className="mt-3 max-w-2xl text-base text-white/75 sm:text-lg">Step-by-step help for every part of your show. Search, or jump to a section.</p>
           <div className="mt-6 text-left"><HelpSearch autoFocus /></div>
-          {/* The FAQ's plain links on navy: no pills; phones drop the dots so no line starts or ends on one. */}
-          <nav className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm font-medium sm:gap-x-0" aria-label="Help sections">
+          {/* The FAQ's plain links on navy: no pills; phones get a 2×2 grid without dots, so FAQ never dangles alone on a line of its own (PM). */}
+          <nav className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2 text-sm font-medium sm:flex sm:items-center sm:gap-x-0" aria-label="Help sections">
             {[...HELP_SECTIONS.map((s) => [`#${s.key}`, s.title]), ["/faq", "FAQ"]].map(([href, label], i, all) => (
               <span key={href} className="inline-flex items-center whitespace-nowrap">
                 {href.startsWith("#")

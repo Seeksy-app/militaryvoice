@@ -27,7 +27,7 @@ export default function HelpPodcast() {
         eyebrow="Help · Your podcast"
         title="Your podcast in Apple Podcasts, Spotify and every app"
         lead={<>When you host your show here, MilitaryVoices.io keeps its <strong>feed</strong>: one web address, listed in your Podcast screen, that every app reads. You give it to Apple and Spotify once. After that, each new episode you publish reaches them on its own, usually within the hour.</>}
-        toc={[["#how", "How it reaches the apps"], ["#ready", "Before the apps will take it"], ["#list", "Listing your show"], ["#youtube", "Your episodes on YouTube"], ["#fix-name", "Fixing a misspelled name"], ["#scheduled", "Recordings you have scheduled"], ["#unlist", "Taking it down"], ["#move", "Moving hosts (the 301)"], ["#support", "Help and contact"]]}
+        toc={[["#how", "How it reaches the apps"], ["#ready", "Before the apps will take it"], ["#list", "Listing your show"], ["#youtube", "Your episodes on YouTube"], ["#fix-name", "Fixing a misspelled name"], ["#scheduled", "Recordings you have scheduled"], ["#unlist", "Taking it down"], ["#move", "Moving to or from another host"], ["#support", "Help and contact"]]}
       >
         <Section n={1} id="how" title="How it reaches the apps">
           <p>Podcast apps don't take uploads. They read your show's <strong>RSS feed</strong>, a list of your episodes that we publish at an address like <code className="rounded bg-muted px-1.5 py-0.5 text-sm">militaryvoices.ai/feed/your-show</code>. You'll find yours at the top of your Podcast screen; press it to copy it.</p>
@@ -132,7 +132,7 @@ export default function HelpPodcast() {
           <p className="mt-3">Deleted the wrong one? An episode, or a whole show with its episodes, waits in <strong>Recently deleted</strong> in your account menu for 15 days. <strong>Put it back</strong> and it returns as the same episode, in your feed again. See <Link href="/help/account#deleted" className="font-medium text-primary hover:underline">Recently deleted</Link>.</p>
         </Section>
 
-        <Section n={8} id="move" title="Moving hosts (the 301)">
+        <Section n={8} id="move" title="Move your podcast to or from another host">
           <p>Your listeners follow your feed's address. When a show moves, the old address has to <strong>forward</strong> to the new one with a <strong>301 redirect</strong>, so every app moves over by itself and nobody has to subscribe again.</p>
 
           <p className="mt-5 font-semibold text-foreground">Moving your show here</p>

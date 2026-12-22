@@ -23,9 +23,9 @@ export default function HelpSmartlink() {
         eyebrow="Help · SmartLink"
         title="Your SmartLink: the top of your page and your talking intro"
         lead={<>Your SmartLink is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press <strong>SmartLink</strong> in the menu to edit it; the phone beside the editor shows your changes as you make them.</>}
-        toc={[["#hero", "The Hero top"], ["#intro", "Your talking intro"], ["#voices", "Picking a voice"], ["#fans", "Email your fans"], ["#website", "Your podcast website"], ["#support", "Help and contact"]]}
+        toc={[["#hero", "Change the top of your page"], ["#intro", "Your talking intro"], ["#voices", "Picking a voice"], ["#fans", "Email your fans"], ["#website", "Your podcast website"], ["#support", "Help and contact"]]}
       >
-        <HelpSection n={1} id="hero" title="The Hero top">
+        <HelpSection n={1} id="hero" title="Change the top of your SmartLink">
           <p>Hero puts your photo right across the top of your page, with your name over it.</p>
           <HelpStep k="a">Open the <strong>Design</strong> tab. Under <strong>Layout</strong>, in <strong>Top of the page</strong>, pick <strong>Hero</strong>.</HelpStep>
           <HelpStep k="b">With a photo on your page, four sliders appear under it:</HelpStep>

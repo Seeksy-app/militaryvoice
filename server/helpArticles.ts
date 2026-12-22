@@ -521,7 +521,7 @@ Spotify: in Spotify for Creators, open your show's settings and remove it from S
 Here: on your Podcast screen, Delete this show. Its feed stops, so any app still reading it drops the show.
 Just want one episode gone? Open it on your Podcast screen and press Delete. It leaves your feed, and the apps drop it the next time they check. Deleting it here doesn't take it off YouTube; remove it in YouTube Studio if you posted it there.
 Deleted the wrong one? An episode, or a whole show with its episodes, waits in Recently deleted in your account menu for 15 days. Put it back and it returns as the same episode, in your feed again. See Recently deleted.
-8 Moving hosts (the 301)
+8 Move your podcast to or from another host
 Your listeners follow your feed's address. When a show moves, the old address has to forward to the new one with a 301 redirect, so every app moves over by itself and nobody has to subscribe again.
 Moving your show here
 a On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice.
@@ -773,7 +773,7 @@ Connect Zoom
 All help Help · SmartLink
 Your SmartLink: the top of your page and your talking intro
 Your SmartLink is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press SmartLink in the menu to edit it; the phone beside the editor shows your changes as you make them.
-1 The Hero top
+1 Change the top of your SmartLink
 Hero puts your photo right across the top of your page, with your name over it.
 a Open the Design tab. Under Layout, in Top of the page, pick Hero.
 b With a photo on your page, four sliders appear under it:

@@ -1650,7 +1650,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Move your podcast here, or away, with a 301",
+    "Move your podcast to or from another host",
     "/help/podcast#move"
    ],
    [
@@ -1685,7 +1685,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Adjust the Hero top of your SmartLink",
+    "Change the top of your SmartLink",
     "/help/smartlink#hero"
    ],
    [
@@ -3628,7 +3628,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "8 Moving hosts (the 301)"
+    "8 Move your podcast to or from another host"
    ],
    [
     "p",
@@ -5491,7 +5491,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "1 The Hero top"
+    "1 Change the top of your SmartLink"
    ],
    [
     "p",

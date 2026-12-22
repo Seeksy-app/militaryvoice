@@ -71,7 +71,7 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "growing",
   },
   {
-    title: "Move your podcast here, or away, with a 301",
+    title: "Move your podcast to or from another host",
     summary: "Import your feed, turn on the redirect at your old host, then Check the redirect. Moving away: paste the new host's feed in Settings → Redirect.",
     href: "/help/podcast#move",
     keywords: "podcast move host migrate import redirect 301 new feed url forward subscribers buzzsprout libsyn anchor spotify for creators podbean transistor",
@@ -327,7 +327,7 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "growing",
   },
   {
-    title: "Adjust the Hero top of your SmartLink",
+    title: "Change the top of your SmartLink",
     summary: "Hero, in Design: Name size, Name position, Photo position and Photo size sliders, and Reset.",
     href: "/help/smartlink#hero",
     keywords: "smartlink hero top of the page name size name position photo position photo size slider zoom crop head cut off design layout",
