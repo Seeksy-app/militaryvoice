@@ -81,7 +81,7 @@ export default function HelpPostify() {
           <HelpStep k="b">The round button where it meets the episode sets the join: <strong>Fade</strong>, <strong>Dip to black</strong> or <strong>Cut</strong>.</HelpStep>
           <HelpStep k="c">To take one off, press the <strong>✕</strong> on it.</HelpStep>
           <p className="mt-3">We remember them for your next episode. The player shows the episode only; the intro and outro are in the copy you save.</p>
-          <HelpNote>If <strong>Intro and outro</strong> is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. Press the <strong>✕</strong> on one to take it off; it stays off when you come back. Edits you saved earlier stay as you left them.</HelpNote>
+          <HelpNote>If <strong>Intro and outro</strong> is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. An edit you started earlier with them empty gets them too, unless you took one off. Press the <strong>✕</strong> on one to take it off this episode only; it stays off when you come back, and your Podcast settings don't change. Changed your mind? Press <strong>Add your intro</strong> (or <strong>Add your outro</strong>) to put it back. The <strong>Length</strong> under the timeline counts them, like "Length 42:10 with intro and outro".</HelpNote>
         </HelpSection>
 
         <HelpSection n={8} id="clips" title="Your clips">

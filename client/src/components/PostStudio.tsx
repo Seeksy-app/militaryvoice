@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { startPlanCheckout, openBillingPortal, startTokenCheckout } from "@/lib/tokens";
 import { PostDialog } from "@/components/PostDialog";
 import { durationOf, uploadToStorage } from "@/lib/upload";
+import { addedLength, endsToFill } from "@shared/bookendFill";
 import { BookendTile, handBookend, isHand, isVoiced, voicedBookend, type Bookend, type VoicedInfo } from "@/components/BookendTile";
 import { TrimStrip, Icon, secs, type Cut } from "@/components/TrimStrip";
 import { NotifyPrompt } from "@/components/Notifications";
@@ -904,7 +905,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   // Edit the episode
   const remember = (k: string) => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as Bookend) : null; } catch { return null; } };
   // Work in progress, saved as they go (on the recording): they can close and come back to cut more.
-  type Draft = { source: "clean" | "original"; trimStart: number; trimEnd: number; cuts: Cut[]; intro: Bookend | null; outro: Bookend | null; introT: EditTransition; outroT: EditTransition; music?: EpisodeMusic[]; at: string };
+  type Draft = { source: "clean" | "original"; trimStart: number; trimEnd: number; cuts: Cut[]; intro: Bookend | null; outro: Bookend | null; introT: EditTransition; outroT: EditTransition; music?: EpisodeMusic[]; /** An end the person took off this episode: it stays off when they come back. */ introOff?: boolean; outroOff?: boolean; at: string };
   const draft0 = useMemo<Draft | null>(() => { try { const d = rec.editDraft ? (JSON.parse(rec.editDraft) as Draft) : null; return d && d.source === source ? d : null; } catch { return null; } }, [rec.id, source]); // eslint-disable-line react-hooks/exhaustive-deps
   const [intro, setIntroState] = useState(() => (draft0 ? draft0.intro : remember("mv_intro")));
   const [outro, setOutroState] = useState(() => (draft0 ? draft0.outro : remember("mv_outro")));
@@ -912,8 +913,15 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   // (that one comes from the show itself), and never this session's own playable copy.
   const keep = (k: string, v: Bookend | null) => { try { v ? localStorage.setItem(k, JSON.stringify({ key: v.key, name: v.name, dur: v.dur })) : localStorage.removeItem(k); } catch { /* private mode */ } };
   const touched = useRef(false);
-  const setIntro = (v: Bookend | null) => { touched.current = true; setIntroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_intro", v); };
-  const setOutro = (v: Bookend | null) => { touched.current = true; setOutroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_outro", v); };
+  // Taken off this episode on purpose (22 Dec, Andrew via PM): the show's saved intro or outro fills an empty end by itself, except one removed here.
+  // Also kept on this device, so a removal sticks even where a saved draft doesn't carry it.
+  const offKey = (end: "intro" | "outro") => `mv_off:${rec.id}:${end}`;
+  const wasOff = (end: "intro" | "outro") => { try { return localStorage.getItem(offKey(end)) === "1"; } catch { return false; } };
+  const keepOff = (end: "intro" | "outro", off: boolean) => { try { off ? localStorage.setItem(offKey(end), "1") : localStorage.removeItem(offKey(end)); } catch { /* private mode */ } };
+  const [introOff, setIntroOff] = useState(() => !!draft0?.introOff || wasOff("intro"));
+  const [outroOff, setOutroOff] = useState(() => !!draft0?.outroOff || wasOff("outro"));
+  const setIntro = (v: Bookend | null) => { touched.current = true; setIntroOff(!v); keepOff("intro", !v); setIntroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_intro", v); };
+  const setOutro = (v: Bookend | null) => { touched.current = true; setOutroOff(!v); keepOff("outro", !v); setOutroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_outro", v); };
   // The show's voiced intro and outro (Podcast → Settings → Intro & outro): a new episode opens with both filled.
   // Before the route is live (or with no preset) it answers nothing, and the tiles work as before.
   const voicedQ = useQuery<VoicedInfo>({
@@ -937,15 +945,17 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   }, [hand?.introUrl]);
   const handIntro = hand ? (() => { const b = handBookend("Intro", hand); return b && handIntroSec ? { ...b, dur: handIntroSec } : b; })() : null;
   const handOutro = hand ? handBookend("Outro", hand) : null;
+  // A saved draft with an empty end (made before these tiles filled themselves, or before the show's answer came back)
+  // used to keep the tile empty for good. Now an empty end the person didn't remove is filled from the show; one they
+  // removed (introOff / outroOff) stays off, and anything they chose themselves is kept.
   useEffect(() => {
-    if (draft0 || touched.current) return;
-    if (voiced) {
-      setIntroState(voicedBookend("Intro", voiced));
-      setOutroState(voiced.outroName || voiced.outroUrl ? voicedBookend("Outro", voiced) : null);
-    } else if (handIntro || handOutro) {
-      setIntroState(handIntro);
-      setOutroState(handOutro);
-    }
+    if (touched.current) return;
+    const showIntro = voiced ? voicedBookend("Intro", voiced) : handIntro;
+    const showOutro = voiced ? (voiced.outroName || voiced.outroUrl ? voicedBookend("Outro", voiced) : null) : handOutro;
+    if (!draft0 && !voiced && !handIntro && !handOutro) return;
+    const fill = endsToFill(draft0 && { ...draft0, introOff: draft0.introOff || wasOff("intro"), outroOff: draft0.outroOff || wasOff("outro") }, { intro: showIntro, outro: showOutro });
+    if ("intro" in fill) setIntroState(fill.intro ?? null);
+    if ("outro" in fill) setOutroState(fill.outro ?? null);
   }, [voiced, draft0, handIntro?.key, handOutro?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   // The tiles' names follow the show (the voice and the length can change between visits).
   // (A hand-made one's link is signed for ten minutes: always today's, never the one a draft kept.)
@@ -968,12 +978,13 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
     setTrim({ start: draft0?.trimStart ?? 0, end: draft0?.trimEnd ?? 0 });
     setCuts(draft0?.cuts ?? []);
     setMusic(draft0?.music ?? []);
+    setIntroOff(!!draft0?.introOff || wasOff("intro")); setOutroOff(!!draft0?.outroOff || wasOff("outro"));
     if (draft0) { setIntroState(draft0.intro); setOutroState(draft0.outro); setIntroT(draft0.introT); setOutroT(draft0.outroT); }
   }, [rec.id, source, draft0]);
   // Saved a moment after each change.
   const [draftAt, setDraftAt] = useState<string>(() => draft0?.at ?? "");
   const [draftSaving, setDraftSaving] = useState(false);
-  const draftBody = useMemo(() => ({ source, trimStart: trim.start, trimEnd: trim.end, cuts, intro, outro, introT, outroT, music }), [source, trim.start, trim.end, cuts, intro, outro, introT, outroT, music]);
+  const draftBody = useMemo(() => ({ source, trimStart: trim.start, trimEnd: trim.end, cuts, intro, outro, introT, outroT, music, introOff, outroOff }), [source, trim.start, trim.end, cuts, intro, outro, introT, outroT, music, introOff, outroOff]);
   // The change still waiting for its save, so leaving can send it on the way out.
   const unsaved = useRef<{ id: number; body: typeof draftBody } | null>(null);
   const saveDraft = useCallback(async () => {
@@ -1167,6 +1178,11 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
     ...(outro ? [{ key: "outro", text: isVoiced(outro) ? `Outro: ${shown(outro, "Outro")!.name}` : isHand(outro) ? "Outro: same as last episode" : `Outro added: ${outro.name}`, undo: () => setOutro(null) }] : []),
     ...music.map((m, i) => ({ key: `music${i}`, text: `Music ${m.level === "full" ? "at full level" : "under"} ${hms(m.from)}–${hms(m.to)}: ${m.name}`, at: m.from, undo: () => setMusic((ms) => ms.filter((_, j) => j !== i)) })),
   ];
+  // The length the saved copy will have: the episode as cut, plus the intro and outro the edit adds (a hand-made show's go on the
+  // hosted episode, not on this copy). Only the ends whose length is known are counted, and only they are named.
+  const addedLen = (() => {
+    return addedLength(intro && !isHand(intro) ? shown(intro, "Intro")?.dur : undefined, outro && !isHand(outro) ? shown(outro, "Outro")?.dur : undefined);
+  })();
   const [, go] = useLocation();
   const saveAndClose = async () => { await saveDraft(); toast({ title: "Draft saved", description: "Open this episode again to carry on where you left off." }); go("/host/dashboard/library"); };
   const musicDialog = (
@@ -1391,8 +1407,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
             cuts={trimming ? cuts : []}
             onCuts={(c) => setCuts(mergeCuts(c))}
             segs={trimming ? undefined : keptSegs}
-            lead={<><BookendTile label="Intro" value={shown(intro, "Intro")} onChange={setIntro} voiced={voiced} last={handIntro ?? remember("mv_intro")} aiOk={!hand} />{intro && !isHand(intro) && <TransitionButton where="intro" value={introT} onChange={setIntroT} />}</>}
-            tail={<>{outro && !isHand(outro) && <TransitionButton where="outro" value={outroT} onChange={setOutroT} />}<BookendTile label="Outro" value={shown(outro, "Outro")} onChange={setOutro} voiced={voiced} last={handOutro ?? remember("mv_outro")} aiOk={!hand} /></>}
+            lead={<><BookendTile label="Intro" value={shown(intro, "Intro")} off={introOff} onChange={setIntro} voiced={voiced} last={handIntro ?? remember("mv_intro")} aiOk={!hand} />{intro && !isHand(intro) && <TransitionButton where="intro" value={introT} onChange={setIntroT} />}</>}
+            tail={<>{outro && !isHand(outro) && <TransitionButton where="outro" value={outroT} onChange={setOutroT} />}<BookendTile label="Outro" value={shown(outro, "Outro")} off={outroOff} onChange={setOutro} voiced={voiced} last={handOutro ?? remember("mv_outro")} aiOk={!hand} /></>}
             suggestions={pending}
             trimming={trimming}
             onTrimming={() => { setTrimming(true); setSel(null); }}
@@ -1413,7 +1429,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
                   <Brackets className="h-4 w-4" /> Trim start & end
                 </TimelineButton>
                 <GuestCardButton onUse={(b) => { setIntro(b); setOutro(b); }} />
-                <span className="ml-1 text-sm tabular-nums text-muted-foreground" title="How long it will be" data-testid="tool-length">Length {hms(Math.max(0, keepLen - cutTotal))}</span>
+                <span className="ml-1 text-sm tabular-nums text-muted-foreground" title="How long it will be" data-testid="tool-length">Length {hms(Math.max(0, keepLen - cutTotal) + addedLen.sec)}{addedLen.note}</span>
               </>
             }
             extra={trimming || bounds.length > 2 || sel ? (

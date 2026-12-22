@@ -4,7 +4,7 @@
 // menu: Play, Same as last episode, Upload a video, Make a new one with AI (Settings, the one place voice and music
 // change), Remove. Nothing here calls the voice or writes words: the worker does that when the episode is saved.
 import { useRef, useState } from "react";
-import { Check, Film, Loader2, Mic, Play, Plus, Sparkles, Trash2, Upload } from "lucide-react";
+import { Check, Film, Loader2, Mic, Play, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
@@ -66,7 +66,7 @@ export function handBookend(label: "Intro" | "Outro", h: NonNullable<VoicedInfo[
   return { key: HAND, name: SAME_LAST, dur: label === "Outro" ? h.outroSec ?? undefined : undefined, url };
 }
 
-export function BookendTile({ label, value, onChange, voiced, last, aiOk = true }: {
+export function BookendTile({ label, value, onChange, voiced, last, aiOk = true, off = false }: {
   label: "Intro" | "Outro";
   value: Bookend | null;
   onChange: (v: Bookend | null) => void;
@@ -76,6 +76,8 @@ export function BookendTile({ label, value, onChange, voiced, last, aiOk = true 
   last?: Bookend | null;
   /** Off for a show whose intros are made by hand for it: Settings wouldn't make them. */
   aiOk?: boolean;
+  /** Taken off this episode on purpose: the empty tile offers the show's own back in one press ("Add your intro"). */
+  off?: boolean;
 }) {
   const { toast } = useToast();
   const input = useRef<HTMLInputElement>(null);
@@ -111,6 +113,14 @@ export function BookendTile({ label, value, onChange, voiced, last, aiOk = true 
   return (
     <>
       <input ref={input} type="file" accept="video/*" className="hidden" onChange={(e) => e.target.files?.[0] && void go(e.target.files[0])} />
+      {!value && off && same && pct === null ? (
+        // Removed by mistake? One press puts the show's own back (22 Dec: a stray tap is never permanent).
+        <button type="button" onClick={() => onChange(same)} className={`${box} border-2 border-dashed border-[#053877]/40 text-[#053877] transition-colors hover:border-[#053877] hover:bg-[#053877]/[0.06] dark:text-[#8fb5e8]`} aria-label={`Add your ${lower} back to this episode`} data-testid={`bookend-${lower}-restore`}>
+          <Plus className="h-4 w-4" />
+          <span className="text-xs font-semibold">Add your {lower}</span>
+        </button>
+      ) : (
+      <div className="relative shrink-0">
       <DropdownMenu>
         <DropdownMenuTrigger asChild disabled={pct !== null}>
           {value ? (
@@ -166,6 +176,14 @@ export function BookendTile({ label, value, onChange, voiced, last, aiOk = true 
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {value && (
+        // Always showing (a phone has no hover), a 24px target in the tile's top right. White: the tile is navy.
+        <button type="button" onClick={() => onChange(null)} className="absolute right-0 top-0 flex h-6 w-6 items-center justify-center rounded-tr-lg text-white/90 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F0A71F]" aria-label={`Remove the ${lower} from this episode`} data-testid={`bookend-${lower}-x`}>
+          <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+        </button>
+      )}
+      </div>
+      )}
       {playing && value && <BookendPlayer label={label} value={value} voiced={v} onClose={() => setPlaying(false)} />}
     </>
   );

@@ -3510,7 +3510,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "If Intro and outro is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. Press the ✕ on one to take it off; it stays off when you come back. Edits you saved earlier stay as you left them."
+    "If Intro and outro is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. An edit you started earlier with them empty gets them too, unless you took one off. Press the ✕ on one to take it off this episode only; it stays off when you come back, and your Podcast settings don't change. Changed your mind? Press Add your intro (or Add your outro) to put it back. The Length under the timeline counts them, like \"Length 42:10 with intro and outro\"."
    ],
    [
     "h2",
