@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Plus, Radio, X } from "lucide-react";
+import { Eye, EyeOff, Loader2, Plus, Radio, X } from "lucide-react";
 import { BrandMark, type Brand } from "@/components/BrandMark";
 import { Switch } from "@/components/ui/switch";
 import { YoutubeKeyForm, useYoutubeConnectResult, useYoutubeKey, youtubeConnectHref } from "@/components/ConnectYoutube";
@@ -240,6 +240,7 @@ function AddKey({ site, onDone }: { site: KeySite; onDone: () => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState(info.server);
   const [key, setKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
   const cta = site === "other" ? "Add it" : `Add ${info.name}`;
   const save = async () => {
     const ok = await patch("add", { addStream: { name: site === "other" ? name.trim() || "Custom" : info.name, url: url.trim(), key: key.trim() } }, "Couldn't add it");
@@ -248,19 +249,24 @@ function AddKey({ site, onDone }: { site: KeySite; onDone: () => void }) {
   return (
     <form onSubmit={(e) => { e.preventDefault(); void save(); }} className="space-y-3 rounded-b-[14px] border-t border-border bg-muted/40 p-3 sm:px-4" data-testid={`studio-add-form-${site}`}>
       <Steps site={site} />
-      <div className={`grid items-end gap-2 ${site === "other" ? "sm:grid-cols-[160px_1fr_1fr_auto]" : "sm:grid-cols-[1fr_1fr_auto]"}`}>
+      {/* One field per line, full width (PM, 22 Dec): side by side, Server address showed only "rtmps" and the key box
+          was six dots wide, so nobody could check what they pasted. */}
+      <div className="space-y-3">
         {site === "other" && (
           <label className="block text-xs font-semibold text-muted-foreground">Name it
             <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="The site's name" className={`${field} mt-1`} required />
           </label>
         )}
         <label className="block text-xs font-semibold text-muted-foreground">Server address
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="rtmps://…" className={`${field} mt-1`} required autoComplete="off" spellCheck={false} data-testid="studio-add-url" />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="rtmps://…" className={`${field.replace("px-3 text-sm", "px-2.5 text-[13px] sm:px-3 sm:text-sm")} mt-1`} required autoComplete="off" spellCheck={false} data-testid="studio-add-url" />
         </label>
         <label className="block text-xs font-semibold text-muted-foreground">Stream key
-          <input value={key} onChange={(e) => setKey(e.target.value)} type="password" placeholder="Paste it here" className={`${field} mt-1`} required autoComplete="off" data-testid="studio-add-key" />
+          <span className="relative mt-1 block">
+            <input value={key} onChange={(e) => setKey(e.target.value)} type={showKey ? "text" : "password"} placeholder="Paste it here" className={`${field} pr-11`} required autoComplete="off" spellCheck={false} data-testid="studio-add-key" />
+            <button type="button" onClick={() => setShowKey(!showKey)} aria-label={showKey ? "Hide the stream key" : "Show the stream key"} aria-pressed={showKey} className="absolute right-1 top-1/2 flex h-8 w-9 -translate-y-1/2 items-center justify-center rounded-md text-[#667085] hover:bg-[#f2f4f7] hover:text-[#101828]" data-testid="studio-add-key-show">{showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button>
+          </span>
         </label>
-        <div className="flex gap-1">
+        <div className="flex items-center gap-1">
           <button type="submit" disabled={busy !== "" || !url.trim() || !key.trim()} className={navyBtn} style={{ background: NAVY }} data-testid="studio-add-save">{busy === "add" && <Loader2 className="h-4 w-4 animate-spin" />}{cta}</button>
           <button type="button" onClick={onDone} className="h-10 px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">Cancel</button>
         </div>
