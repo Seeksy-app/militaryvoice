@@ -187,26 +187,28 @@ function CellView({ c, ours }: { c: Cell; ours?: boolean }) {
   return <div className="flex flex-col items-center gap-0.5 text-center">{mark}{c.note && <span className="text-[11px] leading-tight text-muted-foreground">{c.note}</span>}</div>;
 }
 
+// On phones each row's name sits on its own line with the two answers under it; three columns from sm (PM, 22 Dec: at 320 the
+// fixed columns squeezed the names and cut "Core and up" off).
 function VsStreamYard() {
   return (
     <section className="mt-14" data-testid="pricing-vs">
       <h2 className="text-center text-2xl font-bold tracking-tight text-foreground" style={HEADLINE_FONT}>MilitaryVoices and StreamYard</h2>
       <p className="mx-auto mt-1 max-w-xl text-center text-sm text-muted-foreground">The live studio side by side.</p>
       <div className="mx-auto mt-6 max-w-3xl overflow-hidden rounded-3xl border border-border bg-card">
-        <div className="grid grid-cols-[1fr_6.5rem_6.5rem] items-end gap-2 border-b border-border px-4 py-3 text-sm font-bold sm:grid-cols-[1fr_11rem_11rem] sm:px-6">
-          <span />
+        <div className="grid grid-cols-2 items-end gap-2 border-b border-border px-4 py-3 text-sm font-bold sm:grid-cols-[1fr_11rem_11rem] sm:px-6">
+          <span className="hidden sm:block" />
           <span className="text-center text-[#053877] dark:text-[#8fb5e8]">MilitaryVoices</span>
           <span className="text-center text-foreground/80">StreamYard</span>
         </div>
-        <div className="grid grid-cols-[1fr_6.5rem_6.5rem] items-center gap-2 border-b border-border bg-[#053877]/[0.04] px-4 py-3 text-sm sm:grid-cols-[1fr_11rem_11rem] sm:px-6">
-          <span className="font-semibold">A month</span>
+        <div className="grid grid-cols-2 items-center gap-x-2 gap-y-1.5 border-b border-border bg-[#053877]/[0.04] px-4 py-3 text-sm sm:grid-cols-[1fr_11rem_11rem] sm:gap-y-2 sm:px-6">
+          <span className="col-span-2 font-semibold sm:col-span-1">A month</span>
           <div className="text-center"><p className="font-bold text-emerald-700 dark:text-emerald-400">Free</p><p className="text-[11px] leading-tight text-muted-foreground">{STUDIO_HOURS.growth} hours a month; {STUDIO_HOURS.creator} on Scale {cents(PLANS.creator.cents)}, {STUDIO_HOURS.pro} on Pro {cents(PLANS.pro.cents)}</p></div>
           <div className="text-center"><p className="font-bold tabular-nums">$18.99 to $88.99</p><p className="text-[11px] leading-tight text-muted-foreground">Essential, Core, Advanced</p></div>
         </div>
         <ul className="divide-y divide-border">
           {VS.map((r) => (
-            <li key={r.row} className="grid grid-cols-[1fr_6.5rem_6.5rem] items-center gap-2 px-4 py-2.5 text-sm sm:grid-cols-[1fr_11rem_11rem] sm:px-6">
-              <span className="text-foreground/85">{r.row}</span>
+            <li key={r.row} className="grid grid-cols-2 items-center gap-x-2 gap-y-1.5 px-4 py-2.5 text-sm sm:grid-cols-[1fr_11rem_11rem] sm:gap-y-2 sm:px-6">
+              <span className="col-span-2 font-medium text-foreground/85 sm:col-span-1 sm:font-normal">{r.row}</span>
               <CellView c={r.ours} ours />
               <CellView c={r.theirs} />
             </li>
