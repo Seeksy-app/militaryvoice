@@ -7,6 +7,9 @@
 import { spawnSync } from "node:child_process";
 const env = { PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: "production", DATABASE_URL: "postgres://boot-check@127.0.0.1:1/none", BOOT_CHECK: "1" };
 const code = `const t=Date.now(); const m = await import("./api/index.ts"); if (typeof m.default !== "function") { console.error("api/index.ts has no default Express app"); process.exit(1); } console.log("boot check ok: api/index.ts loaded in", Date.now()-t, "ms"); process.exit(0);`;
+// First, every relative import names its .js (PM, 22 Dec outage): tsx below resolves a bare "./x" itself, Vercel doesn't.
+const ext = spawnSync(process.execPath, ["scripts/import-ext-check.mjs"], { env, stdio: "inherit", timeout: 60_000 });
+if (ext.status !== 0) { console.error("BOOT CHECK FAILED (import extensions): do not push."); process.exit(1); }
 const r = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", code], { env, stdio: "inherit", timeout: 120_000 });
 if (r.status !== 0) { console.error("BOOT CHECK FAILED: do not push."); process.exit(1); }
 // Dead links in customer email (PM, 18 Dec): the link checker's copy of App.tsx's routes and vercel.json must match
