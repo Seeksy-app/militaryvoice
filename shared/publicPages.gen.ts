@@ -1102,12 +1102,9 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Watch one, take part in one, or put on your own."
    ],
    [
-    "h2",
-    "From PFC to Retired Marine to Author with Chas Henry"
-   ],
-   [
-    "p",
-    "Recording with Chas Henry."
+    "a",
+    "From PFC to Retired Marine to Author with Chas Henry",
+    "/event/from-pfc-to-retired-marine-to-author-with-chas-h"
    ],
    [
     "a",
@@ -1115,12 +1112,9 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/warriorsvoice"
    ],
    [
-    "h2",
-    "Recording with Ronald Perez"
-   ],
-   [
-    "p",
-    "Recording with Ronald Perez."
+    "a",
+    "Recording with Ronald Perez",
+    "/event/recording-with-ronald-perez"
    ],
    [
     "a",
@@ -1128,12 +1122,9 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/warriorsvoice"
    ],
    [
-    "h2",
-    "Recording with Rodney Lawson"
-   ],
-   [
-    "p",
-    "Recording with Rodney Lawson."
+    "a",
+    "Recording with Rodney Lawson",
+    "/event/recording-with-rodney-lawson"
    ],
    [
     "a",
@@ -1141,8 +1132,9 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/warriorsvoice"
    ],
    [
-    "h2",
-    "How Deployments Changed My Battle Rhythm"
+    "a",
+    "How Deployments Changed My Battle Rhythm",
+    "/event/how-deployments-changed-my-battle-rhythm"
    ],
    [
     "a",
@@ -1150,12 +1142,9 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "/warriorsvoice"
    ],
    [
-    "h2",
-    "Recording with Surinder Goode"
-   ],
-   [
-    "p",
-    "Recording with Surinder Goode."
+    "a",
+    "Recording with Surinder Goode",
+    "/event/recording-with-surinder-goode"
    ],
    [
     "a",
@@ -1185,11 +1174,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "a",
     "Friday, November 27 Uber Connector - Gayle Goldner Listen",
     "/event/uber-connector-gayle-goldner"
-   ],
-   [
-    "a",
-    "Mon, Oct 5 The Podcast Marathon See how it went",
-    "/event/marathon"
    ]
   ]
  },

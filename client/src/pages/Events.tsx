@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import { NavBar } from "@/components/NavBar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { CalendarDays, MapPin, Mic2, Plus, ArrowRight } from "lucide-react";
+import { CalendarDays, Plus, ArrowRight } from "lucide-react";
 import type { PublicEvent } from "@shared/schema";
 import { detectLocalTimeZone, formatDateInZone, formatTimeInZone } from "@/lib/schedule";
 import { SiteFooter } from "@/components/SiteFooter";
@@ -126,53 +126,48 @@ export default function Events() {
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-10 sm:px-6">
-        {/* What's coming, big; what's over, small along the bottom (Andrew, 25 Nov: no Upcoming/Past tabs). */}
-        <div className="grid gap-6 lg:grid-cols-3">
+        {/* What's coming, then what's over, in the same compact cards (Andrew, 22 Dec: "Make them the same size as the
+            previous"). No Upcoming/Past tabs (25 Nov). */}
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           {isLoading ? (
-            <Skeleton className="h-96 w-full rounded-3xl lg:col-span-2" />
+            <Skeleton className="aspect-[3/4] w-full rounded-2xl" />
           ) : upcoming.length === 0 ? (
-            <p className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground lg:col-span-2">Nothing scheduled yet. Check back soon.</p>
+            <p className="col-span-2 rounded-2xl border border-dashed border-border p-8 text-center text-muted-foreground">Nothing scheduled yet. Check back soon.</p>
           ) : (
             upcoming.map((item) => (
-              <article key={item.key} className="group flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-sm transition-shadow hover:shadow-lg lg:col-span-2" data-testid={`event-${item.key}`}>
-                <Link href={item.href} className="relative block aspect-video overflow-hidden bg-[#000741]">
-                  {item.image && item.square ? (
-                    // A show's square cover, whole, on navy (Add to Events).
-                    <span className="flex h-full w-full items-center justify-center p-[6%]" style={{ background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" }}>
-                      <img src={item.image} alt="" className="aspect-square h-full rounded-xl object-cover shadow-[0_12px_32px_rgba(0,0,0,0.35)] transition-transform duration-500 group-hover:scale-[1.02]" />
-                    </span>
-                  ) : item.image ? <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.02]" /> : item.zone ? (
-                    // No artwork: the date, big, in the event's own zone.
+              <article key={item.key} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`event-${item.key}`}>
+                <Link href={item.href} className="block aspect-video overflow-hidden bg-[#000741]">
+                  {item.image ? (
+                    <img src={item.image} alt="" className={`h-full w-full transition-transform duration-500 group-hover:scale-[1.03] ${item.square ? "object-contain py-2" : "object-cover"}`} />
+                  ) : item.zone ? (
+                    // No artwork: the date, in the event's own zone.
                     <span className="flex h-full w-full flex-col items-center justify-center text-white" style={{ background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" }}>
-                      <span className="text-sm font-bold uppercase tracking-[0.2em] text-[#F0A71F]">{item.start.toLocaleDateString("en-US", { timeZone: item.zone, month: "short" })}</span>
-                      <span className="text-7xl font-bold leading-none" style={HEADLINE_FONT}>{item.start.toLocaleDateString("en-US", { timeZone: item.zone, day: "numeric" })}</span>
-                      <span className="mt-1 text-sm text-white/70">{item.start.toLocaleDateString("en-US", { timeZone: item.zone, weekday: "long" })}</span>
+                      <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#F0A71F]">{item.start.toLocaleDateString("en-US", { timeZone: item.zone, month: "short" })}</span>
+                      <span className="text-4xl font-bold leading-none" style={HEADLINE_FONT}>{item.start.toLocaleDateString("en-US", { timeZone: item.zone, day: "numeric" })}</span>
                     </span>
                   ) : null}
                 </Link>
-                <div className="flex flex-1 flex-col p-6">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-                    <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-4 w-4 text-[#F0A71F]" /> {item.when}</span>
-                    {item.where && <span className="inline-flex items-center gap-1.5">{item.square ? <Mic2 className="h-4 w-4 text-[#F0A71F]" /> : <MapPin className="h-4 w-4 text-[#F0A71F]" />} {item.where}</span>}
-                    {item.tag && <span className="rounded-full bg-[#F0A71F]/20 px-2 py-0.5 text-xs font-semibold text-[#8a5a00] dark:text-[#F0A71F]">{item.tag}</span>}
-                  </div>
-                  <h2 className="mt-3 text-balance text-2xl font-bold tracking-tight text-card-foreground" style={HEADLINE_FONT}>{item.title}</h2>
-                  {item.tagline && <p className="mt-1.5 text-muted-foreground">{item.tagline}</p>}
-                  {item.entry && <p className="mt-2 text-sm font-semibold text-[#053877] dark:text-[#8ab4f8]">{item.entry}</p>}
-                  <div className="mt-6 flex flex-wrap gap-3">
+                <div className="flex flex-1 flex-col p-3 sm:p-4">
+                  {/* The day on one line, the time on the next, so a narrow card never splits "December 22". */}
+                  <span className="inline-flex items-start gap-1.5 text-xs text-muted-foreground"><CalendarDays className="mt-px h-3.5 w-3.5 shrink-0 text-[#F0A71F]" /> <span className="flex flex-col">{item.when.split(" · ").map((part, i) => <span key={i}>{part.replace(/ (\d)/g, "\u00a0$1")}</span>)}</span></span>
+                  <Link href={item.href} className="mt-1 text-balance font-semibold leading-snug text-card-foreground hover:underline">{item.title}</Link>
+                  {item.where && <span className="mt-1 text-xs text-muted-foreground">{item.where}</span>}
+                  {item.tag && <span className="mt-1 text-xs font-semibold text-[#8a5a00] dark:text-[#F0A71F]">{item.tag}</span>}
+                  {item.entry && <span className="mt-1 text-xs font-semibold text-[#053877] dark:text-[#8ab4f8]">{item.entry}</span>}
+                  <div className="mt-auto flex flex-wrap gap-2 pt-3">
                     {item.ctaHref ? (
-                      <Button asChild className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">
-                        <a href={item.ctaHref} target="_blank" rel="noreferrer" data-testid={`event-cta-${item.key}`}>{item.cta} <ArrowRight className="h-4 w-4" /></a>
+                      <Button asChild size="sm" className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">
+                        <a href={item.ctaHref} target="_blank" rel="noreferrer" data-testid={`event-cta-${item.key}`}>{item.cta} <ArrowRight className="h-3.5 w-3.5" /></a>
                       </Button>
                     ) : (
-                      <Link href={item.href}>
-                        <Button className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">{item.cta} <ArrowRight className="h-4 w-4" /></Button>
-                      </Link>
+                      <Button asChild size="sm" className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">
+                        <Link href={item.href}>{item.cta} <ArrowRight className="h-3.5 w-3.5" /></Link>
+                      </Button>
                     )}
                     {item.agenda && (
-                      <Link href={item.agenda}>
-                        <Button variant="outline" className="rounded-full">Agenda</Button>
-                      </Link>
+                      <Button asChild size="sm" variant="outline" className="rounded-full">
+                        <Link href={item.agenda}>Agenda</Link>
+                      </Button>
                     )}
                   </div>
                 </div>
@@ -184,10 +179,10 @@ export default function Events() {
           <InterestDialog
             intent="register"
             trigger={
-              <button type="button" className="flex min-h-64 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-[#053877]/30 bg-[#053877]/[0.03] p-8 text-center transition-colors hover:border-[#053877]/60 hover:bg-[#053877]/[0.06] dark:border-white/20 dark:bg-white/[0.03]" data-testid="card-add-event">
+              <button type="button" className="flex min-h-48 flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#053877]/30 bg-[#053877]/[0.03] p-4 text-center sm:p-6 transition-colors hover:border-[#053877]/60 hover:bg-[#053877]/[0.06] dark:border-white/20 dark:bg-white/[0.03]" data-testid="card-add-event">
                 <IconTile icon={Plus} art="calendar" />
-                <span className="mt-4 text-xl font-bold tracking-tight text-foreground" style={HEADLINE_FONT}>Add your event</span>
-                <span className="mt-2 max-w-xs text-sm text-muted-foreground">
+                <span className="mt-3 text-lg font-bold tracking-tight text-foreground" style={HEADLINE_FONT}>Add your event</span>
+                <span className="mt-1.5 max-w-xs text-xs text-muted-foreground sm:text-sm">
                   Running a day for your community? Put it on MilitaryVoices, with the studio, the green room and a page like this one.
                 </span>
               </button>
