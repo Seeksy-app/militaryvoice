@@ -21,7 +21,7 @@ const PAGES = [
   "/", "/pricing", "/features", "/discover", "/directory", "/events", "/for-brands", "/about-us", "/help", "/privacy", "/terms", "/military-travel-benefits",
   "/help/host-your-podcast", "/help/invite-a-guest", "/help/clips-with-captions", "/help/connect-youtube", "/help/post-a-clip",
   "/help/record-in-your-studio", "/help/change-your-plan", "/help/find-a-guest",
-  "/help/list-on-apple-and-spotify", "/help/upload-a-video", "/help/smartlink-hero", "/help/connect-zoom", "/help/spotify-stats", "/help/edit-your-episode", "/help/put-back-deleted", "/help/cohost-in-your-studio", "/help/youtube-stream-key", "/help/music-intro-outro", "/help/go-live-from-your-studio", "/help/go-live-on-facebook",
+  "/help/list-on-apple-and-spotify", "/help/upload-a-video", "/help/smartlink-hero", "/help/connect-zoom", "/help/spotify-stats", "/help/edit-your-episode", "/help/put-back-deleted", "/help/cohost-in-your-studio", "/help/youtube-stream-key", "/help/music-intro-outro", "/help/go-live-from-your-studio", "/help/go-live-on-facebook", "/help/switch-scenes",
   "/help/podcast", "/help/studio", "/help/guests", "/help/postify", "/help/library", "/help/send-a-recording", "/help/zoom", "/help/zoom-story",
   "/help/youtube", "/help/facebook", "/help/smartlink", "/help/stats", "/help/credits", "/help/account",
 ];

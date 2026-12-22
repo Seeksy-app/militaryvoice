@@ -175,6 +175,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "making",
   },
   {
+    title: "Switch scenes in your studio",
+    summary: "Your scenes are on the left. Click one, or press its number key, to put it on stage. + New scene adds one.",
+    href: "/help/switch-scenes",
+    keywords: "scene scenes switch change layout on stage number keys new scene two people speaker view group media presentation practice guest",
+    audience: "podcasters",
+    category: "making",
+  },
+  {
     title: "Scenes, logo, banners and backgrounds",
     summary: "Click a scene or press 1 to 9 to put it on stage. Your look sets the logo, background and banners; Show puts a banner on screen.",
     href: "/help/studio#scenes",

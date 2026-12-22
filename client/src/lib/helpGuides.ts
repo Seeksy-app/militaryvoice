@@ -474,6 +474,30 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Studios", "Connections (Facebook add form)"],
   },
   {
+    slug: "switch-scenes",
+    section: "making",
+    title: "Switch scenes in your studio",
+    lead: "A scene is what viewers see: you and a guest side by side, just you, or a shared screen. Switch with one click while you record or go live.",
+    steps: [
+      { text: "In the menu, press **Studios**, then **Open**, then **Enter studio**.", shot: "switch-scenes-1.webp", alt: "Studios, with the Open button highlighted" },
+      { text: "Your scenes are on the left. The one viewers see says **ON STAGE**.", shot: "switch-scenes-2.webp", alt: "The scenes on the left, with ON STAGE highlighted on the first one" },
+      { text: "Click another scene to put it on stage. Typing its number, 1 to 9, does the same.", shot: "switch-scenes-3.webp", alt: "The second scene, now ON STAGE, highlighted" },
+      { text: "To add a scene, press **+ New scene** under your scenes, then pick a type, such as **Two people**.", shot: "switch-scenes-4.webp", alt: "The New scene list, with Two people highlighted" },
+      { text: "To try your scenes before your guest comes, press **Add a practice guest**. Only you see it, and it's never recorded.", shot: "switch-scenes-5.webp", alt: "The people row, with Add a practice guest highlighted" },
+    ],
+    problems: [
+      ["Your guest isn't in the scene", "They're backstage. Press **On stage** under their picture."],
+      ["A scene you don't want", "Press its **⋯**, then **Delete scene**."],
+      ["A scene in the wrong place", "Drag it by the dots on its left."],
+    ],
+    related: [
+      { title: "Bring your co-host into your studio", href: "/help/cohost-in-your-studio" },
+      { title: "Record in your studio", href: "/help/record-in-your-studio" },
+      { title: "Go live from your studio", href: "/help/go-live-from-your-studio" },
+    ],
+    screens: ["Studios", "Studio scenes panel", "New scene picker", "Studio people strip (practice guest)"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",

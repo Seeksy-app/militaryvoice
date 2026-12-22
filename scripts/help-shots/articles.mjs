@@ -992,5 +992,67 @@ const facebookLive = {
   },
 };
 
+// ---- Switch scenes in your studio ------------------------------------------------------------------------------------
+const scenesLook = { look: {
+  rev: 1, background: { kind: "color", value: "blue" }, logo: null, logos: [], backgrounds: [], banners: [], intro: null, outro: null,
+  scenes: [
+    { id: "s1", n: 1, name: "Just us", layout: "side", stage: [], type: "two", people: 2, look: { background: { kind: "color", value: "blue" } } },
+    { id: "s2", n: 2, name: "Just me", layout: "solo", stage: [], type: "single", people: 1, look: { background: { kind: "color", value: "blue" } } },
+    { id: "s3", n: 3, name: "Sharing a screen", layout: "screen", stage: [], type: "media", people: 1, look: { background: { kind: "color", value: "blue" } } },
+  ],
+  videos: [], sounds: [], music: [], soundVolume: 0.8, musicVolume: 0.25, musicLoop: true,
+} };
+const switchScenes = {
+  slug: "switch-scenes",
+  livekit: true,
+  routes: {
+    "GET /api/host/my-studio": () => studio,
+    "POST /api/host/my-studio/token": cohostStudio.routes["POST /api/host/my-studio/token"],
+    "GET /api/host/room/look": () => scenesLook,
+    "PUT /api/host/room/look": () => scenesLook,
+    "POST /api/host/my-studio/scene": () => ({ ok: true }),
+  },
+  async shots({ page, go, mark, shoot }) {
+    await go("/host/dashboard/studio");
+    await shoot("switch-scenes-1.webp", { area: { x: 280, y: 0, width: 1000, height: 360 }, marks: await mark(page.getByTestId("saved-studio-open")) });
+
+    await go("/my-studio");
+    const enter = page.getByRole("button", { name: /Enter studio/ });
+    await enter.waitFor();
+    await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    await enter.click();
+    await page.getByTestId("my-studio-live").waitFor({ timeout: 20000 });
+    await page.waitForTimeout(3500);
+    await page.getByRole("button", { name: "Got it" }).click().catch(() => {});
+    await page.waitForTimeout(400);
+
+    const cards = page.locator("[data-scene-card]");
+    await cards.first().waitFor();
+    const left = async () => { const a = await cards.first().boundingBox(); return { x: 0, y: Math.max(0, a.y - 70), width: 760, height: 560 }; };
+    await shoot("switch-scenes-2.webp", { area: await left(), marks: await mark(page.getByText("ON STAGE").first()) });
+
+    await cards.nth(1).locator("button").first().click();
+    await page.waitForTimeout(1200);
+    await shoot("switch-scenes-3.webp", { area: await left(), marks: await mark(cards.nth(1)) });
+
+    const add = page.getByTestId("scene-add");
+    await add.scrollIntoViewIfNeeded();
+    await add.click();
+    await page.getByTestId("scene-type-single").waitFor();
+    await page.waitForTimeout(400);
+    const tb = await page.getByTestId("scene-type-profile").boundingBox();
+    const fb = await page.getByTestId("scene-type-single").boundingBox();
+    await shoot("switch-scenes-4.webp", { area: { x: 0, y: Math.max(0, fb.y - 160), width: 760, height: Math.min(800, tb.y + tb.height + 40 - Math.max(0, fb.y - 160)) }, marks: await mark(page.getByTestId("scene-type-two")) });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+
+    const practice = page.getByRole("button", { name: /Add a practice guest/ }).first();
+    const pb = await practice.boundingBox();
+    const rb = await page.getByTestId("my-studio-strip").boundingBox();
+    await shoot("switch-scenes-5.webp", { area: { x: rb.x - 16, y: pb.y - 40, width: Math.max(760, pb.x + pb.width + 40 - (rb.x - 16)), height: pb.height + 80 }, marks: await mark(practice) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes];
