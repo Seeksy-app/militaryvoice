@@ -30,12 +30,12 @@ export function useStudioHours(enabled = true) {
   });
 }
 
-/** "1 h 42 min", "18 min", "2 h". */
+/** "1 h 42 min", "18 min", "2 h", with non-breaking spaces so an amount never splits across lines (UI/UX, 22 Dec). */
 export function hm(min: number): string {
   const h = Math.floor(min / 60);
   const m = Math.max(0, Math.round(min - h * 60));
-  if (!h) return `${m} min`;
-  return m ? `${h} h ${m} min` : `${h} h`;
+  if (!h) return `${m}\u00a0min`;
+  return m ? `${h}\u00a0h\u00a0${m}\u00a0min` : `${h}\u00a0h`;
 }
 export const hoursWord = (n: number) => `${n} Studio hour${n === 1 ? "" : "s"}`;
 export const resetDay = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
