@@ -2,7 +2,7 @@
 // (videos.insert, resumable) instead of through Upload-Post's shared daily quota, only where the account's switch is on.
 // Pure rules here, so they're tested (script/youtube-direct.test.ts); the work is in server/youtubeUpload.ts.
 import type { PostResult } from "./schema";
-import { NO_AUTO_YOUTUBE } from "./youtubeHold";
+import { NO_AUTO_YOUTUBE } from "./youtubeHold.js";
 
 /** The account's switch, in site_settings: "1" = their YouTube posts go through our own app. Off for everyone by default. */
 export const directSettingKey = (email: string) => `social:youtube-direct:${email.trim().toLowerCase()}`;
