@@ -1869,16 +1869,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "4 articles"
+    "3 articles"
    ],
    [
     "p",
     "What it is, when it is, and how to catch a show."
-   ],
-   [
-    "li",
-    "What is The Podcast Marathon?",
-    "/faq"
    ],
    [
     "li",
@@ -1897,7 +1892,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "9 more in the FAQ",
+    "8 more in the FAQ",
     "/faq#listeners"
    ],
    [

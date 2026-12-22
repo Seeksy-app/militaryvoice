@@ -2,7 +2,7 @@
 // quiet nudge. Run: npx tsx --test script/episode-event.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draftFromEpisode, draftFromScheduled, isShowEvent, minutesOf, nudgeFor, occasionOf, onPublicCalendar, shortNotes, showEventCta } from "../shared/episodeEvent.js";
+import { draftFromEpisode, draftFromScheduled, hostZone, isShowEvent, minutesOf, nudgeFor, occasionOf, onPublicCalendar, shortNotes, showEventCta } from "../shared/episodeEvent.js";
 
 const NOW = Date.parse("2026-12-22T18:00:00.000Z");
 const show = { id: 7, title: "The Example Hour", artworkUrl: "https://cdn.example.com/cover.jpg" };
@@ -80,4 +80,13 @@ test("the public list keeps member, lineup and show events and leaves out the le
   assert.equal(onPublicCalendar({ kind: "  " }), false);
   assert.equal(onPublicCalendar({ kind: null }), false);
   assert.equal(onPublicCalendar({}), false);
+});
+
+test("episodes read in the zone of the host's latest scheduled recording, else Eastern", () => {
+  assert.equal(hostZone([]), "America/New_York");
+  assert.equal(hostZone([{ at: "2026-12-23T00:30:00.000Z", tz: "America/Chicago" }, { at: "2027-01-04T23:30:00.000Z", tz: "America/Denver" }]), "America/Denver");
+  assert.equal(hostZone([{ at: "2026-12-23T00:30:00.000Z", tz: "America/Chicago" }, { at: "2027-01-04T23:30:00.000Z", tz: "Not/AZone" }]), "America/Chicago");
+  assert.equal(hostZone([{ at: "", tz: "America/Chicago" }, { at: "2026-12-23T00:30:00.000Z", tz: "" }]), "America/New_York");
+  const d = draftFromEpisode(ep(), show, "https://example.com/e", NOW, hostZone([{ at: "2026-12-23T00:30:00.000Z", tz: "America/Chicago" }]));
+  assert.equal(d?.timezone, "America/Chicago");
 });

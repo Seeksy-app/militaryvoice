@@ -20,7 +20,7 @@ import { scheduledFor } from "./scheduledRecordings.js";
 import { scheduledSetupsOf } from "./studioSetups.js";
 import { liveHandleOf, liveUrlOf } from "./livePage.js";
 import { episodePageUrl } from "./site.js";
-import { draftFromEpisode, draftFromScheduled, nudgeFor, occasionOf, type ShowEventDraft } from "../shared/episodeEvent.js";
+import { draftFromEpisode, draftFromScheduled, hostZone, nudgeFor, occasionOf, type ShowEventDraft } from "../shared/episodeEvent.js";
 
 const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
@@ -53,6 +53,9 @@ export async function draftsFor(emailIn: string, pastLimit = PAST): Promise<Show
   const ids = shows.map((s) => s.id);
   const eps = ids.length ? await db.select().from(hostedEpisodes).where(and(inArray(hostedEpisodes.showId, ids), eq(hostedEpisodes.status, "published"))).orderBy(desc(hostedEpisodes.publishedAt)) : [];
   const handle = await liveHandleOf(email, false).catch(() => "");
+  const rows = await scheduledFor(email).catch(() => []);
+  // One show, one zone (PM, 22 Dec): episodes read in the zone of the host's latest scheduled recording, else Eastern.
+  const zone = hostZone(rows);
   let past = 0;
   for (const e of eps) {
     const show = shows.find((s) => s.id === e.showId)!;
@@ -60,13 +63,12 @@ export async function draftsFor(emailIn: string, pastLimit = PAST): Promise<Show
     if (!upcoming && past >= pastLimit) continue;
     // Its page on their show website, else where to listen to the show, else their SmartLink.
     const link = (await episodePageUrl(email, show.id, e).catch(() => "")) || show.spotifyUrl || show.appleUrl || (handle ? `${ORIGIN}/${handle}` : "");
-    const d = draftFromEpisode(e, show, link, t);
+    const d = draftFromEpisode(e, show, link, t, zone);
     if (!d) continue;
     if (!upcoming) past++;
     out.push(d);
   }
   // Scheduled studio shows, invites and bookings (the Scheduled rows): Watch for a live one, See the show for a recording.
-  const rows = await scheduledFor(email).catch(() => []);
   const setups = (await scheduledSetupsOf(email).catch(() => null))?.setups ?? [];
   for (const r of rows) {
     const live = !!r.setupId && setups.find((s) => s.id === r.setupId)?.kind === "live";

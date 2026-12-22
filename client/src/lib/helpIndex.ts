@@ -511,14 +511,6 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "showday",
   },
   {
-    title: "What is The Podcast Marathon?",
-    summary: "26.2 miles of stories: one day of military and veteran podcasts, back to back, live, for National Military Podcast Day.",
-    href: "/faq",
-    keywords: "what is marathon podcastathon national military podcast day event about",
-    audience: "everyone",
-    category: "watching",
-  },
-  {
     title: "When is it, and how do I watch?",
     summary: "Monday, October 5, 2026, from 7:00 AM Eastern. Watch on the site or on YouTube; the agenda has every show and time.",
     href: "/agenda",
@@ -541,15 +533,6 @@ export const HELP_INDEX: HelpEntry[] = [
     keywords: "cost free price pay charge fee",
     audience: "everyone",
     category: "watching",
-  },
-  {
-    title: "What is the Podcast Marathon?",
-    summary: "From the FAQ.",
-    href: "/faq#what-is-the-podcast-marathon",
-    keywords: "faq what is the podcast marathon?",
-    audience: "everyone",
-    category: "watching",
-    faq: true,
   },
   {
     title: "When is it?",

@@ -119,3 +119,15 @@ export function nudgeFor(drafts: Pick<ShowEventDraft, "source" | "kind" | "when"
 export function onPublicCalendar(e: { kind?: string | null }): boolean {
   return !!(e.kind ?? "").trim();
 }
+
+/**
+ * The zone a host's episode events read in (PM, 22 Dec: one show, one zone): the zone of their latest scheduled recording,
+ * else Eastern. Shows have no zone of their own; the studio booking does.
+ */
+export function hostZone(rows: { at?: string | null; tz?: string | null }[]): string {
+  const ok = (tz: string) => { try { new Intl.DateTimeFormat("en-US", { timeZone: tz }); return true; } catch { return false; } };
+  const latest = rows
+    .filter((r) => r.tz && ok(r.tz) && Number.isFinite(Date.parse(r.at ?? "")))
+    .sort((a, b) => Date.parse(b.at!) - Date.parse(a.at!))[0];
+  return latest?.tz || DEFAULT_TZ;
+}
