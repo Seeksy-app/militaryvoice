@@ -427,7 +427,8 @@ const listOnApple = {
     const spotify = page.getByTestId("hosting-dir-spotify");
     await spotify.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
-    await shoot("list-on-apple-and-spotify-7.webp", { area: await row(spotify, 70), marks: await mark(page.getByTestId("hosting-dir-list-spotify")) });
+    const sb = await spotify.boundingBox();
+    await shoot("list-on-apple-and-spotify-7.webp", { area: { x: sb.x, y: sb.y - 16, width: sb.width, height: sb.height + 86 }, marks: await mark(page.getByTestId("hosting-dir-list-spotify")) });
   },
 };
 
@@ -446,17 +447,23 @@ const uploadAVideo = {
     await go("/host/dashboard/recordings");
     const row = page.getByText("Interview with a guest.mp4").first();
     await row.waitFor();
-    await shoot("upload-a-video-4.webp", { area: { x: 270, y: 0, width: 1010, height: 520 }, marks: await mark(row) });
-    const finish = page.getByTestId("library-finish-go");
-    await shoot("upload-a-video-5.webp", { area: page.getByTestId("library-finish-invite"), marks: await mark(finish) });
+    await shoot("upload-a-video-4.webp", { area: { x: 270, y: 0, width: 760, height: 470 }, marks: await mark(row) });
+    // The video's own card, the one step 4 found: its Pōstify it button.
+    await shoot("upload-a-video-5.webp", { area: { x: 270, y: 0, width: 760, height: 470 }, marks: await mark(page.getByTestId("button-postify-card-611")) });
   },
 };
 
 // Put your photo across the top of your SmartLink: Design, Hero, the sliders. The changes are answered by the mocks.
+let heroOn = false;
 const editSmartlink = {
   slug: "smartlink-hero",
-  routes: { "GET /api/host/bio": () => bioWith(), "GET /api/host/bio/intro": { status: "none" }, "GET /api/host/bio/living": { status: "none" } },
+  routes: {
+    "GET /api/host/bio": () => bioWith(heroOn ? { layout: "hero" } : {}), "GET /api/host/bio/intro": { status: "none" }, "GET /api/host/bio/living": { status: "none" },
+    // Picking Hero saves at once: answer it with the page in Hero, so the preview redraws instead of spinning.
+    "PATCH /api/host/bio": () => { heroOn = true; return bioWith({ layout: "hero" }); },
+  },
   async shots({ page, go, mark, shoot }) {
+    heroOn = false;
     await go("/host/dashboard/page");
     await shoot("smartlink-hero-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-page")) });
     const design = page.getByTestId("bio-tab-design");
@@ -505,16 +512,26 @@ const connectZoom = {
     await item.click();
     const card = page.getByTestId("zoom-connect");
     await card.waitFor();
-    await card.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(400);
-    const around = async () => { const b = await card.boundingBox(); return { x: b.x, y: b.y - 50, width: b.width, height: b.height + 100 }; };
+    await card.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(500);
+    // The dashboard scrolls itself back to the top once its data is in, so scroll to the card again right before measuring.
+    const around = async () => {
+      for (let i = 0; i < 5; i++) {
+        await card.evaluate((e) => e.scrollIntoView({ block: "center" }));
+        await page.waitForTimeout(400);
+        const b = await card.boundingBox();
+        if (b && b.y > 60 && b.y + b.height < 740) return { x: b.x, y: b.y - 50, width: b.width, height: b.height + 100 };
+      }
+      const b = await card.boundingBox(); const sy = await page.evaluate(() => [scrollY, document.scrollingElement.scrollHeight]);
+      throw new Error(`Zoom card won't come into view: ${JSON.stringify(b)} scroll ${sy}`);
+    };
     await shoot("connect-zoom-2.webp", { area: await around(), marks: await mark(page.getByTestId("zoom-connect-button")) });
 
     zoomOn = true;
     await go("/host/dashboard/integrations");
     await card.waitFor();
-    await card.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(400);
+    await card.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(500);
     await shoot("connect-zoom-4.webp", { area: await around(), marks: await mark(page.getByText("Connected as").first()) });
     await shoot("connect-zoom-5.webp", { area: await around(), marks: await mark(page.getByTestId("zoom-import-past")) });
     await page.getByTestId("zoom-import-past").click();
@@ -529,18 +546,31 @@ const connectZoom = {
 // Bring in your Spotify numbers: Podcast, Analytics, the Spotify upload. Spotify's own export has no picture of ours.
 const podcastStats = {
   slug: "spotify-stats",
-  routes: { "GET /api/host/hosting": hostedWithShow() },
+  routes: {
+    "GET /api/host/hosting": hostedWithShow(),
+    // The demo show's own downloads, so Analytics has its tabs (Overview, Apple Podcasts, Spotify…).
+    "GET /api/host/podcast-stats": () => {
+      const series = Array.from({ length: 30 }, (_, i) => ({ date: iso(i - 29).slice(0, 10), count: 18 + ((i * 7) % 11) }));
+      const episodes = [["Episode 12", 1], ["Episode 11", 8], ["Episode 10", 15]].map(([title, d], i) => ({ title, published: iso(-d), count: [212, 301, 275][i] }));
+      return { sources: [{ source: "militaryvoices", showName: "The Demo Show", status: "ok", error: "", fetchedAt: iso(0), data: { total: 788, unit: "downloads", episodes, series, audience: { apps: { "Apple Podcasts": 312, Spotify: 268, Overcast: 74, "Pocket Casts": 41, Other: 93 } } } }], benchmark: [] };
+    },
+  },
   async shots({ page, go, mark, shoot }) {
     await go("/host/dashboard/podcast");
     const tab = page.getByRole("tab", { name: /^Analytics/ });
     await shoot("spotify-stats-3.webp", { area: { x: 270, y: 0, width: 760, height: 230 }, marks: await mark(tab) });
     await tab.click();
+    const sp = page.getByTestId("podcast-tab-app:spotify");
+    await sp.waitFor();
+    const sb = await sp.boundingBox();
+    await shoot("spotify-stats-4.webp", { area: { x: 270, y: Math.max(0, sb.y - 52), width: 760, height: 124 }, marks: await mark(sp) });
+    await sp.click();
     const up = page.getByTestId("button-spotify-upload");
     await up.waitFor();
     await up.scrollIntoViewIfNeeded();
     await page.waitForTimeout(400);
     const b = await up.boundingBox();
-    await shoot("spotify-stats-4.webp", { area: { x: 270, y: b.y - 160, width: 1010, height: 260 }, marks: await mark(up) });
+    await shoot("spotify-stats-5.webp", { area: { x: 270, y: Math.max(0, b.y - 200), width: 1010, height: 320 }, marks: await mark(up) });
   },
 };
 
