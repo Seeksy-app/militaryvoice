@@ -3143,7 +3143,7 @@ export type YoutubeUploadRow = typeof youtubeUploads.$inferSelect;
 /**
  * "Post associated clips?" (Andrew, 22 Dec 2026): when a creator ticks it on an episode's publish box, each of that episode's clips gets a
  * row here and goes out one a run on their own posting queue (server/episodeClips.ts). state: waiting (its render isn't ready, or it
- * is next in line) | sending (one run has it) | posted | skipped | failed. Create-only.
+ * is next in line) | sending (one run has it) | posted | skipped | failed | review (a run died mid-post: check before sending again). Create-only.
  */
 export const episodeClipPosts = pgTable("episode_clip_posts", {
   id: serial("id").primaryKey(),

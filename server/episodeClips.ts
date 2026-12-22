@@ -12,7 +12,7 @@
 import { and, asc, eq, lt } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { episodeClipPosts, hostedEpisodes, hostedShows, type ClipRow } from "../shared/schema.js";
-import { publishVideo, publishContext, isUploadPostConfigured } from "./uploadPost.js";
+import { publishVideo, publishContext, isUploadPostConfigured, postHistory } from "./uploadPost.js";
 import { dropFacebookIfOff } from "./facebookOff.js";
 import { socialTrial } from "./socialTrial.js";
 import { saveYoutubeHold } from "./postReconcile.js";
@@ -119,6 +119,8 @@ async function postOne(row: { id: number; clipId: number; email: string; platfor
   if (platforms.length === 0) { await set({ state: "skipped", error: "No accounts to post to." }); return "skipped"; }
   const title = clip.title, description = clip.caption ?? "";
   const post = await storage.addHostPost({ email: row.email, kind: "clip", refId: clip.id, shape: "vertical", title, description, platforms: platforms.join(","), scheduledAt: "", status: "sending", error: "", jobId: "", requestId: "", results: "", mediaKey: "", metrics: "", metricsAt: "" });
+  // Written down BEFORE Upload-Post is asked, so a run that dies half-way leaves a trace of what it may have sent.
+  await set({ hostPostId: post.id });
   try {
     const r = await publishContext.run({ email: row.email }, () => publishVideo({ username: profile.uploadPostUsername!, platforms, videoUrl, title, description: description || undefined, addToQueue: true, externalId: `hp-${post.id}` }));
     const at = r.scheduledDate && Number.isFinite(Date.parse(r.scheduledDate)) ? new Date(r.scheduledDate).toISOString() : "";
@@ -131,17 +133,31 @@ async function postOne(row: { id: number; clipId: number; email: string; platfor
     const msg = (err as Error).message ?? "error";
     // Two more chances (the next runs) before it is marked failed.
     const tries = row.attempts + 1;
-    await set({ state: tries >= MAX_TRIES ? "failed" : "waiting", attempts: tries, error: msg.slice(0, 300) });
+    await set({ state: tries >= MAX_TRIES ? "failed" : "waiting", attempts: tries, hostPostId: 0, error: msg.slice(0, 300) }); // its post row was deleted above
     console.warn(`Episode clip ${row.clipId} (try ${tries}):`, msg);
     return "failed";
+  }
+}
+
+/**
+ * A run that died holding a clip. If it never reached Upload-Post (no host post written down) the clip goes back to waiting. If it
+ * did, it may already be posted, so it is never sent again on a guess: Upload-Post is asked about its post (hp-<id>); any history
+ * means it went (posted), none means it is marked "review" for a person to look at.
+ */
+async function settleStale(): Promise<void> {
+  const stale = await db.select().from(episodeClipPosts).where(and(eq(episodeClipPosts.state, "sending"), lt(episodeClipPosts.updatedAt, new Date(Date.now() - STALE_MS).toISOString()))).limit(10);
+  for (const r of stale) {
+    if (!r.hostPostId) { await db.update(episodeClipPosts).set({ state: "waiting", updatedAt: nowIso() }).where(and(eq(episodeClipPosts.id, r.id), eq(episodeClipPosts.state, "sending"))); continue; }
+    const seen = await postHistory(`hp-${r.hostPostId}`).then((h) => h.history.length > 0).catch(() => null);
+    if (seen === null) continue; // Upload-Post didn't answer: ask again next run
+    await db.update(episodeClipPosts).set(seen ? { state: "posted", updatedAt: nowIso() } : { state: "review", error: "A run stopped while posting this; check Upload-Post before sending it again.", updatedAt: nowIso() }).where(and(eq(episodeClipPosts.id, r.id), eq(episodeClipPosts.state, "sending")));
   }
 }
 
 /** The 5-minute job: ONE waiting clip a run (oldest first), skipping ones whose render isn't ready yet. A run claims a clip in one statement first, so two runs that start together can never post the same clip. */
 export async function runEpisodeClips(o: { episodeId?: number } = {}): Promise<{ posted: number }> {
   if (!isUploadPostConfigured()) return { posted: 0 };
-  // A run that died holding a clip: give it back.
-  await db.update(episodeClipPosts).set({ state: "waiting" }).where(and(eq(episodeClipPosts.state, "sending"), lt(episodeClipPosts.updatedAt, new Date(Date.now() - STALE_MS).toISOString())));
+  await settleStale();
   const rows = await db.select().from(episodeClipPosts).where(o.episodeId ? and(eq(episodeClipPosts.state, "waiting"), eq(episodeClipPosts.episodeId, o.episodeId)) : eq(episodeClipPosts.state, "waiting")).orderBy(asc(episodeClipPosts.id)).limit(20);
   for (const row of rows) {
     const [mine] = await db.update(episodeClipPosts).set({ state: "sending", updatedAt: nowIso() }).where(and(eq(episodeClipPosts.id, row.id), eq(episodeClipPosts.state, "waiting"))).returning({ id: episodeClipPosts.id });
