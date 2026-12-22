@@ -246,7 +246,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
       )}
 
       {view === "analytics" ? (
-        <Analytics clips={clipList} onOpen={(id) => { const p = posts.find((x) => x.id === id); if (p) setOpen(p); }} />
+        <Analytics clips={clipList} episodeLook={episodeLook} onOpen={(id) => { const p = posts.find((x) => x.id === id); if (p) setOpen(p); }} />
       ) : view === "social" ? (
         <div className="grid gap-4 lg:grid-cols-2" data-testid="social-home">
           <Card title="Up next" icon={CalendarClock} note={upcoming.length ? `${upcoming.length} queued` : undefined}>
@@ -392,20 +392,22 @@ function postThumb(p: { id: number; kind: string; refId: number; shape: string; 
 const isStill = (p: { kind: string; shape: string }) => p.kind === "photo" || (p.kind === "gtm" && p.shape === "image");
 
 /** An episode's picture is square (its show's art), so the portrait sizes the video thumbnails use become squares. */
-const EP_SQUARE: Record<string, string> = { "h-12 w-9": "h-12 w-12", "h-9 w-7": "h-9 w-9", "h-28 w-20": "h-28 w-28" };
+const EP_SQUARE: Record<string, string> = { "h-12 w-9": "h-12 w-12", "h-9 w-7": "h-9 w-9", "h-28 w-20": "h-28 w-28", "h-11 w-8": "h-11 w-11" };
 /** The gold brand edge on a podcast episode post, as a left border (the week's card, the list's picture). */
 const EP_EDGE = "border-l-[3px] border-l-[#F0A71F]";
 
+/** The show's art over a navy tile with the podcast mark: a picture that won't load, or a show with no art, still reads as an episode, never a blank box. */
+function EpisodeArt({ id, ep, className, edge = false }: { id: number; ep: EpisodeLook; className: string; edge?: boolean }) {
+  return (
+    <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-[#053877] text-white ${edge ? `${EP_EDGE} rounded-l-none rounded-r-md` : "rounded-md"} ${EP_SQUARE[className] ?? className}`} data-testid={`social-episode-art-${id}`}>
+      <Podcast className="h-1/2 w-1/2" aria-hidden />
+      {ep.art && <img src={ep.art} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+    </span>
+  );
+}
+
 function Thumb({ p, className = "h-12 w-9", edge = false }: { p: Post; className?: string; edge?: boolean }) {
-  if (p.ep) {
-    // The show's art over a navy tile with the podcast mark: a picture that won't load, or a show with no art, still reads as an episode, never a blank box.
-    return (
-      <span className={`relative flex shrink-0 items-center justify-center overflow-hidden bg-[#053877] text-white ${edge ? `${EP_EDGE} rounded-l-none rounded-r-md` : "rounded-md"} ${EP_SQUARE[className] ?? className}`} data-testid={`social-episode-art-${p.id}`}>
-        <Podcast className="h-1/2 w-1/2" aria-hidden />
-        {p.ep.art && <img src={p.ep.art} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
-      </span>
-    );
-  }
+  if (p.ep) return <EpisodeArt id={p.id} ep={p.ep} className={className} edge={edge} />;
   return (
     <span className={`relative block shrink-0 overflow-hidden rounded-md bg-black ${p.wide ? "w-16" : ""} ${className}`}>
       {p.thumb && (isStill(p) ? <img src={p.thumb} alt="" className="h-full w-full object-cover" /> : <video src={`${p.thumb}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />)}
@@ -828,7 +830,7 @@ const tabCls = (on: boolean) => `-mb-px border-b-2 pb-2 text-[13px] font-semibol
  * the reach comes from, the posts ranked, and plain-English tips once there's
  * enough to go on.
  */
-function Analytics({ clips, onOpen }: { clips: ClipRow[]; onOpen: (id: number) => void }) {
+function Analytics({ clips, episodeLook, onOpen }: { clips: ClipRow[]; episodeLook: (recordingId: number) => EpisodeLook; onOpen: (id: number) => void }) {
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [metric, setMetric] = useState<"reach" | "followers" | "likes">("reach");
   const q = useQuery<Analytics>({ queryKey: ["/api/host/social/analytics", days], queryFn: async () => (await apiRequest("GET", `/api/host/social/analytics?days=${days}`)).json() });
@@ -961,7 +963,7 @@ function Analytics({ clips, onOpen }: { clips: ClipRow[]; onOpen: (id: number) =
                   <tr key={p.id} onClick={() => onOpen(p.id)} className="cursor-pointer hover:bg-muted/40" data-testid={`analytics-post-${p.id}`}>
                     <td className="py-2 pr-3">
                       <span className="flex items-center gap-3">
-                        <span className="block h-11 w-8 shrink-0 overflow-hidden rounded bg-black">{p.thumb && (isStill(p) ? <img src={p.thumb} alt="" className="h-full w-full object-cover" /> : <video src={`${p.thumb}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />)}</span>
+                        {p.kind === "recording" ? <EpisodeArt id={p.id} ep={episodeLook(p.refId)} className="h-11 w-8" /> : <span className="block h-11 w-8 shrink-0 overflow-hidden rounded bg-black">{p.thumb && (isStill(p) ? <img src={p.thumb} alt="" className="h-full w-full object-cover" /> : <video src={`${p.thumb}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />)}</span>}
                         <span className="min-w-0">
                           <span className="block max-w-[22rem] truncate font-medium">{p.title || "Untitled"}</span>
                           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{fmtWhen(Date.parse(p.at))} {(p.platforms.split(",").filter(Boolean) as SocialPlatform[]).map((pl) => <PlatformIcon key={pl} platform={pl} className="h-3 w-3" />)}</span>
