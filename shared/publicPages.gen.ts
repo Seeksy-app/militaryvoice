@@ -5378,7 +5378,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from."
+    "c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done."
    ],
    [
     "p",
