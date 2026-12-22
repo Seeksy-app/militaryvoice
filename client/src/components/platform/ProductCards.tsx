@@ -58,7 +58,7 @@ export function ProductCards() {
         className="flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-11 pt-1 outline-none [scrollbar-width:none] focus-visible:ring-2 focus-visible:ring-[#F0A71F] focus-visible:ring-inset sm:scroll-px-6 sm:gap-[18px] sm:px-6 lg:scroll-px-[6.5rem] lg:px-[6.5rem] [&::-webkit-scrollbar]:hidden"
       >
         {PRODUCT_CARDS.map((c) => (
-          <div key={c.name} role="listitem" className="group relative w-[236px] shrink-0 snap-start overflow-hidden rounded-2xl bg-white text-[#0b1330] shadow-[0_14px_40px_rgba(0,0,0,0.35)] focus-within:ring-2 focus-within:ring-[#F0A71F] focus-within:ring-offset-2 focus-within:ring-offset-[#030b1f] sm:w-[292px]" data-testid={`product-card-${c.pic}`}>
+          <div key={c.name} role="listitem" className="group relative w-[236px] shrink-0 snap-start overflow-hidden rounded-2xl bg-white text-[#0b1330] shadow-[0_10px_30px_rgba(10,30,80,0.12),0_0_0_1px_#e3e8f2] focus-within:ring-2 focus-within:ring-[#F0A71F] focus-within:ring-offset-2 focus-within:ring-offset-[#f1f4fa] dark:shadow-[0_14px_40px_rgba(0,0,0,0.35)] dark:ring-offset-[#030b1f] sm:w-[292px]" data-testid={`product-card-${c.pic}`}>
             <h3 className="flex items-center gap-[11px] px-3.5 pb-2.5 pt-[13px] text-[19px] font-semibold tracking-[-0.01em] sm:px-[18px] sm:pb-3 sm:pt-4 sm:text-[21px]">
               <img src={`/icons3d/${c.icon}.webp`} alt="" width={34} height={34} className="h-[30px] w-[30px] sm:h-[34px] sm:w-[34px]" />
               {/* The whole card is the link; the name carries it so the heading reads as one link. */}

@@ -207,25 +207,25 @@ export default function Platform({ pitch = false }: { pitch?: boolean } = {}) {
       {/* Home v2 (Andrew via PM, 22 Dec): a short centered hero and the row of products, nothing else. The headline is ours,
           the chips are our six top features, one gold button. The long About sections now live only under the sponsor
           pitch (/podcast-one-pitch); see AboutBody. */}
-      <section className="relative isolate overflow-hidden bg-[#030b1f] text-white" data-testid="home-hero">
-        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(80%_90%_at_50%_0%,#0a3a86_0%,rgba(10,58,134,0)_62%),linear-gradient(180deg,#02092a_0%,#030b1f_55%,#07204a_100%)]" />
+      <section className="relative isolate overflow-hidden bg-[#f1f4fa] text-[#000741] dark:bg-[#030b1f] dark:text-white" data-testid="home-hero">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[radial-gradient(70%_80%_at_50%_0%,#e9eef8_0%,rgba(233,238,248,0)_65%),linear-gradient(180deg,#f7f9fc_0%,#f1f4fa_100%)] dark:bg-[radial-gradient(80%_90%_at_50%_0%,#0a3a86_0%,rgba(10,58,134,0)_62%),linear-gradient(180deg,#02092a_0%,#030b1f_55%,#07204a_100%)]" />
         <div className="mx-auto max-w-[980px] px-4 pb-[30px] pt-10 text-center sm:px-6 sm:pb-[52px] sm:pt-[92px]">
           <h1 className="text-[39px] font-semibold leading-[1.04] tracking-[-0.03em] sm:text-[60px] lg:text-[76px] lg:leading-[1.02]" style={HEADLINE_FONT}>
             <span className="block">Make your show.</span>
-            <span className="block text-[#F0A71F]">We do the rest.</span>
+            <span className="block text-[#b36b00] dark:text-[#F0A71F]">We do the rest.</span>
           </h1>
-          <p className="mx-auto mt-4 max-w-[640px] text-[17px] leading-[1.4] text-white/80 [text-wrap:balance] sm:mt-[22px] sm:text-[22px]">The all-in-one home for military and veteran podcasters.</p>
+          <p className="mx-auto mt-4 max-w-[640px] text-[17px] leading-[1.4] text-[#4a5572] [text-wrap:balance] dark:text-white/80 sm:mt-[22px] sm:text-[22px]">The all-in-one home for military and veteran podcasters.</p>
           <ul className="mt-6 flex flex-wrap justify-center gap-2 sm:mt-8 sm:gap-3" data-testid="home-features">
             {HERO_FEATURES.map((f) => (
-              <li key={f.name} className="flex items-center gap-[7px] rounded-[10px] border border-white/20 bg-white/10 px-[13px] py-[9px] text-[14.5px] font-medium sm:gap-[9px] sm:rounded-xl sm:px-5 sm:py-3 sm:text-[17px]">
+              <li key={f.name} className="flex items-center gap-[7px] rounded-[10px] border border-[#dde3ee] bg-white text-[#0b1330] shadow-[0_2px_8px_rgba(10,30,80,0.06)] dark:border-white/20 dark:bg-white/10 dark:text-white dark:shadow-none px-[13px] py-[9px] text-[14.5px] font-medium sm:gap-[9px] sm:rounded-xl sm:px-5 sm:py-3 sm:text-[17px]">
                 <img src={`/icons3d/${f.icon}.webp`} alt="" width={22} height={22} className="h-[18px] w-[18px] sm:h-[22px] sm:w-[22px]" />
                 {f.name}
               </li>
             ))}
           </ul>
           <div className="mt-[26px] flex flex-col items-stretch justify-center gap-3 sm:mt-[34px] sm:flex-row sm:items-center">
-            <Link href="/host/dashboard?start" className="rounded-[10px] bg-[#F0A71F] px-[26px] py-[15px] text-center text-[17px] font-semibold text-[#1a1200] shadow-[0_10px_30px_rgba(240,167,31,0.3)] transition hover:bg-[#f5b944] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-testid="button-start-free">Start free</Link>
-            <Link href="/features" className="rounded-[10px] border-[1.5px] border-white/40 px-6 py-[13.5px] text-center text-[17px] font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" data-testid="button-see-how">See how it works</Link>
+            <Link href="/host/dashboard?start" className="rounded-[10px] bg-[#F0A71F] px-[26px] py-[15px] text-center text-[17px] font-semibold text-[#1a1200] shadow-[0_10px_30px_rgba(240,167,31,0.3)] transition hover:bg-[#f5b944] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#053877] dark:focus-visible:outline-white" data-testid="button-start-free">Start free</Link>
+            <Link href="/features" className="rounded-[10px] border-[1.5px] border-[#c9d1e2] bg-white px-6 py-[13.5px] text-center text-[17px] font-semibold text-[#0b1330] transition hover:bg-[#f2f4f8] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#053877] dark:border-white/40 dark:bg-transparent dark:text-white dark:hover:bg-white/10 dark:focus-visible:outline-white" data-testid="button-see-how">See how it works</Link>
           </div>
         </div>
         <ProductCards />
