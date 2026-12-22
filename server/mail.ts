@@ -243,6 +243,7 @@ export function registerMail(app: Express, requireAdmin: RequestHandler) {
   /** One campaign: its words, and how it did. */
   app.get("/api/admin/mail/campaign/:id", requireAdmin, async (req, res) => {
     noStore(res);
+    await schemaIsReady();
     const [b] = await db.select().from(broadcasts).where(eq(broadcasts.id, Number(req.params.id))).limit(1);
     if (!b) return res.status(404).json({ message: "No such campaign." });
     const stats = await db.execute(sql`

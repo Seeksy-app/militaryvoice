@@ -727,9 +727,29 @@ let radioStudioCache: { at: number; ids: number[]; studioId: number } | null = n
 export function schemaIsReady(): Promise<void> {
   return ready();
 }
+/**
+ * broadcasts.sending_since (the send claim, 22 Dec 2026), made sure of on its own. The bootstrap above adds it on a
+ * fingerprint change, but it also gives way to a busy database (3 s lock timeout) and skips when another instance holds
+ * the lock, and every read of broadcasts names this column. So: look first (no lock at all when it's there, which is
+ * every start after the first), and only when it's missing, add it under a 3 s lock timeout so it can't queue in front
+ * of readers. Once per instance, through ready().
+ */
+async function ensureBroadcastSendingColumn(): Promise<void> {
+  const { sql } = getConnection();
+  const has = await sql`SELECT 1 FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'broadcasts' AND column_name = 'sending_since' LIMIT 1`;
+  if (has.length) return;
+  // One statement, so the lock timeout is its own (SET LOCAL lasts for this statement's transaction only); the
+  // connection here refuses sql.begin, and a session SET could land on a pooled connection someone else then uses.
+  await sql.unsafe(`DO $$ BEGIN
+    SET LOCAL lock_timeout = '3s';
+    ALTER TABLE broadcasts ADD COLUMN IF NOT EXISTS sending_since TEXT NOT NULL DEFAULT '';
+  END $$`);
+  console.log("[schema] added broadcasts.sending_since");
+}
+
 function ready(): Promise<void> {
   if (!schemaReady) {
-    schemaReady = ensureSchemaSafe().catch((err) => {
+    schemaReady = ensureSchemaSafe().then(ensureBroadcastSendingColumn).catch((err) => {
       schemaReady = null;
       throw err;
     });
