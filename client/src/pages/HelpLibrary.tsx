@@ -65,7 +65,7 @@ export default function HelpLibrary() {
             <li>Already an episode? The menu says which show it's in. With more than one show, <strong>Move episode to</strong> moves it to another; a published one asks first, since it leaves one show's feed for the other. You can do the same from the episode's own page: <strong>Move to another show</strong>.</li>
             <li><strong>Publish now</strong> publishes this recording as an episode of your podcast. It asks first, with the show's name. Not an episode yet? It becomes one in your show, then goes out. In <strong>Podcast → Episodes</strong> it then reads <strong>Live</strong>. With more than one show, pick which. It never sends anything to YouTube.</li>
             <li><strong>Schedule publish…</strong> does the same at a day and time you pick. In <strong>Podcast → Episodes</strong> it reads <strong>Scheduled</strong> until then. Once an episode is out, the menu just says <strong>Published</strong>; to take it down, use <strong>Unpublish</strong> on its page in Podcast → Episodes.</li>
-            <li>Want it on social media instead? Go to <strong>Social → Create</strong> and use <strong>Choose an episode</strong>.</li>
+            <li>Want it on social media instead? Go to <strong>Social media post → Create</strong> and use <strong>Choose an episode</strong>.</li>
             <li><strong>Move to folder</strong>, or make a <strong>New folder…</strong>.</li>
             <li><strong>Delete</strong>, for uploads, Zoom imports and Pōstify's copies.</li>
           </ul>

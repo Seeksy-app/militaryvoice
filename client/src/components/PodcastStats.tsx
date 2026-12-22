@@ -721,7 +721,7 @@ export function PodcastListens({ onConnect, bare = false }: { onConnect: () => v
         ...(ch.totalViews !== null ? [{ icon: <InfinityIcon className="h-4 w-4" />, label: "views all time", n: compact(ch.totalViews) }] : []),
         ...(ch.videoCount !== null ? [{ icon: <ListMusic className="h-4 w-4" />, label: ch.videoCount === 1 ? "video" : "videos", n: String(ch.videoCount) }] : []),
       ] : undefined,
-      empty: !ch ? "Views and how each post did are under Social → Analytics." : !ytEps.length ? "Episodes you post to YouTube from Podcast or the Library show here, with their views, likes and comments." : undefined,
+      empty: !ch ? "Views and how each post did are under Social media post → Analytics." : !ytEps.length ? "Episodes you post to YouTube from Podcast or the Library show here, with their views, likes and comments." : undefined,
     });
   }
   const pick = models.some((m) => m.key === tab) ? tab : models[0].key;

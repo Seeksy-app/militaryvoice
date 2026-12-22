@@ -157,7 +157,7 @@ Add as an episode makes it an episode of your show (with more than one show, pic
 Already an episode? The menu says which show it's in. With more than one show, Move episode to moves it to another; a published one asks first, since it leaves one show's feed for the other. You can do the same from the episode's own page: Move to another show.
 Publish now publishes this recording as an episode of your podcast. It asks first, with the show's name. Not an episode yet? It becomes one in your show, then goes out. In Podcast → Episodes it then reads Live. With more than one show, pick which. It never sends anything to YouTube.
 Schedule publish… does the same at a day and time you pick. In Podcast → Episodes it reads Scheduled until then. Once an episode is out, the menu just says Published; to take it down, use Unpublish on its page in Podcast → Episodes.
-Want it on social media instead? Go to Social → Create and use Choose an episode.
+Want it on social media instead? Go to Social media post → Create and use Choose an episode.
 Move to folder, or make a New folder….
 Delete, for uploads, Zoom imports and Pōstify's copies.
 A whole recording goes to YouTube only, from Social. For Instagram, TikTok, Facebook, LinkedIn, X and Threads, post its clips: short videos do better there, and Instagram only takes videos up to 15 minutes.
