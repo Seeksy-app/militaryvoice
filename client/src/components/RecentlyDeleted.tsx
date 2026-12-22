@@ -59,14 +59,20 @@ export function RecentlyDeleted() {
             const K = KINDS[it.kind] ?? KINDS.asset;
             const d = daysLeft(it.expiresAt);
             return (
-              <li key={it.id} className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-0">
-                <IconTile icon={K.icon} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{it.label}</span>
-                  <span className={`block text-sm ${d <= 3 ? "text-destructive" : "text-muted-foreground"}`}>{K.name} · {d <= 1 ? "Gone for good tomorrow" : `${d} days left`}</span>
+              <li key={it.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3 last:border-0" data-testid={`trash-row-${it.id}`}>
+                {/* Name gets the whole row on phones, so the buttons wrap under it instead of squeezing it to one letter. */}
+                <span className="flex min-w-0 basis-full items-center gap-3 sm:basis-auto sm:flex-1">
+                  <IconTile icon={K.icon} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{it.label}</span>
+                    {/* Phones: kind, then the countdown on its own line (no separator left at a line end). sm and up: one line with " · ". */}
+                    <span className={`block text-sm ${d <= 3 ? "text-destructive" : "text-muted-foreground"}`} data-testid={`trash-when-${it.id}`}>{K.name}<span className="hidden sm:inline"> · </span><span className="block whitespace-nowrap sm:inline">{d <= 1 ? "Gone for good tomorrow" : `${d} days left`}</span></span>
+                  </span>
                 </span>
-                <Button variant="ghost" size="sm" onClick={() => void forever(it)} disabled={busy !== null} className="gap-1.5 rounded-full text-muted-foreground hover:text-destructive" data-testid={`trash-forever-${it.id}`}><Trash2 className="h-4 w-4" />Delete now</Button>
-                <Button size="sm" onClick={() => void restore(it)} disabled={busy !== null} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid={`trash-restore-${it.id}`}>{busy === it.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}Put it back</Button>
+                <span className="ml-auto flex shrink-0 items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => void forever(it)} disabled={busy !== null} className="gap-1.5 rounded-full text-muted-foreground hover:text-destructive" data-testid={`trash-forever-${it.id}`}><Trash2 className="h-4 w-4" />Delete now</Button>
+                  <Button size="sm" onClick={() => void restore(it)} disabled={busy !== null} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid={`trash-restore-${it.id}`}>{busy === it.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}Put it back</Button>
+                </span>
               </li>
             );
           })}
