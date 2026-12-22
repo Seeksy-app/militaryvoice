@@ -2681,7 +2681,11 @@ export async function handleEpisodeVoiced(job: Job): Promise<void> {
     const sizeBytes = (await fs.stat(out)).size;
     const durationSec = Math.round(Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).catch(() => "0")).trim()) || 0);
     // The new file must be longer than the old one by about an intro and an outro: a result that isn't is not put in place.
-    if (!durationSec || durationSec < job.durationSec) throw new Error(`the finished file is ${durationSec}s, shorter than the episode (${job.durationSec}s)`);
+    // "The old one" is the file we just downloaded, measured here: the length on the episode's row can be wrong (episode 46
+    // said 1773 s and was 1660 s, so a good 1711 s result was refused), and the new length goes back on the row either way.
+    const measured = Math.round(Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", episode]).catch(() => "0")).trim()) || 0);
+    const sourceSec = measured > 30 ? measured : job.durationSec;
+    if (!durationSec || durationSec < sourceSec) throw new Error(`the finished file is ${durationSec}s, shorter than the episode (${sourceSec}s)`);
     const audioKey = await uploadBig(out, "audio/mpeg");
     await api("POST", `/api/agent/episode-voiced/${id}/done`, { audioKey, sizeBytes, durationSec, introText });
     console.log(`${tag}: done (${Math.round(sizeBytes / 1048576)}MB, ${durationSec}s)`);
