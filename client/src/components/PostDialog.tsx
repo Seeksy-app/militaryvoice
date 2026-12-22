@@ -322,7 +322,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
         let next = { key: frameKey, preview: URL.createObjectURL(blob), frameKey, titled: "" };
         if (!clip && titleNow) {
           // The title band; the plain frame if it can't be made (sent tries the band again).
-          const r = await apiRequest("POST", "/api/host/thumbnails/compose", { frameKey, title: titleNow }).then((x) => x.json() as Promise<{ key: string; url?: string }>).catch(() => null);
+          const r = await apiRequest("POST", "/api/host/thumbnails/compose", { frameKey, title: titleNow, recordingId: target?.kind === "recording" ? target.id : undefined }).then((x) => x.json() as Promise<{ key: string; url?: string }>).catch(() => null);
           if (r?.key) next = { key: r.key, preview: r.url || next.preview, frameKey, titled: titleNow };
         }
         if (run !== thumbRun.current) return;
@@ -340,7 +340,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     window.clearTimeout(thumbTimer.current);
     setThumb((t) => ({ ...t, state: "busy", own: false, note: "" }));
     thumbPending.current = (async () => {
-      const res = await apiRequest("POST", "/api/host/thumbnails/compose", { cover: true, title: titleNow }).catch((e: Error) => e);
+      const res = await apiRequest("POST", "/api/host/thumbnails/compose", { cover: true, title: titleNow, recordingId: target?.kind === "recording" ? target.id : undefined }).catch((e: Error) => e);
       if (run !== thumbRun.current) return;
       if (res instanceof Error) {
         // 404: no cover art on their show. Anything else: a frame rather than nothing.
@@ -430,7 +430,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
       let thumbnailKey = target.kind !== "photo" && th.state === "ready" ? th.key : "";
       // A title edited since the band was made: the band again with the title they settled on.
       if (thumbnailKey && !th.own && target.kind === "recording" && (th.frameKey || th.cover) && th.titled !== title.trim()) {
-        thumbnailKey = await apiRequest("POST", "/api/host/thumbnails/compose", th.cover ? { cover: true, title: title.trim() } : { frameKey: th.frameKey, title: title.trim() }).then((r) => r.json() as Promise<{ key: string }>).then((r) => r.key || thumbnailKey).catch(() => thumbnailKey);
+        thumbnailKey = await apiRequest("POST", "/api/host/thumbnails/compose", th.cover ? { cover: true, title: title.trim(), recordingId: target?.kind === "recording" ? target.id : undefined } : { frameKey: th.frameKey, title: title.trim(), recordingId: target?.kind === "recording" ? target.id : undefined }).then((r) => r.json() as Promise<{ key: string }>).then((r) => r.key || thumbnailKey).catch(() => thumbnailKey);
       }
       wentWithout.current = waited && !thumbnailKey;
       const body = {
