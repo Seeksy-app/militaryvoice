@@ -257,7 +257,7 @@ import { isCompPlan, nextCreditsAt, registerPostifyCredits } from "./postifyCred
 import { getYoutubeKey, registerYoutubeKey, setYoutubeKey, YOUTUBE_OAUTH, YOUTUBE_RTMP } from "./youtubeKey.js";
 import { linkedinHealth, registerLinkedin } from "./linkedin.js";
 import { registerLivePage } from "./livePage.js";
-import { registerShowLogo, cornerLogoOf, showCoverOf } from "./showLogo.js";
+import { registerShowLogo, cornerLogoOf, recordingShowArt, showCoverOf } from "./showLogo.js";
 import { registerShortcuts } from "./shortcuts.js";
 import { registerRoomKit, marksFor, withCredits } from "./roomKit.js";
 import { registerFreesoundImport } from "./studioLibrary.js";
@@ -3845,11 +3845,15 @@ export function registerRoutes(app: Express): void {
    * is one the page took from the video (frameKey). With cover (or no still): the podcast cover in the audio-episode
    * look, from the show they host with us (Andrew, 23 Nov: "make the Thumbnail the Podcast image, just like it is with
    * the audios"). Returns its key; NO_COVER when cover was asked for and their show has no art.
+   * With recordingId (the Library recording being posted), the cover, corner logo and name are that recording's show's
+   * (PM via UI/UX, 22 Dec: a Warriors' Voice episode's thumbnail had Devil Dawg branding); when its show can't be told,
+   * the same as without it.
    */
-  async function composeThumbnail(email: string, o: { frameKey?: unknown; title?: unknown; show?: unknown; cover?: unknown }): Promise<string> {
+  async function composeThumbnail(email: string, o: { frameKey?: unknown; title?: unknown; show?: unknown; cover?: unknown; recordingId?: unknown }): Promise<string> {
     const profile = await storage.getProfileByEmail(email);
     const title = String(o.title ?? "").trim().slice(0, 140) || "New episode";
-    const show = (typeof o.show === "string" ? o.show : profile?.podcastName ?? "").trim().slice(0, 80);
+    const forRec = o.recordingId != null ? await recordingShowArt(email, o.recordingId).catch((err) => { console.error("Thumbnail show lookup failed:", (err as Error).message); return null; }) : null;
+    const show = (typeof o.show === "string" ? o.show : forRec?.title ?? profile?.podcastName ?? "").trim().slice(0, 80);
     const get = async (url: string) => {
       const r = await fetch(url);
       if (!r.ok) throw new Error(`Couldn't read the picture (${r.status}).`);
@@ -3859,12 +3863,12 @@ export function registerRoutes(app: Express): void {
     const frameKey = !wantCover && typeof o.frameKey === "string" && /^show-assets\/[\w.-]+$/.test(o.frameKey) ? o.frameKey : "";
     const frame = frameKey ? await get(await signedRecordingUrl(frameKey, 600)) : undefined;
     // The hosted show's cover art (what "Make a video" uses); the profile picture only as the old no-still fallback.
-    const art = frame ? "" : await showCoverOf(email).catch(() => "");
+    const art = frame ? "" : forRec ? forRec.art : await showCoverOf(email).catch(() => "");
     if (wantCover && !art) throw Object.assign(new Error("No podcast cover yet."), { code: "NO_COVER" });
     const coverUrl = art || (frame ? "" : profile?.photoUrl ?? "");
     const cover = coverUrl ? await get(coverUrl).catch(() => undefined) : undefined;
     // Their show logo bottom-left, as it sits while they're live (else their cover art); never holds the picture up.
-    const corner = frame ? await cornerLogoOf(email).catch(() => ({ url: "", plate: "none" as const })) : { url: "", plate: "none" as const };
+    const corner = !frame ? { url: "", plate: "none" as const } : forRec ? forRec.corner : await cornerLogoOf(email).catch(() => ({ url: "", plate: "none" as const }));
     const logoBuf = corner.url ? await get(corner.url).catch(() => undefined) : undefined;
     const jpg = await renderThumbnail({ title, show, frame, cover, logo: logoBuf ? { buf: logoBuf, plate: corner.plate } : undefined });
     const key = `show-assets/${Date.now()}-${crypto.randomBytes(6).toString("hex")}-thumbnail.jpg`;
@@ -3876,7 +3880,7 @@ export function registerRoutes(app: Express): void {
   app.post("/api/host/thumbnails/compose", requireHostSession, async (req, res) => {
     const email = (getSessionEmail(req) ?? "").toLowerCase().trim();
     try {
-      const key = await composeThumbnail(email, { frameKey: req.body?.frameKey, title: req.body?.title, cover: req.body?.cover });
+      const key = await composeThumbnail(email, { frameKey: req.body?.frameKey, title: req.body?.title, cover: req.body?.cover, recordingId: req.body?.recordingId });
       res.json({ key, url: await signedRecordingUrl(key, 3600) });
     } catch (err) {
       if ((err as { code?: string }).code === "NO_COVER") return res.status(404).json({ message: "No podcast cover yet." });
@@ -3890,7 +3894,7 @@ export function registerRoutes(app: Express): void {
     const email = String(req.body?.email ?? "").toLowerCase().trim();
     if (!email) return res.status(400).json({ message: "Whose post?" });
     try {
-      const key = await composeThumbnail(email, { frameKey: req.body?.frameKey, title: req.body?.title, show: req.body?.show, cover: req.body?.cover });
+      const key = await composeThumbnail(email, { frameKey: req.body?.frameKey, title: req.body?.title, show: req.body?.show, cover: req.body?.cover, recordingId: req.body?.recordingId });
       res.json({ key, url: await signedRecordingUrl(key, 3600) });
     } catch (err) {
       if ((err as { code?: string }).code === "NO_COVER") return res.status(404).json({ message: "No podcast cover yet." });

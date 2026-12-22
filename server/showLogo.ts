@@ -11,8 +11,9 @@ import { asc, eq } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { uploadPhoto } from "./photoStorage.js";
-import { hostedShows } from "../shared/schema.js";
-import { showFor } from "./hostShows.js";
+import { hostedEpisodes, hostedShows, recordings } from "../shared/schema.js";
+import { ownerShows, showFor } from "./hostShows.js";
+import { cornerFromShowArt, pickRecordingShow } from "../shared/recordingShow.js";
 import { prepareShowLogo as prepare, type Plate } from "./showLogoImage.js";
 
 const norm = (e: string) => String(e ?? "").trim().toLowerCase();
@@ -62,6 +63,29 @@ export async function showCoverOf(email: string, room?: { name?: string | null; 
     .where(named ? eq(hostedShows.id, named.id) : eq(hostedShows.email, norm(email)))
     .orderBy(asc(hostedShows.archivedAt), asc(hostedShows.id)).limit(1).catch(() => []);
   return row?.art || "";
+}
+
+/**
+ * The show a Library recording of theirs belongs to, with its cover art, for that recording's post thumbnail (PM via
+ * UI/UX, 22 Dec: a Warriors' Voice episode's thumbnail had Devil Dawg branding). Null when the recording isn't theirs
+ * or its show can't be told (shared/recordingShow.ts): the caller then does what it did before. `corner`: the corner
+ * logo, which is this show's cover when they have two or more shows (their uploaded logo is one per account).
+ */
+export async function recordingShowArt(email: string, recordingId: unknown): Promise<{ title: string; art: string; corner: { url: string; plate: Plate } } | null> {
+  const em = norm(email);
+  const id = Number(recordingId);
+  if (!em || !Number.isInteger(id) || id <= 0) return null;
+  const [rec] = await db.select({ email: recordings.email, title: recordings.title }).from(recordings).where(eq(recordings.id, id)).limit(1);
+  if (!rec || norm(rec.email) !== em) return null;
+  const shows = await ownerShows(em);
+  if (!shows.length) return null;
+  const eps = await db.select({ showId: hostedEpisodes.showId }).from(hostedEpisodes).where(eq(hostedEpisodes.recordingId, id));
+  const show = pickRecordingShow(shows, eps.map((x) => x.showId), rec.title);
+  if (!show) return null;
+  const [hit] = await db.select({ art: hostedShows.artworkUrl }).from(hostedShows).where(eq(hostedShows.id, show.id)).limit(1);
+  const art = hit?.art || "";
+  const corner = cornerFromShowArt(shows.length) ? { url: art, plate: "none" as Plate } : await cornerLogoOf(em);
+  return { title: show.title, art, corner };
 }
 
 /** What goes in the live corner for this person: their logo, else their (room's) show cover, else "" (the page draws our mark). */
