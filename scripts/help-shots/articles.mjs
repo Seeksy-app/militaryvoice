@@ -953,5 +953,44 @@ const goLive = {
   },
 };
 
+// ---- Go live on Facebook too ---------------------------------------------------------------------------------------
+let fbAdded = false;
+const fbStudio = () => (fbAdded ? { ...studio, streams: [{ id: "fb1", name: "Facebook", key: "…a1b2", on: true }] } : studio);
+const facebookLive = {
+  slug: "go-live-on-facebook",
+  routes: {
+    "GET /api/host/my-studio": () => fbStudio(),
+    "PATCH /api/host/my-studio": (req) => { if (JSON.parse(req.postData() || "{}").addStream) fbAdded = true; return fbStudio(); },
+  },
+  async shots({ page, go, mark, shoot }) {
+    fbAdded = false;
+    await go("/host/dashboard/studio");
+    await shoot("go-live-on-facebook-1.webp", { area: { ...NAV, y: 40, height: 400 }, marks: await mark(page.getByTestId("nav-host-studio")) });
+
+    const places = page.getByTestId("studio-places");
+    const conn = places.getByRole("button", { name: /Connections/ }).last();
+    await shoot("go-live-on-facebook-2.webp", { area: { x: 520, y: 0, width: 760, height: 220 }, marks: await mark(conn) });
+    await conn.click();
+    await page.getByTestId("studio-where-live").waitFor();
+    await page.waitForTimeout(400);
+    const drawer = page.getByRole("dialog", { name: "Connections" });
+    const top = async (l, extra = 70) => { const d = await drawer.boundingBox(), b = await l.boundingBox(); return { x: d.x, y: 0, width: d.width, height: Math.min(800, b.y + b.height + extra) }; };
+    await shoot("go-live-on-facebook-3.webp", { area: await top(page.getByText("Somewhere else")), marks: await mark(page.getByTestId("studio-add-facebook")) });
+    await page.getByTestId("studio-add-facebook").click();
+    const key = page.getByTestId("studio-add-key");
+    await key.waitFor();
+    await page.waitForTimeout(250);
+    await shoot("go-live-on-facebook-4.webp", { area: await top(key, 60), marks: await mark(page.getByTestId("studio-add-form-facebook").getByRole("link", { name: "Open it" })) });
+    await key.fill("FB-1234567890-demo-key");
+    await page.waitForTimeout(200);
+    await shoot("go-live-on-facebook-6.webp", { area: await top(key, 60), marks: await mark(key, page.getByTestId("studio-add-save")), phoneFocus: [0, 1] });
+    await page.getByTestId("studio-add-save").click();
+    await page.waitForTimeout(800);
+
+    await go("/host/dashboard/studio");
+    await shoot("go-live-on-facebook-7.webp", { area: { x: 520, y: 0, width: 760, height: 220 }, marks: await mark(page.getByTestId("studio-place-facebook")) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive];

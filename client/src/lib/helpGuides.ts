@@ -448,6 +448,32 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Studios", "Studio top bar (Go live + record, LIVE, Watch)", "Go live sheet", "End live"],
   },
   {
+    slug: "go-live-on-facebook",
+    section: "making",
+    title: "Go live on Facebook too",
+    lead: "Add your Facebook stream key once, and every time you go live your show goes out on your Facebook profile or Page as well.",
+    steps: [
+      { text: "In the menu, press **Studios**.", shot: "go-live-on-facebook-1.webp", alt: "The menu, with Studios highlighted" },
+      { text: "At the top, press **Connections**.", shot: "go-live-on-facebook-2.webp", alt: "Studios, with Connections highlighted at the top" },
+      { text: "Under **Add another place**, press **Facebook**.", shot: "go-live-on-facebook-3.webp", alt: "Connections, with Facebook highlighted under Add another place" },
+      { text: "Press **Open it**. Facebook's Live Producer opens in a new tab.", shot: "go-live-on-facebook-4.webp", alt: "The Facebook steps, with Open it highlighted" },
+      { text: "In Facebook, pick your profile or Page, choose **Streaming software**, tick **Use a persistent stream key**, and copy the **Stream key**.", external: true },
+      { text: "Come back, paste the key into **Stream key** and press **Add Facebook**. We've filled in the server for you.", shot: "go-live-on-facebook-6.webp", alt: "The stream key box filled in, with Add Facebook highlighted" },
+      { text: "Facebook now shows in colour at the top of **Studios**. Your next **Go live** goes there too.", shot: "go-live-on-facebook-7.webp", alt: "Studios, with the Facebook mark in colour at the top" },
+    ],
+    problems: [
+      ["It worked once, then stopped", "The key wasn't a persistent one. Tick **Use a persistent stream key** in Facebook, copy it again and add it again."],
+      ["It went to the wrong Page", "In Live Producer, pick the right Page before you copy the key."],
+      ["Someone else may have your key", "Anyone with it can go live on your Facebook. Reset it in Facebook and add the new one."],
+    ],
+    related: [
+      { title: "Go live from your studio", href: "/help/go-live-from-your-studio" },
+      { title: "Go live on YouTube with a stream key", href: "/help/youtube-stream-key" },
+      { title: "Connect your YouTube channel", href: "/help/connect-youtube" },
+    ],
+    screens: ["Studios", "Connections (Facebook add form)"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",

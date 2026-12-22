@@ -207,6 +207,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "making",
   },
   {
+    title: "Go live on Facebook too",
+    summary: "Studios, Connections, Facebook. Copy your persistent stream key from Facebook's Live Producer, paste it and press Add Facebook.",
+    href: "/help/go-live-on-facebook",
+    keywords: "facebook live stream key page profile live producer streaming software persistent stream key go live facebook multistream",
+    audience: "podcasters",
+    category: "making",
+  },
+  {
     title: "What your studio saves by itself",
     summary: "Notes, teleprompter scripts, scenes, logo, backgrounds, videos, sounds, music, uploads and slides all save on their own and open on any computer.",
     href: "/help/studio#saves",
