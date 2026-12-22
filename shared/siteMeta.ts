@@ -31,6 +31,7 @@ export const HELP_PAGES: readonly { path: string; title: string }[] = [
   { path: "/help/connect-zoom", title: "Connect Zoom" },
   { path: "/help/spotify-stats", title: "Add your Spotify numbers" },
   { path: "/help/edit-your-episode", title: "Edit your episode in Pōstify" },
+  { path: "/help/put-back-deleted", title: "Put back something you deleted" },
   { path: "/help/podcast", title: "Host your podcast: publish episodes, your RSS feed, Apple and Spotify" },
   { path: "/help/studio", title: "The Studio: invite guests, scenes, record and go live" },
   { path: "/help/guests", title: "Invite podcast guests" },

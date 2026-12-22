@@ -322,6 +322,28 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Pōstify", "Pōstify editor"],
   },
   {
+    slug: "put-back-deleted",
+    section: "start",
+    title: "Put back something you deleted",
+    lead: "Anything you delete waits in Recently deleted for 15 days. You can put it back just as it was.",
+    steps: [
+      { text: "Press your account picture at the top right, then **Recently deleted**.", shot: "put-back-deleted-1.webp", alt: "The account menu, with Recently deleted highlighted" },
+      { text: "Find what you deleted. Each item says how many days it has left.", shot: "put-back-deleted-2.webp", alt: "The Recently deleted list, with an item's days left highlighted" },
+      { text: "Press **Put it back**. It goes back where it was: an episode to your Library, a clip to its episode.", shot: "put-back-deleted-3.webp", alt: "A deleted episode, with Put it back highlighted" },
+    ],
+    problems: [
+      ["It isn't in the list", "Things stay for 15 days. After that they're gone for good."],
+      ["You want it gone now", "Press **Delete now**. That can't be undone."],
+      ["A deleted episode is still on YouTube", "Deleting here doesn't take it off YouTube. Remove it in YouTube Studio."],
+    ],
+    related: [
+      { title: "Upload a video", href: "/help/upload-a-video" },
+      { title: "Edit your episode in Pōstify", href: "/help/edit-your-episode" },
+      { title: "Change or cancel your plan", href: "/help/change-your-plan" },
+    ],
+    screens: ["Account menu", "Recently deleted"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",

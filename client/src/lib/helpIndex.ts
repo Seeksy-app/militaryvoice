@@ -425,7 +425,7 @@ export const HELP_INDEX: HelpEntry[] = [
   {
     title: "Put back something you deleted",
     summary: "Recently deleted, in your account menu: 15 days to Put it back, or Delete now.",
-    href: "/help/account#deleted",
+    href: "/help/put-back-deleted",
     keywords: "recently deleted trash restore undelete put it back delete now 15 days lost deleted by mistake recover",
     audience: "podcasters",
     category: "start",

@@ -656,5 +656,35 @@ const editYourEpisode = {
   },
 };
 
+// ---- Put back something you deleted -----------------------------------------------------------------------------
+const inDays = (n) => new Date(Date.now() + n * 86400_000 + 3600_000).toISOString();
+const putBackDeleted = {
+  slug: "put-back-deleted",
+  routes: {
+    "GET /api/host/trash": [
+      { id: 71, kind: "recording", label: "Episode 9: Lessons from the field", deletedAt: iso(-3), expiresAt: inDays(12) },
+      { id: 72, kind: "clip", label: "Why I almost didn't come home", deletedAt: iso(-6), expiresAt: inDays(9) },
+      { id: 73, kind: "asset", label: "Show artwork, old.png", deletedAt: iso(-13), expiresAt: inDays(2) },
+    ],
+  },
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    await go("/host/dashboard");
+    await page.getByTestId("topbar-account").click();
+    const item = page.getByTestId("account-trash");
+    await item.waitFor();
+    await page.waitForTimeout(250);
+    await shoot("put-back-deleted-1.webp", { area: { x: 520, y: 0, width: 760, height: 460 }, marks: await mark(page.getByTestId("topbar-account"), item), phoneFocus: [1] });
+    await item.click();
+    const ul = page.getByTestId("recently-deleted").locator("ul");
+    await page.getByTestId("trash-restore-71").waitFor();
+    await page.waitForTimeout(300);
+    const lb = await ul.boundingBox();
+    const rows = { x: lb.x - 16, y: lb.y - 16, width: lb.width + 32, height: lb.height + 32 };
+    await shoot("put-back-deleted-2.webp", { area: rows, marks: await mark(page.getByText(/days left/).first()) });
+    await shoot("put-back-deleted-3.webp", { area: rows, marks: await mark(page.getByTestId("trash-restore-71")) });
+    // Not from the phone layout yet: at 390 the page squeezes each name to a letter (sent to UI/UX, 22 Dec). The close crop reads fine.
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted];
