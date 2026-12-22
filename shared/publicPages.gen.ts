@@ -1772,7 +1772,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "2 more in the FAQ",
-    "/faq#podcast"
+    "/faq#growing"
    ],
    [
     "h3",
@@ -1834,7 +1834,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "2 more in the FAQ",
-    "/faq#podcast"
+    "/faq#growing"
    ],
    [
     "h3",

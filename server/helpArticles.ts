@@ -1102,20 +1102,13 @@ Getting started
 What does it cost?
 Your SmartLink, podcast hosting and Ask my show are free, always, on the free Growth plan. Your first Pōstify episode is free too. For more clips each month there are two plans: Scale is $19.95 a month with 30 credits, and Pro is $49 a month, paid every three months ($147), with 90 credits. You can cancel any time. See Pricing.
 Do I need a password?
-No. Each time you sign in, we email a 6-digit code to you. Your email is your account, so use the same one each time you come back.
+No. Each time you sign in, we email a 6-digit code to you. Your email is your account, so use the same one each time you come back. See Your account.
+How do I get help?
+Search the help, or press Ask Alex. If Alex can't answer, we email you the answer, and it opens in your chat the next time you're here. You can also email hello@militaryvoices.ai. See Help center.
 Can my co-host or my team use my account?
-Your co-hosts don't need an account. They join your studio on your invite link, the same way a guest does. Separate logins for a team aren't here yet: an account belongs to one email address. If you need one now, write to us.
+Your co-hosts don't need an account. They join your studio on your invite link, the same way a guest does. Separate logins for a team aren't here yet: an account belongs to one email address. See Your account.
 I deleted something by mistake. Can I get it back?
-Yes, for 15 days. Press your photo at the top right, then Recently deleted, and press Put it back. Episodes, clips, podcast episodes and whole podcasts all come back just as they were.
-Your podcast
-Can you host my podcast?
-Yes, for free. We keep your show's feed, the one web address every podcast app reads. You give it to Apple Podcasts and Spotify once. After that, each episode you publish reaches them by itself, usually within the hour. See Your podcast.
-How do I move my show here from another host?
-On your Podcast screen, paste your current feed address and your episodes come over. Then, at your old host, turn on the redirect to your new MilitaryVoices feed. Press Check the redirect here. Apple and Spotify follow within a few days, and nobody has to subscribe again. Keep your old host until they have.
-What is a SmartLink?
-Your own free page at militaryvoices.io/your-name: your podcast, your links, and a way for listeners to reach you. It comes with a free website for your show, where your episodes appear by themselves. See SmartLink.
-How do I put my show on the Events calendar?
-On your Podcast screen, press the calendar with a plus beside an episode or a recording you have scheduled. Check the title and the words, then press Add. It goes on Events with one button: Listen, Watch or See the show. Nobody signs up, and we send no emails.
+Yes, for 15 days. Press your photo at the top right, then Recently deleted, and press Put it back. It comes back just as it was. See Your account.
 Making your show
 How do I record with a guest?
 Open Studio in your dashboard and press Enter studio. Press Invite guests to copy your link and send it. Your guest doesn't need an account: they open the link, type their name and join. What you record lands in your Library. See Your studio.
@@ -1123,10 +1116,18 @@ How do I go live on my own YouTube channel?
 Connect your channel once: on Studios, press Connections, pick YouTube and press Connect YouTube. YouTube has to turn on live streaming for your channel first, which can take up to a day, so do it before your first show. Then press Go live + record in your studio. See Going out live.
 What is Pōstify, and what are credits?
 Pōstify turns an episode into short clips with captions, in tall, square and wide shapes, plus a clean episode. Credits pay for that work: an episode is 8 credits on Scale and 12 on Pro, and your first episode is free. Credits you buy don't run out. See What uses credits.
-How do I get help?
-Search the help, or press Ask Alex. If Alex can't answer, we email you the answer, and it opens in your chat the next time you're here. You can also email hello@militaryvoices.ai.
+Growing it
+Can you host my podcast?
+Yes, for free. We keep your show's feed, the one web address every podcast app reads. You give it to Apple Podcasts and Spotify once. After that, each episode you publish reaches them by itself, usually within the hour. See Your podcast.
+How do I move my show here from another host?
+On your Podcast screen, paste your current feed address and your episodes come over. At your old host, turn on the redirect to your new MilitaryVoices feed, then press Check the redirect here. Apple and Spotify follow within a few days, and nobody has to subscribe again. See Your podcast.
+What is a SmartLink?
+Your own free page at militaryvoices.io/your-name: your podcast, your links, and a way for listeners to reach you. It comes with a free website for your show, where your episodes appear by themselves. See SmartLink.
+How do I put my show on the Events calendar?
+On your Podcast screen, press the calendar with a plus beside an episode or a recording you have scheduled. Check the title and the words, then press Add. It goes on Events with one button: Listen, Watch or See the show. Nobody signs up, and we send no emails. See Your podcast.
 Still have a question?
 Ask Alex, or email hello@militaryvoices.ai and someone will get back to you as soon as possible.
+Start free
 
 === THE PODCAST MARATHON (yearly event) · www.militaryvoices.io/prepare ===
 MilitaryVoices.io — The platform for military voices

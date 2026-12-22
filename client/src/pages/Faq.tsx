@@ -26,6 +26,7 @@ export default function Faq() {
   );
 
   // The platform FAQ (PM, 22 Dec): what podcasters ask most, answered from the help articles. No Radio, no Marathon.
+  // Most asked first in each group (UI/UX); reorder from the Ask Alex question log once it has a few weeks in it.
   const start: QA[] = [
     {
       q: "What does it cost?",
@@ -42,7 +43,16 @@ export default function Faq() {
       a: (
         <>
           No. Each time you sign in, we email a 6-digit code to you. Your email is your account, so use the same one each time
-          you come back.
+          you come back. See <L href="/help/account">Your account</L>.
+        </>
+      ),
+    },
+    {
+      q: "How do I get help?",
+      a: (
+        <>
+          Search the help, or press Ask Alex. If Alex can't answer, we email you the answer, and it opens in your chat the next
+          time you're here. You can also email hello@militaryvoices.ai. See <L href="/help">Help center</L>.
         </>
       ),
     },
@@ -51,7 +61,7 @@ export default function Faq() {
       a: (
         <>
           Your co-hosts don't need an account. They join your studio on your invite link, the same way a guest does. Separate
-          logins for a team aren't here yet: an account belongs to one email address. If you need one now, write to us.
+          logins for a team aren't here yet: an account belongs to one email address. See <L href="/help/account">Your account</L>.
         </>
       ),
     },
@@ -59,50 +69,8 @@ export default function Faq() {
       q: "I deleted something by mistake. Can I get it back?",
       a: (
         <>
-          Yes, for 15 days. Press your photo at the top right, then Recently deleted, and press Put it back. Episodes, clips,
-          podcast episodes and whole podcasts all come back just as they were.
-        </>
-      ),
-    },
-  ];
-
-  const podcast: QA[] = [
-    {
-      q: "Can you host my podcast?",
-      a: (
-        <>
-          Yes, for free. We keep your show's feed, the one web address every podcast app reads. You give it to Apple Podcasts and
-          Spotify once. After that, each episode you publish reaches them by itself, usually within the hour. See{" "}
-          <L href="/help/podcast">Your podcast</L>.
-        </>
-      ),
-    },
-    {
-      q: "How do I move my show here from another host?",
-      a: (
-        <>
-          On your Podcast screen, paste your current feed address and your episodes come over. Then, at your old host, turn on
-          the redirect to your new MilitaryVoices feed. Press Check the redirect here. Apple and Spotify follow within a few days,
-          and nobody has to subscribe again. Keep your old host until they have.
-        </>
-      ),
-    },
-    {
-      q: "What is a SmartLink?",
-      a: (
-        <>
-          Your own free page at militaryvoices.io/your-name: your podcast, your links, and a way for listeners to reach you. It
-          comes with a free website for your show, where your episodes appear by themselves. See <L href="/help/smartlink">SmartLink</L>.
-        </>
-      ),
-    },
-    {
-      q: "How do I put my show on the Events calendar?",
-      a: (
-        <>
-          On your Podcast screen, press the calendar with a plus beside an episode or a recording you have scheduled. Check the
-          title and the words, then press Add. It goes on <L href="/events">Events</L> with one button: Listen, Watch or See the
-          show. Nobody signs up, and we send no emails.
+          Yes, for 15 days. Press your photo at the top right, then Recently deleted, and press Put it back. It comes back just
+          as it was. See <L href="/help/account">Your account</L>.
         </>
       ),
     },
@@ -139,12 +107,45 @@ export default function Faq() {
         </>
       ),
     },
+  ];
+
+  const growing: QA[] = [
     {
-      q: "How do I get help?",
+      q: "Can you host my podcast?",
       a: (
         <>
-          Search the <L href="/help">help</L>, or press Ask Alex. If Alex can't answer, we email you the answer, and it opens in
-          your chat the next time you're here. You can also email hello@militaryvoices.ai.
+          Yes, for free. We keep your show's feed, the one web address every podcast app reads. You give it to Apple Podcasts and
+          Spotify once. After that, each episode you publish reaches them by itself, usually within the hour. See{" "}
+          <L href="/help/podcast">Your podcast</L>.
+        </>
+      ),
+    },
+    {
+      q: "How do I move my show here from another host?",
+      a: (
+        <>
+          On your Podcast screen, paste your current feed address and your episodes come over. At your old host, turn on the
+          redirect to your new MilitaryVoices feed, then press Check the redirect here. Apple and Spotify follow within a few
+          days, and nobody has to subscribe again. See <L href="/help/podcast">Your podcast</L>.
+        </>
+      ),
+    },
+    {
+      q: "What is a SmartLink?",
+      a: (
+        <>
+          Your own free page at militaryvoices.io/your-name: your podcast, your links, and a way for listeners to reach you. It
+          comes with a free website for your show, where your episodes appear by themselves. See <L href="/help/smartlink">SmartLink</L>.
+        </>
+      ),
+    },
+    {
+      q: "How do I put my show on the Events calendar?",
+      a: (
+        <>
+          On your Podcast screen, press the calendar with a plus beside an episode or a recording you have scheduled. Check the
+          title and the words, then press Add. It goes on Events with one button: Listen, Watch or See the show. Nobody signs up,
+          and we send no emails. See <L href="/help/podcast">Your podcast</L>.
         </>
       ),
     },
@@ -212,13 +213,18 @@ export default function Faq() {
           </p>
           <div className="mt-6 text-left"><HelpSearch compact /></div>
           {/* Plain links, no pills (UI/UX). */}
-          <nav className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-medium" aria-label="FAQ sections">
+          {/* Plain links on navy (UI/UX): white/80, white on hover, underline on focus, a thin dot between. Each link stays
+              whole; on a phone they wrap, and the dot rides with the link before it, never leading a line. */}
+          <nav className="mt-5 flex flex-wrap items-center gap-y-2 text-sm font-medium" aria-label="FAQ sections">
             {[
               ["#start", "Getting started"],
-              ["#podcast", "Your podcast"],
               ["#making", "Making your show"],
-            ].map(([href, label]) => (
-              <a key={href} href={href} className="whitespace-nowrap text-white underline decoration-white/30 underline-offset-4 hover:decoration-white">{label}</a>
+              ["#growing", "Growing it"],
+            ].map(([href, label], i, all) => (
+              <span key={href} className="inline-flex items-center whitespace-nowrap">
+                <a href={href} className="rounded-sm text-white/80 underline-offset-4 hover:text-white focus-visible:text-white focus-visible:underline focus-visible:outline-none">{label}</a>
+                {i < all.length - 1 && <span className="px-3 text-white/30" aria-hidden>·</span>}
+              </span>
             ))}
           </nav>
         </div>
@@ -226,8 +232,8 @@ export default function Faq() {
 
       <div className="mx-auto flex max-w-4xl flex-col gap-12 px-4 py-14 sm:px-6">
         <Group id="start" icon={Rocket} title="Getting started" items={start} />
-        <Group id="podcast" icon={Podcast} title="Your podcast" items={podcast} />
         <Group id="making" icon={Mic2} title="Making your show" items={making} />
+        <Group id="growing" icon={Podcast} title="Growing it" items={growing} />
 
         <section className="rounded-2xl border border-border bg-muted/40 p-6 sm:p-8">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
@@ -252,10 +258,9 @@ export default function Faq() {
                   <Mail className="h-4 w-4" /> Email us
                 </Button>
               </a>
-              <Link href="/host/dashboard?start">
-                <Button className="gap-1.5 rounded-full">
-                  Start free <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
+              {/* The footer's gold Start free (UI/UX). */}
+              <Link href="/host/dashboard?start" className="inline-flex h-10 items-center gap-1.5 rounded-[8px] bg-[#F0A71F] px-5 text-sm font-bold text-[#1a1200] transition-colors hover:bg-[#e09a10] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/60" data-testid="faq-start">
+                Start free<ArrowRight className="h-4 w-4" aria-hidden />
               </Link>
             </div>
           </div>

@@ -867,7 +867,7 @@ export default function Landing({ slug }: Props) {
                     <Headphones className="h-4 w-4" /> Browse events <ArrowRight className="h-4 w-4" />
                   </Button>
                 </Link>
-                <Link href="/faq#listeners">
+                <Link href="/faq">
                   <Button
                     size="lg"
                     variant="outline"
