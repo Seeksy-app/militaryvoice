@@ -34,7 +34,7 @@ export function AddToEventsButton({ source }: { source: string }) {
     return (
       <Tooltip>
         <TooltipTrigger asChild>
-          <a href={d.pageUrl} target="_blank" rel="noreferrer" aria-label="On the Events calendar" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#053877] hover:bg-muted dark:text-[#8fb5e8]" data-testid={`events-on-${source}`}>
+          <a href={d.pageUrl} target="_blank" rel="noreferrer" aria-label="On the Events calendar" className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#067647] hover:bg-muted dark:text-[#47cd89]" data-testid={`events-on-${source}`}>
             <CalendarCheck className="h-[18px] w-[18px]" />
           </a>
         </TooltipTrigger>
@@ -123,7 +123,7 @@ function AddToEventsDialog({ draft, onClose }: { draft: ShowEventDraft; onClose:
         </div>
         <label className="block text-sm font-medium">
           Title
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} className="mt-1.5" data-testid="events-dialog-name" />
+          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={120} className="mt-1.5" placeholder="Event title" data-testid="events-dialog-name" />
         </label>
         <label className="block text-sm font-medium">
           About it
