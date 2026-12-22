@@ -1103,16 +1103,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "a",
-    "From PFC to Retired Marine to Author with Chas Henry",
-    "/event/from-pfc-to-retired-marine-to-author-with-chas-h"
-   ],
-   [
-    "a",
-    "See the show",
-    "/warriorsvoice"
-   ],
-   [
-    "a",
     "Recording with Ronald Perez",
     "/event/recording-with-ronald-perez"
    ],
@@ -1154,6 +1144,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "h2",
     "Past events"
+   ],
+   [
+    "a",
+    "Tuesday, December 22 From PFC to Retired Marine to Author with Chas Henry See the show",
+    "/event/from-pfc-to-retired-marine-to-author-with-chas-h"
    ],
    [
     "a",
@@ -4574,6 +4569,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press ⋯ on a recording, then Publish now or Schedule publish…. It shows as Live or Scheduled here."
    ],
    [
+    "p",
+    "Post its clips too. When an episode comes from a Library recording that has clips you haven't posted, the publish box has a Post associated clips? tick, next to your YouTube channel. It starts unticked. Tick it and it shows where they will go, the accounts you used on your last clip post, with a Change link to pick others. Once the episode is out (when it goes live, if you scheduled it), the clips go on your own posting queue, the first one right away and the rest one at a time. Leave it unticked and nothing is posted: you can schedule a clip or post it right away from Social, as always."
+   ],
+   [
     "h2",
     "3 Listing your show"
    ],
@@ -5536,6 +5535,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "p",
     "We remember them for your next episode. The player shows the episode only; the intro and outro are in the copy you save."
+   ],
+   [
+    "p",
+    "To put your guest on the card, press Guest card, type their name, add their photo and press Show me the card. With your voiced intro and outro on, the card is made inside them and nothing is replaced: press Done. Without them, Use it as the intro and outro puts the card on both ends. Once it's saved, the button shows a green check and the guest's name. Press it again to see their name and photo and fix a spelling."
    ],
    [
     "p",
