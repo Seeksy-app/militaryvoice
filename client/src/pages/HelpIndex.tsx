@@ -1,5 +1,5 @@
 import { Link } from "wouter";
-import { ArrowRight, ExternalLink, KeyRound, Headphones, Youtube, Handshake, Clapperboard, Globe, CreditCard, Wand2 } from "lucide-react";
+import { ArrowRight, ExternalLink, Youtube, Handshake, Clapperboard, Globe, CreditCard, Wand2 } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HelpSearch, askAlex } from "@/components/HelpSearch";
@@ -9,9 +9,7 @@ import { IconTile } from "@/components/ui/icon-tile";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
-const CATEGORY_ICON: Record<HelpCategory, typeof KeyRound> = {
-  lineup: KeyRound,
-  showday: Headphones,
+const CATEGORY_ICON: Record<HelpCategory, typeof Youtube> = {
   create: Clapperboard,
   postify: Wand2,
   youtube: Youtube,
@@ -22,15 +20,15 @@ const CATEGORY_ICON: Record<HelpCategory, typeof KeyRound> = {
 
 /** The articles people open most. Kept by hand, in the order they get asked. */
 const MOST_ASKED = [
-  "Send your slot to your own YouTube",
-  "Sign in to your dashboard",
+  "Record and go live in your studio",
+  "Get your podcast into Apple Podcasts and Spotify",
+  "Edit an episode in Pōstify",
   "Your show on your own YouTube, too",
-  "Live, or a recorded episode",
-  "Pick or change your slot",
-  "The green room on show day",
-  "Your photo and your card",
-  "When is it, and how do I watch?",
-];
+  "Invite a guest to your studio",
+  "Move your podcast here, or away, with a 301",
+  "Plans and billing",
+  "Sign in to your dashboard",
+]
 
 /** A help article opens here. The dashboard and the rest open in a new tab, so the help stays put. */
 function HelpLink({ e, className, children }: { e: HelpEntry; className: string; children: React.ReactNode }) {
@@ -76,7 +74,7 @@ export default function HelpIndex() {
           <ul className="mx-auto mt-8 grid max-w-3xl gap-x-12 gap-y-4 sm:grid-cols-2">
             {mostAsked.map((e) => (
               <li key={e.title}>
-                <HelpLink e={e} className="group inline-flex items-center gap-2 text-base font-semibold text-foreground hover:text-[#053877]">
+                <HelpLink e={e} className="group inline-flex items-center gap-2 text-base font-semibold text-foreground hover:text-[#053877] dark:hover:text-[#8fb5e8]">
                   {e.title}
                   {e.href.startsWith("/help/") || e.href.startsWith("/faq") ? <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" /> : <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />}
                 </HelpLink>
@@ -105,7 +103,7 @@ export default function HelpIndex() {
                   <ul className="mt-4 flex flex-col divide-y divide-border border-t border-border">
                     {items.map((e) => (
                       <li key={e.title}>
-                        <HelpLink e={e} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium text-foreground hover:text-[#053877]">
+                        <HelpLink e={e} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium text-foreground hover:text-[#053877] dark:hover:text-[#8fb5e8]">
                           <span>{e.title}</span>
                           {e.href.startsWith("/help/") || e.href.startsWith("/faq") ? <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" /> : <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
                         </HelpLink>
@@ -113,7 +111,7 @@ export default function HelpIndex() {
                     ))}
                     {faqCount > 0 && (
                       <li>
-                        <Link href={`/faq#${c.key === "youtube" || c.key === "grow" ? "growing" : c.key === "create" || c.key === "postify" ? "making" : "start"}`} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium text-[#053877] hover:underline">
+                        <Link href={`/faq#${c.key === "youtube" || c.key === "grow" ? "growing" : c.key === "create" || c.key === "postify" ? "making" : "start"}`} className="group flex items-center justify-between gap-3 py-2.5 text-sm font-medium text-[#053877] hover:underline dark:text-[#8fb5e8]">
                           <span>{faqCount} more in the FAQ</span>
                           <ArrowRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
                         </Link>

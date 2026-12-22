@@ -16,10 +16,8 @@ export interface HelpEntry {
   faq?: boolean;
 }
 
-export type HelpCategory = "lineup" | "showday" | "create" | "postify" | "youtube" | "grow" | "account" | "sponsors";
+export type HelpCategory = "create" | "postify" | "youtube" | "grow" | "account" | "sponsors";
 export const HELP_CATEGORIES: { key: HelpCategory; title: string; blurb: string }[] = [
-  { key: "lineup", title: "Getting on the lineup", blurb: "Your sign-in, your slot, your photo and your card." },
-  { key: "showday", title: "Show day", blurb: "The green room, going live, a recorded episode, co-hosting." },
   { key: "create", title: "Your studio and Library", blurb: "Record with guests, go live, and keep every episode and clip in one place." },
   { key: "postify", title: "Pōstify: edit and post", blurb: "Trim and cut your episode, add music, fix up clips, and post them." },
   { key: "youtube", title: "Your podcast, YouTube and Zoom", blurb: "Your show in Apple and Spotify, your segment on your channel, your Zoom recordings in your Library." },
@@ -51,7 +49,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/help/booth",
     keywords: "radio booth militaryvoices radio go on air live countdown timer on air red bar intro outro microphone camera check guest link enter radio enter my booth opens hour before leave 10 minutes early audio",
     audience: "podcasters",
-    category: "showday",
+    category: "create",
   },
   {
     title: "Get your podcast into Apple Podcasts and Spotify",
@@ -443,55 +441,7 @@ export const HELP_INDEX: HelpEntry[] = [
     href: "/host/dashboard",
     keywords: "sign in login code password email dashboard keep me signed in stay signed in",
     audience: "podcasters",
-    category: "lineup",
-  },
-  {
-    title: "Pick or change your slot",
-    summary: "Claim an open half-hour on the schedule, or move to another one from Event settings on your dashboard.",
-    href: "/schedule",
-    keywords: "slot time claim schedule change move release remove agenda when am I on",
-    audience: "podcasters",
-    category: "lineup",
-  },
-  {
-    title: "Live, or a recorded episode",
-    summary: "Go live from the green room in your window, or send us an episode you've already recorded and we roll it.",
-    href: "/prepare",
-    keywords: "pre-recorded prerecorded recorded episode upload file live format mp4 send us",
-    audience: "podcasters",
-    category: "showday",
-  },
-  {
-    title: "The green room on show day",
-    summary: "Where you wait with your camera on. Alex brings you to the stage when it's your turn. Be there 15 minutes early.",
-    href: "/prepare",
-    keywords: "green room studio camera mic show day on air stage producer alex call time",
-    audience: "podcasters",
-    category: "showday",
-  },
-  {
-    title: "Co-host an hour with Riccoh or Alex",
-    summary: "Take an hour on the main stage between shows. Pick it from Co-host Available Slots on your dashboard.",
-    href: "/host/dashboard",
-    keywords: "co-host cohost hour main stage riccoh alex between shows",
-    audience: "podcasters",
-    category: "showday",
-  },
-  {
-    title: "Your photo and your card",
-    summary: "A hi-res headshot, at least 1000 × 1000 pixels, and your show's details make your card on the lineup and the big screen.",
-    href: "/host/dashboard",
-    keywords: "photo headshot picture profile card lineup crop image hi-res high resolution size pixels blurry",
-    audience: "podcasters",
-    category: "lineup",
-  },
-  {
-    title: "Connect your social accounts",
-    summary: "Link the accounts you post from. They show as follow buttons on your card, and we post your promo cards for you.",
-    href: "/host/dashboard",
-    keywords: "social instagram tiktok facebook linkedin x threads connect accounts follow promo post upload-post",
-    audience: "podcasters",
-    category: "lineup",
+    category: "account",
   },
   {
     title: "Bring a sponsor to your segment",
@@ -500,14 +450,6 @@ export const HELP_INDEX: HelpEntry[] = [
     keywords: "sponsor sponsorship money earn share package rev revenue bring",
     audience: "podcasters",
     category: "sponsors",
-  },
-  {
-    title: "Recordings and clips after the show",
-    summary: "Your segment's recording lands in your Library, ready for Pōstify to make clips and a clean episode.",
-    href: "/help/library",
-    keywords: "recording clips download after the show video shorts captions",
-    audience: "podcasters",
-    category: "showday",
   },
   {
     title: "What does it cost?",
