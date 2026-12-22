@@ -418,6 +418,120 @@ Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
 
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/go-live-from-your-studio ===
+All help Help · Making your show
+Go live from your studio
+Stream your show to your watch page, YouTube and anywhere else you've added, and record it to your Library at the same time.
+Before you start
+To go live on YouTube, connect it once first, or paste its stream key.
+1 Step 1: In the menu, press Studios, then Open, then Enter studio.
+2 Step 2: Press Go live + record at the top right.
+3 Step 3: Check where your show goes. Each place that's on says Selected. Press it to switch that place off.
+4 Step 4: Also record to my Library is ticked, so your show is recorded too. Press Go live and record.
+5 Step 5: A red LIVE timer shows you're on. Press Watch to see what your audience sees.
+6 Step 6: To stop, press End live, then End live and stop recording, or End live, keep recording.
+If something goes wrong
+Go live and record is grey Pick at least one place: your watch page, YouTube or a stream key.
+YouTube says your channel can't go live yet Turn on live streaming in YouTube Studio. The first time can take up to a day.
+You only want to record Press Record instead. Nothing goes live.
+Related
+Connect your YouTube channel
+Go live on YouTube with a stream key
+Record in your studio
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/go-live-on-facebook ===
+All help Help · Making your show
+Go live on Facebook too
+Add your Facebook stream key once, and every time you go live your show goes out on your Facebook profile or Page as well.
+1 Step 1: In the menu, press Studios.
+2 Step 2: At the top, press Connections.
+3 Step 3: Under Add another place, press Facebook.
+4 Step 4: Press Open it. Facebook's Live Producer opens in a new tab.
+5 Step 5: In Facebook, pick your profile or Page, choose Streaming software, tick Use a persistent stream key, and copy the Stream key.
+6 Step 6: Come back, paste the key into Stream key and press Add Facebook. We've filled in the server for you.
+7 Step 7: Facebook now shows in colour at the top of Studios. Your next Go live goes there too.
+If something goes wrong
+It worked once, then stopped The key wasn't a persistent one. Tick Use a persistent stream key in Facebook, copy it again and add it again.
+It went to the wrong Page In Live Producer, pick the right Page before you copy the key.
+Someone else may have your key Anyone with it can go live on your Facebook. Reset it in Facebook and add the new one.
+Related
+Go live from your studio
+Go live on YouTube with a stream key
+Connect your YouTube channel
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/switch-scenes ===
+All help Help · Making your show
+Switch scenes in your studio
+A scene is what viewers see: you and a guest side by side, just you, or a shared screen. Switch with one click while you record or go live.
+1 Step 1: In the menu, press Studios, then Open, then Enter studio.
+2 Step 2: Your scenes are on the left. The one viewers see says ON STAGE.
+3 Step 3: Click another scene to put it on stage. Typing its number, 1 to 9, does the same.
+4 Step 4: To add a scene, press + New scene under your scenes, then pick a type, such as Two people.
+5 Step 5: To try your scenes before your guest comes, press Add a practice guest. Only you see it, and it's never recorded.
+If something goes wrong
+Your guest isn't in the scene They're backstage. Press On stage under their picture.
+A scene you don't want Press its ⋯, then Delete scene.
+A scene in the wrong place Drag it by the dots on its left.
+Related
+Bring your co-host into your studio
+Record in your studio
+Go live from your studio
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/booking-page ===
+All help Help · Growing it
+Set up your booking page
+Give guests one link where they pick a time you're free. Times already busy in your calendar don't show.
+1 Step 1: In the menu, press Guests, then Booking page.
+2 Step 2: Press Connect beside Your calendar.
+3 Step 3: Pick your calendar: Google, Outlook or Apple. Follow the steps shown to copy its address, paste it here and press Connect.
+4 Step 4: Tick Off beside your booking page, so it reads On.
+5 Step 5: Press Edit beside Hours and meetings to set your days, hours, meeting length and the gap between meetings. Press Save.
+6 Step 6: Press Copy link, the small icon beside your link, and send it to your guest. Every guest invite carries it too.
+If something goes wrong
+Your calendar won't connect Copy the address the steps name, such as Secret address in iCal format, not the public one.
+A guest booked a time you're busy Connect your calendar, so busy times come off.
+Nobody can pick a time Your booking page is off. Tick Off so it reads On.
+Related
+Invite a guest
+Find a guest
+Record in your studio
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/trim-a-clip ===
+All help Help · Growing it
+Trim a clip or change its title
+Cut a clip's start or end, or put new words in its title band. Its captions and music stay.
+1 Step 1: In the menu, under Pōstify, press Clips.
+2 Step 2: On the clip, press ⋯.
+3 Step 3: To shorten it, press Trim this clip.
+4 Step 4: Play it. Where it should start, press Start here. Where it should end, press End here. Or drag the sliders.
+5 Step 5: Press Trim the clip. The new version is ready in about a minute.
+6 Step 6: To change its title, press ⋯ again, then Edit text and captions.
+7 Step 7: Type the new Title. Short reads best, about six words. Or press Suggest titles.
+8 Step 8: Press Update clip. Every size of the clip gets the new title in about a minute.
+If something goes wrong
+Trim the clip is grey Move the start or the end first. A clip is at least 5 seconds.
+You already posted it Posts that went out keep the old version. Post it again to share the new one.
+You only want different words in the post Change Caption for your posts and press Save caption. The video stays as it is.
+Related
+Post a clip to social media
+Make clips with captions
+Edit your episode in Pōstify
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio
 Your studio: record and go live with guests
