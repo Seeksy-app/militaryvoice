@@ -8,7 +8,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { LogoLockup } from "@/components/Logo";
 import { useTheme, type ThemeMode } from "@/lib/theme";
 import { GetTheApp } from "@/components/GetTheApp";
-import { AppWindow, LayoutDashboard, CalendarCheck, Plus, Podcast, Clapperboard, Film, Upload, Globe, ChevronRight, ChevronDown, UserRound, CalendarDays, Link2, Users, Mail, MonitorPlay, Lock, LifeBuoy, Mic2, Compass, Wand2, ChevronsUpDown, LogOut, Library, Share2, Headphones, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor, Check, MoreHorizontal, BadgeCheck, CalendarClock, CreditCard, Trash2, Video, Radio, Building2, Send, Inbox, SlidersHorizontal, Menu, Plane, Scissors, ExternalLink, UserSearch, BadgeDollarSign } from "lucide-react";
+import { AppWindow, LayoutDashboard, CalendarCheck, CalendarCog, Plus, Podcast, Clapperboard, Film, Upload, Globe, ChevronRight, ChevronDown, UserRound, CalendarDays, Link2, Users, Mail, MonitorPlay, Lock, LifeBuoy, Mic2, Compass, Wand2, ChevronsUpDown, LogOut, Library, Share2, Headphones, PanelLeftClose, PanelLeftOpen, Sun, Moon, Monitor, Check, MoreHorizontal, BadgeCheck, CalendarClock, CreditCard, Trash2, Video, Radio, Building2, Send, Inbox, SlidersHorizontal, Menu, Plane, Scissors, ExternalLink, UserSearch, BadgeDollarSign } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { NotificationsMenuItem } from "@/components/Notifications";
 import { Link } from "wouter";
@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { GuideMenuItem, useGuideName } from "@/components/LoriGuide";
 import { useSiteEditor } from "@/lib/siteEditor";
 
-export type HostScreen = "dashboard" | "editProfile" | "events" | "integrations" | "promotion" | "greenroom" | "recordings" | "contacts" | "pro" | "cohost" | "analytics" | "postify" | "social" | "discovery" | "verified" | "podcast" | "page" | "billing" | "trash" | "studio" | "fans" | "myevents" | "organization" | "requests" | "opportunities" | "calendar" | "podcaststats" | "travel" | "clips" | "booking" | "findguests" | "beguest" | "website";
+export type HostScreen = "dashboard" | "editProfile" | "events" | "integrations" | "promotion" | "greenroom" | "recordings" | "contacts" | "pro" | "cohost" | "analytics" | "postify" | "social" | "discovery" | "verified" | "podcast" | "page" | "billing" | "trash" | "studio" | "fans" | "myevents" | "organization" | "requests" | "opportunities" | "calendar" | "podcaststats" | "travel" | "clips" | "booking" | "bookingpage" | "findguests" | "beguest" | "website";
 
 interface Item {
   key: HostScreen;
@@ -202,8 +202,10 @@ export function HostNav({
         // The producer console (Radio and events) only for the people who run it: admins and studio hosts on a real event.
         ...(consoleOn ? [{ key: "pro" as const, feature: "studio", label: "Studio console", hint: "The producer console for Radio and events: scenes, run of show and lower thirds", icon: SlidersHorizontal, sub: true }] : []),
         { key: "podcast", label: "Podcast", hint: "Host your show: episodes, settings, your directory listings and your downloads", icon: Podcast },
-        { key: "booking", label: "Guests", hint: "Invite a guest, find guests, or be a guest on other shows", icon: Users, parent: true },
+        { key: "booking", label: "Guests", hint: "Invite a guest, set up your booking page, find guests, or be a guest on other shows", icon: Users, parent: true },
         { key: "booking", label: "Invite a guest", hint: "Send an invite, with your booking page so they pick a time", icon: CalendarCheck, sub: true },
+        // Booking page under Guests, next to Invite a guest (Andrew via PM, 22 Dec: "Add Booking Page settings to under Guests").
+        { key: "bookingpage", label: "Booking page", hint: "Connect your calendar, turn your booking page on, and set your hours", icon: CalendarCog, sub: true },
         { key: "findguests", label: "Find guests", hint: "Search people who have been guests on podcasts, the most-booked first", icon: UserSearch, sub: true },
         { key: "beguest", label: "Be a guest", hint: "Find shows that take guests in your field, and send a pitch", icon: Mic2, sub: true },
         { key: "recordings", label: "Library", hint: "Every episode in one place: studio recordings, uploads, Zoom calls and cleaned-up versions", icon: Library },

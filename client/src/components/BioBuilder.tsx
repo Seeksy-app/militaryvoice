@@ -1909,7 +1909,7 @@ export function MeetingFields({ s, upd }: { s: Extract<BioSection, { type: "meet
       <div className="space-y-2" role="radiogroup" aria-label="Where it books">
         {opt(mine, () => bk && upd({ url: bk.url }), "My MilitaryVoices booking page",
           bk ? <><span className="break-all">{pretty}</span> · <span className="whitespace-nowrap">{bk.length} min</span>{bk.calendar ? ", free times from your calendar" : ""}</> : "Guests pick a time you're free and meet you in your Studio.",
-          bk && <span className="block space-y-1 text-[12.5px]">{!bk.on && <span className="block text-[#8a5a00] dark:text-[#F0A71F]">Your booking page is off, so this block stays hidden until you turn it on.</span>}<Link href="/host/dashboard/integrations#calendar" className="font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]">{bk.on ? "Change hours and length" : "Set it up and turn it on"}</Link></span>, "meeting-mine")}
+          bk && <span className="block space-y-1 text-[12.5px]">{!bk.on && <span className="block text-[#8a5a00] dark:text-[#F0A71F]">Your booking page is off, so this block stays hidden until you turn it on.</span>}<Link href="/host/dashboard/booking-page" className="font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]">{bk.on ? "Change hours and length" : "Set it up and turn it on"}</Link></span>, "meeting-mine")}
         {opt(!mine, () => upd({ url: bk && isOwnBooking(other, bk.handle) ? "" : other }), "Another booking link", "Calendly or any other scheduler you already use.",
           <Input value={mine ? other : s.url} onChange={(e) => { setOther(e.target.value); upd({ url: e.target.value }); }} placeholder="https://calendly.com/…" />, "meeting-other")}
       </div>

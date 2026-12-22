@@ -3592,7 +3592,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a Press your name at the top of the menu, then Integrations. Find Calendar & booking page. The Settings link on Invite a guest goes straight there."
+    "a In the menu, under Guests, press Booking page. It sits next to Invite a guest, and the Settings link on Invite a guest goes straight there."
    ],
    [
     "p",
@@ -3716,7 +3716,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Invite a guest, Find guests and Be a guest are under Guests in your menu."
+    "Invite a guest, Booking page, Find guests and Be a guest are under Guests in your menu."
    ],
    [
     "a",

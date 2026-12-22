@@ -645,7 +645,7 @@ function BackToEvent({ onGo }: { onGo: (s: "events") => void }) {
 }
 
 /** The screens the dashboard nav switches between, and their URLs. */
-const SCREENS = ["dashboard", "editProfile", "events", "promotion", "greenroom", "discovery", "verified", "recordings", "integrations", "contacts", "pro", "claim", "cohost", "analytics", "postify", "social", "podcast", "page", "billing", "trash", "studio", "fans", "myevents", "organization", "requests", "opportunities", "calendar", "podcaststats", "travel", "clips", "booking", "findguests", "beguest", "website"] as const;
+const SCREENS = ["dashboard", "editProfile", "events", "promotion", "greenroom", "discovery", "verified", "recordings", "integrations", "contacts", "pro", "claim", "cohost", "analytics", "postify", "social", "podcast", "page", "billing", "trash", "studio", "fans", "myevents", "organization", "requests", "opportunities", "calendar", "podcaststats", "travel", "clips", "booking", "bookingpage", "findguests", "beguest", "website"] as const;
 type Screen = (typeof SCREENS)[number];
 
 /** /host/dashboard/<slug> ⇄ screen. Home has no slug; the rest are lowercase. */
@@ -669,6 +669,7 @@ const SCREEN_SLUG: Record<Screen, string> = {
   travel: "travel",
   clips: "clips",
   booking: "guests",
+  bookingpage: "booking-page",
   findguests: "find-guests",
   beguest: "be-a-guest",
   website: "website",
@@ -723,7 +724,9 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
     const slug = SCREEN_SLUG[screen];
     if (!tab || !slug) return;
     // The booking page setup sat under Invite a guest (/guests#booking) until 18 Dec; it's in Integrations now.
-    if (screen === "booking" && window.location.hash === "#booking") { navigate("/host/dashboard/integrations#calendar", { replace: true }); return; }
+    // Then in Integrations (#calendar) until 22 Dec; its own page under Guests since (Andrew via PM: "under Guests").
+    if (screen === "booking" && window.location.hash === "#booking") { navigate("/host/dashboard/booking-page", { replace: true }); return; }
+    if (screen === "integrations" && window.location.hash === "#calendar") { navigate("/host/dashboard/booking-page#calendar", { replace: true }); return; }
     if (oldGuestTab) { window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.hash}`); return; }
     if (tab.toLowerCase() !== slug) window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.search}${window.location.hash}`);
   }, [tab, screen, oldGuestTab, navigate]);
@@ -1541,6 +1544,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
           <SocialScreen view="social" />
         ) : screen === "booking" ? (
           <GuestsScreen view="invite" onInvite={() => goTo("booking")} />
+        ) : screen === "bookingpage" ? (
+          <GuestsScreen view="booking" onInvite={() => goTo("booking")} />
         ) : screen === "findguests" ? (
           <GuestsScreen view="find" onInvite={() => goTo("booking")} />
         ) : screen === "website" ? (

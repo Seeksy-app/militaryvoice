@@ -6,11 +6,11 @@ import { PodcastStatsRows, useHostedHere } from "@/components/PodcastStats";
 import { platformLabel, formatFollowers, ALL_PLATFORMS } from "@/components/SocialIcons";
 import { BrandMark, BrandGroup } from "@/components/BrandMark";
 import type { ProfileRow, SocialAccount } from "@shared/schema";
-import { CalendarCheck, Check, ChevronDown, Headphones, Link2, Radio, RefreshCw, Share2, Video, Webhook } from "lucide-react";
+import { CalendarCheck, Check, ChevronDown, ChevronRight, Headphones, Link2, Radio, RefreshCw, Share2, Video, Webhook } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
 import { useRadioSwitch } from "@/lib/radioSwitch";
 import { ConnectedApps } from "@/components/ConnectedApps";
-import { BookingSetup } from "@/components/booking/BookingSetup";
+import { Link } from "wouter";
 
 /**
  * Integrations as lists you read down: your social accounts, where your
@@ -117,17 +117,17 @@ export function IntegrationsScreen({
         <LiveSettings />
       </div>
 
-      {/* The calendar and booking page (18 Dec, Andrew: "I had a hard time finding the calendar settings. I would move
-          that to settings under integrations"). The Invite page's status line links here (#calendar). */}
+      {/* The calendar and booking page moved under Guests (22 Dec, Andrew via PM: "Add Booking Page settings to under
+          Guests"). One way per job: this row only points there, for anyone who looks here first. */}
       <Overline>Guests</Overline>
-      <Group
-        id="calendar"
-        icon={<CalendarCheck className="h-4 w-4" />}
-        title="Calendar & booking page"
-        line="Guests pick a time you're free. Busy times in your calendar come off."
-      >
-        <BookingSetup />
-      </Group>
+      <div className="mb-8 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card" data-testid="calendar-moved">
+        <Row
+          icon={<IconTile icon={CalendarCheck} />}
+          name="Calendar & booking page"
+          line="Now under Guests."
+          right={<Link href="/host/dashboard/booking-page" className="inline-flex items-center gap-0.5 whitespace-nowrap text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="calendar-moved-open">Open<ChevronRight className="h-3.5 w-3.5" /></Link>}
+        />
+      </div>
 
       <Overline>Coming in</Overline>
       {/* Every way a show made somewhere else lands in the Library, together: Zoom, StreamYard/Restream/OBS, Zapier.

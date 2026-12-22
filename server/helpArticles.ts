@@ -635,7 +635,7 @@ d Ask the same questions each time? Press Save these questions as a template und
 e Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and Saved with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under Drafts at the top of the page until you press Finish and send. Save draft saves it right away.
 f When your guest answers, we email you their answers. They're also under Your invitations: press See answers next to their name.
 2 Your booking page and calendar
-a Press your name at the top of the menu, then Integrations. Find Calendar & booking page. The Settings link on Invite a guest goes straight there.
+a In the menu, under Guests, press Booking page. It sits next to Invite a guest, and the Settings link on Invite a guest goes straight there.
 b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
 c Tick On to turn your booking page on. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings.
 3 Find guests
@@ -667,7 +667,7 @@ Your saved guests are in Search profiles too, under Saved.
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.
-Invite a guest, Find guests and Be a guest are under Guests in your menu.
+Invite a guest, Booking page, Find guests and Be a guest are under Guests in your menu.
 Find a guest
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/stats ===

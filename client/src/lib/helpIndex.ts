@@ -344,7 +344,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Invite a guest onto your podcast",
-    summary: "Under Guests, press Invite a guest: we email them from you, and they answer a few questions. Your booking page is set up in Integrations.",
+    summary: "Under Guests, press Invite a guest: we email them from you, and they answer a few questions. Booking page, next to it, sets up your calendar and the times guests can pick.",
     href: "/help/guests#invite",
     keywords: "invite a guest guests menu booking page pick a time invitation sent invitations your invitations questions answers see answers template save draft drafts autosave saved automatically lost questions reload photo interview",
     audience: "podcasters",
@@ -352,9 +352,9 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Set up your booking page and calendar",
-    summary: "Your name at the top of the menu, then Integrations, Calendar & booking page: connect Google, Outlook or Apple, turn the page on, and set your hours.",
+    summary: "In the menu, under Guests, press Booking page: connect Google, Outlook or Apple, turn the page on, and set your hours.",
     href: "/help/guests#booking",
-    keywords: "booking page calendar connect google outlook apple hours availability schedule meeting length gap integrations settings",
+    keywords: "booking page calendar connect google outlook apple hours availability schedule meeting length gap guests menu integrations settings",
     audience: "podcasters",
     category: "grow",
   },

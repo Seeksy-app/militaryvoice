@@ -35,7 +35,7 @@ export default function HelpGuests() {
         </HelpSection>
 
         <HelpSection n={2} id="booking" title="Your booking page and calendar">
-          <HelpStep k="a">Press your name at the top of the menu, then <strong>Integrations</strong>. Find <strong>Calendar &amp; booking page</strong>. The <strong>Settings</strong> link on Invite a guest goes straight there.</HelpStep>
+          <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Booking page</strong>. It sits next to <strong>Invite a guest</strong>, and the <strong>Settings</strong> link on Invite a guest goes straight there.</HelpStep>
           <HelpStep k="b">Press <strong>Connect</strong> beside <strong>Your calendar</strong>, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.</HelpStep>
           <HelpStep k="c">Tick <strong>On</strong> to turn your booking page on. Press <strong>Edit</strong> beside <strong>Hours and meetings</strong> to set your hours, how long, and the gap between meetings.</HelpStep>
         </HelpSection>
@@ -81,7 +81,7 @@ export default function HelpGuests() {
 
         <HelpContact n={7} />
 
-        <HelpCta icon={Mic2} text="Invite a guest, Find guests and Be a guest are under Guests in your menu." label="Find a guest" href="/host/dashboard/find-guests" />
+        <HelpCta icon={Mic2} text="Invite a guest, Booking page, Find guests and Be a guest are under Guests in your menu." label="Find a guest" href="/host/dashboard/find-guests" />
       </HelpArticle>
       <SiteFooter />
     </div>

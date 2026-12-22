@@ -1,21 +1,23 @@
 // Guests (Andrew, 18 Dec 2026: "Yes, build it" on the new nav). The three guest jobs that were tabs on Podcast, each its
 // own page under Guests in the nav: Invite a guest, Find guests (was Book a guest) and Be a guest. They work with no
-// podcast set up here too: the invite needs no show, and the finders don't. The booking page is set up in Integrations
-// since 18 Dec (Andrew: "I had a hard time finding the calendar settings").
+// podcast set up here too: the invite needs no show, and the finders don't. The booking page has its own page here,
+// Booking page, next to Invite a guest (22 Dec, Andrew via PM: "Add Booking Page settings to under Guests"); it was in
+// Integrations from 18 Dec.
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { smartLinkShow } from "@/lib/showName";
 import { GuestInvites } from "@/components/GuestInvites";
+import { BookingSetup } from "@/components/booking/BookingSetup";
 import { GuestFinder, ShowFinder, INVITE_KEY } from "@/components/DiscoverPodcasts";
 
 type Show = { id: number; title: string; category?: string | null; subcategory?: string | null };
 type Resp = { shows: { show: Show }[] };
 
-export type GuestsView = "invite" | "find" | "be";
+export type GuestsView = "invite" | "booking" | "find" | "be";
 
 // Invite a guest has its own heading; the two finders get the page's name (their cards say what each one does).
-const TITLE: Record<GuestsView, string> = { invite: "", find: "Find guests", be: "Be a guest" };
+const TITLE: Record<GuestsView, string> = { invite: "", booking: "Booking page", find: "Find guests", be: "Be a guest" };
 
 export function GuestsScreen({ view, onInvite }: { view: GuestsView; /** Find guests → Invite to my show: open Invite a guest. */ onInvite: () => void }) {
   const q = useQuery<Resp>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json() });
@@ -38,6 +40,14 @@ export function GuestsScreen({ view, onInvite }: { view: GuestsView; /** Find gu
       {TITLE[view] && <h1 className="mb-5 text-balance text-xl font-bold text-foreground">{TITLE[view]}</h1>}
       <div>
         {view === "invite" && <GuestInvites prefill={prefill} shows={shows.map((x) => ({ id: x.id, title: x.title }))} showId={main?.id} />}
+        {view === "booking" && (
+          <>
+            <p className="-mt-3 mb-4 max-w-2xl text-sm text-muted-foreground [text-wrap:pretty]">Guests pick a time you're free. Busy times in your calendar come off.</p>
+            <div className="overflow-hidden rounded-2xl border border-border bg-card" id="calendar">
+              <BookingSetup />
+            </div>
+          </>
+        )}
         {view === "find" && <GuestFinder showTitle={first?.title ?? ""} onInvite={onInvite} />}
         {view === "be" && <ShowFinder topics={[first?.category, first?.subcategory].filter(Boolean) as string[]} />}
       </div>

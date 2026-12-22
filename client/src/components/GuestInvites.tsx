@@ -90,8 +90,8 @@ function GrowBox({ value, onChange, ...rest }: { value: string; onChange: (v: st
   return <Textarea ref={box} rows={1} value={value} onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, " "))} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} className="min-h-9 resize-none overflow-hidden py-1.5" {...rest} />;
 }
 
-/** Where the booking page and calendar are set up (Integrations, in the account menu, since 18 Dec). */
-export const BOOKING_SETUP_HREF = "/host/dashboard/integrations#calendar";
+/** Where the booking page and calendar are set up: Guests → Booking page (22 Dec; Integrations from 18 Dec). */
+export const BOOKING_SETUP_HREF = "/host/dashboard/booking-page#calendar";
 
 /**
  * One quiet line over the form: is the booking page on, is a calendar connected, and the way to its settings
