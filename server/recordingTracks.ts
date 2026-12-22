@@ -190,12 +190,17 @@ export async function onTracksEgressEnded(event: WebhookLike): Promise<"main" | 
   const file = info.fileResults?.[0];
   // EGRESS_COMPLETE is 3; a part that ended because its person left is complete too.
   const ok = Number(info.status) === 3;
+  const startedNs = bigText(file?.startedAt) || bigText(info.startedAt);
+  const endedNs = bigText(file?.endedAt) || bigText(info.endedAt);
+  // LiveKit's listing gives no file duration (live test, 22 Dec: 0 on every track), so the length falls back to end − start;
+  // without it the worker skipped the sound check and cut every file at the last part's start.
   const durNs = file?.duration ? Number(file.duration) : 0;
+  const spanMs = nsToMs(endedNs) - nsToMs(startedNs);
   await db.update(recordingTracks).set({
     status: ok ? "done" : "failed",
-    startedNs: bigText(file?.startedAt) || bigText(info.startedAt),
-    endedNs: bigText(file?.endedAt) || bigText(info.endedAt),
-    durationSec: durNs ? Math.round(durNs / 1e9) : 0,
+    startedNs,
+    endedNs,
+    durationSec: durNs ? Math.round(durNs / 1e9) : spanMs > 0 ? Math.round(spanMs / 1000) : 0,
     sizeBytes: file?.size ? Number(file.size) : 0,
     // The composite's own file, so the worker can line the parts up on it: the key LiveKit reports (what the recording
     // row keeps too), or the path we asked for when its file list comes back empty.
@@ -307,7 +312,8 @@ export async function claimTracksJob(): Promise<TracksJob | null> {
     title: rec?.title || `Recording ${main.recordingId}`,
     mainUrl: main.status === "done" && main.path.endsWith(".mp4") ? await signedRecordingUrl(main.path, 12 * 3600) : "",
     mainStartMs: nsToMs(main.startedNs),
-    mainDurSec: main.durationSec || rec?.durationSec || 0,
+    // A row filed before the end − start fallback (recordings 578 and 579) still gets a length.
+    mainDurSec: main.durationSec || rec?.durationSec || Math.max(0, Math.round((nsToMs(main.endedNs) - nsToMs(main.startedNs)) / 1000)),
     people: Array.from(people.values()),
   };
 }
