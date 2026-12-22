@@ -47,3 +47,13 @@ test("the words on the accent button read too (4.5:1), on light and dark papers 
     assert.ok(ratio(c.accent, paper) >= 4.5, `accent link ${accent} on ${paper}`);
   }
 });
+
+test("a pale cover (light yellow, pale mint, pale pink) gives an accent that reads as a link and under its button words", () => {
+  for (const rgb of [[250, 240, 120], [170, 235, 200], [250, 190, 210], [255, 230, 80]]) {
+    const brand = brandFromPixels(solid(rgb[0], rgb[1], rgb[2]));
+    assert.ok(brand, `color found in ${rgb}`);
+    const c = readableBrand(brand!);
+    assert.ok(ratio(c.accent, c.paper) >= 4.5, `accent link ${rgb}`);
+    assert.ok(ratio(onAccent(c.accent), c.accent) >= 4.5, `button words ${rgb}`);
+  }
+});
