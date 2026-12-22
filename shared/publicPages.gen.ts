@@ -1906,7 +1906,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "We use that access solely to show you which channel is connected, to create a live broadcast on your channel each time you go live (or at your booked time), and to obtain the stream endpoint we send your show to. We do not read, edit, publish or delete your existing videos, comments, captions, ratings or subscribers, and we never look at your analytics."
+    "We use that access to show you which channel is connected; to create a live broadcast on your channel each time you go live (or at your booked time) and get the stream endpoint we send your show to; and, only when you press Post or Schedule on an episode or clip and have chosen YouTube, to upload that video to your channel with the title, description, picture and captions you set. We never upload, change or delete anything on your channel on our own, we do not read, edit or delete your other videos, comments, ratings or subscribers, and we never look at your analytics."
    ],
    [
     "p",
@@ -1918,7 +1918,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Connecting uses YouTube API Services. By connecting, you agree to the YouTube Terms of Service, and Google's handling of your data is described in the Google Privacy Policy. You can revoke our access at any time from your Google security settings. We keep the refresh token only while your channel is connected; we do not store any other YouTube data, and we never share it with anyone."
+    "Connecting uses YouTube API Services. By connecting, you agree to the YouTube Terms of Service, and Google's handling of your data is described in the Google Privacy Policy. You can revoke our access at any time from your Google security settings. We keep the refresh token only while your channel is connected; we do not store any other YouTube data, other than the link to a video we uploaded for you, and we never share it with anyone."
    ],
    [
     "p",

@@ -110,10 +110,12 @@ export function PrivacyPolicy() {
           Google refresh token, your channel ID and your channel name. Nothing else.
         </p>
         <p>
-          We use that access solely to show you which channel is connected, to create a live broadcast on your channel
-          each time you go live (or at your booked time), and to obtain the stream endpoint we send your show to. We do
-          not read, edit, publish or delete your existing videos, comments, captions, ratings or subscribers, and we
-          never look at your analytics.
+          We use that access to show you which channel is connected; to create a live broadcast on your channel each
+          time you go live (or at your booked time) and get the stream endpoint we send your show to; and, only when
+          you press Post or Schedule on an episode or clip and have chosen YouTube, to upload that video to your
+          channel with the title, description, picture and captions you set. We never upload, change or delete
+          anything on your channel on our own, we do not read, edit or delete your other videos, comments, ratings or
+          subscribers, and we never look at your analytics.
         </p>
         <p>
           Disconnecting from your dashboard deletes the token, the channel ID and the channel name immediately. You can
@@ -139,7 +141,7 @@ export function PrivacyPolicy() {
           <a className="text-primary hover:underline" href="https://policies.google.com/privacy" target="_blank" rel="noreferrer">Google Privacy Policy</a>
           . You can revoke our access at any time from your{" "}
           <a className="text-primary hover:underline" href="https://security.google.com/settings/security/permissions" target="_blank" rel="noreferrer">Google security settings</a>
-          . We keep the refresh token only while your channel is connected; we do not store any other YouTube data, and
+          . We keep the refresh token only while your channel is connected; we do not store any other YouTube data, other than the link to a video we uploaded for you, and
           we never share it with anyone.
         </p>
         <p>
