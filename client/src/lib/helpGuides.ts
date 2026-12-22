@@ -498,6 +498,31 @@ export const HELP_GUIDES: HelpGuide[] = [
     screens: ["Studios", "Studio scenes panel", "New scene picker", "Studio people strip (practice guest)"],
   },
   {
+    slug: "booking-page",
+    section: "growing",
+    title: "Set up your booking page",
+    lead: "Give guests one link where they pick a time you're free. Times already busy in your calendar don't show.",
+    steps: [
+      { text: "In the menu, press **Guests**, then **Booking page**.", shot: "booking-page-1.webp", alt: "The menu, with Booking page highlighted under Guests" },
+      { text: "Press **Connect** beside **Your calendar**.", shot: "booking-page-2.webp", alt: "Booking page, with Connect highlighted beside Your calendar" },
+      { text: "Pick your calendar: Google, Outlook or Apple. Follow the steps shown to copy its address, paste it here and press **Connect**.", shot: "booking-page-3.webp", alt: "Google Calendar picked, its address pasted, and Connect highlighted" },
+      { text: "Tick **Off** beside your booking page, so it reads **On**.", shot: "booking-page-4.webp", alt: "Booking page is off, with its Off box highlighted" },
+      { text: "Press **Edit** beside **Hours and meetings** to set your days, hours, meeting length and the gap between meetings. Press **Save**.", shot: "booking-page-5.webp", alt: "Hours and meetings, with Edit highlighted" },
+      { text: "Press **Copy link**, the small icon beside your link, and send it to your guest. Every guest invite carries it too.", shot: "booking-page-6.webp", alt: "Booking page is on, with the copy button beside the link highlighted" },
+    ],
+    problems: [
+      ["Your calendar won't connect", "Copy the address the steps name, such as **Secret address in iCal format**, not the public one."],
+      ["A guest booked a time you're busy", "Connect your calendar, so busy times come off."],
+      ["Nobody can pick a time", "Your booking page is off. Tick **Off** so it reads **On**."],
+    ],
+    related: [
+      { title: "Invite a guest", href: "/help/invite-a-guest" },
+      { title: "Find a guest", href: "/help/find-a-guest" },
+      { title: "Record in your studio", href: "/help/record-in-your-studio" },
+    ],
+    screens: ["Guests → Booking page"],
+  },
+  {
     slug: "smartlink-hero",
     section: "growing",
     title: "Change the top of your SmartLink",

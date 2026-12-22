@@ -401,7 +401,7 @@ export const HELP_INDEX: HelpEntry[] = [
   {
     title: "Set up your booking page and calendar",
     summary: "In the menu, open Guests, then press Booking page: connect Google, Outlook or Apple, turn the page on, and set your hours.",
-    href: "/help/guests#booking",
+    href: "/help/booking-page",
     keywords: "booking page calendar connect google outlook apple hours availability schedule meeting length gap guests menu integrations settings",
     audience: "podcasters",
     category: "growing",

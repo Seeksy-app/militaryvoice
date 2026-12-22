@@ -38,6 +38,7 @@ export const HELP_PAGES: readonly { path: string; title: string }[] = [
   { path: "/help/go-live-from-your-studio", title: "Go live from your studio" },
   { path: "/help/go-live-on-facebook", title: "Go live on Facebook too" },
   { path: "/help/switch-scenes", title: "Switch scenes in your studio" },
+  { path: "/help/booking-page", title: "Set up your booking page" },
   { path: "/help/podcast", title: "Host your podcast: publish episodes, your RSS feed, Apple and Spotify" },
   { path: "/help/studio", title: "The Studio: invite guests, scenes, record and go live" },
   { path: "/help/guests", title: "Invite podcast guests" },
