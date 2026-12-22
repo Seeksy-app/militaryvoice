@@ -37,11 +37,24 @@ interface Item {
   status?: { text: string; tone: "green" | "red" | "gold" };
   /** Not built yet: a click says when, and goes nowhere. */
   soon?: string;
-  /** A line under the one above it, indented and always shown (Pōstify, then Clips). */
+  /** A line under the one above it, indented, inside that one's dropdown (Pōstify, then Clips). */
   sub?: boolean;
-  /** A heading line for the subs under it (Guests): it opens the first one and is never lit itself; the rail and the phone's More leave it out. */
+  /** A heading line for the subs under it (Guests): it opens and closes them and is never lit itself; the rail leaves it out. */
   parent?: boolean;
+  /** Room on the right of its line for its dropdown's chevron. */
+  chev?: boolean;
 }
+
+/** An item and the lines under it (its dropdown). */
+type Nest = { it: Item; subs: Item[] };
+/** Each sub joins the item above it. */
+function nest(items: Item[]): Nest[] {
+  const out: Nest[] = [];
+  for (const it of items) { if (it.sub && out.length) out[out.length - 1].subs.push(it); else out.push({ it, subs: [] }); }
+  return out;
+}
+/** What a dropdown is remembered by: Guests, Studios, Pōstify. */
+const nestId = (it: Item) => (it.parent ? "guests" : it.key);
 
 /**
  * The podcaster's nav, down the left — the same shape as the admin's.
@@ -176,7 +189,8 @@ export function HostNav({
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!nextBooth]);
-  const groups: { title: string; items: Item[] }[] = brand ? brandGroups : [
+  // `bare`: no heading and no folding, just a line above (the top two sections, Andrew 22 Dec).
+  const groups: { title: string; items: Item[]; bare?: boolean }[] = brand ? brandGroups : [
     // Most-used first. Promotion lives inside Events (it's about an event);
     // Profile lives in the account card at the foot; Integrations is in both.
     // An event planner's own events lead their column; everyone else can run one too.
@@ -186,8 +200,11 @@ export function HostNav({
           { key: "organization" as const, label: "Organization", hint: "Your organizer account and your team: everyone on it can run your events", icon: Building2 },
         ] }]
       : []),
+    // Two sections at the top (Andrew via PM, 22 Dec: "seperate Dashboard, Smartlink, and Website as the top section; then
+    // Studios, podcasts, guests, and make a drop down for the sub items, also add Booking Page Setting to that sub list").
     {
       title: path === "planner" ? "Your profile" : path === "creator" ? "Your content" : "Your show",
+      bare: true,
       items: [
         { key: "dashboard", label: "Dashboard", hint: "Your home base: your events, your audience and what to do next", icon: LayoutDashboard },
         { key: "page", label: "SmartLink", hint: "Your SmartLink at militaryvoices.io/you: your podcast, links, messages from listeners, and a media kit for brands", icon: Globe },
@@ -195,6 +212,12 @@ export function HostNav({
         ...(siteEditor.data ? [{ key: "website" as const, label: "Website", hint: "Your podcast website: pick a look, edit your words and colors, then publish", icon: AppWindow }] : []),
         ...(nextBooth ? [{ key: "dashboard" as const, label: "Radio", hint: "Your MilitaryVoices Radio show: it opens an hour before your time", icon: Radio, href: `/booth/${nextBooth.id}`, status: boothStatus }] : []),
         ...(cohostHours > 0 ? [{ key: "cohost" as const, label: "Co-host dashboard", hint: `The ${cohostHours} ${cohostHours === 1 ? "hour" : "hours"} you're co-hosting at the desk, and who's on with you`, icon: Mic2 }] : []),
+      ],
+    },
+    {
+      title: "Make",
+      bare: true,
+      items: [
         // The new nav (Andrew, 18 Dec 2026: "Yes, build it"): Studios above Podcast, the guest jobs in their own group,
         // podcast stats as the Podcast screen's Analytics tab.
         // Studio is the Room for every creator (20 Nov 2026, Andrew): the one we're making StreamYard-like, on every plan.
@@ -217,7 +240,8 @@ export function HostNav({
         { key: "postify", label: "Pōstify", hint: "Create short clips from your video podcast, and clean up the full episode", icon: Wand2 },
         // Clips under Pōstify (Andrew, 26 Nov); no more Beta or New tags, Upgrade stays.
         { key: "clips", label: "Clips", hint: "Every clip Pōstify made from your recordings: post, trim or retitle one", icon: Scissors, sub: true },
-        { key: "social", label: "Social", hint: "Post your clips and episodes to all your social accounts, and see what's queued", icon: Share2 },
+        // "Social media post" (Andrew via PM, 22 Dec: "let's change 'social' to 'Social media post'"); the route stays /social.
+        { key: "social", label: "Social media post", hint: "Post your clips and episodes to all your social accounts, and see what's queued", icon: Share2 },
         { key: "calendar", label: "Calendar", hint: "Your week of posts: drag to move one, and fill the open slots", icon: CalendarClock },
         { key: "analytics", label: "Rate card", hint: "Your audience as sponsors see it, and how your posts did", icon: BadgeDollarSign },
       ],
@@ -258,6 +282,18 @@ export function HostNav({
 
   const [closed, setClosed] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("mv_nav_folded") || "[]"); } catch { return []; } });
   const fold = (t: string) => setClosed((c) => { const n = c.includes(t) ? c.filter((x) => x !== t) : [...c, t]; try { localStorage.setItem("mv_nav_folded", JSON.stringify(n)); } catch { /* fine */ } return n; });
+  // Dropdowns (Andrew via PM, 22 Dec): an item with lines under it (Guests, Studios, Pōstify) opens and closes them with its
+  // chevron. Open when you're on one of its screens; otherwise as they last left it (closed at first). Phone's More too.
+  const [openSubs, setOpenSubs] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("mv_nav_open") || "{}"); } catch { return {}; } });
+  const setSub = (id: string, v: boolean) => setOpenSubs((o) => { const n = { ...o, [id]: v }; try { localStorage.setItem("mv_nav_open", JSON.stringify(n)); } catch { /* fine */ } return n; });
+  const allNests = groups.flatMap((g) => nest(g.items));
+  // Arriving on a screen inside a closed dropdown opens it, so the page you're on is always in view.
+  useEffect(() => {
+    const n = allNests.find((x) => x.subs.some((it) => it.key === screen && !it.feature));
+    if (n && !openSubs[nestId(n.it)]) setSub(nestId(n.it), true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [screen]);
+  const isOpen = (n: Nest) => openSubs[nestId(n.it)] ?? n.subs.some((it) => it.key === screen && !it.feature);
 
   const rawLink = (it: Item, compact: boolean) => {
     const Icon = it.icon;
@@ -309,7 +345,7 @@ export function HostNav({
             ? `flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium ${
                 active ? "bg-[#053877] text-white" : it.locked || it.upsell ? "bg-muted text-muted-foreground" : "bg-[#053877]/[0.06] text-foreground"
               }`
-            : `relative flex items-center gap-3 rounded-full ${it.sub ? "pl-10 pr-4 py-1.5" : "px-4 py-2"} text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#053877]/30 ${
+            : `relative flex items-center gap-3 rounded-full ${it.sub ? "pl-10 pr-4 py-1.5" : it.chev ? "pl-4 pr-10 py-2" : "px-4 py-2"} text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#053877]/30 ${
                 active
                   ? "bg-[#053877]/[0.12] font-semibold text-[#053877] dark:bg-white/[0.14] dark:text-white"
                   : it.upsell
@@ -350,6 +386,46 @@ export function HostNav({
     );
   };
 
+  // A group's lines in the column, each dropdown with its chevron and its lines under it.
+  const nested = (items: Item[]) => nest(items).map((n) => {
+    if (!n.subs.length) return link(n.it, false);
+    const id = nestId(n.it);
+    const open = isOpen(n);
+    const panel = `nav-sub-${id}`;
+    const Icon = n.it.icon;
+    const chevron = <ChevronDown className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />;
+    return (
+      <div key={`nest-${id}`} className="flex flex-col gap-0.5">
+        {n.it.parent ? (
+          // Guests is only a heading: the whole line opens and closes it.
+          <button type="button" onClick={() => setSub(id, !open)} aria-expanded={open} aria-controls={panel} className="flex items-center gap-3 rounded-full px-4 py-2 text-left text-foreground/75 outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-[#053877]/30" data-testid={`nav-host-${id}`}>
+            <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <span className="min-w-0 flex-1 text-[14px] font-medium">{n.it.label}</span>
+            {chevron}
+          </button>
+        ) : (
+          // Studios and Pōstify are pages: the name opens the page, the chevron opens the lines under it.
+          <div className="relative">
+            {link({ ...n.it, chev: true }, false)}
+            <button type="button" onClick={() => setSub(id, !open)} aria-expanded={open} aria-controls={panel} aria-label={`${open ? "Hide" : "Show"} ${n.subs.map((s) => s.label).join(", ")}`} className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full outline-none hover:bg-black/[0.06] focus-visible:ring-2 focus-visible:ring-[#053877]/30 dark:hover:bg-white/10" data-testid={`nav-toggle-${id}`}>
+              {chevron}
+            </button>
+          </div>
+        )}
+        <div id={panel} className={`${open ? "flex" : "hidden"} flex-col gap-0.5`}>{n.subs.map((s) => link(s, false))}</div>
+      </div>
+    );
+  });
+  // The phone's More: the same dropdowns. A line whose item is a tab of its own (Pōstify) stands alone.
+  const phoneItems = groups.flatMap((g) => g.items).map((it) => { const page = pageHref(it); return page ? { ...it, href: page } : it; }).flatMap((it) => (it.key === "myevents" && podcasting ? (eventsCount ? [it, greenRoomItem] : [it]) : [it]));
+  const onPhone = (it: Item) => !it.soon && (!!it.href || !PHONE_TABS.some((t) => t.key === it.key));
+  const moreNests: Nest[] = nest(phoneItems).flatMap((n) => {
+    const subs = n.subs.filter(onPhone);
+    if (n.it.parent) return subs.length ? [{ it: n.it, subs }] : [];
+    if (onPhone(n.it)) return [{ it: n.it, subs }];
+    return subs.map((it) => ({ it: { ...it, sub: false }, subs: [] }));
+  });
+
   // The account menu: the admin's way back and View as first (only for an admin), then the person's own.
   const accountMenu = (side: "top" | "right") => account && <AccountMenuContent account={account} onGo={onGo} side={side} />;
   const avatar = (size: string) => account && (account.photo ? (
@@ -366,7 +442,9 @@ export function HostNav({
         screen={screen}
         onGo={onGo}
         pathFor={pathFor}
-        more={[...groups.flatMap((g) => g.items).map((it) => { const page = pageHref(it); return page ? { ...it, href: page } : it; }).flatMap((it) => (it.key === "myevents" && podcasting ? (eventsCount ? [it, greenRoomItem] : [it]) : [it]))].filter((it) => !it.parent && !it.soon && (it.href || !PHONE_TABS.some((t) => t.key === it.key)))}
+        more={moreNests}
+        isOpen={isOpen}
+        onToggle={(n) => setSub(nestId(n.it), !isOpen(n))}
         badge={eventsCount}
         proOpen={proOpen}
       />
@@ -419,7 +497,7 @@ export function HostNav({
           </div>
           {admin && <div className="mb-1 px-1">{admin}</div>}
           {groups.filter((g) => g.title !== "Coming soon" && g.title !== "Help").map((g, i) => {
-            const foldable = g.title !== "Your show";
+            const foldable = !g.bare;
             const folded = foldable && closed.includes(g.title);
             return (
               <div key={g.title} className={i ? "mt-2 border-t border-border pt-2" : ""}>
@@ -428,7 +506,7 @@ export function HostNav({
                     {g.title} <ChevronDown className={`h-4 w-4 text-muted-foreground transition-transform ${folded ? "-rotate-90" : ""}`} />
                   </button>
                 )}
-                {!folded && <div className="flex flex-col gap-0.5">{g.items.map((it) => link(it, false))}</div>}
+                {!folded && <div className="flex flex-col gap-0.5">{nested(g.items)}</div>}
               </div>
             );
           })}
@@ -454,7 +532,7 @@ const PHONE_TABS: { key: HostScreen; label: string; icon: ComponentType<{ classN
 ];
 
 /** The phone's tab bar, fixed to the bottom above the home indicator, and its More sheet. */
-function PhoneTabs({ screen, onGo, pathFor, more, badge, proOpen }: { screen: HostScreen; onGo: (s: HostScreen, feature?: string) => void; pathFor: (s: HostScreen) => string; more: Item[]; badge: number; proOpen: boolean }) {
+function PhoneTabs({ screen, onGo, pathFor, more, isOpen, onToggle, badge, proOpen }: { screen: HostScreen; onGo: (s: HostScreen, feature?: string) => void; pathFor: (s: HostScreen) => string; more: Nest[]; isOpen: (n: Nest) => boolean; onToggle: (n: Nest) => void; badge: number; proOpen: boolean }) {
   const [open, setOpen] = useState(false);
   const inTabs = PHONE_TABS.some((t) => t.key === screen);
   const tab = (active: boolean) => `flex flex-col items-center justify-center gap-0.5 py-2 text-[10.5px] font-semibold ${active ? "text-[#F0A71F]" : "text-white/70"}`;
@@ -477,17 +555,43 @@ function PhoneTabs({ screen, onGo, pathFor, more, badge, proOpen }: { screen: Ho
         <SheetContent side="bottom" className="max-h-[80vh] overflow-y-auto rounded-t-2xl px-3 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-5">
           <SheetTitle className="px-2 text-base">More</SheetTitle>
           <div className="mt-2 grid grid-cols-1 gap-0.5">
-            {more.map((it) => {
-              const inert = !!it.locked && !proOpen;
-              const go = () => { if (inert) return; setOpen(false); if (it.href) window.location.href = it.href; else onGo(it.key, it.feature); };
+            {more.map((n) => {
+              const row = (it: Item, extra = "") => {
+                const inert = !!it.locked && !proOpen;
+                const go = () => { if (inert) return; setOpen(false); if (it.href) window.location.href = it.href; else onGo(it.key, it.feature); };
+                return (
+                  <button key={`${it.key}-${it.feature ?? it.href ?? ""}`} type="button" onClick={go} disabled={inert} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left ${screen === it.key ? "bg-[#053877]/[0.08]" : "hover:bg-muted"} disabled:opacity-50 ${extra}`} data-testid={`phone-more-${it.key}${it.feature ? `-${it.feature}` : ""}`}>
+                    <it.icon className="h-5 w-5 shrink-0 text-[#053877] dark:text-[#8fb5e8]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 text-[15px] font-medium">{it.label}{it.badge != null && <span className="rounded-full bg-[#F0A71F] px-1.5 text-[11px] font-bold text-[#1a1200]">{it.badge}</span>}{it.locked && <Lock className="h-3.5 w-3.5 opacity-60" />}</span>
+                      <span className="line-clamp-2 block text-xs text-muted-foreground [text-wrap:pretty]">{inert ? "Coming soon" : it.hint}</span>
+                    </span>
+                  </button>
+                );
+              };
+              if (!n.subs.length) return row(n.it);
+              const id = nestId(n.it);
+              const open = isOpen(n);
+              const chevron = <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${open ? "" : "-rotate-90"}`} aria-hidden />;
               return (
-                <button key={`${it.key}-${it.feature ?? it.href ?? ""}`} type="button" onClick={go} disabled={inert} className={`flex items-center gap-3 rounded-xl px-3 py-3 text-left ${screen === it.key ? "bg-[#053877]/[0.08]" : "hover:bg-muted"} disabled:opacity-50`} data-testid={`phone-more-${it.key}${it.feature ? `-${it.feature}` : ""}`}>
-                  <it.icon className="h-5 w-5 shrink-0 text-[#053877] dark:text-[#8fb5e8]" />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-2 text-[15px] font-medium">{it.label}{it.badge != null && <span className="rounded-full bg-[#F0A71F] px-1.5 text-[11px] font-bold text-[#1a1200]">{it.badge}</span>}{it.locked && <Lock className="h-3.5 w-3.5 opacity-60" />}</span>
-                    <span className="line-clamp-2 block text-xs text-muted-foreground [text-wrap:pretty]">{inert ? "Coming soon" : it.hint}</span>
-                  </span>
-                </button>
+                <div key={`more-${id}`} className="flex flex-col gap-0.5">
+                  {n.it.parent ? (
+                    <button type="button" onClick={() => onToggle(n)} aria-expanded={open} aria-controls={`more-sub-${id}`} className="flex items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-muted" data-testid={`phone-more-${id}`}>
+                      <n.it.icon className="h-5 w-5 shrink-0 text-[#053877] dark:text-[#8fb5e8]" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-[15px] font-medium">{n.it.label}</span>
+                        <span className="line-clamp-2 block text-xs text-muted-foreground [text-wrap:pretty]">{n.it.hint}</span>
+                      </span>
+                      {chevron}
+                    </button>
+                  ) : (
+                    <div className="flex items-center">
+                      {row(n.it, "min-w-0 flex-1")}
+                      <button type="button" onClick={() => onToggle(n)} aria-expanded={open} aria-controls={`more-sub-${id}`} aria-label={`${open ? "Hide" : "Show"} ${n.subs.map((s) => s.label).join(", ")}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-muted" data-testid={`phone-toggle-${id}`}>{chevron}</button>
+                    </div>
+                  )}
+                  <div id={`more-sub-${id}`} className={`${open ? "flex" : "hidden"} flex-col gap-0.5 pl-6`}>{n.subs.map((it) => row(it))}</div>
+                </div>
               );
             })}
             <div className="px-3"><GetTheApp variant="sheet" /></div>

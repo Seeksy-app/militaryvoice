@@ -208,7 +208,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Your Library: recordings and clips",
-    summary: "Recordings, Podcast episodes and Clips tabs, folders, and counts that take you places: Recordings, Clips made, and Posts sent on the Social calendar.",
+    summary: "Recordings, Podcast episodes and Clips tabs, folders, and counts that take you places: Recordings, Clips made, and Posts sent on your Calendar.",
     href: "/help/library",
     keywords: "library recordings episodes podcast episodes clips tabs counts clips made posts sent time saved hours recorded upload folders 4 clips",
     audience: "podcasters",
@@ -344,7 +344,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Invite a guest onto your podcast",
-    summary: "Under Guests, press Invite a guest: we email them from you, and they answer a few questions. Booking page, next to it, sets up your calendar and the times guests can pick.",
+    summary: "Open Guests in the menu, then press Invite a guest: we email them from you, and they answer a few questions. Booking page, next to it, sets up your calendar and the times guests can pick.",
     href: "/help/guests#invite",
     keywords: "invite a guest guests menu booking page pick a time invitation sent invitations your invitations questions answers see answers template save draft drafts autosave saved automatically lost questions reload photo interview",
     audience: "podcasters",
@@ -352,7 +352,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Set up your booking page and calendar",
-    summary: "In the menu, under Guests, press Booking page: connect Google, Outlook or Apple, turn the page on, and set your hours.",
+    summary: "In the menu, open Guests, then press Booking page: connect Google, Outlook or Apple, turn the page on, and set your hours.",
     href: "/help/guests#booking",
     keywords: "booking page calendar connect google outlook apple hours availability schedule meeting length gap guests menu integrations settings",
     audience: "podcasters",
@@ -360,7 +360,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Find a guest for your show",
-    summary: "Under Guests, press Find guests: search, then Invite to my show, Find their email, or Save to Guests.",
+    summary: "Open Guests in the menu, then press Find guests: search, then Invite to my show, Find their email, or Save to Guests.",
     href: "/help/guests#find",
     keywords: "book a guest find guests guests menu invite to my show find their email save to guests discovery podchaser interview",
     audience: "podcasters",
@@ -368,7 +368,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Pitch yourself as a guest",
-    summary: "Under Guests, press Be a guest: find shows that take guests, then Write my pitch and send it from your own email.",
+    summary: "Open Guests in the menu, then press Be a guest: find shows that take guests, then Write my pitch and send it from your own email.",
     href: "/help/guests#pitch",
     keywords: "be a guest pitch yourself write my pitch shows guest appearance open in my email",
     audience: "podcasters",

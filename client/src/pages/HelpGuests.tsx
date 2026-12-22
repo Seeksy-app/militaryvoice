@@ -22,11 +22,11 @@ export default function HelpGuests() {
       <HelpArticle
         eyebrow="Help · Guests"
         title="Guests: invite one, find one, or be one"
-        lead={<><strong>Guests</strong> in your menu has three pages: <strong>Invite a guest</strong>, <strong>Find guests</strong> and <strong>Be a guest</strong>. The two finders search {ADDONS.discovery.name} for you. It's included with {PLANS.pro.name}, and is a {cents(ADDONS.discovery.cents)} a month add-on on {PLANS.creator.name}.</>}
+        lead={<><strong>Guests</strong> in your menu opens to four pages: <strong>Invite a guest</strong>, <strong>Booking page</strong>, <strong>Find guests</strong> and <strong>Be a guest</strong>. The two finders search {ADDONS.discovery.name} for you. It's included with {PLANS.pro.name}, and is a {cents(ADDONS.discovery.cents)} a month add-on on {PLANS.creator.name}.</>}
         toc={[["#invite", "Invite a guest"], ["#booking", "Your booking page"], ["#find", "Find guests"], ["#email", "Find their email"], ["#pitch", "Be a guest"], ["#saved", "Search and Saved"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="invite" title="Invite a guest">
-          <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Invite a guest</strong>.</HelpStep>
+          <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Invite a guest</strong>.</HelpStep>
           <HelpStep k="b">Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under <strong>For which show?</strong> It starts on the show your SmartLink is for.</HelpStep>
           <HelpStep k="c">Want them to pick the time? Tick <strong>Let them pick a time from your booking page</strong>. The line above the form says if your booking page is on, with a link to its settings.</HelpStep>
           <HelpStep k="d">Ask the same questions each time? Press <strong>Save these questions as a template</strong> under your questions, or <strong>Save as template</strong> at the bottom, and name it. Next time, pick it from <strong>Use a template</strong> at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.</HelpStep>
@@ -35,13 +35,13 @@ export default function HelpGuests() {
         </HelpSection>
 
         <HelpSection n={2} id="booking" title="Your booking page and calendar">
-          <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Booking page</strong>. It sits next to <strong>Invite a guest</strong>, and the <strong>Settings</strong> link on Invite a guest goes straight there.</HelpStep>
+          <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Booking page</strong>. It sits under <strong>Invite a guest</strong>, and the <strong>Settings</strong> link on Invite a guest goes straight there.</HelpStep>
           <HelpStep k="b">Press <strong>Connect</strong> beside <strong>Your calendar</strong>, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.</HelpStep>
           <HelpStep k="c">Tick <strong>On</strong> to turn your booking page on. Press <strong>Edit</strong> beside <strong>Hours and meetings</strong> to set your hours, how long, and the gap between meetings.</HelpStep>
         </HelpSection>
 
         <HelpSection n={3} id="find" title="Find guests">
-          <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Find guests</strong>.</HelpStep>
+          <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Find guests</strong>.</HelpStep>
           <HelpStep k="b">Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.</HelpStep>
           <HelpStep k="c">Open someone. Under <strong>Book them</strong>:</HelpStep>
           <ul className="mt-3 list-disc space-y-2 pl-12">
@@ -62,7 +62,7 @@ export default function HelpGuests() {
         </HelpSection>
 
         <HelpSection n={5} id="pitch" title="Be a guest">
-          <HelpStep k="a">In the menu, under <strong>Guests</strong>, press <strong>Be a guest</strong>.</HelpStep>
+          <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Be a guest</strong>.</HelpStep>
           <HelpStep k="b">Search what you'd talk about: leadership, transition, faith. You'll see podcasts that have guests and put out an episode in the last 90 days.</HelpStep>
           <HelpStep k="c">Open one to see its host and how to reach them.</HelpStep>
           <HelpStep k="d">Under <strong>Pitch yourself</strong>, say what you'd talk about (or leave it and we'll suggest), then press <strong>Write my pitch</strong>. SI writes it from your SmartLink and your show.</HelpStep>
@@ -81,7 +81,7 @@ export default function HelpGuests() {
 
         <HelpContact n={7} />
 
-        <HelpCta icon={Mic2} text="Invite a guest, Booking page, Find guests and Be a guest are under Guests in your menu." label="Find a guest" href="/host/dashboard/find-guests" />
+        <HelpCta icon={Mic2} text="Press Guests in your menu for Invite a guest, Booking page, Find guests and Be a guest." label="Find a guest" href="/host/dashboard/find-guests" />
       </HelpArticle>
       <SiteFooter />
     </div>

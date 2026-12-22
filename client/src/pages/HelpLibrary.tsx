@@ -28,7 +28,7 @@ export default function HelpLibrary() {
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li><strong>Recordings →</strong> shows your recordings.</li>
             <li><strong>Clips made →</strong> shows every clip.</li>
-            <li><strong>Posts sent →</strong> opens your calendar on the Social screen.</li>
+            <li><strong>Posts sent →</strong> opens your Calendar.</li>
             <li><strong>Hours recorded</strong> and <strong>Time saved</strong> (what Pōstify took out of your clean episodes) are just to know.</li>
           </ul>
           <p className="mt-3">To add a video, drop it on the upload box beside them. Record on Zoom? Connect Zoom and your recordings come in by themselves. See <Link href="/help/zoom" className="font-medium text-primary hover:underline">Zoom recordings</Link>.</p>

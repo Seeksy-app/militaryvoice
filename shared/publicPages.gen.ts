@@ -3064,7 +3064,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time."
+    "Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social media post screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time."
    ],
    [
     "p",
@@ -3140,7 +3140,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the Social screen, press Delete from queue, then post the fixed clip again. There's no undo once the spellings are merged, so check the ticks before you press the button."
+    "Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the Social media post screen, press Delete from queue, then post the fixed clip again. There's no undo once the spellings are merged, so check the ticks before you press the button."
    ],
    [
     "h2",
@@ -3539,7 +3539,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  },
  "/help/guests": {
   "title": "Guests: invite, find, or be one — MilitaryVoices.io help",
-  "description": "Guests in your menu has three pages: Invite a guest, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.",
+  "description": "Guests in your menu opens to four pages: Invite a guest, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.",
   "blocks": [
    [
     "a",
@@ -3556,7 +3556,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Guests in your menu has three pages: Invite a guest, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale."
+    "Guests in your menu opens to four pages: Invite a guest, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale."
    ],
    [
     "h2",
@@ -3564,7 +3564,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a In the menu, under Guests, press Invite a guest."
+    "a In the menu, press Guests to open it, then press Invite a guest."
    ],
    [
     "p",
@@ -3592,7 +3592,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a In the menu, under Guests, press Booking page. It sits next to Invite a guest, and the Settings link on Invite a guest goes straight there."
+    "a In the menu, press Guests to open it, then press Booking page. It sits under Invite a guest, and the Settings link on Invite a guest goes straight there."
    ],
    [
     "p",
@@ -3608,7 +3608,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a In the menu, under Guests, press Find guests."
+    "a In the menu, press Guests to open it, then press Find guests."
    ],
    [
     "p",
@@ -3660,7 +3660,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a In the menu, under Guests, press Be a guest."
+    "a In the menu, press Guests to open it, then press Be a guest."
    ],
    [
     "p",
@@ -3716,7 +3716,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Invite a guest, Booking page, Find guests and Be a guest are under Guests in your menu."
+    "Press Guests in your menu for Invite a guest, Booking page, Find guests and Be a guest."
    ],
    [
     "a",
@@ -4008,11 +4008,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "A picture: on Social, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up."
+    "A picture: on Social media post, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up."
    ],
    [
     "li",
-    "Nothing goes out until you press the button. Everything you've sent or scheduled is on the Social calendar."
+    "Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar."
    ],
    [
     "p",
@@ -4080,7 +4080,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Posts sent → opens your calendar on the Social screen."
+    "Posts sent → opens your Calendar."
    ],
    [
     "li",
@@ -4737,7 +4737,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Social: press Post on a clip, tick your accounts (YouTube, Instagram, TikTok, Facebook, LinkedIn, X, Threads), and choose Now, Next open slot or Pick a time. Everything you've scheduled is on the Social calendar."
+    "Social media post: press Post on a clip, tick your accounts (YouTube, Instagram, TikTok, Facebook, LinkedIn, X, Threads), and choose Now, Next open slot or Pick a time. Everything you've scheduled is on your Calendar."
    ],
    [
     "p",

@@ -132,7 +132,7 @@ Everything you record or upload lands in your Library: your studio's recordings,
 Press Library in the menu. Across the top you'll see your Library at a glance. The ones with an arrow are buttons:
 Recordings → shows your recordings.
 Clips made → shows every clip.
-Posts sent → opens your calendar on the Social screen.
+Posts sent → opens your Calendar.
 Hours recorded and Time saved (what Pōstify took out of your clean episodes) are just to know.
 To add a video, drop it on the upload box beside them. Record on Zoom? Connect Zoom and your recordings come in by themselves. See Zoom recordings.
 2 Recordings, Podcast episodes, Clips
@@ -249,8 +249,8 @@ The same menu has downloads for each shape, Download subtitles (.srt), Copy the 
 9 Posting
 Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, tick the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time.
 A whole episode goes to YouTube only. Instagram takes videos up to 15 minutes, and short videos do better on the other apps. So for Instagram, TikTok, Facebook, LinkedIn, X and Threads, post the episode's clips: Choose clips to post → takes you to them.
-A picture: on Social, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up.
-Nothing goes out until you press the button. Everything you've sent or scheduled is on the Social calendar.
+A picture: on Social media post, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up.
+Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar.
 Your podcast can post episodes to YouTube too. See your episodes on YouTube.
 10 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
@@ -290,7 +290,7 @@ d Paste the Spotify link under Spotify in Directory and press Save link. YouTube
 4 Your episodes on YouTube
 There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directory, under YouTube. Doing both puts every episode on your channel twice.
 Post my videos
-Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time.
+Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social media post screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time.
 Audio only
 YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directory, with a Copy button). New episodes go up on their own, and we post no videos.
 The YouTube list
@@ -309,7 +309,7 @@ b Type the right spelling, one name at a time, like a first or last name. We fil
 c We find other spellings in the episode and show the line each one is in. Tick the ones that are the same person. Leave a word unticked if it's a different word. If we missed a spelling, press Add a spelling we missed and type it.
 d Read what will change: the transcript, the title and notes, the captions, and each clip. Nothing changes until you press the last button, which shows the count, like Fix 14 places.
 For each clip, a tick means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Untick a clip and we fix its words only, so the video keeps the old spelling on screen.
-Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the Social screen, press Delete from queue, then post the fixed clip again. There's no undo once the spellings are merged, so check the ticks before you press the button.
+Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the Social media post screen, press Delete from queue, then post the fixed clip again. There's no undo once the spellings are merged, so check the ticks before you press the button.
 6 Recordings you have scheduled
 When you set a time for a recording, it shows at the top of your episode list, marked Scheduled, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your SmartLink.
 A recording lands here when you do any of these:
@@ -559,7 +559,7 @@ Back to the usual
 Edit text and captions: a bigger size, and the captions moved to the top. On a clip, press ⋯ and choose Edit text and captions. Make them bigger or smaller with Size, and under Where they sit pick Top, Middle, Lower third or Bottom, or slide them exactly where you want. Back to the usual puts them back.
 6 Out to your podcast and social
 Your podcast: press ⋯ on the episode and choose Add as an episode. It goes to Apple Podcasts, Spotify and the rest through your feed.
-Social: press Post on a clip, tick your accounts (YouTube, Instagram, TikTok, Facebook, LinkedIn, X, Threads), and choose Now, Next open slot or Pick a time. Everything you've scheduled is on the Social calendar.
+Social media post: press Post on a clip, tick your accounts (YouTube, Instagram, TikTok, Facebook, LinkedIn, X, Threads), and choose Now, Next open slot or Pick a time. Everything you've scheduled is on your Calendar.
 Nothing goes out until you press the button.
 7 Your Zoom stays yours
 We only read your cloud recordings. We never change, move or delete anything in Zoom.
@@ -628,20 +628,20 @@ Open my SmartLink
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/guests ===
 All help Help · Guests
 Guests: invite one, find one, or be one
-Guests in your menu has three pages: Invite a guest, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.
+Guests in your menu opens to four pages: Invite a guest, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.
 1 Invite a guest
-a In the menu, under Guests, press Invite a guest.
+a In the menu, press Guests to open it, then press Invite a guest.
 b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your SmartLink is for.
 c Want them to pick the time? Tick Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
 d Ask the same questions each time? Press Save these questions as a template under your questions, or Save as template at the bottom, and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.
 e Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and Saved with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under Drafts at the top of the page until you press Finish and send. Save draft saves it right away.
 f When your guest answers, we email you their answers. They're also under Your invitations: press See answers next to their name.
 2 Your booking page and calendar
-a In the menu, under Guests, press Booking page. It sits next to Invite a guest, and the Settings link on Invite a guest goes straight there.
+a In the menu, press Guests to open it, then press Booking page. It sits under Invite a guest, and the Settings link on Invite a guest goes straight there.
 b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
 c Tick On to turn your booking page on. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings.
 3 Find guests
-a In the menu, under Guests, press Find guests.
+a In the menu, press Guests to open it, then press Find guests.
 b Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.
 c Open someone. Under Book them:
 Invite to my show opens Invite a guest with their name filled in, and their email if you found it.
@@ -654,7 +654,7 @@ Used them all? Each one after that is 1 credit. Once you've paid for one, it's f
 No X account on file for them? The button is greyed out.
 See credits and Discovery Pro.
 5 Be a guest
-a In the menu, under Guests, press Be a guest.
+a In the menu, press Guests to open it, then press Be a guest.
 b Search what you'd talk about: leadership, transition, faith. You'll see podcasts that have guests and put out an episode in the last 90 days.
 c Open one to see its host and how to reach them.
 d Under Pitch yourself, say what you'd talk about (or leave it and we'll suggest), then press Write my pitch. SI writes it from your SmartLink and your show.
@@ -669,7 +669,7 @@ Your saved guests are in Search profiles too, under Saved.
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.
-Invite a guest, Booking page, Find guests and Be a guest are under Guests in your menu.
+Press Guests in your menu for Invite a guest, Booking page, Find guests and Be a guest.
 Find a guest
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/stats ===
