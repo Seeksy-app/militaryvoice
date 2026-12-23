@@ -178,7 +178,7 @@ function buildPathSteps(state: StepState, nav: StepNav): Step[] {
   if (path === "brand") return [];
   if (path === "planner") {
     return [
-      { key: "myevent", label: "Create your event", detail: "Name it, pick the day and the slot length. It stays private until we approve it.", done: Boolean(state.hasOwnEvent), cta: "Create my event", go: goTo(nav.onGoMyEvents) },
+      { key: "myevent", label: "Create your event", detail: "Name it, pick the day and the slot length. It goes live right away.", done: Boolean(state.hasOwnEvent), cta: "Create my event", go: goTo(nav.onGoMyEvents) },
       { key: "photo", label: "Add your photo", detail: "It goes on your event page as the organizer.", done: Boolean(state.hasPhoto), cta: "Add a photo", go: goTo(nav.onGoProfile) },
       { key: "discovery", label: "Find speakers in Discovery", detail: "Search military and veteran podcasters and creators by topic. 10 contact emails a month, free.", done: false, cta: "Open Discovery", go: goTo(nav.onGoDiscovery) },
       { key: "accounts", label: "Connect your social accounts", detail: "So clips from your event can go out to them.", done: state.hasAccounts, cta: "Connect accounts", go: nav.onGoIntegrations },

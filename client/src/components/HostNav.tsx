@@ -196,7 +196,7 @@ export function HostNav({
     // An event planner's own events lead their column; everyone else can run one too.
     ...(path === "planner"
       ? [{ title: "Your events", items: [
-          { key: "myevents" as const, label: "My events", hint: "Create your event, send it to us to approve, then share it and run it from the studio", icon: CalendarDays, badge: (hostsShow && eventsCount) || undefined },
+          { key: "myevents" as const, label: "My events", hint: "Create your event, share it, then run it from the studio. It goes live right away", icon: CalendarDays, badge: (hostsShow && eventsCount) || undefined },
           { key: "organization" as const, label: "Organization", hint: "Your organizer account and your team: everyone on it can run your events", icon: Building2 },
         ] }]
       : []),
