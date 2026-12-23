@@ -1019,6 +1019,12 @@ export function bookendedIds(rows: (typeof recordings.$inferSelect)[]): number[]
   return out;
 }
 /**
+ * What a new episode made from this recording starts with (PM, 23 Dec 2026). A finished file with its intro and outro
+ * already in it starts "off", so the show's own aren't put on top: Riccoh's #33 and #34 played two intros. Anything else
+ * starts "" (the show's own setting).
+ */
+export const startingBookends = (family: (typeof recordings.$inferSelect)[], recordingId: number): "" | "off" => (bookendedIds(family).includes(recordingId) ? "off" : "");
+/**
  * Its voiced edit (the show's card with the intro and outro read in) is queued, being made, or failed. A failed one
  * still holds YouTube (the team is told on Slack and re-runs it), so the plain cut never goes up in its place.
  */
@@ -1953,6 +1959,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       audioKey, mime, sizeBytes: num(b.sizeBytes) ?? 0, durationSec, recordingId,
       episodeNumber: num(b.episodeNumber) ?? (s.showType === "serial" ? null : nextEpisodeNumber(eps)),
       season: num(b.season), guid: crypto.randomUUID(), status: "draft", createdAt: now(), spotsOff: true,
+      bookends: recordingId ? startingBookends(await recordingFamily(recordingId), recordingId) : "",
       audioJob: audioKey || !recordingId ? "" : "queued", audioJobAt: audioKey || !recordingId ? "" : now(),
     }).returning();
     res.status(201).json(e);
