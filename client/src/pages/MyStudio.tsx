@@ -18,8 +18,9 @@ import {
 import { ConnectionState, DisconnectReason, LocalVideoTrack, Track, type Participant } from "livekit-client";
 import {
   ArrowLeft, Check, Circle, Clapperboard, Copy, ExternalLink, Image as ImageIcon, Loader2, LogOut, MessageSquare, Mic, MicOff, MonitorUp, MoreHorizontal, NotebookPen, Presentation,
-  ArrowDownToLine, ArrowUpToLine, Headphones, RotateCw, ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserPlus, UserRound, Users, Video, VideoOff, Volume2, X, } from "lucide-react";
+  ArrowDownToLine, ArrowUpToLine, Headphones, RotateCw, ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserCheck, UserMinus, UserPlus, UserRound, Users, Video, VideoOff, Volume2, X, } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
+import { StudioRoleContext, readCohostKey, saveCohostKey, startCohostFetch, stopCohostFetch, useIsHost, useStudioRole, type StudioRole } from "@/lib/cohost";
 import { clearStudioReturn, markStudioReturn, saveStudioSetup, takeStudioReturn } from "@/lib/studioReturn";
 import { StudioCaptions } from "@/components/captions/LiveCaptions";
 import { useToast } from "@/hooks/use-toast";
@@ -69,8 +70,10 @@ const Logo = ({ className }: { className: string }) => <img src="/logo-lockup.pn
  * API); until then the room stays phase 1, a plain grid like the recording, with no layout picker
  * (Andrew: "go, hide layouts").
  */
-type Studio = { you?: string; studioName?: string; showTitle?: string; shows?: { id: number; title: string }[]; showId?: number | null; id: number; name: string; inviteLink: string; recording: { since: string } | null; live: { since: string; watchUrl: string } | null; youtube: boolean; youtubeOn: boolean; youtubeKey?: string; youtubeLegacy?: boolean; livePage?: { on: boolean; url: string }; streams: { id: string; name: string; on: boolean }[]; ready: boolean; canRecord: boolean; v3?: boolean };
-type Conn = { url: string; token: string; name: string };
+type Studio = { you?: string; studioName?: string; showTitle?: string; shows?: { id: number; title: string }[]; showId?: number | null; id: number; name: string; inviteLink: string; recording: { since: string } | null; live: { since: string; watchUrl: string } | null; youtube: boolean; youtubeOn: boolean; youtubeKey?: string; youtubeLegacy?: boolean; livePage?: { on: boolean; url: string }; streams: { id: string; name: string; on: boolean }[]; ready: boolean; canRecord: boolean; v3?: boolean;
+  /** Co-hosts (22 Dec): who's asking, and the host's list for Make co-host / Remove co-host. */
+  role?: "host" | "cohost"; cohost?: { on: boolean; list: { identity: string; name: string }[] } };
+type Conn = { url: string; token: string; name: string; cohost?: boolean };
 type Setup = { name: string; title: string; mic: boolean; cam: boolean; micId?: string; camId?: string };
 type Tab = "show" | "look" | "banners" | "media" | "style" | "sounds" | "tips" | "people" | "notes" | "chat";
 /** Studio v2 (26 Nov): the panels that only exist with STUDIO_V3. */
@@ -206,8 +209,11 @@ export default function MyStudio({ invite }: { invite?: string }) {
           if (owner) saveStudioSetup(s);
           const r = owner
             ? await apiRequest("POST", "/api/host/my-studio/token", { name: s.name })
-            : await apiRequest("POST", `/api/my-studio/invite/${invite}/token`, { name: s.name });
-          setConn(await r.json());
+            : await apiRequest("POST", `/api/my-studio/invite/${invite}/token`, { name: s.name, ...(readCohostKey(invite!) ? { cohostKey: readCohostKey(invite!) } : {}) });
+          const c = (await r.json()) as Conn;
+          // Back in as a co-host only when the server says the seat is still theirs; otherwise a plain guest.
+          if (!owner && !c.cohost) saveCohostKey(invite!, "");
+          setConn(c);
           setSetup(s);
         }}
       />
@@ -238,9 +244,111 @@ export default function MyStudio({ invite }: { invite?: string }) {
     >
       <RoomAudioRenderer />
       <BackstageGuard />
-      <StudioFrame owner={owner} roomName={conn.name} studio={owner ? studio.data : undefined} title={setup.title} meKey={meKeyOf(invite)} onShow={clearPick} reopenGoLive={!!resume} />
+      {owner
+        ? <HostRole studio={studio.data}><StudioFrame owner roomName={conn.name} studio={studio.data} title={setup.title} meKey={meKeyOf(invite)} onShow={clearPick} reopenGoLive={!!resume} /></HostRole>
+        : <GuestRoom invite={invite!} conn={conn} title={setup.title} meKey={meKeyOf(invite)} />}
     </LiveKitRoom>
   );
+}
+
+/* ───────────────────────── Co-hosts ───────────────────────── */
+
+/**
+ * The host's side (22 Dec): with co-hosts on for their studio, Make co-host / Remove co-host on a guest's ⋯ menu and
+ * their People row. POST /api/host/my-studio/cohost {identity, on} → {cohosts}; the room marks the guest cohost "1".
+ */
+function HostRole({ studio, children }: { studio?: Studio; children: ReactNode }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const list = studio?.cohost?.list;
+  const value = useMemo<StudioRole>(() => ({
+    cohost: false,
+    show: "",
+    canMake: !!studio?.cohost?.on,
+    ids: new Set((list ?? []).map((c) => c.identity)),
+    set: async (identity, name, on) => {
+      const first = name.split(/\s+/)[0] || "They";
+      try {
+        const r = (await (await apiRequest("POST", "/api/host/my-studio/cohost", { identity, on })).json()) as { cohosts: { identity: string; name: string }[] };
+        qc.setQueryData<Studio>(["/api/host/my-studio"], (s) => (s ? { ...s, cohost: { on: s.cohost?.on ?? true, list: r.cohosts } } : s));
+        toast(on ? { title: `${first} is a co-host now`, description: "They can run the studio with you." } : { title: `${first} is a guest again` });
+      } catch (e) {
+        toast({ title: on ? `Couldn't make ${first} co-host` : `Couldn't change ${first} back to a guest`, description: say(e), variant: "destructive" });
+      }
+    },
+  }), [studio?.cohost?.on, list, qc, toast]);
+  return <StudioRoleContext.Provider value={value}>{children}</StudioRoleContext.Provider>;
+}
+
+/**
+ * The guest page. When the host makes this guest co-host (their participant gets cohost "1"), the browser claims the
+ * studio's key with its own room token and the screen becomes the host's controls (less the account's). The seat ends
+ * when the server answers 401 {cohost:false} or the host takes it away: "You're a guest again." A reconnect keeps it.
+ */
+function GuestRoom({ invite, conn, title, meKey }: { invite: string; conn: Conn; title: string; meKey: string }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const { localParticipant } = useLocalParticipant();
+  const flag = useParticipantAttribute("cohost", { participant: localParticipant }) === "1";
+  const [seat, setSeat] = useState<{ key: string; show: string } | null>(() => (conn.cohost && readCohostKey(invite) ? { key: readCohostKey(invite), show: "" } : null));
+  const [armed, setArmed] = useState(false);
+  // The room only says "not co-host" after it has said "co-host" once (attributes arrive a moment after joining).
+  const seen = useRef(false);
+  const claiming = useRef(false);
+  // After a seat ends, no claim again until the host makes them co-host afresh (the room says "not co-host", then "co-host").
+  const ended = useRef(false);
+  const over = useCallback((quiet = false) => {
+    stopCohostFetch();
+    saveCohostKey(invite, "");
+    seen.current = false;
+    ended.current = true;
+    setArmed(false);
+    setSeat(null);
+    qc.removeQueries({ predicate: (q) => String(q.queryKey[0] ?? "").startsWith("/api/host/") });
+    if (!quiet) toast({ title: "You're a guest again.", description: "The host runs the studio now." });
+  }, [invite, qc, toast]);
+
+  useEffect(() => {
+    if (flag) seen.current = true;
+    else ended.current = false;
+    if (flag && !seat && !claiming.current && !ended.current) {
+      claiming.current = true;
+      void (async () => {
+        try {
+          let r: { key: string; studioId: number; show: string } | null = null;
+          for (let i = 0; i < 2 && !r; i++) {
+            try { r = await (await apiRequest("POST", `/api/my-studio/invite/${invite}/cohost`, { token: conn.token })).json(); }
+            catch (e) {
+              // The seat is written a moment before the room says so: one more try a second later.
+              if ((e as { status?: number }).status === 403 && i === 0) { await new Promise((ok) => window.setTimeout(ok, 1000)); continue; }
+              throw e;
+            }
+          }
+          if (!r?.key) return;
+          saveCohostKey(invite, r.key);
+          setSeat({ key: r.key, show: r.show || "" });
+          toast({ title: r.show ? `You're co-hosting ${r.show}` : "You're a co-host now", description: "You can run the studio with the host." });
+        } catch { /* still a guest; the next change from the host tries again */ }
+        finally { claiming.current = false; }
+      })();
+    }
+    if (!flag && seen.current && seat) over();
+  }, [flag, seat, invite, conn.token, over, toast]);
+
+  // The key rides on the host's studio routes while co-hosting, and comes off on leaving.
+  useLayoutEffect(() => {
+    if (!seat) return;
+    startCohostFetch(seat.key, () => over());
+    setArmed(true);
+    return () => { stopCohostFetch(); setArmed(false); };
+  }, [seat, over]);
+
+  const studio = useQuery<Studio>({ queryKey: ["/api/host/my-studio"], enabled: !!seat && armed, queryFn: async () => (await apiRequest("GET", "/api/host/my-studio")).json(), retry: false, refetchInterval: 8000 });
+  const data = seat && armed && studio.data?.role === "cohost" ? studio.data : undefined;
+  const show = seat?.show || data?.showTitle || data?.name || "";
+  const value = useMemo<StudioRole>(() => ({ cohost: true, show, canMake: false, ids: new Set((data?.cohost?.list ?? []).map((c) => c.identity)), set: async () => {} }), [show, data?.cohost?.list]);
+  if (!data) return <StudioFrame key="guest" owner={false} roomName={conn.name} title={title} meKey={meKey} />;
+  return <StudioRoleContext.Provider value={value}><StudioFrame key="cohost" owner roomName={conn.name} studio={data} title={title} meKey={meKey} /></StudioRoleContext.Provider>;
 }
 
 /* ───────────────────────── Set up ───────────────────────── */
@@ -630,6 +738,10 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   const qc = useQueryClient();
   const room = useRoomContext();
   const state = useConnectionState();
+  // A co-host runs the studio like the host (owner), less what's the account's: setups, recordings, Connections,
+  // where the show goes, practice. `host` is the account's own screen.
+  const role = useStudioRole();
+  const host = owner && !role.cohost;
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled, cameraTrack } = useLocalParticipant();
   const now = useNow();
   // In the room the help bubble is just the face, so it stays off Invite a guest's Copy button (PM, 27 Nov).
@@ -678,7 +790,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   // Picking a panel always shows it, so a hidden panel never leaves a click doing nothing.
   const setTab = (t: Tab) => { setPicked(t); rail.setHidden(false); };
   const [busy, setBusy] = useState<"" | "rec" | "live">("");
-  const hosting = useQuery<{ shows: { show: { artworkUrl?: string } }[] }>({ queryKey: ["/api/host/hosting"], enabled: owner, queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
+  const hosting = useQuery<{ shows: { show: { artworkUrl?: string } }[] }>({ queryKey: ["/api/host/hosting"], enabled: host, queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
   const logo = hosting.data?.shows?.find((s) => s.show.artworkUrl)?.show.artworkUrl;
 
   // Phase 2: the owner's saved look (Podcasting) and what's on air (Engineering, in the room's metadata).
@@ -696,14 +808,15 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   const layoutScene = v3 && layoutFor ? look?.scenes.find((s) => s.id === layoutFor) : undefined;
   // Scenes ⋯ (Andrew, 24 Nov): Start from a template… and Save this setup as….
   const [setupDialog, setSetupDialog] = useState<"" | "template" | "save">("");
-  const setupMenu = editing ? <SetupMenuButton onTemplate={() => setSetupDialog("template")} onSave={() => setSetupDialog("save")} /> : null;
+  const setupMenu = editing && host ? <SetupMenuButton onTemplate={() => setSetupDialog("template")} onSave={() => setSetupDialog("save")} /> : null;
   // "recording" was a tab until 17 Dec; a remembered pick of it falls back like any other.
-  const tab: Tab = picked && (picked as string) !== "recording" && (v3 ? picked !== "look" && ((picked !== "tips" && picked !== "show") || owner) : !V3_TABS.includes(picked)) ? picked : editing ? (v3 ? "show" : "look") : "people";
+  const tab: Tab = picked && (picked as string) !== "recording" && (v3 ? picked !== "look" && (picked !== "tips" || owner) && (picked !== "show" || host) : !V3_TABS.includes(picked)) ? picked : editing ? (v3 ? (host ? "show" : "people") : "look") : "people";
 
   // Once connected, put the scene on air again so the room carries it (Engineering: call /scene after joining).
   const joined = useRef(false);
   useEffect(() => {
-    if (!editing || joined.current || state !== ConnectionState.Connected || !scene) return;
+    // A co-host joins a room the host already runs: they never put a scene on air just by arriving.
+    if (!editing || !host || joined.current || state !== ConnectionState.Connected || !scene) return;
     joined.current = true;
     kit.toScene(scene.id, true);
   }, [editing, state, scene?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -726,8 +839,9 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
     const was = studio?.recording?.since ?? "";
     try {
       set((await (await apiRequest("POST", "/api/host/my-studio/record", { on })).json()) as Studio);
-      if (on) { setSaving(null); toast({ title: "Recording to your Library" }); }
-      else if (was) setSaving({ since: was, stoppedAt: Date.now() });
+      if (on) { setSaving(null); toast({ title: host ? "Recording to your Library" : "Recording to the host's Library" }); }
+      // A co-host can't see the host's Library, so Record's place just comes back.
+      else if (was && host) setSaving({ since: was, stoppedAt: Date.now() });
     } catch (e) { toast({ title: on ? "Couldn't start recording" : "Couldn't stop recording", description: say(e), variant: "destructive" }); }
     finally { setBusy(""); void qc.invalidateQueries({ queryKey: STUDIO_HOURS_KEY }); }
   };
@@ -737,7 +851,13 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   // Only an on-stage practice guest asks first; one backstage isn't drawn, so it doesn't block (19 Dec).
   const startRecord = () => { if (practice.onStage()) setAskPractice("record"); else void record(true); };
   // Nothing picked to go live to: Go live opens Add a destination instead (the destinations mockup, 25 Nov).
-  const goLive = () => { if (studio && !anyDestinationOn(studio)) setAddDest(true); else setSheet(true); };
+  const goLive = () => {
+    if (studio && !anyDestinationOn(studio)) {
+      // Where the show goes is the host's (their stream keys and Connections).
+      if (host) setAddDest(true);
+      else toast({ title: "Nowhere to go live yet", description: "The host picks where the show goes. Ask them to pick one." });
+    } else setSheet(true);
+  };
   const openLive = () => { if (practice.onStage()) setAskPractice("live"); else goLive(); };
   // End live asks once, and says what happens to the recording (Andrew, 17 Dec, option C: "I would not be sure if it was recording").
   const [endAsk, setEndAsk] = useState(false);
@@ -784,8 +904,9 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
     if (exitTo.current) window.location.assign(exitTo.current);
   };
   const leave = (to?: string) => {
-    exitTo.current = to ?? (owner ? STUDIOS : null);
-    if (owner && (rec || live)) { setLeaving(true); return; }
+    exitTo.current = to ?? (host ? STUDIOS : null);
+    // A co-host leaving never ends the host's show, so they just leave, like a guest.
+    if (host && (rec || live)) { setLeaving(true); return; }
     void go();
   };
   const endAndLeave = async () => {
@@ -799,7 +920,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   const exit = () => leave();
   const fitStage = useStageFit();
   // The practice talk card stands beside the stage on a computer, so the stage and its row move over for it (20 Dec).
-  const talkOpen = usePracticePanelOpen() && owner;
+  const talkOpen = usePracticePanelOpen() && host;
 
   return (
     <div className="flex h-[100dvh] flex-col bg-[#f3f4f7] text-[#101828]" data-testid="my-studio" style={{ fontFamily: INTER }}>
@@ -808,7 +929,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
       {/* Guests can't see whether the host is recording, so they're told it loads next time they join. */}
       <NewVersionBar busy={owner ? !!(rec || live) : true} afterLine={owner ? "Reload after your show." : "It loads next time you join."} />
       {/* Studio hours: the owner's own, never a guest's. */}
-      {owner && <StudioHoursBar busy={!!(rec || live)} />}
+      {host && <StudioHoursBar busy={!!(rec || live)} />}
       {/* Top bar */}
       <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[#e4e7ec] bg-white px-4 lg:gap-3.5 lg:px-5" data-testid="my-studio-bar">
         <button type="button" onClick={exit} className="hidden shrink-0 sm:block" aria-label={owner ? "MilitaryVoices.io, leave to your Studios" : "MilitaryVoices.io, exit the studio"}><Logo className="h-[38px]" /></button>
@@ -821,8 +942,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
           {/* Which show a recording goes to, before Record is pressed (Andrew, 27 Nov: "yes"). From the studio, never typed in. */}
           {/* Then when it's on (28 Nov, studio-schedule-mockup): "Schedule", or the time once it's set. Phones keep only that. */}
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-[#667085]">
-            <p className="hidden truncate sm:block" data-testid="my-studio-for">{today()} · {owner ? (studio?.showTitle ? `Recording for ${studio.showTitle}` : "Your studio") : "You're a guest"}</p>
-            {owner && studio && <ScheduleControl lead={<span className="hidden sm:inline" aria-hidden>·</span>} />}
+            <p className="hidden truncate sm:block" data-testid="my-studio-for">{today()} · {role.cohost ? `You're co-hosting ${role.show}` : owner ? (studio?.showTitle ? `Recording for ${studio.showTitle}` : "Your studio") : "You're a guest"}</p>
+            {host && studio && <ScheduleControl lead={<span className="hidden sm:inline" aria-hidden>·</span>} />}
           </div>
         </div>
         {owner && studio && (
@@ -835,8 +956,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             <StudioCaptions room={room} />
             <button type="button" onClick={copyInvite} aria-label="Invite guests" title="Invite guests" className="hidden h-[42px] items-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-3 text-sm font-semibold hover:bg-[#f9fafb] lg:flex xl:px-4" data-testid="my-studio-invite"><UserPlus className="h-[18px] w-[18px]" /><span className="hidden xl:inline">Invite guests</span></button>
             {/* Where the show goes, just before Record and Go live: each circle one click on or off (25 Nov). */}
-            <DestinationBar studio={studio} live={!!live} onAdd={() => setAddDest(true)} />
-            <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />
+            {host && <DestinationBar studio={studio} live={!!live} onAdd={() => setAddDest(true)} />}
+            {host && <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />}
             {/* Record beside Go live + record (Andrew, 20 Dec: "why is record not located by live+record"): the two starts
                 together at the right, after where the show goes. Same buttons and states, the red Recording kept. */}
             <div className="flex shrink-0 items-center" data-testid="my-studio-record-slot">
@@ -905,7 +1026,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
               <LayoutPicker value={scene.layout} onPick={(layout) => kit.change((l) => ({ ...l, scenes: l.scenes.map((s) => (s.id === scene.id ? { ...s, layout } : s)) }))} />
             </div>
           )}
-          {v3 && <PhoneStudio kit={kit} onEditLayout={setLayoutFor} menu={setupMenu} show={owner ? <ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /> : undefined} />}
+          {v3 && <PhoneStudio kit={kit} onEditLayout={setLayoutFor} menu={setupMenu} show={host ? <ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /> : undefined} />}
           <Backstage kit={kit} />
           {owner && <PrompterNews onOpen={() => setTab("notes")} />}
           <PeopleStrip kit={kit} owner={owner} sharing={isScreenShareEnabled} onShare={() => void share()} onInvite={copyInvite} />
@@ -933,7 +1054,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
           <HidePanelTab hidden={rail.hidden} onToggle={() => rail.setHidden(!rail.hidden)} />
           <div className={`min-w-0 flex-1 flex-col ${rail.hidden ? "hidden" : "flex"}`}>
             {tab === "look" && editing && <LookPanel kit={kit} />}
-            {tab === "show" && v3 && owner && <><p className="border-b border-[#eef0f4] px-4 py-3 text-[15px] font-bold">Show</p><ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /></>}
+            {tab === "show" && v3 && host && <><p className="border-b border-[#eef0f4] px-4 py-3 text-[15px] font-bold">Show</p><ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /></>}
             {tab === "banners" && v3 && <BannersPanel kit={kit} />}
             {tab === "media" && v3 && <MediaPanel kit={kit} fallback={logo} />}
             {tab === "style" && v3 && <StylePanel kit={kit} />}
@@ -947,7 +1068,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {editing && !v3 && <RailButton on={!rail.hidden && tab === "look"} onClick={() => setTab("look")} icon={<Palette className="h-[22px] w-[22px]" />} label="Look" />}
             {/* Studio v2 (Andrew, 26 Nov: "Let's go back to simplicity. StreamYard has it right"): one place per job. */}
             {/* Show first and open on load (Andrew, 26 Nov: "I just don't like it when it starts out just with banners"). */}
-            {v3 && owner && <RailButton on={!rail.hidden && tab === "show"} onClick={() => setTab("show")} icon={<LayoutDashboard className="h-[22px] w-[22px]" />} label="Show" testId="rail-show" />}
+            {v3 && host && <RailButton on={!rail.hidden && tab === "show"} onClick={() => setTab("show")} icon={<LayoutDashboard className="h-[22px] w-[22px]" />} label="Show" testId="rail-show" />}
             {v3 && <RailButton on={!rail.hidden && tab === "banners"} onClick={() => setTab("banners")} icon={<Type className="h-[22px] w-[22px]" />} label="Banners" testId="rail-banners" />}
             {v3 && <RailButton on={!rail.hidden && tab === "media"} onClick={() => setTab("media")} icon={<ImageIcon className="h-[22px] w-[22px]" />} label="Media" />}
             {v3 && <RailButton on={!rail.hidden && tab === "style"} onClick={() => setTab("style")} icon={<Palette className="h-[22px] w-[22px]" />} label="Style" />}
@@ -961,11 +1082,13 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
         </>}
       </div>
 
-      {sheet && owner && studio && <GoLiveSheet studio={studio} onClose={() => setSheet(false)} onAdd={() => { setSheet(false); setAddDest(true); }} />}
-      {addDest && owner && studio && <AddDestinationSheet studio={studio} onClose={() => setAddDest(false)} />}
+      {sheet && owner && studio && (host
+        ? <GoLiveSheet studio={studio} onClose={() => setSheet(false)} onAdd={() => { setSheet(false); setAddDest(true); }} />
+        : <CohostGoLiveSheet studio={studio} onClose={() => setSheet(false)} />)}
+      {addDest && host && studio && <AddDestinationSheet studio={studio} onClose={() => setAddDest(false)} />}
       {askPractice && <PracticeAsk what={askPractice} onCancel={() => setAskPractice(null)} onGo={() => { const what = askPractice; setAskPractice(null); void endPracticeTalk(); practice.set(false); if (what === "record") void record(true); else goLive(); }} />}
-      {owner && <PracticeTalk blocked={rec || live ? "You're recording or live. Practice when the show is over." : null} micId={() => room.getActiveDevice("audioinput")} />}
-      {settings && <SettingsSheet owner={owner} onClose={() => setSettings(false)} blur={<><BlurSwitch on={blurOn} state={blurState} onChange={setBlurOn} /><BlurNote state={blurState} /></>} />}
+      {host && <PracticeTalk blocked={rec || live ? "You're recording or live. Practice when the show is over." : null} micId={() => room.getActiveDevice("audioinput")} />}
+      {settings && <SettingsSheet owner={host} onClose={() => setSettings(false)} blur={<><BlurSwitch on={blurOn} state={blurState} onChange={setBlurOn} /><BlurNote state={blurState} /></>} />}
       {endAsk && <EndLiveDialog recording={!!rec} onEnd={(stop) => void endLive(stop)} onCancel={() => setEndAsk(false)} />}
       {leaving && <LeaveDialog live={!!live} onEnd={() => void endAndLeave()} onKeep={() => { setLeaving(false); void go(); }} onCancel={() => { exitTo.current = null; setLeaving(false); }} />}
     </div>
@@ -1143,6 +1266,9 @@ function Meter({ p }: { p: Participant }) {
 
 const key = (t: TrackReferenceOrPlaceholder) => `${t.participant.identity}:${t.source}`;
 const roleOf = (p: Participant) => p.attributes?.displayTitle || p.attributes?.title || (p.attributes?.role === "host" ? "Host" : "Guest");
+const isCohost = (p: Participant, role: StudioRole) => p.attributes?.cohost === "1" || role.ids.has(p.identity);
+/** The People row's second line: "Co-host", with their title after it when they gave one. */
+const coLine = (p: Participant, role: StudioRole) => { const r = roleOf(p); return isCohost(p, role) ? (r === "Guest" ? "Co-host" : `Co-host · ${r}`) : r; };
 
 function Tile({ t, big, small }: { t: TrackReferenceOrPlaceholder; big?: boolean; small?: boolean }) {
   const speaking = useIsSpeaking(t.participant);
@@ -1168,6 +1294,7 @@ const STRIP_MIN = CARD_HOST + 176 + 176 + 16;
 
 /** Everyone in the room. The owner brings guests on stage or sends them backstage (phase 2). */
 function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit; owner: boolean; sharing: boolean; onShare: () => void; onInvite: () => void }) {
+  const isHost = useIsHost();
   const { cams } = useStageTracks();
   const scenes = !!kit.look;
   // The bigger tiles (21 Nov) mean only two fit beside the + on a laptop, so a third person sat
@@ -1221,13 +1348,13 @@ function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit;
     <div className="relative flex min-w-0" style={{ minWidth: `min(100%, ${owner ? CARD_HOST : CARD_GUEST}px)` }}>
     <div ref={row} onScroll={measure} className="flex min-w-0 snap-x gap-3 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:snap-start" data-testid="my-studio-strip">
       {cams.map((t) => <PersonTile key={key(t)} t={t} kit={kit} owner={owner} scenes={scenes} />)}
-      {owner && <PracticeTile scenes={scenes} />}
+      {owner && isHost && <PracticeTile scenes={scenes} />}
     </div>
       {more.left && <button type="button" onClick={() => nudge(-1)} aria-label="Show earlier people" className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#d0d5dd] bg-white text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.18)] hover:bg-[#f9fafb]" data-testid="strip-scroll-left"><ChevronLeft className="h-4 w-4" /></button>}
       {more.right && <button type="button" onClick={() => nudge(1)} aria-label="Show more people" className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#d0d5dd] bg-white text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.18)] hover:bg-[#f9fafb]" data-testid="strip-scroll-right"><ChevronRight className="h-4 w-4" /></button>}
     </div>
       <PresentButton kit={kit} owner={owner} sharing={sharing} canPresent={scenes && owner} onShare={onShare} onInvite={onInvite} practiceInMenu={tight} />
-      {owner && !tight && <PracticeAdd />}
+      {owner && isHost && !tight && <PracticeAdd />}
     </div>
   );
 }
@@ -1315,6 +1442,10 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
   const [menu, setMenu] = useState<null | { x: number; y: number; confirm?: boolean }>(null);
   const [busy, setBusy] = useState(false);
   const first = name.split(/\s+/)[0] || "them";
+  // Co-host (22 Dec): the host makes a guest co-host from this ⋯ menu; everyone sees "Co-host" under their name.
+  const role = useStudioRole();
+  const coAttr = useParticipantAttribute("cohost", { participant: p });
+  const co = coAttr === "1" || role.ids.has(p.identity);
   const act = async (url: string, fail: string) => {
     setBusy(true);
     try { await apiRequest("POST", url, { identity: p.identity }); setMenu(null); }
@@ -1348,13 +1479,14 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
       <div className="absolute right-2.5 top-2.5 flex h-7 items-center gap-0.5 rounded-full bg-white px-1 shadow-[0_1px_3px_rgba(16,24,40,0.25)]">
         {cam ? <span className="flex h-6 w-6 items-center justify-center text-[#475467]" aria-label="Extra camera"><Video className="h-4 w-4" /></span>
           : <span className={`flex h-6 w-6 items-center justify-center rounded-full ${muted ? "text-[#d92d20]" : speaking ? "text-[#067647]" : "text-[#475467]"}`} data-testid="strip-mic" aria-label={muted ? "Mic off" : "Mic on"}>{muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</span>}
-        {owner && (guest || cam) && (
+        {owner && (guest || cam) && !p.isLocal && (
           <button type="button" onClick={open} aria-label={`More for ${name}`} aria-expanded={!!menu} className="flex h-6 w-6 items-center justify-center rounded-full text-[#344054] hover:bg-[#f2f4f7]" data-testid="strip-more"><MoreHorizontal className="h-4 w-4" /></button>
         )}
       </div>
       <div className="flex h-8 items-center gap-1.5 px-2 text-left text-xs font-semibold">
         {cam ? <Video className="h-3.5 w-3.5 shrink-0 text-[#667085]" /> : <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />}
         <span className="min-w-0 flex-1 truncate">{name}{p.isLocal ? " (you)" : ""}</span>
+        {co && <span className="shrink-0 text-[11px] font-bold text-[#053877]" data-testid="strip-cohost">Co-host</span>}
         {scenes && (on ? (owner && (guest || cam) ? <span className="shrink-0 text-[11px] font-bold text-[#B9770E]" data-testid="strip-onstage">On stage</span> : null)
           : <span className="shrink-0 text-[11px] font-semibold text-[#667085]" data-testid="strip-backstage">Backstage</span>)}
       </div>
@@ -1362,7 +1494,7 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
           Andrew 19 Dec: "go with proposed"): Mute, and Backstage or On stage. ⋯ keeps Remove. A host can't unmute anyone. */}
       {owner && (guest || cam) && (!cam || scenes) && (
         <div className="flex gap-1.5 px-2 pb-2" data-testid="strip-controls">
-          {!cam && (
+          {!cam && !p.isLocal && (
             <button type="button" disabled={muted || busy} onClick={() => void act("/api/host/my-studio/mute", `Couldn't mute ${first}`)} className={`${tileBtn} border ${muted ? "border-[#e4e7ec] text-[#98a2b3]" : "border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]"}`} aria-label={muted ? `${name}'s mic is off` : `Mute ${name}`} data-testid="strip-mute">
               <MicOff className="h-4 w-4" />{muted ? "Mic off" : "Mute"}
             </button>
@@ -1396,6 +1528,11 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
               {cam ? <>
                 <button type="button" onClick={() => { setMenu(null); void stopExtraCamera(p.identity); }} className={`${item} text-[#b42318]`} data-testid="strip-cam-off"><VideoOff className="h-[18px] w-[18px]" /> Turn off this camera</button>
               </> : <>
+                {role.canMake && guest && (
+                  <button type="button" disabled={busy} onClick={() => { setBusy(true); void role.set(p.identity, name, !co).then(() => setMenu(null)).finally(() => setBusy(false)); }} className={item} data-testid={co ? "strip-cohost-off" : "strip-cohost-on"}>
+                    {co ? <UserMinus className="h-[18px] w-[18px]" /> : <UserCheck className="h-[18px] w-[18px]" />} {co ? "Remove co-host" : "Make co-host"}
+                  </button>
+                )}
                 <button type="button" onClick={() => setMenu({ ...menu, confirm: true })} className={`${item} text-[#b42318]`} data-testid="strip-remove"><LogOut className="h-[18px] w-[18px]" /> Remove from studio</button>
               </>}
             </>}
@@ -1629,7 +1766,8 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite, pra
   const stop = () => kit.stopPresenting();
 
   const practiceOn = usePractice().on;
-  const { data: practiceMe } = usePracticeMe(owner);
+  const isHost = useIsHost();
+  const { data: practiceMe } = usePracticeMe(owner && isHost);
   const practiceShownNow = usePracticeShown();
   const item = "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-[#101828] hover:bg-[#f2f4f7]";
   const pick = (fn: () => void) => () => { setMenu(""); fn(); };
@@ -1674,7 +1812,7 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite, pra
               <button type="button" onClick={pick(onShare)} className={item} data-testid="strip-add-screen"><MonitorUp className="h-[18px] w-[18px]" /> {sharing ? "Stop sharing screen" : "Share screen"}</button>
               {owner && extra.length < EXTRA_CAMS && <button type="button" onClick={() => void openCams()} className={item} data-testid="present-camera"><Video className="h-[18px] w-[18px]" /> Extra camera</button>}
               {owner && <><div className="my-1 h-px bg-[#eaecf0]" /><button type="button" onClick={pick(onInvite)} className={item} data-testid="strip-add-invite"><UserPlus className="h-[18px] w-[18px]" /> Invite guest</button></>}
-              {owner && !practiceOn && practiceShownNow && <button type="button" onClick={pick(() => (practiceMe?.on ? practiceCard.open(practiceMe) : practice.set(true)))} className={`${item} ${practiceInMenu ? "" : "sm:hidden"}`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
+              {owner && isHost && !practiceOn && practiceShownNow && <button type="button" onClick={pick(() => (practiceMe?.on ? practiceCard.open(practiceMe) : practice.set(true)))} className={`${item} ${practiceInMenu ? "" : "sm:hidden"}`} data-testid="present-practice"><UserRound className="h-[18px] w-[18px]" /> <span>Add a practice guest <span className="block text-[12px] font-normal text-[#667085]">Try your scenes. Only you see it.</span></span></button>}
             </>}
           </div>
         </>
@@ -1708,6 +1846,8 @@ function PanelHead({ title, line }: { title: string; line: string }) {
 
 function PeoplePanel({ owner, studio, onCopy, kit, meKey, showArt }: { owner: boolean; studio?: Studio; onCopy: () => void; kit: RoomKit; meKey: string; showArt: boolean }) {
   const people = useParticipants().filter((p) => !isPlayer(p));
+  const role = useStudioRole();
+  const [busyId, setBusyId] = useState("");
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PanelHead title="People" line={(() => { const back = people.filter((p) => p.attributes?.stage === "off").length; return back ? `${people.length} in the studio, ${back} backstage.` : `${people.length} in the studio. Everyone here is on the stage.`; })()} />
@@ -1715,7 +1855,15 @@ function PeoplePanel({ owner, studio, onCopy, kit, meKey, showArt }: { owner: bo
         {people.map((p) => (
           <li key={p.identity} className={`flex flex-wrap items-center gap-3 rounded-xl px-2 py-2 ${p.isLocal ? "bg-[#f9fafb]" : "hover:bg-[#f9fafb]"}`} data-testid={p.isLocal ? "people-me" : undefined}>
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#3a4f80] text-xs font-bold text-white">{initials(p.name || p.identity)}</div>
-            <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{p.name || p.identity}{p.isLocal ? " (you)" : ""}</p><p className="truncate text-xs text-[#667085]">{roleOf(p)}</p></div>
+            <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold">{p.name || p.identity}{p.isLocal ? " (you)" : ""}</p><p className="truncate text-xs text-[#667085]" data-testid="people-role">{coLine(p, role)}</p>
+              {role.canMake && !p.isLocal && p.identity.startsWith("guest-") && (() => {
+                const co = isCohost(p, role);
+                return (
+                  <button type="button" disabled={busyId === p.identity} onClick={() => { setBusyId(p.identity); void role.set(p.identity, p.name || p.identity, !co).finally(() => setBusyId("")); }} className="mt-0.5 inline-flex items-center gap-1 text-xs font-bold text-[#053877] hover:underline disabled:opacity-60" data-testid={co ? "people-cohost-off" : "people-cohost-on"}>
+                    {busyId === p.identity && <Loader2 className="h-3 w-3 animate-spin" />}{co ? "Remove co-host" : "Make co-host"}
+                  </button>
+                );
+              })()}</div>
             {p.isMicrophoneEnabled ? <Mic className="h-4 w-4 text-[#475467]" aria-label="Mic on" /> : <MicOff className="h-4 w-4 text-[#b42318]" aria-label="Muted" />}
             {p.isCameraEnabled ? <Video className="h-4 w-4 text-[#475467]" aria-label="Camera on" /> : <VideoOff className="h-4 w-4 text-[#98a2b3]" aria-label="Camera off" />}
             {p.isLocal && <div className="basis-full"><MyStageRow meKey={meKey} /></div>}
@@ -1730,7 +1878,7 @@ function PeoplePanel({ owner, studio, onCopy, kit, meKey, showArt }: { owner: bo
             <input readOnly value={studio.inviteLink} onFocus={(e) => e.currentTarget.select()} className="h-10 min-w-0 flex-1 truncate rounded-lg border border-[#d0d5dd] bg-white px-3 text-[13px] text-[#475467]" aria-label="Invite link" />
             <button type="button" onClick={onCopy} className="flex h-10 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold text-white" style={{ background: NAVY }}><Copy className="h-4 w-4" /> Copy</button>
           </div>
-          <NewInviteLink />
+          {!role.cohost && <NewInviteLink />}
         </div>
       )}
     </div>
@@ -1994,6 +2142,66 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
         <button type="button" onClick={onClose} className="h-12 rounded-xl px-5 text-[15px] font-semibold text-[#344054] hover:bg-[#f2f4f7]">Not yet</button>
         <button type="button" onClick={() => void start()} disabled={!anyOn || busy !== ""} className="flex h-12 items-center gap-2 rounded-xl bg-[#d92d20] px-6 text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(217,45,32,0.28)] disabled:opacity-50 disabled:shadow-none" data-testid="golive-start">
           {busy === "go" && <Loader2 className="h-4 w-4 animate-spin" />}{recordToo && !studio.recording ? "Go live and record" : "Go live"}
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/**
+ * Go live for a co-host (22 Dec): where the show goes is the host's (their keys and Connections), so it's listed, not
+ * picked. Title, Also record, and Go live work as the host's.
+ */
+function CohostGoLiveSheet({ studio, onClose }: { studio: Studio; onClose: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const [title, setTitle] = useState(`${studio.name} · ${today()}`);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [alsoRecord, setAlsoRecord] = useState(true);
+  const recordToo = !!studio.recording || (alsoRecord && studio.canRecord);
+  const set = (s: Studio) => qc.setQueryData(["/api/host/my-studio"], s);
+  const goes = [
+    ...(studio.livePage?.on ? [{ id: "page", name: "The show's watch page", icon: <img src="/icons/mv-mark.png" alt="" aria-hidden className="h-9 w-9 rounded-lg object-cover" /> }] : []),
+    ...(studio.youtube && studio.youtubeOn ? [{ id: "yt", name: "YouTube", icon: <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white ring-1 ring-black/10"><BrandMark brand="youtube" className="h-5 w-5" /></span> }] : []),
+    ...studio.streams.filter((s) => s.on).map((s) => ({ id: s.id, name: s.name, icon: <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#eef3fb] text-[#053877]"><MonitorUp className="h-[18px] w-[18px]" /></span> })),
+  ];
+  const start = async () => {
+    setBusy(true); setError("");
+    try {
+      if (recordToo && !studio.recording) set((await (await apiRequest("POST", "/api/host/my-studio/record", { on: true })).json()) as Studio);
+      set((await (await apiRequest("POST", "/api/host/my-studio/live", { on: true, title: title.trim() || studio.name })).json()) as Studio);
+      toast(recordToo ? { title: "You're live", description: "It's recording to the host's Library too." } : { title: "You're live", description: "Not recording. Press Record at the top any time." });
+      onClose();
+    } catch (e) { setError(say(e)); setBusy(false); }
+  };
+  return (
+    <Sheet onClose={onClose} width={520} testId="go-live-sheet">
+      <h2 className="text-[22px] font-bold tracking-tight">Go live</h2>
+      <p className="mt-1 text-[15px] text-[#475467]">The host picks where the show goes.</p>
+      <ul className="mt-5 space-y-2" data-testid="golive-cohost-where">
+        {goes.map((g) => (
+          <li key={g.id} className="flex items-center gap-3 rounded-xl border border-[#e4e7ec] px-3 py-2.5">
+            {g.icon}<span className="min-w-0 flex-1 truncate font-semibold">{g.name}</span><Check className="h-[18px] w-[18px] shrink-0 text-[#067647]" aria-label="On" />
+          </li>
+        ))}
+      </ul>
+      {studio.canRecord && (
+        <label className={`mt-4 flex items-start gap-3 rounded-2xl border border-[#e4e7ec] bg-white p-4 ${studio.recording ? "" : "cursor-pointer"}`}>
+          <input type="checkbox" checked={recordToo} disabled={!!studio.recording || busy} onChange={(e) => setAlsoRecord(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#067647]" data-testid="golive-also-record" />
+          <span className="min-w-0">
+            <span className="block font-semibold">Also record the show</span>
+            <span className="block text-[13px] text-[#475467]">{studio.recording ? "It's already recording. It keeps going." : recordToo ? "It goes to the host's Library for the episode and clips." : "Streaming only. You can press Record at the top any time."}</span>
+          </span>
+        </label>
+      )}
+      <label className="mt-5 block text-sm font-semibold" htmlFor="live-title">Title of the show</label>
+      <input id="live-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} className="mt-1.5 h-12 w-full rounded-xl border border-[#d0d5dd] px-4 text-[15px] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" />
+      {error && <p className="mt-3 text-sm font-medium text-[#b42318]">{error}</p>}
+      <div className="mt-6 flex items-center justify-end gap-3">
+        <button type="button" onClick={onClose} className="h-12 rounded-xl px-5 text-[15px] font-semibold text-[#344054] hover:bg-[#f2f4f7]">Not yet</button>
+        <button type="button" onClick={() => void start()} disabled={busy || !goes.length} className="flex h-12 items-center gap-2 rounded-xl bg-[#d92d20] px-6 text-[15px] font-bold text-white shadow-[0_4px_12px_rgba(217,45,32,0.28)] disabled:opacity-50 disabled:shadow-none" data-testid="golive-start">
+          {busy && <Loader2 className="h-4 w-4 animate-spin" />}{recordToo && !studio.recording ? "Go live and record" : "Go live"}
         </button>
       </div>
     </Sheet>
