@@ -135,7 +135,7 @@ const rec = (id, extra) => ({
 const clip = (id, title, startSec) => ({
   id, recordingId: 603, eventId: 0, signupId: null, email: DEMO_EMAIL, title, caption: title, reason: "", startSec, endSec: startSec + 42, transcript: "", url: "/__demo/clip.mp4",
   verticalUrl: "/__demo/clip.mp4", squareUrl: "/__demo/clip.mp4", subtitlesUrl: "", markSec: -1, sourceAssetId: 0, cutAssetId: 0, subtitle: "", editTitle: "", editSubtitle: "", editStatus: "",
-  source: "", editShapes: "", editError: "", editAt: "", captionStyle: "", editLayout: "", folderId: 0, createdAt: iso(-1),
+  source: "", editShapes: "", editError: "", editAt: "", captionStyle: "", editLayout: "", folderId: 0, createdAt: iso(-1), poster: "", posterUrls: {},
 });
 // Pōstify opens on any episode that's working, so the empty "Pick a recording" screen needs no recordings at all.
 let postifyRecs = false;
@@ -1161,6 +1161,7 @@ const trimAClip = {
     await page.waitForTimeout(800);
     // As if the host played to 0:05 and pressed Start here: the start slider moves the same thing.
     await dlg.locator('input[type="range"]').first().fill("5");
+    await page.mouse.move(2, 2); // off "Create thumbnail from here", which underlines under the pointer
     await page.waitForTimeout(400);
     const db = await dlg.boundingBox();
     const dArea = { x: db.x - 16, y: Math.max(0, db.y - 16), width: db.width + 32, height: Math.min(800 - Math.max(0, db.y - 16), db.height + 32) };
@@ -1737,42 +1738,39 @@ const questionTemplate = {
 };
 
 // ---- Pick a clip's thumbnail ---------------------------------------------------------------------------------------
+const withPicture = (c) => ({ ...c, poster: JSON.stringify({ by: "auto", vertical: { key: "demo/ours.jpg", at: [1] } }), posterUrls: { vertical: "/__demo/clip-frame.png" } });
 const pickThumbnail = {
   slug: "pick-a-clip-thumbnail",
-  routes: postAClip.routes,
+  routes: { ...postAClip.routes, "GET /api/host/clips": postAClip.routes["GET /api/host/clips"].map(withPicture) },
   async shots({ page, go, mark, shoot, shootPhone }) {
     await go("/host/dashboard/clips");
-    await page.getByTestId("clip-post-901").waitFor();
+    const more = page.getByTestId("clip-more-901");
+    await more.waitFor();
+    await page.getByTestId("clip-picture-img-901").waitFor();
     await shoot("pick-a-clip-thumbnail-1.webp", { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
-    const post = page.locator('[data-testid^="clip-post-"]').first();
-    const pb = await post.boundingBox();
-    await shoot("pick-a-clip-thumbnail-2.webp", { area: { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 }, marks: await mark(post) });
-    await post.click();
-    const row = page.getByTestId("post-thumbnail");
-    await page.getByTestId("post-thumbnail-img").waitFor();
-    await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
-    await page.waitForTimeout(400);
-    const small = page.getByTestId("thumb-open"), rb = await row.boundingBox(), db = await page.getByRole("dialog").boundingBox();
-    await shoot("pick-a-clip-thumbnail-3.webp", { area: { x: db.x, y: rb.y - 70, width: db.width, height: rb.height + 140 }, marks: await mark(small) });
-    await shootPhone("pick-a-clip-thumbnail-3.webp", { around: row, marks: [small] });
-    await small.click();
-    const large = page.getByTestId("thumb-large"), img = page.getByTestId("thumb-large-img"), another = page.getByTestId("thumb-large-another");
-    await img.waitFor();
-    await page.waitForTimeout(400);
-    await shoot("pick-a-clip-thumbnail-4.webp", { area: large, marks: await mark(another) });
-    await shootPhone("pick-a-clip-thumbnail-4.webp", { around: another, marks: [another] });
-    for (let i = 1; i < 4; i++) {
-      await another.click();
-      await page.getByTestId(`thumb-seen-${i}`).waitFor();
-      await page.waitForTimeout(300);
-    }
-    const first = page.getByTestId("thumb-seen-0");
-    await shoot("pick-a-clip-thumbnail-5.webp", { area: large, marks: await mark(first) });
-    await shootPhone("pick-a-clip-thumbnail-5.webp", { around: page.getByTestId("thumb-seen"), marks: [first] });
-    await page.getByTestId("thumb-seen-1").click();
+    const pb = await more.boundingBox();
+    await shoot("pick-a-clip-thumbnail-2.webp", { area: { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 }, marks: await mark(more) });
+    await more.click();
+    const item = page.getByTestId("clip-change-picture-901");
+    await item.waitFor();
     await page.waitForTimeout(300);
-    const use = page.getByTestId("thumb-use");
-    await shoot("pick-a-clip-thumbnail-6.webp", { area: large, marks: await mark(use) });
+    const m = await page.getByRole("menu").boundingBox(), y0 = Math.max(0, m.y - 200);
+    await shoot("pick-a-clip-thumbnail-3.webp", { area: { x: Math.max(0, m.x + m.width / 2 - 380), y: y0, width: 760, height: Math.min(800 - y0, m.height + 240) }, marks: await mark(item) });
+    await item.click();
+    const win = page.getByTestId("clip-picture"), strip = page.getByTestId("clip-picture-strip"), pics = strip.locator("button");
+    await pics.nth(8).waitFor();
+    await page.waitForTimeout(500);
+    await pics.nth(3).click();
+    await page.waitForTimeout(600);
+    await shoot("pick-a-clip-thumbnail-4.webp", { area: win, marks: await mark(strip) });
+    await shootPhone("pick-a-clip-thumbnail-4.webp", { around: strip, marks: [strip] });
+    const back = page.getByTestId("clip-picture-earlier"), on = page.getByTestId("clip-picture-later");
+    await on.click();
+    await page.waitForTimeout(600);
+    await shoot("pick-a-clip-thumbnail-5.webp", { area: win, marks: await mark(back, on) });
+    await shootPhone("pick-a-clip-thumbnail-5.webp", { around: page.getByTestId("clip-picture-slider"), marks: [back, on] });
+    const use = page.getByTestId("clip-picture-save");
+    await shoot("pick-a-clip-thumbnail-6.webp", { area: win, marks: await mark(use) });
     await shootPhone("pick-a-clip-thumbnail-6.webp", { around: use, marks: [use] });
   },
 };

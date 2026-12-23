@@ -336,9 +336,9 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Pick a clip's thumbnail",
-    summary: "Press Post on your clip, then press the picture under Thumbnail. Try another frame or upload your own, then press Use this picture.",
+    summary: "Press ⋯ on your clip, then Create thumbnail. Pick a moment or upload your own, then press Use this thumbnail.",
     href: "/help/pick-a-clip-thumbnail",
-    keywords: "thumbnail cover picture frame image clip change thumbnail another frame upload your own reel cover preview use this picture see it large still photo",
+    keywords: "create thumbnail change thumbnail cover picture frame image clip pick a moment eyes closed eyes shut use this thumbnail go back to our pick another frame upload your own reel cover preview use this picture see it large still photo",
     audience: "podcasters",
     category: "growing",
   },

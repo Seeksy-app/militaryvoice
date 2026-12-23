@@ -84,7 +84,7 @@ async function ensureLivekit() {
   for (let i = 0; i < 40 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250));
 }
 
-const FILES = { "/__demo/cover1.png": "cover1.png", "/__demo/cover2.png": "cover2.png", "/__demo/cover3.png": "cover3.png", "/__demo/cover4.png": "cover4.png", "/__demo/cover5.png": "cover5.png", "/__demo/cover6.png": "cover6.png", "/__demo/episode.mp4": "episode.mp4", "/__demo/clip.mp4": "clip.mp4", "/__demo/host.png": "cam.png" };
+const FILES = { "/__demo/cover1.png": "cover1.png", "/__demo/cover2.png": "cover2.png", "/__demo/cover3.png": "cover3.png", "/__demo/cover4.png": "cover4.png", "/__demo/cover5.png": "cover5.png", "/__demo/cover6.png": "cover6.png", "/__demo/episode.mp4": "episode.mp4", "/__demo/clip.mp4": "clip.mp4", "/__demo/clip-frame.png": "clip-frame-0.png", "/__demo/host.png": "cam.png" };
 
 // ---- The page ---------------------------------------------------------------------------------------------------
 const HIDE = `[data-testid="button-help-open"],[data-testid="button-checklist-open"],[data-testid="panel-checklist"],[data-testid="guide"]{display:none!important}`;
