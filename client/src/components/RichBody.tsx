@@ -20,6 +20,8 @@ import { Bold, Italic, Link2, List, ListOrdered, Undo2, Unlink, Heading1, Headin
 const ESCAPE: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;" };
 const escapeHtml = (s: string) => s.replace(/[&<>]/g, (c) => ESCAPE[c]);
 
+const FIRST_NAME = `<span class="rich-name" data-fill="First_Name" contenteditable="false">first name</span>`;
+
 /** Marker text → the HTML shown in the editor. */
 export function markersToHtml(text: string): string {
   const NUM = /^\s*(\d+)[.)]\s+(.*)$/;
@@ -30,6 +32,8 @@ export function markersToHtml(text: string): string {
 
   const inline = (s: string) =>
     escapeHtml(s)
+      // {{First_Name}} is code to a podcaster (23 Dec): they see a "first name" tag that moves and deletes as one piece.
+      .replace(/\{\{First_Name\}\}/gi, FIRST_NAME)
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_m, label, href) => `<a href="${href}">${label}</a>`)
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       // Single asterisks are italics here; the renderer ignores them, so this
@@ -68,6 +72,7 @@ export function htmlToMarkers(root: HTMLElement): string {
     if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
     if (node.nodeType !== Node.ELEMENT_NODE) return "";
     const el = node as HTMLElement;
+    if (el.getAttribute("data-fill")) return `{{${el.getAttribute("data-fill")}}}`;
     const inner = Array.from(el.childNodes).map(inline).join("");
     switch (el.tagName) {
       case "BR":
@@ -160,9 +165,11 @@ interface Props {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  /** One text block of a bigger email: words, links and lists only (headings and the rest are blocks of their own), and a box that grows with the words. */
+  small?: boolean;
 }
 
-export function RichBody({ value, onChange, placeholder }: Props) {
+export function RichBody({ value, onChange, placeholder, small }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   // What we last handed upward. Re-rendering the editor from our own output
   // would move the caret to the start on every keystroke.
@@ -255,7 +262,7 @@ export function RichBody({ value, onChange, placeholder }: Props) {
   return (
     <div className="rounded-md border border-input focus-within:ring-2 focus-within:ring-ring">
       <div className="flex flex-wrap items-center gap-0.5 border-b border-input bg-muted/40 px-1.5 py-1">
-        {groups.map((group, gi) => (
+        {(small ? [groups[0], groups[2]] : groups).map((group, gi) => (
           <div key={gi} className="flex items-center gap-0.5">
             {gi > 0 && <span className="mx-1 h-5 w-px bg-border" aria-hidden="true" />}
             {group.map((t) => (
@@ -297,9 +304,9 @@ export function RichBody({ value, onChange, placeholder }: Props) {
           type="button"
           size="sm"
           variant="ghost"
-          title="Insert the recipient's first name"
+          title="Puts in each person's own first name"
           className="h-8 px-2 text-xs"
-          onMouseDown={(e) => { e.preventDefault(); exec("insertText", "{{First_Name}}"); }}
+          onMouseDown={(e) => { e.preventDefault(); exec("insertHTML", `${FIRST_NAME}&nbsp;`); }}
           data-testid="rich-firstname"
         >
           First name
@@ -335,7 +342,7 @@ export function RichBody({ value, onChange, placeholder }: Props) {
           document.execCommand("insertText", false, text);
           push();
         }}
-        className="rich-body min-h-[22rem] w-full overflow-y-auto px-3 py-3 text-[15px] leading-relaxed outline-none"
+        className={`rich-body ${small ? "min-h-[7rem]" : "min-h-[22rem]"} w-full overflow-y-auto px-3 py-3 text-[15px] leading-relaxed outline-none`}
         data-testid="rich-body"
       />
     </div>

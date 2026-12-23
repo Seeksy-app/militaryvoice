@@ -1096,9 +1096,9 @@ They're under Man's voice, with the others.
 4 Email your fans
 Everyone who signs up with the Stay in touch block on your SmartLink is on your list, and you can write to them.
 a In the menu, under Audience, press Email. It shows how many fans have signed up.
-b Press New email. Start from a personal note, an announcement or a newsletter, or press Or have SI write it and say what it's about.
-c Add blocks (text, heading, picture, button, callout, divider) and watch the email on the right, on a phone or a computer. Press Send me a test to see it in your own inbox.
-d Press Review & send, then Send now or Schedule.
+b Press New email. Start from a personal note, a new episode or a newsletter, or press Or have SI write it and say what it's about.
+c Add blocks (text, heading, picture, button, callout, divider) and watch the email take shape beside them (on a phone, below them). Press First name above a text box to greet each fan by name. Press Send me a test to see it in your own inbox.
+d Press Review & send, then Send now or Schedule. You can still change a scheduled email, and it keeps its time. To stop it, open it and press Don't send it.
 It comes from Your show via MilitaryVoices, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.
 5 Your podcast website
 Every SmartLink comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves.

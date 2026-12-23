@@ -8,7 +8,7 @@ import { CampaignBuilder } from "@/components/CampaignBuilder";
 import { IconTile } from "@/components/ui/icon-tile";
 
 type Campaign = { id: number; subject: string; preheader: string; bodyText: string; status: "draft" | "scheduled" | "sending" | "sent"; scheduledFor: string; recipientCount: number; sentCount: number; sentAt: string; updatedAt: string; opened?: number; clicked?: number };
-type Data = { showName: string; hasPage: boolean; audience: number; sample: { email: string; name: string }[]; campaigns: Campaign[] };
+type Data = { showName: string; pageUrl?: string; hasPage: boolean; audience: number; sample: { email: string; name: string }[]; campaigns: Campaign[] };
 
 const pct = (n = 0, of = 0) => (of ? `${Math.round((n / of) * 100)}%` : "–");
 const when = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -36,7 +36,7 @@ export function FanEmails() {
         initial={c ? { id: c.id, subject: c.subject, bodyText: c.bodyText, preheader: c.preheader, segment: "", sender: "", banner: "", status: c.status, scheduledFor: c.scheduledFor || null } : null}
         segmentOptions={[]}
         teamMembers={[]}
-        creator={{ showName: d.showName, audience: d.audience, sample: d.sample }}
+        creator={{ showName: d.showName, audience: d.audience, sample: d.sample, pageUrl: d.pageUrl }}
         onClose={() => { setOpen(null); void qc.invalidateQueries({ queryKey: ["/api/host/campaigns"] }); }}
       />
     );
@@ -55,7 +55,7 @@ export function FanEmails() {
           <h1 className="text-2xl font-bold tracking-tight">Email your fans</h1>
           <p className="mt-1 text-sm text-muted-foreground">Write to everyone who signed up on your SmartLink. It comes from {d.showName} via MilitaryVoices, and replies come to you.</p>
         </div>
-        {d.audience > 0 && <Button onClick={() => setOpen("new")} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="fans-new"><Plus className="h-4 w-4" /> New email</Button>}
+        {d.audience > 0 && <Button onClick={() => setOpen("new")} className="gap-1.5 rounded-sm bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="fans-new"><Plus className="h-4 w-4" /> New email</Button>}
       </div>
 
       <section className="flex items-center gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
@@ -71,7 +71,7 @@ export function FanEmails() {
         <ul className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           {d.campaigns.map((c) => {
             const editable = c.status === "draft" || c.status === "scheduled";
-            const line = c.status === "sent" ? `Sent ${when(c.sentAt)} · ${c.sentCount} people · ${pct(c.opened, c.sentCount)} opened · ${pct(c.clicked, c.sentCount)} clicked`
+            const line = c.status === "sent" ? `Sent ${when(c.sentAt)} to ${c.sentCount} ${c.sentCount === 1 ? "fan" : "fans"}`
               : c.status === "sending" ? `Sending: ${c.sentCount} of ${c.recipientCount}`
               : c.status === "scheduled" ? `Goes out ${when(c.scheduledFor)}`
               : `Draft · ${when(c.updatedAt || new Date().toISOString())}`;
@@ -80,7 +80,8 @@ export function FanEmails() {
                 <Mail className="h-5 w-5 shrink-0 text-muted-foreground" />
                 <button type="button" disabled={!editable} onClick={() => setOpen(c)} className="min-w-0 flex-1 text-left disabled:cursor-default">
                   <span className={`block truncate font-semibold ${editable ? "hover:underline" : ""}`}>{c.subject || "Untitled"}</span>
-                  <span className="block truncate text-sm text-muted-foreground">{line}</span>
+                  <span className="block text-sm text-muted-foreground">{line}</span>
+                  {c.status === "sent" && <span className="block text-sm text-muted-foreground">{pct(c.opened, c.sentCount)} opened it, {pct(c.clicked, c.sentCount)} pressed a link</span>}
                 </button>
                 {c.status === "sending" && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                 {editable && <button type="button" onClick={() => void remove(c)} className="rounded p-1.5 text-muted-foreground hover:text-destructive" aria-label="Delete"><Trash2 className="h-4 w-4" /></button>}

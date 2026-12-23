@@ -90,7 +90,7 @@ export function registerCreatorCampaigns(app: Express, requireHostSession: Reque
     const s = await sender(email);
     const list = await db.select().from(creatorCampaigns).where(eq(creatorCampaigns.ownerEmail, email)).orderBy(desc(creatorCampaigns.id)).limit(50);
     const audience = s.page ? await fans(s.page.id) : [];
-    res.json({ showName: s.showName, hasPage: !!s.page, audience: audience.length, sample: audience.slice(0, 20).map((f) => ({ email: f.email, name: f.name })), campaigns: await Promise.all(list.map(view)) });
+    res.json({ showName: s.showName, pageUrl: s.pageUrl, hasPage: !!s.page, audience: audience.length, sample: audience.slice(0, 20).map((f) => ({ email: f.email, name: f.name })), campaigns: await Promise.all(list.map(view)) });
   });
 
   app.post("/api/host/campaigns/preview", requireHostSession, async (req, res) => {

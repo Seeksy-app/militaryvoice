@@ -61,9 +61,9 @@ export default function HelpSmartlink() {
         <HelpSection n={4} id="fans" title="Email your fans">
           <p>Everyone who signs up with the <strong>Stay in touch</strong> block on your SmartLink is on your list, and you can write to them.</p>
           <HelpStep k="a">In the menu, under <strong>Audience</strong>, press <strong>Email</strong>. It shows how many fans have signed up.</HelpStep>
-          <HelpStep k="b">Press <strong>New email</strong>. Start from a personal note, an announcement or a newsletter, or press <strong>Or have SI write it</strong> and say what it's about.</HelpStep>
-          <HelpStep k="c">Add blocks (text, heading, picture, button, callout, divider) and watch the email on the right, on a phone or a computer. Press <strong>Send me a test</strong> to see it in your own inbox.</HelpStep>
-          <HelpStep k="d">Press <strong>Review &amp; send</strong>, then <strong>Send now</strong> or <strong>Schedule</strong>.</HelpStep>
+          <HelpStep k="b">Press <strong>New email</strong>. Start from a personal note, a new episode or a newsletter, or press <strong>Or have SI write it</strong> and say what it's about.</HelpStep>
+          <HelpStep k="c">Add blocks (text, heading, picture, button, callout, divider) and watch the email take shape beside them (on a phone, below them). Press <strong>First name</strong> above a text box to greet each fan by name. Press <strong>Send me a test</strong> to see it in your own inbox.</HelpStep>
+          <HelpStep k="d">Press <strong>Review &amp; send</strong>, then <strong>Send now</strong> or <strong>Schedule</strong>. You can still change a scheduled email, and it keeps its time. To stop it, open it and press <strong>Don't send it</strong>.</HelpStep>
           <HelpNote>It comes from <strong>Your show via MilitaryVoices</strong>, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.</HelpNote>
         </HelpSection>
 

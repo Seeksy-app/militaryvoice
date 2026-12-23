@@ -102,6 +102,17 @@ const blank = (type: BlockType): Block =>
 const inboxSnippet = (body: string) =>
   body.replace(/\{\{First_Name\}\}/gi, "Sam").replace(/\((https?:\/\/[^\s)]+)\)/g, "").replace(/^\s*-{3,}\s*$/gm, "").replace(/[#>*_[\]!]/g, "").replace(/\s+/g, " ").trim().slice(0, 140);
 
+/** Ready-made layouts for a show writing to its fans (23 Dec): their words, and a button to their own page. */
+const FAN_STARTERS = (showName: string, pageUrl: string): typeof STARTERS => [
+  { key: "note", label: "Personal note", blurb: "Just words, like a letter.", subject: "", preheader: "", body: "Hi {{First_Name}},\n\n" },
+  { key: "announce", label: "New episode", blurb: "A headline, a few lines and a Listen button.", subject: "", preheader: "",
+    body: `## A new episode is out\n\nHi {{First_Name}},\n\n${FAN_SAMPLES[0]}\n\n${pageUrl ? `[[Listen now]](${pageUrl})` : ""}`.trim() },
+  { key: "newsletter", label: "Newsletter", blurb: "A hello and two stories, each with a heading.", subject: "", preheader: "",
+    body: `## What's new on ${showName}\n\nHi {{First_Name}},\n\n${FAN_SAMPLES[1]}\n\n---\n\n## Your first story\n\n${FAN_SAMPLES[2]}\n\n---\n\n## Your second story\n\n${FAN_SAMPLES[3]}` },
+];
+/** The words a starter puts in for them to replace. An email that still has one can't go out. */
+const FAN_SAMPLES = ["Say who the guest is and what the episode is about.", "Write a line or two to open.", "Say what happened, in a few sentences.", "Say what's coming up next."];
+
 /** Ready-made layouts for a blank campaign. */
 const STARTERS: { key: string; label: string; blurb: string; subject: string; preheader: string; body: string }[] = [
   {
@@ -157,7 +168,14 @@ export type StepDraft = { subject: string; preheader: string; sender: string; ba
 export type StepMode = { back: string; onSave: (d: StepDraft) => Promise<void>; onTest: (d: StepDraft) => Promise<{ ok: boolean; to: string }> };
 
 /** A creator emailing their own fans: fixed audience and sender, their SmartLink's cover on top, their own endpoints. */
-export type CreatorMode = { showName: string; audience: number; sample: { email: string; name: string }[] };
+export type CreatorMode = { showName: string; audience: number; sample: { email: string; name: string }[]; pageUrl?: string };
+
+/** A stored time as the date box wants it: this computer's own clock, not UTC (23 Dec: it opened hours out). */
+const localInput = (iso?: string | null) => {
+  const t = iso ? new Date(iso) : null;
+  return t && !Number.isNaN(t.getTime()) ? new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
+};
+const goesOut = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export function CampaignBuilder({ eventId, initial, source, initialSegment, segmentOptions, teamMembers, onClose, step, creator }: {
   eventId: number | null;
@@ -181,13 +199,19 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
   const [sender, setSender] = useState(initial?.sender ?? "team");
   const [banner, setBanner] = useState(initial?.banner ?? "welcome");
   const [blocks, setBlocks] = useState<Block[]>(() => toBlocks(initial?.bodyText ?? ""));
-  const [device, setDevice] = useState<"phone" | "desktop">("desktop");
+  const [device, setDevice] = useState<"phone" | "desktop">(creator || window.innerWidth < 640 ? "phone" : "desktop"); // most fans read it on a phone
+  const [leaving, setLeaving] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [review, setReview] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [aiPrompt, setAiPrompt] = useState("");
   const body = useMemo(() => fromBlocks(blocks), [blocks]);
   const started = blocks.length > 0 || !!initial;
+  // What was last kept, so leaving with new words asks first instead of losing them.
+  const now = JSON.stringify([subject.trim(), preheader, body, segment, sender, banner]);
+  const [kept, setKept] = useState(now);
+  const canKeep = !!subject.trim() && !!body.trim();
+  const leave = () => (!step && now !== kept && (subject.trim() || body.trim()) ? setLeaving(true) : onClose());
 
   const tags = useQuery<{ tag: string; count: number }[]>({ enabled: !creator, queryKey: ["/api/admin/contact-tags"], queryFn: () => adminGet("/api/admin/contact-tags") });
   const templates = useQuery<BroadcastRow[]>({ enabled: !creator, queryKey: ["/api/admin/broadcasts", eventId], queryFn: () => adminGet(`/api/admin/broadcasts?eventId=${eventId ?? ""}`) });
@@ -222,13 +246,13 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
     next.splice(to, 0, b);
     return next;
   });
-  const add = (type: BlockType, at?: number) => setBlocks((bs) => { const next = bs.slice(); next.splice(at ?? bs.length, 0, blank(type)); return next; });
+  const add = (type: BlockType, at?: number) => setBlocks((bs) => { const next = bs.slice(); next.splice(at ?? bs.length, 0, creator && type === "button" ? { id: nid(), type, label: "", href: creator.pageUrl || "https://" } : blank(type)); return next; });
 
   const drag = useRef<number | null>(null);
   const [over, setOver] = useState<number | null>(null);
 
   const senderName = creator ? `${creator.showName} via MilitaryVoices` : sender.startsWith("member:") ? `${teamMembers.find((m) => `member:${m.id}` === sender)?.name ?? "Team"} | MilitaryVoices` : "MilitaryVoices.io";
-  const segLabel = creator ? "Your SmartLink subscribers" : segment.startsWith("tag:") ? `Tagged “${segment.slice(4)}”` : segmentOptions.find((o) => o.value === segment)?.label ?? segment;
+  const segLabel = creator ? "Your fans" : segment.startsWith("tag:") ? `Tagged “${segment.slice(4)}”` : segmentOptions.find((o) => o.value === segment)?.label ?? segment;
   const count = audience.data?.count;
 
   // What stands between this and a good send.
@@ -239,38 +263,45 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
   if (!step && count === 0) problems.push("Nobody is in this audience yet.");
   if (blocks.some((b) => b.type === "button" && (!b.label.trim() || !/^https?:\/\/\S+\.\S+/.test(b.href.trim())))) problems.push("A button needs words and a link starting https://.");
   if (blocks.some((b) => b.type === "image" && !b.src)) problems.push("A picture block is empty.");
-  if (/\{\{(?!First_Name\}\}|Slot_Time\}\}|Remind_Me_Later\}\})[^}]*\}\}/i.test(`${subject}\n${body}`)) problems.push("There's a {{…}} the email can't fill in. Only {{First_Name}} works here.");
-  if (!preheader.trim()) hints.push("Add preview text: it's the grey line after the subject in the inbox.");
+  const sample = creator ? FAN_SAMPLES.find((t) => body.includes(t)) : undefined;
+  if (sample) problems.push(`Put your own words in place of “${sample}”`);
+  if (/\{\{(?!First_Name\}\}|Slot_Time\}\}|Remind_Me_Later\}\})[^}]*\}\}/i.test(`${subject}\n${body}`)) problems.push(creator ? "Take out the {{ }}: the email can't fill that in. For a fan's name, press First name above the text box." : "There's a {{…}} the email can't fill in. Only {{First_Name}} works here.");
+  if (!preheader.trim()) hints.push("Add preview text: the grey line after the subject.");
   if (subject.length > 60) hints.push("Subject is long; phones cut it at about 40 characters.");
-  if (!/\{\{First_Name\}\}/i.test(body)) hints.push("Say their name: type {{First_Name}} in a text block.");
+  if (!/\{\{First_Name\}\}/i.test(body)) hints.push(creator ? "Greet each fan by name: press First name above a text box." : "Say their name: type {{First_Name}} in a text block.");
 
   async function save(opts: { scheduledFor?: string | null; quiet?: boolean } = {}): Promise<BroadcastRow | null> {
     if (!subject.trim() || !body.trim()) {
       toast({ title: "Add a subject and some words first", variant: "destructive" });
       return null;
     }
+    // Saving a scheduled email keeps its time (23 Dec: a plain Save, or a test, quietly took it off the schedule and
+    // it never went out). Only "Don't send it" passes null.
+    const sendAt = opts.scheduledFor === undefined ? saved?.scheduledFor || null : opts.scheduledFor;
     if (step) {
       await step.onSave({ subject: subject.trim(), preheader, sender, banner, bodyText: body });
       if (!opts.quiet) toast({ title: "Saved" });
       return { ...(initial as BroadcastRow), subject, bodyText: body };
     }
     if (creator) {
-      const cp = { subject: subject.trim(), bodyText: body, preheader, scheduledFor: opts.scheduledFor ?? "" };
+      const cp = { subject: subject.trim(), bodyText: body, preheader, scheduledFor: sendAt ?? "" };
       const row: BroadcastRow = saved?.id
         ? await call("PUT", `/api/host/campaigns/${saved.id}`, cp).then((x) => x.json())
-        : await call("POST", "/api/host/campaigns", cp).then(async (x) => { const made = await x.json(); return opts.scheduledFor ? call("PUT", `/api/host/campaigns/${made.id}`, cp).then((y) => y.json()) : made; });
+        : await call("POST", "/api/host/campaigns", cp).then(async (x) => { const made = await x.json(); return sendAt ? call("PUT", `/api/host/campaigns/${made.id}`, cp).then((y) => y.json()) : made; });
       setSaved(row);
+      setKept(now);
       await qc.invalidateQueries({ queryKey: ["/api/host/campaigns"] });
-      if (!opts.quiet) toast({ title: "Saved" });
+      if (!opts.quiet) toast({ title: "Saved", description: row.status === "scheduled" && row.scheduledFor ? `It still goes out ${goesOut(row.scheduledFor)}.` : undefined });
       return row;
     }
-    const payload = { subject: subject.trim(), bodyText: body, segment, sender, banner, preheader, scheduledFor: opts.scheduledFor ?? null };
+    const payload = { subject: subject.trim(), bodyText: body, segment, sender, banner, preheader, scheduledFor: sendAt };
     const row: BroadcastRow = saved
       ? await adminSend("PUT", `/api/admin/broadcasts/${saved.id}`, payload).then((r) => r.json())
       : await adminSend("POST", "/api/admin/broadcasts", { ...payload, eventId, ...(source ? { source } : {}) }).then((r) => r.json());
     setSaved(row);
+    setKept(now);
     await qc.invalidateQueries({ queryKey: ["/api/admin/broadcasts", eventId] });
-    if (!opts.quiet) toast({ title: "Saved" });
+    if (!opts.quiet) toast({ title: "Saved", description: row.scheduledFor ? `It still goes out ${goesOut(row.scheduledFor)}.` : undefined });
     return row;
   }
   const run = async (key: string, fn: () => Promise<void>) => {
@@ -296,31 +327,39 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
   });
 
   const startFrom = (bodyText: string, subj = "", pre = "") => { setBlocks(toBlocks(bodyText)); if (subj) setSubject(subj); if (pre) setPreheader(pre); };
+  const starters = creator ? FAN_STARTERS(creator.showName, creator.pageUrl ?? "") : STARTERS;
   const savedTemplates = (templates.data ?? []).filter((b) => b.isTemplate);
 
   return (
-    <div className="flex flex-col gap-4" data-testid="campaign-builder">
+    // A plain block, not a flex column: beside the page's floating account corner a flex box is narrowed for its whole
+    // height, which left the form two thirds of a phone's width. Only the bar sits beside the corner now.
+    <div className="space-y-4" data-testid="campaign-builder">
       {/* One bar: back, what this is, and the three things you do with it. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onClose} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" data-testid="builder-back"><ArrowLeft className="h-4 w-4" /> {step?.back ?? (creator ? "Your emails" : "Campaigns")}</button>
+      <div className="sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+       <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <button type="button" onClick={leave} className="flex shrink-0 items-center gap-1 text-sm text-muted-foreground hover:text-foreground" data-testid="builder-back"><ArrowLeft className="h-4 w-4" /> {step?.back ?? (creator ? "Your emails" : "Campaigns")}</button>
         <span className="min-w-0 truncate text-sm font-semibold">{subject.trim() || (initial ? (creator ? "Edit email" : "Edit campaign") : creator ? "New email" : "New campaign")}</span>
-        {saved?.status === "scheduled" && saved.scheduledFor && <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">Scheduled {new Date(saved.scheduledFor).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => void run("save", async () => { await save(); })} disabled={busy !== null} className="gap-1.5 rounded-full" data-testid="builder-save">{busy === "save" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Save</Button>
-          <Button variant="outline" size="sm" onClick={sendTest} disabled={busy !== null || !subject.trim() || !body.trim()} className="gap-1.5 rounded-full" data-testid="builder-test">{busy === "test" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Send me a test</Button>
-          {!step && <Button size="sm" onClick={() => setReview(true)} disabled={busy !== null} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="builder-review">Review &amp; send</Button>}
+        {saved?.status === "scheduled" && saved.scheduledFor && <span className="text-sm text-muted-foreground" data-testid="builder-scheduled">Goes out {goesOut(saved.scheduledFor)}. <button type="button" disabled={busy !== null} onClick={() => void run("unschedule", async () => { if (await save({ scheduledFor: null, quiet: true })) toast({ title: "It won't go out", description: "It's a draft now. Schedule it again any time." }); })} className="font-semibold text-[#053877] underline underline-offset-2 dark:text-white" data-testid="builder-unschedule">Don't send it</button></span>}
+       </div>
+        {/* On a phone the three buttons get a row of their own, under the account corner, so they stay on one line. */}
+        <div className="clear-both flex flex-wrap gap-2 pt-3 sm:ml-auto sm:pt-0">
+          <Button variant="outline" size="sm" onClick={() => void run("save", async () => { await save(); })} disabled={busy !== null} className="gap-1.5 rounded-sm" data-testid="builder-save">{busy === "save" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Save</Button>
+          <Button variant="outline" size="sm" onClick={sendTest} disabled={busy !== null || !subject.trim() || !body.trim()} className="gap-1.5 rounded-sm" data-testid="builder-test">{busy === "test" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Send me a test</Button>
+          {!step && <Button size="sm" onClick={() => setReview(true)} disabled={busy !== null} className="gap-1.5 rounded-sm bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="builder-review">Review &amp; send</Button>}
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid clear-both gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         {/* Left: the settings, then the blocks. */}
         <div className="flex min-w-0 flex-col gap-4">
           <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-            <div className={`grid gap-3 ${step ? "" : "sm:grid-cols-2"}`}>
-              {creator && <>
-                <div><span className="mb-1 block text-xs font-medium text-muted-foreground">To</span><p className="flex h-10 items-center gap-1.5 rounded-md border border-input bg-muted/40 px-3 text-sm"><Users className="h-4 w-4 text-muted-foreground" />Your SmartLink subscribers ({creator.audience})</p></div>
-                <div><span className="mb-1 block text-xs font-medium text-muted-foreground">From</span><p className="flex h-10 items-center truncate rounded-md border border-input bg-muted/40 px-3 text-sm">{creator.showName} via MilitaryVoices</p><span className="mt-1 block text-xs text-muted-foreground">Replies come to you.</span></div>
-              </>}
+            {creator && (
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm" data-testid="builder-to-from">
+                <dt className="text-muted-foreground">To</dt><dd className="font-semibold">Your {creator.audience === 1 ? "one fan" : `${creator.audience} fans`}</dd>
+                <dt className="text-muted-foreground">From</dt><dd><span className="font-semibold">{creator.showName}</span> via MilitaryVoices. Replies come to you.</dd>
+              </dl>
+            )}
+            <div className={creator ? "" : `grid gap-3 ${step ? "" : "sm:grid-cols-2"}`}>
               {!step && !creator && <label className="block">
                 <span className="mb-1 block text-xs font-medium text-muted-foreground">To</span>
                 <Select value={segment} onValueChange={setSegment}>
@@ -353,13 +392,13 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
             </div>
             <label className="mt-3 block">
               <span className="mb-1 flex justify-between text-xs font-medium text-muted-foreground"><span>Subject</span><span className={subject.length > 60 ? "text-amber-600" : ""}>{subject.length}/60</span></span>
-              <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="What's in it for them, in a few words" data-testid="builder-subject" />
+              <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={creator ? "What it's about, in a few words" : "What's in it for them, in a few words"} data-testid="builder-subject" />
             </label>
             <label className="mt-3 block">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Preview text <span className="font-normal">(the grey line after the subject in the inbox)</span></span>
-              <Input value={preheader} onChange={(e) => setPreheader(e.target.value.slice(0, 200))} placeholder="Finish the thought the subject starts" data-testid="builder-preheader" />
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Preview text <span className="font-normal">(the grey line after the subject)</span></span>
+              <Input value={preheader} onChange={(e) => setPreheader(e.target.value.slice(0, 200))} placeholder={creator ? "One more line about it" : "Finish the thought the subject starts"} data-testid="builder-preheader" />
             </label>
-            {creator ? <p className="mt-3 text-xs text-muted-foreground">The top of the email is your SmartLink's cover picture.</p> : <div className="mt-3">
+            {creator ? <p className="mt-3 text-xs text-muted-foreground">Your SmartLink's cover picture goes at the top. No cover yet? We use one of ours.</p> : <div className="mt-3">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Header picture</span>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {BANNERS.map((t) => (
@@ -375,7 +414,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
             <section className="rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="builder-start">
               <p className="text-sm font-semibold">Start from</p>
               <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                {STARTERS.map((s) => (
+                {starters.map((s) => (
                   <button key={s.key} type="button" onClick={() => startFrom(s.body, s.subject, s.preheader)} className="rounded-xl border border-border p-3 text-left hover:border-[#053877] hover:bg-accent" data-testid={`builder-starter-${s.key}`}>
                     <span className="block text-sm font-semibold">{s.label}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">{s.blurb}</span>
@@ -392,7 +431,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
                   </div>
                 </>
               )}
-              <button type="button" onClick={() => setAiOpen(true)} className="mt-4 flex items-center gap-1.5 text-sm font-medium text-violet-700 hover:underline dark:text-violet-400" data-testid="builder-ai-start"><Sparkles className="h-4 w-4" /> Or have SI write it</button>
+              <button type="button" onClick={() => setAiOpen(true)} className="mt-4 flex items-center gap-1.5 text-sm font-semibold text-[#053877] hover:underline dark:text-white" data-testid="builder-ai-start"><Sparkles className="h-4 w-4" /> Or have SI write it</button>
             </section>
           ) : (
             <section className="flex flex-col gap-2" data-testid="builder-blocks">
@@ -419,16 +458,16 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
                       <button type="button" onClick={() => remove(b.id)} className="rounded p-1 hover:bg-destructive/10 hover:text-destructive" aria-label="Remove"><Trash2 className="h-3.5 w-3.5" /></button>
                     </span>
                   </div>
-                  <BlockEditor block={b} onChange={(p) => update(b.id, p)} upload={creator ? uploadCreatorImage : uploadImage} />
+                  <BlockEditor block={b} onChange={(p) => update(b.id, p)} upload={creator ? uploadCreatorImage : uploadImage} fans={!!creator} />
                 </div>
               ))}
               <div className="rounded-2xl border border-dashed border-border p-3" data-testid="builder-add">
                 <p className="mb-2 text-xs font-medium text-muted-foreground">Add a block</p>
                 <div className="flex flex-wrap gap-2">
                   {BLOCK_KINDS.map((k) => (
-                    <button key={k.type} type="button" onClick={() => add(k.type)} className="flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:border-[#053877] hover:bg-accent" data-testid={`add-${k.type}`}><k.icon className="h-4 w-4" />{k.label}</button>
+                    <button key={k.type} type="button" onClick={() => add(k.type)} className="flex items-center gap-1.5 rounded-sm border border-border bg-card px-3 py-1.5 text-sm hover:border-[#053877] hover:bg-accent" data-testid={`add-${k.type}`}><k.icon className="h-4 w-4" />{k.label}</button>
                   ))}
-                  <button type="button" onClick={() => setAiOpen(true)} className="flex items-center gap-1.5 rounded-full border border-violet-300 px-3 py-1.5 text-sm text-violet-700 hover:bg-violet-50 dark:border-violet-700 dark:text-violet-400 dark:hover:bg-violet-950/30" data-testid="builder-ai"><Sparkles className="h-4 w-4" />Rewrite with SI</button>
+                  <button type="button" onClick={() => setAiOpen(true)} className="flex items-center gap-1.5 rounded-sm px-2 py-1.5 text-sm font-semibold text-[#053877] hover:underline dark:text-white" data-testid="builder-ai"><Sparkles className="h-4 w-4" />Rewrite with SI</button>
                 </div>
               </div>
             </section>
@@ -437,11 +476,11 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
 
         {/* Right: the inbox line and the email, as they'll arrive. */}
         <div className="min-w-0 lg:sticky lg:top-4 lg:self-start">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-xs font-medium text-muted-foreground">Preview, with {"{{First_Name}}"} as “Sam”</p>
-            <div className="inline-flex rounded-full border border-border bg-card p-0.5">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <p className="text-xs font-medium text-muted-foreground">{creator ? "How it looks to a fan named Sam" : <>Preview, with {"{{First_Name}}"} as “Sam”</>}</p>
+            <div className="hidden shrink-0 rounded-sm border border-border bg-card p-0.5 sm:inline-flex">
               {(["phone", "desktop"] as const).map((d) => (
-                <button key={d} type="button" onClick={() => setDevice(d)} className={`flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium ${device === d ? "bg-[#053877] text-white" : "text-muted-foreground"}`} data-testid={`preview-${d}`}>
+                <button key={d} type="button" onClick={() => setDevice(d)} className={`flex items-center gap-1 rounded-[6px] px-3 py-1 text-xs font-medium ${device === d ? "bg-[#053877] text-white" : "text-muted-foreground"}`} data-testid={`preview-${d}`}>
                   {d === "phone" ? <Smartphone className="h-3.5 w-3.5" /> : <Monitor className="h-3.5 w-3.5" />}{d === "phone" ? "Phone" : "Computer"}
                 </button>
               ))}
@@ -455,7 +494,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
                 <div className="truncate text-xs text-muted-foreground">{preheader.replace(/\{\{First_Name\}\}/gi, "Sam") || inboxSnippet(body)}</div>
               </div>
               {html ? (
-                <iframe title="Email preview" srcDoc={html} sandbox="" className={`w-full rounded-lg border border-border bg-white ${device === "phone" ? "h-[640px]" : "h-[720px]"}`} data-testid="builder-preview" />
+                <EmailFrame html={html} wide={device === "desktop"} />
               ) : (
                 <div className="flex h-[480px] items-center justify-center rounded-lg bg-white"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
               )}
@@ -470,10 +509,25 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
             <DialogTitle>Have SI write it</DialogTitle>
             <DialogDescription>Say who it's for and what you want them to do. It writes the subject and the email; you edit from there.</DialogDescription>
           </DialogHeader>
-          <Textarea autoFocus rows={4} value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} placeholder="Invite military podcasters to claim a slot on October 5. Warm and short, one button to sign up." />
+          <Textarea autoFocus rows={4} value={aiPrompt} onChange={(e) => setAiPrompt(e.target.value)} placeholder={creator ? "Tell my fans the new episode is out, what the guest talks about, and ask them to listen." : "Invite military podcasters to claim a slot on October 5. Warm and short, one button to sign up."} />
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setAiOpen(false)}>Cancel</Button>
-            <Button onClick={draftWithAI} disabled={busy !== null || !aiPrompt.trim()} className="gap-1.5 bg-violet-600 text-white hover:bg-violet-700">{busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Write it</Button>
+            <Button onClick={draftWithAI} disabled={busy !== null || !aiPrompt.trim()} className="gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]">{busy === "ai" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Write it</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={leaving} onOpenChange={setLeaving}>
+        <DialogContent className="max-w-md" data-testid="builder-leaving">
+          <DialogHeader>
+            <DialogTitle>{canKeep ? "Save your email first?" : "This email isn't saved"}</DialogTitle>
+            <DialogDescription>{canKeep ? (saved?.status === "scheduled" && saved.scheduledFor ? `You changed it. It still goes out ${goesOut(saved.scheduledFor)} either way.` : "It'll wait with your other emails until you send it.") : `It needs ${!subject.trim() ? "a subject" : "some words"} before we can save it.`}</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" onClick={() => { setLeaving(false); onClose(); }} data-testid="leaving-drop">Leave without saving</Button>
+            {canKeep
+              ? <Button onClick={() => void run("save", async () => { if (await save()) { setLeaving(false); onClose(); } })} disabled={busy !== null} className="gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="leaving-save">{busy === "save" && <Loader2 className="h-4 w-4 animate-spin" />}Save</Button>
+              : <Button onClick={() => setLeaving(false)} className="bg-[#053877] text-white hover:bg-[#0a4a99]">Keep writing</Button>}
           </div>
         </DialogContent>
       </Dialog>
@@ -489,7 +543,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
         senderName={senderName}
         subject={subject}
         busy={busy}
-        initialWhen={saved?.scheduledFor ? saved.scheduledFor.slice(0, 16) : ""}
+        initialWhen={localInput(saved?.scheduledFor)}
         onTest={sendTest}
         onSchedule={(iso) => run("schedule", async () => {
           const row = await save({ scheduledFor: iso, quiet: true });
@@ -520,12 +574,44 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
   );
 }
 
-function BlockEditor({ block: b, onChange, upload }: { block: Block; onChange: (p: Partial<Block>) => void; upload: (f: File) => Promise<string> }) {
+/**
+ * The email itself. Computer draws it 700px wide, the size it's sent at, and scales it to fit, so it looks as it will on
+ * a computer instead of squeezed. It's as tall as the email up to a point, then scrolls. Same-origin with scripts off:
+ * we can measure it, and nothing in it can run or be pressed.
+ */
+function EmailFrame({ html, wide }: { html: string; wide: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [w, setW] = useState(0);
+  const [h, setH] = useState(600);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const see = new ResizeObserver(() => setW(el.clientWidth));
+    see.observe(el);
+    return () => see.disconnect();
+  }, []);
+  const at = wide ? Math.max(724, w) : w;
+  const scale = at ? w / at : 1;
+  const measure = () => { const d = frame.current?.contentDocument; if (d?.body) setH(Math.max(200, d.body.scrollHeight)); };
+  useEffect(() => { const t = window.setTimeout(measure, 60); return () => window.clearTimeout(t); }, [at, html]);
+  return (
+    <div ref={box} className="overflow-y-auto overflow-x-hidden rounded-lg border border-border bg-white lg:max-h-[calc(100dvh-210px)]" data-testid="builder-preview">
+      <div style={{ height: h * scale }}>
+        <iframe ref={frame} title="Email preview" srcDoc={html} sandbox="allow-same-origin" tabIndex={-1} scrolling="no"
+          onLoad={() => { measure(); frame.current?.contentDocument?.querySelectorAll("img").forEach((i) => i.addEventListener("load", measure)); }}
+          className="pointer-events-none block border-0 bg-white" style={{ width: at || "100%", height: h, transform: `scale(${scale})`, transformOrigin: "0 0" }} />
+      </div>
+    </div>
+  );
+}
+
+function BlockEditor({ block: b, onChange, upload, fans }: { block: Block; onChange: (p: Partial<Block>) => void; upload: (f: File) => Promise<string>; fans?: boolean }) {
   const { toast } = useToast();
   const [uploading, setUploading] = useState(false);
   switch (b.type) {
     case "text":
-      return <RichBody value={b.text} onChange={(text) => onChange({ text })} placeholder="Write here. Type {{First_Name}} for their name." />;
+      return <RichBody value={b.text} onChange={(text) => onChange({ text })} small={fans} placeholder={fans ? "Write here." : "Write here. Type {{First_Name}} for their name."} />;
     case "heading":
       return <Input value={b.text} onChange={(e) => onChange({ text: e.target.value })} placeholder="A heading" className="text-lg font-bold" />;
     case "quote":
@@ -535,7 +621,7 @@ function BlockEditor({ block: b, onChange, upload }: { block: Block; onChange: (
     case "button":
       return (
         <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <Input value={b.label} onChange={(e) => onChange({ label: e.target.value })} placeholder="Button words, e.g. Claim my slot" />
+          <Input value={b.label} onChange={(e) => onChange({ label: e.target.value })} placeholder={fans ? "Button words, like Listen now" : "Button words, e.g. Claim my slot"} />
           <Input value={b.href} onChange={(e) => onChange({ href: e.target.value })} placeholder="https://" inputMode="url" />
         </div>
       );
@@ -592,8 +678,8 @@ function ReviewDialog({ open, onOpenChange, problems, hints, count, people, segL
           <div className="flex gap-3 px-3 py-2"><dt className="w-16 shrink-0 text-muted-foreground">Subject</dt><dd className="min-w-0">{subject || "—"}</dd></div>
         </dl>
         {problems.length > 0 && (
-          <ul className="space-y-1 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
-            {problems.map((p) => <li key={p} className="flex gap-2"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />{p}</li>)}
+          <ul className="space-y-1 text-sm font-medium" data-testid="review-problems">
+            {problems.map((p) => <li key={p} className="flex gap-2"><CircleAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />{p}</li>)}
           </ul>
         )}
         {hints.length > 0 && (
@@ -602,19 +688,19 @@ function ReviewDialog({ open, onOpenChange, problems, hints, count, people, segL
           </ul>
         )}
         {!blocked && hints.length === 0 && <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400"><Check className="h-4 w-4" /> Everything looks good.</p>}
-        <div className="inline-flex w-fit rounded-full border border-border p-0.5">
-          <button type="button" onClick={() => setWhen("now")} className={`rounded-full px-4 py-1.5 text-sm font-medium ${when === "now" ? "bg-[#053877] text-white" : "text-muted-foreground"}`}>Send now</button>
-          <button type="button" onClick={() => setWhen("later")} className={`flex items-center gap-1 rounded-full px-4 py-1.5 text-sm font-medium ${when === "later" ? "bg-[#053877] text-white" : "text-muted-foreground"}`}><CalendarClock className="h-4 w-4" />Schedule</button>
+        <div className="inline-flex w-fit rounded-sm border border-border p-0.5">
+          <button type="button" onClick={() => setWhen("now")} className={`rounded-[6px] px-4 py-1.5 text-sm font-medium ${when === "now" ? "bg-[#053877] text-white" : "text-muted-foreground"}`}>Send now</button>
+          <button type="button" onClick={() => setWhen("later")} className={`flex items-center gap-1 rounded-[6px] px-4 py-1.5 text-sm font-medium ${when === "later" ? "bg-[#053877] text-white" : "text-muted-foreground"}`}><CalendarClock className="h-4 w-4" />Schedule</button>
         </div>
         {when === "later" && (
           <input type="datetime-local" value={at} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={(e) => setAt(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" data-testid="review-when" />
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <Button variant="outline" onClick={onTest} disabled={busy !== null} className="gap-1.5 rounded-full">{busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send me a test</Button>
+          <Button variant="outline" onClick={onTest} disabled={busy !== null} className="gap-1.5 rounded-sm">{busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send me a test</Button>
           {when === "now" ? (
-            <Button onClick={onSendNow} disabled={blocked || busy !== null || !n} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="review-send">{busy === "send" && <Loader2 className="h-4 w-4 animate-spin" />}Send to {n} now</Button>
+            <Button onClick={onSendNow} disabled={blocked || busy !== null || !n} className="gap-1.5 rounded-sm bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="review-send">{busy === "send" && <Loader2 className="h-4 w-4 animate-spin" />}Send to {n} now</Button>
           ) : (
-            <Button onClick={() => onSchedule(at ? new Date(at).toISOString() : null)} disabled={blocked || busy !== null || !at} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="review-schedule">{busy === "schedule" && <Loader2 className="h-4 w-4 animate-spin" />}Schedule for {at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "…"}</Button>
+            <Button onClick={() => onSchedule(at ? new Date(at).toISOString() : null)} disabled={blocked || busy !== null || !at} className="gap-1.5 rounded-sm bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="review-schedule">{busy === "schedule" && <Loader2 className="h-4 w-4 animate-spin" />}Schedule for {at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "…"}</Button>
           )}
         </div>
       </DialogContent>

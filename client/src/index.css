@@ -357,6 +357,7 @@
 .rich-body h2:first-child,
 .rich-body h3:first-child { margin-top: 0; }
 .rich-body em { font-style: italic; }
+.rich-body .rich-name { border: 1px solid hsl(var(--border)); border-radius: 0.35rem; background: hsl(var(--card)); padding: 0.05em 0.4em; font-weight: 600; white-space: nowrap; }
 .rich-body blockquote {
   margin: 0 0 0.85em;
   padding: 0.6em 0.9em;

@@ -56,6 +56,8 @@ export function emailShell(o: {
   footerNote?: string;
   /** Shown by the inbox after the subject, never in the email itself. */
   preheader?: string;
+  /** Going to a show's fans: they have no dashboard here, so the footer leaves out the host's links. */
+  toFans?: boolean;
 }): string {
   const cta = o.cta
     ? `<a href="${o.cta.href}" style="display:inline-block;background:#F0A71F;color:#1a1200;text-decoration:none;font-size:13px;font-weight:600;padding:9px 20px;border-radius:9999px;">${escapeHtml(o.cta.label)}</a>`
@@ -106,9 +108,9 @@ export function emailShell(o: {
         <tr><td style="background:#053877;padding:20px 32px;">
           <img src="${SITE}/logo-wave.png" width="54" alt="" style="display:block;border:0;margin:0 0 8px;">
           <p style="margin:0;color:#ffffff;font-size:14px;font-weight:700;">MilitaryVoices.io</p>
-          <p style="margin:2px 0 0;color:#c8d8ee;font-size:12px;line-height:1.6;">The platform for military and veteran creators ·
+          <p style="margin:2px 0 0;color:#c8d8ee;font-size:12px;line-height:1.6;">The platform for military and veteran creators${o.toFans ? "" : ` ·
             <a href="${SITE}/host/dashboard" style="color:#F0A71F;text-decoration:none;">Your dashboard</a> ·
-            <a href="${SITE}/events" style="color:#F0A71F;text-decoration:none;">Events</a></p>
+            <a href="${SITE}/events" style="color:#F0A71F;text-decoration:none;">Events</a>`}</p>
         </td></tr>
       </table>
     </td></tr>
@@ -1511,9 +1513,11 @@ export function renderCreatorEmail(o: { showName: string; banner?: string; first
       eyebrow: o.showName,
       heading: "",
       body: textToHtml(body),
-      cta: o.pageUrl ? { href: o.pageUrl, label: `More from ${o.showName}`.slice(0, 60) } : undefined,
-      footerNote: `You're getting this because you signed up on ${escapeHtml(o.showName)}'s SmartLink. · <a href="${o.unsubscribeUrl}" style="color:#6b7280;">Unsubscribe</a>`,
+      // Their own button to their page is enough: two gold buttons to one place reads like a mistake.
+      cta: o.pageUrl && !body.includes(`](${o.pageUrl})`) ? { href: o.pageUrl, label: `More from ${o.showName}`.slice(0, 60) } : undefined,
+      footerNote: `You're getting this because you signed up on ${escapeHtml(o.showName)}'s SmartLink.<br><a href="${o.unsubscribeUrl}" style="color:#6b7280;">Unsubscribe</a>`,
       preheader: o.preheader ? fill(o.preheader) : "",
+      toFans: true,
     }),
     text: `${body}\n\n---\n${o.pageUrl ? `${o.pageUrl}\n` : ""}Unsubscribe: ${o.unsubscribeUrl}`,
   };
