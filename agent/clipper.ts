@@ -55,7 +55,9 @@ import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
-import { textPath, fitSize, textWidth } from "../server/textPath.js";
+import { textPath, textWidth } from "../server/textPath.js";
+import { titleBand } from "../server/clipBand.js";
+export { titleBand };
 import { cutList, snapToAudio, keepRanges, selectGraph, envelope, type Word } from "./refine.js";
 import { cleanPicture, intoClean, keptFrames, snapTo, soundGraph, toStore, watchFfmpeg } from "./cleanVideo.js";
 import { captionLayout, captionTrack, type CaptionStyle, type TimedWord } from "./wordCaptions.js";
@@ -63,7 +65,7 @@ import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
-import { captionSpot, findPair, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn } from "./pairFrame.js";
+import { asFrame, captionSpot, findPair, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -175,8 +177,11 @@ interface Job {
   /** "Suggest edits": listen to the episode (this version of it) and recommend the trim and any cuts. */
   suggestEdits?: { source: "clean" | "original" };
   /** "Edit text": remake one clip's three shapes with a new title and subtitle. */
-  clipEdit?: { clipId: number; title: string; subtitle: string; startSec: number; endSec: number; shapes?: Shape[]; style?: CaptionStyle | null; fix?: { to: string; from: string[] } | null };
+  clipEdit?: { clipId: number; title: string; subtitle: string; startSec: number; endSec: number; shapes?: Shape[]; style?: CaptionStyle | null; fix?: { to: string; from: string[] } | null;
+    /** The picture as they placed it themselves, by shape (server/clipFraming.ts): two frames for both people, one for one. people: each one's picture, as fractions. */
+    framing?: Framing };
 }
+type Framing = { vertical?: FrameSet; square?: FrameSet; people?: Box[] | null };
 
 type Shape = "vertical" | "square" | "wide";
 
@@ -315,54 +320,7 @@ function runNow(bin: string, args: string[]): Promise<string> {
 
 const ffmpeg = (args: string[]) => run("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", ...args]);
 
-/**
- * A title band drawn as vector outlines, not typeset by the renderer.
- *
- * The same lesson the share cards learned: a server has no fonts installed, so
- * anything that asks for one renders as empty boxes. Outlines travel with the
- * code and look identical everywhere.
- */
-export async function titleBand(text: string, width: number, height: number, sub: string): Promise<Buffer> {
-  // Montserrat, placed where Creatomate put it (title centred at 40% of the
-  // band, show line at 80%), so a clip made here matches one made there.
-  const vmin = width / 100;
-  const boxW = width * 0.92;
-  let size = fitSize(text, "heavy", Math.round(vmin * 6.2), Math.round(vmin * 3.4), boxW);
-  // Too long for one line even small: two lines, as large as fits.
-  let rows = [text];
-  if (textWidth(text, size, "heavy") > boxW) {
-    rows = wrapTitle(text, Math.round(vmin * 4.4), boxW);
-    size = Math.min(...rows.map((r) => fitSize(r, "heavy", Math.round(vmin * 4.4), Math.round(vmin * 2.6), boxW)));
-  }
-  const lead = size * 1.12;
-  const titleSvg = rows
-    .map((r, i) => textPath(r, { x: width / 2, y: height * 0.4 + size * 0.36 + (i - (rows.length - 1) / 2) * lead, size, weight: "heavy", fill: "#ffffff", anchor: "middle" }))
-    .join("");
-  // The show line shrinks to fit, then shortens: an episode title ("Devil Dawg
-  // Double Dare Ep 5 with Genius Network Founder, Joe Polish") ran off both
-  // edges at a fixed size.
-  const subText = sub.length > 52 ? `${sub.slice(0, 50).trimEnd()}…` : sub;
-  const subSize = fitSize(subText, "strong", Math.round(vmin * 3), Math.round(vmin * 2), boxW / 1.1);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
-    <rect width="${width}" height="${height}" fill="#000741"/>
-    ${titleSvg}
-    ${subText ? textPath(subText, { x: width / 2, y: height * 0.8 + subSize * 0.36, size: subSize, weight: "strong", fill: "#F0A71F", anchor: "middle", letterSpacing: subSize * 0.08 }) : ""}
-  </svg>`;
-  return sharp(Buffer.from(svg)).png().toBuffer();
-}
 
-/** A title into two lines of about equal width. */
-function wrapTitle(text: string, size: number, boxW: number): string[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  let best = [text];
-  let bestW = Infinity;
-  for (let i = 1; i < words.length; i++) {
-    const a = words.slice(0, i).join(" "), b = words.slice(i).join(" ");
-    const w = Math.max(textWidth(a, size, "heavy"), textWidth(b, size, "heavy"));
-    if (w < bestW) { bestW = w; best = [a, b]; }
-  }
-  return best;
-}
 
 /** h264 will not encode an odd dimension, and stacking halves one twice. */
 const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2);
@@ -638,6 +596,8 @@ const shotsOf = (g: unknown) => (g as { focusShots?: { from: number; to: number;
 /** Two people on screen: each one's own picture, and where their head is in it, hair to chin (null: couldn't tell). */
 type Two = { pics: [Box, Box]; heads: [Head | null, Head | null] };
 const twoOf = (g: unknown): Two | null => ((g as { two?: Two | null } | undefined)?.two ?? null);
+/** The framing the podcaster set, and the size of the picture it's a fraction of. */
+const setFor = (g: unknown) => ((g as { set?: { framing: Framing; src: { w: number; h: number } } } | undefined)?.set ?? null);
 /** "Just the speaker" with two on screen: the picture of whoever is framed, so the other one never shows in the crop. */
 const roomFor = (g: unknown, focus: Box | null, all: Box): Box => {
   const solo = (g as { solo?: [Box, Box] | null } | undefined)?.solo;
@@ -752,6 +712,23 @@ export async function render(
       `[0:v]${cut}scale=${W}:${videoH}:force_original_aspect_ratio=decrease,setsar=1[fg]`,
       `[bg][fg]overlay=(W-w)/2:(H-h)/2[stage]`,
     );
+  } else if (setFor(geo)?.framing[shape]) {
+    // Where the podcaster put it themselves (Andrew, 23 Dec 2026). Kept inside each person's own picture; what's in the frame is theirs to choose.
+    const { framing, src } = setFor(geo)!, frames = framing[shape]!, known = framing.people?.map((p) => ({ x: p.x * src.w, y: p.y * src.h, w: p.w * src.w, h: p.h * src.h }));
+    const all: Box = { x: 0, y: 0, w: src.w, h: src.h }, two = twoOf(geo), pics = two?.pics ?? (known?.length === 2 ? (known as [Box, Box]) : [all, all]);
+    const at = (c: Box) => `crop=${even(c.w)}:${even(c.h)}:${Math.round(c.x)}:${Math.round(c.y)}`, fine = (from: number, to: number) => (to / from > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : "");
+    if (frames.length === 2) {
+      const halves = setHalves(frames, pics, src, W, H, H - videoH), down = shape === "vertical", hw = even(halves[0].to.w), hh = even(halves[0].to.h);
+      if (two) faces = two.heads.flatMap((b, k) => (b ? [landsAt(b, halves[k])] : []));
+      const part = (k: 0 | 1, i: string) => `[${i}]${at(halves[k].crop)},scale=${hw}:${hh}${fine(halves[k].crop.h, hh)},setsar=1`;
+      chain.push(`[0:v]split=2[l][rr]`, `${part(0, "l")},pad=${down ? W : W - hw}:${down ? videoH - hh : videoH}:0:0:color=#000741[top]`, `${part(1, "rr")}[bot]`, `[top][bot]${down ? "vstack" : "hstack"}=inputs=2[stage]`);
+    } else {
+      // One person: inside whichever picture the frame is on, so the other one never shows.
+      const f = frames[0][0], rooms = (geo as { solo?: [Box, Box] | null }).solo ?? two?.pics ?? (known?.length ? known : null);
+      const room = rooms?.find((p) => f.x * src.w >= p.x && f.x * src.w <= p.x + p.w && f.y * src.h >= p.y && f.y * src.h <= p.y + p.h) ?? r ?? all;
+      const c = setCrop(f, room, W / videoH, src);
+      chain.push(`[0:v]${at(c)},scale=${W}:${videoH}${fine(c.h, videoH)},setsar=1[stage]`);
+    }
   } else if (geo?.stack && geo.left && geo.right) {
     // Two panels stacked, each cropped to the speaker's own tile rather than
     // to half the overall rect — see frameGeometry for why that distinction
@@ -1933,7 +1910,7 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
     // The scene changes during the clip, so places found at its start are wrong later: the whole picture, everyone in it.
     if (st && layout === "stacked") {
       console.log(`[${job.recordingId}]   studio: the scene changes in this clip, so the whole picture`);
-      return { whole: st.whole, left: null, right: null, stack: false, keepWhole: true, two: null as Two | null, focus: null as Box | null, focusShots: null as Shots };
+      return { whole: st.whole, left: null, right: null, stack: false, keepWhole: true, cuts: true, two: null as Two | null, focus: null as Box | null, focusShots: null as Shots };
     }
     if (st?.steady) solo = st.pics;
   }
@@ -1947,6 +1924,8 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
   if (measured.stack && measured.left && measured.right) return both(measured, [measured.left, measured.right]);
   let focus: Box | null = null;
   let focusShots: { from: number; to: number; focus: Box | null }[] | null = null;
+  /** Between cameras. Not the same as framing in turns: one person who moves is framed again too. */
+  let cuts: boolean | undefined;
   if (mode === "one" && !measured.stack && process.env.ANTHROPIC_API_KEY) {
     focus = await speakerFocus(source, m, within.map((l) => l.text).join(" "), measured.whole, dir);
     return { ...measured, solo, focus, focusShots };
@@ -1956,7 +1935,9 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
     // speaking in each shot.
     // Cuts, and inside a long shot a look every eight seconds — a camera
     // that zooms or pans moves the speaker without any cut to find.
-    const shots = (await shotsIn(source, m)).flatMap((sh) => {
+    const cameras = await shotsIn(source, m);
+    cuts = cameras.length > 1;
+    const shots = cameras.flatMap((sh) => {
       const n = Math.max(1, Math.round((sh.to - sh.from) / 8));
       const step = (sh.to - sh.from) / n;
       return Array.from({ length: n }, (_, i) => ({ from: sh.from + i * step, to: i === n - 1 ? sh.to : sh.from + (i + 1) * step }));
@@ -1986,7 +1967,35 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
     console.log(`[${job.recordingId}]   speaker focus: ${shots.length} shot(s), ${[focus, ...(focusShots ?? []).map((x) => x.focus)].filter(Boolean).length} framed`);
   }
   // ffmpeg frames a single speaker; only Creatomate follows a camera that cuts.
-  return { ...measured, solo, focus, focusShots };
+  return { ...measured, solo, focus, focusShots, cuts };
+}
+
+/** A file's picture size, or null. */
+async function sizeOf(file: string): Promise<{ w: number; h: number } | null> {
+  const [w, h] = (await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", file]).catch(() => "")).trim().split(",").map(Number);
+  return w > 0 && h > 0 ? { w, h } : null;
+}
+
+/** What we saw and how we framed it, in the page's terms (shared/clipFraming.ts): where "Adjust" starts from. Ours, even when theirs was drawn. */
+export function framingSeen(geo: unknown, src: { w: number; h: number }) {
+  const two = twoOf(geo), g = geo as { whole?: Box | null; solo?: [Box, Box] | null; keepWhole?: boolean; cuts?: boolean };
+  // Framed in turns: where they are the longest is where Adjust starts.
+  const focus = focusOf(geo) ?? (shotsOf(geo) ?? []).filter((s) => s.focus).sort((a, b) => b.to - b.from - (a.to - a.from))[0]?.focus ?? null, pics = two?.pics ?? g.solo ?? null, auto: { vertical?: FrameSet; square?: FrameSet } = {};
+  for (const [shape, H] of [["vertical", 1920], ["square", 1080]] as const) {
+    const halves = two && halvesFor(two.pics, 1080, H, 220, two.heads);
+    if (halves) auto[shape] = halves.map((x) => [asFrame(x.crop, src)]);
+    else if (!two && focus && g.whole && !g.keepWhole) auto[shape] = [[asFrame(frameAround(focus, roomFor(geo, focus, g.whole), 1080 / (H - 220)), src)]];
+  }
+  const people = pics?.map((p) => ({ x: Math.max(0, p.x / src.w), y: Math.max(0, p.y / src.h), w: Math.min(1, p.w / src.w), h: Math.min(1, p.h / src.h) })) ?? null;
+  return { seen: { width: src.w, height: src.h, people, cuts: !!g.cuts }, auto };
+}
+
+/** Sent after the clip is safely in: a problem here never costs them the clip. */
+async function tellFraming(which: { clipId: number } | { recordingId: number; startSec: number; endSec: number }, geo: unknown, source: string, m: Moment): Promise<void> {
+  const g = geo as { cuts?: boolean };
+  // Two people are framed only where neither tile moves. Anyone else, when nobody looked for cuts: look now.
+  const cuts = g.cuts ?? (twoOf(geo) ? false : (await shotsIn(source, m)).length > 1), src = await sizeOf(source);
+  if (src) await api("POST", "/api/agent/clip-framing", { ...which, ...framingSeen({ ...(geo as object), cuts }, src) }).catch((err) => console.warn(`framing not reported: ${(err as Error).message.slice(0, 160)}`));
 }
 
 /**
@@ -2100,9 +2109,13 @@ async function handleEdit(job: Job): Promise<void> {
     const shapes: Shape[] = e.shapes?.length ? e.shapes : ["vertical", "square", "wide"];
     const tall = shapes.includes("vertical") || shapes.includes("square");
     const geo = await framingFor(job, cut, m, [], dir, tall ? "shots" : "none");
+    const src = await sizeOf(cut);
+    if (e.framing && src) (geo as { set?: unknown }).set = { framing: e.framing, src };
+    // Their framing, and we can't draw it: the old video stays, rather than one framed our way.
+    else if (e.framing) throw new Error("couldn't measure the picture for their framing");
     const files = { wide: path.join(dir, "wide.mp4"), vertical: path.join(dir, "vertical.mp4"), square: path.join(dir, "square.mp4") };
     // A caption size or place of its own is drawn here (Creatomate's layout is fixed).
-    if (usesCreatomate() && !e.style) {
+    if (usesCreatomate() && !e.style && !e.framing) {
       if ((await renderWithCreatomate({ ...job, show: e.subtitle }, m, cut, geo, files, shapes)).size < shapes.length) throw new Error("Creatomate couldn't make it just now");
     } else {
       const band = path.join(dir, "band.png");
@@ -2116,6 +2129,7 @@ async function handleEdit(job: Job): Promise<void> {
       squareUrl: shapes.includes("square") ? await uploadFile(files.square, "video/mp4") : "",
     });
     console.log(`${tag} updated`);
+    if (tall) await tellFraming({ clipId: e.clipId }, geo, cut, m);
   } catch (err) {
     console.warn(`${tag} edit failed: ${(err as Error).message}`);
     await api("POST", `/api/agent/clip-edits/${e.clipId}/failed`, { error: (err as Error).message }).catch(() => {});
@@ -3751,6 +3765,7 @@ async function handle(job: Job): Promise<void> {
       console.log(`[${job.recordingId}] ${i + 1}/${moments.length} — ${m.title}`);
       // On the podcaster's screen now, not when the last clip is done.
       await api("POST", `/api/agent/clip-jobs/${job.recordingId}/clip`, { clip: out[i] }).catch((err) => console.warn(`[${job.recordingId}] couldn't send clip ${i + 1} early (${(err as Error).message}); it goes with the rest`));
+      if (tall) await tellFraming({ recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, geo, source, m);
       finishedN++;
       progress(job.recordingId, { stage: "render", pct: (finishedN / moments.length) * 100, finished: finishedN, detail: `${finishedN} of ${moments.length} ready` });
     };

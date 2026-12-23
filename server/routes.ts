@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { registerNewsletter } from "./newsletter.js";
 import { billMonthOf } from "../shared/finance.js";
 import { allowClean, registerCleanStop, saveCleanReport } from "./cleanStop.js";
+import { framingForWorker, registerClipFraming } from "./clipFraming.js";
 import express from "express";
 import type { Express, Request, Response, NextFunction, RequestHandler } from "express";
 import crypto from "node:crypto";
@@ -7711,6 +7712,7 @@ export function registerRoutes(app: Express): void {
   registerPlatformAnalytics(app, requireAdmin);
   registerYearInNumbers(app, requireAdmin);
   registerFinances(app, requireAdmin);
+  registerClipFraming(app, requireHostSession, requireAgent, { showName: (rec) => showNameFor(rec) });
   registerWorldLabs(app, requireAdmin);
   registerSite(app, requireHostSession, requireAdmin);
   registerGtm(app, requireAdmin);
@@ -7825,8 +7827,10 @@ export function registerRoutes(app: Express): void {
       // The same file the clip was cut from: a recording of two minutes or less is cut from its cleaned copy (shared/clipSource.ts).
       const from = cleanKey && cutFromClean(edit, rec?.clean) ? cleanKey : rec?.url ?? "";
       const url = from ? (/^https?:\/\//i.test(from) ? from : await signedRecordingUrl(from, 7200).catch(() => "")) : "";
-      if (!rec || !url) {
-        await storage.updateClip(edit.id, { editStatus: "failed", editError: "The recording couldn't be opened." });
+      // The picture as they placed it themselves, for the view it has now (server/clipFraming.ts). null: it couldn't be read.
+      const framing = await framingForWorker(edit).catch((err) => { console.error("[clip framing]", (err as Error).message); return null; });
+      if (!rec || !url || framing === null) {
+        await storage.updateClip(edit.id, { editStatus: "failed", editError: "The recording couldn't be opened.", ...(edit.editShapes.startsWith("only:") ? { editShapes: "" } : {}) });
       } else {
         res.json({
           job: {
@@ -7853,6 +7857,7 @@ export function registerRoutes(app: Express): void {
               style: (() => { try { return edit.captionStyle ? JSON.parse(edit.captionStyle) : null; } catch { return null; } })(),
               // A name the host corrected ("Fix a name"): the worker hears the audio again on every remake, so it swaps the spelling in the words it burns in.
               fix: await nameFixFor(rec.id),
+              ...(framing ? { framing } : {}),
             },
             // ...and the show's spelling list, the same way.
             fixes: await fixesForRecording(rec),
@@ -9703,7 +9708,9 @@ export function registerRoutes(app: Express): void {
     const rec = await storage.getRecording(clip.recordingId);
     const mix = rec ? parseMusicMix(rec.musicMix) : null;
     if (rec && mix && mix.status === "done") {
-      const orig = { ...(mix.orig ?? {}), [String(clip.id)]: { url: ok(b.url) ? b.url : clip.url, verticalUrl: ok(b.verticalUrl) ? b.verticalUrl : clip.verticalUrl, squareUrl: ok(b.squareUrl) ? b.squareUrl : clip.squareUrl } };
+      // A shape that wasn't remade: its file from before the music, not the one with music in it, or it would get the track twice.
+      const was = mix.orig?.[String(clip.id)] ?? clip;
+      const orig = { ...(mix.orig ?? {}), [String(clip.id)]: { url: ok(b.url) ? b.url : was.url, verticalUrl: ok(b.verticalUrl) ? b.verticalUrl : was.verticalUrl, squareUrl: ok(b.squareUrl) ? b.squareUrl : was.squareUrl } };
       await storage.setMusicMix(rec.id, JSON.stringify({ ...mix, orig, status: "queued", at: new Date().toISOString() }));
     }
     res.json({ ok: true });

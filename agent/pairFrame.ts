@@ -226,6 +226,26 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
   return best;
 }
 
+/** A frame a podcaster set: its middle and how much of the height shows, as fractions of the source (shared/clipFraming.ts). */
+export type SetFrame = { x: number; y: number; h: number };
+export type FrameSet = SetFrame[][];
+
+/** Their frame as a cut, in the shape's own proportions and never past that person's picture, so nobody else shows in it. */
+export function setCrop(f: SetFrame, pic: Box, aspect: number, src: { w: number; h: number }): Box {
+  const h = Math.min(Math.max(f.h * src.h, pic.h * 0.12), pic.h, pic.w / aspect), w = h * aspect;
+  const inside = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
+  return { x: inside(f.x * src.w - w / 2, pic.x, pic.x + pic.w - w), y: inside(f.y * src.h - h / 2, pic.y, pic.y + pic.h - h), w, h };
+}
+
+/** Two people as the podcaster placed them, in the same two halves as ours. */
+export function setHalves(set: FrameSet, pics: [Box, Box], src: { w: number; h: number }, W: number, H: number, band: number, gap = 4): Half[] {
+  const down = H > W, w = down ? W : (W - gap) / 2, h = down ? (H - band - gap) / 2 : H - band;
+  return pics.map((p, i) => ({ crop: setCrop(set[i][0], p, w / h, src), to: { x: down ? 0 : i * (w + gap), y: band + (down ? i * (h + gap) : 0), w, h } }));
+}
+
+/** A cut of ours in the same terms, so the page can start from it. */
+export const asFrame = (c: Box, src: { w: number; h: number }): SetFrame => ({ x: (c.x + c.w / 2) / src.w, y: (c.y + c.h / 2) / src.h, h: c.h / src.h });
+
 /** A tile shown whole in the middle of its panel. */
 export function wholeIn(tile: Box, panel: Box): { crop: Box; to: Box } {
   const s = Math.min(panel.w / tile.w, panel.h / tile.h), w = tile.w * s, h = tile.h * s;

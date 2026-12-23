@@ -9,6 +9,8 @@ import { getSessionEmail } from "./session.js";
 import { postCoverUrl } from "./postCovers.js";
 import { viewsOf } from "./clipViews.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
+import { badThumbFrames, framingOf, saveThumbFraming } from "./clipFraming.js";
+import type { ByShape } from "../shared/clipFraming.js";
 import { clipPictures, clips, type ClipRow } from "../shared/schema.js";
 import type { ClipView } from "../shared/clipView.js";
 import { PICTURE_KEY, PICTURE_SHAPES, pictureFile, pictureLook, pictureMoments, picturesFor, type ClipPictures, type PictureShape } from "../shared/clipPicture.js";
@@ -17,14 +19,15 @@ const lookOf = (c: ClipRow) => crypto.createHash("sha256").update(pictureLook(c)
 const shapeOf = (v: unknown) => PICTURE_SHAPES.find((s) => s === v);
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 
-/** view: a two-person clip's choice now; missing on every other clip, and the page offers no choice there. */
-export type ListedClip = ClipRow & { view?: ClipView };
+/** view: a two-person clip's choice now; missing on every other clip, and the page offers no choice there. framing: only when they set it themselves. */
+export type ListedClip = ClipRow & { view?: ClipView; framing?: ByShape };
 export type PicturedClip = ListedClip & { poster: ClipPictures["poster"]; posterUrls: Partial<Record<PictureShape, string>> };
 /** The clip list as the page wants it. A problem reading pictures never costs them the list: those clips come back plain. */
 export async function withPictures(rowsIn: ClipRow[]): Promise<(ListedClip | PicturedClip)[]> {
   if (!rowsIn.length) return rowsIn;
   const views = await viewsOf(rowsIn);
-  const list: ListedClip[] = rowsIn.map((c) => { const view = views.get(c.id); return view ? { ...c, view } : c; });
+  const framed = await framingOf(rowsIn.map((c) => c.id)).catch((e) => { console.error("[clip framing] list:", (e as Error).message); return new Map<number, ByShape>(); });
+  const list: ListedClip[] = rowsIn.map((c) => { const view = views.get(c.id), framing = framed.get(c.id); return { ...c, ...(view ? { view } : {}), ...(framing ? { framing } : {}) }; });
   try {
     await schemaIsReady();
     const rows = await db.select().from(clipPictures).where(inArray(clipPictures.clipId, list.map((c) => c.id)));
@@ -66,6 +69,7 @@ export function registerClipPictures(app: Express, requireHostSession: RequestHa
     if (!shape || !pictureFile(c, shape)) return res.status(400).json({ message: "This clip doesn't have that shape." });
     if (!PICTURE_KEY.test(key)) return res.status(400).json({ message: "Upload the picture first." });
     if (!at) return res.status(400).json({ message: "Pick a moment in the clip." });
+    if (badThumbFrames(req.body)) return res.status(400).json({ message: "That framing couldn't be read. Try again." });
     // Being remade: a picture from the old video would show the old words.
     if (c.editStatus === "queued" || c.editStatus === "running") return res.status(409).json({ message: "This clip is being updated. Pick its picture when it's done." });
     try {
@@ -74,6 +78,7 @@ export function registerClipPictures(app: Express, requireHostSession: RequestHa
       const row = { key, at: JSON.stringify(at), startSec: c.startSec, look: lookOf(c), updatedAt: new Date().toISOString() };
       await db.insert(clipPictures).values({ clipId: c.id, shape, by: "host", ...row })
         .onConflictDoUpdate({ target: [clipPictures.clipId, clipPictures.shape, clipPictures.by], set: row });
+      await saveThumbFraming(c.id, shape, req.body);
       res.json({ ok: true, url: await postCoverUrl(key) });
     } catch (e) {
       console.error("[clip pictures] save:", (e as Error).message);
@@ -90,6 +95,7 @@ export function registerClipPictures(app: Express, requireHostSession: RequestHa
     try {
       await schemaIsReady();
       await db.delete(clipPictures).where(and(eq(clipPictures.clipId, c.id), eq(clipPictures.shape, shape), eq(clipPictures.by, "host")));
+      await saveThumbFraming(c.id, shape, {});
       res.json({ ok: true });
     } catch (e) {
       console.error("[clip pictures] remove:", (e as Error).message);
