@@ -1,4 +1,6 @@
 import { apiRequest } from "@/lib/queryClient";
+import { signInThenPricing } from "@/lib/pricingReturn";
+import type { PlanKey } from "@shared/tokens";
 
 /**
  * Off to Stripe Checkout for a token pack. Not signed in: Pōstify first (it
@@ -35,14 +37,18 @@ export function savePromoCode(code: string): void {
   try { if (code) localStorage.setItem(CODE_KEY, code); else localStorage.removeItem(CODE_KEY); } catch { /* storage blocked */ }
 }
 
-/** Off to Stripe Checkout for a plan. A saved code goes along; one the server can't use is forgotten. */
-export async function startPlanCheckout(plan: string, interval: "month" | "year" | "quarter" = "month", addons: string[] = []): Promise<void> {
+/**
+ * Off to Stripe Checkout for a plan. A saved code goes along; one the server can't use is forgotten. Not signed in on
+ * Pricing: sign in, then back there with the same choice (pricingReturn.ts).
+ */
+export async function startPlanCheckout(plan: PlanKey, interval: "month" | "year" | "quarter" = "month", addons: string[] = []): Promise<void> {
   const code = savedPromoCode();
   try {
     const { url } = await (await apiRequest("POST", "/api/host/plan/checkout", { plan, interval, addons, ...(code ? { code } : {}) })).json();
     window.location.href = url;
   } catch (e) {
     if ((e as { status?: number }).status === 401) {
+      if (window.location.pathname === "/pricing") return signInThenPricing({ plan, interval, addons });
       window.location.href = "/host/dashboard/postify";
       return;
     }

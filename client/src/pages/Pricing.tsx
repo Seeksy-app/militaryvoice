@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useToast } from "@/hooks/use-toast";
 import { startPlanCheckout, startTokenCheckout, startAddonCheckout } from "@/lib/tokens";
+import { clearPricingReturn, returnedChoice } from "@/lib/pricingReturn";
 import { PLANS, ADDONS, QUARTERLY_ONLY, TEST_PACK, cents, episodeCredits } from "@shared/tokens";
 import { Check, Coins, Loader2, Compass, Info, ChevronDown, Minus, Building2, Radio, CheckCircle2 } from "lucide-react";
 import { useMutation } from "@tanstack/react-query";
@@ -330,14 +331,16 @@ const EXAMPLES = [
 export default function Pricing() {
   const { toast } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
-  const [yearly, setYearly] = useState(false);
-  const [withDiscovery, setWithDiscovery] = useState<Record<string, boolean>>({});
+  // Back from signing in (pricingReturn.ts): the plan, monthly or yearly, and add-on they had chosen, put back.
+  const [back] = useState(returnedChoice);
+  const [yearly, setYearly] = useState(back?.interval === "year");
+  const [withDiscovery, setWithDiscovery] = useState<Record<string, boolean>>(back?.addons.includes("discovery") ? { [back.plan]: true } : {});
   // A code from "Have a code?" (ALEX): the plan alone, so the add-ons wait until the plan starts.
   const [code, setCode] = useState("");
   // /pricing#production (Andrew via PM, 19 Dec): from "Upgrade" on Intro & outro. Production starts ticked on the Pro
   // card, and that card is brought into view, so the add-on they came for is the first thing they see.
   const [wantsProduction] = useState(() => typeof window !== "undefined" && window.location.hash === "#production");
-  const [withProduction, setWithProduction] = useState(wantsProduction);
+  const [withProduction, setWithProduction] = useState(wantsProduction || !!back?.addons.includes("production"));
   const testing = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("test");
   const disc = ADDONS.discovery;
   const prod = ADDONS.production;
@@ -347,6 +350,17 @@ export default function Pricing() {
     const t = window.setTimeout(() => document.getElementById("production")?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
     return () => window.clearTimeout(t);
   }, [wantsProduction]);
+  // Their plan's button in view and ready to press. Again when the kept code lands, since its box pushes the plans down.
+  useEffect(() => {
+    if (!back) return;
+    clearPricingReturn();
+    const t = window.setTimeout(() => {
+      const button = document.getElementById(`choose-${back.plan}`);
+      button?.scrollIntoView({ block: "center" });
+      button?.focus({ preventScroll: true });
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [back, code]);
 
   async function go(key: string, fn: () => Promise<void>) {
     setBusy(key);
@@ -394,12 +408,15 @@ export default function Pricing() {
 
           {Object.values(PLANS).map((p) => {
             const popular = "popular" in p && p.popular;
+            const picked = back?.plan === p.key;
+            // One plan stands out: the one they picked, or else the best value.
+            const ringed = back ? picked : popular;
             const quarterly = QUARTERLY_ONLY.includes(p.key);
             const showYearly = yearly && !quarterly;
             const addDisc = !quarterly && !yearly && !code && !!withDiscovery[p.key];
             const addProd = quarterly && withProduction && !code;
             return (
-              <div key={p.key} className={`relative flex flex-col rounded-3xl border bg-card p-6 shadow-sm ${popular ? "border-[#053877] ring-2 ring-[#053877]/15" : "border-border"}`} data-testid={`plan-card-${p.key}`}>
+              <div key={p.key} className={`relative flex flex-col rounded-3xl border bg-card p-6 shadow-sm ${ringed ? "border-[#053877] ring-2 ring-[#053877]/15" : "border-border"}`} data-testid={`plan-card-${p.key}`}>
                 {popular && <span className="absolute -top-3 left-6 rounded-full bg-[#053877] px-3 py-1 text-xs font-semibold text-white">Best value</span>}
                 <p className="flex items-center gap-2 text-sm font-semibold text-muted-foreground"><Coins className="h-4 w-4 text-[#F0A71F]" /> {p.name}</p>
                 {showYearly ? (
@@ -444,11 +461,13 @@ export default function Pricing() {
 
                 )}
 
+                {picked && <p className="mt-4 text-center text-sm font-semibold text-foreground" role="status" data-testid="plan-signed-in"><span className="block">You're signed in.</span> Press Choose {p.name} to check out.</p>}
                 <Button
+                  id={`choose-${p.key}`}
                   onClick={() => void go(p.key, () => startPlanCheckout(p.key, quarterly ? "quarter" : yearly ? "year" : "month", addProd ? ["production"] : addDisc ? ["discovery"] : []))}
                   disabled={busy !== null}
-                  className={`mt-4 h-auto min-h-10 w-full gap-2 whitespace-normal rounded-full py-2.5 [text-wrap:balance] ${popular ? "bg-[#053877] text-white hover:bg-[#0a4a99]" : ""}`}
-                  variant={popular ? "default" : "outline"}
+                  className={`mt-4 h-auto min-h-10 w-full gap-2 whitespace-normal rounded-full py-2.5 [text-wrap:balance] ${ringed ? "bg-[#053877] text-white hover:bg-[#0a4a99]" : ""}`}
+                  variant={ringed ? "default" : "outline"}
                 >
                   {busy === p.key && <Loader2 className="h-4 w-4 animate-spin" />}
                   {quarterly ? `Choose ${p.name} · ${cents("quarterCents" in p ? p.quarterCents : 0)} every 3 months` : `Choose ${p.name}${yearly ? " yearly" : ""}`}{addDisc ? ` · ${cents(p.cents + disc.cents)}/mo` : ""}{addProd ? ` + ${prod.name}` : ""}

@@ -1,5 +1,7 @@
 import { DxTimes } from "@/components/DxTimes";
 import { smartLinkShow } from "@/lib/showName";
+import { backToPricing, pricingChoiceWaiting } from "@/lib/pricingReturn";
+import { PLANS } from "@shared/tokens";
 import { BrandGroup } from "@/components/BrandMark";
 import { useEffect, useMemo, useState } from "react";
 import { GuestsEditor } from "@/components/GuestsEditor";
@@ -366,6 +368,7 @@ export function LoginCard({ pending, start = false }: { pending: PendingSlotSumm
   const [human, setHuman] = useState<string | null>(null);
   const [humanReset, setHumanReset] = useState(0);
   const needsHuman = Boolean(siteKey);
+  const [choice] = useState(pricingChoiceWaiting);
 
   const requestCode = useMutation({
     mutationFn: async () => {
@@ -404,6 +407,8 @@ export function LoginCard({ pending, start = false }: { pending: PendingSlotSumm
       // Only a booth path, so the link can't be used to send someone anywhere else.
       const ret = new URLSearchParams(window.location.search).get("return") ?? "";
       if (/^\/booth\/\d+(\?g=[A-Za-z0-9_-]{1,64})?$/.test(ret)) window.location.assign(ret);
+      // Chose a plan on Pricing while signed out: back there, with it still picked.
+      backToPricing();
     },
     onError: (err: Error) => toast({ title: "That code didn't work", description: err.message, variant: "destructive" }),
   });
@@ -455,6 +460,7 @@ export function LoginCard({ pending, start = false }: { pending: PendingSlotSumm
                   : "Enter your email and we'll send you a one-time code. New here? This creates your free account."
               : `Enter the 6-digit code we sent to ${email}.`}
           </CardDescription>
+          {choice && !pending && <CardDescription className="[text-wrap:balance]" data-testid="text-pricing-return">Then you'll go back to Pricing, with {PLANS[choice.plan].name} picked.</CardDescription>}
         </CardHeader>
         <CardContent>
           {step === "email" ? (

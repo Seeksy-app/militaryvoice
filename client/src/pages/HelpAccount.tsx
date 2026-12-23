@@ -48,7 +48,7 @@ export default function HelpAccount() {
           <p className="mt-3">{PLANS.creator.name} paid yearly gets two months free: choose <strong>Yearly</strong> in Pōstify's <strong>Pick a plan</strong> window. {PLANS.pro.name} is paid every three months ({cents(PLANS.pro.quarterCents)}). Cancel any time.</p>
           {/* Code ALEX (shared/promoCodes.ts): the line goes on its own after January 31. */}
           {promoOpen(alex) && (
-            <p className="mt-3">Use code <strong>{alex.code}</strong> by {alex.endsLabel} for {alex.trialDays} days free on any paid plan. On the <Link href="/pricing" className="font-medium text-primary hover:underline">Pricing</Link> page, press <strong>Have a code?</strong>, type {alex.code}, then choose your plan. You add your card, and you pay nothing for {alex.trialDays} days. It's for a new plan, once per account.</p>
+            <p className="mt-3">Use code <strong>{alex.code}</strong> by {alex.endsLabel} for {alex.trialDays} days free on any paid plan. On the <Link href="/pricing" className="font-medium text-primary hover:underline">Pricing</Link> page, press <strong>Have a code?</strong>, type {alex.code}, then choose your plan. If you're not signed in, we ask you to, then bring you back to your plan. You add your card, and you pay nothing for {alex.trialDays} days. It's for a new plan, once per account.</p>
           )}
         </HelpSection>
 

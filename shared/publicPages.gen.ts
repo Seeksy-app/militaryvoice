@@ -8628,7 +8628,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Use code ALEX by January 31 for 30 days free on any paid plan. On the Pricing page, press Have a code?, type ALEX, then choose your plan. You add your card, and you pay nothing for 30 days. It's for a new plan, once per account."
+    "Use code ALEX by January 31 for 30 days free on any paid plan. On the Pricing page, press Have a code?, type ALEX, then choose your plan. If you're not signed in, we ask you to, then bring you back to your plan. You add your card, and you pay nothing for 30 days. It's for a new plan, once per account."
    ],
    [
     "h2",

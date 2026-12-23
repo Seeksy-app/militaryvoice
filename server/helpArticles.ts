@@ -1373,7 +1373,7 @@ Both take the MilitaryVoices.io bar off your SmartLink.
 a Open the account menu and press Plan & billing.
 b Press Upgrade to Scale or Upgrade to Pro. Checkout is secure, by Stripe.
 Scale paid yearly gets two months free: choose Yearly in Pōstify's Pick a plan window. Pro is paid every three months ($147). Cancel any time.
-Use code ALEX by January 31 for 30 days free on any paid plan. On the Pricing page, press Have a code?, type ALEX, then choose your plan. You add your card, and you pay nothing for 30 days. It's for a new plan, once per account.
+Use code ALEX by January 31 for 30 days free on any paid plan. On the Pricing page, press Have a code?, type ALEX, then choose your plan. If you're not signed in, we ask you to, then bring you back to your plan. You add your card, and you pay nothing for 30 days. It's for a new plan, once per account.
 3 Credits
 Credits pay for clips, clean episodes, and contact emails past your monthly ones. Credits you buy don't run out.
 An episode in Pōstify: 8 credits (12 on Pro) for every clip in all three shapes with animated captions, and the clean episode. Classic captions: 5 (7 on Pro).
