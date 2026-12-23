@@ -761,17 +761,17 @@ Start free
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/pick-a-clip-thumbnail ===
 All help Help · Growing it
 Pick a clip's thumbnail
-Choose the picture people see before your clip plays. It saves on its own, and you don't have to post.
+We pick a thumbnail for each new clip, and look for open eyes and a whole head. You can choose your own any time.
 Before you start
-Finish the clip's length, words and picture first. After a new video, you save the thumbnail again.
+You can still edit the clip later. We draw your thumbnail again with the new words. If you trim off its moment, we pick a new one.
 1 Step 1: In the menu, under Pōstify, press Clips.
 2 Step 2: On the clip, press ⋯.
 3 Step 3: Press Edit clip. At the top, press Thumbnail.
-4 Step 4: Under Pick a moment, press a small picture. Or drag the slider.
+4 Step 4: Under Pick a moment, press a small picture or drag the slider. Or press Upload your own to use a JPG or PNG.
 5 Step 5: Eyes shut? Press ‹ or › beside the slider to move a blink's length.
 6 Step 6: Press Save thumbnail. It's saved for every shape, and it goes out when you post the clip.
 If something goes wrong
-You want to use your own picture On the same tab, press Upload your own and pick a JPG or PNG. Then press Save thumbnail.
+Your new clip has no thumbnail yet Ours comes a minute or two after the clip. If we can't find a good moment, the clip shows its video. You can still pick your own.
 You want a different picture for one post Press Post on the clip, then the picture under Thumbnail. Press Another frame or Upload your own, then Use this picture.
 A post shows another picture A scheduled post keeps its old one. On the Calendar, open it, press Delete from queue, and post it again. Threads always shows the start of the video, and so do some TikTok accounts.
 Related
@@ -1059,12 +1059,12 @@ Text and captions
 Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it.
 Drag Caption size to make the words bigger or smaller. Under Where they sit, pick Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom. Or drag the captions right on the picture.
 Thumbnail
-The thumbnail is the picture people see before the clip plays.
+The thumbnail is the picture people see before the clip plays. We pick one for each new clip, and look for open eyes and a whole head. It comes a minute or two after the clip. To choose your own:
 Press a small picture or drag the slider. The arrows move a blink at a time.
 Or press Upload your own to use a picture you have.
 Press Save thumbnail. It saves right away on every shape, and it goes out when you post the clip.
 Go back to our pick takes yours off.
-If you make a new video after that, open the thumbnail and save it again.
+If you edit the clip later, we draw yours again with the new words. If you trim off its moment, we pick a new one. A picture you uploaded stays as it is.
 Your clip's music stays when it's remade after a trim, new text or new captions.
 Under Caption for your posts, write the words that go with the clip when you post it. Copy the caption, the new-post box and Fill my week all start from it. It saves at once and doesn't make the video again. Posts already out or scheduled keep their own copy of the text.
 A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode (see Fixing a misspelled name). It puts the name right in the clip's words and makes the video again when the name is in it.

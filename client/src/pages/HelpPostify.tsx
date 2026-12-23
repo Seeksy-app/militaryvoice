@@ -108,13 +108,13 @@ export default function HelpPostify() {
           <p className="mt-2">Change the <strong>Title</strong> (the headline across the top; six words or so reads best) and the <strong>Subtitle</strong> (the smaller gold line). Stuck? Press <strong>Suggest titles</strong> for three ideas from what's said in the clip, and click one to use it.</p>
           <p className="mt-2">Drag <strong>Caption size</strong> to make the words bigger or smaller. Under <strong>Where they sit</strong>, pick <strong>Automatic</strong> (the usual: we pick the best spot), <strong>Top</strong>, <strong>Middle</strong>, <strong>Lower third</strong> or <strong>Bottom</strong>. Or drag the captions right on the picture.</p>
           <HelpSub>Thumbnail</HelpSub>
-          <p className="mt-2">The thumbnail is the picture people see before the clip plays.</p>
+          <p className="mt-2">The thumbnail is the picture people see before the clip plays. We pick one for each new clip, and look for open eyes and a whole head. It comes a minute or two after the clip. To choose your own:</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>Press a small picture or drag the slider. The arrows move a blink at a time.</li>
             <li>Or press <strong>Upload your own</strong> to use a picture you have.</li>
             <li>Press <strong>Save thumbnail</strong>. It saves right away on every shape, and it goes out when you post the clip.</li>
             <li><strong>Go back to our pick</strong> takes yours off.</li>
-            <li>If you make a new video after that, open the thumbnail and save it again.</li>
+            <li>If you edit the clip later, we draw yours again with the new words. If you trim off its moment, we pick a new one. A picture you uploaded stays as it is.</li>
           </ul>
           <HelpNote>Your clip's music stays when it's remade after a trim, new text or new captions.</HelpNote>
           <p className="mt-2">Under <strong>Caption for your posts</strong>, write the words that go with the clip when you post it. <strong>Copy the caption</strong>, the new-post box and <strong>Fill my week</strong> all start from it. It saves at once and doesn't make the video again. Posts already out or scheduled keep their own copy of the text.</p>

@@ -1690,7 +1690,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Pick a clip's thumbnail Choose the picture people see before your clip plays. It saves on its own, and you don't have to post. 6 steps",
+    "Pick a clip's thumbnail We pick a thumbnail for each new clip, and look for open eyes and a whole head. You can choose your own any time. 6 steps",
     "/help/pick-a-clip-thumbnail"
    ],
    [
@@ -6256,7 +6256,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  },
  "/help/pick-a-clip-thumbnail": {
   "title": "Pick a clip's thumbnail — MilitaryVoices.io help",
-  "description": "Choose the picture people see before your clip plays. It saves on its own, and you don't have to post.",
+  "description": "We pick a thumbnail for each new clip, and look for open eyes and a whole head. You can choose your own any time.",
   "blocks": [
    [
     "a",
@@ -6274,7 +6274,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Choose the picture people see before your clip plays. It saves on its own, and you don't have to post."
+    "We pick a thumbnail for each new clip, and look for open eyes and a whole head. You can choose your own any time."
    ],
    [
     "h2",
@@ -6282,7 +6282,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Finish the clip's length, words and picture first. After a new video, you save the thumbnail again."
+    "You can still edit the clip later. We draw your thumbnail again with the new words. If you trim off its moment, we pick a new one."
    ],
    [
     "li",
@@ -6298,7 +6298,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 Step 4: Under Pick a moment, press a small picture. Or drag the slider."
+    "4 Step 4: Under Pick a moment, press a small picture or drag the slider. Or press Upload your own to use a JPG or PNG."
    ],
    [
     "li",
@@ -6314,11 +6314,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "You want to use your own picture"
+    "Your new clip has no thumbnail yet"
    ],
    [
     "dd",
-    "On the same tab, press Upload your own and pick a JPG or PNG. Then press Save thumbnail."
+    "Ours comes a minute or two after the clip. If we can't find a good moment, the clip shows its video. You can still pick your own."
    ],
    [
     "dt",
@@ -7646,7 +7646,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "The thumbnail is the picture people see before the clip plays."
+    "The thumbnail is the picture people see before the clip plays. We pick one for each new clip, and look for open eyes and a whole head. It comes a minute or two after the clip. To choose your own:"
    ],
    [
     "li",
@@ -7666,7 +7666,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "If you make a new video after that, open the thumbnail and save it again."
+    "If you edit the clip later, we draw yours again with the new words. If you trim off its moment, we pick a new one. A picture you uploaded stays as it is."
    ],
    [
     "p",
