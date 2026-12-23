@@ -379,7 +379,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Under **Add another place**, press **YouTube**.", shot: "youtube-stream-key-3.webp", alt: "Connections, with YouTube highlighted under Add another place" },
       { text: "Press **or paste a stream key**.", shot: "youtube-stream-key-4.webp", alt: "The YouTube choices, with or paste a stream key highlighted" },
       { text: "In another tab, open YouTube Studio with the account that owns your channel. Press **Create**, then **Go live**, then the **Stream** tab. Copy the **stream key** (the default one) and turn on **Auto-start**.", external: true },
-      { text: "Come back, paste the key and press **Save**.", shot: "youtube-stream-key-6.webp", alt: "The stream key box filled in, with Save highlighted" },
+      { text: "Come back and paste the key. Press the eye at the end of the **stream key** box to check what you paste. Then press **Save**.", shot: "youtube-stream-key-6.webp", alt: "The stream key box filled in, with Save highlighted" },
       { text: "YouTube now shows in colour at the top of **Studios**. Your next **Go live** reaches your channel.", shot: "youtube-stream-key-7.webp", alt: "Studios, with the YouTube mark in colour at the top" },
     ],
     problems: [
@@ -426,7 +426,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     section: "making",
     title: "Go live from your studio",
     lead: "Stream your show to your watch page, YouTube and anywhere else you've added, and record it to your Library at the same time.",
-    before: ["To go live on YouTube, connect it once first, or paste its stream key."],
+    before: ["To go live on YouTube, connect it once first, or paste its stream key.", "Live time counts double: an hour live is 2 [Studio hours](/help/account#studio-hours)."],
     steps: [
       { text: "In the menu, press **Studios**, then **Open**, then **Enter studio**.", shot: "go-live-from-your-studio-1.webp", alt: "Studios, with the Open button highlighted" },
       { text: "Press **Go live + record** at the top right.", shot: "go-live-from-your-studio-2.webp", alt: "The top of your studio, with Go live + record highlighted" },

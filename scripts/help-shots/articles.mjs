@@ -787,7 +787,7 @@ const youtubeStreamKey = {
     "PUT /api/host/youtube-key": () => { ytKeySaved = true; return { saved: true, hint: "…k3p9", legacy: null, canConnect: true }; },
     "PATCH /api/host/my-studio": () => ({ ...studio, youtube: true, youtubeOn: true }),
   },
-  async shots({ page, go, mark, shoot }) {
+  async shots({ page, go, mark, shoot, shootPhone }) {
     await go("/host/dashboard/studio");
     await shoot("youtube-stream-key-1.webp", { area: { ...NAV, y: 40, height: 400 }, marks: await mark(page.getByTestId("nav-host-studio")) });
 
@@ -810,7 +810,12 @@ const youtubeStreamKey = {
     await input.waitFor();
     await input.fill("abcd-efgh-ijkl-mnop-k3p9");
     await page.waitForTimeout(250);
-    await shoot("youtube-stream-key-6.webp", { area: await top(input, 50), marks: await mark(input, page.getByTestId("youtube-key-save")), phoneFocus: [1] });
+    // The eye (UI/UX 03947f18) shows the key, so the picture shows what was pasted.
+    const eye = page.getByTestId("youtube-key-show"), save = page.getByTestId("youtube-key-save");
+    await eye.click();
+    await page.waitForTimeout(200);
+    await shoot("youtube-stream-key-6.webp", { area: await top(save, 50), marks: await mark(input, eye, save) });
+    await shootPhone("youtube-stream-key-6.webp", { around: input.locator("xpath=ancestor::form[1]/.."), marks: [input, eye, save] });
     await page.getByTestId("youtube-key-save").click();
     await page.waitForTimeout(800);
 
