@@ -97,6 +97,15 @@ export default function HelpPostify() {
           </ul>
           <p className="mt-2">If one is off, trim the clip or fix its captions (below), or delete it and make your own.</p>
           <p className="mt-3">Press <strong>⋯</strong> on any clip (in Pōstify or your Library's Clips tab):</p>
+          <HelpSub>Create a thumbnail</HelpSub>
+          <p>The thumbnail is the picture people see before the clip plays. To make one, press <strong>⋯</strong> on the clip, then <strong>Create thumbnail</strong>. It's also in <strong>Edit text and captions</strong>, and in <strong>Trim this clip</strong>, where it opens on the moment you paused at.</p>
+          <ul className="mt-3 list-disc space-y-2 pl-5">
+            <li>Press a small picture or drag the slider. The arrows move a blink at a time.</li>
+            <li>Or press <strong>Upload your own</strong> to use a picture you have.</li>
+            <li>Press <strong>Use this thumbnail</strong>. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change.</li>
+            <li>To swap it later, press <strong>Change thumbnail</strong>. <strong>Go back to our pick</strong> takes yours off.</li>
+            <li>If you trim the clip or change its words, open the thumbnail and save it again.</li>
+          </ul>
           <HelpSub>Trim this clip</HelpSub>
           <p className="mt-2">Play it. Press <strong>Start here</strong> and <strong>End here</strong> at the right moments, or use the sliders. It has to be at least 5 seconds. Press <strong>Play the new version</strong> to check, then <strong>Trim the clip</strong>. Every shape is remade in about a minute.</p>
           <HelpSub>Edit text and captions</HelpSub>

@@ -7457,6 +7457,34 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "Create a thumbnail"
+   ],
+   [
+    "p",
+    "The thumbnail is the picture people see before the clip plays. To make one, press ⋯ on the clip, then Create thumbnail. It's also in Edit text and captions, and in Trim this clip, where it opens on the moment you paused at."
+   ],
+   [
+    "li",
+    "Press a small picture or drag the slider. The arrows move a blink at a time."
+   ],
+   [
+    "li",
+    "Or press Upload your own to use a picture you have."
+   ],
+   [
+    "li",
+    "Press Use this thumbnail. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change."
+   ],
+   [
+    "li",
+    "To swap it later, press Change thumbnail. Go back to our pick takes yours off."
+   ],
+   [
+    "li",
+    "If you trim the clip or change its words, open the thumbnail and save it again."
+   ],
+   [
+    "p",
     "Trim this clip"
    ],
    [

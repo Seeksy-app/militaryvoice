@@ -22,6 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import type { ClipRow, HostPostRow, PostMetrics, PostResult, RecordingRow, SocialPlatform } from "@shared/schema";
 import { AlertTriangle, BarChart3, Bookmark, Heart, Lightbulb, MessageCircle, Mic, Podcast, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Download, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X, GripVertical } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
+import { cardPoster, postPosters } from "@/lib/clipPoster";
 
 /**
  * Social: the podcaster's own social desk, the way Later or Buffer lay it out.
@@ -168,7 +169,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
 
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["/api/host/posts"] }); void qc.invalidateQueries({ queryKey: ["/api/host/social/queue"] }); };
   const shapesOf = (c: ClipRow) => ([["vertical", c.verticalUrl], ["square", c.squareUrl], ["wide", c.url]] as const).filter(([, u]) => u).map(([s]) => s);
-  const postClip = (c: ClipRow, at?: string, saved?: SavedPost) => { setTargetAt(at); setTarget({ saved, kind: "clip", id: c.id, title: c.title, caption: c.caption, shapes: [...shapesOf(c)] }); };
+  const postClip = (c: ClipRow, at?: string, saved?: SavedPost) => { setTargetAt(at); setTarget({ saved, kind: "clip", id: c.id, title: c.title, caption: c.caption, shapes: [...shapesOf(c)], posters: postPosters(c) }); };
   const postEpisode = (r: RecordingRow, at?: string, saved?: SavedPost) => { setTargetAt(at); setTarget({ saved, kind: "recording", id: r.id, title: r.title, clipsFrom: Number(r.egressId.match(/^CLEAN_(?:EDIT_)?(\d+)/)?.[1]) || r.id }); };
   // A saved post: what it's of, its picture, and the way back into the post window. No open: its clip or episode was deleted.
   const savedRow = (s: SavedPost): { s: SavedPost; what: string; look: React.ReactNode; open?: () => void } => {
@@ -707,7 +708,7 @@ function LibraryPicker({ initial = "clips", initialFile = null, clips, episodes,
             {clips.map((c) => (
               <button key={c.id} type="button" onClick={() => onClip(c)} className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-border text-left hover:border-[#053877]/50" data-testid={`social-pick-clip-${c.id}`}>
                 <span className="relative block aspect-[4/5] bg-black">
-                  <video src={`${c.verticalUrl || c.squareUrl || c.url}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />
+                  {cardPoster(c) ? <img src={cardPoster(c)} alt="" className="h-full w-full object-cover" /> : <video src={`${c.verticalUrl || c.squareUrl || c.url}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />}
                 </span>
                 <UsedTag state={used.get(c.id)} />
                 <span className="line-clamp-2 p-2 text-xs font-semibold leading-snug">{c.title}</span>

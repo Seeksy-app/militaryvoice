@@ -17,6 +17,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { startPlanCheckout, openBillingPortal, startTokenCheckout } from "@/lib/tokens";
 import { AfterFreeDays, PromoCodeField } from "@/components/PromoCodeField";
 import { PostDialog } from "@/components/PostDialog";
+import { ClipPictureDialog, thumbnailLabel } from "@/components/ClipPictureDialog";
+import { canPick, cardPoster, personBox, postPosters, readPoster } from "@/lib/clipPoster";
 import { durationOf, uploadToStorage } from "@/lib/upload";
 import { addedLength, endsToFill } from "@shared/bookendFill";
 import { keepDraft, lastEdited, newestDraft } from "@/lib/editDrafts";
@@ -30,7 +32,7 @@ import { useToast } from "@/hooks/use-toast";
 import { API_BASE, apiRequest } from "@/lib/queryClient";
 import type { CleanResult, ClipProgress, ClipRow, RecordingRow } from "@shared/schema";
 import { Slider } from "@/components/ui/slider";
-import { Bookmark, Trash2, Pencil, Coins, X, Check, Clock3, Disc, Download, FileText, Film, Loader2, Play, Pause, Music2, Scissors, Sparkles, Wand2, AlertTriangle, Crop, Send, Upload, Headphones, Video, Copy, ChevronDown, Maximize2, Minimize2, Clapperboard, Plus, ArrowLeftToLine, ArrowRightToLine, MoreHorizontal, Blend, Brackets, Library, ArrowLeft, CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
+import { Bookmark, Trash2, Pencil, Coins, X, Check, Clock3, Disc, Download, FileText, Film, Loader2, Play, Pause, Music2, Scissors, Sparkles, Wand2, AlertTriangle, Crop, Send, Upload, Headphones, Video, Copy, ChevronDown, Maximize2, Minimize2, Clapperboard, Image as ImageIcon, Plus, ArrowLeftToLine, ArrowRightToLine, MoreHorizontal, Blend, Brackets, Library, ArrowLeft, CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
 import { CreditsLog } from "@/components/CreditsLog";
 import { IconTile } from "@/components/ui/icon-tile";
 import { seesTwoPeople, twoUpLayout, twoUpOf, type TwoUp } from "@/components/LayoutPicker";
@@ -1761,6 +1763,7 @@ function TrimClipDialog({ c, open, onOpenChange }: { c: ClipRow; open: boolean; 
   const [t, setT] = useState(0);
   const vid = useRef<HTMLVideoElement>(null);
   const stopAt = useRef<number | null>(null);
+  const [picturing, setPicturing] = useState<number | null>(null);
   useEffect(() => { if (open) { setRange([0, len]); setT(0); } }, [open, len]);
   const src = c.verticalUrl || c.url || c.squareUrl;
   const newLen = range[1] - range[0];
@@ -1789,6 +1792,9 @@ function TrimClipDialog({ c, open, onOpenChange }: { c: ClipRow; open: boolean; 
             className="mx-auto max-h-[42vh] rounded-lg bg-black"
           />
         )}
+        {src && canPick(c) && (
+          <button type="button" onClick={() => { vid.current?.pause(); setPicturing(vid.current?.currentTime ?? t); }} className="mx-auto -mt-1 flex min-h-[32px] items-center gap-1.5 text-[13px] font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="clip-trim-thumbnail"><ImageIcon className="h-4 w-4" /> {thumbnailLabel(c)} from here ({hms(t)})</button>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Button type="button" variant="outline" onClick={() => setRange(([, b]) => [Math.min(t, b - 5), b])} className="gap-1.5 rounded-full" data-testid="clip-trim-start"><ArrowLeftToLine className="h-4 w-4" /> Start here ({hms(t)})</Button>
           <Button type="button" variant="outline" onClick={() => setRange(([a]) => [a, Math.max(t, a + 5)])} className="gap-1.5 rounded-full" data-testid="clip-trim-end"><ArrowRightToLine className="h-4 w-4" /> End here ({hms(t)})</Button>
@@ -1807,6 +1813,8 @@ function TrimClipDialog({ c, open, onOpenChange }: { c: ClipRow; open: boolean; 
           <Button type="button" variant="outline" onClick={playNew} className="gap-1.5 rounded-full"><Play className="h-4 w-4" /> Play the new version</Button>
           <Button type="button" onClick={() => save.mutate()} disabled={!changed || save.isPending} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="clip-trim-save">{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Trim the clip</Button>
         </div>
+        {/* Over this window, so the trim points they've set are still here when they come back. */}
+        <ClipPictureDialog c={c} from={picturing ?? 0} open={picturing !== null} onOpenChange={(v) => { if (!v) setPicturing(null); }} />
       </DialogContent>
     </Dialog>
   );
@@ -1824,6 +1832,11 @@ const PLACES = [
   { label: "Bottom", pos: 0.9 },
 ] as const;
 
+/** Who a two-person clip shows. Only a clip with two people has one (the server says), so everyone else never sees the choice. */
+type ClipView = "both" | "speaker";
+const viewOf = (c: ClipRow): ClipView | null => { const v = (c as { view?: string }).view; return v === "both" || v === "speaker" ? v : null; };
+const VIEWS: { v: ClipView; label: string }[] = [{ v: "both", label: "Both people" }, { v: "speaker", label: "Just the speaker" }];
+
 const sameLook = (a: CaptionLook, b: CaptionLook) => a.scale === b.scale && (a.pos ?? null) === (b.pos ?? null);
 /** Soft top and bottom edges for the blur over a clip's own captions. */
 const FADE = "linear-gradient(to bottom, transparent, #000 5px, #000 calc(100% - 5px), transparent)";
@@ -1835,8 +1848,8 @@ const FADE = "linear-gradient(to bottom, transparent, #000 5px, #000 calc(100% -
  * proportion, so what you see is what you get. The clip's own captions are blurred away under it, so there's only ever one
  * line to read (Andrew via PM, 23 Dec: the two sat on top of each other).
  */
-function CaptionPreview({ c, title, subtitle, look }: { c: ClipRow; title: string; subtitle: string; look: CaptionLook }) {
-  const W = 200, H = Math.round((W * 16) / 9);
+function CaptionPreview({ c, title, subtitle, look, view, W = 200 }: { c: ClipRow; title: string; subtitle: string; look: CaptionLook; view?: ClipView; W?: number }) {
+  const H = Math.round((W * 16) / 9);
   const band = Math.round((220 / 1920) * H);
   const at = (l: CaptionLook) => {
     const size = 0.066 * W * Math.min(1.8, Math.max(0.6, l.scale));
@@ -1845,7 +1858,11 @@ function CaptionPreview({ c, title, subtitle, look }: { c: ClipRow; title: strin
     return { size, lead, h, top: Math.max(band + H * 0.015, Math.min(H - h - H * 0.02, H * (l.pos ?? 0.82) - h / 2)) };
   };
   const now = readLook(c.captionStyle);
-  const moved = !sameLook(look, now);
+  // Just the speaker, picked on a clip that shows both: the first person's part of the picture, filling the frame.
+  const solo = view === "speaker" && viewOf(c) === "both";
+  const split = readPoster(c)?.vertical?.split;
+  const zoom = solo ? personBox(split ?? { axis: "y", at: 0.5575 }, 0, band / H) : null;
+  const moved = !sameLook(look, now) || solo;
   const { size, lead, h, top } = at(look), old = at(now);
   const newBand = title !== c.title || subtitle !== c.subtitle;
   // Its saved picture when it has one: the video at one second can catch someone's eyes shut.
@@ -1854,9 +1871,15 @@ function CaptionPreview({ c, title, subtitle, look }: { c: ClipRow; title: strin
   const word: React.CSSProperties = { WebkitTextStroke: `${Math.max(1, size * 0.12)}px #000`, paintOrder: "stroke fill" };
   return (
     <div className="relative mx-auto overflow-hidden rounded-xl bg-black shadow-lg" style={{ width: W, height: H }} data-testid="caption-preview">
-      {saved ? <img src={saved} alt="" className="absolute inset-0 h-full w-full object-cover" /> : src && <video src={`${src}#t=1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />}
+      {(() => {
+        const look = "absolute inset-0 h-full w-full object-cover";
+        const el = (cls: string, style?: React.CSSProperties) => (saved ? <img src={saved} alt="" className={cls} style={style} /> : src ? <video src={`${src}#t=1`} muted playsInline preload="metadata" className={cls} style={style} /> : null);
+        if (!zoom) return el(look);
+        const [x, y, bw, bh] = zoom, room = H - band, k = Math.max(room / (bh * H), 1 / bw);
+        return <>{el(look)}<div className="absolute inset-x-0 bottom-0 overflow-hidden bg-black" style={{ height: room }}>{el("absolute max-w-none", { width: W * k, height: H * k, left: W / 2 - (x + bw / 2) * W * k, top: room / 2 - (y + bh / 2) * H * k })}</div></>;
+      })()}
       {/* Its own captions, blurred out. A clip with no vertical shape is cropped here, so they could be anywhere: all of it. */}
-      {moved && <div aria-hidden className="absolute inset-x-0" style={{ ...(c.verticalUrl ? { top: old.top - 6, height: old.h + 12, maskImage: FADE, WebkitMaskImage: FADE } : { top: 0, height: H }), background: "rgba(16,24,40,0.3)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }} data-testid="caption-preview-cover" />}
+      {moved && !solo && <div aria-hidden className="absolute inset-x-0" style={{ ...(c.verticalUrl ? { top: old.top - 6, height: old.h + 12, maskImage: FADE, WebkitMaskImage: FADE } : { top: 0, height: H }), background: "rgba(16,24,40,0.3)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }} data-testid="caption-preview-cover" />}
       {newBand && <div className="absolute inset-x-0 top-0 flex flex-col items-center justify-center px-2 text-center" style={{ height: band, background: "#000741" }} data-testid="caption-preview-band">
         <p className="line-clamp-1 text-[9px] font-extrabold leading-tight text-white">{title || "Your title"}</p>
         {subtitle && <p className="line-clamp-1 text-[6px] font-bold uppercase tracking-wide" style={{ color: "#F0A71F" }}>{subtitle}</p>}
@@ -1878,14 +1901,20 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
   // The words that go with the clip when it's posted (Andrew via PM, 18 Dec: "Yes, build them"). "Copy the caption" and a
   // new post's text read it. On its own it doesn't touch the video, so a caption-only change saves without a remake.
   const [caption, setCaption] = useState(c.caption ?? "");
+  // Two people in it: both, or just the speaker (Andrew, 23 Dec: "give use option of view").
+  const savedView = viewOf(c);
+  const [view, setView] = useState<ClipView | null>(savedView);
+  const [picturing, setPicturing] = useState(false);
+  const small = typeof window !== "undefined" && window.innerWidth < 640;
   // Three better titles from what's said in it; one click puts one in the box.
   const [ideas, setIdeas] = useState<string[]>([]);
   const [thinking, setThinking] = useState(false);
   useEffect(() => {
-    if (open) { setTitle(c.title); setSubtitle(c.subtitle); setIdeas([]); setLook(readLook(c.captionStyle)); setCaption(c.caption ?? ""); }
-  }, [open, c.title, c.subtitle, c.captionStyle, c.caption]);
+    if (open) { setTitle(c.title); setSubtitle(c.subtitle); setIdeas([]); setLook(readLook(c.captionStyle)); setCaption(c.caption ?? ""); setView(savedView); }
+  }, [open, c.title, c.subtitle, c.captionStyle, c.caption, savedView]);
   const startLook = readLook(c.captionStyle);
-  const videoChanged = title !== c.title || subtitle !== c.subtitle || !sameLook(look, startLook);
+  const videoChanged = title !== c.title || subtitle !== c.subtitle || !sameLook(look, startLook) || view !== viewOf(c);
+  const sampling = !sameLook(look, startLook);
   const captionChanged = caption !== (c.caption ?? "");
   const suggest = async () => {
     setThinking(true);
@@ -1894,7 +1923,7 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
     finally { setThinking(false); }
   };
   const save = useMutation({
-    mutationFn: async () => (await apiRequest("POST", `/api/host/clips/${c.id}/text`, videoChanged ? { title, subtitle, captionStyle: look, caption } : { caption })).json(),
+    mutationFn: async () => (await apiRequest("POST", `/api/host/clips/${c.id}/text`, videoChanged ? { title, subtitle, captionStyle: look, caption, ...(view && view !== savedView ? { view } : {}) } : { caption })).json(),
     onSuccess: () => {
       onOpenChange(false);
       void qc.invalidateQueries({ queryKey: ["/api/host/clips"] });
@@ -1909,10 +1938,14 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Edit text and captions</DialogTitle>
-          <DialogDescription>The words in the band at the top, the size and place of the captions, and the caption for your posts. A change to the video remakes every shape in about a minute.</DialogDescription>
+          <DialogDescription className="sr-only">The clip's title, captions and thumbnail, and the caption for your posts.</DialogDescription>
         </DialogHeader>
-        <div className="grid gap-6 sm:grid-cols-[1fr_200px]">
-        <div className="space-y-4">
+        <section aria-labelledby={`clip-video-${c.id}`} data-testid="clip-window-video">
+          <h3 id={`clip-video-${c.id}`} className="text-sm font-bold">The video</h3>
+          <p className="mb-3 mt-0.5 text-xs text-muted-foreground">Changes here remake every shape, in about a minute.</p>
+          {/* A phone: the words, then the preview, then what changes it, so the preview is never far from its controls. */}
+          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,1fr)_200px]">
+            <div className="space-y-4">
           <div>
             <Label htmlFor={`clip-title-${c.id}`}>Title</Label>
             <Input id={`clip-title-${c.id}`} className="mt-1" value={title} maxLength={90} onChange={(e) => setTitle(e.target.value)} data-testid="input-clip-title" />
@@ -1933,6 +1966,15 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
             <Input id={`clip-sub-${c.id}`} className="mt-1" value={subtitle} maxLength={70} onChange={(e) => setSubtitle(e.target.value)} placeholder="Your show · the guest" data-testid="input-clip-subtitle" />
             <p className="mt-1 text-[11px] text-muted-foreground">The smaller gold line under the title, in capitals. Your show and the guest works well.</p>
           </div>
+            </div>
+            <div className="flex items-center gap-4 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:block">
+              <div className="shrink-0"><CaptionPreview c={c} title={title} subtitle={subtitle} look={look} view={view ?? undefined} W={small ? 132 : 200} /></div>
+              <div className="min-w-0 sm:mt-3">
+                {canPick(c) && <Button type="button" variant="outline" onClick={() => setPicturing(true)} className="h-9 w-full gap-1.5 rounded-md px-3 text-[13px] font-semibold" data-testid="clip-window-thumbnail"><ImageIcon className="h-4 w-4 shrink-0" /> {thumbnailLabel(c)}</Button>}
+                <p className="mt-2 text-[11px] text-muted-foreground [text-wrap:pretty] sm:text-center">{sampling ? "A sample line in the new size and place. Square and wide match it." : view && view !== viewOf(c) ? "How it will look. Square and wide match it." : "Your vertical clip as it is now."}</p>
+              </div>
+            </div>
+            <div className="space-y-4">
           <div className="space-y-3 rounded-xl border border-border p-3.5" data-testid="caption-controls">
             <p className="text-sm font-semibold">Captions</p>
             <div>
@@ -1952,23 +1994,34 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
             </div>
             {(look.scale !== 1 || look.pos !== null) && <button type="button" onClick={() => setLook({ scale: 1, pos: null })} className="text-xs font-semibold text-[#053877] hover:underline dark:text-white">Back to the usual</button>}
           </div>
+              {view && (
+                <div data-testid="clip-window-view">
+                  <p className="text-sm font-semibold" id={`clip-view-${c.id}`}>Who's in the picture</p>
+                  <div className="mt-1.5 flex gap-1 rounded-md bg-muted p-1" role="group" aria-labelledby={`clip-view-${c.id}`}>
+                    {VIEWS.map((o) => <button key={o.v} type="button" aria-pressed={view === o.v} onClick={() => setView(o.v)} className={`min-h-[36px] flex-1 rounded-sm px-2 text-[13px] font-semibold ${view === o.v ? "bg-[#053877] text-white dark:bg-white dark:text-[#04102b]" : "text-foreground hover:bg-background"}`} data-testid={`clip-view-${o.v}`}>{o.label}</button>)}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+        <section aria-labelledby={`clip-post-${c.id}`} className="border-t border-border pt-4" data-testid="clip-window-post">
+          <h3 id={`clip-post-${c.id}`} className="text-sm font-bold">Your post</h3>
+          <p className="mb-3 mt-0.5 text-xs text-muted-foreground">The words that go with the clip. The video doesn't change.</p>
           <div>
             <Label htmlFor={`clip-caption-${c.id}`}>Caption for your posts</Label>
             <Textarea id={`clip-caption-${c.id}`} className="mt-1 min-h-[96px]" value={caption} maxLength={2200} onChange={(e) => setCaption(e.target.value)} placeholder="What you'd write when you post this clip" data-testid="input-clip-caption" />
-            <p className="mt-1 text-[11px] text-muted-foreground [text-wrap:pretty]">The words that go with the clip when you post it. Copy the caption and new posts use them. This doesn't change the video.</p>
+            <p className="mt-1 text-[11px] text-muted-foreground [text-wrap:pretty]">Copy the caption and new posts use these words.</p>
           </div>
-        </div>
-        <div>
-          <CaptionPreview c={c} title={title} subtitle={subtitle} look={look} />
-          <p className="mt-2 text-center text-[11px] text-muted-foreground [text-wrap:balance]">{sameLook(look, startLook) ? "Your vertical clip as it is now. Change the captions to see how they'll look." : "A sample line in the new size and place. Square and wide match it."}</p>
-        </div>
-        </div>
+        </section>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
           <Button onClick={() => save.mutate()} disabled={save.isPending || !title.trim() || (!videoChanged && !captionChanged)} className="gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="button-clip-text-save">
             {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} {videoChanged ? "Update clip" : "Save caption"}
           </Button>
         </div>
+        {/* Over this window, so words they've typed and not saved are still here when they come back. */}
+        <ClipPictureDialog c={c} open={picturing} onOpenChange={setPicturing} />
       </DialogContent>
     </Dialog>
   );
@@ -2025,6 +2078,11 @@ export function ClipCard({ c, onPreview, menuExtra, status }: { c: ClipRow; onPr
   const [posting, setPosting] = useState(false);
   const [scheduling, setScheduling] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [picturing, setPicturing] = useState(false);
+  // Its picture: ours (eyes open) or the one they picked. A link that has run out falls back to the video's own frame.
+  const picture = cardPoster(c);
+  const [broken, setNoPicture] = useState("");
+  const noPicture = broken !== "" && broken === picture;
   const updating = c.editStatus === "queued" || c.editStatus === "running";
   // A clip marked in the Viewer has no files until it's made.
   const making = updating && !c.url && !c.verticalUrl && !c.squareUrl;
@@ -2038,7 +2096,8 @@ export function ClipCard({ c, onPreview, menuExtra, status }: { c: ClipRow; onPr
     <>
     <div className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-sm" data-testid={`post-clip-${c.id}`}>
       <button type="button" onClick={onPreview} className="relative aspect-[9/16] w-full overflow-hidden bg-black" aria-label={`Preview ${c.title}`}>
-        {src && <video src={`${src}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />}
+        {picture && !noPicture ? <img src={picture} alt="" onError={() => setNoPicture(picture)} className="h-full w-full object-cover" data-testid={`clip-picture-img-${c.id}`} />
+          : src && <video src={`${src}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />}
         <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100">
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-[#000741] shadow-lg"><Play className="h-3.5 w-3.5 fill-current" /></span>
         </span>
@@ -2105,6 +2164,7 @@ export function ClipCard({ c, onPreview, menuExtra, status }: { c: ClipRow; onPr
                   <Copy className="h-3.5 w-3.5" /> Copy the caption
                 </DropdownMenuItem>
               )}
+              {!updating && src && canPick(c) && <DropdownMenuItem className="gap-2" onSelect={() => setPicturing(true)} data-testid={`clip-change-picture-${c.id}`}><ImageIcon className="h-3.5 w-3.5" /> {thumbnailLabel(c)}</DropdownMenuItem>}
               {!updating && <DropdownMenuItem className="gap-2" onSelect={() => setTrimmingClip(true)} data-testid="clip-trim"><Brackets className="h-3.5 w-3.5" /> Trim this clip</DropdownMenuItem>}
               {!updating && <DropdownMenuItem className="gap-2" onSelect={() => setEditing(true)}><Pencil className="h-3.5 w-3.5" /> Edit text and captions</DropdownMenuItem>}
               {menuExtra}
@@ -2116,9 +2176,10 @@ export function ClipCard({ c, onPreview, menuExtra, status }: { c: ClipRow; onPr
     </div>
     <EditTextDialog c={c} open={editing} onOpenChange={setEditing} />
     <TrimClipDialog c={c} open={trimmingClip} onOpenChange={setTrimmingClip} />
+    <ClipPictureDialog c={c} open={picturing} onOpenChange={setPicturing} />
     <ConfirmDelete open={deleting} onOpenChange={setDeleting} title={`Delete "${c.title}"?`} description="It moves to Recently deleted, where you can put it back for 15 days. The episode isn't touched." url={`/api/host/clips/${c.id}`} restorable />
     <PostDialog
-      target={posting ? { kind: "clip", id: c.id, title: c.title, caption: c.caption, shapes: ([["vertical", c.verticalUrl], ["square", c.squareUrl], ["wide", c.url]] as const).filter(([, u]) => u).map(([s]) => s) } : null}
+      target={posting ? { kind: "clip", id: c.id, title: c.title, caption: c.caption, posters: postPosters(c), shapes: ([["vertical", c.verticalUrl], ["square", c.squareUrl], ["wide", c.url]] as const).filter(([, u]) => u).map(([s]) => s) } : null}
       onClose={() => setPosting(false)}
       schedule={scheduling}
     />

@@ -82,7 +82,7 @@ function thumbWhere(picked: SocialPlatform[]): string {
  * Pictures looked at in this visit, by video and shape: close the window by accident and the pick is still there
  * (PM, 23 Dec). Dropped once the post is sent.
  */
-type KeptPick = { thumb: Thumb; seen: Thumb[]; step: number; frame: Pick<Thumb, "key" | "preview" | "frameKey" | "titled"> | null; hasCover: boolean | null };
+type KeptPick = { thumb: Thumb; seen: Thumb[]; step: number; frame: Pick<Thumb, "key" | "preview" | "frameKey" | "titled"> | null; hasCover: boolean | null; /** The clip's own picture at the time. */ poster: string };
 const picks = new Map<string, KeptPick>();
 const THUMB_DETAIL = "Instagram uses it as the Reel cover. TikTok uses it only where the account allows custom covers. Threads shows the video's first frame.";
 
@@ -186,7 +186,7 @@ function ThumbnailRow({ thumb, seen, shape, where, onAnother, onUseFrame, onCove
 export type PostTarget = { saved?: SavedPost } & (
   /** A whole episode: YouTube, and LinkedIn when it fits. clipsFrom: the episode its clips hang off (an edited copy's original). */
   | { kind: "recording"; id: number; title: string; clipsFrom?: number }
-  | { kind: "clip"; id: number; title: string; caption?: string; shapes: ("vertical" | "square" | "wide")[] }
+  | { kind: "clip"; id: number; title: string; caption?: string; shapes: ("vertical" | "square" | "wide")[]; /** The clip's own picture for each shape: what its post starts on. */ posters?: Partial<Record<"vertical" | "square" | "wide", { key: string; url: string }>> }
   /** A picture: uploaded for this post, or picked from Social's Images (caption: the one saved with it). */
   | { kind: "photo"; id: 0; title: string; storageKey: string; preview: string; caption?: string }
 );
@@ -391,6 +391,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     if (!target || target.kind === "photo") return;
     chose.current = false;
     const kept = picks.get(thumbFor);
+    const poster = target.kind === "clip" ? target.posters?.[shape] : undefined;
     // The picture a saved post was kept with (it belongs to the shape it was saved in), beside any looked at this visit.
     if (from?.thumb && (target.kind !== "clip" || shape === from.shape)) {
       const s: Thumb = { ...from.thumb, for: thumbFor, state: "ready", preview: coverLink(from.thumb.key), note: "" };
@@ -404,7 +405,8 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
       return;
     }
     // Opened again in the same visit: the picture they'd settled on.
-    if (kept) {
+    // (Not if the clip's own picture was changed since: that's the newer choice.)
+    if (kept && kept.poster === (poster?.key ?? "")) {
       thumbRun.current += 1;
       thumbPending.current = null;
       thumbStep.current = kept.step;
@@ -419,7 +421,12 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     lastFrame.current = null;
     setThumb(blankThumb);
     if (target.kind === "recording") pickCover(from ? from.title.trim() : postableTitle(target.title), true);
-    else grab(0, "");
+    else if (poster) {
+      thumbRun.current += 1;
+      thumbPending.current = null;
+      thumbStep.current = -1; // "Another frame" starts at the first good moment
+      setThumb({ ...blankThumb, key: poster.key, preview: poster.url, for: thumbFor, state: "ready", own: true });
+    } else grab(0, "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thumbFor]);
 
@@ -428,7 +435,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     if (!thumbFor || thumb.state !== "ready" || !thumb.key || thumb.for !== thumbFor) return;
     const next = seen.some((t) => t.key === thumb.key) ? seen : [...seen, thumb].slice(-12);
     if (next !== seen) setSeen(next);
-    picks.set(thumbFor, { thumb, seen: next, step: thumbStep.current, frame: lastFrame.current, hasCover });
+    picks.set(thumbFor, { thumb, seen: next, step: thumbStep.current, frame: lastFrame.current, hasCover, poster: (target?.kind === "clip" && target.posters?.[shape]?.key) || "" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thumb, thumbFor, hasCover]);
 
