@@ -741,12 +741,12 @@ Sign in with the email you used to take your time.
 2 Step 2: Next to You're in an event, press Open. In more than one? Then pick the event.
 3 Step 3: Your day and time are under the event's name, in your own time zone.
 4 Step 4: To test your camera and mic, press Green room. You go on from there on the day too.
-5 Step 5: Want another time? Press Give up this time.
+5 Step 5: Want another time? Press Give up this time. It tells you if you can pick another.
 6 Step 6: Press Remove it. Anyone can take your old time after that.
 7 Step 7: Under Choose a time, press a time marked Open. It's yours right away.
 If something goes wrong
-You don't see You're in an event. This email has no time in a coming event. If you used another email, sign in with that one. After an event, your recording is in your Library.
-You want another time, but the lineup is full. Keep the time you have. If you give it up, there may be no other one to take.
+You don't see You're in an event. If it says you don't have a time for your event, press See times and pick one. If there's nothing there, sign in with the email you used to take your time. After an event, your recording is in your Library.
+You want another time, but the lineup is full or closed. Keep the time you have. Once the lineup is closed, you can't get it back or pick another.
 A time says Live only. You need to be there live for it. To play a recorded episode, pick a time without that label.
 Related
 Record in your studio
@@ -1682,7 +1682,7 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   },
   {
     "q": "How do I find my event and my time slot?",
-    "a": "1. In the menu, press **Events**.\n2. Next to **You're in an event**, press **Open**.\n3. Your day and time are under the event's name, in your own time zone.\nNo box there? This email has no time in a coming event. Try the email you used to take your time.\n[[GO:events]]"
+    "a": "1. In the menu, press **Events**.\n2. Next to **You're in an event**, press **Open**.\n3. Your day and time are under the event's name, in your own time zone.\nNo time yet? Press **See times** there and pick one. Nothing there? Sign in with the email you used to take your time.\n[[GO:events]]"
   },
   {
     "q": "Where are my Marathon recording and clips?",

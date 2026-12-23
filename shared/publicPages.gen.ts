@@ -6170,7 +6170,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: Want another time? Press Give up this time."
+    "5 Step 5: Want another time? Press Give up this time. It tells you if you can pick another."
    ],
    [
     "li",
@@ -6190,15 +6190,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "This email has no time in a coming event. If you used another email, sign in with that one. After an event, your recording is in your Library."
+    "If it says you don't have a time for your event, press See times and pick one. If there's nothing there, sign in with the email you used to take your time. After an event, your recording is in your Library."
    ],
    [
     "dt",
-    "You want another time, but the lineup is full."
+    "You want another time, but the lineup is full or closed."
    ],
    [
     "dd",
-    "Keep the time you have. If you give it up, there may be no other one to take."
+    "Keep the time you have. Once the lineup is closed, you can't get it back or pick another."
    ],
    [
     "dt",

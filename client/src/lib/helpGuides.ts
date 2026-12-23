@@ -849,13 +849,13 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Next to **You're in an event**, press **Open**. In more than one? Then pick the event.", shot: "find-your-time-slot-2.webp", alt: "The You're in an event box, with Open highlighted" },
       { text: "Your day and time are under the event's name, in your own time zone.", shot: "find-your-time-slot-3.webp", alt: "The event, with the day and time highlighted under its name" },
       { text: "To test your camera and mic, press **Green room**. You go on from there on the day too.", shot: "find-your-time-slot-4.webp", alt: "The four boxes under the event, with Green room highlighted" },
-      { text: "Want another time? Press **Give up this time**.", shot: "find-your-time-slot-5.webp", alt: "Your time, with Give up this time highlighted" },
+      { text: "Want another time? Press **Give up this time**. It tells you if you can pick another.", shot: "find-your-time-slot-5.webp", alt: "Your time, with Give up this time highlighted" },
       { text: "Press **Remove it**. Anyone can take your old time after that.", shot: "find-your-time-slot-6.webp", alt: "Give up this time?, with Remove it highlighted" },
       { text: "Under **Choose a time**, press a time marked **Open**. It's yours right away.", shot: "find-your-time-slot-7.webp", alt: "Choose a time, with an open time highlighted" },
     ],
     problems: [
-      ["You don't see **You're in an event**.", "This email has no time in a coming event. If you used another email, sign in with that one. After an event, your recording is in your **Library**."],
-      ["You want another time, but the lineup is full.", "Keep the time you have. If you give it up, there may be no other one to take."],
+      ["You don't see **You're in an event**.", "If it says you don't have a time for your event, press **See times** and pick one. If there's nothing there, sign in with the email you used to take your time. After an event, your recording is in your **Library**."],
+      ["You want another time, but the lineup is full or closed.", "Keep the time you have. Once the lineup is closed, you can't get it back or pick another."],
       ["A time says **Live only**.", "You need to be there live for it. To play a recorded episode, pick a time without that label."],
     ],
     related: [

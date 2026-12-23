@@ -1833,7 +1833,7 @@ const findYourSlot = {
     await page.mouse.move(4, 4);
     const free = page.getByTestId("button-take-slot-5");
     await free.waitFor();
-    await page.waitForTimeout(6000); // the "Time released" note goes
+    await page.waitForTimeout(6000); // the "Time given up" note goes
     await page.getByRole("heading", { name: "Choose a time" }).evaluate((e) => e.scrollIntoView({ block: "start" }));
     await page.evaluate(() => window.scrollBy(0, -90));
     await page.waitForTimeout(400);
