@@ -10209,7 +10209,7 @@ export function registerRoutes(app: Express): void {
     if (sub && ["active", "trialing", "past_due"].includes(sub.status)) return res.status(409).json({ message: "You already have a plan. Change it under Manage billing." });
     try {
       const asked = (Array.isArray(req.body?.addons) ? req.body.addons : []).map(String).filter((a: string) => a in ADDONS) as AddonKey[];
-      if (promo?.ok && asked.length) return res.status(409).json({ message: `The ${promo.promo.trialDays} days free is for the plan on its own. Untick the add-on to use code ${promo.promo.code}, and add it once your plan starts.` });
+      if (promo?.ok && asked.length) return res.status(409).json({ message: `The ${promo.promo.trialDays} days free is for the plan on its own. Uncheck the add-on to use code ${promo.promo.code}, and add it once your plan starts.` });
       // Never twice: an add-on they already pay for stays where it is.
       const addons: AddonKey[] = [];
       for (const a of asked) { const have = await storage.getAddon(email, a); if (!(have && ["active", "trialing", "past_due", "comped"].includes(have.status))) addons.push(a); }
