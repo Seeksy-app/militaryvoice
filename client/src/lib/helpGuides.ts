@@ -778,6 +778,8 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     problems: [
       ["The wrong show's notes are up.", "Check you opened the right studio. An older studio can start with notes from another show. Change them there, and your other studios stay as they are."],
+      ["You want to write a new script.", "Press **Scripts**, then **Start a blank script**. We save what's in your notes first."],
+      ["Your notes changed, or a script looks gone.", "Your studio may have been open in two windows. Press **Scripts** and look for **Replaced notes**."],
       ["Your video isn't there.", "Videos stay with the studio you added them in. Open that studio, or add the video to this one."],
       ["You want music or sound effects ready too.", "Press **Sounds** on the right. You add them the same way."],
     ],

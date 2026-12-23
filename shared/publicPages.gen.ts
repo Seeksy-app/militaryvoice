@@ -5956,6 +5956,22 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
+    "You want to write a new script."
+   ],
+   [
+    "dd",
+    "Press Scripts, then Start a blank script. We save what's in your notes first."
+   ],
+   [
+    "dt",
+    "Your notes changed, or a script looks gone."
+   ],
+   [
+    "dd",
+    "Your studio may have been open in two windows. Press Scripts and look for Replaced notes."
+   ],
+   [
+    "dt",
     "Your video isn't there."
    ],
    [

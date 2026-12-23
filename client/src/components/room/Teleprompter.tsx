@@ -66,6 +66,9 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
   const keyOf = useCallback((id: string) => (id ? `${base}-${id}` : base), [base]);
   const local = (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
   const keep = (k: string, t: string) => { try { localStorage.setItem(k, t); } catch { /* private window */ } };
+  // Typed here and not on the server yet, with what the server had then: a window closed a moment after typing, or
+  // offline, sends it the next time this studio opens here.
+  const unsentKey = useCallback((id: string) => `${keyOf(id)}-unsent`, [keyOf]);
   const [v, setV] = useState(() => (server ? "" : local(base)));
   const now = useRef(v);
   now.current = v;
@@ -89,13 +92,14 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
       if (!r.ok) throw new Error(String(r.status));
       const s = (await r.json()) as FromServer;
       if (s.setup !== undefined && s.at) seen.current[s.setup] = s.at;
+      try { if (read<{ text?: string } | null>(unsentKey(p.setup), null)?.text === p.text) localStorage.removeItem(unsentKey(p.setup)); } catch { /* private window */ }
       if (s.replaced) { setSwap({ text: s.replaced.text, kept: true }); void qc.invalidateQueries({ queryKey: [SCRIPTS_URL] }); }
       if (pending.current === p) pending.current = null;
       setSync(pending.current === null ? "saved" : "saving");
       // The room is in another studio by now (opened in another window): show that one's.
       if (pending.current === null && s.active !== undefined && s.active !== p.setup) void pullRef.current();
     } catch { setSync("error"); }
-  }, [qc]);
+  }, [qc, unsentKey]);
   // One at a time, in order; only the page closing doesn't wait.
   const save = useCallback((p: Waiting, keepalive = false) => {
     if (keepalive) return send(p, true);
@@ -126,11 +130,12 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
         if (!r.ok) throw new Error(String(r.status));
         const s = (await r.json()) as FromServer;
         if (gone) return;
-        if (!carry && open.current !== null && count.current !== before) return; // saved since we asked: this answer is old
         const id = s.setup ?? "";
+        // Saved since we asked: this answer is old.
+        if (open.current !== null && count.current !== before && (!carry || open.current === id)) return;
         const typed = pending.current as Waiting | null;
         if (typed !== null) {
-          if (!carry) return;
+          if (!carry || typed.setup === id) return; // the same studio: what's typed is on its way up
           // Typed before the room had its saved studio: it belongs to that one, unless that one has other notes of its own.
           if (typed.setup !== "" || (s.text?.trim() && s.text !== shown.current)) { await save(typed); if (!gone && pending.current === null) { seen.current[id] = s.at ?? ""; show(id, s.text ?? ""); } return; }
           const p = { text: typed.text, setup: id };
@@ -138,6 +143,28 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
           pending.current = p;
           show(id, p.text);
           void save(p);
+          return;
+        }
+        const unsent = open.current !== id ? read<{ text: string; base: string } | null>(unsentKey(id), null) : null;
+        if (unsent && typeof unsent.text === "string" && unsent.text !== (s.text ?? "")) {
+          if (unsent.base === (s.at ?? "")) {
+            const p = { text: unsent.text, setup: id };
+            seen.current[id] = s.at ?? "";
+            pending.current = p;
+            show(id, p.text);
+            void save(p);
+            return;
+          }
+          // The studio's notes changed since: those stay, and what was typed here is a script, one press away.
+          if (unsent.text.trim()) {
+            const name = `Notes from ${new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+            const r = await fetch(`${SCRIPTS_URL}/${newId()}`, { method: "PUT", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, text: unsent.text, tz: zone() }) }).catch(() => null);
+            if (r?.ok) { setSwap({ text: unsent.text, kept: true }); void qc.invalidateQueries({ queryKey: [SCRIPTS_URL] }); try { localStorage.removeItem(unsentKey(id)); } catch { /* private window */ } }
+          }
+          if (gone) return;
+          seen.current[id] = s.at ?? "";
+          show(id, s.text ?? "");
+          setSync("saved");
           return;
         }
         // First time: this computer's notes go up.
@@ -160,13 +187,13 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
     pullRef.current = pull;
     void pull();
     // The saved scripts too: another window may have saved or deleted one.
-    const focus = () => { if (document.visibilityState !== "visible") return; void pull(); void qc.invalidateQueries({ queryKey: [SCRIPTS_URL] }); };
+    const focus = () => { if (document.visibilityState !== "visible") return; if (pending.current !== null && !timer.current) void save(pending.current); else void pull(); void qc.invalidateQueries({ queryKey: [SCRIPTS_URL] }); };
     const changed = () => void pull(true);
     window.addEventListener("focus", focus);
     document.addEventListener("visibilitychange", focus);
     window.addEventListener("mv-notes-studio", changed);
     return () => { gone = true; window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", focus); window.removeEventListener("mv-notes-studio", changed); };
-  }, [server, base, keyOf, save, qc, roomKey]);
+  }, [server, base, keyOf, save, qc, roomKey, unsentKey]);
 
   // Anything still waiting goes up when the page closes.
   useEffect(() => {
@@ -181,11 +208,12 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
     const id = open.current;
     if (id === null) return;
     setV(t); keep(keyOf(id), t);
+    keep(unsentKey(id), JSON.stringify({ text: t, base: seen.current[id] ?? "" }));
     pending.current = { text: t, setup: id };
     setSync("saving");
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => { if (pending.current !== null) void save(pending.current); }, 800);
-  }, [server, base, keyOf, save]);
+    timer.current = setTimeout(() => { timer.current = null; if (pending.current !== null) void save(pending.current); }, 800);
+  }, [server, base, keyOf, save, unsentKey]);
   const putBack = useCallback(() => {
     const id = open.current;
     if (!swap || id === null) return;
@@ -245,7 +273,8 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [sure, setSure] = useState<string>(""); // the script a Delete is waiting to be confirmed for
-  const [then, setThen] = useState<StudioScript | null>(null); // put this in Notes once the new one is saved
+  const [then, setThen] = useState<StudioScript | "blank" | null>(null); // put this in Notes once the new one is saved
+  const [over, setOver] = useState(false); // "Replace what's in this script?": most of it would go
 
   // One script at a time, by its id (23 Dec): this window's list may be old, so it's never sent.
   const change = async (method: "PUT" | "DELETE", id: string, body?: { name: string; text: string; seen?: string }) => {
@@ -261,9 +290,18 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   const saveNew = async () => {
     const name = (naming ?? "").trim() || firstLine(text) || "Untitled script";
     const id = newId();
-    if (await change("PUT", id, { name, text })) { setCurrentId(id); setNaming(null); if (then) { use(then); setThen(null); } }
+    if (await change("PUT", id, { name, text })) { setCurrentId(id); setNaming(null); if (then) { if (then === "blank") clear(); else use(then); setThen(null); } }
   };
+  // Cleared and written again: that's a new script, so it never goes over the open one without asking.
+  const rewritten = !!current && !keepsMost(current.text, text);
   const saveChanges = async () => !!current && !!(await change("PUT", current.id, { name: current.name, text, seen: current.at }));
+  const clear = () => { setCurrentId(""); setText(""); setAsking(null); setOver(false); };
+  // What's there is kept first: changes in the script that's open, anything else as a script of its own.
+  const blank = async () => {
+    if (!text.trim() || list.some((x) => x.text === text)) return clear();
+    if (current && !rewritten) { if (await saveChanges()) clear(); return; }
+    setThen("blank"); setNaming(firstLine(text));
+  };
   const use = (x: StudioScript) => { setText(x.text); setCurrentId(x.id); setAsking(null); };
   const pick = (x: StudioScript) => {
     const kept = !text.trim() || text === x.text || list.some((y) => y.text === text);
@@ -271,7 +309,8 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   };
   const remove = async (x: StudioScript) => { if (await change("DELETE", x.id) && currentId === x.id) setCurrentId(""); setSure(""); };
 
-  const changed = !!current && text !== current.text;
+  // Nothing to save in an empty box: it would only empty the script.
+  const changed = !!current && !!text.trim() && text !== current.text;
   const ghost = "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold";
   return (
     <div className="mx-4 mt-3" data-testid="scripts-bar">
@@ -286,24 +325,32 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
           <p>Put <b>{asking.name}</b> in Notes? What's there now isn't saved as a script.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => use(asking)} className="h-8 rounded-lg bg-[#053877] px-3 text-[13px] font-bold text-white" data-testid="script-replace">Replace my notes</button>
-            <button type="button" onClick={() => { const x = asking; setAsking(null); if (current) void saveChanges().then((ok) => { if (ok) use(x); }); else { setThen(x); setNaming(firstLine(text)); } }} className="h-8 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd]">Save mine first</button>
+            <button type="button" onClick={() => { const x = asking; setAsking(null); if (current && !rewritten) void saveChanges().then((ok) => { if (ok) use(x); }); else { setThen(x); setNaming(firstLine(text)); } }} className="h-8 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd]">Save mine first</button>
             <button type="button" onClick={() => setAsking(null)} className="h-8 px-1.5 text-[13px] font-semibold text-[#475467]">Cancel</button>
+          </div>
+        </div>
+      ) : over && current ? (
+        <div className="rounded-xl border border-[#fedf89] bg-[#fffaeb] p-3 text-[13px] text-[#7a2e0e]" data-testid="script-over-ask">
+          <p>These are new words. Save them over <b>{current.name}</b>, or as a new script?</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => { setOver(false); setNaming(firstLine(text)); }} className="h-8 rounded-lg bg-[#053877] px-3 text-[13px] font-bold text-white" data-testid="script-over-new">New script</button>
+            <button type="button" disabled={busy} onClick={() => void saveChanges().then((ok) => { if (ok) setOver(false); })} className="h-8 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd] disabled:opacity-60" data-testid="script-over-yes">Save over it</button>
+            <button type="button" onClick={() => setOver(false)} className="h-8 px-1.5 text-[13px] font-semibold text-[#475467]">Cancel</button>
           </div>
         </div>
       ) : (
         <div className={`flex items-center gap-1.5 ${current ? "" : "flex-wrap"}`}>
-          {list.length > 0 && (
             <DropdownMenu onOpenChange={(o) => { if (!o) setSure(""); }}>
               <DropdownMenuTrigger asChild>
-                <button type="button" className={`${ghost} min-w-0 border border-[#d0d5dd] bg-white text-[#344054] hover:bg-[#f9fafb]`} aria-label={current ? undefined : `Saved scripts, ${list.length}`} data-testid="scripts-open">
+                <button type="button" className={`${ghost} min-w-0 border border-[#d0d5dd] bg-white text-[#344054] hover:bg-[#f9fafb]`} aria-label={current ? undefined : `Scripts, ${list.length} saved`} data-testid="scripts-open">
                   <FileText className="h-4 w-4 shrink-0" />
                   <span className="truncate">{current ? current.name : "Scripts"}</span>
-                  {!current && <span className="text-[#667085]">{list.length}</span>}
+                  {!current && list.length > 0 && <span className="text-[#667085]">{list.length}</span>}
                   <ChevronDown className="h-3.5 w-3.5 shrink-0" />
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-72" data-testid="scripts-menu">
-                <DropdownMenuLabel className="text-[12px] font-semibold text-[#667085]">Pick a script to put it in Notes</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[12px] font-semibold text-[#667085]">{list.length ? "Pick a script to put it in Notes" : "No saved scripts yet"}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {list.map((x) => (
                   <DropdownMenuItem key={x.id} onSelect={() => pick(x)} className="group gap-2 pr-1" data-testid={`script-${x.id}`}>
@@ -316,16 +363,18 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
                     )}
                   </DropdownMenuItem>
                 ))}
-                {(current || (text.trim() && !current)) && <DropdownMenuSeparator />}
+                {list.length > 0 && <DropdownMenuSeparator />}
                 {text.trim() && current && <DropdownMenuItem onSelect={() => setNaming("")} className="gap-2" data-testid="script-save-as-new"><Plus className="h-4 w-4" /> Save as a new script</DropdownMenuItem>}
                 {text.trim() && !current && <DropdownMenuItem onSelect={() => setNaming(firstLine(text))} className="gap-2" data-testid="script-save-as-menu"><Plus className="h-4 w-4" /> Save what's in Notes</DropdownMenuItem>}
-                {current && !changed && <DropdownMenuItem onSelect={() => { setCurrentId(""); setText(""); }} className="gap-2" data-testid="script-new"><FileText className="h-4 w-4" /> Start a blank script</DropdownMenuItem>}
+                <DropdownMenuItem onSelect={() => void blank()} className="items-start gap-2" data-testid="script-new">
+                  <FileText className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>Start a blank script{(changed || (!current && text.trim() && !list.some((x) => x.text === text))) && <span className="block text-[12px] text-[#667085]">We'll save what's in Notes first.</span>}</span>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-          )}
           {changed ? (
-            <button type="button" disabled={busy} onClick={() => void saveChanges()} className={`${ghost} shrink-0 whitespace-nowrap bg-[#053877] text-white disabled:opacity-60`} data-testid="script-save-changes">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Save changes</button>
-          ) : current ? (
+            <button type="button" disabled={busy} onClick={() => { if (rewritten) setOver(true); else void saveChanges(); }} className={`${ghost} shrink-0 whitespace-nowrap bg-[#053877] text-white disabled:opacity-60`} data-testid="script-save-changes">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Save changes</button>
+          ) : current && text.trim() ? (
             <span className="inline-flex shrink-0 items-center gap-1 px-1 text-[12px] text-[#667085]" data-testid="script-saved"><Check className="h-3.5 w-3.5" />Saved</span>
           ) : text.trim() ? (
             <button type="button" onClick={() => setNaming(firstLine(text))} className={`${ghost} shrink-0 whitespace-nowrap border border-[#d0d5dd] bg-white text-[#344054] hover:bg-[#f9fafb]`} data-testid="script-save-as">
