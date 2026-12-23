@@ -580,6 +580,32 @@ Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
 
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/email-your-fans ===
+All help Help · Growing it
+Email your fans
+Write to everyone who signed up on your SmartLink. The email comes from your show, and replies come to you.
+Before you start
+Fans join your list with the Stay in touch block on your SmartLink. New email shows once one fan has signed up.
+1 Step 1: In the menu, under Audience, press Email.
+2 Step 2: Press New email.
+3 Step 3: Pick a start: Personal note, New episode or Newsletter. Or press Or have SI write it and say what it's about.
+4 Step 4: Type a Subject and your words. First name greets each fan by name. The preview shows how it looks.
+5 Step 5: Press Send me a test, then read it in your own inbox.
+6 Step 6: Happy with it? Press Review & send.
+7 Step 7: Check who it goes to. To send it now, press Send to … now, with your number of fans on the button.
+8 Step 8: To send it later, press Schedule, pick the day and time, then press Schedule for ….
+If something goes wrong
+The send button is grey The lines with a red mark say what's missing, like a subject, or starter words you haven't replaced yet.
+You want to stop a scheduled email Open it and press Don't send it at the top. You can also change the words, and it keeps its time.
+It says one email a day You can send your fans one email a day. Schedule this one for tomorrow.
+Related
+Change the top of your SmartLink
+Get your podcast on Apple Podcasts and Spotify
+Post a clip to social media
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio
 Your studio: record and go live with guests
