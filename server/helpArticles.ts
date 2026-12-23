@@ -1619,7 +1619,7 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   },
   {
     "q": "How do I pick the picture (thumbnail or frame) for a clip?",
-    "a": "1. Under **Pōstify**, open **Clips** and press **Post** on your clip.\n2. Under **Thumbnail**, press the picture to see it large. Press **Another frame** to try others, press any you've looked at to go back to it, then press **Use this picture**. Or press **Upload your own**.\n3. Post or schedule it. The picture you see goes out with it.\nAlready scheduled? On the **Calendar**, open it, press **Delete from queue**, then post it again.\n[[GO:postify]]"
+    "a": "1. Under **Pōstify**, open **Clips** and press **Post** on your clip.\n2. Under **Thumbnail**, press the picture to see it large. Press **Another frame** to try others, then press **Use this picture**. Or press **Upload your own**.\n3. Post or schedule it.\nAlready scheduled? On the **Calendar**, open it, press **Delete from queue**, then post it again.\n[[GO:postify]]"
   },
   {
     "q": "Where are my Marathon recording and clips?",
