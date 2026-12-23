@@ -182,14 +182,34 @@ function CheckRow({ on, onChange, label, help, disabled, testid }: { on: boolean
   );
 }
 
-export type StudioCaptionSettings = { watch: boolean; burn: boolean };
+/** `on`: the host's Live captions switch (23 Dec, off by default; each minute is a speech-to-text cost). */
+export type StudioCaptionSettings = { on?: boolean; watch: boolean; burn: boolean };
+
+/** The host's on/off: a real switch, greyed with the reason while it can't change (a co-host, or during a show). */
+function CaptionsSwitch({ on, onChange, locked, saving }: { on: boolean; onChange: (v: boolean) => void; locked?: string; saving?: boolean }) {
+  const off = !!locked || !!saving;
+  return (
+    <div className={`flex items-start justify-between gap-4 border-b border-[#eaecf0] pb-3 ${locked ? "opacity-60" : ""}`} data-testid="cc-switch-row">
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold text-[#101828]" id="cc-switch-label">Live captions</span>
+        <span className="mt-0.5 block text-[13px] leading-snug text-[#667085] [text-wrap:pretty]" data-testid="cc-switch-line">
+          {locked || (on ? "Words show as people talk." : "Turn them on before you record or go live.")}
+        </span>
+      </span>
+      <button type="button" role="switch" aria-checked={on} aria-labelledby="cc-switch-label" disabled={off} onClick={() => onChange(!on)}
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors disabled:cursor-not-allowed ${on ? "bg-[#053877]" : "bg-[#d0d5dd]"}`} data-testid="cc-switch">
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      </button>
+    </div>
+  );
+}
 
 /**
  * The host's one Captions control in the Studio header: two checks and the last line as it's heard. Never touches
  * the scene. `onChange` saves; the parent owns the request (Engineering's per-studio settings).
  */
-export function StudioCaptionsButton({ settings, onChange, last, saving, error }: {
-  settings: StudioCaptionSettings; onChange: (s: StudioCaptionSettings) => void; last?: CaptionLine | null; saving?: boolean; error?: string;
+export function StudioCaptionsButton({ settings, onChange, last, saving, error, locked }: {
+  settings: StudioCaptionSettings; onChange: (s: StudioCaptionSettings) => void; last?: CaptionLine | null; saving?: boolean; error?: string; locked?: string;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -201,7 +221,10 @@ export function StudioCaptionsButton({ settings, onChange, last, saving, error }
     document.addEventListener("keydown", esc);
     return () => { document.removeEventListener("mousedown", out); document.removeEventListener("keydown", esc); };
   }, [open]);
-  const on = settings.watch || settings.burn;
+  // With the host's switch (when the server has it), the two checks only count while it's on.
+  const hasSwitch = typeof settings.on === "boolean";
+  const running = hasSwitch ? !!settings.on : true;
+  const on = running && (settings.watch || settings.burn);
   const who = last ? speakerLabel(last) : "";
   return (
     <div ref={box} className="relative">
@@ -214,10 +237,13 @@ export function StudioCaptionsButton({ settings, onChange, last, saving, error }
       {open && (
         <div className="fixed inset-x-4 top-[72px] z-40 rounded-2xl border border-[#e4e7ec] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(16,24,40,0.35)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-[50px] sm:w-[22rem]" data-testid="cc-popover">
           <p className="text-[15px] font-bold text-[#101828]">Captions</p>
-          <p className="mb-1 text-[13px] text-[#667085]">Words appear as people talk. Scenes stay as they are.</p>
-          <CheckRow on={settings.watch} disabled={saving} onChange={(v) => onChange({ ...settings, watch: v })} label="Show captions on the watch page" testid="cc-watch" />
-          <CheckRow on={settings.burn} disabled={saving} onChange={(v) => onChange({ ...settings, burn: v })} label="Put captions in the stream"
+          <p className="mb-3 text-[13px] text-[#667085]">Words appear as people talk. Scenes stay as they are.</p>
+          {hasSwitch && <CaptionsSwitch on={!!settings.on} locked={locked} saving={saving} onChange={(v) => onChange({ ...settings, on: v })} />}
+          <div className={hasSwitch ? "pt-1" : ""}>
+          <CheckRow on={settings.watch} disabled={saving || !running} onChange={(v) => onChange({ ...settings, watch: v })} label="Show captions on the watch page" testid="cc-watch" />
+          <CheckRow on={settings.burn} disabled={saving || !running} onChange={(v) => onChange({ ...settings, burn: v })} label="Put captions in the stream"
             help="Burns them into the video, so they show on YouTube and Facebook too. Viewers can't turn them off there." testid="cc-burn" />
+          </div>
           {error && <p className="py-1 text-[13px] font-medium text-[#b42318]" role="alert">{error}</p>}
           <div className="mt-2 rounded-xl border border-[#e4e7ec] bg-[#f9fafb] p-3" data-testid="cc-preview">
             <p className="flex items-center gap-1.5 text-xs font-semibold text-[#667085]">
@@ -239,7 +265,7 @@ const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "")
  * The header button wired to the host's studio settings (Engineering: GET/PATCH /api/host/my-studio/captions,
  * { watch, burn }). Hidden until the server answers, so it never shows before captions exist there.
  */
-export function StudioCaptions({ room }: { room?: Room }) {
+export function StudioCaptions({ room, locked }: { room?: Room; locked?: string }) {
   const qc = useQueryClient();
   const q = useQuery<StudioCaptionSettings>({ queryKey: [SETTINGS], retry: false, staleTime: 60_000, queryFn: async () => (await apiRequest("GET", SETTINGS)).json() });
   const last = useRoomCaption(room);
@@ -250,8 +276,8 @@ export function StudioCaptions({ room }: { room?: Room }) {
   if (!q.data || typeof q.data.watch !== "boolean") return null;
   const now = save.isPending && save.variables ? { ...q.data, ...save.variables } : q.data;
   return (
-    <StudioCaptionsButton settings={now} last={last} saving={save.isPending} error={save.error ? say(save.error) : undefined}
-      onChange={(s) => save.mutate(s.watch !== q.data!.watch ? { watch: s.watch } : { burn: s.burn })} />
+    <StudioCaptionsButton settings={now} last={last} saving={save.isPending} error={save.error ? say(save.error) : undefined} locked={locked}
+      onChange={(s) => save.mutate(s.on !== q.data!.on ? { on: s.on } : s.watch !== q.data!.watch ? { watch: s.watch } : { burn: s.burn })} />
   );
 }
 

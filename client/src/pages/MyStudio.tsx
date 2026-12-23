@@ -72,7 +72,9 @@ const Logo = ({ className }: { className: string }) => <img src="/logo-lockup.pn
  */
 type Studio = { you?: string; studioName?: string; showTitle?: string; shows?: { id: number; title: string }[]; showId?: number | null; id: number; name: string; inviteLink: string; recording: { since: string } | null; live: { since: string; watchUrl: string } | null; youtube: boolean; youtubeOn: boolean; youtubeKey?: string; youtubeLegacy?: boolean; livePage?: { on: boolean; url: string }; streams: { id: string; name: string; on: boolean }[]; ready: boolean; canRecord: boolean; v3?: boolean;
   /** Co-hosts (22 Dec): who's asking, and the host's list for Make co-host / Remove co-host. */
-  role?: "host" | "cohost"; cohost?: { on: boolean; list: { identity: string; name: string }[] } };
+  role?: "host" | "cohost"; cohost?: { on: boolean; list: { identity: string; name: string }[] };
+  /** Live captions (23 Dec): the host's switch; locked while it can't change (a co-host, or recording or live). */
+  captions?: { on: boolean; watch: boolean; burn: boolean; locked: boolean } };
 type Conn = { url: string; token: string; name: string; cohost?: boolean };
 type Setup = { name: string; title: string; mic: boolean; cam: boolean; micId?: string; camId?: string };
 type Tab = "show" | "look" | "banners" | "media" | "style" | "sounds" | "tips" | "people" | "notes" | "chat";
@@ -953,7 +955,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
           <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-2.5">
             {live?.watchUrl && <a href={live.watchUrl} target="_blank" rel="noreferrer" className="hidden items-center gap-1 text-[13px] font-semibold text-[#053877] underline-offset-2 hover:underline lg:flex">Watch <ExternalLink className="h-3.5 w-3.5" /></a>}
             {/* Live captions (Andrew, 30 Nov): two checks and the last line heard. Hidden until the server has the setting. */}
-            <StudioCaptions room={room} />
+            <StudioCaptions room={room} locked={studio.role === "cohost" ? "The host chooses this." : studio.captions?.locked || rec || live ? "Captions can't be turned on or off during a show. Change it after you stop." : undefined} />
             <button type="button" onClick={copyInvite} aria-label="Invite guests" title="Invite guests" className="hidden h-[42px] items-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-3 text-sm font-semibold hover:bg-[#f9fafb] lg:flex xl:px-4" data-testid="my-studio-invite"><UserPlus className="h-[18px] w-[18px]" /><span className="hidden xl:inline">Invite guests</span></button>
             {/* Where the show goes, just before Record and Go live: each circle one click on or off (25 Nov). */}
             {host && <DestinationBar studio={studio} live={!!live} onAdd={() => setAddDest(true)} />}
