@@ -29,7 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { BACKGROUNDS, LIMITS, PRESENT_NAME, bgCss, isClipScene, isPresenting, sceneLive, useRoomKit, type Asset, type Playing, type RoomKit, type Scene } from "@/components/room/look";
 import { closeClipSound, stageCopies, useClipSound, useStageClipElement, warmClipSound, type StageClip } from "@/components/room/clipSound";
 import { LayoutPicker, ScenesPanel } from "@/components/room/ScenesPanel";
-import { SaveSetupDialog, SetupMenuButton, TemplatesDialog } from "@/components/room/Setups";
+import { SaveSetupDialog, SetupMenuButton, TemplatesDialog, useStudioNames } from "@/components/room/Setups";
 import { ScheduleControl } from "@/components/room/SchedulePopover";
 import { LookPanel } from "@/components/room/LookPanel";
 import { MediaPanel, SoundsPanel } from "@/components/room/MediaPanel";
@@ -751,6 +751,9 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   // where the show goes, practice. `host` is the account's own screen.
   const role = useStudioRole();
   const host = owner && !role.cohost;
+  // The studio's name over its show's, as in the Show panel. One name when they're the same.
+  const names = useStudioNames(studio?.showTitle || studio?.name || "", host);
+  const barName = host ? names.studio || names.show || roomName : roomName;
   const { localParticipant, isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled, cameraTrack } = useLocalParticipant();
   const now = useNow();
   // In the room the help bubble is just the face, so it stays off Invite a guest's Copy button (PM, 27 Nov).
@@ -946,11 +949,11 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
         {/* On air, a phone's bar is all Record and Live: their Stop and End have to fit. Off air it's the calendar at full tap
             size, with the name beside it once there's room to read it (PM, 23 Dec). */}
         <div className={`min-w-0 max-sm:flex max-sm:items-center max-sm:gap-1 ${owner && (rec || live) ? "max-sm:hidden" : ""}`}>
-          <p className={`truncate text-[15px] font-bold tracking-tight ${owner ? "max-[499px]:hidden" : ""}`}>{roomName}</p>
+          <p className={`truncate text-[15px] font-bold tracking-tight ${owner ? "max-[499px]:hidden" : ""}`} title={barName} data-testid="my-studio-name">{barName}</p>
           {/* Which show a recording goes to, before Record is pressed (Andrew, 27 Nov: "yes"). From the studio, never typed in. */}
           {/* Then when it's on (28 Nov, studio-schedule-mockup): "Schedule", or the time once it's set. Phones keep only its icon, beside Captions. */}
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-[#667085]">
-            <p className="hidden truncate sm:block" data-testid="my-studio-for">{today()} · {role.cohost ? `You're co-hosting ${role.show}` : owner ? (studio?.showTitle ? `Recording for ${studio.showTitle}` : "Your studio") : "You're a guest"}</p>
+          <div className="flex min-w-0 items-center max-sm:shrink-0 gap-1.5 text-xs text-[#667085]">
+            <p className="hidden truncate sm:block" data-testid="my-studio-for">{[today(), role.cohost ? `You're co-hosting ${role.show}` : host ? names.studio && names.show : "You're a guest"].filter(Boolean).join(" · ")}</p>
             {host && studio && !live && <ScheduleControl lead={<span className="hidden sm:inline" aria-hidden>·</span>} />}
           </div>
         </div>

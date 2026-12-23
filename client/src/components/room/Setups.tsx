@@ -23,18 +23,26 @@ type Current = { id?: string | null; name: string; usedAt: string; scenes: numbe
 type Setups = { current: Current | null; setups: Card[] };
 const SETUPS_KEY = "/api/host/my-studio/setups";
 
-export function useSetups(showId: number | null | undefined) {
-  return useQuery<Setups>({ queryKey: [SETUPS_KEY, showId ?? null], queryFn: async () => (await apiRequest("GET", SETUPS_KEY)).json(), retry: false, staleTime: 0 });
+export function useSetups(showId: number | null | undefined, enabled = true) {
+  return useQuery<Setups>({ queryKey: [SETUPS_KEY, showId ?? null], queryFn: async () => (await apiRequest("GET", SETUPS_KEY)).json(), retry: false, staleTime: 0, enabled });
 }
 
 /**
  * The saved studio the room is in now, by name: the one whose scenes match today's (Andrew, 27 Nov: he renamed his saved
  * studio and the Show panel still read the old name). "" when today's look isn't a saved studio (or was changed since).
  */
-export function useCurrentStudioName(): string {
-  const q = useSetups(null);
+export function useCurrentStudioName(enabled = true): string {
+  const q = useSetups(null, enabled);
   const n = q.data?.current?.name ?? "";
   return n === "Last time" ? "" : n;
+}
+/**
+ * The studio's name and its show's, for the top bar and the Show panel alike (Andrew, 23 Dec: "the Show name needs to be the
+ * same in these two space"). studio is "" when it has none or it's the show's own name: then there's one name, said once.
+ */
+export function useStudioNames(showTitle: string, enabled = true): { studio: string; show: string } {
+  const studio = useCurrentStudioName(enabled).trim(), show = showTitle.trim();
+  return !show ? { studio: "", show: studio } : { studio: studio.toLowerCase() === show.toLowerCase() ? "" : studio, show };
 }
 
 /* ───────────────────────── In the studio: Scenes ⋯ ───────────────────────── */

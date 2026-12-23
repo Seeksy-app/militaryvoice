@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Loader2, Search } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { BriefCard, useBriefAllowance } from "@/components/GuestBrief";
-import { useCurrentStudioName, useSetups } from "@/components/room/Setups";
+import { useCurrentStudioName, useSetups, useStudioNames } from "@/components/room/Setups";
 import { notesStudioChanged } from "@/components/room/Teleprompter";
 
 /**
@@ -119,16 +119,16 @@ export function ShowPanel({ showTitle: given, onShow }: { showTitle: string; onS
   const [brief, setBrief] = useState(false);
   const g = next.data;
   const hasBrief = !!g?.briefId && allowance.data?.on === true;
-  // One name when the studio is named after its show.
-  const same = !studioName || !showTitle || studioName.trim().toLowerCase() === showTitle.trim().toLowerCase();
+  // One name when the studio is named after its show: the same rule as the top bar.
+  const names = useStudioNames(showTitle), same = !names.studio;
   return (
     <div className="flex flex-col gap-3 p-4" data-testid="show-panel">
       {editing ? <EditCard studioName={studioName} showTitle={showTitle} view={view} onDone={() => setEditing(false)} onShow={onShow} /> : (
         <div className="relative rounded-xl border border-[#e4e7ec] px-3.5 py-3">
           <button type="button" onClick={() => setEditing(true)} className="absolute right-3 top-2.5 text-[13px] font-bold text-[#053877] hover:underline" data-testid="show-panel-edit-open">Edit</button>
-          {!same && <><div className={label}>Studio</div><div className="pr-10 text-[15px] font-bold text-[#101828]">{studioName}</div></>}
+          {!same && <><div className={label}>Studio</div><div className="pr-10 text-[15px] font-bold text-[#101828]" data-testid="show-panel-studio">{names.studio}</div></>}
           <div className={`${same ? "" : "mt-2 "}${label}`}>Show</div>
-          <div className={`${same ? "pr-10 " : ""}text-[15px] font-bold text-[#101828]`} data-testid="show-panel-show">{same ? showTitle || studioName : showTitle}</div>
+          <div className={`${same ? "pr-10 " : ""}text-[15px] font-bold text-[#101828]`} data-testid="show-panel-show">{names.show}</div>
         </div>
       )}
       <div className="rounded-xl border border-[#e4e7ec] px-3.5 py-3">
