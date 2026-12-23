@@ -820,7 +820,7 @@ function TransitionButton({ value, onChange, where }: { value: EditTransition; o
  * mark a moment and make it a clip; and edit the episode itself — trim the
  * ends, put an intro and outro on — into a new copy in the Library.
  */
-function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, viewer, onMusic, stats, status }: {
+function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, viewer, onMusic, stats, status, raw }: {
   rec: Rec; source: "clean" | "original"; videoRef: React.RefObject<HTMLVideoElement>;
   /** Which job: edit the episode, or make a clip. */
   tab: "edit" | "clip";
@@ -835,6 +835,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   /** The episode's numbers, and what's still waiting (Add music / All done), at the right of the toolbar. */
   stats?: React.ReactNode;
   status?: React.ReactNode;
+  /** Not been through Pōstify: only what works on the recording as it is (clips and suggestions need its transcript). */
+  raw?: boolean;
 }) {
   const { toast } = useToast();
   const qc = useQueryClient();
@@ -1408,7 +1410,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
     <div data-testid="episode-tools">
       <div className="mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-2" data-testid="edit-panel">
         <div className="flex gap-1 rounded-xl bg-muted/60 p-1" role="group" aria-label="What you're doing">
-          {([["edit", "Edit episode", Pencil], ["clip", "Make a clip", Clapperboard]] as const).map(([k, label, I]) => (
+          {([["edit", "Edit episode", Pencil], ["clip", "Make a clip", Clapperboard]] as const).filter(([k]) => !raw || k === "edit").map(([k, label, I]) => (
             <button key={k} type="button" aria-pressed={tab === k} onClick={() => onTab(k)} className={`${seg} ${tab === k ? (k === "clip" ? "bg-violet-600 text-white" : "bg-[#F0A71F] text-[#1a1200]") : "text-muted-foreground hover:text-foreground"}`} data-testid={`mode-${k}`}>
               <I className="h-4 w-4" /> {label}
             </button>
@@ -1426,8 +1428,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
             ))}
           </div>
         )}
-        <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
-        {tab === "clip" ? clipTools : editTools}
+        {!raw && <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />}
+        {tab === "clip" ? clipTools : raw ? <span className="px-1 text-sm text-muted-foreground">Your original stays as it is.</span> : editTools}
         {stats && <>{tab === "edit" && <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />}{stats}</>}
         {status}
       </div>
@@ -2297,9 +2299,22 @@ export function PostStudio() {
   // While editing (the whole episode, not while it's being made), the dashboard's
   // side menu folds away for room; it listens for this. ☰ Menu brings it back.
   // A finished episode opens in the editor; the menu folds away for room.
-  const editingNow = !!rec && rec.clipStatus === "done";
+  // Edit, on one that hasn't been through Pōstify: the editor on the recording as it is (Andrew, 23 Dec: "Edit opens the
+  // editor right away"). Nothing runs and nothing is used. ?job=edit from the Library's card.
+  const [rawEdit, setRawEdit] = useState<number | null>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("job") === "edit" ? selected : null));
+  const rawNow = !!rec && rawEdit === rec.id && (rec.clipStatus === "none" || rec.clipStatus === "failed");
+  /** From the raw editor to Ready for Pōstify, where Start Pōstify is. */
+  const toReady = () => {
+    setRawEdit(null);
+    if (typeof window === "undefined") return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("job");
+    window.history.replaceState(null, "", url.pathname + url.search);
+    window.scrollTo({ top: 0 });
+  };
+  const editingNow = !!rec && (rec.clipStatus === "done" || rawNow);
   // The player shows the episode once it's done (it's the editor); before that, Pōstify's own screens.
-  useEffect(() => { setView(rec?.clipStatus === "done" ? "episode" : "clips"); setPreview(null); }, [rec?.id, rec?.clipStatus]);
+  useEffect(() => { setView(rec?.clipStatus === "done" || rawNow ? "episode" : "clips"); setPreview(null); }, [rec?.id, rec?.clipStatus, rawNow]);
   const [pipeDialog, setPipeDialog] = useState(false);
   // A clock for "about N minutes left", ticking only while something's being made.
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -2405,23 +2420,12 @@ export function PostStudio() {
   }, [introUntil]);
   const intro = introUntil > Date.now();
   const begin = (id: number) => {
+    setRawEdit(null);
     setIntroUntil(Date.now() + 3500);
     setView("clips");
     setPreview(null);
     start.mutate(id);
   };
-  // From the Library's "Pōstify it": that click was the start.
-  const autoGo = useRef(typeof window !== "undefined" && new URLSearchParams(window.location.search).get("go") === "1");
-  const autoRec = selected != null && selected > 0 ? (recs.data ?? []).find((r) => r.id === selected) : undefined;
-  useEffect(() => {
-    if (!autoGo.current || !autoRec || !features.data) return;
-    autoGo.current = false;
-    const url = new URL(window.location.href);
-    url.searchParams.delete("go");
-    window.history.replaceState(null, "", url.pathname + url.search);
-    if (autoRec.status === "Ready" && autoRec.clipStatus === "none" && affordable(autoRec)) begin(autoRec.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoRec?.id, features.data]);
 
   // Music mixed in: the clips' files changed.
   const mixState = (recs.data ?? []).map((r) => `${r.id}:${/"status":\s*"(\w+)"/.exec(r.musicMix)?.[1] ?? ""}`).join(",");
@@ -2470,7 +2474,7 @@ export function PostStudio() {
   if (!rec) {
     if (recs.isLoading) return null;
     // Open an episode, straight into the job they chose.
-    const open = (id: number, job?: "edit" | "clip") => { if (job) setMode(job); setSelected(id); };
+    const open = (id: number, job?: "edit" | "clip") => { if (job) setMode(job); setRawEdit(job === "edit" ? id : null); setSelected(id); };
     return (
       <section className="mt-6" data-testid="post-studio">
         {paidBanner}
@@ -2507,7 +2511,10 @@ export function PostStudio() {
                         <CardIcon tip="Edit episode" word="Edit" onClick={() => open(r.id, "edit")} testid={`post-episode-edit-${r.id}`}><Pencil className="h-4 w-4" /></CardIcon>
                       </>
                     ) : (
-                      <CardIcon tip={busyR ? "See how it's going" : "Clips and a clean episode"} word={busyR ? "See progress" : "Pōstify"} onClick={() => open(r.id)} testid={`post-episode-start-${r.id}`}><Wand2 className="h-4 w-4" /></CardIcon>
+                      <>
+                        <CardIcon tip={busyR ? "See how it's going" : "Clips and a clean episode"} word={busyR ? "See progress" : "Clips"} onClick={() => open(r.id)} testid={`post-episode-start-${r.id}`}><Wand2 className="h-4 w-4" /></CardIcon>
+                        {!busyR && <CardIcon tip="Edit episode" word="Edit" onClick={() => open(r.id, "edit")} testid={`post-episode-edit-${r.id}`}><Pencil className="h-4 w-4" /></CardIcon>}
+                      </>
                     )}
                   </div>
                 </div>
@@ -2552,7 +2559,7 @@ export function PostStudio() {
   const cleanSettled = clean?.status === "done" || clean?.status === "failed";
   const pipelineDone = done && clean?.status === "done" && (mixNow?.status === "done" || mixNow?.status === "skipped");
   // The editor, once the episode itself is in the player (its timeline hooks onto that video).
-  const editing = done && !intro && view === "episode";
+  const editing = (done || rawNow) && !intro && view === "episode";
   const stats = [
     { n: clock(recorded), label: "Recorded", color: "text-[#053877] dark:text-[#8fb5e8]" },
     { n: removed != null ? clock(Math.max(0, recorded - removed)) : "–", label: "Clean episode", color: "text-emerald-600 dark:text-emerald-400" },
@@ -2563,11 +2570,12 @@ export function PostStudio() {
   ];
 
   // About how long is left: typical times until the clips start rendering, then this run's own pace.
-  const eta = (() => {
-    if (!running) return "";
-    const n = Math.max(1, moments.length || clipsN);
+  // Not started, it's the same sum from the top: what Ready for Pōstify says it will take.
+  const oneClip = rec.durationSec <= SHORT_VIDEO_SEC;
+  const minutes = (() => {
+    const n = Math.max(1, moments.length || (oneClip ? 1 : clipsN));
     const perClip = 60; // seconds a clip on our own renderer (4 CPUs), before any are done to measure
-    const st = rec.clipStatus === "queued" ? "queued" : p?.stage ?? "download";
+    const st = !running || rec.clipStatus === "queued" ? "queued" : p?.stage ?? "download";
     let left: number;
     if ((st === "render" || st === "upload") && p?.renderAt) {
       const k = p.finished ?? 0;
@@ -2579,13 +2587,13 @@ export function PostStudio() {
       const pick = st === "moments" ? 60 : 90;
       left = words + hear + pick + n * perClip;
     }
-    const min = Math.ceil(left / 60);
-    return min <= 1 ? "Almost done" : `About ${min} minutes left`;
+    return Math.ceil(left / 60);
   })();
+  const eta = !running ? "" : minutes <= 1 ? "Almost done" : `About ${minutes} minutes left`;
 
   // The pieces, used by both layouts (the editor, and the pipeline while it runs).
   const viewerEl = (
-    <div className="relative aspect-video overflow-hidden rounded-2xl bg-[#050d26] ring-1 ring-black/5" data-testid="post-viewer">
+    <div className={`relative overflow-hidden rounded-2xl bg-[#050d26] ring-1 ring-black/5 ${!done && !running && !intro && !failed && view === "clips" ? "h-[19rem] sm:aspect-video sm:h-auto" : "aspect-video"}`} data-testid="post-viewer">
             {view === "episode" && !running ? (
               <video
                 ref={epRef}
@@ -2631,7 +2639,8 @@ export function PostStudio() {
               // with two people on screen, how they're framed are under Options, in a small panel off the link.
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6 text-center text-white">
                 <p className="text-2xl font-extrabold leading-tight sm:text-[28px]">Ready for Pōstify</p>
-                <p className="text-sm text-white/70 sm:text-[15px]">{clipsN} clips and a clean&nbsp;episode.</p>
+                <p className="text-balance text-sm text-white/80 sm:text-[15px]" data-testid="post-ready-gets">{oneClip ? "Your clip" : `${clipsN} clips`} with captions, in three shapes, and a clean&nbsp;episode.</p>
+                <p className="text-balance text-xs text-white/60 sm:text-sm" data-testid="post-ready-time">It takes about {minutes} minutes. We email you when it's&nbsp;done.</p>
                 <div className="mt-3">
                   {!affordable(rec) ? (
                     <ChoosePlan beta={beta} plan={plan} />
@@ -2645,9 +2654,9 @@ export function PostStudio() {
                   {beta?.unlimited || rec.postifyBeta
                     ? "Included"
                     : freeLeft
-                      ? "Free"
+                      ? "Uses your free episode"
                       : (beta?.tokens ?? 0) >= cost
-                        ? `${cost} credits · you have ${beta?.tokens}`
+                        ? `Uses ${cost} credits · you have ${beta?.tokens}`
                         : plan
                           ? `${cost} credits: ${beta?.tokens ?? 0} left + ${cost - (beta?.tokens ?? 0)} extra at ${cents(plan.overageCents)}`
                           : `${cost} credits`}
@@ -2820,14 +2829,15 @@ export function PostStudio() {
           rec={rec}
           source={clean?.videoKey && epSource === "clean" ? "clean" : "original"}
           videoRef={epRef}
-          tab={mode}
+          tab={rawNow ? "edit" : mode}
           onTab={setMode}
           epSource={clean?.videoKey ? epSource : undefined}
           onSource={setEpSource}
           viewer={viewerEl}
           onMusic={() => { setMusicOpen(true); setPipeDialog(true); }}
-          stats={statsEl}
-          status={statusEl}
+          stats={rawNow ? undefined : statsEl}
+          status={rawNow ? undefined : statusEl}
+          raw={rawNow}
         />
       ) : (
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]">
@@ -2879,6 +2889,14 @@ export function PostStudio() {
           saved={savedCopy}
           onSaved={() => void qc.invalidateQueries({ queryKey: ["/api/host/recordings"] })}
         />
+      )}
+
+      {/* Editing one that hasn't been through Pōstify: the way to its clips, which starts nothing by itself. */}
+      {rawNow && editing && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-card p-4" data-testid="raw-clips-offer">
+          <p className="min-w-0 flex-1 basis-60 text-pretty text-sm"><span className="font-semibold">Want clips too?</span> <span className="text-muted-foreground">Pōstify makes {oneClip ? "a clip" : `${clipsN} clips`} and a clean episode from this recording.</span></p>
+          <Button type="button" variant="outline" onClick={toReady} className="gap-1.5 rounded-md" data-testid="raw-clips-open"><Wand2 className="h-4 w-4" /> Clips</Button>
+        </div>
       )}
 
       {/* Clips, filling in */}

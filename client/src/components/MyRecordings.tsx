@@ -8,12 +8,11 @@ import { useMoveEpisode } from "@/components/MoveEpisode";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PublishDialog, PublishItems, type Asking } from "@/components/LibraryPublish";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
-import { DEFAULT_CLIP_OPTIONS, parseClipOptions, type RecordingRow } from "@shared/schema";
+import { type RecordingRow } from "@shared/schema";
 import { RecordingCaptionsDialog } from "@/components/captions/LiveCaptions";
-import { Captions as CaptionsIcon, Check, Download, Film, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Sparkles, Trash2, Upload, Video, Wand2, X, Send } from "lucide-react";
+import { Captions as CaptionsIcon, Check, Download, Film, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Sparkles, Trash2, Upload, Video, Wand2, X, Send, Scissors, TextCursorInput } from "lucide-react";
 import { PodcastEpisodeGrid, usePodcastEpisodes } from "@/components/PodcastEpisodes";
 import { FolderGrip, MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
-import { seesTwoPeople } from "@/components/LayoutPicker";
 import { Art3D } from "@/components/ui/icon-tile";
 import { howToArt, howToLabel, isHowTo } from "@/lib/howTo";
 
@@ -117,7 +116,7 @@ export function MyRecordings({
   /** Only what's filed in this Library folder; null for every episode. */
   folder?: number | null;
   socialAccounts?: string | null;
-  /** Clips per recording, for the "4 clips →" link on each card. */
+  /** Clips per recording, for the "4 clips" button on each card. */
   clipCounts?: Map<number, number>;
   onShowClips?: (recordingId: number) => void;
   /** Only this event's sessions. Omit for every event. */
@@ -174,7 +173,6 @@ export function MyRecordings({
   }
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [starting, setStarting] = useState<number | null>(null);
   const { data: all, isLoading } = useQuery<RecordingRow[]>({
     queryKey: ["/api/host/recordings"],
     queryFn: async () => (await apiRequest("GET", "/api/host/recordings")).json(),
@@ -256,28 +254,10 @@ export function MyRecordings({
     );
   }
 
-  // "Pōstify it" starts the job here, on the click, so it's running on our
-  // side before Pōstify opens: closing the tab on the way can't lose it. Not
-  // started (no credits, too long): Pōstify opens with the way to go on.
-  // Two people on screen and no layout of its own (Andrew, 20 Nov): Pōstify opens on its start
-  // screen instead, where they pick Stacked, Side by side, Follow the speaker or Automatic first.
-  async function postifyIt(rec: RecordingRow) {
-    const id = rec.id;
-    if (starting != null) return;
-    if (seesTwoPeople((rec as { layoutSuggestion?: string }).layoutSuggestion) && !parseClipOptions(rec.clipOptions).layout) {
-      window.location.href = `/host/dashboard/postify?rec=${id}`;
-      return;
-    }
-    setStarting(id);
-    let opts = DEFAULT_CLIP_OPTIONS;
-    try { opts = parseClipOptions(localStorage.getItem("mv_clip_options") ?? ""); } catch { /* private mode */ }
-    let started = false;
-    try {
-      await apiRequest("POST", `/api/host/recordings/${id}/clip`, { options: { ...opts, formats: ["vertical", "square", "wide"] } });
-      started = true;
-    } catch { /* Pōstify says why and offers the way on */ }
-    window.location.href = `/host/dashboard/postify?rec=${id}${started ? "" : "&go=1"}`;
-  }
+  const isWorking = (rec: RecordingRow) => rec.clipStatus === "queued" || rec.clipStatus === "running";
+  const nClips = (id: number) => clipCounts?.get(id) ?? 0;
+  const postifyHref = (id: number, edit = false) => `/host/dashboard/postify?rec=${id}${edit ? "&job=edit" : ""}`;
+  const cardBtn = "tap-44 inline-flex h-8 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-1.5 text-xs font-semibold";
 
   async function download(id: number) {
     try {
@@ -336,7 +316,7 @@ export function MyRecordings({
                     </span>
                     {r.durationSec > 0 && <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{clock(r.durationSec)}</span>}
                     {/* Only while work is running (Andrew, 24 Nov): "Clips ready" and "Clean episode" repeated the card, covered
-                        the picture and looked like buttons. The card's "Open in Pōstify" and Clean / Original switch say it. */}
+                        the picture and looked like buttons. The card's "4 clips" button and Clean / Original switch say it. */}
                     {(working(main) || working(r)) ? (
                       <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white" data-testid={`working-${main.id}`}>
                         <Loader2 className="h-3 w-3 animate-spin" /> {working(main) || working(r)}
@@ -360,7 +340,7 @@ export function MyRecordings({
                 </span>
               )}
             </div>
-            <div className="flex flex-wrap items-start gap-x-1 gap-y-2 p-3">
+            <div className="flex flex-1 flex-wrap content-between items-start gap-x-1 gap-y-2 p-3">
               <div className="order-1 min-w-0 flex-1">
                 {renaming?.id === main.id ? (
                   <form onSubmit={(e) => { e.preventDefault(); void saveTitle(); }} className="flex items-center gap-1">
@@ -395,25 +375,24 @@ export function MyRecordings({
                   {(main as RecordingRow & { hasCaptions?: boolean }).hasCaptions === true && (
                     <button type="button" onClick={() => setCaptionsOf({ id: main.id, title: plainTitle(main.title) })} title="Captions" aria-label="Captions: open them" className="inline-flex items-center rounded-[4px] border-[1.5px] border-current px-[3px] text-[9.5px] font-extrabold leading-[13px] tracking-[0.02em] text-[#053877] hover:bg-[#053877] hover:text-white dark:text-[#8fb5e8] dark:hover:bg-[#8fb5e8] dark:hover:text-[#04102b]" data-testid={`recording-cc-${main.id}`}>CC</button>
                   )}
-                  {onShowClips && (clipCounts?.get(main.id) ?? 0) > 0 && (
-                    <> · <button type="button" onClick={() => onShowClips(main.id)} className="font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid={`recording-clips-${main.id}`}>{clipCounts!.get(main.id)} clip{clipCounts!.get(main.id) === 1 ? "" : "s"} →</button></>
-                  )}
                 </p>
               </div>
-              {/* Pōstify on the card itself, not only in the menu: storing an episode spends nothing; this is the button that does. */}
+              {/* The two things to do with a recording, on the card (Andrew, 23 Dec: "Yes, change it"). Edit opens the editor on it
+                  right away; Clips opens Ready for Pōstify, and nothing starts or is used until they press Start Pōstify there.
+                  Once it's been through: how many clips it made, and they open. */}
               {r.status === "Ready" && !main.egressId.startsWith("CLEAN_") && (
-                <a
-                  href={`/host/dashboard/postify?rec=${main.id}`}
-                  onClick={(e) => {
-                    if (main.clipStatus !== "none" && main.clipStatus !== "failed") return;
-                    e.preventDefault();
-                    void postifyIt(main);
-                  }}
-                  className={`tap-44 order-3 inline-flex h-8 w-full items-center justify-center gap-1 whitespace-nowrap rounded-full px-1.5 text-xs font-semibold sm:gap-1.5 sm:px-3 ${main.clipStatus === "none" || main.clipStatus === "failed" ? "bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b94a]" : "border border-border text-foreground hover:bg-muted"}`}
-                  data-testid={`button-postify-card-${main.id}`}
-                >
-                  {starting === main.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />} {starting === main.id ? "Starting…" : main.clipStatus === "none" || main.clipStatus === "failed" ? "Pōstify it" : main.clipStatus === "done" ? "Open in Pōstify" : "Pōstifying…"}
-                </a>
+                <div className="order-3 flex w-full gap-1.5">
+                  {isWorking(main) ? (
+                    <a href={postifyHref(main.id)} className={`${cardBtn} border border-border text-foreground hover:bg-muted`} data-testid={`button-postify-card-${main.id}`}><Loader2 className="h-3.5 w-3.5 animate-spin" /> Pōstifying…</a>
+                  ) : (<>
+                    <a href={postifyHref(main.id, true)} className={`${cardBtn} border border-border text-foreground hover:bg-muted`} data-testid={`button-edit-card-${main.id}`}><Pencil className="h-3.5 w-3.5" /> Edit</a>
+                    {main.clipStatus === "done" ? (
+                      onShowClips && nClips(main.id) > 0
+                        ? <button type="button" onClick={() => onShowClips(main.id)} className={`${cardBtn} border border-border text-foreground hover:bg-muted`} data-testid={`button-postify-card-${main.id}`}><Scissors className="h-3.5 w-3.5" /> {nClips(main.id)} clip{nClips(main.id) === 1 ? "" : "s"}</button>
+                        : <a href={postifyHref(main.id)} className={`${cardBtn} border border-border text-foreground hover:bg-muted`} data-testid={`button-postify-card-${main.id}`}><Scissors className="h-3.5 w-3.5" /> Clips</a>
+                    ) : <a href={postifyHref(main.id)} className={`${cardBtn} bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b94a]`} data-testid={`button-postify-card-${main.id}`}><Wand2 className="h-3.5 w-3.5" /> Clips</a>}
+                  </>)}
+                </div>
               )}
               {r.status !== "Recording" && (
                 <DropdownMenu>
@@ -437,13 +416,18 @@ export function MyRecordings({
                     </DropdownMenuItem>
                     {/* Clips and the clean episode are made in Pōstify. */}
                     {/* A clean copy is already Pōstify's output; clips come from the original. */}
+                    {!main.egressId.startsWith("CLEAN_") && !isWorking(main) && (
+                      <DropdownMenuItem onSelect={() => { window.location.href = postifyHref(main.id, true); }} className="gap-2" data-testid={`button-edit-recording-${main.id}`}>
+                        <Pencil className="h-4 w-4" /> Edit
+                      </DropdownMenuItem>
+                    )}
                     {!main.egressId.startsWith("CLEAN_") && (
-                      <DropdownMenuItem onSelect={() => { if (main.clipStatus === "none" || main.clipStatus === "failed") void postifyIt(main); else window.location.href = `/host/dashboard/postify?rec=${main.id}`; }} className="gap-2" data-testid={`button-postify-recording-${main.id}`}>
-                        <Wand2 className="h-4 w-4 text-[#b36b00]" /> {main.clipStatus === "done" ? "Clips in Pōstify" : "Pōstify it"}
+                      <DropdownMenuItem onSelect={() => { window.location.href = postifyHref(main.id); }} className="gap-2" data-testid={`button-postify-recording-${main.id}`}>
+                        <Wand2 className="h-4 w-4 text-[#b36b00]" /> Clips
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem onSelect={() => setRenaming({ id: main.id, title: plainTitle(main.title) })} className="gap-2" data-testid={`button-rename-recording-${main.id}`}>
-                      <Pencil className="h-4 w-4" /> Rename
+                      <TextCursorInput className="h-4 w-4" /> Rename
                     </DropdownMenuItem>
                     {/* An episode of their podcast (Andrew, 24 Nov): not one yet, add it to a show (one show, straight in; none, start one).
                         Already one: which show it's in, and the others to move it to. */}

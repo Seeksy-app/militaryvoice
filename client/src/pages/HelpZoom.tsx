@@ -118,8 +118,8 @@ export default function HelpZoom() {
               ready to play.
             </li>
             <li>
-              Open the <strong>⋯</strong> menu on it and choose <strong>Pōstify it</strong> to make clips and a clean
-              episode. You can also download it or move it to a folder.
+              Press <strong>Clips</strong> on it, then <strong>Start Pōstify</strong>, to make clips and a clean
+              episode. Press <strong>Edit</strong> to cut it yourself. Its <strong>⋯</strong> menu has download and folders.
             </li>
             <li>
               Zoom can save a meeting in several views. We keep one video: the shared screen with the speaker if there is

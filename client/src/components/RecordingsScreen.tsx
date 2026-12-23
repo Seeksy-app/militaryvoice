@@ -8,7 +8,7 @@ import { isHowTo } from "@/lib/howTo";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { PublicEvent, RecordingRow, ClipRow, HostPostRow, CleanResult } from "@shared/schema";
-import { ArrowRight, Check, Link2, Loader2, Play, Podcast, Scissors, Sparkles, Upload, Video, Wand2 } from "lucide-react";
+import { ArrowRight, Check, Link2, Loader2, Pencil, Play, Podcast, Scissors, Sparkles, Upload, Video, Wand2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SendRecording } from "@/components/SendRecording";
 
@@ -310,7 +310,7 @@ function Finished({ recordings, clips, posts, clipCounts }: { recordings: Record
   );
 }
 
-/** The banner for a new recording Pōstify hasn't finished yet: the same blue card, with "Pōstify it" as the way on. */
+/** The banner for a new recording Pōstify hasn't finished yet: the same blue card, with Clips and Edit as the ways on. */
 function NewRecording({ rec }: { rec: RecordingRow }) {
   const [playing, setPlaying] = useState(false);
   const title = plainTitle(rec.title) || "Your recording";
@@ -334,7 +334,8 @@ function NewRecording({ rec }: { rec: RecordingRow }) {
         <p className="mt-1 hidden text-[13px] text-white/75 [text-wrap:pretty] sm:block">Pōstify cuts the dead air and ums, levels your audio and makes the clips.</p>
       </div>
       <div className="col-span-2 flex flex-wrap gap-2 sm:col-span-1 sm:col-start-2 sm:self-start">
-        <a href={`/host/dashboard/postify?rec=${rec.id}`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#F0A71F] px-4 py-2 text-[13px] font-semibold text-[#1a1200] hover:bg-[#f5b94a] sm:flex-none" data-testid="library-new-recording-postify"><Wand2 className="h-4 w-4" /> Pōstify it</a>
+        <a href={`/host/dashboard/postify?rec=${rec.id}`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#F0A71F] px-4 py-2 text-[13px] font-semibold text-[#1a1200] hover:bg-[#f5b94a] sm:flex-none" data-testid="library-new-recording-postify"><Wand2 className="h-4 w-4" /> Clips</a>
+        <a href={`/host/dashboard/postify?rec=${rec.id}&job=edit`} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[13px] font-semibold text-white ring-1 ring-white/25 hover:bg-white/20 sm:flex-none" data-testid="library-new-recording-edit"><Pencil className="h-4 w-4" /> Edit</a>
         <button type="button" onClick={() => setPlaying(true)} className="hidden items-center gap-2 rounded-full bg-white/10 px-3.5 py-2 text-[13px] font-semibold text-white ring-1 ring-white/25 hover:bg-white/20 sm:inline-flex"><Play className="h-4 w-4" /> Watch it</button>
       </div>
     </div>

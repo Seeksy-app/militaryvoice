@@ -221,7 +221,7 @@ A video on your computer: MP4, MOV or WebM, up to 2GB.
 2 Step 2: Press Upload a video.
 3 Step 3: Your computer shows its files. Double-click your video, or drag it straight onto the Library page.
 4 Step 4: Wait for the upload to finish. Your video shows up as a card in your Library.
-5 Step 5: Press Pōstify it on its card to make your clips and a clean episode.
+5 Step 5: Press Clips on its card. You see what you get, how long it takes and what it uses. Nothing starts until you press Start Pōstify. To cut the video yourself, press Edit instead.
 If something goes wrong
 It says That isn't a video Upload an MP4, MOV or WebM file.
 It says That file is over 2GB Export a smaller copy (1080p is plenty) and upload that.
@@ -884,7 +884,8 @@ Made more than one edit? The ones before your latest wait under Earlier edits, e
 4 What you can do with a recording
 Press ⋯ on a recording's card. What you do applies to the version showing.
 Download the version you're looking at.
-Pōstify it makes clips and a clean episode. Once made, it reads Clips in Pōstify. See Pōstify help.
+Edit opens the editor on it right away: trim it, cut parts out, add an intro. It's free and your original stays. It's on the card too.
+Clips shows what Pōstify makes from it, about how long it takes and what it uses. Nothing starts until you press Start Pōstify. Once they're made, the card says how many, like 4 clips: press it to see them. See Pōstify help.
 Rename it.
 Add as an episode makes it an episode of your show (with more than one show, pick which). Nothing goes to your podcast until you do this. No show yet? It reads Start my podcast.
 Already an episode? The menu says which show it's in. With more than one show, Move episode to moves it to another; a published one asks first, since it leaves one show's feed for the other. You can do the same from the episode's own page: Move to another show.
@@ -918,9 +919,9 @@ Edit your episode and clips in Pōstify
 Pōstify makes short clips from your video and a clean episode with the ums and dead air taken out. You can also edit the episode yourself: trim the ends, take out a section, add music, an intro and an outro. Your original is never changed.
 1 Open an episode
 a Press Pōstify in the menu. Under Pick an episode, choose one.
-b Not clipped yet? Press the wand, Start Pōstify, for clips and a clean episode. Once it's done, the pencil on the card goes straight to Edit episode.
+b Not clipped yet? Press Clips. You see what you get, about how long it takes and what it uses. Nothing starts until you press Start Pōstify. To cut the episode yourself, press Edit: it opens right away, and it's free.
 c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done.
-You can also start from your Library: press ⋯ on an episode, then Pōstify it or Clips in Pōstify.
+You can also start from your Library: press Edit or Clips on a recording's card.
 2 Trim the start and end
 Trim only cuts the beginning and the end: the chat before you start, and after you sign off.
 a Press Trim start & end (the bracket icon) under the player.
@@ -1147,7 +1148,7 @@ c Check the ones you want and press Import. Each comes into your Library as its 
 No video next to a recording means it has no MP4 video to bring in, such as an audio-only recording.
 What happens next
 Each recording shows in your Library as its own episode. It says "Importing from Zoom…" for a few minutes while we copy it, then it's ready to play.
-Open the ⋯ menu on it and choose Pōstify it to make clips and a clean episode. You can also download it or move it to a folder.
+Press Clips on it, then Start Pōstify, to make clips and a clean episode. Press Edit to cut it yourself. Its ⋯ menu has download and folders.
 Zoom can save a meeting in several views. We keep one video: the shared screen with the speaker if there is one, otherwise the active speaker, otherwise any finished MP4.
 The recording stays in your Zoom account too. We copy it; we never move or delete it.
 Good to know
@@ -1617,7 +1618,7 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   },
   {
     "q": "How do I make clips from an episode?",
-    "a": "1. Open **Pōstify**.\n2. Drop in your video, or pick one from your Library.\n3. Press **Start Pōstify**.\nYour captioned clips are ready in a few minutes. Your first episode is free.\n[[GO:postify]]"
+    "a": "1. Open **Pōstify**.\n2. Drop in your video, or press **Clips** on one in your Library.\n3. Press **Start Pōstify**. Nothing starts or is used before that.\nYour captioned clips are ready in a few minutes. Your first episode is free.\n[[GO:postify]]"
   },
   {
     "q": "How do I pick the picture (thumbnail or frame) for a clip?",

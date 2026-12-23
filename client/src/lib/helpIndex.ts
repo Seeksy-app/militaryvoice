@@ -456,7 +456,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Upload a video",
-    summary: "Library, Upload a video, pick the file (MP4, MOV or WebM, up to 2GB), then Pōstify it on its card.",
+    summary: "Library, Upload a video, pick the file (MP4, MOV or WebM, up to 2GB), then press Clips or Edit on its card.",
     href: "/help/upload-a-video",
     keywords: "upload video file mp4 mov webm library add import computer drag drop 2gb too big",
     audience: "podcasters",

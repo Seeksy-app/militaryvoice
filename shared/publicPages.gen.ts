@@ -3538,7 +3538,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: Press Pōstify it on its card to make your clips and a clean episode."
+    "5 Step 5: Press Clips on its card. You see what you get, how long it takes and what it uses. Nothing starts until you press Start Pōstify. To cut the video yourself, press Edit instead."
    ],
    [
     "h2",
@@ -7007,7 +7007,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b Not clipped yet? Press the wand, Start Pōstify, for clips and a clean episode. Once it's done, the pencil on the card goes straight to Edit episode."
+    "b Not clipped yet? Press Clips. You see what you get, about how long it takes and what it uses. Nothing starts until you press Start Pōstify. To cut the episode yourself, press Edit: it opens right away, and it's free."
    ],
    [
     "p",
@@ -7015,7 +7015,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "You can also start from your Library: press ⋯ on an episode, then Pōstify it or Clips in Pōstify."
+    "You can also start from your Library: press Edit or Clips on a recording's card."
    ],
    [
     "h2",
@@ -7435,7 +7435,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Pōstify it makes clips and a clean episode. Once made, it reads Clips in Pōstify. See Pōstify help."
+    "Edit opens the editor on it right away: trim it, cut parts out, add an intro. It's free and your original stays. It's on the card too."
+   ],
+   [
+    "li",
+    "Clips shows what Pōstify makes from it, about how long it takes and what it uses. Nothing starts until you press Start Pōstify. Once they're made, the card says how many, like 4 clips: press it to see them. See Pōstify help."
    ],
    [
     "li",
@@ -7777,7 +7781,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Open the ⋯ menu on it and choose Pōstify it to make clips and a clean episode. You can also download it or move it to a folder."
+    "Press Clips on it, then Start Pōstify, to make clips and a clean episode. Press Edit to cut it yourself. Its ⋯ menu has download and folders."
    ],
    [
     "li",

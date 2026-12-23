@@ -455,7 +455,7 @@ const uploadAVideo = {
     const row = page.getByText("Interview with a guest.mp4").first();
     await row.waitFor();
     await shoot("upload-a-video-4.webp", { area: { x: 270, y: 0, width: 760, height: 470 }, marks: await mark(row) });
-    // The video's own card, the one step 4 found: its Pōstify it button.
+    // The video's own card, the one step 4 found: its Clips button.
     await shoot("upload-a-video-5.webp", { area: { x: 270, y: 0, width: 760, height: 470 }, marks: await mark(page.getByTestId("button-postify-card-611")) });
   },
 };

@@ -280,7 +280,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Press **Upload a video**.", shot: "upload-a-video-2.webp", alt: "The top of your Library, with Upload a video highlighted" },
       { text: "Your computer shows its files. Double-click your video, or drag it straight onto the Library page.", external: true },
       { text: "Wait for the upload to finish. Your video shows up as a card in your Library.", shot: "upload-a-video-4.webp", alt: "Your Library, with the new video's card highlighted" },
-      { text: "Press **Pōstify it** on its card to make your clips and a clean episode.", shot: "upload-a-video-5.webp", alt: "The video's card, with Pōstify it highlighted" },
+      { text: "Press **Clips** on its card. You see what you get, how long it takes and what it uses. Nothing starts until you press **Start Pōstify**. To cut the video yourself, press **Edit** instead.", shot: "upload-a-video-5.webp", alt: "The video's card, with Clips highlighted" },
     ],
     problems: [
       ["It says **That isn't a video**", "Upload an MP4, MOV or WebM file."],
