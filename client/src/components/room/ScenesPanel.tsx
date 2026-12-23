@@ -667,6 +667,10 @@ function SceneCard({ s, kit, v3, cast, on, next, full, sheet = false, onPick, on
       <Plus className="h-3.5 w-3.5" /> Add a video or picture
     </button>
   );
+  // Beside the name, above the number, so it never covers anyone in the picture (PM, 23 Dec: it hid the host's initials).
+  const more = (at: string) => (
+    <button type="button" onClick={() => setMenu(!menu)} aria-label={`${s.name}: more`} aria-expanded={menu} title="Scene options" className={`absolute flex items-center justify-center text-[#344054] transition-colors hover:text-[#101828] ${at}`} data-testid={`scene-menu-${s.n}`}><MoreHorizontal className="h-4 w-4" /></button>
+  );
   // On a phone the picture sits beside the name, so nine cards stay a short list.
   const pic = `aspect-video ${sheet ? "w-[148px] shrink-0" : "w-full"}`;
   return (
@@ -683,17 +687,17 @@ function SceneCard({ s, kit, v3, cast, on, next, full, sheet = false, onPick, on
           {logo && <img src={logo.asset.url} alt="" className={`absolute h-auto w-[11.7%] ${logo.corner.startsWith("b") ? "bottom-[4%]" : "top-[4%]"} ${logo.corner.endsWith("l") ? "left-[3%]" : "right-[3%]"}`} />}
           </div>
           {/* Pointed at, or reached with Tab: what a click does. It's part of the card's one button, so the whole picture still
-              switches in a click. It keeps clear of the grip, the ⋯ and "Add a video or picture". Never on a phone: a tap switches. */}
+              switches in a click. It keeps clear of the grip and "Add a video or picture". Never on a phone: a tap switches. */}
           {!on && !sheet && <span aria-hidden className="absolute inset-0 bg-[#101828]/30 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-has-[[data-scene-pick]:focus-visible]:opacity-100 motion-reduce:transition-none" data-testid="scene-show">
             <span className={`absolute inset-x-[38px] mx-auto flex h-[30px] max-w-[160px] -translate-y-1/2 items-center justify-center whitespace-nowrap rounded-lg bg-white text-[12px] font-bold text-[#053877] shadow-[0_2px_8px_rgba(16,24,40,0.25)] ${media && !s.media ? "top-[41%]" : "top-1/2"}`}>Show on stage</span>
           </span>}
           {on && !stageAway && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#12b76a] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-white">ON STAGE</span>}
           {!on && next && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#F0A71F] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-[#101828]">TAKE ME NEXT</span>}
         </div>
-        <div className={`flex justify-between gap-2 bg-white px-3 py-2 ${sheet ? "min-w-0 flex-1 items-start" : "items-center"}`}>
+        <div className={`flex justify-between gap-2 bg-white px-3 py-2 ${sheet ? "min-w-0 flex-1 items-start" : ""}`}>
           <span className="min-w-0"><span className={`block truncate text-[13px] font-bold ${sheet ? "pr-7" : ""}`}>{s.name}</span>{v3 ? (s.boxes?.length ? <span className="block text-[11px] text-[#667085]">Your own layout</span> : <span className="flex items-center gap-1 text-[11px] text-[#667085]">{typeOf(s) === "media" ? "Media" : typeOf(s) === "group" ? "Group" : typeLabel(typeOf(s))} · <Users className="h-3 w-3" aria-label="People on stage" />{peopleOf(s)}</span>)
             : <span className="flex items-center gap-1 text-[11px] text-[#667085]" data-testid="scene-who"><Users className="h-3 w-3 shrink-0" aria-hidden />{whoOn(s)}</span>}</span>
-          <span className={`rounded-md bg-[#f2f4f7] px-[7px] py-px text-xs font-semibold text-[#667085] ${sheet ? "self-end" : ""}`}>{s.n}</span>
+          <span className="self-end rounded-md bg-[#f2f4f7] px-[7px] py-px text-xs font-semibold text-[#667085]">{s.n}</span>
         </div>
       </button>
       {renaming && <RenameField s={s} kit={kit} onDone={() => onRenamed?.()} />}
@@ -702,10 +706,11 @@ function SceneCard({ s, kit, v3, cast, on, next, full, sheet = false, onPick, on
       <div className={`pointer-events-none absolute left-0 top-0 ${pic}`}>
         <span onPointerDown={(e) => onDragStart(e, true)} title="Drag to reorder" aria-label={`Drag to reorder ${s.name}`} className={`pointer-events-auto absolute ${sheet ? "left-1" : "left-2"} top-1/2 flex h-9 w-6 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-md bg-white/90 text-[#667085] shadow transition-colors hover:text-[#101828] group-hover:text-[#344054] active:cursor-grabbing`} data-testid={`scene-grip-${s.n}`}><GripVertical className="h-4 w-4" /></span>
         {!sheet && pickMedia("pointer-events-auto left-1/2 bottom-1.5 -translate-x-1/2")}
+        {!sheet && more("pointer-events-auto right-1.5 top-full mt-0.5 h-6 w-7 rounded-md hover:bg-[#f2f4f7]")}
       </div>
       {sheet && pickMedia("bottom-2 left-[160px]")}
       {add.panel && <div className="border-t border-[#e4e7ec] p-1.5">{add.panel}</div>}
-      <button type="button" onClick={() => setMenu(!menu)} aria-label={`${s.name}: more`} aria-expanded={menu} title="Scene options" className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#344054] shadow transition-colors hover:text-[#101828]`} data-testid={`scene-menu-${s.n}`}><MoreHorizontal className="h-4 w-4" /></button>
+      {sheet && more("right-2.5 top-2.5 h-7 w-7 rounded-full bg-white/90 shadow")}
       {menu && (
         <>
           <button type="button" aria-label="Close" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
