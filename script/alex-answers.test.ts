@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { QUICK_ANSWERS } from "../server/helpArticles.js";
-import { shapeAnswer, wordCount, WORD_CAP, KNOWLEDGE, systemPromptForTest } from "../server/help.js";
+import { shapeAnswer, wordCount, WORD_CAP, KNOWLEDGE, HELP_SLUGS, systemPromptForTest } from "../server/help.js";
+import { HELP_GUIDES } from "../client/src/lib/helpGuides.js";
 
 const PROMISE = /\b(an?|real) (person|human)\b|\bshortly\b/i;
 const JARGON = /\bfeed address\b|\bRSS\b|\bowner email\b|\bturn the feed away\b/i;
@@ -50,6 +51,32 @@ test("tokens become buttons and unknown ones are dropped", () => {
   assert.equal(actions[1].href, "/help/library");
   const pub = shapeAnswer("It's on the schedule.\n[[GO:schedule]]");
   assert.deepEqual(pub.actions, [{ label: "Take me there", href: "/schedule" }]);
+});
+
+// The help center's articles, from where they are written: the step-by-step ones, and the longer pages with a route of
+// their own (not the redirects, and not Radio's while Radio is off).
+const app = fs.readFileSync(new URL("../client/src/App.tsx", import.meta.url), "utf8");
+const longPages = [...app.matchAll(/<Route path="\/help\/([\w-]+)">\{\(\) => <(\w+)/g)].filter((m) => m[2] !== "Redirect" && m[2] !== "RadioGate").map((m) => m[1]);
+const articles = [...HELP_GUIDES.map((g) => g.slug), ...longPages];
+
+test("Read the full guide opens every live help article, step-by-step ones too", () => {
+  assert.ok(HELP_GUIDES.length > 30 && longPages.length > 8, `${HELP_GUIDES.length} guides, ${longPages.length} long pages`);
+  const p = systemPromptForTest();
+  for (const slug of articles) {
+    const want = [{ label: "Read the full guide", href: `/help/${slug}` }];
+    assert.deepEqual(shapeAnswer(`Here you go.\n[[READ:${slug}]]`).actions, want, slug);
+    assert.deepEqual(shapeAnswer(`Here you go. Full steps at /help/${slug}.`).actions, want, `${slug}, typed as a path`);
+    assert.ok(p.includes(`  - ${slug}: `), `Alex isn't told about ${slug}`);
+  }
+  assert.deepEqual([...HELP_SLUGS].sort(), [...articles].sort(), "HELP_PAGES in shared/siteMeta.ts and the articles differ");
+});
+
+test("a made-up article gets no button", () => {
+  for (const slug of ["not-an-article", "studio-secrets", "find-your-time-slots", "rooms", "constructor"]) {
+    const { text, actions } = shapeAnswer(`Here you go.\n[[READ:${slug}]]`);
+    assert.deepEqual(actions, [], slug);
+    assert.equal(text, "Here you go.");
+  }
 });
 
 test("the prompt carries the shape rules and the canned answers", () => {

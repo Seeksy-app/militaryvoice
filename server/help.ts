@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { EventRow } from "../shared/schema.js";
 import { HELP_ARTICLES, QUICK_ANSWERS } from "./helpArticles.js";
 import { GUIDE_TARGETS, guideTarget } from "../shared/guideTargets.js";
+import { HELP_PAGES } from "../shared/siteMeta.js";
 import { GET_BACK_LINE, OTHERS_RULE, OWN_ACCOUNT_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
 
 // The help chat. A visitor asks; Claude answers from what we actually know
@@ -155,7 +156,9 @@ const PUBLIC_PAGES: Record<string, { path: string; about: string }> = {
   faq: { path: "/faq", about: "The FAQ." },
   prepare: { path: "/prepare", about: "The Marathon podcaster guide." },
 };
-export const HELP_SLUGS = ["studio", "booth", "library", "postify", "podcast", "youtube", "zoom", "smartlink", "guests", "stats", "account", "credits"] as const;
+/** Every live help article, from the help center's own list, so a new article is here as soon as it's published. */
+const ARTICLES = HELP_PAGES.map((p) => ({ slug: p.path.replace("/help/", ""), title: p.title }));
+export const HELP_SLUGS: readonly string[] = ARTICLES.map((a) => a.slug);
 export type HelpAction = { label: string; href: string; guide?: string };
 const GO = /\[\[GO:([a-z-]+)\]\]/g;
 const READ = /\[\[READ:([a-z-]+)\]\]/g;
@@ -167,10 +170,10 @@ export function shapeAnswer(raw: string): { text: string; actions: HelpAction[] 
   let go = "", read = "";
   let text = raw
     .replace(GO, (_m, id: string) => { if (!go && (guideTarget(id) || PUBLIC_PAGES[id])) go = id; return ""; })
-    .replace(READ, (_m, slug: string) => { if (!read && (HELP_SLUGS as readonly string[]).includes(slug)) read = slug; return ""; });
+    .replace(READ, (_m, slug: string) => { if (!read && HELP_SLUGS.includes(slug)) read = slug; return ""; });
   // "Full steps at /help/podcast." and the like: the sentence goes, the article becomes the button.
   text = text.replace(/[^.!?\n]*(?:https?:\/\/(?:www\.)?militaryvoices\.(?:ai|io))?\/help\/([\w-]+)(?:#[\w-]+)?[^.!?\n]*[.!?]?/g, (m, slug: string) => {
-    if (!read && (HELP_SLUGS as readonly string[]).includes(slug)) read = slug;
+    if (!read && HELP_SLUGS.includes(slug)) read = slug;
     // Only a short pointer sentence goes; a sentence with more in it keeps its words and loses just the path.
     return m.split(/\s+/).length <= 8 ? "" : m.replace(PATH, "the help guide");
   });
@@ -195,7 +198,8 @@ const SHAPE = `How every answer looks:
 - Never type a path or address (no /help/…, no /host/dashboard/…, no URLs). Instead, when one of these pages is where they do it, end with [[GO:<id>]] on its own line (one only), and the chat shows a "Take me there" button:
 ${GUIDE_TARGETS.map((x) => `  - ${x.id}: ${x.about}`).join("\n")}
 ${Object.entries(PUBLIC_PAGES).map(([id, x]) => `  - ${id}: ${x.about}`).join("\n")}
-- When the full write-up would help, also end with [[READ:<article>]] (one of: ${HELP_SLUGS.join(", ")}); the chat shows "Read the full guide".
+- When the full write-up would help, also end with [[READ:<article>]] (one only); the chat shows "Read the full guide". Pick the article about that one task over a general one. The articles:
+${ARTICLES.map((a) => `  - ${a.slug}: ${a.title}`).join("\n")}
 
 HOW-TO ANSWERS (when the question matches one of these, give that answer as written, tokens included):
 ${QUICK_ANSWERS.map((x) => `Q: ${x.q}\nA: ${x.a}`).join("\n\n")}`;
