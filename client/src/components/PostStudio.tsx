@@ -1826,9 +1826,11 @@ const readLook = (raw: string | null | undefined): CaptionLook => {
   try { const j = raw ? JSON.parse(raw) : null; return { scale: Number(j?.scale) || 1, pos: j?.pos ?? null }; } catch { return { scale: 1, pos: null }; }
 };
 const PLACES = [
+  // The clipper finds the place: the lower third, or clear of both faces with two people. Every clip nobody moved is this one.
+  { label: "Automatic", pos: null },
   { label: "Top", pos: 0.24 },
   { label: "Middle", pos: 0.5 },
-  { label: "Lower third", pos: null },
+  { label: "Lower third", pos: 0.82 },
   { label: "Bottom", pos: 0.9 },
 ] as const;
 
@@ -1836,6 +1838,11 @@ const PLACES = [
 type ClipView = "both" | "speaker";
 const viewOf = (c: ClipRow): ClipView | null => { const v = (c as { view?: string }).view; return v === "both" || v === "speaker" ? v : null; };
 const VIEWS: { v: ClipView; label: string }[] = [{ v: "both", label: "Both people" }, { v: "speaker", label: "Just the speaker" }];
+
+/** Since when captions nobody moved keep clear of both faces on a two-person clip (d1351fc1 went live). */
+const OFF_FACES = Date.parse("2026-12-23T16:49:00Z");
+/** When this version of the clip was made: its last update, or the day it was cut. */
+const made = (c: ClipRow) => Math.max(Date.parse(String(c.createdAt ?? "")) || 0, Date.parse(String(c.editAt ?? "")) || 0);
 
 const sameLook = (a: CaptionLook, b: CaptionLook) => a.scale === b.scale && (a.pos ?? null) === (b.pos ?? null);
 /** Soft top and bottom edges for the blur over a clip's own captions. */
@@ -1858,12 +1865,15 @@ function CaptionPreview({ c, title, subtitle, look, view, W = 200 }: { c: ClipRo
     return { size, lead, h, top: Math.max(band + H * 0.015, Math.min(H - h - H * 0.02, H * (l.pos ?? 0.82) - h / 2)) };
   };
   const now = readLook(c.captionStyle);
-  // Just the speaker, picked on a clip that shows both: the first person's part of the picture, filling the frame.
+  // One person, picked on a clip that shows both. The clipper picks who, one look per camera shot, so this may be the other one.
   const solo = view === "speaker" && viewOf(c) === "both";
   const split = readPoster(c)?.vertical?.split;
   const zoom = solo ? personBox(split ?? { axis: "y", at: 0.5575 }, 0, band / H) : null;
   const moved = !sameLook(look, now) || solo;
   const { size, lead, h, top } = at(look), old = at(now);
+  // Automatic, on a clip made since the clipper began keeping captions off both faces: with two people they sit between them, else
+  // in the lower third, and the clip doesn't say which. So the blur runs from one to the other. Older clips: the lower third.
+  const from = now.pos == null && viewOf(c) !== "speaker" && made(c) >= OFF_FACES ? Math.min(old.top, H * 0.44) : old.top;
   const newBand = title !== c.title || subtitle !== c.subtitle;
   // Its saved picture when it has one: the video at one second can catch someone's eyes shut.
   const saved = (c as { posterUrls?: { vertical?: string } }).posterUrls?.vertical;
@@ -1875,11 +1885,12 @@ function CaptionPreview({ c, title, subtitle, look, view, W = 200 }: { c: ClipRo
         const look = "absolute inset-0 h-full w-full object-cover";
         const el = (cls: string, style?: React.CSSProperties) => (saved ? <img src={saved} alt="" className={cls} style={style} /> : src ? <video src={`${src}#t=1`} muted playsInline preload="metadata" className={cls} style={style} /> : null);
         if (!zoom) return el(look);
-        const [x, y, bw, bh] = zoom, room = H - band, k = Math.max(room / (bh * H), 1 / bw);
+        // Stop short of where the two meet: captions can sit there.
+        const [x, y, bw] = zoom, bh = zoom[3] - 0.065, room = H - band, k = Math.max(room / (bh * H), 1 / bw);
         return <>{el(look)}<div className="absolute inset-x-0 bottom-0 overflow-hidden bg-black" style={{ height: room }}>{el("absolute max-w-none", { width: W * k, height: H * k, left: W / 2 - (x + bw / 2) * W * k, top: room / 2 - (y + bh / 2) * H * k })}</div></>;
       })()}
       {/* Its own captions, blurred out. A clip with no vertical shape is cropped here, so they could be anywhere: all of it. */}
-      {moved && !solo && <div aria-hidden className="absolute inset-x-0" style={{ ...(c.verticalUrl ? { top: old.top - 6, height: old.h + 12, maskImage: FADE, WebkitMaskImage: FADE } : { top: 0, height: H }), background: "rgba(16,24,40,0.3)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }} data-testid="caption-preview-cover" />}
+      {moved && !solo && <div aria-hidden className="absolute inset-x-0" style={{ ...(c.verticalUrl ? { top: from - 6, height: old.top + old.h - from + 12, maskImage: FADE, WebkitMaskImage: FADE } : { top: 0, height: H }), background: "rgba(16,24,40,0.3)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }} data-testid="caption-preview-cover" />}
       {newBand && <div className="absolute inset-x-0 top-0 flex flex-col items-center justify-center px-2 text-center" style={{ height: band, background: "#000741" }} data-testid="caption-preview-band">
         <p className="line-clamp-1 text-[9px] font-extrabold leading-tight text-white">{title || "Your title"}</p>
         {subtitle && <p className="line-clamp-1 text-[6px] font-bold uppercase tracking-wide" style={{ color: "#F0A71F" }}>{subtitle}</p>}
@@ -1971,7 +1982,7 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
               <div className="shrink-0"><CaptionPreview c={c} title={title} subtitle={subtitle} look={look} view={view ?? undefined} W={small ? 132 : 200} /></div>
               <div className="min-w-0 sm:mt-3">
                 {canPick(c) && <Button type="button" variant="outline" onClick={() => setPicturing(true)} className="h-9 w-full gap-1.5 rounded-md px-3 text-[13px] font-semibold" data-testid="clip-window-thumbnail"><ImageIcon className="h-4 w-4 shrink-0" /> {thumbnailLabel(c)}</Button>}
-                <p className="mt-2 text-[11px] text-muted-foreground [text-wrap:pretty] sm:text-center">{sampling ? "A sample line in the new size and place. Square and wide match it." : view && view !== viewOf(c) ? "How it will look. Square and wide match it." : "Your vertical clip as it is now."}</p>
+                <p className="mt-2 text-[11px] text-muted-foreground [text-wrap:pretty] sm:text-center">{sampling ? (look.pos == null ? "A sample line in the new size. Automatic keeps it off faces, so it may sit higher." : "A sample line in the new size and place. Square and wide match it.") : view && view !== viewOf(c) ? view === "speaker" ? "One person, up close. It may be the other person. Wide stays the same." : "Both people, in vertical and square. Wide stays the same." : "Your vertical clip as it is now."}</p>
               </div>
             </div>
             <div className="space-y-4">
@@ -1986,7 +1997,7 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
               <p className="text-xs font-medium">Where they sit</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {PLACES.map((p) => (
-                  <button key={p.label} type="button" onClick={() => setLook((l) => ({ ...l, pos: p.pos }))} className={`rounded-full border px-3 py-1 text-xs font-medium ${(look.pos ?? null) === p.pos ? "border-[#053877] bg-[#053877] text-white" : "border-border hover:bg-muted"}`} data-testid={`caption-place-${p.label.toLowerCase().replace(/\s+/g, "-")}`}>{p.label}</button>
+                  <button key={p.label} type="button" onClick={() => setLook((l) => ({ ...l, pos: p.pos }))} className={`rounded-full border px-3 sm:px-2 py-1 text-xs font-medium ${(look.pos ?? null) === p.pos ? "border-[#053877] bg-[#053877] text-white" : "border-border hover:bg-muted"}`} data-testid={`caption-place-${p.label.toLowerCase().replace(/\s+/g, "-")}`}>{p.label}</button>
                 ))}
               </div>
               <Slider className="mt-3" min={15} max={92} step={1} value={[Math.round((look.pos ?? 0.82) * 100)]} onValueChange={([v]) => setLook((l) => ({ ...l, pos: v / 100 }))} aria-label="Caption height on the clip" data-testid="caption-pos" />
