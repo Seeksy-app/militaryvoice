@@ -15,3 +15,9 @@ export function wrongShow(asked: unknown, show: GuardShow | undefined): null | {
   if (n !== show.id) return { status: 409, body: { message: `Wrong show: this episode is on "${show.title}" (show ${show.id}), not show ${n}. Nothing was changed.`, show: real } };
   return null;
 }
+
+/**
+ * Whether the file we made is what the episode plays now. Told by when it was put in place, not by the status: a second copy
+ * of the same job once marked a finished one "failed" (episode 318, 23 Dec), and it must still be undoable, and never made twice.
+ */
+export const madeFileInPlace = (s: { prev?: unknown; doneAt?: string; restoredAt?: string } | null | undefined) => !!s?.prev && !!s.doneAt && !s.restoredAt;

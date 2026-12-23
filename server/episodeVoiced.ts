@@ -12,12 +12,12 @@
  * Nothing is posted anywhere, nothing is emailed, and YouTube is never touched.
  */
 import type { Express, RequestHandler } from "express";
-import { and, asc, eq, inArray } from "drizzle-orm";
-import { db, storage, schemaIsReady } from "./storage.js";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
 import { hostedShows, hostedEpisodes, showTranscripts, recordings, type VoicedPreset } from "../shared/schema.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { wantsBookends } from "./hosting.js";
-import { wrongShow } from "./voicedShowGuard.js";
+import { madeFileInPlace, wrongShow } from "./voicedShowGuard.js";
 import { readSkip, skipMismatch } from "./voicedSkip.js";
 
 const swapKey = (id: number) => `voiced-swap:${id}`;
@@ -60,6 +60,27 @@ async function presetOf(ownerEmail: string): Promise<VoicedPreset | null> {
 
 const now = () => new Date().toISOString();
 
+/**
+ * Taking a job, finishing it and failing it, one at a time across every server: the worker has several lanes, and on 23 Dec
+ * two of them took episode 318 in the same instant. Everything inside goes through `tx`, so it needs no second connection.
+ */
+type Tx = Parameters<Parameters<typeof inTransaction>[0]>[0];
+const oneAtATime = <T,>(fn: (tx: Tx) => Promise<T>): Promise<T> => inTransaction(async (tx) => {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('voiced-swap'))`);
+  return fn(tx);
+});
+async function readIn(tx: Tx, key: string): Promise<unknown> {
+  const rows = (await tx.execute(sql`select value from site_settings where key = ${key}`)) as unknown as { value: string | null }[];
+  try { return JSON.parse(rows[0]?.value || "null"); } catch { return null; }
+}
+const writeIn = (tx: Tx, key: string, v: unknown) => tx.execute(sql`insert into site_settings (key, value) values (${key}, ${JSON.stringify(v)}) on conflict (key) do update set value = excluded.value`);
+const swapIn = async (tx: Tx, id: number) => (await readIn(tx, swapKey(id))) as Swap | null;
+async function finishIn(tx: Tx, id: number, s: Swap) {
+  await writeIn(tx, swapKey(id), s);
+  const q = (await readIn(tx, QUEUE)) as { ids?: number[] } | null;
+  await writeIn(tx, QUEUE, { ids: (Array.isArray(q?.ids) ? q.ids : []).filter((n) => n !== id) });
+}
+
 /** The next queued swap for the worker (one at a time), with everything it needs; null when there is none. */
 export async function claimVoicedSwap(): Promise<null | {
   id: number; title: string; durationSec: number; audioUrl: string; transcript: { speaker: string; text: string; startSec: number; endSec: number }[];
@@ -78,12 +99,19 @@ export async function claimVoicedSwap(): Promise<null | {
   const [sh] = e ? await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1) : [];
   const preset = sh ? await presetOf(sh.email) : null;
   const src = e ? (e.audioKey ? await signedRecordingUrl(e.audioKey, 6 * 3600).catch(() => "") : e.audioUrl) : "";
-  if (!e || !sh || !preset || !src) {
-    await putSwap(next.id, { ...next.s, status: "failed", error: "The episode, its show's voiced intro, or its audio couldn't be found." });
-    await putQueue(ids.filter((n) => n !== next.id));
-    return null;
-  }
-  await putSwap(next.id, { ...next.s, status: "running", startedAt: now(), error: undefined });
+  // Ours only if the record is still as we read it above: when two lanes get here together, the second finds it taken.
+  const seen = next.s;
+  const mine = await oneAtATime(async (tx) => {
+    const s = await swapIn(tx, next.id);
+    if (!s || s.status !== seen.status || s.startedAt !== seen.startedAt || s.queuedAt !== seen.queuedAt) return false;
+    if (!e || !sh || !preset || !src) {
+      await finishIn(tx, next.id, { ...s, status: "failed", error: "The episode, its show's voiced intro, or its audio couldn't be found." });
+      return false;
+    }
+    await writeIn(tx, swapKey(next.id), { ...s, status: "running", startedAt: now(), error: undefined });
+    return true;
+  });
+  if (!mine || !e || !sh || !preset || !src) return null;
   // What was said in it, when Ask my show has already listened; otherwise the worker listens.
   let transcript: { speaker: string; text: string; startSec: number; endSec: number }[] = [];
   try {
@@ -159,7 +187,7 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     if (!sh || !preset) return res.status(409).json({ message: "That show has no voiced intro turned on." });
     const prior = await getSwap(id);
     if (prior && (prior.status === "queued" || prior.status === "running")) return res.status(409).json({ message: "That one is already queued." });
-    if (prior?.status === "done" && !prior.restoredAt) return res.status(409).json({ message: "That episode already has its intro and outro. Undo it first to make it again." });
+    if (madeFileInPlace(prior)) return res.status(409).json({ message: "That episode already has its intro and outro. Undo it first to make it again." });
     const queue = await getQueue();
     for (const other of queue) {
       const s = await getSwap(other);
@@ -186,7 +214,7 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     const wrong = wrongShow(req.body?.showId, sh);
     if (wrong) return res.status(wrong.status).json(wrong.body);
     const swap = await getSwap(id);
-    if (!swap || swap.status !== "done" || !swap.prev || swap.restoredAt) return res.status(409).json({ message: "There is nothing to put back for that episode." });
+    if (!swap?.prev || !madeFileInPlace(swap)) return res.status(409).json({ message: "There is nothing to put back for that episode." });
     await db.update(hostedEpisodes).set({ audioKey: swap.prev.audioKey, audioUrl: swap.prev.audioUrl, mime: swap.prev.mime, sizeBytes: swap.prev.sizeBytes, durationSec: swap.prev.durationSec, bookends: swap.prev.bookends }).where(eq(hostedEpisodes.id, id));
     await putSwap(id, { ...swap, restoredAt: now() });
     res.json({ restored: true, show: { id: sh.id, title: sh.title }, episodeId: id });
@@ -200,25 +228,31 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     const sizeBytes = Math.round(Number(req.body?.sizeBytes));
     const durationSec = Math.round(Number(req.body?.durationSec));
     if (!(sizeBytes > 100_000) || !(durationSec > 30)) return res.status(400).json({ message: "That file is too small to be an episode." });
-    const swap = await getSwap(id);
-    const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
-    if (!swap || swap.status !== "running" || !e) return res.status(409).json({ message: "Nothing is waiting for that." });
-    // A worker from before skipSec would have left the opening in: its file is not put in place.
-    if (skipMismatch(swap.skipSec, req.body?.skipSec)) return res.status(409).json({ message: "That file wasn't cut where it was asked to be, so it was not used." });
-    const prev = { audioKey: e.audioKey, audioUrl: e.audioUrl, mime: e.mime, sizeBytes: e.sizeBytes, durationSec: e.durationSec, bookends: e.bookends };
-    // bookends "off": the show's own intro and outro are not put on top of these.
-    // A video episode stays a video: the made file is an MP4 and the episode's type stays video.
-    const video = req.body?.video === true;
-    await db.update(hostedEpisodes).set({ audioKey: key, mime: video ? "video/mp4" : "audio/mpeg", sizeBytes, durationSec, bookends: "off" }).where(eq(hostedEpisodes.id, id));
-    await putSwap(id, { ...swap, status: "done", doneAt: now(), prev, introText: String(req.body?.introText ?? swap.introText ?? "").slice(0, 600) || undefined, error: undefined });
-    await putQueue((await getQueue()).filter((n) => n !== id));
-    res.json({ ok: true });
+    const out = await oneAtATime(async (tx): Promise<{ status: number; body: object }> => {
+      const swap = await swapIn(tx, id);
+      const [e] = await tx.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
+      if (!swap || swap.status !== "running" || !e) return { status: 409, body: { message: "Nothing is waiting for that." } };
+      // A worker from before skipSec would have left the opening in: its file is not put in place.
+      if (skipMismatch(swap.skipSec, req.body?.skipSec)) return { status: 409, body: { message: "That file wasn't cut where it was asked to be, so it was not used." } };
+      const prev = { audioKey: e.audioKey, audioUrl: e.audioUrl, mime: e.mime, sizeBytes: e.sizeBytes, durationSec: e.durationSec, bookends: e.bookends };
+      // bookends "off": the show's own intro and outro are not put on top of these.
+      // A video episode stays a video: the made file is an MP4 and the episode's type stays video.
+      const video = req.body?.video === true;
+      await tx.update(hostedEpisodes).set({ audioKey: key, mime: video ? "video/mp4" : "audio/mpeg", sizeBytes, durationSec, bookends: "off" }).where(eq(hostedEpisodes.id, id));
+      await finishIn(tx, id, { ...swap, status: "done", doneAt: now(), prev, introText: String(req.body?.introText ?? swap.introText ?? "").slice(0, 600) || undefined, error: undefined });
+      return { status: 200, body: { ok: true } };
+    });
+    res.status(out.status).json(out.body);
   });
   app.post("/api/agent/episode-voiced/:id/failed", requireAgent, async (req, res) => {
     const id = Number(req.params.id);
-    const swap = await getSwap(id);
-    if (swap) await putSwap(id, { ...swap, status: "failed", error: String(req.body?.error ?? "It didn't finish.").slice(0, 300) });
-    await putQueue((await getQueue()).filter((n) => n !== id));
-    res.json({ ok: true });
+    const ignored = await oneAtATime(async (tx) => {
+      const swap = await swapIn(tx, id);
+      // Only a job that is still being made can fail: a late word from a second copy never undoes a finished one's record.
+      if (swap?.status !== "running") return true;
+      await finishIn(tx, id, { ...swap, status: "failed", error: String(req.body?.error ?? "It didn't finish.").slice(0, 300) });
+      return false;
+    });
+    res.json({ ok: true, ...(ignored ? { ignored } : {}) });
   });
 }

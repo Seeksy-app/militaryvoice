@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { wrongShow } from "../server/voicedShowGuard.js";
+import { madeFileInPlace, wrongShow } from "../server/voicedShowGuard.js";
 
 const warriors = { id: 11, title: "The Warriors' Voice" };
 const devilDawg = { id: 3, title: "Devil Dawg Double Dare" };
@@ -39,4 +39,12 @@ test("both writing routes check the show before they write", () => {
       assert.ok(at === -1 || at > check, `${write} comes after the check`);
     }
   }
+});
+
+test("what plays now is told by the file, not the status (episode 318)", () => {
+  const prev = { audioKey: "a" }, doneAt = "2026-12-23T15:31:08Z";
+  assert.equal(madeFileInPlace({ prev, doneAt }), true);
+  assert.equal(madeFileInPlace({ prev, doneAt, restoredAt: doneAt }), false);
+  assert.equal(madeFileInPlace({ prev }), false); // queued again after an undo, not finished yet
+  assert.equal(madeFileInPlace(null), false);
 });
