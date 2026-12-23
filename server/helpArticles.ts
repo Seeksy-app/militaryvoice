@@ -115,11 +115,10 @@ If something goes wrong
 An account is grayed out Press it. It says why, and how to fix it, like connecting it again.
 A post says Waiting on YouTube's daily limit Nothing to do. We send it again after 3 AM Eastern.
 You saved a post and want it back In the menu press Social media post. It's at the top, under Saved. Press Open.
-No clips yet Make them first: see Make clips with captions.
 Related
 Make clips with captions
 Post a whole episode or a picture
-Connect your YouTube channel
+Pick a clip's thumbnail
 Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
@@ -310,13 +309,13 @@ Cut the chat before and after your show, take out a part in the middle, and save
 Before you start
 An episode Pōstify has finished: its card says Clips ready.
 1 Step 1: In the menu, press Pōstify.
-2 Step 2: On your episode's card, press the pencil, Edit episode.
+2 Step 2: On your episode's card, press Edit.
 3 Step 3: To cut the start and end, press Trim start & end.
 4 Step 4: Drag the yellow handles to where your show should start and end, then press Done.
 5 Step 5: To take out a part in the middle, click the timeline where it starts and press Split. Do the same where it ends.
 6 Step 6: Click the piece between your two splits, then press Delete on it.
 7 Step 7: Your changes are listed under Your edits. When you're done, press Save episode.
-8 Step 8: To move the picture in on each speaker, check Zoom in on whoever is talking. Then press Save episode. A few minutes later the edited copy is in your Library, next to your original.
+8 Step 8: Press Save episode. To move the picture in on each speaker first, check Zoom in on whoever is talking; you see it once Pōstify has made your clips. A few minutes later the edited copy is in your Library, next to your original.
 If something goes wrong
 Split is gray Click the timeline first, away from the start, the end and your other splits.
 You took out the wrong part Under Your edits, press the × next to it.
@@ -400,7 +399,7 @@ Add music, an intro or an outro
 Put an intro before your episode, an outro after it, and music under any part, all in Pōstify's editor.
 Before you start
 An episode Pōstify has finished: its card says Clips ready.
-1 Step 1: In Pōstify, press the pencil on your episode's card.
+1 Step 1: In Pōstify, press Edit on your episode's card.
 2 Step 2: Press Intro, at the start of the timeline. Pick Upload a video, or Make one with AI to have a voice read your show's intro over music.
 3 Step 3: Press Outro, at the end of the timeline, and pick the same way.
 4 Step 4: For music, press Music.
@@ -756,6 +755,27 @@ Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
 
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/pick-a-clip-thumbnail ===
+All help Help · Growing it
+Pick a clip's thumbnail
+Choose the picture people see before your clip plays.
+1 Step 1: In the menu, under Pōstify, press Clips.
+2 Step 2: Find your clip and press Post under it.
+3 Step 3: Under Thumbnail, press the picture to see it large.
+4 Step 4: Press Another frame to see another moment from your clip. Press it as often as you like.
+5 Step 5: Liked an earlier one better? Press it in the row under Pictures you've looked at.
+6 Step 6: Press Use this picture. It goes out with the clip when you post or schedule it.
+If something goes wrong
+You want to use your own picture Press Upload your own and pick a JPG or PNG under 2 MB.
+The clip is already scheduled Open it on the Calendar and press Delete from queue. Then post it again with the new picture.
+TikTok or Threads shows another picture Threads always shows the start of the video. TikTok uses your picture only on some accounts.
+Related
+Post a clip to social media
+Make clips with captions
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio
 Your studio: record and go live with guests
@@ -942,7 +962,7 @@ All help Help · Pōstify
 Edit your episode and clips in Pōstify
 Pōstify makes short clips from your video and a clean episode with the ums and dead air taken out. You can also edit the episode yourself: trim the ends, take out a section, add music, an intro and an outro. Your original is never changed.
 1 Open an episode
-a Press Pōstify in the menu. Under Pick an episode, choose one.
+a Press Pōstify in the menu. Under Pick a recording, choose one.
 b Not clipped yet? Press Clips. You see what you get, about how long it takes and what it uses. Nothing starts until you press Start Pōstify. To cut the episode yourself, press Edit: it opens right away, and it's free.
 c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done.
 You can also start from your Library: press Edit or Clips on a recording's card.
@@ -1558,7 +1578,7 @@ No. The Studio, Pōstify and your stats all run in the browser.
 Will viewers see someone who's backstage?
 No. Viewers and the recording only get the people on stage. Someone backstage can talk with you, but their mic and camera never reach your audience.
 What if a guest's name comes out spelled wrong?
-Open the episode and press Fix a misspelled name. Type the right spelling once, and we fix it in the transcript, captions, title, notes and any clips you tick.
+Open the episode and press Fix a misspelled name. Type the right spelling once, and we fix it in the transcript, captions, title, notes and any clips you check.
 Can I try my Studio before a guest joins?
 Yes. Add a practice guest: a stand-in picture in a guest's spot, so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live.
 Your show, all in one place.

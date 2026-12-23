@@ -51,6 +51,17 @@ async function makeAssets() {
   // A full-length episode (31 minutes, one frame a second, small) for the editor's timeline, so its length matches the 31:00 card.
   if (!existsSync(join(ASSETS, "episode-long.mp4"))) execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x053877:s=640x360:d=1860:r=1", "-f", "lavfi", "-i", "anullsrc=r=22050:cl=mono",
     "-vf", `drawtext=fontfile='${font}':text='The Demo Show':fontcolor=0xF0A71F:fontsize=40:x=(w-text_w)/2:y=(h-text_h)/2`, "-t", "1860", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "16k", "-y", join(ASSETS, "episode-long.mp4")]);
+  // A clip with four different moments (a drawn figure, no real face), so "Another frame" has something to show.
+  if (!existsSync(join(ASSETS, "clip-frames.mp4"))) {
+    const looks = [["#c9d3df", "#8fa1b6", 360, 1], ["#f3d9a4", "#d99a2b", 300, 1.15], ["#bcd3ee", "#4f7fb8", 420, 0.95], ["#cfe3d2", "#6f9c7c", 360, 1.3]];
+    const inputs = [];
+    for (const [i, [a, b, x, k]] of looks.entries()) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1280"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="720" height="1280" fill="url(#g)"/><g transform="translate(${x} 640) scale(${k})" fill="#3b4b5f"><circle cx="0" cy="-60" r="130"/><path d="M-300 640c10-330 130-460 300-460s290 130 300 460z"/></g><rect x="90" y="1010" width="540" height="96" rx="14" fill="#04102b"/><text x="360" y="1074" text-anchor="middle" font-family="Arial" font-weight="bold" font-size="44" fill="#F0A71F">The Demo Show</text></svg>`;
+      await sharp(Buffer.from(svg)).png().toFile(join(ASSETS, `clip-frame-${i}.png`));
+      inputs.push("-loop", "1", "-t", String([3, 4, 4, 5][i]), "-r", "10", "-i", join(ASSETS, `clip-frame-${i}.png`));
+    }
+    execFileSync("ffmpeg", ["-loglevel", "error", ...inputs, "-filter_complex", "[0][1][2][3]concat=n=4:v=1:a=0,format=yuv420p", "-g", "5", "-c:v", "libx264", "-y", join(ASSETS, "clip-frames.mp4")]);
+  }
   // The studio's camera and mic: a drawn figure in a room (no real face) and a low tone, fed to Chrome as its devices.
   if (!existsSync(join(ASSETS, "cam.y4m"))) {
     const cam = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9d3df"/><stop offset="1" stop-color="#8fa1b6"/></linearGradient></defs><rect width="1280" height="720" fill="url(#g)"/><rect x="900" y="90" width="260" height="380" rx="8" fill="#e8edf3" opacity=".55"/><rect x="120" y="470" width="220" height="250" rx="6" fill="#6b7f96" opacity=".35"/><circle cx="640" cy="300" r="120" fill="#3b4b5f"/><path d="M360 720c20-190 140-270 280-270s260 80 280 270z" fill="#3b4b5f"/></svg>`;

@@ -25,7 +25,7 @@ export default function HelpPostify() {
         toc={[["#open", "Open an episode"], ["#trim", "Trim the start and end"], ["#split", "Take out a section"], ["#edits", "Your edits and drafts"], ["#save", "Save your episode"], ["#music", "Music for the episode"], ["#intro", "Intro and outro"], ["#clips", "Your clips"], ["#post", "Posting"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="open" title="Open an episode">
-          <HelpStep k="a">Press <strong>Pōstify</strong> in the menu. Under <strong>Pick an episode</strong>, choose one.</HelpStep>
+          <HelpStep k="a">Press <strong>Pōstify</strong> in the menu. Under <strong>Pick a recording</strong>, choose one.</HelpStep>
           <HelpStep k="b">Not clipped yet? Press <strong>Clips</strong>. You see what you get, about how long it takes and what it uses. Nothing starts until you press <strong>Start Pōstify</strong>. To cut the episode yourself, press <strong>Edit</strong>: it opens right away, and it's free.</HelpStep>
           <HelpStep k="c">At the top, choose <strong>Edit episode</strong> or <strong>Make a clip</strong>. With a clean episode, pick <strong>Clean</strong> or <strong>Original</strong> to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done.</HelpStep>
           <p className="mt-3">You can also start from your Library: press <strong>Edit</strong> or <strong>Clips</strong> on a recording's card.</p>

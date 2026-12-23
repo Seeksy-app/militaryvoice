@@ -227,6 +227,16 @@ const connectYoutube = {
   },
 };
 
+// 10 AM Eastern tomorrow, from today's real date: the window hides a time that has passed.
+const tomorrowAtTen = () => { const d = new Date(Date.now() + 864e5); d.setUTCHours(15, 0, 0, 0); return d.toISOString(); };
+// The Post window reads the thumbnail out of the clip itself, then uploads that frame.
+const postFrames = {
+  "GET /api/host/clips/*/video": { url: "/api/__demo-clip" },
+  "GET /api/__demo-clip": { file: "clip-frames.mp4" },
+  "POST /api/host/assets/upload-url": () => ({ uploadUrl: "/api/__demo-put", storageKey: `demo/frame-${Date.now()}.jpg` }),
+  "PUT /api/__demo-put": {},
+};
+
 // ---- Post a clip to social media ---------------------------------------------------------------------------------
 const postAClip = {
   slug: "post-a-clip",
@@ -234,9 +244,9 @@ const postAClip = {
     "GET /api/host/recordings": allRecs.slice(2),
     "GET /api/host/clips": [clip(901, "Why I almost didn't come home", 210), clip(902, "The letter that changed everything", 640), clip(903, "What I'd tell my younger self", 1320)],
     "GET /api/host/social": { configured: true, accounts: [{ platform: "instagram", username: "thedemoshow", displayName: "The Demo Show" }, { platform: "tiktok", username: "thedemoshow", displayName: "The Demo Show" }, { platform: "youtube", username: "TheDemoShow", displayName: "The Demo Show" }, { platform: "facebook", username: "thedemoshow", displayName: "The Demo Show" }] },
-    "GET /api/host/social/queue": { slots: [{ datetime_utc: iso(1), available: true, is_full: false }], next: iso(1) },
+    "GET /api/host/social/queue": () => ({ slots: [{ datetime_utc: tomorrowAtTen(), available: true, is_full: false }], next: tomorrowAtTen() }),
     "GET /api/host/recordings/*/post-info": { seconds: 42, linkedin: { ok: true, why: "" } },
-    "GET /api/host/clips/*/video": { file: "clip.mp4" },
+    ...postFrames,
   },
   async shots({ page, go, mark, shoot }) {
     await go("/host/dashboard/clips");
@@ -1719,6 +1729,47 @@ const questionTemplate = {
   },
 };
 
+// ---- Pick a clip's thumbnail ---------------------------------------------------------------------------------------
+const pickThumbnail = {
+  slug: "pick-a-clip-thumbnail",
+  routes: postAClip.routes,
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    await go("/host/dashboard/clips");
+    await page.getByTestId("clip-post-901").waitFor();
+    await shoot("pick-a-clip-thumbnail-1.webp", { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
+    const post = page.locator('[data-testid^="clip-post-"]').first();
+    const pb = await post.boundingBox();
+    await shoot("pick-a-clip-thumbnail-2.webp", { area: { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 }, marks: await mark(post) });
+    await post.click();
+    const row = page.getByTestId("post-thumbnail");
+    await page.getByTestId("post-thumbnail-img").waitFor();
+    await row.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const small = page.getByTestId("thumb-open"), rb = await row.boundingBox(), db = await page.getByRole("dialog").boundingBox();
+    await shoot("pick-a-clip-thumbnail-3.webp", { area: { x: db.x, y: rb.y - 70, width: db.width, height: rb.height + 140 }, marks: await mark(small) });
+    await shootPhone("pick-a-clip-thumbnail-3.webp", { around: row, marks: [small] });
+    await small.click();
+    const large = page.getByTestId("thumb-large"), img = page.getByTestId("thumb-large-img"), another = page.getByTestId("thumb-large-another");
+    await img.waitFor();
+    await page.waitForTimeout(400);
+    await shoot("pick-a-clip-thumbnail-4.webp", { area: large, marks: await mark(another) });
+    await shootPhone("pick-a-clip-thumbnail-4.webp", { around: another, marks: [another] });
+    for (let i = 1; i < 4; i++) {
+      await another.click();
+      await page.getByTestId(`thumb-seen-${i}`).waitFor();
+      await page.waitForTimeout(300);
+    }
+    const first = page.getByTestId("thumb-seen-0");
+    await shoot("pick-a-clip-thumbnail-5.webp", { area: large, marks: await mark(first) });
+    await shootPhone("pick-a-clip-thumbnail-5.webp", { around: page.getByTestId("thumb-seen"), marks: [first] });
+    await page.getByTestId("thumb-seen-1").click();
+    await page.waitForTimeout(300);
+    const use = page.getByTestId("thumb-use");
+    await shoot("pick-a-clip-thumbnail-6.webp", { area: large, marks: await mark(use) });
+    await shootPhone("pick-a-clip-thumbnail-6.webp", { around: use, marks: [use] });
+  },
+};
+
 // ---- Find your event and your time slot ---------------------------------------------------------------------------
 // An evening event nine days out, 6 PM to 10 PM Eastern in half hours; the demo host is on at 7:30.
 const showDay = (() => { const d = new Date(Date.now() + 9 * 86400000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 0)).toISOString(); })();
@@ -1788,4 +1839,4 @@ const findYourSlot = {
 };
 
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube, emailFans, addAShow, changeCover, fixAName, getReady, questionTemplate, findYourSlot];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube, emailFans, addAShow, changeCover, fixAName, getReady, questionTemplate, findYourSlot, pickThumbnail];

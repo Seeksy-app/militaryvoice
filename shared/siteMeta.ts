@@ -49,6 +49,7 @@ export const HELP_PAGES: readonly { path: string; title: string }[] = [
   { path: "/help/get-your-studio-ready", title: "Get your notes and videos ready before a show" },
   { path: "/help/save-guest-questions", title: "Save your guest questions as a template" },
   { path: "/help/find-your-time-slot", title: "Find your event and your time slot" },
+  { path: "/help/pick-a-clip-thumbnail", title: "Pick a clip's thumbnail" },
   { path: "/help/podcast", title: "Host your podcast: publish episodes, your RSS feed, Apple and Spotify" },
   { path: "/help/studio", title: "The Studio: invite guests, scenes, record and go live" },
   { path: "/help/guests", title: "Invite podcast guests" },

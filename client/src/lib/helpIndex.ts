@@ -272,7 +272,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Edit your episode in Pōstify",
-    summary: "Pōstify, the pencil on your episode, then Trim start & end, Split and Delete, and Save episode.",
+    summary: "Pōstify, Edit on your episode, then Trim start & end, Split and Delete, and Save episode.",
     href: "/help/edit-your-episode",
     keywords: "edit episode editor pencil trim split cut take out delete remove section save to library copy",
     audience: "podcasters",
@@ -331,6 +331,14 @@ export const HELP_INDEX: HelpEntry[] = [
     summary: "Under Pōstify, press Clips, then Post under a clip. Pick where it goes and when, and press the blue button.",
     href: "/help/post-a-clip",
     keywords: "post clip share instagram tiktok facebook linkedin youtube x threads schedule next open slot now pick a time caption calendar social save saved draft finish later",
+    audience: "podcasters",
+    category: "growing",
+  },
+  {
+    title: "Pick a clip's thumbnail",
+    summary: "Press Post on your clip, then press the picture under Thumbnail. Try another frame or upload your own, then press Use this picture.",
+    href: "/help/pick-a-clip-thumbnail",
+    keywords: "thumbnail cover picture frame image clip change thumbnail another frame upload your own reel cover preview use this picture see it large still photo",
     audience: "podcasters",
     category: "growing",
   },
