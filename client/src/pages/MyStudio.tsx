@@ -27,7 +27,7 @@ import { clearStudioReturn, markStudioReturn, saveStudioSetup, takeStudioReturn 
 import { StudioCaptions } from "@/components/captions/LiveCaptions";
 import { useToast } from "@/hooks/use-toast";
 import { BACKGROUNDS, LIMITS, PRESENT_NAME, bgCss, isClipScene, isPresenting, sceneLive, useRoomKit, type Asset, type Playing, type RoomKit, type Scene } from "@/components/room/look";
-import { closeClipSound, useClipSound, useStageClipElement, warmClipSound, type StageClip } from "@/components/room/clipSound";
+import { closeClipSound, stageCopies, useClipSound, useStageClipElement, warmClipSound, type StageClip } from "@/components/room/clipSound";
 import { LayoutPicker, ScenesPanel } from "@/components/room/ScenesPanel";
 import { SaveSetupDialog, SetupMenuButton, TemplatesDialog } from "@/components/room/Setups";
 import { ScheduleControl } from "@/components/room/SchedulePopover";
@@ -1632,7 +1632,7 @@ function whenStageCopyEnds(url: string, hostPaused: () => boolean, done: () => v
   let over = false;
   const finish = () => { if (over) return; over = true; window.clearInterval(t); done(); };
   const t = window.setInterval(() => {
-    const v = Array.from(document.querySelectorAll<HTMLVideoElement>("[data-stage-root] video")).find((x) => (x.currentSrc || x.src).endsWith(url) || x.src === new URL(url, window.location.href).href);
+    const v = stageCopies(url)[0];
     if (!v) { if (Date.now() - start > 4000) finish(); return; }
     if (v.ended) { finish(); return; }
     if (hostPaused()) { deadline = 0; return; }

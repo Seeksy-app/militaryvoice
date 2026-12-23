@@ -1,6 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { AudioPresets, Room, Track, type LocalAudioTrack } from "livekit-client";
 import { apiRequest } from "@/lib/queryClient";
+import { follow } from "@shared/clipFollow";
 
 /**
  * A video on stage, heard by everyone IN the studio (Andrew, 24 Nov: "If someone's going to play a
@@ -61,6 +62,45 @@ export function applyClip(v: HTMLVideoElement, c: ClipControl) {
   else { v.dataset.clipWait = tag; v.addEventListener("loadedmetadata", go, { once: true }); }
 }
 
+/** The stage's own copies of the clip on this page (its picture). */
+export function stageCopies(url: string): HTMLVideoElement[] {
+  const full = new URL(url, window.location.href).href;
+  return Array.from(document.querySelectorAll<HTMLVideoElement>("[data-stage-root] video")).filter((x) => (x.currentSrc || x.src).endsWith(url) || x.src === full);
+}
+
+/** The picture on this page follows the sound the room hears (shared/clipFollow.ts). Returns a stop. */
+function keepWith(el: HTMLVideoElement, url: string, hostPaused: () => boolean, broken: () => boolean): () => void {
+  const held = new WeakMap<HTMLVideoElement, number>(); // pictures waiting for the sound, since when
+  const sought = new WeakMap<HTMLVideoElement, number>();
+  let gaveUp = false; // the picture went on without it: the sound joins there, once, when it can play
+  const run = () => {
+    if (hostPaused()) return; // Pause, Play and From the start put both in one place (applyClip)
+    const pics = stageCopies(url);
+    const over = el.ended || broken() || !!el.error;
+    const going = !el.paused && el.readyState >= 3 && el.currentTime > 0;
+    const first = pics[0];
+    if (gaveUp && going && !over && first) {
+      gaveUp = false;
+      if (first.currentTime - el.currentTime > 0.4) { try { el.currentTime = first.currentTime; } catch { /* not seekable yet */ } return; }
+    }
+    for (const v of pics) {
+      const since = held.get(v);
+      if (over) { v.playbackRate = 1; if (since) { held.delete(v); void v.play().catch(() => {}); } continue; }
+      if (v.ended || (!v.paused && v.readyState < 2)) continue;
+      if (gaveUp && !going) continue;
+      const f = follow({ at: el.currentTime, going }, v.currentTime, el.duration, since ? performance.now() - since : 0, performance.now() - (sought.get(v) ?? -1e6));
+      if (f.do === "hold") { if (!v.paused) v.pause(); if (!since) held.set(v, performance.now()); continue; }
+      if (!going) gaveUp = true;
+      held.delete(v);
+      if (f.to !== undefined) { sought.set(v, performance.now()); try { v.currentTime = f.to; } catch { /* not seekable yet */ } }
+      if (v.playbackRate !== f.rate) v.playbackRate = f.rate;
+      if (v.paused && !document.hidden) void v.play().catch(() => {});
+    }
+  };
+  const t = window.setInterval(run, 100);
+  return () => { window.clearInterval(t); for (const v of stageCopies(url)) { v.playbackRate = 1; if (held.has(v)) void v.play().catch(() => {}); } };
+}
+
 /** The host's own copy of the clip on air, for the player bar's clock. */
 let current: HTMLVideoElement | null = null;
 const subs = new Set<() => void>();
@@ -78,6 +118,8 @@ export function useClipSound(clip: StageClip | null, onEnded?: () => void, contr
   const ended = useRef(onEnded);
   ended.current = onEnded;
   const elRef = useRef<HTMLVideoElement | null>(null);
+  const paused = useRef(false);
+  paused.current = control?.paused === true;
   useEffect(() => {
     if (!clip) return;
     let alive = true;
@@ -120,7 +162,9 @@ export function useClipSound(clip: StageClip | null, onEnded?: () => void, contr
     tell();
 
     void ctx.resume().catch(() => {});
-    void el.play().catch(() => {});
+    let broken = false; // it can't be played here: the picture goes on by itself
+    void el.play().catch((e: Error) => { if (e.name !== "AbortError") broken = true; });
+    const letGo = keepWith(el, clip.url, () => paused.current, () => broken);
     void (async () => {
       try {
         const room = await warmClipSound();
@@ -135,6 +179,7 @@ export function useClipSound(clip: StageClip | null, onEnded?: () => void, contr
 
     return () => {
       alive = false;
+      letGo();
       window.clearTimeout(backstop);
       el.removeEventListener("ended", finish);
       el.removeEventListener("pause", held);
