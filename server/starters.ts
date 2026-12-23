@@ -19,6 +19,8 @@ import { db, storage, schemaIsReady } from "./storage.js";
 import { isLiveKitConfigured, publicLiveKitUrl, rooms } from "./livekit.js";
 import { personalStudios } from "../shared/schema.js";
 import { studioTitle } from "./hostShows.js";
+import { openSetup } from "./studioSetups.js";
+import { notesOf } from "./studioNotes.js";
 import { briefText } from "./guestBrief.js";
 
 const rowsOf = (r: unknown) => ((r as { rows?: Record<string, unknown>[] }).rows ?? (r as Record<string, unknown>[]));
@@ -204,7 +206,8 @@ export function registerStarters(app: Express, requireAgent: RequestHandler, req
     const shown = (Array.isArray(req.body?.shown) ? req.body.shown : []).map((x: unknown) => String(x ?? "").slice(0, 140)).slice(-30);
     let notes = "";
     if (s.from.notes) {
-      try { const v = JSON.parse((await storage.getSetting(`studio-notes:${id}`)) ?? "{}") as { text?: string }; notes = String(v.text ?? "").slice(0, 4000); } catch { notes = ""; }
+      // The notes of the saved studio the room is in (studioNotes.ts).
+      notes = await openSetup(id).then((o) => notesOf(id, o.active)).then((n) => n.text.slice(0, 4000)).catch(() => "");
     }
     const near = s.from.prep || s.from.brief ? await nearestInvite(owner) : null;
     const prep = s.from.prep ? guestPrep(near) : "";

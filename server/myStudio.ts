@@ -20,7 +20,8 @@ import { wakeCaptions } from "./captionsWake.js";
 import { bumpLookRev, noteMusicOnAir, registerRoomStage, roomTemplateUrl, useRoomKit, v3For } from "./roomStage.js";
 import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
 import { inviteShow, ownerShows, studioShow, studioShowKey, studioTitle, studioTypedTitle, studioTypedTitleKey, TYPED_TITLE_MAX } from "./hostShows.js";
-import { endStudioSession, markStudioStatus, registerStudioSetups } from "./studioSetups.js";
+import { endStudioSession, markStudioStatus, openSetup, registerStudioSetups } from "./studioSetups.js";
+import { notesOf, saveNotes } from "./studioNotes.js";
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
 import { captionSettings } from "./liveCaptions.js";
 import { startTracks } from "./recordingTracks.js";
@@ -286,26 +287,27 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
 
   /**
    * The studio's Notes, which are also the teleprompter's script (PM, 21 Nov: "save the teleprompter
-   * script on the server ... per studio"): written ahead on one computer, read live on another. Owner
-   * only, plain text, never sent to guests or the recording. The newest save wins.
+   * script on the server ... per studio"): written ahead on one computer, read live on another. The newest save wins.
+   * Each saved studio keeps its own (studioNotes.ts). `setup` is the saved studio they belong to and `active` the one the
+   * room is in now; a save says which studio its page was showing, and goes there even when the room has moved on.
    */
   const NOTES_MAX = 60_000;
-  const notesKey = (id: number) => `studio-notes:${id}`;
-  const readNotes = async (id: number): Promise<{ text: string; at: string }> => {
-    try { const v = JSON.parse((await storage.getSetting(notesKey(id))) ?? "{}"); return { text: typeof v.text === "string" ? v.text : "", at: typeof v.at === "string" ? v.at : "" }; } catch { return { text: "", at: "" }; }
-  };
   app.get("/api/host/my-studio/notes", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    res.json(await readNotes((await mine(me(req))).id));
+    const { id } = await mine(me(req));
+    const { active } = await openSetup(id);
+    res.json({ ...(await notesOf(id, active)), setup: active, active });
   });
   app.put("/api/host/my-studio/notes", control, async (req, res) => {
     const text = req.body?.text;
     if (typeof text !== "string") return res.status(400).json({ message: "Those notes didn't come through." });
     if (text.length > NOTES_MAX) return res.status(400).json({ message: "Your notes are too long to save. Make them a little shorter." });
-    const s = await mine(me(req));
-    const out = { text, at: now() };
-    await storage.setSetting(notesKey(s.id), JSON.stringify(out));
-    res.json(out);
+    const asked = typeof req.body?.setup === "string" ? (req.body.setup as string) : undefined;
+    const { id } = await mine(me(req));
+    const { active, ids } = await openSetup(id);
+    const out = await saveNotes(id, asked, active, ids, text);
+    if (!out) return res.status(404).json({ message: "That studio isn't there any more." });
+    res.json({ ...out, active });
   });
 
   /**

@@ -44,7 +44,7 @@ import { CopyLinkButton } from "@/components/WatchLink";
 import { RoomStage } from "@/components/RoomStage";
 import { YoutubeKeyForm, useYoutubeKey, useYoutubeConnectResult, youtubeConnectHref } from "@/components/ConnectYoutube";
 import { GoLiveLinkedinRow, linkedinOn, useLinkedin, useLinkedinConnectResult } from "@/components/ConnectLinkedin";
-import { PrompterNews, PrompterOverlay, PrompterSwitch, ScriptsBar, usePrompter, useStudioNotes, type NotesSync } from "@/components/room/Teleprompter";
+import { PrompterNews, PrompterOverlay, PrompterSwitch, ScriptsBar, notesStudioChanged, usePrompter, useStudioNotes, type NotesSync } from "@/components/room/Teleprompter";
 import { pdfToPictures, useDeck } from "@/components/room/slides";
 import { NewVersionBar } from "@/components/NewVersionBar";
 import { STUDIO_HOURS_KEY, StudioHoursBar } from "@/components/StudioHoursBar";
@@ -146,7 +146,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
   const entered = useQueryClient();
   useEffect(() => {
     if (!owner || !conn) return;
-    apiRequest("POST", "/api/host/my-studio/setups/enter").then(() => entered.invalidateQueries({ queryKey: ["/api/host/my-studio/setups"] })).catch(() => {});
+    apiRequest("POST", "/api/host/my-studio/setups/enter").then(() => { notesStudioChanged(); return entered.invalidateQueries({ queryKey: ["/api/host/my-studio/setups"] }); }).catch(() => {});
   }, [owner, conn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -757,7 +757,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   });
   const [picked, setPicked] = useState<Tab | null>(null);
   const noteKey = owner ? String(studio?.id ?? "mine") : roomName;
-  const [notes, setNotes, notesSync] = useStudioNotes(noteKey, owner && !!studio?.id);
+  const { text: notes, setText: setNotes, sync: notesSync, ready: notesReady, key: scriptKey } = useStudioNotes(noteKey, owner && !!studio?.id);
   // One name for it (Andrew, 22 Nov: "just put teleprompter on there on the sidebar, and if it's turned on,
   // then maybe turn it green"). Guests have no prompter, so theirs stays Notes.
   const [prompterPrefs] = usePrompter(noteKey);
@@ -1063,7 +1063,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {tab === "sounds" && v3 && <SoundsPanel kit={kit} />}
             {tab === "tips" && v3 && owner && <TipsPanel />}
             {tab === "people" && <PeoplePanel owner={owner} studio={studio} onCopy={copyInvite} kit={kit} meKey={meKey} showArt={!!logo} />}
-            {tab === "notes" && <NotesPanel roomKey={noteKey} text={notes} setText={setNotes} prompter={owner} sync={owner ? notesSync : undefined} />}
+            {tab === "notes" && <NotesPanel roomKey={noteKey} text={notes} setText={setNotes} prompter={owner} sync={owner ? notesSync : undefined} ready={notesReady} scriptKey={scriptKey} />}
             {tab === "chat" && <ChatPanel />}
           </div>
           <nav className={`flex w-[96px] shrink-0 flex-col items-center gap-1 pt-3 ${rail.hidden ? "" : "border-l border-[#eef0f4]"}`} aria-label="Panels">
@@ -1958,10 +1958,10 @@ function Switch({ on, onChange, label, testId }: { on: boolean; onChange: (on: b
   );
 }
 
-function NotesPanel({ roomKey, text, setText, prompter, sync }: { roomKey: string; text: string; setText: (t: string) => void; prompter: boolean; sync?: NotesSync }) {
+function NotesPanel({ roomKey, text, setText, prompter, sync, ready, scriptKey }: { roomKey: string; text: string; setText: (t: string) => void; prompter: boolean; sync?: NotesSync; ready: boolean; scriptKey: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHead title={prompter ? "Teleprompter" : "Notes"} line={sync === undefined ? "Only you see these. They stay on this computer." : "Only you see these. They're saved to your studio, so they're here on any computer."} />
+      <PanelHead title={prompter ? "Teleprompter" : "Notes"} line={sync === undefined ? "Only you see these. They stay on this computer." : "Only you see these. Each studio keeps its own, and they're here on any computer."} />
       {sync !== undefined && sync !== "" && (
         <p className={`mx-4 mt-2 text-[12px] ${sync === "error" ? "text-[#b42318]" : "text-[#667085]"}`} data-testid="notes-sync">
           {sync === "saving" ? "Saving…" : sync === "saved" ? "Saved to your studio" : "Couldn't save just now. It's kept on this computer, and we'll try again when you type."}
@@ -1969,8 +1969,8 @@ function NotesPanel({ roomKey, text, setText, prompter, sync }: { roomKey: strin
       )}
       {prompter && <PrompterSwitch roomKey={roomKey} text={text} />}
       {/* Saved scripts live on the studio, so only when Notes are saved there (the owner). */}
-      {prompter && sync !== undefined && <ScriptsBar roomKey={roomKey} text={text} setText={setText} />}
-      <textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={"Questions for your guest, talking points, the sponsor read…"} className="m-4 min-h-0 flex-1 resize-none rounded-xl border border-[#d0d5dd] p-3.5 text-[14px] leading-relaxed outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" data-testid="studio-notes" />
+      {prompter && sync !== undefined && ready && <ScriptsBar key={scriptKey} roomKey={scriptKey} text={text} setText={setText} />}
+      <textarea value={text} readOnly={!ready} onChange={(e) => setText(e.target.value)} placeholder={ready ? "Questions for your guest, talking points, the sponsor read…" : "Opening this studio's notes…"} className="m-4 min-h-0 flex-1 resize-none rounded-xl border border-[#d0d5dd] p-3.5 text-[14px] leading-relaxed outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" data-testid="studio-notes" />
     </div>
   );
 }

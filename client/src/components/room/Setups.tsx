@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { TEMPLATES, freeName, type TemplateId } from "@shared/studioTemplates";
 import { LIMITS, newId, type RoomKit, type Scene } from "./look";
 import { ScenePicture } from "./ScenesPanel";
+import { notesStudioChanged } from "./Teleprompter";
 
 const NAVY = "#053877";
 const LOOK_KEY = ["/api/host/room/look"];
@@ -117,6 +118,7 @@ export function SaveSetupDialog({ show, showId, onClose }: { show: string; showI
       onSave={async (n) => {
         const r = await (await apiRequest("POST", SETUPS_KEY, { name: n })).json() as { updated?: boolean };
         void qc.invalidateQueries({ queryKey: [SETUPS_KEY] });
+        notesStudioChanged();
         toast({ title: r.updated ? `Updated ${n}` : `Saved ${n}`, description: "It's on your Studios page, under Most recent." });
         onClose();
       }} />

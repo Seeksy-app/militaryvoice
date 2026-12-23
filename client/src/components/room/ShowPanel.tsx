@@ -4,6 +4,7 @@ import { CalendarClock, Loader2, Search } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { BriefCard, useBriefAllowance } from "@/components/GuestBrief";
 import { useCurrentStudioName, useSetups } from "@/components/room/Setups";
+import { notesStudioChanged } from "@/components/room/Teleprompter";
 
 /**
  * Show (Andrew, 26 Nov: "a dashboard at the top, above the banners… the studio name, the show name, and the upcoming
@@ -56,7 +57,7 @@ function EditCard({ studioName, showTitle, view, onDone, onShow }: { studioName:
         // Saved studios belong to a show: after a switch, the card may name another one, so ask again first.
         const cur = showChanged ? (await (await apiRequest("GET", SETUPS)).json()).current : setups.data?.current;
         if (cur?.id) await apiRequest("PATCH", `${SETUPS}/${cur.id}`, { name: name.trim() });
-        else await apiRequest("POST", SETUPS, { name: name.trim() });
+        else { await apiRequest("POST", SETUPS, { name: name.trim() }); notesStudioChanged(); }
       }
     },
     onSuccess: onDone,

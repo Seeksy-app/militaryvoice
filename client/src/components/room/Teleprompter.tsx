@@ -34,64 +34,100 @@ function useStored<T>(k: string, d: T): [T, (v: T) => void] {
 export type NotesSync = "" | "saving" | "saved" | "error";
 const NOTES_URL = "/api/host/my-studio/notes";
 
+/** Said after the room was given a saved studio, or saved as a new one, so Notes know whose they are from then on. */
+export const notesStudioChanged = () => window.dispatchEvent(new Event("mv-notes-studio"));
+
+type Waiting = { text: string; setup: string };
+type FromServer = { text?: string; at?: string; setup?: string; active?: string };
+
 /**
  * The studio's notes, which are also the teleprompter's script. The old key held a plain string.
- * With `server` (the owner), they're saved to the studio too (PM, 21 Nov): written ahead on one
- * computer, read live on another. This computer's copy shows at once; the studio's copy wins when it
- * loads, and again whenever the window comes back into focus with nothing waiting to save.
+ * With `server` (the owner), they're saved to the studio too (PM, 21 Nov): written ahead on one computer, read live on
+ * another. Each saved studio keeps its own (23 Dec, server/studioNotes.ts): the server says which studio the room is in,
+ * and every save says which one it was typed in, so a tab left open can't write over another studio's. Nothing shows,
+ * and nothing can be typed, until that's known (`ready`): the last studio's script must never flash up or be saved here.
+ * This computer's copy is used only when the server can't be reached.
  */
-export function useStudioNotes(roomKey: string, server = false): [string, (t: string) => void, NotesSync] {
-  const k = `mv-room-notes-${roomKey}`;
-  const local = () => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
-  const [v, setV] = useState(local);
+export function useStudioNotes(roomKey: string, server = false): { text: string; setText: (t: string) => void; sync: NotesSync; ready: boolean; key: string } {
+  const base = `mv-room-notes-${roomKey}`;
+  const [setup, setSetup] = useState<string | null>(null);
+  const open = useRef<string | null>(null);
+  const shown = useRef(""); // the text as the studio last gave it, before any typing here
+  const keyOf = useCallback((id: string) => (id ? `${base}-${id}` : base), [base]);
+  const local = (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
+  const keep = (k: string, t: string) => { try { localStorage.setItem(k, t); } catch { /* private window */ } };
+  const [v, setV] = useState(() => (server ? "" : local(base)));
   const [sync, setSync] = useState<NotesSync>("");
-  const pending = useRef<string | null>(null);
+  const pending = useRef<Waiting | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const keep = useCallback((t: string) => {
-    setV(t);
-    try { localStorage.setItem(k, t); } catch { /* private window */ }
-    window.dispatchEvent(new CustomEvent("mv-studio-store", { detail: k }));
-  }, [k]);
+  const pullRef = useRef<(carry?: boolean) => Promise<void>>(async () => {});
 
-  const save = useCallback(async (t: string, keepalive = false) => {
+  const save = useCallback(async (p: Waiting, keepalive = false) => {
     setSync("saving");
     try {
-      const r = await fetch(NOTES_URL, { method: "PUT", credentials: "include", keepalive, headers: { "content-type": "application/json" }, body: JSON.stringify({ text: t }) });
+      const r = await fetch(NOTES_URL, { method: "PUT", credentials: "include", keepalive, headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
+      // That studio was deleted in another window: show the one the room is in.
+      if (r.status === 404) { if (pending.current === p) pending.current = null; setSync(""); void pullRef.current(); return; }
       if (!r.ok) throw new Error(String(r.status));
-      if (pending.current === t) pending.current = null;
+      const s = (await r.json()) as FromServer;
+      if (pending.current === p) pending.current = null;
       setSync(pending.current === null ? "saved" : "saving");
+      // The room is in another studio by now (opened in another window): show that one's.
+      if (pending.current === null && s.active !== undefined && s.active !== p.setup) void pullRef.current();
     } catch { setSync("error"); }
   }, []);
 
-  useEffect(() => {
-    setV(local());
-    const on = (e: Event) => { if ((e as CustomEvent).detail === k) setV(local()); };
-    window.addEventListener("mv-studio-store", on);
-    return () => window.removeEventListener("mv-studio-store", on);
-  }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A guest's notes stay on their computer.
+  useEffect(() => { if (!server) setV(local(base)); }, [server, base]);
 
-  // The studio's copy: on open, and when the window comes back into focus.
+  // The studio's copy: on open, when the window comes back into focus, and when the room's studio changes.
   useEffect(() => {
     if (!server) return;
+    if (open.current === null) setV("");
     let gone = false;
-    const pull = async () => {
-      if (pending.current !== null) return;
-      try {
-        const r = await fetch(NOTES_URL, { credentials: "include", cache: "no-store" });
-        if (!r.ok || gone || pending.current !== null) return;
-        const s = (await r.json()) as { text?: string; at?: string };
-        const mine = local();
-        if (!s.at) { if (mine.trim()) { pending.current = mine; void save(mine); } return; } // first time: this computer's notes go up
-        if ((s.text ?? "") !== mine) keep(s.text ?? "");
-        setSync("saved");
-      } catch { /* offline: this computer's copy stands */ }
+    const show = (id: string, t: string) => {
+      open.current = id; shown.current = t; setSetup(id); setV(t);
+      keep(keyOf(id), t); keep(`${base}-open`, id);
     };
+    const pull = async (carry = false) => {
+      if (pending.current !== null && !carry) return;
+      const stop = new AbortController();
+      const t = setTimeout(() => stop.abort(), 8000);
+      try {
+        const r = await fetch(NOTES_URL, { credentials: "include", cache: "no-store", signal: stop.signal });
+        if (!r.ok) throw new Error(String(r.status));
+        const s = (await r.json()) as FromServer;
+        if (gone) return;
+        const id = s.setup ?? "";
+        const typed = pending.current as Waiting | null;
+        if (typed !== null) {
+          if (!carry) return;
+          // Typed before the room had its saved studio: it belongs to that one, unless that one has other notes of its own.
+          if (typed.setup !== "" || (s.text?.trim() && s.text !== shown.current)) { await save(typed); if (!gone && pending.current === null) show(id, s.text ?? ""); return; }
+          const p = { text: typed.text, setup: id };
+          pending.current = p;
+          show(id, p.text);
+          void save(p);
+          return;
+        }
+        // First time: this computer's notes go up.
+        const old = s.at ? "" : local(keyOf(id)) || local(base);
+        show(id, s.at ? s.text ?? "" : old);
+        if (old.trim()) { const p = { text: old, setup: id }; pending.current = p; void save(p); } else if (s.at) setSync("saved");
+      } catch {
+        // Offline: this computer's copy of the studio it last had open.
+        if (!gone && open.current === null) { const id = local(`${base}-open`); show(id, local(keyOf(id))); }
+      } finally { clearTimeout(t); }
+    };
+    pullRef.current = pull;
     void pull();
     const focus = () => { if (document.visibilityState === "visible") void pull(); };
+    const changed = () => void pull(true);
     window.addEventListener("focus", focus);
     document.addEventListener("visibilitychange", focus);
-    return () => { gone = true; window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", focus); };
-  }, [server, k]); // eslint-disable-line react-hooks/exhaustive-deps
+    window.addEventListener("mv-notes-studio", changed);
+    return () => { gone = true; window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", focus); window.removeEventListener("mv-notes-studio", changed); };
+  }, [server, base, keyOf, save]);
 
   // Anything still waiting goes up when the page closes.
   useEffect(() => {
@@ -101,15 +137,17 @@ export function useStudioNotes(roomKey: string, server = false): [string, (t: st
     return () => { window.removeEventListener("pagehide", flush); flush(); };
   }, [server, save]);
 
-  const set = useCallback((t: string) => {
-    keep(t);
-    if (!server) return;
-    pending.current = t;
+  const setText = useCallback((t: string) => {
+    if (!server) { setV(t); keep(base, t); return; }
+    const id = open.current;
+    if (id === null) return;
+    setV(t); keep(keyOf(id), t);
+    pending.current = { text: t, setup: id };
     setSync("saving");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { if (pending.current !== null) void save(pending.current); }, 800);
-  }, [k, server, keep, save]);
-  return [v, set, sync];
+  }, [server, base, keyOf, save]);
+  return { text: v, setText, sync, ready: !server || setup !== null, key: setup ? `${roomKey}-${setup}` : roomKey };
 }
 
 export const usePrompter = (roomKey: string) => useStored<Prefs>(`mv-prompter-${roomKey}`, PREFS);
@@ -141,6 +179,16 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   const list = q.data?.scripts ?? [];
   const [currentId, setCurrentId] = useStored<string>(`mv-prompter-script-${roomKey}`, "");
   const current = list.find((x) => x.id === currentId);
+  // Which script is in Notes is kept per saved studio (it was one for all of them, so "Save changes" could write this
+  // studio's words over another's script). One that opens with a saved script's exact words is on that script; only
+  // looked at once, as the panel opens, never while typing.
+  const looked = useRef(false);
+  useEffect(() => {
+    if (looked.current || !q.data) return;
+    looked.current = true;
+    const match = !current && text.trim() ? list.find((x) => x.text === text) : undefined;
+    if (match) setCurrentId(match.id);
+  }, [q.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [naming, setNaming] = useState<string | null>(null); // the name being typed, when saving a new one
   const [asking, setAsking] = useState<StudioScript | null>(null); // "Replace your notes?" for this script
   const [busy, setBusy] = useState(false);

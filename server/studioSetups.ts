@@ -15,6 +15,7 @@ import { assetsOf, clean, freshLook, getLook, saveLook, type Look } from "./room
 import { studioShow } from "./hostShows.js";
 import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
 import { freeName, templateById } from "../shared/studioTemplates.js";
+import { adoptNotes, copyNotes, dropNotes, startNotes } from "./studioNotes.js";
 
 // Since 28 Nov (Andrew: "Yes, build it" to exports/studios-mockup) each saved setup is a studio on the Studios page, with
 // a status: a draft until it's recorded or goes live. Opening a template or a blank one makes its row straight away
@@ -57,6 +58,13 @@ const activeKey = (studioId: number) => `studio-setup-active:${studioId}`;
 const getActive = async (studioId: number) => ((await storage.getSetting(activeKey(studioId)).catch(() => null)) ?? "").trim();
 const setActive = (studioId: number, id: string) => storage.setSetting(activeKey(studioId), id);
 const lookAt = async (studioId: number) => (await db.select({ at: roomLooks.updatedAt }).from(roomLooks).where(eq(roomLooks.studioId, studioId)).limit(1))[0]?.at ?? "";
+
+/** The saved studio the room is in ("" when none is open), and every saved one's id. Only reads. */
+export async function openSetup(studioId: number): Promise<{ active: string; ids: string[] }> {
+  const ids = (await readAll(studioId)).map((x) => x.id);
+  const id = await getActive(studioId);
+  return { active: ids.includes(id) ? id : "", ids };
+}
 
 /** Copies the studio's look now into its active row (its last change date too), so that row is always the latest. */
 async function syncActive(studioId: number, cur?: Look): Promise<Setup[]> {
@@ -290,7 +298,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
         await writeAll(s.id, all);
         active = made.id;
       }
-      if (active) await setActive(s.id, active);
+      if (active) { await adoptNotes(s.id, active); await setActive(s.id, active); }
     }
     const x = all.find((y) => y.id === active);
     res.json({ setup: x ? card(x) : null });
@@ -314,6 +322,9 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const base = same ?? untitled;
     const saved: Setup = base ? { ...base, name, look, auto: false, savedAt: now(), usedAt: now(), editedAt: now() } : { id: crypto.randomBytes(5).toString("hex"), name, showId: show, look, savedAt: now(), usedAt: now(), editedAt: now(), status: "draft" };
     await writeAll(s.id, [saved, ...list.filter((x) => x.id !== saved.id)]);
+    // It's the room as it is now under a name, so its notes come along (unless that studio has its own).
+    if (list.some((x) => x.id === active)) await copyNotes(s.id, active, saved.id);
+    else await adoptNotes(s.id, saved.id);
     await setActive(s.id, saved.id);
     res.json({ setup: card(saved), updated: !!same });
   });
@@ -382,6 +393,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const taken = new Set(list.filter((x) => x.showId === show).map((x) => x.name));
     const made: Setup = { id: crypto.randomBytes(5).toString("hex"), name: freeName(UNTITLED, taken), showId: show, look: strip(out), savedAt: now(), usedAt: now(), editedAt: now(), status: "draft" };
     await writeAll(s.id, [made, ...list]);
+    await startNotes(s.id, made.id);
     await setActive(s.id, made.id);
     // Blank: where the show goes is still listed but switched off (Andrew, 26 Nov: "They should be on there, but they
     // should be switched off"). Nothing is removed: YouTube stays connected, keys stay saved, one click turns each on.
@@ -495,6 +507,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const t = now();
     const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: t, usedAt: t, editedAt: t, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined, recordingId: undefined, sessions: undefined };
     await writeAll(s.id, [...list, copy]);
+    await copyNotes(s.id, x.id, copy.id);
     res.json({ setup: card(copy) });
   });
 
@@ -502,9 +515,12 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const s = await studio(req, res);
     if (!s) return;
     const list = await readAll(s.id);
-    await writeAll(s.id, list.filter((x) => x.id !== req.params.id));
+    const id = String(req.params.id);
+    const open = (await getActive(s.id)) === id;
+    await writeAll(s.id, list.filter((x) => x.id !== id));
+    if (list.some((x) => x.id === id)) await dropNotes(s.id, id, open);
     // Deleting the studio the room is in: its row stays gone (not remade on the next visit) until another is opened.
-    if ((await getActive(s.id)) === req.params.id) await setActive(s.id, "-");
+    if (open) await setActive(s.id, "-");
     res.json({ ok: true });
   });
 }
