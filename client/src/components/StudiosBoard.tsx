@@ -85,10 +85,11 @@ function Pill({ k }: { k: PillKey }) {
 /** The host's own photo for their box in the thumbnails. */
 type Own = { photo?: string };
 
+/** Whole in any box, so a wide camera keeps its head. */
 function Silhouette() {
   return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 h-full w-full" aria-hidden>
-      <rect width="100" height="100" fill="#3a4558" /><circle cx="50" cy="40" r="17" fill="#5d6b82" /><path d="M14 100c4-24 18-36 36-36s32 12 36 36z" fill="#5d6b82" />
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet" className="absolute inset-0 h-full w-full bg-[#3a4558]" aria-hidden>
+      <circle cx="50" cy="40" r="17" fill="#5d6b82" /><path d="M14 100c4-24 18-36 36-36s32 12 36 36z" fill="#5d6b82" />
     </svg>
   );
 }

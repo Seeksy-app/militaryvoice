@@ -94,7 +94,7 @@ export function TemplatesDialog({ kit, v3, onClose }: { kit: RoomKit; v3: boolea
           const scenes = t.scenes(v3);
           return (
             <button key={t.id} type="button" onClick={() => add(t.id)} disabled={room <= 0} className="flex items-center gap-3 rounded-xl border border-[#e4e7ec] bg-white p-2.5 text-left hover:border-[#98a2b3] disabled:opacity-50" data-testid={`template-${t.id}`}>
-              <span className="h-[54px] w-24 shrink-0 overflow-hidden rounded-md"><ScenePicture s={scenes[0]} scale={0.7} /></span>
+              <span className="h-[54px] w-24 shrink-0 overflow-hidden rounded-md"><ScenePicture s={scenes[0]} /></span>
               <span className="min-w-0">
                 <span className="block text-sm font-bold">{t.name} <span className="font-normal text-[#667085]">· {plural(scenes.length, "scene")}</span></span>
                 <span className="block text-[13px] text-[#475467]">{t.line}</span>

@@ -3,13 +3,14 @@ import { useParticipants } from "@livekit/components-react";
 import { RoomEvent } from "livekit-client";
 import { Check, ChevronDown, Clapperboard, Copy, GripVertical, Image as ImageIcon, LayoutDashboard, Loader2, Lock, MonitorUp, MoreHorizontal, Pencil, Play, Plus, Square, Trash2, Users, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { BOX_PRESETS, awayNow, isPlayer, type RoomBoxKind, type RoomBoxShape } from "@shared/roomLook";
-import { LIMITS, PEOPLE_DEFAULT, bgCss, newId, type Asset, type Layout, type RoomKit, type Scene, type SceneType, type Slot } from "./look";
+import { BOX_PRESETS, awayNow, boxCast, castOf, isPlayer, type RoomBoxKind, type RoomBoxShape } from "@shared/roomLook";
+import { LIMITS, PEOPLE_DEFAULT, bgCss, newId, type Asset, type Background, type Layout, type RoomKit, type Scene, type SceneType, type Slot } from "./look";
 import { isVideo, mmss, useThumb } from "./thumbs";
-import { PRACTICE_ID, PRACTICE_NAME, usePractice } from "./practiceGuest";
+import { PRACTICE_ID, PRACTICE_NAME, practice, usePractice } from "./practiceGuest";
 import { usePracticeTalk } from "./practiceVoice";
 import { Select } from "./Select";
 import { useStageAway } from "./stageAway";
+import { shareLayout } from "./shareStage";
 
 /**
  * What a media scene shows, as a small picture (Andrew, 24 Nov: "we need to be able to see the video
@@ -32,52 +33,89 @@ export function MediaTile({ a, className = "", style }: { a: Asset | null | unde
 
 export const isMediaScene = (s: Scene) => typeOf(s) === "media" && (s.type === "media" || !!s.media);
 
-/** Who a scene would show, in order (the host first): the people in the room who are on stage and, when the scene names guests, only those. */
+/** Who a scene would show, in order, as the stage picks them (castOf): the people in the room who are on stage. A scene from before types: the ones it names, the host first. */
 function useCast(kit: RoomKit): (s: Scene) => string[] {
   const parts = useParticipants({ updateOnlyOn: [RoomEvent.ParticipantConnected, RoomEvent.ParticipantDisconnected, RoomEvent.ParticipantNameChanged, RoomEvent.ParticipantAttributesChanged] });
   const roster = parts
     .filter((p) => !isPlayer(p.identity, p.attributes) && p.attributes?.role !== "listener" && kit.isOnStage(p.identity, p.attributes?.stage))
-    .map((p) => ({ name: p.name || p.identity, host: p.attributes?.role === "host", who: p.attributes?.who ?? p.identity }))
+    .map((p) => ({ name: p.name || p.identity, host: p.attributes?.role === "host", who: p.attributes?.who ?? p.identity, seat: { identity: p.identity, host: /^owner-/.test(p.identity) && !/-cam-/.test(p.identity), who: p.identity, pinned: p.attributes?.role === "guest" && p.attributes?.stage === "on", since: Number(p.attributes?.onStageAt) || p.joinedAt?.getTime() || undefined } }))
     .sort((a, b) => Number(b.host) - Number(a.host));
   // The practice guest counts in the scene pictures, as it does on the host's stage: not when it would be alone while
   // recording or live, where the stage shows "We'll be right back" (23 Dec).
   const pg = usePractice();
   const alone = roster.length === 0 && !pg.counts;
-  const withPractice = pg.on && !pg.back ? [...roster, { name: PRACTICE_NAME, host: false, who: PRACTICE_ID }] : roster;
-  return (s) => (alone && awayNow(0, { v3: true }, s) ? roster : withPractice).filter((p) => p.host || !s.stage?.length || s.stage.includes(p.who)).map((p) => p.name);
+  const withPractice = pg.on && !pg.back ? [...roster, { name: PRACTICE_NAME, host: false, who: PRACTICE_ID, seat: { identity: PRACTICE_ID, host: false, who: PRACTICE_ID, pinned: true, since: practice.since() || undefined } }] : roster;
+  return (s) => {
+    const here = alone && awayNow(0, { v3: true }, s) ? roster : withPractice;
+    if (!s.type) return here.filter((p) => p.host || !s.stage?.length || s.stage.includes(p.who)).map((p) => p.name);
+    const nameOf = (id?: string) => here.find((p) => p.seat.identity === id)?.name ?? "";
+    // A scene with its own layout: who's in each box, box by box.
+    if (s.boxes?.length) { const { byBox } = boxCast(here.map((p) => p.seat), s); return s.boxes.map((b) => (b.kind === "camera" ? nameOf(byBox[b.id]?.[0]) : "")); }
+    return castOf(here.map((p) => p.seat), s).drawn.map(nameOf);
+  };
 }
 const initials = (name: string) => name.trim().split(/\s+/).map((w) => w[0] ?? "").slice(0, 2).join("").toUpperCase();
 
-export type MiniBox = { x: number; y: number; w: number; h: number; k: "p" | "media" | "screen"; i: number };
-/** A scene's boxes in a 16:9 frame (0 to 1), as the stage lays it out: who sits where, and where the media goes. */
+/** The stage's own blue: flat, as it's recorded and streamed (roomLook's COLORS), not the swatch's gradient. */
+const STAGE_BLUE = "#0a3a8f";
+const stageBg = (b: Background) => (b.kind === "color" && b.value === "blue" ? STAGE_BLUE : bgCss(b));
+
+export type MiniBox = { x: number; y: number; w: number; h: number; k: "p" | "media" | "screen" | "grid"; i: number; round?: boolean };
+/** A scene's own boxes, as the layout editor saved them. */
+const ownBoxes = (s: Scene): MiniBox[] => s.boxes!.map((b, i) => ({ x: b.x, y: b.y, w: b.w, h: b.h, k: b.kind === "camera" ? "p" : b.kind === "grid" ? "grid" : s.media ? "media" : "screen", i, round: b.shape === "circle" }));
+/** The stage's 16:9 pictures in equal cells (StageView's "contain"), with its margins and gaps as they are on a 1280-wide stage. */
+const PAD = { x: 16 / 1280, y: 16 / 720 }, GAP = { x: 12 / 1280, y: 12 / 720 };
+/**
+ * A scene's boxes in the 16:9 frame (0 to 1), where the stage draws them, so a card is a small copy of it (Andrew, 23 Dec:
+ * the cards drew the same boxes about two thirds as big). `cast` is how many the scene would show now; never fewer than its
+ * own seats. The numbers are StageView's (StageLayout, PeopleColumn) and RoomStage's: change them there, change them here.
+ */
 export function boxesOf(s: Scene, cast: number): MiniBox[] {
   const P = (x: number, y: number, w: number, h: number, i: number): MiniBox => ({ x, y, w, h, k: "p", i });
-  const column = (x: number, w: number, n: number, from: number) => {
-    const m = Math.min(n, 3), h = (0.9 - (m - 1) * 0.04) / m;
-    return Array.from({ length: m }, (_, j) => P(x, 0.05 + j * (h + 0.04), w, h, from + j));
+  const cells = (n: number, cols: number, rows: number, pad: typeof PAD, gap: typeof GAP) => {
+    const w = (1 - 2 * pad.x - (cols - 1) * gap.x) / cols, h = (1 - 2 * pad.y - (rows - 1) * gap.y) / rows;
+    return Array.from({ length: n }, (_, i) => P(pad.x + (i % cols) * (w + gap.x), pad.y + Math.floor(i / cols) * (h + gap.y), w, h, i));
   };
-  const grid = (n: number) => {
-    const cols = n <= 1 ? 1 : n <= 4 ? 2 : 3, rows = Math.ceil(n / cols);
-    const w = (0.94 - (cols - 1) * 0.03) / cols, h = (0.9 - (rows - 1) * 0.04) / rows;
-    return Array.from({ length: n }, (_, j) => {
-      const row = Math.floor(j / cols), inRow = Math.min(cols, n - row * cols);
-      const pad = ((cols - inRow) * (w + 0.03)) / 2; // a short last row sits in the middle, as on the stage
-      return P(0.03 + pad + (j % cols) * (w + 0.03), 0.05 + row * (h + 0.04), w, h, j);
-    });
+  // One person fills the frame (to its edges in a group).
+  const one = P(0.015, 0.025, 0.97, 0.95, 0), whole = P(0, 0, 1, 1, 0);
+  // Side by side: each camera whole in a 16:9 box, in the middle of its cell. In this frame 16:9 is w = h.
+  const contain = (n: number) => {
+    if (n <= 1) return [one];
+    const cols = n <= 4 ? 2 : 3;
+    return cells(n, cols, Math.ceil(n / cols), PAD, GAP).map((b) => { const d = Math.min(b.w, b.h); return P(b.x + (b.w - d) / 2, b.y + (b.h - d) / 2, d, d, b.i); });
+  };
+  // A group: edge to edge, no gaps.
+  const cover = (n: number) => (n <= 1 ? [whole] : cells(n, n <= 4 ? 2 : 3, n <= 2 ? 1 : 2, { x: 0, y: 0 }, { x: 0, y: 0 }));
+  const stack = (n: number, x: number, w: number, h: number, gap: number, from: number) => {
+    const top = 0.5 - (h * n + gap * (n - 1)) / 2;
+    return Array.from({ length: n }, (_, j) => P(x, top + j * (h + gap), w, h, from + j));
+  };
+  // A shared screen, with the people beside it.
+  const screen = (n: number): MiniBox[] => {
+    const lay = shareLayout(n, false);
+    return [{ ...lay.screen, k: "screen", i: -1 }, ...lay.people.map((b, i): MiniBox => ({ ...b, k: "p", i }))];
   };
   if (isMediaScene(s)) {
-    const n = peopleOf(s);
-    return [{ x: 0.03, y: 0.05, w: n ? 0.7 : 0.94, h: 0.9, k: s.media ? "media" : "screen", i: -1 }, ...(n ? column(0.76, 0.21, n, 0) : [])];
+    const n = Math.max(peopleOf(s), s.type ? cast : 0);
+    if (!s.media) return screen(n);
+    if (!n) return [{ ...whole, k: "media", i: -1 }];
+    const m = Math.min(n, 4);
+    return [{ x: 0.012, y: 0.105, w: 0.76, h: 0.79, k: "media", i: -1 }, ...stack(m, 0.79, 0.198, Math.min(0.26, (0.79 - 0.018 * (m - 1)) / m), 0.018, 0)];
   }
-  const t = s.type;
-  const layout = t === "single" || t === "profile" ? "solo" : t === "two" ? "side" : t === "group" ? "grid" : s.layout;
-  switch (layout) {
-    case "solo": return [P(0.03, 0.05, 0.94, 0.9, 0)];
-    case "side": return [P(0.03, 0.12, 0.455, 0.76, 0), P(0.515, 0.12, 0.455, 0.76, 1)];
-    case "speaker": return [P(0.03, 0.04, 0.94, 0.64, 0), ...Array.from({ length: Math.min(3, Math.max(1, cast - 1)) }, (_, j) => P(0.03 + j * 0.25, 0.73, 0.22, 0.23, j + 1))];
-    case "screen": return [{ x: 0.03, y: 0.05, w: 0.7, h: 0.9, k: "screen", i: -1 }, ...column(0.76, 0.21, Math.max(1, cast), 0)];
-    case "pip": return [P(0.03, 0.05, 0.94, 0.9, 0), P(0.64, 0.56, 0.3, 0.36, 1)];
-    default: return grid(Math.min(6, Math.max(1, t === "group" ? peopleOf(s) : cast)));
+  switch (s.type) {
+    case "single": return contain(Math.max(1, cast));
+    case "two": return contain(Math.max(2, cast));
+    case "group": return cover(Math.min(6, Math.max(peopleOf(s), cast)));
+    // The guest's card: their photo in a circle, the words beside it.
+    case "profile": return [{ ...P(0.08, 0.5 - (0.3 * 16) / 18, 0.3, (0.3 * 16) / 9, 0), round: true }];
+  }
+  switch (s.layout) {
+    case "solo": return [one];
+    case "side": return contain(2);
+    case "speaker": { const n = Math.min(3, Math.max(1, cast - 1)); return [P(0.012, 0.022, 0.72, 0.956, 0), ...stack(n, 0.745, 0.243, (0.956 - 0.015 * (n - 1)) / n, 0.015, 1)]; }
+    case "screen": return screen(Math.max(1, cast));
+    case "pip": return [whole, P(0.84, 0.782, 0.145, 0.193, 1)];
+    default: return cover(Math.min(6, Math.max(1, cast)));
   }
 }
 
@@ -92,29 +130,32 @@ function MiniScene({ s, cast, light }: { s: Scene; cast: string[]; light: boolea
   const talkFace = usePracticeTalk().guest?.face;
   const practiceFace = talkFace ?? pg.face;
   return (
-    <span className="relative block" style={{ width: "calc(128px * var(--scene-scale, 1))", height: "calc(72px * var(--scene-scale, 1))" }} data-testid="scene-thumb">
-      {boxesOf(s, cast.length).map((b, j) => {
+    <span className="absolute inset-0 block" data-testid="scene-thumb">
+      {(s.boxes?.length ? ownBoxes(s) : boxesOf(s, cast.length)).map((b, j) => {
         const style = { left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` };
         if (b.k === "media") return <MediaTile key={j} a={s.media} className={`!absolute ring-1 ${light ? "ring-[rgba(5,56,119,0.25)]" : "ring-white/40"}`} style={style} />;
+        if (b.k === "grid") return <span key={j} className={`absolute rounded-[3px] border border-dashed ${light ? "border-[rgba(5,56,119,0.6)] bg-[#053877]/15" : "border-white/70 bg-white/20"}`} style={style} data-testid="mini-grid" />;
         if (b.k === "screen") return <span key={j} className={`absolute flex items-center justify-center rounded-[4px] border border-dashed ${light ? "border-[rgba(5,56,119,0.45)] text-[#053877]" : "border-white/60 text-white"}`} style={style} data-testid="mini-screen"><MonitorUp className="h-4 w-4" aria-label="A shared screen" /></span>;
-        const name = cast[b.i];
+        const name = s.type === "profile" ? s.profile?.name : cast[b.i];
         return (
-          <span key={j} className={`absolute flex items-center justify-center overflow-hidden rounded-[4px] ${light ? "bg-[#053877] text-white" : "bg-white/90 text-[#053877]"} ${name ? "" : "opacity-45"}`} style={style} title={name} data-testid="mini-person">
+          <span key={j} className={`absolute flex items-center justify-center overflow-hidden ${b.round ? "rounded-full" : "rounded-[3px]"} ${light ? "bg-[#053877] text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.5)]" : "bg-white/90 text-[#053877] shadow-[inset_0_0_0_1px_rgba(5,56,119,0.35)]"} ${name ? "" : "opacity-45"}`} style={style} title={name} data-testid="mini-person">
             {name === PRACTICE_NAME ? <img src={practiceFace} alt="" className="h-full w-full object-cover object-[50%_25%]" data-testid="mini-practice" />
+              : s.type === "profile" && s.profile?.photo ? <img src={s.profile.photo.url} alt="" className="h-full w-full object-cover object-[50%_28%]" />
               : name && <span className="text-[10px] font-bold leading-none">{initials(name)}</span>}
           </span>
         );
       })}
+      {s.type === "profile" && [["42%", "34%", "7%", 0.9], ["51.5%", "24%", "4.5%", 0.6], ["59%", "40%", "4.5%", 0.45]].map(([top, width, height, o]) => <span key={top} className={`absolute rounded-full ${light ? "bg-[#053877]" : "bg-white"}`} style={{ left: "43%", top, width, height, opacity: o }} aria-hidden />)}
     </span>
   );
 }
 
-/** A small picture of a scene's layout without the room (a saved setup's first scene, a template's scenes). */
-export function ScenePicture({ s, scale = 1, bg = "#0b3a8a" }: { s: Partial<Scene> | null; scale?: number; /** The stage colour (Choose a setup gives each layout its own, 26 Nov). */ bg?: string }) {
+/** A small picture of a scene's layout without the room (a template's scenes), in a 16:9 frame. */
+export function ScenePicture({ s, bg = STAGE_BLUE }: { s: Partial<Scene> | null; bg?: string }) {
   const scene = { id: "x", n: 1, name: "", layout: "grid", stage: [], ...(s ?? {}) } as Scene;
   return (
-    <span className="flex h-full w-full items-center justify-center" style={{ background: bg }} data-testid="scene-picture">
-      {scene.boxes?.length ? <BoxThumb boxes={scene.boxes} media={scene.media} className="!w-[78%] !bg-transparent" /> : <span className="shrink-0 origin-center" style={{ transform: `scale(${scale})` }}><MiniScene s={scene} cast={["You", "Guest", "Guest", "Guest", "Guest", "Guest"]} light={false} /></span>}
+    <span className="relative block h-full w-full" style={{ background: bg }} data-testid="scene-picture">
+      {scene.boxes?.length ? <BoxThumb boxes={scene.boxes} media={scene.media} className="!bg-transparent" /> : <MiniScene s={scene} cast={["You", "Guest", "Guest", "Guest", "Guest", "Guest"].slice(0, Math.max(1, peopleOf(scene)))} light={false} />}
     </span>
   );
 }
@@ -207,7 +248,7 @@ export const LAYOUTS: { id: Layout; label: string; icon: ReactNode }[] = [
 ];
 
 /** Two people, tall (Andrew, 23 Dec): its own boxes, so it's a "Two people" scene with a layout. v3 only, like Over/under. */
-const TALL = { name: "Two people, tall", line: "Side by side, nearly full height" };
+const TALL = { name: "Two people, tall", line: "Side by side, taller" };
 const tallBoxes = (): Scene["boxes"] => BOX_PRESETS.find((p) => p.id === "tall")!.boxes.map((b) => ({ ...b, id: newId() }));
 
 /**
@@ -279,7 +320,7 @@ export function BoxThumb({ boxes, light = false, media, className = "" }: { boxe
   return (
     <svg viewBox="0 0 160 90" className={`block w-full rounded-md bg-[#0a3a8f] ${className}`} aria-hidden>
       {boxes.map((b, i) => {
-        const r = { x: b.x * 160 + 1, y: b.y * 90 + 1, width: Math.max(2, b.w * 160 - 2), height: Math.max(2, b.h * 90 - 2), rx: b.shape === "circle" ? Math.min(b.w * 160, b.h * 90) / 2 : b.shape === "square" ? 0 : 4 };
+        const r = { x: b.x * 160, y: b.y * 90, width: Math.max(2, b.w * 160), height: Math.max(2, b.h * 90), rx: b.shape === "circle" ? Math.min(b.w * 160, b.h * 90) / 2 : b.shape === "square" ? 0 : 2.5 };
         if (b.kind === "media" && media) {
           const id = `${uid}m${i}`;
           return (
@@ -301,7 +342,7 @@ export function BoxThumb({ boxes, light = false, media, className = "" }: { boxe
 /**
  * The scenes rail's width (Andrew, 28 Nov: "make the rail wider, kind of pull it back and forth"): a handle on its
  * right edge drags it between 208px and about a quarter of the window (380 at most); the scene pictures grow with it
- * (--scene-scale) and the stage keeps 16:9 and shrinks to fit. Kept per browser; double-click the handle for the default. Computers only: phones use the scenes sheet.
+ * and the stage keeps 16:9 and shrinks to fit. Kept per browser; double-click the handle for the default. Computers only: phones use the scenes sheet.
  */
 const SCENES_W = { min: 208, max: 380, step: 16, key: "mv-studio-scenes-w" };
 const scenesMax = () => Math.max(SCENES_W.min, Math.min(SCENES_W.max, Math.round(window.innerWidth * 0.28)));
@@ -499,7 +540,7 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
 
   return (
     <>
-    <aside ref={root} className={sheet ? "flex flex-col gap-3 px-4 pb-6 pt-2" : "hidden w-[208px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-[#e4e7ec] bg-white px-3.5 pb-4 pt-[18px] lg:flex 2xl:w-[232px]"} style={!sheet && width.w ? { width: clampScenes(width.w), ["--scene-scale" as string]: Math.max(1, clampScenes(width.w) / SCENES_W.min) } as CSSProperties : undefined} data-testid={sheet ? "scenes-sheet" : "scenes-panel"}>
+    <aside ref={root} className={sheet ? "flex flex-col gap-3 px-4 pb-6 pt-2" : "hidden w-[208px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-[#e4e7ec] bg-white px-3.5 pb-4 pt-[18px] lg:flex 2xl:w-[232px]"} style={!sheet && width.w ? { width: clampScenes(width.w) } : undefined} data-testid={sheet ? "scenes-sheet" : "scenes-panel"}>
       {!sheet && <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-[15px] font-bold">Scenes</p>{last > 1 && <p className="text-xs text-[#667085]">Press 1–{last} to switch. Drag to reorder.</p>}</div>{menu}</div>}
       {sheet && menu && <div className="flex items-center justify-between"><p className="text-xs text-[#667085]">Templates and saved setups</p>{menu}</div>}
       {/* Scenes vs People (Andrew, 24 Nov). */}
@@ -509,7 +550,7 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
         <div key={s.id} data-scene-row className={`relative ${drag?.id === s.id ? "opacity-50" : ""}`}>
           {drag && drag.to === i && <DropLine top />}
           {drag && drag.to === scenes.length && i === scenes.length - 1 && <DropLine />}
-          <SceneCard s={s} kit={kit} v3={v3} cast={castOf(s)} onDragStart={(e, grip) => beginDrag(s.id, e, grip)} onChooseMedia={() => setEditing(s.id)} on={onAir === s.id} next={kit.live.playing?.slot === "countdown" && kit.live.playing.next === s.id} onPick={() => pickScene(s.id)}
+          <SceneCard s={s} kit={kit} v3={v3} sheet={sheet} cast={castOf(s)} onDragStart={(e, grip) => beginDrag(s.id, e, grip)} onChooseMedia={() => setEditing(s.id)} on={onAir === s.id} next={kit.live.playing?.slot === "countdown" && kit.live.playing.next === s.id} onPick={() => pickScene(s.id)}
             full={look.scenes.length >= LIMITS.scenes}
             renaming={renaming === s.id} onRenamed={() => setRenaming(null)}
             onRename={() => { if (one) { setEditing(null); setRenaming(s.id); } else setEditing(editing === s.id ? null : s.id); }} onEditLayout={onEditLayout ? () => { setEditing(null); onEditLayout(s.id); } : undefined} onDuplicate={() => duplicate(s)} onAddBelow={() => addBelow(s)} onDelete={look.scenes.length > 1 ? () => remove(s) : undefined} />
@@ -599,7 +640,7 @@ function RenameField({ s, kit, onDone }: { s: Scene; kit: RoomKit; onDone: () =>
   );
 }
 
-function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onChooseMedia, onRename, onEditLayout, onDuplicate, onAddBelow, onDelete, renaming = false, onRenamed }: { s: Scene; kit: RoomKit; v3: boolean; cast: string[]; on: boolean; next: boolean; full: boolean; renaming?: boolean; onRenamed?: () => void; onPick: () => void; onDragStart: (e: ReactPointerEvent, grip: boolean) => void; onChooseMedia: () => void; onRename: () => void; onEditLayout?: () => void; onDuplicate: () => void; onAddBelow: () => void; onDelete?: () => void }) {
+function SceneCard({ s, kit, v3, cast, on, next, full, sheet = false, onPick, onDragStart, onChooseMedia, onRename, onEditLayout, onDuplicate, onAddBelow, onDelete, renaming = false, onRenamed }: { sheet?: boolean; s: Scene; kit: RoomKit; v3: boolean; cast: string[]; on: boolean; next: boolean; full: boolean; renaming?: boolean; onRenamed?: () => void; onPick: () => void; onDragStart: (e: ReactPointerEvent, grip: boolean) => void; onChooseMedia: () => void; onRename: () => void; onEditLayout?: () => void; onDuplicate: () => void; onAddBelow: () => void; onDelete?: () => void }) {
   const look = kit.look!;
   const [menu, setMenu] = useState(false);
   const media = isMediaScene(s);
@@ -620,33 +661,40 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
   const lightBg = cardBg.kind === "color" && cardBg.value === "light";
   // Picked, but the stage shows "We'll be right back": the navy edge stays, the green ON STAGE waits for someone on it.
   const stageAway = useStageAway();
+  // Nothing picked yet: add it right here (beside the card's button, so pressing it never puts the scene on air).
+  const pickMedia = (at: string) => media && !s.media && !add.busy && (
+    <button type="button" onClick={add.choose} className={`absolute flex h-7 items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 text-[11px] font-bold text-[#053877] shadow-[0_2px_8px_rgba(16,24,40,0.25)] hover:bg-[#eef3fb] ${at}`} data-testid="scene-card-add-media">
+      <Plus className="h-3.5 w-3.5" /> Add a video or picture
+    </button>
+  );
+  // On a phone the picture sits beside the name, so nine cards stay a short list.
+  const pic = `aspect-video ${sheet ? "w-[148px] shrink-0" : "w-full"}`;
   return (
     <div {...drop} data-scene-card className={`group relative shrink-0 rounded-[14px] ${drag ? "border-2 border-dashed border-[#053877] bg-[#eef3fb]" : on ? "border-2 border-[#053877] shadow-[0_6px_16px_rgba(5,56,119,0.16)]" : next ? "border-2 border-[#F0A71F] shadow-[0_0_0_4px_rgba(240,167,31,0.2)]" : "border border-[#e4e7ec]"}`} data-testid={`scene-${s.n}`}>
       {add.el}
       {/* The clip is on the button, not the card, so the ⋯ menu isn't cut off. */}
-      <button type="button" onClick={onPick} onPointerDown={(e) => onDragStart(e, false)} onDragStart={(e) => e.preventDefault()} className="block w-full select-none overflow-hidden rounded-[12px] text-left [-webkit-user-drag:none]" aria-label={`Put ${s.name} on air (key ${s.n})`} aria-pressed={on}>
-        <div className="relative flex items-center justify-center" style={{ height: "calc(88px * var(--scene-scale, 1))", background: bgCss(cardBg) }}>
-          {v3 && s.boxes?.length ? <span className="block" style={{ width: "calc(104px * var(--scene-scale, 1))" }}><BoxThumb boxes={s.boxes} light={lightBg} media={s.media} className="!bg-transparent" /></span> : <MiniScene s={s} cast={cast} light={lightBg} />}
-          {logo && <img src={logo.asset.url} alt="" className={`absolute h-4 w-auto rounded-sm ${logo.corner.startsWith("b") ? "bottom-2" : "top-2"} ${logo.corner.endsWith("l") ? "left-2.5" : "right-2.5"}`} />}
+      <button type="button" onClick={onPick} onPointerDown={(e) => onDragStart(e, false)} onDragStart={(e) => e.preventDefault()} className={`w-full select-none overflow-hidden rounded-[12px] text-left [-webkit-user-drag:none] ${sheet ? "flex" : "block"}`} aria-label={`Put ${s.name} on air (key ${s.n})`} aria-pressed={on}>
+        {/* The whole stage, small: 16:9, the same background, everything where the stage draws it (Andrew, 23 Dec). */}
+        <div className={`relative overflow-hidden ${pic}`} style={{ background: v3 ? stageBg(cardBg) : bgCss(cardBg) }} data-testid="scene-frame">
+          <MiniScene s={s} cast={cast} light={lightBg} />
+          {logo && <img src={logo.asset.url} alt="" className={`absolute h-auto w-[11.7%] ${logo.corner.startsWith("b") ? "bottom-[4%]" : "top-[4%]"} ${logo.corner.endsWith("l") ? "left-[3%]" : "right-[3%]"}`} />}
           {on && !stageAway && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#12b76a] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-white">ON STAGE</span>}
           {!on && next && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#F0A71F] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-[#101828]">TAKE ME NEXT</span>}
         </div>
-        <div className="flex items-center justify-between gap-2 bg-white px-3 py-2">
-          <span className="min-w-0"><span className="block truncate text-[13px] font-bold">{s.name}</span>{v3 ? (s.boxes?.length ? <span className="block text-[11px] text-[#667085]">Your own layout</span> : <span className="flex items-center gap-1 text-[11px] text-[#667085]">{typeLabel(typeOf(s))} · <Users className="h-3 w-3" aria-label="People on stage" />{peopleOf(s)}</span>)
+        <div className={`flex justify-between gap-2 bg-white px-3 py-2 ${sheet ? "min-w-0 flex-1 items-start" : "items-center"}`}>
+          <span className="min-w-0"><span className="block truncate text-[13px] font-bold">{s.name}</span>{v3 ? (s.boxes?.length ? <span className="block text-[11px] text-[#667085]">Your own layout</span> : <span className="flex items-center gap-1 text-[11px] text-[#667085]">{typeOf(s) === "media" ? "Media" : typeLabel(typeOf(s))} · <Users className="h-3 w-3" aria-label="People on stage" />{peopleOf(s)}</span>)
             : <span className="flex items-center gap-1 text-[11px] text-[#667085]" data-testid="scene-who"><Users className="h-3 w-3 shrink-0" aria-hidden />{whoOn(s)}</span>}</span>
-          <span className="rounded-md bg-[#f2f4f7] px-[7px] py-px text-xs font-semibold text-[#667085]">{s.n}</span>
+          <span className={`rounded-md bg-[#f2f4f7] px-[7px] py-px text-xs font-semibold text-[#667085] ${sheet ? "self-end" : ""}`}>{s.n}</span>
         </div>
       </button>
       {renaming && <RenameField s={s} kit={kit} onDone={() => onRenamed?.()} />}
       {/* Drag to reorder (StreamYard's grip, Andrew 24 Nov: he couldn't find the hidden one). Always there, stronger on
           hover; the only way a finger drags, so it's touch-sized and the browser doesn't scroll from it. */}
-      <span onPointerDown={(e) => onDragStart(e, true)} title="Drag to reorder" aria-label={`Drag to reorder ${s.name}`} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-2 flex h-9 w-6 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-md bg-white/90 text-[#667085] shadow transition-colors hover:text-[#101828] group-hover:text-[#344054] active:cursor-grabbing" data-testid={`scene-grip-${s.n}`}><GripVertical className="h-4 w-4" /></span>
-      {/* Nothing picked yet: add it right here (a sibling of the card's button, so pressing it never puts the scene on air). */}
-      {media && !s.media && !add.busy && (
-        <button type="button" onClick={add.choose} style={{ top: "calc(44px * var(--scene-scale, 1))" }} className="absolute left-[calc(50%+14px)] flex h-7 -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 text-[11px] font-bold text-[#053877] shadow-[0_2px_8px_rgba(16,24,40,0.25)] hover:bg-[#eef3fb]" data-testid="scene-card-add-media">
-          <Plus className="h-3.5 w-3.5" /> Add a video or picture
-        </button>
-      )}
+      <div className={`pointer-events-none absolute left-0 top-0 ${pic}`}>
+        <span onPointerDown={(e) => onDragStart(e, true)} title="Drag to reorder" aria-label={`Drag to reorder ${s.name}`} className={`pointer-events-auto absolute ${sheet ? "left-1" : "left-2"} top-1/2 flex h-9 w-6 -translate-y-1/2 cursor-grab touch-none select-none items-center justify-center rounded-md bg-white/90 text-[#667085] shadow transition-colors hover:text-[#101828] group-hover:text-[#344054] active:cursor-grabbing`} data-testid={`scene-grip-${s.n}`}><GripVertical className="h-4 w-4" /></span>
+        {!sheet && pickMedia("pointer-events-auto left-1/2 bottom-1.5 -translate-x-1/2")}
+      </div>
+      {sheet && pickMedia("bottom-2 left-[160px]")}
       {add.panel && <div className="border-t border-[#e4e7ec] p-1.5">{add.panel}</div>}
       <button type="button" onClick={() => setMenu(!menu)} aria-label={`${s.name}: more`} aria-expanded={menu} title="Scene options" className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#344054] shadow transition-opacity focus:opacity-100 group-hover:opacity-100 ${menu ? "opacity-100" : "opacity-0"}`} data-testid={`scene-menu-${s.n}`}><MoreHorizontal className="h-4 w-4" /></button>
       {menu && (
