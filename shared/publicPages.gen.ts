@@ -5916,7 +5916,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Each studio keeps its own notes. Your saved scripts are in all your studios."
+    "Each studio keeps its own script. Your saved scripts are in all your studios."
    ],
    [
     "li",
@@ -5928,7 +5928,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "3 Step 3: On the right, press Teleprompter and type your notes. Only you see them."
+    "3 Step 3: On the right, press Teleprompter and type your script. Only you see it."
    ],
    [
     "li",
@@ -5936,7 +5936,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: To use a script you saved, press Scripts above your notes and pick it, like Episode 13. For a new one, press Start a blank script. We save what's in your notes first."
+    "5 Step 5: To use a script you saved, press Scripts above the box and pick it, like Episode 13. For a new one, press Start a blank script. We save what's there first."
    ],
    [
     "li",
@@ -5956,15 +5956,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "The wrong show's notes are up."
+    "The wrong show's script is up."
    ],
    [
     "dd",
-    "Check you opened the right studio. An older studio can start with notes from another show. Change them there, and your other studios stay as they are."
+    "Check you opened the right studio. An older studio can start with a script from another show. Change it there, and your other studios stay as they are."
    ],
    [
     "dt",
-    "Your notes changed, or a script looks gone."
+    "Your script changed, or one looks gone."
    ],
    [
     "dd",
@@ -6801,7 +6801,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. Press Share and your screen goes on stage in whatever scene is on: in the scene's Media box if it has one, or big with everyone beside it. Press Stop share and the scene comes back as it was. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded."
+    "The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Teleprompter. Press Share and your screen goes on stage in whatever scene is on: in the scene's Media box if it has one, or big with everyone beside it. Press Stop share and the scene comes back as it was. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded."
    ],
    [
     "h2",
@@ -7001,7 +7001,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a Notes and teleprompter: your notes save as you type, and Saved to your studio shows when they're in. Each studio keeps its own notes, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, its notes go too, and your saved scripts stay. If your studio is open in two windows and both have different notes, nothing is lost: the other notes go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your notes and videos ready before a show."
+    "a Teleprompter: your script saves as you type, and Saved to your studio shows when it's in. Each studio keeps its own, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, what's in its teleprompter goes too, and your saved scripts stay. If your studio is open in two windows and each has different words, nothing is lost: the other words go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your notes and videos ready before a show."
    ],
    [
     "p",

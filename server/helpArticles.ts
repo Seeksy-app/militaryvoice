@@ -689,18 +689,18 @@ Get your notes and videos ready before a show
 Write your teleprompter script and add your videos ahead of time, so everything is there when you record.
 Before you start
 Use a computer. The teleprompter isn't on phones.
-Each studio keeps its own notes. Your saved scripts are in all your studios.
+Each studio keeps its own script. Your saved scripts are in all your studios.
 1 Step 1: In the menu, press Studios, then Open on the studio you'll use.
 2 Step 2: Press Enter studio. Nothing records until you press Record.
-3 Step 3: On the right, press Teleprompter and type your notes. Only you see them.
+3 Step 3: On the right, press Teleprompter and type your script. Only you see it.
 4 Step 4: Press Save as script, name it for this show, then press Save.
-5 Step 5: To use a script you saved, press Scripts above your notes and pick it, like Episode 13. For a new one, press Start a blank script. We save what's in your notes first.
+5 Step 5: To use a script you saved, press Scripts above the box and pick it, like Episode 13. For a new one, press Start a blank script. We save what's there first.
 6 Step 6: Turn on Teleprompter to see your words over the stage.
 7 Step 7: To add a video, press Media, then Upload media. Music and sound effects work the same way, under Sounds.
 8 Step 8: Check I have the rights to use this, then press Choose a file.
 If something goes wrong
-The wrong show's notes are up. Check you opened the right studio. An older studio can start with notes from another show. Change them there, and your other studios stay as they are.
-Your notes changed, or a script looks gone. Your studio may be open in another window. If so, your words were saved: press Scripts and pick Replaced notes, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours.
+The wrong show's script is up. Check you opened the right studio. An older studio can start with a script from another show. Change it there, and your other studios stay as they are.
+Your script changed, or one looks gone. Your studio may be open in another window. If so, your words were saved: press Scripts and pick Replaced notes, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours.
 Your video isn't there. Videos stay with the studio you added them in. Open that studio, or add the video to this one.
 Related
 Record in your studio
@@ -791,7 +791,7 @@ d Hear how you sound: press Test my sound and say a few words. It plays them bac
 Neither check stops you going in.
 e Press Enter studio. Going in doesn't start anything: you choose when to record and when to go live.
 No picture or sound? Your browser needs your OK. Press the camera icon in the address bar, allow the camera and microphone for this site, then reload the page.
-The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Notes and Teleprompter. Press Share and your screen goes on stage in whatever scene is on: in the scene's Media box if it has one, or big with everyone beside it. Press Stop share and the scene comes back as it was. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded.
+The bar at the bottom has Mic, Camera, Share (your screen), Invite, Settings and Leave. On a computer it also has Teleprompter. Press Share and your screen goes on stage in whatever scene is on: in the scene's Media box if it has one, or big with everyone beside it. Press Stop share and the scene comes back as it was. When you leave, you'll see You've left your studio. Press Go back in, or Open your Library to see what you recorded.
 2 Invite a guest
 Your studio has one invite link. Guests don't need an account. They open the link, type their name, and press Join.
 a In your studio, press Invite guests at the top. It copies your link.
@@ -841,7 +841,7 @@ You can add up to six. Go live needs at least one place to go: YouTube or a key.
 On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
 8 What saves by itself
 There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:
-a Notes and teleprompter: your notes save as you type, and Saved to your studio shows when they're in. Each studio keeps its own notes, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, its notes go too, and your saved scripts stay. If your studio is open in two windows and both have different notes, nothing is lost: the other notes go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your notes and videos ready before a show.
+a Teleprompter: your script saves as you type, and Saved to your studio shows when it's in. Each studio keeps its own, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, what's in its teleprompter goes too, and your saved scripts stay. If your studio is open in two windows and each has different words, nothing is lost: the other words go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your notes and videos ready before a show.
 b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change.
 c Your files: pictures, videos and sounds you upload stay in your studio. So does your slide deck.
 If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again.
