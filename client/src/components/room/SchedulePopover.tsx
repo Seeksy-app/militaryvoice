@@ -24,8 +24,8 @@ const ZONES: [string, string][] = [
 const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "America/New_York"; } catch { return "America/New_York"; } };
 const say = (e: unknown) => { const m = e instanceof Error ? e.message : String(e); return m.replace(/^\d{3}:\s*/, "").replace(/^\{"message":"(.*)"\}$/, "$1") || "That didn't save. Try again."; };
 
-/** "Dec 1": all the narrow name column on phones has room for; the popover shows the time. */
-const phoneTime = (at: string | null, tz: string | null) => scheduleTime(at, tz).replace(/^\w+, /, "").replace(/ · .*$/, "");
+/** "Dec 1", where the bar has no room for the time; the popover shows it. */
+const shortDay = (at: string | null, tz: string | null) => scheduleTime(at, tz).replace(/^\w+, /, "").replace(/ · .*$/, "");
 
 /** Red dot for Live, hollow red ring for Recording, as on the Studios page. */
 const Dot = ({ kind }: { kind: ScheduleKind | null }) =>
@@ -48,17 +48,20 @@ export function ScheduleControl({ lead }: { /** Shown before it, only when it sh
   if (!me) return null;
   const upcoming = !!me.scheduledAt && Date.parse(me.scheduledAt) > Date.now();
   return (
-    <>{lead}<span ref={box} className="relative inline-flex min-w-0 max-w-full">
+    <>{lead}<span ref={box} className="relative inline-flex shrink-0">
       {upcoming ? (
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="inline-flex max-w-full items-center gap-1.5 truncate rounded-full bg-[#eff4fb] px-2 py-px font-semibold text-[#053877] hover:bg-[#e1eaf7]" data-testid="studio-schedule-chip">
-          <Dot kind={me.kind} />
-          {/* Phones have room for the day and time only; the full label is its name for screen readers. */}
-          <span className="hidden truncate sm:inline">{scheduleLabel(me.scheduledAt, me.tz, me.kind)}</span>
-          <span className="truncate sm:hidden" aria-label={scheduleLabel(me.scheduledAt, me.tz, me.kind)}>{phoneTime(me.scheduledAt, me.tz)}</span>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label={scheduleLabel(me.scheduledAt, me.tz, me.kind)} title={scheduleLabel(me.scheduledAt, me.tz, me.kind)} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full py-px font-semibold text-[#053877] hover:bg-[#e1eaf7] max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:rounded-xl sm:bg-[#eff4fb] sm:px-2" data-testid="studio-schedule-chip">
+          {/* As much as the bar has room for: a phone gets the calendar at full tap size, then "Jan 20", then the whole thing. Its name is always whole. */}
+          <CalendarClock className="h-5 w-5 sm:hidden" aria-hidden />
+          <span className="hidden items-center gap-1.5 sm:inline-flex">
+            <Dot kind={me.kind} />
+            <span className="min-[1400px]:hidden">{shortDay(me.scheduledAt, me.tz)}</span>
+            <span className="hidden min-[1400px]:inline">{scheduleLabel(me.scheduledAt, me.tz, me.kind)}</span>
+          </span>
         </button>
       ) : (
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className={`-ml-1.5 inline-flex items-center gap-1.5 rounded-md px-1.5 py-px font-semibold text-[#053877] hover:bg-[#eff4fb] ${open ? "bg-[#eff4fb]" : ""}`} data-testid="studio-schedule">
-          <CalendarClock className="h-3.5 w-3.5" aria-hidden />Schedule
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-label="Schedule" title="Schedule" className={`inline-flex items-center gap-1.5 rounded-md py-px font-semibold text-[#053877] hover:bg-[#eff4fb] max-sm:h-11 max-sm:w-11 max-sm:justify-center max-sm:rounded-xl sm:-ml-1.5 sm:px-1.5 ${open ? "bg-[#eff4fb]" : ""}`} data-testid="studio-schedule">
+          <CalendarClock className="h-5 w-5 sm:h-3.5 sm:w-3.5" aria-hidden /><span className="hidden lg:inline">Schedule</span>
         </button>
       )}
       {open && <SchedulePopover card={me} onDone={() => { setOpen(false); void qc.invalidateQueries({ queryKey: [KEY] }); }} />}

@@ -208,8 +208,8 @@ function CaptionsSwitch({ on, onChange, locked, saving }: { on: boolean; onChang
  * The host's one Captions control in the Studio header: two checks and the last line as it's heard. Never touches
  * the scene. `onChange` saves; the parent owns the request (Engineering's per-studio settings).
  */
-export function StudioCaptionsButton({ settings, onChange, last, saving, error, locked }: {
-  settings: StudioCaptionSettings; onChange: (s: StudioCaptionSettings) => void; last?: CaptionLine | null; saving?: boolean; error?: string; locked?: string;
+export function StudioCaptionsButton({ settings, onChange, last, saving, error, locked, tight, crowded }: {
+  settings: StudioCaptionSettings; onChange: (s: StudioCaptionSettings) => void; last?: CaptionLine | null; saving?: boolean; error?: string; locked?: string; /** Recording or live: the bar holds more, so the word waits for a wider screen, and a phone leaves the button out (it can't change then). */ tight?: boolean; /** Many destinations beside it: the word waits longer. */ crowded?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -227,12 +227,12 @@ export function StudioCaptionsButton({ settings, onChange, last, saving, error, 
   const on = running && (settings.watch || settings.burn);
   const who = last ? speakerLabel(last) : "";
   return (
-    <div ref={box} className="relative">
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+    <div ref={box} className={`relative ${tight ? "hidden md:block" : ""}`}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={on ? "Captions, on" : "Captions"} title="Captions"
         className={`flex h-[42px] items-center gap-2 rounded-xl border bg-white px-3 text-sm font-semibold text-[#344054] hover:bg-[#f9fafb] ${open ? "border-[#053877]" : "border-[#d0d5dd]"}`} data-testid="cc-header">
         <CaptionsIcon className={`h-[18px] w-[18px] ${on ? "text-[#053877]" : ""}`} />
-        <span className="hidden sm:inline">Captions</span>
-        {on && <span className="h-2 w-2 rounded-full bg-[#12805c]" aria-label="on" />}
+        <span className={crowded ? "hidden min-[1600px]:inline" : tight ? "hidden min-[1400px]:inline" : "hidden xl:inline"}>Captions</span>
+        {on && <span className="h-2 w-2 rounded-full bg-[#12805c]" aria-hidden />}
       </button>
       {open && (
         <div className="fixed inset-x-4 top-[72px] z-40 rounded-2xl border border-[#e4e7ec] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(16,24,40,0.35)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-[50px] sm:w-[22rem]" data-testid="cc-popover">
@@ -265,7 +265,7 @@ const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "")
  * The header button wired to the host's studio settings (Engineering: GET/PATCH /api/host/my-studio/captions,
  * { watch, burn }). Hidden until the server answers, so it never shows before captions exist there.
  */
-export function StudioCaptions({ room, locked }: { room?: Room; locked?: string }) {
+export function StudioCaptions({ room, locked, tight, crowded }: { room?: Room; locked?: string; tight?: boolean; crowded?: boolean }) {
   const qc = useQueryClient();
   const q = useQuery<StudioCaptionSettings>({ queryKey: [SETTINGS], retry: false, staleTime: 60_000, queryFn: async () => (await apiRequest("GET", SETTINGS)).json() });
   const last = useRoomCaption(room);
@@ -276,7 +276,7 @@ export function StudioCaptions({ room, locked }: { room?: Room; locked?: string 
   if (!q.data || typeof q.data.watch !== "boolean") return null;
   const now = save.isPending && save.variables ? { ...q.data, ...save.variables } : q.data;
   return (
-    <StudioCaptionsButton settings={now} last={last} saving={save.isPending} error={save.error ? say(save.error) : undefined} locked={locked}
+    <StudioCaptionsButton settings={now} last={last} saving={save.isPending} error={save.error ? say(save.error) : undefined} locked={locked} tight={tight} crowded={crowded}
       onChange={(s) => save.mutate(s.on !== q.data!.on ? { on: s.on } : s.watch !== q.data!.watch ? { watch: s.watch } : { burn: s.burn })} />
   );
 }

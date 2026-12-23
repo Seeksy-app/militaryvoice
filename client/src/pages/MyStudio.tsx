@@ -41,7 +41,7 @@ import { LayoutEditor } from "@/components/room/LayoutEditor";
 import { MarkClip } from "@/components/room/MarkClip";
 import { SavingRecording } from "@/components/room/SavingRecording";
 import { ShowPanel } from "@/components/room/ShowPanel";
-import { AddDestinationSheet, DestinationBar, anyDestinationOn } from "@/components/room/Destinations";
+import { AddDestinationSheet, DestinationBar, manyDests, anyDestinationOn } from "@/components/room/Destinations";
 import { CopyLinkButton } from "@/components/WatchLink";
 import { RoomStage } from "@/components/RoomStage";
 import { YoutubeKeyForm, useYoutubeKey, useYoutubeConnectResult, youtubeConnectHref } from "@/components/ConnectYoutube";
@@ -941,30 +941,32 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
       {/* Studio hours: the owner's own, never a guest's. */}
       {host && <StudioHoursBar busy={!!(rec || live)} />}
       {/* Top bar */}
-      <header className="flex h-16 shrink-0 items-center gap-3 border-b border-[#e4e7ec] bg-white px-4 lg:gap-3.5 lg:px-5" data-testid="my-studio-bar">
+      <header className="flex h-16 shrink-0 items-center gap-2 border-b border-[#e4e7ec] bg-white px-3 min-[380px]:px-4 sm:gap-3 lg:gap-3.5 lg:px-5" data-testid="my-studio-bar">
         <button type="button" onClick={exit} className="hidden shrink-0 sm:block" aria-label={owner ? "MilitaryVoices.io, leave to your Studios" : "MilitaryVoices.io, exit the studio"}><Logo className="h-[38px]" /></button>
         <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />
         <button type="button" onClick={exit} className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-[13px] font-semibold text-[#344054] hover:bg-[#f9fafb]" data-testid="my-studio-exit">
-          <ArrowLeft className="h-4 w-4" /><span className="hidden sm:inline">Exit studio</span>
+          <ArrowLeft className="h-4 w-4" /><span className="hidden lg:inline">Exit studio</span>
         </button>
-        <div className="min-w-0">
-          <p className="truncate text-[15px] font-bold tracking-tight">{roomName}</p>
+        {/* On air, a phone's bar is all Record and Live: their Stop and End have to fit. Off air it's the calendar at full tap
+            size, with the name beside it once there's room to read it (PM, 23 Dec). */}
+        <div className={`min-w-0 max-sm:flex max-sm:items-center max-sm:gap-1 ${owner && (rec || live) ? "max-sm:hidden" : ""}`}>
+          <p className={`truncate text-[15px] font-bold tracking-tight ${owner ? "max-[499px]:hidden" : ""}`}>{roomName}</p>
           {/* Which show a recording goes to, before Record is pressed (Andrew, 27 Nov: "yes"). From the studio, never typed in. */}
-          {/* Then when it's on (28 Nov, studio-schedule-mockup): "Schedule", or the time once it's set. Phones keep only that. */}
+          {/* Then when it's on (28 Nov, studio-schedule-mockup): "Schedule", or the time once it's set. Phones keep only its icon, beside Captions. */}
           <div className="flex min-w-0 items-center gap-1.5 text-xs text-[#667085]">
             <p className="hidden truncate sm:block" data-testid="my-studio-for">{today()} · {role.cohost ? `You're co-hosting ${role.show}` : owner ? (studio?.showTitle ? `Recording for ${studio.showTitle}` : "Your studio") : "You're a guest"}</p>
-            {host && studio && <ScheduleControl lead={<span className="hidden sm:inline" aria-hidden>·</span>} />}
+            {host && studio && !live && <ScheduleControl lead={<span className="hidden sm:inline" aria-hidden>·</span>} />}
           </div>
         </div>
         {owner && studio && (
           // Two starts, one way per job (Andrew, 22 Nov: "you want to go live, or you want just to record, record and go
           // live"): Record, and Go live (its sheet ticks "Also record to my Library"). Each turns into its own state with its
           // own Stop or End; the old "Record to your Library" pill and "Not live yet" chip are gone.
-          <div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap sm:gap-2.5">
-            {live?.watchUrl && <a href={live.watchUrl} target="_blank" rel="noreferrer" className="hidden items-center gap-1 text-[13px] font-semibold text-[#053877] underline-offset-2 hover:underline lg:flex">Watch <ExternalLink className="h-3.5 w-3.5" /></a>}
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap min-[380px]:gap-2 sm:gap-2.5">
+            {live?.watchUrl && <a href={live.watchUrl} target="_blank" rel="noreferrer" className={`hidden items-center gap-1 text-[13px] font-semibold text-[#053877] underline-offset-2 hover:underline ${host && manyDests(studio) ? "min-[1400px]:flex" : "xl:flex"}`}>Watch <ExternalLink className="h-3.5 w-3.5" /></a>}
             {/* Live captions (Andrew, 30 Nov): two checks and the last line heard. Hidden until the server has the setting. */}
-            <StudioCaptions room={room} locked={studio.role === "cohost" ? "The host chooses this." : studio.captions?.locked || rec || live ? "Captions can't be turned on or off during a show. Change it after you stop." : undefined} />
-            <button type="button" onClick={copyInvite} aria-label="Invite guests" title="Invite guests" className="hidden h-[42px] items-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-3 text-sm font-semibold hover:bg-[#f9fafb] lg:flex xl:px-4" data-testid="my-studio-invite"><UserPlus className="h-[18px] w-[18px]" /><span className="hidden xl:inline">Invite guests</span></button>
+            <StudioCaptions room={room} tight={!!(rec || live)} crowded={host && manyDests(studio)} locked={studio.role === "cohost" ? "The host chooses this." : studio.captions?.locked || rec || live ? "Captions can't be turned on or off during a show. Change it after you stop." : undefined} />
+            <button type="button" onClick={copyInvite} aria-label="Invite guests" title="Invite guests" className="hidden h-[42px] items-center gap-2 rounded-xl border border-[#d0d5dd] bg-white px-3 text-sm font-semibold hover:bg-[#f9fafb] lg:flex xl:px-4" data-testid="my-studio-invite"><UserPlus className="h-[18px] w-[18px]" /><span className={host && manyDests(studio) ? "hidden min-[1600px]:inline" : rec || live ? "hidden min-[1400px]:inline" : "hidden xl:inline"}>Invite guests</span></button>
             {/* Where the show goes, just before Record and Go live: each circle one click on or off (25 Nov). */}
             {host && <DestinationBar studio={studio} live={!!live} onAdd={() => setAddDest(true)} />}
             {host && <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />}
@@ -973,31 +975,31 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             <div className="flex shrink-0 items-center" data-testid="my-studio-record-slot">
               {rec ? (
                 <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#fef3f2] ring-1 ring-inset ring-[#fecdca]" data-testid="badge-recording">
-                  <span className="flex h-full items-center gap-2 pl-3.5 pr-3 text-sm font-bold tabular-nums text-[#b42318]" role="status" aria-label={`Recording, ${clock(rec.since, now)}`}>
-                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#d92d20]" /><span className="hidden sm:inline">Recording</span> {clock(rec.since, now)}
+                  <span className={`flex h-full items-center gap-2 text-sm font-bold tabular-nums text-[#b42318] ${live ? "pl-2.5 pr-1 sm:pl-3.5 sm:pr-3" : "pl-3.5 pr-3"}`} role="status" aria-label={`Recording, ${clock(rec.since, now)}`}>
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#d92d20]" /><span className={live ? "hidden xl:inline" : "hidden sm:inline"}>Recording</span> <span className={live ? "hidden xl:inline" : ""}>{clock(rec.since, now)}</span>
                   </span>
                   {/* Stop is here live or not, now the Recording panel is gone (Andrew, 17 Dec: "we have them at the top"). */}
-                  <button type="button" onClick={() => { if (window.confirm(live ? "Stop recording? Your live show keeps going." : "Stop recording? It goes to your Library, ready for clips.")) void record(false); }} disabled={busy !== ""} className="flex h-full items-center gap-1.5 border-l border-[#fecdca] px-3.5 text-sm font-bold text-[#b42318] hover:bg-[#fee4e2] disabled:opacity-60" data-testid="my-studio-stop-record">
+                  <button type="button" onClick={() => { if (window.confirm(live ? "Stop recording? Your live show keeps going." : "Stop recording? It goes to your Library, ready for clips.")) void record(false); }} disabled={busy !== ""} aria-label="Stop recording" className="flex h-full items-center gap-1.5 border-l border-[#fecdca] px-2.5 text-sm sm:px-3.5 font-bold text-[#b42318] hover:bg-[#fee4e2] disabled:opacity-60" data-testid="my-studio-stop-record">
                     {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3 w-3 fill-current" />} Stop
                   </button>
                 </div>
               ) : saving ? (
                 <SavingRecording since={saving.since} stoppedAt={saving.stoppedAt} onDone={doneSaving} />
               ) : studio.canRecord ? (
-                <button type="button" onClick={startRecord} disabled={busy !== ""} className="flex h-[42px] items-center gap-2 rounded-xl border border-[#fda29b] bg-white px-4 text-sm font-bold text-[#b42318] hover:bg-[#fef3f2] disabled:opacity-60" data-testid="my-studio-record">
+                <button type="button" onClick={startRecord} disabled={busy !== ""} className="flex h-[42px] items-center gap-2 rounded-xl border border-[#fda29b] bg-white px-3 text-sm sm:px-4 font-bold text-[#b42318] hover:bg-[#fef3f2] disabled:opacity-60" data-testid="my-studio-record">
                   {busy === "rec" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Circle className="h-2.5 w-2.5 fill-current" />} Record
                 </button>
               ) : null}
             </div>
             {live ? (
               <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#d92d20] text-white" data-testid="badge-live">
-                <span className="flex items-center pl-4 pr-3 text-sm font-extrabold tabular-nums">LIVE {clock(live.since, now)}</span>
-                <button type="button" onClick={() => setEndAsk(true)} disabled={busy !== ""} className="flex h-full items-center gap-1.5 border-l border-white/30 px-3.5 text-sm font-bold hover:bg-[#b42318] disabled:opacity-60" data-testid="my-studio-end-live">
-                  {busy === "live" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3 w-3 fill-current" />} End live
+                <span className="flex items-center gap-1 pl-3 pr-2 text-sm font-extrabold tabular-nums sm:pl-4 sm:pr-3" role="status" aria-label={`Live, ${clock(live.since, now)}`}><span className="max-[379px]:hidden">LIVE</span> {clock(live.since, now)}</span>
+                <button type="button" onClick={() => setEndAsk(true)} disabled={busy !== ""} aria-label="End live" className="flex h-full items-center gap-1.5 border-l border-white/30 px-2.5 sm:px-3.5 text-sm font-bold hover:bg-[#b42318] disabled:opacity-60" data-testid="my-studio-end-live">
+                  {busy === "live" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3 w-3 fill-current" />} <span>End<span className="hidden sm:inline"> live</span></span>
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={openLive} className="h-[42px] rounded-xl px-5 text-sm font-bold text-white shadow-[0_4px_12px_rgba(5,56,119,0.28)] sm:px-6" style={{ background: NAVY }} data-testid="my-studio-live">
+              <button type="button" onClick={openLive} className="h-[42px] rounded-xl px-3.5 text-sm font-bold text-white min-[380px]:px-5 shadow-[0_4px_12px_rgba(5,56,119,0.28)] sm:px-6" style={{ background: NAVY }} data-testid="my-studio-live">
                 {/* Going live records too by default (the window's "Also record to my Library"), so the button says so (option A, 17 Dec). */}
                 {studio.canRecord && !rec ? <>Go live<span className="hidden sm:inline"> + record</span></> : "Go live"}
               </button>

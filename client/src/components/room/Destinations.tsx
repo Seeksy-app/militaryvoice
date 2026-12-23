@@ -74,12 +74,15 @@ function Circle({ label, on, disabled, onClick, children, testId }: { label: str
 }
 
 /** The top bar's "Going to" group, beside Record. While live it locks: changes wait for the next show. */
+/** More places than the top bar has room for beside its words: they show as icons until the screen is wide. */
+export const manyDests = (s: DestStudio) => (s.livePage?.url ? 1 : 0) + (s.youtube ? 1 : 0) + s.streams.length > 3;
+
 export function DestinationBar({ studio, live, onAdd }: { studio: DestStudio; live: boolean; onAdd: () => void }) {
   const { busy, patch, page } = useDestActions();
   const lock = live || busy !== "";
   const ytOn = studio.youtube && studio.youtubeOn;
   return (
-    <div role="group" aria-label="Where the show goes" className="hidden h-[42px] items-center gap-2.5 rounded-xl border border-[#e4e7ec] bg-white pl-1.5 pr-1.5 lg:flex xl:pl-3" title={live ? "You're live. Change these after the show." : undefined} data-testid="dest-bar">
+    <div role="group" aria-label="Where the show goes" className={`hidden h-[42px] items-center gap-2.5 rounded-xl border border-[#e4e7ec] bg-white pl-1.5 pr-1.5 xl:pl-3 ${manyDests(studio) ? "min-[1120px]:flex" : "lg:flex"}`} title={live ? "You're live. Change these after the show." : undefined} data-testid="dest-bar">
       <span className="hidden text-xs font-bold text-[#475467] xl:inline">{live ? "Live on" : "Going to"}</span>
       {studio.livePage?.url && (
         <Circle label="Your watch page" on={!!studio.livePage.on} disabled={lock} onClick={() => void page(!studio.livePage!.on)} testId="dest-page">
