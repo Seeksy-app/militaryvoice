@@ -1,10 +1,10 @@
-// Two people in a square clip, both whole (Andrew, 23 Dec 2026: a square clip's title band covered the top person's head).
-// Pure sums, so they can be tested without a video. The rule: the band has its own strip at the top and the people start
-// under it, with the full height of each person's picture kept. So a head that is in the recording is in the clip.
+// Two people in a clip, both whole (Andrew, 23 Dec 2026: a square clip cut off the top person's head). The two sat one above the
+// other in the recording, which only side by side was looked for, so the crop followed one of them and started halfway down the
+// other. Pure sums, so they can be tested without a video. The rule: a head that is in the recording is in the clip, clear of the band.
 import { findTiles, type Tile } from "./layoutDetect.js";
 
+export type Box = { x: number; y: number; w: number; h: number };
 export type Pair = { from: "side" | "stacked"; first: Tile; second: Tile };
-type Box = { x: number; y: number; w: number; h: number };
 
 /** Two framed tiles on a flat background, beside each other or one above the other. first: the left or top one. */
 export function findPair(rgb: Uint8Array, w: number, h: number): Pair | null {
@@ -19,20 +19,61 @@ export function findPair(rgb: Uint8Array, w: number, h: number): Pair | null {
   return { from: "stacked", first: back(up.left), second: back(up.right) };
 }
 
+/** The same two tiles in the same places (a scene that didn't change between two frames). */
+export function samePair(a: Pair | null, b: Pair | null, w: number): boolean {
+  if (!a || !b || a.from !== b.from) return false;
+  return (["first", "second"] as const).every((k) => (["x", "y", "w", "h"] as const).every((d) => Math.abs(a[k][d] - b[k][d]) <= w * 0.03));
+}
+
 /**
- * Where each person goes in a square `size` across, under a title band `band` tall. Each half is cut from the person's own
- * tile at its full height; `at` is where they sit across their tile (0 to 1, the middle when it isn't known). Never past
- * the tile's edge, so the other person or the background can't show.
+ * The person's picture inside their tile: without the thin line round whoever is talking, and without the plain bars either side
+ * of a phone held upright. Bars are looked for above the name card, and only taken off when both sides have about the same.
  */
-export function squareHalves(p: Pair, size: number, band: number, at: [number, number] = [0.5, 0.5], gap = Math.round(size * 0.008)): { crop: Box; to: Box }[] {
+export function pictureIn(rgb: Uint8Array, w: number, tile: Tile): Box {
+  const edge = Math.max(1, Math.ceil(tile.w * 0.012));
+  const t = { x: tile.x + edge, y: tile.y + edge, w: tile.w - 2 * edge, h: tile.h - 2 * edge };
+  const y1 = t.y + Math.round(t.h * 0.7);
+  const plain = (x: number) => {
+    for (let c = 0; c < 3; c++) {
+      let lo = 255, hi = 0;
+      for (let y = t.y; y < y1; y++) { const v = rgb[(y * w + x) * 3 + c]; if (v < lo) lo = v; if (v > hi) hi = v; }
+      if (hi - lo > 16 || hi > 70) return false;
+    }
+    return true;
+  };
+  let l = 0, r = 0;
+  while (l < t.w / 2 && plain(t.x + l)) l++;
+  while (r < t.w / 2 && plain(t.x + t.w - 1 - r)) r++;
+  const bars = l >= t.w * 0.06 && r >= t.w * 0.06 && Math.abs(l - r) <= t.w * 0.06 && t.w - l - r >= t.w * 0.2;
+  return bars ? { x: t.x + l + 1, y: t.y, w: t.w - l - r - 2, h: t.h } : t;
+}
+
+/** Which of the two a spot is in: the one it's inside, else the nearer. */
+export function whichOf(tiles: [Box, Box], spot: Box): 0 | 1 {
+  const cx = spot.x + spot.w / 2, cy = spot.y + spot.h / 2;
+  const off = (b: Box) => Math.max(b.x - cx, 0, cx - b.x - b.w) + Math.max(b.y - cy, 0, cy - b.y - b.h);
+  return off(tiles[1]) < off(tiles[0]) ? 1 : 0;
+}
+
+/**
+ * Each person in their own tall half of a square, under a title band `band` tall. The half is cut from their picture at its full
+ * height, centred on their head. An upright phone picture is narrower than its half: it keeps its width, and the height that has
+ * to go comes off below their head. Null when we can't tell where somebody's head is and the cut could take it: the caller then
+ * shows both tiles whole. Never past the picture's own edge, so nothing else can show.
+ */
+export function squareHalves(pics: [Box, Box], size: number, band: number, heads: [Box | null, Box | null] = [null, null], gap = 8): { crop: Box; to: Box }[] | null {
   const h = size - band, w = (size - gap) / 2;
-  return [p.first, p.second].map((t, i) => {
-    let cw = (t.h * w) / h, ch = t.h, cy = t.y;
-    // A tile narrower than its half: its full width, and the height comes off the bottom, never off the head.
-    if (cw > t.w) { cw = t.w; ch = (t.w * h) / w; cy = t.y; }
-    const cx = Math.min(t.x + t.w - cw, Math.max(t.x, t.x + at[i] * t.w - cw / 2));
-    return { crop: { x: cx, y: cy, w: cw, h: ch }, to: { x: i * (w + gap), y: band, w, h } };
+  const out = pics.map((p, i) => {
+    const head = heads[i];
+    let cw = (p.h * w) / h, ch = p.h, cy = p.y;
+    if (cw > p.w) {
+      cw = p.w; ch = (p.w * h) / w;
+      if (head) cy = Math.min(p.y + p.h - ch, Math.max(p.y, head.y - ch * 0.12));
+    } else if (!head && cw < p.w * 0.6) return null;
+    const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
+    return { crop: { x: Math.min(p.x + p.w - cw, Math.max(p.x, mid - cw / 2)), y: cy, w: cw, h: ch }, to: { x: i * (w + gap), y: band, w, h } };
   });
+  return out.every(Boolean) ? (out as { crop: Box; to: Box }[]) : null;
 }
 
 /** Where a box in the recording (a face) lands in the clip. */

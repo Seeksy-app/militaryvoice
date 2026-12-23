@@ -63,6 +63,7 @@ import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
+import { findPair, pictureIn, samePair, squareHalves, whichOf } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -633,6 +634,14 @@ export async function shotsIn(source: string, m: Moment): Promise<{ from: number
 
 const focusOf = (g: unknown): Box | null => ((g as { focus?: Box | null } | undefined)?.focus ?? null);
 const shotsOf = (g: unknown) => (g as { focusShots?: { from: number; to: number; focus: Box | null }[] | null } | undefined)?.focusShots ?? null;
+/** Two people on screen: each one's own picture, and where their head and shoulders are in it (null: couldn't tell). */
+type Two = { pics: [Box, Box]; heads: [Box | null, Box | null] };
+const twoOf = (g: unknown): Two | null => ((g as { two?: Two | null } | undefined)?.two ?? null);
+/** "Just the speaker" with two on screen: the picture of whoever is framed, so the other one never shows in the crop. */
+const roomFor = (g: unknown, focus: Box | null, all: Box): Box => {
+  const solo = (g as { solo?: [Box, Box] | null } | undefined)?.solo;
+  return solo ? solo[focus ? whichOf(solo, focus) : 0] : all;
+};
 
 /** Grow a speaker box to a panel's shape, with room around them, kept inside the picture. */
 export function frameAround(focus: Box, within: Box, aspect: number): Box {
@@ -643,7 +652,9 @@ export function frameAround(focus: Box, within: Box, aspect: number): Box {
   const cx = focus.x + focus.w / 2;
   const cy = focus.y + focus.h * 0.62; // head a little above centre
   const x = Math.min(Math.max(within.x, cx - w / 2), within.x + within.w - w);
-  const y = Math.min(Math.max(within.y, cy - h / 2), within.y + within.h - h);
+  // Never below the top of the head: in a small picture (a phone in its tile) the frame is hardly taller than the person, and
+  // centring it cut into their hair (23 Dec 2026).
+  const y = Math.min(Math.max(within.y, Math.min(cy - h / 2, focus.y - h * 0.06)), within.y + within.h - h);
   return { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) };
 }
 
@@ -731,10 +742,21 @@ export async function render(
     // height, so two faces end up roughly four times the size letterboxing
     // gave them.
     const panel = even(videoH / 2);
-    const box = (b: { w: number; h: number; x: number; y: number }) =>
+    // A square is too short for one over the other: beside each other, each in their own tall half, heads whole and clear of the
+    // band (Andrew, 23 Dec 2026). Null when a head can't be placed: then both tiles whole, one over the other, as below.
+    const two = shape === "square" ? twoOf(geo) : null;
+    const halves = two && squareHalves(two.pics, W, H - videoH, two.heads);
+    const box =(b: { w: number; h: number; x: number; y: number }) =>
       `crop=${even(b.w)}:${even(b.h)}:${b.x}:${b.y},scale=${W}:${panel}:force_original_aspect_ratio=increase,crop=${W}:${panel},setsar=1`;
     chain.length = 0;
-    if ((geo as { wholeTiles?: boolean }).wholeTiles) {
+    if (halves) {
+      const hw = even(halves[0].to.w), gap = W - 2 * hw;
+      const part = (k: 0 | 1, i: string) => {
+        const c = halves[k].crop;
+        return `[${i}]crop=${even(c.w)}:${even(c.h)}:${Math.round(c.x)}:${Math.round(c.y)},scale=${hw}:${videoH},setsar=1`;
+      };
+      chain.push(`[0:v]split=2[l][rr]`, `${part(0, "l")},pad=${hw + gap}:${videoH}:0:0:color=#000741[top]`, `${part(1, "rr")}[bot]`, `[top][bot]hstack=inputs=2[stage]`);
+    } else if (two || (geo as { wholeTiles?: boolean }).wholeTiles) {
       // Our studio's tiles: each shown whole (its name card is in its lower corner, and a fill-crop cut it in half), over a
       // soft blur of itself where the half is taller than the tile.
       const whole = (b: { w: number; h: number; x: number; y: number }, i: string, o: string) => [
@@ -758,9 +780,10 @@ export async function render(
     const aspect = W / videoH;
     const shots = shotsOf(geo)!;
     shots.forEach((sh, k) => {
-      const f = sh.focus ? frameAround(sh.focus, r, aspect) : wholeHeight(r, aspect);
+      const room = roomFor(geo, sh.focus, r);
+      const f = sh.focus ? frameAround(sh.focus, room, aspect) : wholeHeight(room, aspect);
       shotInputs.push("-ss", String(m.startSec + sh.from), "-t", (sh.to - sh.from).toFixed(3), "-i", source);
-      chain.push(...framedChain(`${k + 1}:v`, f, sh.focus, r, W, videoH, `s${k}`, ",fps=30,format=yuv420p"));
+      chain.push(...framedChain(`${k + 1}:v`, f, sh.focus, room, W, videoH, `s${k}`, ",fps=30,format=yuv420p"));
     });
     chain.push(`${shots.map((_, k) => `[s${k}]`).join("")}concat=n=${shots.length}:v=1:a=0[stage]`);
   } else if ((words || (geo as { keepWhole?: boolean } | undefined)?.keepWhole) && !focusOf(geo)) {
@@ -773,8 +796,9 @@ export async function render(
     );
   } else if (focusOf(geo) && r) {
     // One camera on a room: frame the speaker, not the whole table.
-    const f = frameAround(focusOf(geo)!, r, W / videoH);
-    chain.push(...framedChain("0:v", f, focusOf(geo), r, W, videoH, "stage"));
+    const room = roomFor(geo, focusOf(geo), r);
+    const f = frameAround(focusOf(geo)!, room, W / videoH);
+    chain.push(...framedChain("0:v", f, focusOf(geo), room, W, videoH, "stage"));
   } else {
     // One camera: fill the frame and let the sides go. A single speaker sits
     // in the middle of their own shot, so the edges are wall.
@@ -1762,24 +1786,43 @@ export async function isRadioPage(source: string, atSec: number): Promise<boolea
  * person's name card in its lower corner), in source pixels. Null when it isn't two tiles at this moment (one person, a
  * clip or slides on screen). wholeTiles: each tile is shown whole in its half of a stacked clip, so no name card is cut.
  */
-async function studioTiles(source: string, atSec: number) {
+/*
+ * Beside each other, or one above the other (23 Dec 2026: that wasn't looked for, and a square clip cut off the top person's
+ * head). left is then the top one. steady: a stack that is still the same stack in the middle and at the end of the moment.
+ */
+export async function studioTiles(source: string, atSec: number, endSec = atSec) {
   try {
     const dims = (await run("ffprobe", ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", source])).trim().split(",").map(Number);
     const [fw, fh] = dims;
     if (!fw || !fh) return null;
-    const f = path.join(os.tmpdir(), `tiles-${process.pid}-${Date.now()}-${Math.round(atSec)}.png`);
-    try {
-      await ffmpeg(["-ss", String(atSec + 1), "-i", source, "-frames:v", "1", "-vf", "scale=480:-2", f]);
-      const { data, info } = await sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-      const t = findTiles(new Uint8Array(data), info.width, info.height);
-      if (!t.ok) return null;
-      const kx = fw / info.width, ky = fh / info.height;
-      const box = (b: { x: number; y: number; w: number; h: number }) => ({ x: even(b.x * kx), y: even(b.y * ky), w: even(b.w * kx), h: even(b.h * ky) });
-      return { whole: { x: 0, y: 0, w: fw, h: fh }, left: box(t.left), right: box(t.right), stack: true as const, wholeTiles: true };
-    } finally { await fs.rm(f, { force: true }).catch(() => {}); }
+    const look = async (t: number) => {
+      const f = path.join(os.tmpdir(), `tiles-${process.pid}-${Date.now()}-${Math.round(t * 10)}-${Math.random().toString(36).slice(2, 8)}.png`);
+      try {
+        await ffmpeg(["-ss", String(t), "-i", source, "-frames:v", "1", "-vf", "scale=480:-2", f]);
+        const { data, info } = await sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+        const rgb = new Uint8Array(data);
+        return { rgb, w: info.width, h: info.height, pair: findPair(rgb, info.width, info.height) };
+      } finally { await fs.rm(f, { force: true }).catch(() => {}); }
+    };
+    const one = await look(atSec + 1);
+    if (!one.pair) return null;
+    const { pair } = one;
+    const steady = pair.from === "side" || endSec - atSec < 4
+      || (await Promise.all([(atSec + endSec) / 2, endSec - 1.5].map((t) => look(t).then((x) => samePair(pair, x.pair, one.w)).catch(() => false)))).every(Boolean);
+    const kx = fw / one.w, ky = fh / one.h;
+    const box = (b: { x: number; y: number; w: number; h: number }) => ({ x: even(b.x * kx), y: even(b.y * ky), w: even(b.w * kx), h: even(b.h * ky) });
+    const pics: [Box, Box] = [box(pictureIn(one.rgb, one.w, pair.first)), box(pictureIn(one.rgb, one.w, pair.second))];
+    return { whole: { x: 0, y: 0, w: fw, h: fh }, left: box(pair.first), right: box(pair.second), stack: true as const, wholeTiles: true, pics, steady };
   } catch {
     return null;
   }
+}
+
+/** Where each of two people is in their own picture, for the square's halves: one small look each (under a cent for the two). */
+async function headsIn(source: string, m: Moment, pics: [Box, Box], dir: string): Promise<[Box | null, Box | null]> {
+  const at = m.startSec + (m.endSec - m.startSec) / 2;
+  const [a, b] = await Promise.all(pics.map((p, i) => speakerFocus(source, m, "", p, dir, at + i * 0.2)));
+  return [a, b];
 }
 
 /** Two people on screen at this moment: the Radio program page with both tiles lit, our studio's two tiles, or exactly two equal panels side by side. */
@@ -1799,6 +1842,10 @@ async function twoPeopleAt(source: string, atSec: number): Promise<boolean> {
 }
 
 export async function framingFor(job: Job, source: string, m: Moment, within: Line[], dir: string, mode: FocusMode = "shots") {
+  type Shots = { from: number; to: number; focus: Box | null }[] | null;
+  /** Both people in the clip: the vertical has them one over the other, the square side by side (squareHalves). */
+  const both = async <T extends { left: Box | null; right: Box | null }>(g: T, pics: [Box, Box]) =>
+    ({ ...g, two: { pics, heads: mode === "none" ? [null, null] : await headsIn(source, m, pics, dir) } as Two, focus: null as Box | null, focusShots: null as Shots });
   let layout = job.options?.layout ?? "auto";
   // The podcaster's account-wide default, for a recording with no layout of its own and nothing chosen on screen: used only when two people
   // are really on screen, so a solo episode is never cut in half by a default meant for two.
@@ -1828,17 +1875,25 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
   // A MilitaryVoices Radio show, two people: one over the other, each in their own tile.
   if (layout === "radio") {
     const t = await radioTiles(source, m.startSec).catch(() => null);
-    if (t) { console.log(`[${job.recordingId}]   Radio show: the two tiles stacked`); return { ...t, focus: null as Box | null, focusShots: null as { from: number; to: number; focus: Box | null }[] | null }; }
+    if (t) { console.log(`[${job.recordingId}]   Radio show: the two tiles stacked`); return both(t, [t.left, t.right]); }
   }
   // Stacked chosen on a Radio recording that was never flagged: still the two tiles, not a split of the whole program page.
   if (layout === "stacked" && (await isRadioPage(source, m.startSec))) {
     const t = await radioTiles(source, m.startSec).catch(() => null);
-    if (t) { console.log(`[${job.recordingId}]   Radio show: the two tiles stacked`); return { ...t, focus: null as Box | null, focusShots: null as { from: number; to: number; focus: Box | null }[] | null }; }
+    if (t) { console.log(`[${job.recordingId}]   Radio show: the two tiles stacked`); return both(t, [t.left, t.right]); }
   }
   // Stacked on our own studio's picture: each person's whole tile, name card and all (Riccoh's 474 lost half of Scott's card).
-  if (layout === "stacked") {
-    const st = await studioTiles(source, m.startSec);
-    if (st) { console.log(`[${job.recordingId}]   studio: the two tiles stacked, whole`); return { ...st, focus: null as Box | null, focusShots: null as { from: number; to: number; focus: Box | null }[] | null }; }
+  // "Just the speaker" on it keeps to that person's own tile, so half of the other one never shows.
+  let solo: [Box, Box] | null = null;
+  if (layout === "stacked" || layout === "single") {
+    const st = await studioTiles(source, m.startSec, m.endSec);
+    if (st && layout === "stacked" && st.steady) { console.log(`[${job.recordingId}]   studio: the two tiles, whole`); return both(st, st.pics); }
+    // The scene changes during the clip, so places found at its start are wrong later: the whole picture, everyone in it.
+    if (st && layout === "stacked") {
+      console.log(`[${job.recordingId}]   studio: the scene changes in this clip, so the whole picture`);
+      return { whole: st.whole, left: null, right: null, stack: false, keepWhole: true, two: null as Two | null, focus: null as Box | null, focusShots: null as Shots };
+    }
+    if (st?.steady) solo = st.pics;
   }
   let measured = await frameGeometry(source, m.startSec);
   // Chosen by the person: two panels stacked even when the picture isn't wider than 2 to 1 (a Zoom gallery of two), or never.
@@ -1847,11 +1902,12 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
     measured = { whole: w, left: { x: w.x, y: w.y, w: mid, h: w.h }, right: { x: w.x + mid, y: w.y, w: w.w - mid, h: w.h }, stack: true };
   }
   if (layout === "single" && measured.stack) measured = { whole: measured.whole, left: null, right: null, stack: false } as typeof measured;
+  if (measured.stack && measured.left && measured.right) return both(measured, [measured.left, measured.right]);
   let focus: Box | null = null;
   let focusShots: { from: number; to: number; focus: Box | null }[] | null = null;
   if (mode === "one" && !measured.stack && process.env.ANTHROPIC_API_KEY) {
     focus = await speakerFocus(source, m, within.map((l) => l.text).join(" "), measured.whole, dir);
-    return { ...measured, focus, focusShots };
+    return { ...measured, solo, focus, focusShots };
   }
   if (mode === "shots" && !measured.stack && process.env.ANTHROPIC_API_KEY) {
     // One camera, or a produced show cutting between cameras: find who's
@@ -1888,7 +1944,7 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
     console.log(`[${job.recordingId}]   speaker focus: ${shots.length} shot(s), ${[focus, ...(focusShots ?? []).map((x) => x.focus)].filter(Boolean).length} framed`);
   }
   // ffmpeg frames a single speaker; only Creatomate follows a camera that cuts.
-  return { ...measured, focus, focusShots };
+  return { ...measured, solo, focus, focusShots };
 }
 
 /**

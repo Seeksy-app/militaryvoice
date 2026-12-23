@@ -74,8 +74,16 @@ export function findTiles(rgb: Uint8Array, w: number, h: number): TileAnalysis {
   // The background: the top band of the frame, which must be one flat colour.
   const top: number[][] = [[], [], []];
   for (let y = 0; y < Math.max(2, Math.round(h * 0.05)); y++) for (let x = 0; x < w; x += 2) for (let c = 0; c < 3; c++) top[c].push(rgb[at(x, y) + c]);
-  const bg = top.map((v) => mean(v));
-  const flat = top.every((v, c) => Math.sqrt(mean(v.map((p) => (p - bg[c]) ** 2))) < 10);
+  let bg = top.map((v) => mean(v));
+  let flat = top.every((v, c) => Math.sqrt(mean(v.map((p) => (p - bg[c]) ** 2))) < 10);
+  if (!flat) {
+    // The show's logo in a corner of that band (23 Dec 2026): still flat when nearly all of it is one colour.
+    bg = top.map((v) => [...v].sort((x, y) => x - y)[v.length >> 1]);
+    const n = top[0].length;
+    let near = 0;
+    for (let i = 0; i < n; i++) if (top.every((v, c) => Math.abs(v[i] - bg[c]) <= 8)) near++;
+    flat = near / n >= 0.85;
+  }
   if (!flat) return { ok: false, why: "no flat background" };
   const off = (x: number, y: number) => { const i = at(x, y); return Math.max(Math.abs(rgb[i] - bg[0]), Math.abs(rgb[i + 1] - bg[1]), Math.abs(rgb[i + 2] - bg[2])) > 24; };
   // Columns that are picture across the middle of the frame.
