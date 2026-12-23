@@ -240,6 +240,7 @@ import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
 import { claimTracksJob, onTracksEgressEnded, onTracksJoin, reconcileTracks, registerRecordingTracks } from "./recordingTracks.js";
+import { voicedGuest } from "./voicedGuest.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds, voicedProduction } from "./hosting.js";
 import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
 import { DEFAULT_INTRO, fillIntro, introProblem } from "../shared/introLine.js";
@@ -9508,8 +9509,8 @@ export function registerRoutes(app: Express): void {
       try { e = rec.episodeEdit ? JSON.parse(rec.episodeEdit) : null; } catch { e = null; }
       const pv = e?.voiced;
       const sentWith = await guestForRecording(rec.id).catch(() => null);
-      const named = typeof req.body?.guestName === "string" ? req.body.guestName.trim().slice(0, 120) : undefined;
-      const guestName = named ?? pv?.guestName ?? sentWith?.name;
+      // The guest saved in the editor's Guest card counts here as it does when the episode is saved (23 Dec 2026).
+      const guestName = voicedGuest(req.body?.guestName, await storage.getSetting(`cardguest:${rec.id}`).catch(() => null), pv?.guestName, sentWith?.name);
       const template = preset.introTemplate?.trim() || DEFAULT_INTRO;
       const levels = { voiceLufs: preset.voiceLufs, leadDb: preset.leadDb, underDb: preset.underDb, swellDb: preset.swellDb, leadSec: preset.leadSec, fadeSec: preset.fadeSec, tailSec: preset.tailSec };
       const music = preset.bedKey ? await signedRecordingUrl(preset.bedKey, 900).catch(() => "") : "";
