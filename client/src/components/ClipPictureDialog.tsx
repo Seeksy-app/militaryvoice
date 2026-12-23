@@ -82,7 +82,7 @@ export const thumbnailLabel = (c: ClipRow) => (readPoster(c)?.by === "host" ? "C
 export function ClipPictureDialog({ c, open, onOpenChange, from }: { c: ClipRow; open: boolean; onOpenChange: (v: boolean) => void; /** Open on this moment (seconds in): where they paused in Trim this clip. */ from?: number }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[94vh] gap-3 overflow-y-auto sm:max-w-2xl" data-testid="clip-picture">
+      <DialogContent className="max-h-[94vh] gap-3 overflow-y-auto sm:max-w-3xl" data-testid="clip-picture">
         <DialogHeader>
           <DialogTitle>{thumbnailLabel(c)}</DialogTitle>
           <DialogDescription>What people see before the clip plays. It saves on its own, and the video doesn't change.</DialogDescription>
@@ -235,7 +235,8 @@ function Picker({ c, onDone, from }: { c: ClipRow; onDone: () => void; from?: nu
     : poster?.changed?.length ? "The clip was updated after you made this thumbnail. Save it again to put it back on." : "";
   const [w, h] = SIZE[shape];
   const box = personBox(split, who === 1 ? 1 : 0, top);
-  const people = split?.axis === "x" ? (["Left", "Right"] as const) : (["Top", "Bottom"] as const);
+  const twoPeople = shapes.some((s) => splitOf(s));
+  const people = (split ? split.axis === "x" : shape === "wide") ? (["Left", "Right"] as const) : (["Top", "Bottom"] as const);
   const seg = (on: boolean) => `min-h-[36px] flex-1 rounded-sm px-2 text-[13px] font-semibold ${on ? "bg-[#053877] text-white dark:bg-white dark:text-[#04102b]" : "text-foreground hover:bg-background"}`;
   if (failed) return (
     <div className="rounded-md border border-border p-4 text-sm" data-testid="clip-picture-failed">
@@ -244,15 +245,18 @@ function Picker({ c, onDone, from }: { c: ClipRow; onDone: () => void; from?: nu
     </div>
   );
   return (
-    <div className={shape === "wide" ? "min-w-0 space-y-4" : "grid min-w-0 gap-4 items-start sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-6"}>
-      <div className="relative mx-auto w-fit overflow-hidden rounded-md bg-black">
-        <canvas ref={canvas} width={w} height={h} role="img" aria-label="The clip's picture" className={shape === "vertical" ? "block h-[min(38vh,30rem)] w-auto sm:h-[min(62vh,30rem)]" : shape === "square" ? "block h-auto w-[min(17rem,70vw)] sm:w-[18rem]" : "block h-auto w-full max-w-[36rem]"} data-testid="clip-picture-canvas" />
+    <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,11fr)_minmax(0,10fr)] sm:gap-6">
+      {/* One area for every shape: the picture fits inside it, whole, so nothing else moves when they switch (Andrew, 23 Dec). */}
+      <div className="flex h-[min(38vh,20rem)] items-center justify-center rounded-md bg-muted [container-type:size] sm:h-[min(60vh,28rem)]" data-testid="clip-picture-stage">
+      <div className="relative shrink-0 overflow-hidden rounded-md bg-black" style={{ width: `min(100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
+        <canvas ref={canvas} width={w} height={h} role="img" aria-label="The clip's picture" className="block h-full w-full" data-testid="clip-picture-canvas" />
         {/* Whose moment they're choosing: a line round that person. */}
         {split && !mine && who !== "both" && <span className="pointer-events-none absolute border-2 border-[#F0A71F]" style={{ left: `${box[0] * 100}%`, top: `${box[1] * 100}%`, width: `${box[2] * 100}%`, height: `${box[3] * 100}%` }} aria-hidden />}
         {split && !mine && ([0, 1] as const).map((p) => { const b = personBox(split, p, top); return <button key={p} type="button" onClick={() => setWho(p)} aria-label={`Choose the ${people[p].toLowerCase()} person's moment`} className="absolute" style={{ left: `${b[0] * 100}%`, top: `${b[1] * 100}%`, width: `${b[2] * 100}%`, height: `${b[3] * 100}%` }} data-testid={`clip-picture-person-${p}`} />; })}
         {!clip && !mine && <span className="absolute inset-0 flex items-center justify-center text-white"><Loader2 className="h-6 w-6 animate-spin" /></span>}
       </div>
-      <div className={`flex min-w-0 flex-col gap-4 ${shape === "wide" ? "" : "sm:h-full"}`}>
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 sm:h-full">
         {shapes.length > 1 && (
           <div className="flex gap-1 rounded-md bg-muted p-1" role="group" aria-label="Which shape">
             {shapes.map((s) => <button key={s} type="button" onClick={() => setShape(s)} disabled={busy} aria-pressed={shape === s} className={seg(shape === s)} data-testid={`clip-picture-shape-${s}`}>{NAME[s]}</button>)}
@@ -265,12 +269,13 @@ function Picker({ c, onDone, from }: { c: ClipRow; onDone: () => void; from?: nu
             <p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">It fills the frame, so the edges may be cut off{shapes.length > 1 ? ". Check each shape above." : "."}</p>
           </div>
         )}
-        {split && !mine && (
+        {/* Kept in place on a shape that shows both together: one moment there is both people's. */}
+        {twoPeople && !mine && (
           <div>
             <p className="mb-1.5 text-[13px] font-semibold">Whose picture?</p>
             <div className="flex gap-1 rounded-md bg-muted p-1" role="group" aria-label="Whose picture">
-              {people.map((n, i) => <button key={n} type="button" onClick={() => setWho(i as 0 | 1)} disabled={busy} aria-pressed={who === i} className={seg(who === i)} data-testid={`clip-picture-who-${i}`}>{n}</button>)}
-              <button type="button" onClick={() => setWho("both")} disabled={busy} aria-pressed={who === "both"} className={seg(who === "both")} data-testid="clip-picture-who-both">Both</button>
+              {people.map((n, i) => <button key={n} type="button" onClick={() => setWho(i as 0 | 1)} disabled={busy || !split} aria-pressed={!!split && who === i} className={`${seg(!!split && who === i)} ${split ? "" : "opacity-40"}`} data-testid={`clip-picture-who-${i}`}>{n}</button>)}
+              <button type="button" onClick={() => setWho("both")} disabled={busy} aria-pressed={!split || who === "both"} className={seg(!split || who === "both")} data-testid="clip-picture-who-both">Both</button>
             </div>
           </div>
         )}
