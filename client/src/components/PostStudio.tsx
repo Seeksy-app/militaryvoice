@@ -1824,32 +1824,47 @@ const PLACES = [
   { label: "Bottom", pos: 0.9 },
 ] as const;
 
+const sameLook = (a: CaptionLook, b: CaptionLook) => a.scale === b.scale && (a.pos ?? null) === (b.pos ?? null);
+/** Soft top and bottom edges for the blur over a clip's own captions. */
+const FADE = "linear-gradient(to bottom, transparent, #000 5px, #000 calc(100% - 5px), transparent)";
+
 /**
- * The vertical clip, drawn small, with the band and captions where the remake will put them: the
- * worker's own layout (captionLayout in agent/wordCaptions.ts) in proportion, so what you see is
- * what you get.
+ * The vertical clip, drawn small. Until something changes it's the clip as it is, with its own band and captions (they're
+ * in the video). A new title or subtitle draws the new band over the old one. A new size or place for the captions draws
+ * a sample line where the remake will put them: the worker's own layout (captionLayout in agent/wordCaptions.ts) in
+ * proportion, so what you see is what you get. The clip's own captions are blurred away under it, so there's only ever one
+ * line to read (Andrew via PM, 23 Dec: the two sat on top of each other).
  */
 function CaptionPreview({ c, title, subtitle, look }: { c: ClipRow; title: string; subtitle: string; look: CaptionLook }) {
   const W = 200, H = Math.round((W * 16) / 9);
   const band = Math.round((220 / 1920) * H);
-  const size = 0.066 * W * Math.min(1.8, Math.max(0.6, look.scale));
-  const lead = size * 1.24;
-  const h = lead * 2 + size * 0.5;
-  const centre = H * (look.pos ?? 0.82);
-  const top = Math.max(band + H * 0.015, Math.min(H - h - H * 0.02, centre - h / 2));
+  const at = (l: CaptionLook) => {
+    const size = 0.066 * W * Math.min(1.8, Math.max(0.6, l.scale));
+    const lead = size * 1.24;
+    const h = lead * 2 + size * 0.5;
+    return { size, lead, h, top: Math.max(band + H * 0.015, Math.min(H - h - H * 0.02, H * (l.pos ?? 0.82) - h / 2)) };
+  };
+  const now = readLook(c.captionStyle);
+  const moved = !sameLook(look, now);
+  const { size, lead, h, top } = at(look), old = at(now);
+  const newBand = title !== c.title || subtitle !== c.subtitle;
+  // Its saved picture when it has one: the video at one second can catch someone's eyes shut.
+  const saved = (c as { posterUrls?: { vertical?: string } }).posterUrls?.vertical;
   const src = c.verticalUrl || c.squareUrl || c.url;
   const word: React.CSSProperties = { WebkitTextStroke: `${Math.max(1, size * 0.12)}px #000`, paintOrder: "stroke fill" };
   return (
     <div className="relative mx-auto overflow-hidden rounded-xl bg-black shadow-lg" style={{ width: W, height: H }} data-testid="caption-preview">
-      {src && <video src={`${src}#t=1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />}
-      <div className="absolute inset-x-0 top-0 flex flex-col items-center justify-center px-2 text-center" style={{ height: band, background: "#000741" }}>
+      {saved ? <img src={saved} alt="" className="absolute inset-0 h-full w-full object-cover" /> : src && <video src={`${src}#t=1`} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />}
+      {/* Its own captions, blurred out. A clip with no vertical shape is cropped here, so they could be anywhere: all of it. */}
+      {moved && <div aria-hidden className="absolute inset-x-0" style={{ ...(c.verticalUrl ? { top: old.top - 6, height: old.h + 12, maskImage: FADE, WebkitMaskImage: FADE } : { top: 0, height: H }), background: "rgba(16,24,40,0.3)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }} data-testid="caption-preview-cover" />}
+      {newBand && <div className="absolute inset-x-0 top-0 flex flex-col items-center justify-center px-2 text-center" style={{ height: band, background: "#000741" }} data-testid="caption-preview-band">
         <p className="line-clamp-1 text-[9px] font-extrabold leading-tight text-white">{title || "Your title"}</p>
         {subtitle && <p className="line-clamp-1 text-[6px] font-bold uppercase tracking-wide" style={{ color: "#F0A71F" }}>{subtitle}</p>}
-      </div>
-      <div className="absolute inset-x-0 flex flex-col items-center justify-center text-center" style={{ top, height: h, fontFamily: "Montserrat, 'Arial Black', sans-serif", fontWeight: 800, fontSize: size, lineHeight: `${lead}px`, color: "#fff" }}>
+      </div>}
+      {moved && <div className="absolute inset-x-0 flex flex-col items-center justify-center text-center" data-testid="caption-preview-sample" style={{ top, height: h, fontFamily: "Montserrat, 'Arial Black', sans-serif", fontWeight: 800, fontSize: size, lineHeight: `${lead}px`, color: "#fff" }}>
         <span style={word}>That's when I knew</span>
         <span style={word}>we had to <span className="rounded px-0.5" style={{ background: "#F0A71F", WebkitTextStroke: "0" }}>keep</span> going</span>
-      </div>
+      </div>}
     </div>
   );
 }
@@ -1870,7 +1885,7 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
     if (open) { setTitle(c.title); setSubtitle(c.subtitle); setIdeas([]); setLook(readLook(c.captionStyle)); setCaption(c.caption ?? ""); }
   }, [open, c.title, c.subtitle, c.captionStyle, c.caption]);
   const startLook = readLook(c.captionStyle);
-  const videoChanged = title !== c.title || subtitle !== c.subtitle || look.scale !== startLook.scale || (look.pos ?? null) !== (startLook.pos ?? null);
+  const videoChanged = title !== c.title || subtitle !== c.subtitle || !sameLook(look, startLook);
   const captionChanged = caption !== (c.caption ?? "");
   const suggest = async () => {
     setThinking(true);
@@ -1945,7 +1960,7 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
         </div>
         <div>
           <CaptionPreview c={c} title={title} subtitle={subtitle} look={look} />
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">How the vertical clip will look. Square and wide follow the same size and place.</p>
+          <p className="mt-2 text-center text-[11px] text-muted-foreground [text-wrap:balance]">{sameLook(look, startLook) ? "Your vertical clip as it is now. Change the captions to see how they'll look." : "A sample line in the new size and place. Square and wide match it."}</p>
         </div>
         </div>
         <div className="flex justify-end gap-2 pt-2">
