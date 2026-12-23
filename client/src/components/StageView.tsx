@@ -242,7 +242,8 @@ export function useStageRoom(
       .on(RoomEvent.RoomMetadataChanged, readMeta)
       .on(RoomEvent.DataReceived, (payload: Uint8Array, p, _k, topic?: string) => {
         // An interim line replaces the one before it until the final one; a blank one clears it. Only the room's
-        // captioner may set it: a line from anyone else, or with no sender, is dropped.
+        // captioner may set it: a line from anyone else the page can see is dropped. A line with no sender is kept, since
+        // the captioner joins hidden (fromCaptioner).
         const c = readCaption(payload, topic);
         if (c !== undefined && fromCaptioner(p, room.name)) setCaption(c);
       })
