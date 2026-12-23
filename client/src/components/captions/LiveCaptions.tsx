@@ -193,7 +193,7 @@ function CaptionsSwitch({ on, onChange, locked, saving }: { on: boolean; onChang
       <span className="min-w-0">
         <span className="block text-sm font-semibold text-[#101828]" id="cc-switch-label">Live captions</span>
         <span className="mt-0.5 block text-[13px] leading-snug text-[#667085] [text-wrap:pretty]" data-testid="cc-switch-line">
-          {locked || (on ? "Words show as people talk." : "Turn them on before you record or go live.")}
+          {locked || (on ? "Ready for your next show." : "Turn them on before you record or go live.")}
         </span>
       </span>
       <button type="button" role="switch" aria-checked={on} aria-labelledby="cc-switch-label" disabled={off} onClick={() => onChange(!on)}
