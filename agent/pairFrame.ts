@@ -39,7 +39,9 @@ export function movesIn(a: Uint8Array, b: Uint8Array, w: number, t: Box): boolea
 
 /**
  * The person's picture inside their tile: without the thin line round whoever is talking, and without the plain bars either side
- * of a phone held upright. Bars are looked for above the name card, and only taken off when both sides have about the same.
+ * of a phone held upright. Bars are looked for above the name card, and only taken off when both sides have about the same, and
+ * the picture starts in a straight line down at least one of them. Somebody in front of a nearly black wall has dark sides too,
+ * but there it's their hair that ends them: taken for bars, the cut was too narrow for their head (our own test, 23 Dec).
  */
 export function pictureIn(rgb: Uint8Array, w: number, tile: Tile): Box {
   const edge = Math.max(1, Math.ceil(tile.w * 0.012));
@@ -57,9 +59,16 @@ export function pictureIn(rgb: Uint8Array, w: number, tile: Tile): Box {
   while (l < t.w / 2 && plain(t.x + l)) l++;
   while (r < t.w / 2 && plain(t.x + t.w - 1 - r)) r++;
   const bars = l >= t.w * 0.06 && r >= t.w * 0.06 && Math.abs(l - r) <= t.w * 0.06 && t.w - l - r >= t.w * 0.2;
+  // How much of the column just past the bar (`into` the picture: 1 from the left, -1 from the right) isn't the bar's colour.
+  const line = (bar: number, into: 1 | -1) => {
+    const at = bar + into * Math.max(2, Math.ceil(tile.w * 0.012)), mid = bar - into * 2;
+    let n = 0;
+    for (let y = t.y; y < y1; y++) if ([0, 1, 2].some((c) => Math.abs(rgb[(y * w + at) * 3 + c] - rgb[(y * w + mid) * 3 + c]) > 16)) n++;
+    return n / (y1 - t.y) >= 0.7;
+  };
   // A video's compression smears the bar's edge over a few columns: enlarged, they'd be a thin dark line down the side.
   const smear = Math.max(1, Math.ceil(tile.w * 0.004));
-  return bars ? { x: t.x + l + smear, y: t.y, w: t.w - l - r - 2 * smear, h: t.h } : t;
+  return bars && (line(t.x + l, 1) || line(t.x + t.w - 1 - r, -1)) ? { x: t.x + l + smear, y: t.y, w: t.w - l - r - 2 * smear, h: t.h } : t;
 }
 
 /** Which of the two a spot is in: the one it's inside, else the nearer. */

@@ -265,3 +265,15 @@ test("Both people on a clip with one person in it: never split down the middle",
 test("the clip's view goes through to the worker", () => {
   assert.equal(parseClipOptions({ layout: "both" }).layout, "both"); assert.equal(parseClipOptions({ layout: "nonsense" }).layout, undefined);
 });
+test("a dark wall behind somebody isn't a phone's bars; real bars still go", () => {
+  const w = 480, h = 270, tile = { x: 20, y: 20, w: 215, h: 226 };
+  const draw = (at: (x: number, y: number) => number[]) => { const rgb = new Uint8Array(w * h * 3); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rgb.set(at(x, y), (y * w + x) * 3); return rgb; };
+  const head = (x: number, y: number) => ((x - 127) / 52) ** 2 + ((y - 110) / 68) ** 2 < 1, wall = [4, 7, 14];
+  const whole = pictureIn(draw((x, y) => (head(x, y) ? [170, 130, 105] : wall)), w, tile);
+  assert.ok(whole.w > 200, `the whole picture, not ${whole.w} wide`);
+  // Held upright, with bars: a light room, then a room so dark on one side that only the other bar has a clear edge.
+  for (const room of [() => [170, 165, 150], (x: number) => (x > 140 ? wall : [120, 110, 100])]) {
+    const pic = pictureIn(draw((x, y) => (x < 85 || x > 170 ? wall : head(x, y) ? [170, 130, 105] : room(x))), w, tile);
+    assert.ok(pic.x >= 85 && pic.x <= 90 && pic.w < 110, JSON.stringify(pic));
+  }
+});
