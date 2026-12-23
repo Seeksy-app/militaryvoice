@@ -192,8 +192,9 @@ const FACE: [number, number] = [0.34, 0.86];
 /**
  * Where the captions go, for a block `h` tall: its middle, and its size (1, or 0.9 when that's what it takes; never less, so a
  * podcaster's clips look alike). faces: where each head usually is, and every place we saw it (PM's order, 23 Dec 2026):
- *   1. never over anybody's eyes, nose or mouth, wherever they lean;
- *   2. in the lower half, or between two people one over the other (between: true). Elsewhere only when nothing else keeps 1;
+ *   1. never over anybody's eyes, nose or mouth where they usually are;
+ *   2. in the lower half, or between two people one over the other (between: true). Elsewhere only when nothing else keeps 1, or
+ *      when they're over a face in five looks or more. A short dip doesn't move them (PM accepted 734's);
  *   3. off the whole head where it usually is;
  *   4. a lean may brush them with hair or a chin, as little as there's room for;
  *   5. as near `want` as the rest allows.
@@ -212,7 +213,9 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
       const c = n ? lo + ((hi - lo) * k) / n : lo;
       let cost = Math.abs(c - want) * 0.05 + (scale < 1 ? 400 : 0) + (c < zone[0] || c > zone[1] ? 1e5 : 0);
       for (const { usual, looks } of faces) {
-        for (const b of [usual, ...looks]) { const on = over(c, b.y + b.h * FACE[0], b.y + b.h * FACE[1]); if (on > 0) cost += 1e6 + on * 1e3; }
+        const face = (b: Box) => over(c, b.y + b.h * FACE[0], b.y + b.h * FACE[1]);
+        if (face(usual) > 0) cost += 1e6 + face(usual) * 1e3;
+        for (const b of looks) if (face(b) > 0) cost += 2e4 + face(b) * 20;
         const on = over(c, usual.y, usual.y + usual.h);
         cost += on > 0 ? 300 + on * 20 : 0;
         cost += Math.max(...looks.map((b) => over(c, b.y, b.y + b.h)), 0) * 2 + (over(c, usual.y - air, usual.y + usual.h + air) - on) * 1;

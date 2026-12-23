@@ -188,6 +188,9 @@ test("captions: PM's order, one size, lower half or between the two, never on ey
   // Tight between two big heads: 90%, never less, over a chin or hair before a mouth or eyes.
   const a = f(300, 720), b = f(1150, 720), t = captionSpot([at(a), at(b)], 1920, 220, 212, 1070, true);
   assert.ok(t.scale === 1 || t.scale === 0.9); for (const k of [a, b]) assert.ok(clear(t, 212, k, 0.34, 0.86), JSON.stringify(t));
+  // Looking right down for a moment (734): they stay low, as far off the mouth as there's room for. Down for most of it: up.
+  const bow = f(560, 440), brief = captionSpot([at(l, l, l, bow, l, l), at(r)], 1080, 220, 212, 929), most = captionSpot([at(l, bow, bow, bow, bow, bow, l), at(r)], 1080, 220, 212, 929);
+  assert.ok(brief.centre > 900 && brief.scale >= 0.9, JSON.stringify(brief)); assert.ok(most.centre < 750, JSON.stringify(most));
   // Nothing below keeps a mouth clear: only then up over their heads.
   const deep = f(560, 520), top = captionSpot([at(deep), at(deep)], 1080, 220, 212, 929);
   assert.ok(top.centre < 650 && clear(top, 212, deep, 0.34, 0.86), JSON.stringify(top));
