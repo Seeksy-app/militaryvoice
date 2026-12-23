@@ -10,7 +10,7 @@ export type PictureSplit = { axis: "y" | "x"; at: number } | null;
 export type SavedPicture = { clipId: number; shape: string; by: string; key: string; at: string; startSec: number; look: string; top: number; split: string };
 export type ShapePicture = { key: string; at: number[]; top?: number; split?: PictureSplit };
 export type ClipPictures = {
-  poster: ({ by: "auto" | "host"; /** Shapes whose chosen picture showed the clip as it was before an edit: the moment is kept, to offer again. */ changed?: PictureShape[] } & Partial<Record<PictureShape, ShapePicture>>) | null;
+  poster: ({ by: "auto" | "host"; /** Shapes whose chosen picture showed the clip as it was before an edit: the moment is kept, to offer again. */ changed?: PictureShape[]; /** Of those, the ones whose moment was trimmed off: back to our pick, and the page says so. */ cut?: PictureShape[] } & Partial<Record<PictureShape, ShapePicture>>) | null;
   /** The pictures to show and post, by shape. {} for none: never missing, which would tell the page we don't keep pictures. */
   posterKeys: Partial<Record<PictureShape, string>>;
 };
@@ -38,7 +38,7 @@ const parse = <T,>(s: string, or: T): T => { try { return JSON.parse(s) as T; } 
 /** What the page gets for one clip. look: pictureLook, as it was hashed when each picture was saved. */
 export function picturesFor(c: Clip, rows: SavedPicture[], look: string): ClipPictures {
   const poster = {} as NonNullable<ClipPictures["poster"]>;
-  const posterKeys: ClipPictures["posterKeys"] = {}, changed: PictureShape[] = [];
+  const posterKeys: ClipPictures["posterKeys"] = {}, changed: PictureShape[] = [], cut: PictureShape[] = [];
   let theirs = false;
   for (const s of PICTURE_SHAPES) {
     if (!pictureFile(c, s)) continue;
@@ -51,7 +51,7 @@ export function picturesFor(c: Clip, rows: SavedPicture[], look: string): ClipPi
       changed.push(s);
       // The same moment of the episode, counted from the clip's new start. Trimmed away: nothing to offer but ours.
       at = at.map((t) => Math.round((t + mine.startSec - c.startSec) * 100) / 100);
-      if (at.some((t) => t < 0 || t >= c.endSec - c.startSec)) at = ours ? parse<number[]>(ours.at, []) : [];
+      if (at.some((t) => t < 0 || t >= c.endSec - c.startSec)) { cut.push(s); at = ours ? parse<number[]>(ours.at, []) : []; }
     }
     if (mine) theirs = true;
     poster[s] = { key: good?.key ?? "", at, ...(ours ? { top: ours.top, split: parse<PictureSplit>(ours.split, null) } : {}) };
@@ -60,5 +60,6 @@ export function picturesFor(c: Clip, rows: SavedPicture[], look: string): ClipPi
   if (!PICTURE_SHAPES.some((s) => poster[s])) return { poster: null, posterKeys };
   poster.by = theirs ? "host" : "auto";
   if (changed.length) poster.changed = changed;
+  if (cut.length) poster.cut = cut;
   return { poster, posterKeys };
 }

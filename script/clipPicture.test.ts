@@ -24,8 +24,14 @@ test("a new title, new captions or a trim drops the picture and keeps the moment
     assert.deepEqual(r.posterKeys, {}); assert.deepEqual(r.poster?.changed, ["vertical"]);
     assert.deepEqual(r.poster?.vertical, { key: "", at: [4.2] });
   }
-  assert.deepEqual(get({ ...clip, startSec: 102 }, [row()]).poster?.vertical?.at, [2.2], "the same moment, from the new start");
-  assert.deepEqual(get({ ...clip, startSec: 110 }, [row()]).poster?.vertical?.at, [], "trimmed away");
+  const kept = get({ ...clip, startSec: 102 }, [row()]).poster;
+  assert.deepEqual(kept?.vertical?.at, [2.2], "the same moment, from the new start"); assert.equal(kept?.cut, undefined);
+  for (const trim of [{ startSec: 110 }, { endSec: 104 }]) {
+    const gone = get({ ...clip, ...trim }, [row()]).poster;
+    assert.deepEqual(gone?.vertical?.at, [], "trimmed away"); assert.deepEqual(gone?.cut, ["vertical"], "and the page is told");
+  }
+  const t = { ...clip, startSec: 110 }, r = get(t, [row(), row({ by: "auto", key: K(3), at: "[1]", look: pictureLook(t) })]);
+  assert.equal(r.posterKeys.vertical, K(3)); assert.deepEqual(r.poster?.vertical?.at, [1]); assert.deepEqual(r.poster?.cut, ["vertical"], "ours shows instead");
   assert.deepEqual(get({ ...clip, startSec: 90 }, [row()]).poster?.vertical?.at, [14.2]);
 });
 
