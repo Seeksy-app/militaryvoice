@@ -56,7 +56,7 @@ export default function StudioControl() {
           <h1 className="mt-4 text-2xl font-bold tracking-tight [text-wrap:balance]">The MilitaryVoices studio</h1>
           <p className="mt-2 text-sm text-muted-foreground [text-wrap:pretty]">
             {access.data?.signedIn
-              ? `You're signed in as ${access.data.email}, which isn't a studio host. Ask the event's organiser to add you, or sign in with the address he added.`
+              ? `You're signed in as ${access.data.email}, which isn't a studio host. Ask the event's organizer to add you, or sign in with the address he added.`
               : "Sign in with your email to run the studio."}
           </p>
         </div>

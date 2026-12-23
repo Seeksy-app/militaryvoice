@@ -102,7 +102,7 @@ export function EventEdit({ id }: { id: number | null }) {
               <div className="col-span-2"><Field label="Production name"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="National Convention · Exhibit Hall Stage" required maxLength={120} data-testid="live-f-name" /></Field></div>
               {id === null ? (
                 <>
-                  <Field label="Client organisation">
+                  <Field label="Client organization">
                     <Select value={org} onChange={(e) => setOrg(e.target.value)} data-testid="live-f-org">
                       <option value="">Not set yet</option>
                       {(clients.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -224,7 +224,7 @@ function ClientBrand({ org }: { org: LiveOrg }) {
 
   return (
     <form onSubmit={submit} className="mt-3 border-t pt-3" style={{ borderColor: C.line }} data-testid="live-client-brand">
-      <p className="mb-1.5 text-[12px] font-semibold uppercase" style={{ fontFamily: FONT_COND, letterSpacing: ".08em", color: C.muted }}>Client's logo and colour</p>
+      <p className="mb-1.5 text-[12px] font-semibold uppercase" style={{ fontFamily: FONT_COND, letterSpacing: ".08em", color: C.muted }}>Client's logo and color</p>
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md text-[13px] font-bold" style={{ background: logo.trim() && logoOk && !broken ? "#fff" : tile.bg, color: tile.fg }} aria-hidden>
           {logo.trim() && logoOk && !broken
@@ -232,8 +232,8 @@ function ClientBrand({ org }: { org: LiveOrg }) {
             : initials(org.name)}
         </span>
         <Input value={logo} onChange={(e) => setLogo(e.target.value)} placeholder="Logo link, https://…" maxLength={500} className="min-w-0 flex-1 basis-[180px]" aria-label="Logo link" data-testid="live-brand-logo" />
-        <label className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-[13px]" style={{ borderColor: C.line }} title="Portal colour">
-          <input type="color" value={tile.bg} onChange={(e) => setColor(e.target.value)} className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0" aria-label="Portal colour" data-testid="live-brand-color" />
+        <label className="flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2 text-[13px]" style={{ borderColor: C.line }} title="Portal color">
+          <input type="color" value={tile.bg} onChange={(e) => setColor(e.target.value)} className="h-5 w-6 cursor-pointer border-0 bg-transparent p-0" aria-label="Portal color" data-testid="live-brand-color" />
           <span className="font-mono text-[12px]" style={{ color: color ? C.ink : C.muted }}>{color ? color.toUpperCase() : "Navy"}</span>
         </label>
         {color && <button type="button" className="h-9 shrink-0 px-1 text-[13px] hover:underline" style={{ color: C.muted }} onClick={() => setColor("")}>Use navy</button>}

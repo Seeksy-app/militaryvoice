@@ -134,7 +134,7 @@ export function CampaignPlanner({ signupId }: { signupId: number }) {
         <div className="bg-[#053877] px-5 py-3.5 text-white">
           <p className="text-sm font-semibold">Six posts, already designed for you</p>
           <p className="mt-0.5 text-xs text-white/85">
-            Your show, photo and time are on every one. Tick the ones you want and we post them from your accounts
+            Your show, photo and time are on every one. Check the ones you want and we post them from your accounts
             on the dates shown — nothing to download, nothing to remember.
           </p>
         </div>
@@ -272,7 +272,7 @@ export function CampaignPlanner({ signupId }: { signupId: number }) {
                           : posting
                             ? "Posting…"
                             : queued
-                              ? "Scheduled — untick to cancel"
+                              ? "Scheduled — uncheck to cancel"
                               : "Post this one for me"}
                     </label>
                   </div>
@@ -312,7 +312,7 @@ export function CampaignPlanner({ signupId }: { signupId: number }) {
                     ? needsAccount
                       ? "Pick at least one account to post from."
                       : picked.length === 0
-                        ? "Nothing ticked — nothing gets posted. Save to clear the plan."
+                        ? "Nothing checked — nothing gets posted. Save to clear the plan."
                         : `${picked.length} post${picked.length === 1 ? "" : "s"} to ${platforms.map((p) => platformLabel(p as SocialPlatform)).join(", ")} — save to schedule.`
                     : saved
                       ? [
@@ -322,8 +322,8 @@ export function CampaignPlanner({ signupId }: { signupId: number }) {
                           failed.length ? `${failed.length} failed — see the card` : "",
                         ]
                           .filter(Boolean)
-                          .join(" · ") + ". You're done here; tick another any time."
-                      : "Tick the posts you want, then save."}
+                          .join(" · ") + ". You're done here; check another any time."
+                      : "Check the posts you want, then save."}
                 </span>
               </div>
             );

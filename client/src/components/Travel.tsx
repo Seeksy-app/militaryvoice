@@ -641,7 +641,7 @@ function FlightRow({ r, best, badge, searchedFrom, searchedTo, status, phoneFare
         <label className={`mb-3 flex w-fit cursor-pointer flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-lg border px-3 py-2 text-[14px] font-semibold ${pick.on ? "border-[#0b2f63] bg-[#0b2f63] text-white" : "border-[#c9d3e3] text-[#0b2f63] dark:text-white"} ${pick.full ? "cursor-not-allowed opacity-60" : ""}`} data-testid={`pick-${r.i}`}>
           <input type="checkbox" checked={pick.on} disabled={pick.full} onChange={pick.toggle} className="h-[18px] w-[18px] cursor-pointer accent-white disabled:cursor-not-allowed" />
           Ask about this flight
-          {pick.full && <span className="text-[12.5px] font-normal text-muted-foreground">Up to 3. Untick one to swap.</span>}
+          {pick.full && <span className="text-[12.5px] font-normal text-muted-foreground">Up to 3. Uncheck one to swap.</span>}
         </label>
       )}
       {/* Target v2, left to right: the airline, its legs | the tags and Baggage & eligibility | the price, the button. */}
@@ -714,7 +714,7 @@ function CallOffer({ airlines, live, picking, onStart }: { airlines: string[]; l
       <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#F0A71F] text-[#1a1200] sm:flex"><PhoneCall className="h-5 w-5" /></span>
       <div className="min-w-0 flex-1">
         <p className="text-[16px] font-semibold text-balance" style={HEAD}>{picking ? <>Pick up to 3 flights and we'll call for their military&nbsp;fare.</> : <>We can call {list(airlines)} for your military fare and tell you what they&nbsp;quote.</>}</p>
-        <p className="text-[13px] text-muted-foreground text-balance">{picking ? "Tick “Ask about this flight” on the ones you'd book. Same airline or different ones: we call each airline once." : <>Their military fares aren't online. Our automated caller asks for your flights and reports back here. It never books, pays or gives your&nbsp;details.</>}{live ? "" : " We'll save your trip and call once it's switched on."}</p>
+        <p className="text-[13px] text-muted-foreground text-balance">{picking ? "Check “Ask about this flight” on the ones you'd book. Same airline or different ones: we call each airline once." : <>Their military fares aren't online. Our automated caller asks for your flights and reports back here. It never books, pays or gives your&nbsp;details.</>}{live ? "" : " We'll save your trip and call once it's switched on."}</p>
       </div>
       {!picking && (
         <button type="button" onClick={onStart} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-[#053877] px-6 py-3 text-[15px] font-semibold text-white" data-testid="travel-call">
@@ -737,7 +737,7 @@ function PickBar({ n, airlines, live, confirming, pending, error, onNext, onBack
             <p className="text-[13px] text-muted-foreground text-balance">{live ? "What they quote shows up here, flight by flight, usually within a few minutes." : "We'll save your trip and call once it's switched on."}</p>
           </> : <>
             <p className="text-[15.5px] font-bold tabular-nums text-[#0b1b33] dark:text-white" data-testid="travel-pick-count">{n} of 3 picked</p>
-            <p className="text-[13px] text-muted-foreground text-balance">{n ? `We'll call ${list(airlines)}.` : "Tick up to 3 flights, on one airline or several."}</p>
+            <p className="text-[13px] text-muted-foreground text-balance">{n ? `We'll call ${list(airlines)}.` : "Check up to 3 flights, on one airline or several."}</p>
           </>}
           {error && <p className="mt-0.5 text-[13px] font-medium text-[#b42318]" role="alert">{error}</p>}
         </div>

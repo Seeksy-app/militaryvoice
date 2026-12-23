@@ -1099,8 +1099,8 @@ export default function CreatorEdition() {
             <h3 className="ex-h">Six clips, cut on their <span className="nw">own.</span></h3>
             <img className="shot" src={IMG("ex-film.jpg")} alt="Six clips from the sample episode, each with its title, the show's name and word-by-word captions" />
             <h3 className="ex-h two">Then pick how the captions <span className="nw">look.</span></h3>
-            <img className="shot" src={IMG("ex-styles.jpg")} alt="Five caption styles on one clip, Headline picked, above the controls for colour, font, size, words per line, position, outline and animation" />
-            <p className="cap" style={{ marginTop: 14 }}>Every clip comes in 9:16, 1:1 and 16:9, with its title, the show's name and word-by-word captions in your colours. Sample <span className="nw">screens.</span></p>
+            <img className="shot" src={IMG("ex-styles.jpg")} alt="Five caption styles on one clip, Headline picked, above the controls for color, font, size, words per line, position, outline and animation" />
+            <p className="cap" style={{ marginTop: 14 }}>Every clip comes in 9:16, 1:1 and 16:9, with its title, the show's name and word-by-word captions in your colors. Sample <span className="nw">screens.</span></p>
             <Folio n={19} name="Pōstify" side="r" />
           </section>
         </Frame>

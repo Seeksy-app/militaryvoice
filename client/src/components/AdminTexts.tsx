@@ -74,7 +74,7 @@ export function AdminTexts({ eventId }: { eventId: number }) {
         <p className="text-xs font-bold uppercase tracking-wider text-[#8a5a00]">Show-day texts</p>
         <h2 className="mt-1 text-2xl font-bold text-[#000741] dark:text-white">Text the lineup</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          For the moments email is too slow: "you're on in 10", the green room link. Every text starts with MilitaryVoices.io, the first one tells them how to stop, and a STOP reply is honoured for good. Replies show up below and in Slack.
+          For the moments email is too slow: "you're on in 10", the green room link. Every text starts with MilitaryVoices.io, the first one tells them how to stop, and a STOP reply is honored for good. Replies show up below and in Slack.
         </p>
         {!data.configured && (
           <div className="mt-4 flex gap-3 rounded-xl border border-[#F0A71F]/50 bg-[#F0A71F]/10 p-4 text-sm" data-testid="texts-not-configured">

@@ -394,7 +394,7 @@ const STARTING_ACTUALS: Actual[] = [
   { group: "Show-day usage", label: "ElevenLabs top-up", note: "voices for Alex's intros and spots; topped up on show day", amount: 0, status: "enter" },
   { group: "Show-day usage", label: "LiveAvatar credits", note: "Alex's video avatar; ran out on show day", amount: 0, status: "enter" },
   { group: "Show-day usage", label: "Cloudflare R2 storage", note: "about 45 GB: the day's recordings, the on-demand and every show's cut", amount: 0.7, status: "estimate" },
-  { group: "Awards", label: "Excellence in Storytelling plaque", note: "9×12 walnut-finish plaque, full-colour brass plate with the NMPD logo, engraved", amount: 65, status: "estimate" },
+  { group: "Awards", label: "Excellence in Storytelling plaque", note: "9×12 walnut-finish plaque, full-color brass plate with the NMPD logo, engraved", amount: 65, status: "estimate" },
   { group: "Awards", label: "Plaque shipping", note: "insured UPS Ground or USPS Priority, anywhere in the US, 2–5 days", amount: 18, status: "estimate" },
 ];
 

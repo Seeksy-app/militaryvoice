@@ -331,7 +331,7 @@ export default function Landing({ slug }: Props) {
     },
     {
       icon: BellRing,
-      title: "Follow your favourite creators",
+      title: "Follow your favorite creators",
       body: "Tap Remind me on a show. We send add-to-calendar links for Google, Outlook and Apple, and a text if you want one.",
     },
     {

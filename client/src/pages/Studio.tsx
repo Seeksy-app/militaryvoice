@@ -126,12 +126,12 @@ export function readFrame(
   const off = Math.abs(cx - 0.5);
   const framing: SetupCheck =
     off > 0.17
-      ? { key: "framing", label: "Framing", state: "warn", note: `You're sitting well to the ${cx < 0.5 ? "left" : "right"} of frame. Centre yourself — the lower third covers the bottom of the picture.` }
+      ? { key: "framing", label: "Framing", state: "warn", note: `You're sitting well to the ${cx < 0.5 ? "left" : "right"} of frame. Center yourself — the lower third covers the bottom of the picture.` }
       : cy > 0.66
         ? { key: "framing", label: "Framing", state: "warn", note: "You're low in frame. Raise the camera to eye level — on a couple of books if you have to." }
         : cy < 0.3
           ? { key: "framing", label: "Framing", state: "warn", note: "There's a lot of room above your head. Tilt down, or raise your chair." }
-          : { key: "framing", label: "Framing", state: "good", note: "Centred, at about eye level." };
+          : { key: "framing", label: "Framing", state: "good", note: "Centered, at about eye level." };
 
   return [light, background, framing];
 }

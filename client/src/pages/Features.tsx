@@ -220,7 +220,7 @@ const FAQ: [string, string][] = [
   ["What does Pōstify cost?", "Clips use credits. Each plan comes with credits every month, and Pōstify shows the cost before you start."],
   ["Do I need to install anything?", "No. The Studio, Pōstify and your stats all run in the browser."],
   ["Will viewers see someone who's backstage?", "No. Viewers and the recording only get the people on stage. Someone backstage can talk with you, but their mic and camera never reach your audience."],
-  ["What if a guest's name comes out spelled wrong?", "Open the episode and press Fix a misspelled name. Type the right spelling once, and we fix it in the transcript, captions, title, notes and any clips you tick."],
+  ["What if a guest's name comes out spelled wrong?", "Open the episode and press Fix a misspelled name. Type the right spelling once, and we fix it in the transcript, captions, title, notes and any clips you check."],
   ["Can I try my Studio before a guest joins?", "Yes. Add a practice guest: a stand-in picture in a guest's spot, so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live."],
 ];
 

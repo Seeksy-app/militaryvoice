@@ -820,7 +820,7 @@ function YouTubeEpisodes({ h, ready, onDone }: { h: Hosted; ready: boolean; onDo
           soon: "Posting to YouTube in the next few minutes",
           failed: `Didn't post: ${yt.error || "try again"}`,
           "draft-always": "Goes up when you publish it",
-          "draft-ask": "Not out yet. Tick YouTube when you publish it.",
+          "draft-ask": "Not out yet. Check YouTube when you publish it.",
           none: "Not on YouTube",
         }[row.kind];
         let act: { label: string; run: () => void; quiet?: boolean; channel?: boolean; id: string } | { label: string; href: string } | null = null;
@@ -1711,7 +1711,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                             <option value="unlisted">Unlisted</option>
                             <option value="private">Private</option>
                           </Select>
-                          {!ytOn && <p className="w-full text-[11px] leading-4 text-muted-foreground">Tick YouTube to post this one there&nbsp;too.</p>}
+                          {!ytOn && <p className="w-full text-[11px] leading-4 text-muted-foreground">Check YouTube to post this one there&nbsp;too.</p>}
                         </li>
                       ) : (
                         <li className="text-xs text-muted-foreground">Your YouTube channel too? <a href="/host/dashboard/social" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">Connect YouTube</a> first.</li>
@@ -1721,7 +1721,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                           <label className="flex items-center gap-2"><input type="checkbox" checked={clipsOn} onChange={(e) => setClipsOn(e.target.checked)} className="h-4 w-4" data-testid="hosting-publish-clips" /> Post associated clips?</label>
                           <p className="ml-6 mt-0.5 text-[11px] leading-4 text-muted-foreground">{clipsOn
                             ? <>Posts to {andList(clipWhere.map(netName))} once the episode is&nbsp;out. {clipPlan.clips === 1 ? "The clip goes" : `The ${clipPlan.clips} clips go`} on your posting queue, one at a&nbsp;time. {clipAccounts.length > 1 && <button type="button" onClick={() => setClipChange((x) => !x)} className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid="hosting-clips-change">Change</button>}</>
-                            : <>Left unticked, nothing posts. You can schedule or post {clipPlan.clips === 1 ? "it" : "them"} yourself in&nbsp;Social.</>}</p>
+                            : <>Left unchecked, nothing posts. You can schedule or post {clipPlan.clips === 1 ? "it" : "them"} yourself in&nbsp;Social.</>}</p>
                           {clipsOn && clipChange && (
                             <div className="ml-6 mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs" data-testid="hosting-clips-accounts">
                               {clipAccounts.map((a) => (

@@ -243,7 +243,7 @@ function Rows({ rows, all, ros, tz, speakers, canEdit, pid, editing, setEditing,
 
 /** What the State column says, most urgent first. */
 function rowState(x: Session, ros: Ros, speakers: Map<number, Speaker>): [string, Tone] {
-  if (x.status === "cancelled") return ["Cancelled", "muted"];
+  if (x.status === "cancelled") return ["Canceled", "muted"];
   if (x.mvOnly) return ["MV and crew only", "info"];
   if (x.scripts.some((s) => s.state === "draft" && s.draftedBy === "alex")) return ["✦ Alex draft", "alex"];
   if (x.people.some((p) => { const s = speakers.get(p.speakerId); return s && !s.bio && !s.photoUrl; })) return ["! No bio or photo", "bad"];
@@ -308,7 +308,7 @@ function SessionForm({ pid, tz, stageId, day, days, speakers, session, startAfte
         <Field label="Day"><Select value={f.day} onChange={(e) => set("day", e.target.value)}>{days.map((d) => <option key={d} value={d}>{dayTab(d)}</option>)}</Select></Field>
         <Field label="Starts"><Input type="time" value={f.start} onChange={(e) => { const len = minutes(f.end) - minutes(f.start); setF((x) => ({ ...x, start: e.target.value, end: addMinutes(e.target.value, Math.max(len, 5)) })); }} /></Field>
         <Field label="Ends"><Input type="time" value={f.end} onChange={(e) => set("end", e.target.value)} /></Field>
-        <Field label="Status"><Select value={f.status} onChange={(e) => set("status", e.target.value as Session["status"])}><option value="draft">Draft</option><option value="confirmed">Confirmed</option><option value="cancelled">Cancelled</option></Select></Field>
+        <Field label="Status"><Select value={f.status} onChange={(e) => set("status", e.target.value as Session["status"])}><option value="draft">Draft</option><option value="confirmed">Confirmed</option><option value="cancelled">Canceled</option></Select></Field>
       </div>
       <div>
         <p className="mb-1 text-[12px] font-semibold uppercase" style={{ fontFamily: FONT_COND, letterSpacing: ".08em", color: C.muted }}>On stage</p>

@@ -236,7 +236,7 @@ function ZoomPicker({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
         <DialogHeader>
           <DialogTitle>Import from Zoom</DialogTitle>
           <DialogDescription>
-            {months === 3 ? "Your cloud recordings from the last 3 months." : "Your cloud recordings from the last year."} Tick the ones you want in your Library; each comes in as its own episode.
+            {months === 3 ? "Your cloud recordings from the last 3 months." : "Your cloud recordings from the last year."} Check the ones you want in your Library; each comes in as its own episode.
           </DialogDescription>
         </DialogHeader>
         {recs.isLoading ? (
@@ -277,7 +277,7 @@ function ZoomPicker({ open, onOpenChange }: { open: boolean; onOpenChange: (v: b
           <div className="flex items-center gap-2">
             {left.length > 1 && (
               <Button variant="ghost" size="sm" className="rounded-full text-muted-foreground" disabled={busy} onClick={() => setPicked(picked.length === left.length ? [] : left.map((r) => r.uuid))}>
-                {picked.length === left.length ? "Clear" : "Tick all"}
+                {picked.length === left.length ? "Clear" : "Check all"}
               </Button>
             )}
             <Button size="sm" className="rounded-full" disabled={busy || picked.length === 0} onClick={() => void bring()} data-testid="zoom-import-selected">

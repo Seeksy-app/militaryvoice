@@ -580,7 +580,7 @@ export function GuestInvites({ prefill, shows = [], showId }: { prefill?: { name
                 I'll send {where === "zoom" ? "the Zoom link" : "the link"} in a separate email
               </label>
               {needLink
-                ? <p className="text-xs font-medium text-red-700" role="alert" data-testid="invite-need-link">{where === "zoom" ? "Paste your Zoom link" : "Paste the link your guest opens"}, or tick the box if you'll send it yourself.</p>
+                ? <p className="text-xs font-medium text-red-700" role="alert" data-testid="invite-need-link">{where === "zoom" ? "Paste your Zoom link" : "Paste the link your guest opens"}, or check the box if you'll send it yourself.</p>
                 : <p className="text-xs text-muted-foreground">{linkLater ? "We'll tell your guest the link is coming from you." : where === "zoom" ? "Make the meeting in Zoom and paste its link here." : `Your guest joins you in ${OUTSIDE[where as keyof typeof OUTSIDE].name} with this link.`}</p>}
               </>}
             </div>

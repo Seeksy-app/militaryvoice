@@ -298,7 +298,7 @@ function mock(as: As, method: string, path: string, body: any): unknown {
     if (!anyMv) deny();
     const o = d.orgs.find((x) => x.id === Number(parts[1])); if (!o) throw new LiveError(404, "That organization isn't here.");
     if (body?.logoUrl !== undefined && body.logoUrl !== "" && !/^https:\/\//.test(body.logoUrl)) throw new LiveError(400, "Logo links start with https://.");
-    if (body?.brandColor !== undefined && body.brandColor !== "" && !/^#[0-9a-f]{6}$/i.test(body.brandColor)) throw new LiveError(400, "Brand colours are written #RRGGBB.");
+    if (body?.brandColor !== undefined && body.brandColor !== "" && !/^#[0-9a-f]{6}$/i.test(body.brandColor)) throw new LiveError(400, "Brand colors are written #RRGGBB.");
     if (body?.logoUrl !== undefined) o.logoUrl = body.logoUrl;
     if (body?.brandColor !== undefined) o.brandColor = body.brandColor.toLowerCase();
     return o;

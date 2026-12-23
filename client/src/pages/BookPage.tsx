@@ -277,7 +277,7 @@ export function BookingManage({ handle, token }: { handle: string; token: string
       <div className="mx-auto w-full max-w-[560px] rounded-2xl border border-border bg-card p-6" data-testid="book-confirm">
         {cancelled ? (
           <>
-            <h1 className="text-xl font-bold tracking-tight text-[#000741] [text-wrap:balance] dark:text-white">This meeting is cancelled</h1>
+            <h1 className="text-xl font-bold tracking-tight text-[#000741] [text-wrap:balance] dark:text-white">This meeting is canceled</h1>
             <p className="mt-1 text-sm text-muted-foreground">{dayIn(b.start, tz)}, {timeIn(b.start, tz)} with {b.hostName}. We let you both know.</p>
             <Link href={`/${b.handle}/book`} className={`${navyBtn} mt-5`}>Book a new time</Link>
           </>
@@ -302,7 +302,7 @@ export function BookingManage({ handle, token }: { handle: string; token: string
                 <p className="text-sm font-semibold">Cancel this meeting?</p>
                 <p className="mt-0.5 text-[13px] text-muted-foreground">We'll email you and the host.</p>
                 <div className="mt-3 flex items-center gap-2">
-                  <button type="button" onClick={() => void cancel()} disabled={busy} className="inline-flex h-10 items-center rounded-lg bg-[#b42318] px-4 text-sm font-bold text-white" data-testid="book-cancel-yes">{busy ? "Cancelling…" : "Cancel it"}</button>
+                  <button type="button" onClick={() => void cancel()} disabled={busy} className="inline-flex h-10 items-center rounded-lg bg-[#b42318] px-4 text-sm font-bold text-white" data-testid="book-cancel-yes">{busy ? "Canceling…" : "Cancel it"}</button>
                   <button type="button" onClick={() => setMode("view")} className="h-10 px-2 text-sm font-semibold text-muted-foreground">Keep it</button>
                 </div>
               </div>

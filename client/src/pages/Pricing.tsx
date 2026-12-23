@@ -131,7 +131,7 @@ function Comparison() {
 const STUDIO: Feature[] = [
   { t: "Go live on YouTube, Facebook and more", tip: "Your MilitaryVoices page and YouTube, plus other sites with a stream key, like Facebook, LinkedIn or Twitch." },
   { t: "Scenes and layouts", tip: "Up to 9 scenes, each with its own layout. Switch between them with one click while you're live." },
-  { t: "Your logo, your background", tip: "Up to 6 logos in the corner you pick, and a background colour or your own picture." },
+  { t: "Your logo, your background", tip: "Up to 6 logos in the corner you pick, and a background color or your own picture." },
   { t: "Banners on screen", tip: "Up to 10 ready-made banners: show one for as long as you like, or for a set number of seconds." },
   { t: "Intro and outro videos", tip: "Play your opening and closing videos with one click, in the recording and on the stream." },
   { t: "Show a video, picture or slides", tip: "Put a video, a picture or a PDF on the stage. Slides go page by page, up to 60 pages." },

@@ -483,7 +483,7 @@ function ProfileBody({ profile, toolbar, header, cardEngagement, scrollRoot, onO
             {aud.notable.length > 0 && (
               <Block
                 title={`Well-known accounts that follow ${own ? "you" : "them"}`}
-                tip={`The biggest accounts among ${own ? "your" : "their"} followers: creators, brands and organisations with large audiences of their own.${aud.notableRatio != null ? ` About ${pctText(aud.notableRatio)} of ${own ? "your" : "their"} followers are accounts like these.` : ""} A good sign of influence in the space; read it with Real reach and Audience credibility, since a very high share can mean fewer everyday fans.`}
+                tip={`The biggest accounts among ${own ? "your" : "their"} followers: creators, brands and organizations with large audiences of their own.${aud.notableRatio != null ? ` About ${pctText(aud.notableRatio)} of ${own ? "your" : "their"} followers are accounts like these.` : ""} A good sign of influence in the space; read it with Real reach and Audience credibility, since a very high share can mean fewer everyday fans.`}
               >
                 <div className="flex flex-wrap gap-3">
                   {aud.notable.slice(0, 10).map((p) => (

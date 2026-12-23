@@ -16,7 +16,7 @@ const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as c
 
 const DEFAULT_ABOUT = `## What it is
 
-National Military Podcast Day is a day set aside for the shows made by and for the military and veteran community — the hosts who talk about service, transition, family, business, humour and everything after the uniform.
+National Military Podcast Day is a day set aside for the shows made by and for the military and veteran community — the hosts who talk about service, transition, family, business, humor and everything after the uniform.
 
 On MilitaryVoices.io we mark it with a marathon: 26.2 — twenty-six shows and the bonus sessions that make up the point-two — back to back from breakfast to late evening, one stage, dozens of podcasters, each bringing their own audience to everyone else's.
 

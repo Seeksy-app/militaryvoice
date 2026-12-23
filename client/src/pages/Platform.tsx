@@ -73,7 +73,7 @@ const DISCOVERY_FEATURES = [
 const DISCOVERY_FOR = [
   { icon: Megaphone, who: "Brands & sponsors", body: "Sponsor military creators whose audience is real, and see who else has paid them.", ask: "Military spouse creators with a US audience" },
   { icon: Mic2, who: "Podcasters", body: "Book guests with a story, a following and a reason to come on your show.", ask: "Marine Corps veterans who talk about transition" },
-  { icon: Presentation, who: "Event organisers", body: "Fill the stage, the panel and the keynote with voices your audience knows.", ask: "Veteran keynote speakers on leadership" },
+  { icon: Presentation, who: "Event organizers", body: "Fill the stage, the panel and the keynote with voices your audience knows.", ask: "Veteran keynote speakers on leadership" },
 ];
 
 const AUDIENCES = [
@@ -186,7 +186,7 @@ const STUDIO_FEATURES = [
   { icon: Move, title: "Drag to rearrange", body: "Drop a guest onto the big frame and they swap places with whoever was there." },
   { icon: UserPlus, title: "Bring guests on", body: "Everyone backstage sits along the top, green on stage and red off. One click brings them up." },
   { icon: IdCard, title: "Names on screen", body: "The name and title each guest typed in the green room sit on their own frame." },
-  { icon: Palette, title: "Your colours", body: "Pick a brand colour, type any hex, or upload your own background." },
+  { icon: Palette, title: "Your colors", body: "Pick a brand color, type any hex, or upload your own background." },
   { icon: Film, title: "Video with people in shot", body: "Roll a clip or sponsor reel with the speakers still beside it; the next scene starts when it ends." },
 ] as const;
 
@@ -272,14 +272,14 @@ function AboutBody() {
               <Kicker dark>The studio</Kicker>
               <h2 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">A control room your whole team can run</h2>
               <p className="mt-4 text-base leading-relaxed text-white/70">
-                Every scene of the day down the left, the programme in the middle, one press to cut. Bring speakers up mid-broadcast without stopping, change how they share the frame, and put a lower third, a ticker or a sponsor reel on air from the same screen.
+                Every scene of the day down the left, the program in the middle, one press to cut. Bring speakers up mid-broadcast without stopping, change how they share the frame, and put a lower third, a ticker or a sponsor reel on air from the same screen.
               </p>
             </div>
             <ul className="grid gap-3 text-sm text-white/80 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
               {[
                 ["Up to five on stage", "Add and drop people live; nobody leaves and rejoins."],
                 ["The whole day, queued", "Every segment is a scene down the left; press it to cut."],
-                ["Files cued ahead", "Intros, outros, sponsor reels and images, labelled before the segment."],
+                ["Files cued ahead", "Intros, outros, sponsor reels and images, labeled before the segment."],
                 ["In the room or online", "Put an in-person stage on the stream, or run it all virtually."],
               ].map(([t, b]) => (
                 <li key={t} className="flex gap-3"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#F0A71F]" /><span><span className="font-medium text-white">{t}.</span> {b}</span></li>

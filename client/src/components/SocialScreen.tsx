@@ -191,7 +191,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   });
   const cancel = useMutation({
     mutationFn: async (id: number) => (await apiRequest("DELETE", `/api/host/posts/${id}`)).json(),
-    onSuccess: () => { refresh(); setOpen(null); toast({ title: "Cancelled", description: "It won't go out. The clip is back in Ready to post." }); },
+    onSuccess: () => { refresh(); setOpen(null); toast({ title: "Canceled", description: "It won't go out. The clip is back in Ready to post." }); },
     onError: (e: Error) => toast({ title: "Couldn't cancel it", description: e.message, variant: "destructive" }),
   });
 

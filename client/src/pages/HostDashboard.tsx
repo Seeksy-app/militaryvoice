@@ -1585,7 +1585,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
             {/* What this page is for (7 Oct: "Select" and "Add to a list" said nothing on their own). */}
             <div className="mt-6 max-w-3xl">
               <h1 className="text-2xl font-bold tracking-tight">Creator directory</h1>
-              <p className="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">Military and veteran podcasters and creators on MilitaryVoices that our team has checked. Tick the ones you'd like to work with and <b>Add to a list</b> to keep them together. Open anyone to see their audience, then <b>Request an intro</b>: we put you in touch, with their say-so.</p>
+              <p className="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">Military and veteran podcasters and creators on MilitaryVoices that our team has checked. Check the ones you'd like to work with and <b>Add to a list</b> to keep them together. Open anyone to see their audience, then <b>Request an intro</b>: we put you in touch, with their say-so.</p>
             </div>
             <Discover embedded part="verified" />
           </section>

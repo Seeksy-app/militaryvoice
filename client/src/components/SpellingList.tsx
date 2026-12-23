@@ -95,7 +95,7 @@ function SpellingCard({ showId }: { showId: number }) {
       {list.isLoading ? (
         <p className="mt-4 text-sm text-muted-foreground">Loading…</p>
       ) : !words.length ? (
-        <p className="mt-4 text-sm text-muted-foreground">No words yet. Add one here, or tick "Always spell it this way for this show" when you fix a misspelled name on an episode.</p>
+        <p className="mt-4 text-sm text-muted-foreground">No words yet. Add one here, or check "Always spell it this way for this show" when you fix a misspelled name on an episode.</p>
       ) : (
         <ul className="mt-4 divide-y divide-border rounded-xl border border-border" data-testid="spelling-words">
           {words.map((w) => (

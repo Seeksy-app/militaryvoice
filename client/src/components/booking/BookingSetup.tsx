@@ -328,8 +328,8 @@ function Upcoming({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
   const [asking, setAsking] = useState<number | null>(null);
   const cancel = useMutation({
     mutationFn: async (id: number) => (await apiRequest("POST", `/api/host/booking/${id}/cancel`, {})).json() as Promise<Setup>,
-    onSuccess: (v) => { onSet(v); setAsking(null); toast({ title: "Cancelled", description: "We let your guest know." }); },
-    onError: (e: Error) => toast({ title: "Not cancelled", description: e.message, variant: "destructive" }),
+    onSuccess: (v) => { onSet(v); setAsking(null); toast({ title: "Canceled", description: "We let your guest know." }); },
+    onError: (e: Error) => toast({ title: "Not canceled", description: e.message, variant: "destructive" }),
   });
   const list = s.upcoming.filter((b) => b.status === "booked");
   return (

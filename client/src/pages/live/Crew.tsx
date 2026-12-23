@@ -112,10 +112,10 @@ function Invite({ productionId, roles, asMv }: { productionId: number; roles: Me
         {needsOrg ? (
           org === NEW ? (
             <Field label={s === "crew" ? "New vendor" : "New client"}>
-              <Input value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder={s === "crew" ? "AV company" : "Client's organisation"} maxLength={120} autoFocus data-testid="live-invite-neworg" />
+              <Input value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder={s === "crew" ? "AV company" : "Client's organization"} maxLength={120} autoFocus data-testid="live-invite-neworg" />
             </Field>
           ) : (
-            <Field label={s === "crew" ? "Vendor" : "Client organisation"}>
+            <Field label={s === "crew" ? "Vendor" : "Client organization"}>
               <Select value={org} onChange={(e) => setOrg(e.target.value)} data-testid="live-invite-org">
                 <option value="">Pick one</option>
                 {(orgs.data ?? []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

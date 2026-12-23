@@ -122,7 +122,7 @@ export function ShareYourSlot({
                 ))}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
-                Instagram and TikTok have no share-by-link — copy the post above and paste it there, or tick it in your
+                Instagram and TikTok have no share-by-link — copy the post above and paste it there, or check it in your
                 posting plan below.
               </p>
             </div>

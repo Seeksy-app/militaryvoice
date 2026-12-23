@@ -119,7 +119,7 @@ export function FloatingChecklist({ state, ...nav }: { state: StepState } & Step
               className="shrink-0 rounded-lg p-3 transition-colors enabled:hover:bg-muted"
               aria-label={r.crossed ? `Mark "${r.label}" as not done` : `Mark "${r.label}" as done`}
               aria-pressed={r.crossed}
-              title={r.verified ? "We can see this one is done" : r.crossed ? "Tick it back on" : "Mark it done"}
+              title={r.verified ? "We can see this one is done" : r.crossed ? "Check it again" : "Mark it done"}
               data-testid={`checklist-tick-${r.key}`}
             >
               {r.crossed ? (

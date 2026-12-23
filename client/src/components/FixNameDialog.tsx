@@ -187,7 +187,7 @@ export function FixNameDialog({ recordingId, guest, published, open, onOpenChang
 
   const head = {
     1: { title: "What's the right spelling?", line: "We'll find other spellings in this episode. Nothing changes until the last step." },
-    2: { title: "Which of these are the same person?", line: found.length ? "Tick the ones to fix. Leave out any that are a different word." : "We didn't find other spellings. If you heard it another way, type it here." },
+    2: { title: "Which of these are the same person?", line: found.length ? "Check the ones to fix. Leave out any that are a different word." : "We didn't find other spellings. If you heard it another way, type it here." },
     3: { title: "Here's what will change", line: `${andList(variants)} will all say ${name} in:` },
     4: { title: undone ? "Put back" : "Fixed", line: undone ? "This fix is undone." : done ? `${plural(done.changed, "place")} now ${done.changed === 1 ? "says" : "say"} ${name}.` : "" },
   }[step];

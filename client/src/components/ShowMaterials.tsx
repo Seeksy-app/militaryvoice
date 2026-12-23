@@ -580,7 +580,7 @@ export function ShowMaterials({
           {!isPrerecorded && (
             <div>
               <Label className="text-sm font-semibold text-foreground">What are you bringing?</Label>
-              <p className="text-xs text-muted-foreground">Tick anything we should have cued up for your segment.</p>
+              <p className="text-xs text-muted-foreground">Check anything we should have cued up for your segment.</p>
               <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(
                   [

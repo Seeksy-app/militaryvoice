@@ -940,7 +940,7 @@ function PhotoStyle({ d, change }: { d: Page; change: (p: Partial<Page>, now?: b
  * each made the first time it's tapped (about 7 seconds) and shown beside the
  * original; theirs only when they choose it.
  */
-const STYLE_PICKS = [["comic", "Comic book", "💥"], ["oil", "Oil painting", "🖼️"], ["cartoon", "3D cartoon", "🧸"], ["watercolor", "Watercolour", "🎨"], ["sketch", "Pencil sketch", "✏️"], ["popart", "Pop art", "🟡"], ["anime", "Anime", "✨"], ["neon", "Neon", "🌆"]] as const;
+const STYLE_PICKS = [["comic", "Comic book", "💥"], ["oil", "Oil painting", "🖼️"], ["cartoon", "3D cartoon", "🧸"], ["watercolor", "Watercolor", "🎨"], ["sketch", "Pencil sketch", "✏️"], ["popart", "Pop art", "🟡"], ["anime", "Anime", "✨"], ["neon", "Neon", "🌆"]] as const;
 function StylePicker({ kind, src, round, onClose, onUse }: { kind: "avatar" | "hero"; src: string; round?: boolean; onClose: () => void; onUse: (url: string) => void }) {
   const { toast } = useToast();
   const [made, setMade] = useState<Record<string, string>>({});
@@ -1003,7 +1003,7 @@ function StylePicker({ kind, src, round, onClose, onUse }: { kind: "avatar" | "h
 const DESIGN_RAIL = [
   { id: "layout", label: "Layout", icon: LayoutTemplate },
   { id: "font", label: "Font", icon: Type },
-  { id: "color", label: "Colours", icon: Palette },
+  { id: "color", label: "Colors", icon: Palette },
   { id: "shape", label: "Shape", icon: Shapes },
   { id: "style", label: "Style", icon: Paintbrush },
   { id: "brand", label: "Brand", icon: QrCode },
@@ -1145,12 +1145,12 @@ function DesignTab({ d, change, view, cutting = false, cutError = "", living, st
           <CardSelect testid="bio-font" value={t.font} onPick={(v) => set({ font: v as BioFont })} options={(Object.keys(FONTS) as BioFont[]).map((f) => ({ value: f, node: <FontFace font={f} /> }))} />
         </DesignSection>
 
-        <DesignSection bind={refs} id="color" title="Colours" sub="From the whole page down to your buttons.">
+        <DesignSection bind={refs} id="color" title="Colors" sub="From the whole page down to your buttons.">
           <div className="space-y-5">
             <div>
               <p className="mb-2 text-xs font-semibold">Shade <span className="font-normal text-muted-foreground">how light or dark the page is</span></p>
               <CardSelect testid="bio-shade" value={t.shade as string} onPick={(v) => set({ shade: v as BioTheme["shade"], ...(bgv.mode === "solid" && bgv.color ? { background: { ...bgv, color: "" } } : {}) })}
-                options={([["none", "None", "#ffffff", "#111827"], ["minimal", "Minimal", "#f9fafb", "#111827"], ["light", "Light", "#f3f4f6", "#111827"], ["tint", "Colour tint", `${c}26`, "#111827"], ["dark", "Dark", "#0b1020", "#ffffff"]] as const).map(([v, l, bgc, tx]) => ({
+                options={([["none", "None", "#ffffff", "#111827"], ["minimal", "Minimal", "#f9fafb", "#111827"], ["light", "Light", "#f3f4f6", "#111827"], ["tint", "Color tint", `${c}26`, "#111827"], ["dark", "Dark", "#0b1020", "#ffffff"]] as const).map(([v, l, bgc, tx]) => ({
                   value: v,
                   node: <span className="flex items-center gap-3"><span className="flex h-10 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg border border-black/5" style={{ background: bgc }}><span className="h-1 w-7 rounded-full" style={{ background: tx, opacity: 0.7 }} /><span className="h-1 w-4 rounded-full" style={{ background: tx, opacity: 0.4 }} /></span><span className="text-sm font-medium">{l}</span></span>,
                 }))} />
@@ -1163,13 +1163,13 @@ function DesignTab({ d, change, view, cutting = false, cutError = "", living, st
               {bgv.mode === "solid" && (
                 <>
                   <ColourPick value={bgv.color || pal.paper} onPick={(v) => setBg({ color: v })} testid="bio-bg-colour" />
-                  {bgv.color && <button type="button" onClick={() => setBg({ color: "" })} className="mt-2 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground">Use the shade's colour</button>}
+                  {bgv.color && <button type="button" onClick={() => setBg({ color: "" })} className="mt-2 rounded-full border border-border px-3 py-1.5 text-xs font-semibold text-muted-foreground hover:text-foreground">Use the shade's color</button>}
                 </>
               )}
               {bgv.mode === "gradient" && (
                 <>
                   <div className="h-16 w-full rounded-xl border border-border" style={{ background: pal.background }} />
-                  <p className="my-2 text-[11px] text-muted-foreground">From your theme colour at the top, down to:</p>
+                  <p className="my-2 text-[11px] text-muted-foreground">From your theme color at the top, down to:</p>
                   <ColourPick value={bgv.color || pal.paper} onPick={(v) => setBg({ color: v })} testid="bio-bg-gradient" />
                 </>
               )}
@@ -1186,7 +1186,7 @@ function DesignTab({ d, change, view, cutting = false, cutError = "", living, st
               )}
               {/* Fine-tuning: how much of their colour, how light or dark, and how strong the wash over a photo is. */}
               <div className="mt-4 space-y-3 rounded-xl bg-muted/40 p-3">
-                <RangeRow label="Tint" hint="How much of your colour" value={t.bgTint ?? 0} min={0} max={100} onChange={(v) => set({ bgTint: v })} unit="%" testid="bio-bg-tint" track={`linear-gradient(90deg, ${pal.paper}, ${c})`} />
+                <RangeRow label="Tint" hint="How much of your color" value={t.bgTint ?? 0} min={0} max={100} onChange={(v) => set({ bgTint: v })} unit="%" testid="bio-bg-tint" track={`linear-gradient(90deg, ${pal.paper}, ${c})`} />
                 <RangeRow label="Brightness" hint="Darker or lighter" value={t.bgBrightness ?? 0} min={-100} max={100} onChange={(v) => set({ bgBrightness: v })} testid="bio-bg-brightness" track="linear-gradient(90deg, #000000, #ffffff)" />
                 {bgv.mode === "image" && <RangeRow label="Wash" hint="Over your photo, so the words read" value={t.bgWash ?? 65} min={0} max={100} onChange={(v) => set({ bgWash: v })} unit="%" testid="bio-bg-wash" />}
                 {((t.bgTint ?? 0) !== 0 || (t.bgBrightness ?? 0) !== 0) && <button type="button" onClick={() => set({ bgTint: 0, bgBrightness: 0 })} className="text-[11px] font-semibold text-muted-foreground hover:text-foreground">Reset</button>}
@@ -1196,19 +1196,19 @@ function DesignTab({ d, change, view, cutting = false, cutError = "", living, st
               <div data-testid="bio-sticker-colour">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold">{t.layout === "sticker" ? "Stripes behind your photo" : t.layout === "popout" ? "Circle behind your photo" : t.layout === "shape" ? "Shape behind your photo" : t.layout === "magazine" ? "Cover behind your photo" : "Behind your photo"} <span className="font-normal text-muted-foreground">{t.scene && t.layout !== "sticker" ? "when there's no scene" : ""}</span></p>
-                  {t.stickerColor && <button type="button" onClick={() => set({ stickerColor: "" })} className="text-[11px] font-semibold text-muted-foreground hover:text-foreground">Same as the theme colour</button>}
+                  {t.stickerColor && <button type="button" onClick={() => set({ stickerColor: "" })} className="text-[11px] font-semibold text-muted-foreground hover:text-foreground">Same as the theme color</button>}
                 </div>
                 <ColourPick value={t.stickerColor || t.color} onPick={(v) => set({ stickerColor: v })} testid="bio-sticker-colour" />
               </div>
             )}
             <div>
-              <p className="mb-2 text-xs font-semibold">Theme colour <span className="font-normal text-muted-foreground">for headings, badges and buttons</span></p>
+              <p className="mb-2 text-xs font-semibold">Theme color <span className="font-normal text-muted-foreground">for headings, badges and buttons</span></p>
               <ColourPick value={t.color} onPick={(v) => set({ color: v })} testid="bio-colour" />
             </div>
             <div>
               <div className="mb-2 flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold">Link colour <span className="font-normal text-muted-foreground">for your link buttons</span></p>
-                {t.linkColor && <button type="button" onClick={() => set({ linkColor: "" })} className="text-[11px] font-semibold text-muted-foreground hover:text-foreground">Same as the theme colour</button>}
+                <p className="text-xs font-semibold">Link color <span className="font-normal text-muted-foreground">for your link buttons</span></p>
+                {t.linkColor && <button type="button" onClick={() => set({ linkColor: "" })} className="text-[11px] font-semibold text-muted-foreground hover:text-foreground">Same as the theme color</button>}
               </div>
               <ColourPick value={t.linkColor || t.color} onPick={(v) => set({ linkColor: v })} testid="bio-link-colour" />
             </div>
@@ -1309,7 +1309,7 @@ function ScenePicker({ scene, sceneKey, onPick }: { scene: string; sceneKey: str
     <div className="mt-4 space-y-2 rounded-xl bg-muted/40 p-3" data-testid="bio-scene">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">Scene behind you</p>
-        {scene && <button type="button" onClick={() => onPick("", "")} className="text-[11px] font-semibold text-muted-foreground hover:text-foreground">Back to the colour</button>}
+        {scene && <button type="button" onClick={() => onPick("", "")} className="text-[11px] font-semibold text-muted-foreground hover:text-foreground">Back to the color</button>}
       </div>
       <p className="text-[11px] text-muted-foreground">Made for you by SI in a few seconds. Pick one, describe your own, or use a photo.</p>
       <div className="grid grid-cols-4 gap-2">
@@ -1535,7 +1535,7 @@ function ColourPick({ value, onPick, testid }: { value: string; onPick: (v: stri
         })}
       </div>
       <div className="flex items-center gap-2">
-        <label className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border shadow-sm" style={{ background: /^#[0-9a-f]{6}$/i.test(hex) ? hex : value }} title="Any colour">
+        <label className="relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-full border border-border shadow-sm" style={{ background: /^#[0-9a-f]{6}$/i.test(hex) ? hex : value }} title="Any color">
           <input type="color" value={/^#[0-9a-f]{6}$/i.test(hex) ? hex : "#F0A71F"} onChange={(e) => { setHex(e.target.value); onPick(e.target.value); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
         </label>
         <Input value={hex} onChange={(e) => { setHex(e.target.value); if (/^#[0-9a-f]{6}$/i.test(e.target.value)) onPick(e.target.value); }} className="h-9 flex-1 font-mono uppercase" maxLength={7} />
@@ -2097,7 +2097,7 @@ function TextEditor({ body, align = "left", onBody, onAlign, rows = 5, maxLength
     <div className="overflow-hidden rounded-xl border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
       <div className="flex items-center gap-0.5 border-b border-border bg-muted/40 px-1.5 py-1" role="toolbar" aria-label="Text tools">
         {onAlign && <>
-          {([["left", AlignLeft, "Align left"], ["center", AlignCenter, "Centre"], ["right", AlignRight, "Align right"]] as const).map(([v, Icon, l]) => (
+          {([["left", AlignLeft, "Align left"], ["center", AlignCenter, "Center"], ["right", AlignRight, "Align right"]] as const).map(([v, Icon, l]) => (
             <button key={v} type="button" onClick={() => onAlign(v)} className={tool(align === v)} aria-label={l} title={l} aria-pressed={align === v} data-testid={`bio-text-${v}`}><Icon className="h-4 w-4" /></button>
           ))}
           <span className="mx-1 h-5 w-px bg-border" />
