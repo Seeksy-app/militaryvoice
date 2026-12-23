@@ -254,10 +254,6 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   /** These change every frame of the clip, so its thumbnail is drawn again after. A new framing alone doesn't. */
   const redrawn = trimmed || newBand || newLook || viewChanged || (allWaiting && (reframed.length > 0 || newCaption));
   const newVideo = redrawn || reframed.length > 0 || (failed && newCaption);
-  /** A picture they uploaded isn't from the clip: moving the clip's picture leaves it alone, unless it's only the thumbnail they move. */
-  const uploaded = (s: ClipShape) => poster?.by === "host" && !!src?.thumbs?.[s]?.upload && !picked && !mine;
-  // Every shape takes a new moment or a picture of theirs. A new framing goes on the thumbnails of the shapes it's on.
-  const thumbs = !pictures ? [] : mine || picked ? shapes : movedShapes.filter((s) => !reframed.includes(s) || (!redrawn && !uploaded(s)));
   const theirs = pictures && poster?.by === "host" && shapes.some((s) => poster[s] && !poster.changed?.includes(s));
   const lo = Math.max(0, cut[0] - fin.from), hi = Math.min(long, cut[1] - fin.from);
   const inCut = (t: number) => t >= lo && t <= hi;
@@ -266,7 +262,13 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   /** The moment they chose is trimmed off now. Ours is picked again after an update, and an uploaded picture has no moment. */
   const momentsUsed = mine || shapes.some((s) => src?.thumbs?.[s]?.upload && !picked) ? [] : picked ? shapes.flatMap((s) => (splitOf(s) ? pair : [oneOf(s)])) : theirs ? shapes.flatMap((s) => (poster!.changed?.includes(s) ? [] : poster![s]?.at ?? [])) : [];
   const lost = trimmed && !momentsUsed.every(inCut);
-  const stale = pictures && redrawn && (thumbs.length > 0 || theirs);
+  /** Two moments are one for each person: with one person showing, there's no saying whose. */
+  const pairOff = view === "speaker" && viewChanged && theirs && !picked && !mine && shapes.some((s) => s !== "wide" && !poster!.changed?.includes(s) && poster![s]?.at?.length === 2);
+  /** A picture they uploaded isn't from the clip: moving the clip's picture leaves it alone, unless it's only the thumbnail they move. */
+  const uploaded = (s: ClipShape) => poster?.by === "host" && !!src?.thumbs?.[s]?.upload && !picked && !mine;
+  // Every shape takes a new moment or a picture of theirs. A new framing goes on the thumbnails of the shapes it's on, and theirs is
+  // drawn again from it after the new video. Ours follows the video by itself, and a moment that's trimmed off can't be drawn.
+  const thumbs = !pictures ? [] : (mine || picked ? shapes : movedShapes.filter((s) => !reframed.includes(s) || ((!redrawn || theirs) && !uploaded(s)))).filter((s) => mine || !trimmed || (splitOf(s) ? pair : [oneOf(s)]).every(inCut));
 
   // ---- The picture area. One canvas for every tab, drawn from the finished clip or from the recording.
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -558,10 +560,11 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   // ---- The last line: what the button does, before they press it.
   const failedNow = failed && !dirty;
   const button = newVideo ? "Update clip" : thumbs.length ? (newCaption ? "Save both" : "Save thumbnail") : newCaption ? "Save caption" : "Update clip";
-  const says = lost ? "Your thumbnail's moment is trimmed off. Pick another first."
-    : newVideo ? (stale ? "Your new video takes a few minutes. Save your thumbnail again after that." : "One new video with all your changes, ready in a few minutes.")
+  const says = lost ? "Your thumbnail's moment is trimmed off, so we'll pick a new one."
+    : pairOff ? "Your thumbnail shows both people, so we'll pick a new one."
+    : newVideo ? "One new video with all your changes, ready in a few minutes."
     : dirty ? "Saves right away. The video stays the same." : "";
-  const canSave = dirty && !lost && !!title.trim() && !(thumbs.length > 0 && !mine && !drawn.shape);
+  const canSave = dirty && !!title.trim() && !(thumbs.length > 0 && !mine && !drawn.shape);
 
   const handle = (i: 0 | 1) => (
     <div role="slider" tabIndex={0} aria-label={i ? "Where it ends" : "Where it starts"} aria-valuemin={edge[0]} aria-valuemax={edge[1]} aria-valuenow={cut[i]} aria-valuetext={at(cut[i])}
@@ -732,7 +735,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
 
           {tab === "thumb" && <>
             {!picked && !mine && (old.length > 0 || !!poster?.cut?.length) && <div className="text-[13px]" data-testid="clip-picture-note">
-              <p className="text-pretty">{poster?.cut?.length ? "Your moment was trimmed off, so we went back to our pick." : "Your thumbnail came off when the clip was updated."}</p>
+              <p className="text-pretty">{poster?.cut?.length ? "Your moment was trimmed off, so we went back to our pick." : "Your thumbnail is being drawn again. Still not here in a few minutes?"}</p>
               {old.length > 0 && !poster?.cut?.length && !oldUpload && <button type="button" onClick={() => setPicked({ pair, own: null })} className={LINK} data-testid="clip-picture-again"><RotateCcw className="h-3.5 w-3.5" /> Put it back on</button>}
             </div>}
             {mine ? <div data-testid="clip-picture-mine"><p className="text-[13px] font-semibold">Your picture</p><p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">It fills the frame, so the edges may be cut off{shapes.length > 1 ? ". Check each shape." : "."}</p></div> : <>
@@ -749,7 +752,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
                   <input type="range" min={lo} max={Math.max(lo + 0.1, hi - 0.1)} step={0.1} value={now} onChange={(e) => move(Number(e.target.value))} aria-label="Moment in the clip" aria-valuetext={clock(now)} className="mv-range min-w-0 flex-1 bg-muted" data-testid="clip-picture-slider" />
                   <button type="button" onClick={() => move(now + 0.2)} aria-label="A little later" className={ROUND} data-testid="clip-picture-later"><ChevronRight className="h-4 w-4" /></button>
                 </div>
-                <p className={`mt-2 text-pretty text-[13px] ${lost ? "font-semibold" : "text-muted-foreground"}`} data-testid="clip-picture-hint">{lost ? "That moment is trimmed off now. Pick another one." : "Eyes shut? Press an arrow to move a blink's length."}</p>
+                <p className={`mt-2 text-pretty text-[13px] ${lost ? "font-semibold" : "text-muted-foreground"}`} data-testid="clip-picture-hint">{lost ? "That moment is trimmed off now. Pick another, or we'll pick one for you." : "Eyes shut? Press an arrow to move a blink's length."}</p>
               </Row>
             </>}
             <div className="flex flex-wrap items-center gap-x-5">
@@ -772,9 +775,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           <p className="min-w-0 text-[13px]"><b>Your last change didn't finish.</b> <span className="text-muted-foreground max-sm:block">Your clip is as it was.</span></p>
           <Button type="button" className={GO} onClick={() => save.mutate(true)} disabled={busy} data-testid="edit-clip-retry">{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Try again</Button>
         </> : <>
-          <p className="min-w-0 text-balance text-[13px] text-muted-foreground" aria-live="polite" data-testid="edit-clip-says">{says}</p>
-          {lost && tab !== "thumb" ? <Button type="button" className={GO} onClick={() => setTab("thumb")} data-testid="edit-clip-pick">Pick a moment</Button>
-            : <Button type="button" className={GO} onClick={() => save.mutate(false)} disabled={busy || !canSave} data-testid="edit-clip-save">{save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step || "Saving…"}</> : button}</Button>}
+          <p className="min-w-0 text-balance text-[13px] text-muted-foreground" aria-live="polite" data-testid="edit-clip-says">{says}{(lost || pairOff) && tab !== "thumb" && <> <button type="button" onClick={() => setTab("thumb")} className="whitespace-nowrap font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="edit-clip-pick">Pick a moment</button></>}</p>
+          <Button type="button" className={GO} onClick={() => save.mutate(false)} disabled={busy || !canSave} data-testid="edit-clip-save">{save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step || "Saving…"}</> : button}</Button>
         </>}
       </div>
     </>
