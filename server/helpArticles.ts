@@ -606,6 +606,131 @@ Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
 
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/add-a-show ===
+All help Help · Growing it
+Put all your shows in one account
+Run every podcast you make from one place. Each show gets its own feed, episodes and numbers.
+Before you start
+You have one show here already. For your first one, see Host your podcast below.
+1 Step 1: In the menu, press Podcast.
+2 Step 2: Press Add a show, next to your feed link.
+3 Step 3: Press Create my podcast.
+4 Step 4: Answer the short questions about your new show. Then pick a name and press Next.
+5 Step 5: Read the description and press Next. Then pick a cover and press Create my show.
+6 Step 6: Press Go to my show.
+7 Step 7: To see your other shows, press All shows at the top.
+8 Step 8: Your shows are side by side. Press one to work on it, like The Second Demo Show.
+If something goes wrong
+Your shows are in two accounts. Our team joins them for you. Ask in the Help chat (press Ask Alex), and someone will get back to you as soon as possible.
+Your other show is on another podcast host. You can't bring in a second show's feed yourself yet. Ask in the Help chat, and someone will get back to you as soon as possible.
+An episode is in the wrong show. Open the episode and press Move to another show.
+Related
+Host your podcast
+Change your show's cover or host names
+Get your podcast on Apple Podcasts and Spotify
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/change-cover-or-hosts ===
+All help Help · Growing it
+Change your show's cover or host names
+Put up a new cover or change who hosts. Your show page and every podcast app follow.
+Before you start
+For a new cover, have a JPG or PNG that's at least 1400 pixels wide and tall.
+1 Step 1: In the menu, press Podcast.
+2 Step 2: Press Settings.
+3 Step 3: Press Show details.
+4 Step 4: For a new cover, press Change cover and pick your picture.
+5 Step 5: Drag the picture to fit the square, then press Use this cover. It saves right away.
+6 Step 6: For host names, type them under Host or author, just as listeners should see them.
+7 Step 7: Press Save at the bottom.
+If something goes wrong
+It says your picture is too small. Use one that's at least 1400 pixels wide and tall. Ask whoever made your cover for the full-size file.
+Your podcast app still shows the old cover or names. Apps check for changes on their own time. Give it a day.
+Save is gray. Nothing has changed yet. A new cover doesn't need Save.
+Related
+Host your podcast
+Get your podcast on Apple Podcasts and Spotify
+Change the top of your SmartLink
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/fix-a-name ===
+All help Help · Making your show
+Fix a misspelled name
+Type the right spelling once. We fix it in the episode's title, notes, transcript, captions and clips.
+Before you start
+You can't undo this, so read the last screen before you press the button.
+1 Step 1: In the menu, press Podcast.
+2 Step 2: Press Edit on the episode with the wrong name.
+3 Step 3: On the right, press Fix a misspelled name.
+4 Step 4: Type the right spelling, one name at a time. Then press Find other spellings.
+5 Step 5: Check the spellings that are the same person. Then press Show what will change.
+6 Step 6: Look over the list. For each clip you leave checked, we make the video again. It takes about a minute.
+7 Step 7: Press the Fix button. It shows how many places, like Fix 14 places.
+If something goes wrong
+You don't see Fix a misspelled name. It's only on episodes made from a recording in your Library. On other episodes, change the title and notes on the episode's page.
+Your podcast app still shows the old spelling. Apps can take a day to catch up.
+A scheduled post has the old spelling. It keeps the old video. On Social media post, open it, press Delete from queue, then post the fixed clip.
+Related
+Trim a clip or change its title
+Edit your episode in Pōstify
+Post a clip to social media
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/get-your-studio-ready ===
+All help Help · Making your show
+Get your notes and videos ready before a show
+Write your teleprompter script and add your videos ahead of time, so everything is there when you record.
+Before you start
+Use a computer. The teleprompter isn't on phones.
+All your studios share the same notes. Save a script for each show, and pick the right one before you start.
+1 Step 1: In the menu, press Studios, then Open on the studio you'll use.
+2 Step 2: Press Enter studio. Nothing records until you press Record.
+3 Step 3: On the right, press Teleprompter and type your notes. Only you see them.
+4 Step 4: Press Save as script, name it for this show, then press Save.
+5 Step 5: Before each show, press the script's name above your notes and pick the right script, like Episode 13.
+6 Step 6: Turn on Teleprompter to see your words over the stage.
+7 Step 7: To add a video, press Media, then Upload media.
+8 Step 8: Check I have the rights to use this, then press Choose a file.
+If something goes wrong
+The wrong show's notes are up. Press the script's name above your notes and pick the right one. If it asks about notes you haven't saved, press Save mine first.
+Your video isn't there. Videos stay with the studio you added them in. Open that studio, or add the video to this one.
+You want music or sound effects ready too. Press Sounds on the right. You add them the same way.
+Related
+Record in your studio
+Switch scenes in your studio
+Add music, an intro or an outro
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/save-guest-questions ===
+All help Help · Making your show
+Save your guest questions as a template
+Write your questions once, then add them to any guest invite in two clicks.
+1 Step 1: In the menu, press Guests, then Invite a guest.
+2 Step 2: Press + Add your own questions.
+3 Step 3: Type your first question. Press + Add a question for each one after that.
+4 Step 4: Press Save these questions as a template.
+5 Step 5: Name it, then press Save.
+6 Step 6: Next time, press Use a template at the top of the invite and pick yours.
+If something goes wrong
+You want to rename or delete a template. Press Use a template. The pencil renames it and the trash can deletes it.
+Your guest's name or the date isn't in the template. Templates leave out the guest, the date and the link, so you can use them for anyone.
+You want your note saved too. Fill in the invite, then press Save as template at the bottom. It keeps your note and where you record.
+Related
+Invite a guest
+Set up your booking page
+Find a guest
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio
 Your studio: record and go live with guests
@@ -665,7 +790,7 @@ You can add up to six. Go live needs at least one place to go: YouTube or a key.
 On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
 8 What saves by itself
 There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:
-a Notes and teleprompter: your notes save as you type, and Saved shows when they're in. Scripts you save stay with that studio.
+a Notes and teleprompter: your notes save as you type, and Saved shows when they're in. All your studios share the same notes and saved scripts, so pick the right script before each show. See Get your notes and videos ready before a show.
 b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change.
 c Your files: pictures, videos and sounds you upload stay in your studio. So does your slide deck.
 If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again.
