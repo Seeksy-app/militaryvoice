@@ -936,10 +936,6 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
     <div className="flex h-[100dvh] flex-col bg-[#f3f4f7] text-[#101828]" data-testid="my-studio" style={{ fontFamily: INTER }}>
       {/* A video on stage, heard by everyone in the studio (whatever panel or editor is open). */}
       {editing && <StageClipSound kit={kit} />}
-      {/* Guests can't see whether the host is recording, so they're told it loads next time they join. */}
-      <NewVersionBar busy={owner ? !!(rec || live) : true} afterLine={owner ? "Reload after your show." : "It loads next time you join."} />
-      {/* Studio hours: the owner's own, never a guest's. */}
-      {host && <StudioHoursBar busy={!!(rec || live)} />}
       {/* Top bar */}
       <header className="flex h-16 shrink-0 items-center gap-2 border-b border-[#e4e7ec] bg-white px-3 min-[380px]:px-4 sm:gap-3 lg:gap-3.5 lg:px-5" data-testid="my-studio-bar">
         <button type="button" onClick={exit} className="hidden shrink-0 sm:block" aria-label={owner ? "MilitaryVoices.io, leave to your Studios" : "MilitaryVoices.io, exit the studio"}><Logo className="h-[38px]" /></button>
@@ -1007,6 +1003,10 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
           </div>
         )}
       </header>
+      {/* Guests can't see whether the host is recording, so they're told it loads next time they join. */}
+      <NewVersionBar strip busy={owner ? !!(rec || live) : true} afterLine={owner ? "Reload after your show." : "It loads next time you join."} />
+      {/* Studio hours: the owner's own, never a guest's. */}
+      {host && <StudioHoursBar busy={!!(rec || live)} />}
 
       <div className="flex min-h-0 flex-1">
         {editing && <ScenesPanel kit={kit} v3={v3} onEditLayout={v3 ? setLayoutFor : undefined} menu={setupMenu} />}

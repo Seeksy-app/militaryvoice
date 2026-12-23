@@ -43,7 +43,7 @@ const PLANS_URL = "/host/dashboard/billing";
 /** Said wherever hours left are shown (the server's LIVE_COUNTS_LINE). */
 export const LIVE_COUNTS = "Live time counts double.";
 
-/** The Studio's notice. `busy`: recording or live right now. Never mount on a filmed page. */
+/** The Studio's notice: a strip under the top bar, with its own room, so it never covers Mic, Camera or Leave (PM, 23 Dec). `busy`: recording or live right now. Never mount on a filmed page. */
 export function StudioHoursBar({ busy }: { busy: boolean }) {
   const { data: h } = useStudioHours();
   const [hidden, setHidden] = useState<"" | "near" | "over">("");
@@ -57,8 +57,8 @@ export function StudioHoursBar({ busy }: { busy: boolean }) {
       ? <><span className="font-semibold text-[#101828]">You've used this month's {hoursWord(cap)}.</span> {LIVE_COUNTS} Your show keeps going. To record or go live again, {h.upgradeTo ? "upgrade or " : ""}wait for {resetDay(h.resetsAt)}.</>
       : <><span className="font-semibold text-[#101828]">You've used this month's {hoursWord(cap)} on {h.plan}.</span> {LIVE_COUNTS} {h.upgradeTo ? `Upgrade to ${h.upgradeTo.name} for ${hoursWord(h.upgradeTo.hours)} a month, or they come back on ${resetDay(h.resetsAt)}.` : `They come back on ${resetDay(h.resetsAt)}.`}</>;
   return (
-    <div role="status" className={`fixed bottom-4 left-1/2 z-[79] flex w-max max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-3 rounded-xl border bg-white py-2 pl-3 pr-2 text-[13px] text-[#344054] shadow-[0_8px_24px_rgba(16,24,40,0.14)] ${h.over ? "border-[#fda29b]" : "border-[#fedf89]"}`} data-testid="studio-hours-bar">
-      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${h.over ? "bg-[#fef3f2] text-[#d92d20]" : "bg-[#fffaeb] text-[#b54708]"}`} aria-hidden><Clock className="h-4 w-4" /></span>
+    <div role="status" className={`flex shrink-0 items-center gap-3 border-b bg-white py-1.5 pl-3 pr-2 text-[13px] text-[#344054] sm:justify-center ${h.over ? "border-[#fda29b]" : "border-[#fedf89]"}`} data-testid="studio-hours-bar">
+      <span className={`hidden h-7 w-7 shrink-0 items-center justify-center rounded-full sm:flex ${h.over ? "bg-[#fef3f2] text-[#d92d20]" : "bg-[#fffaeb] text-[#b54708]"}`} aria-hidden><Clock className="h-4 w-4" /></span>
       <span className="min-w-0">{line}</span>
       {h.upgradeTo && (
         <a href={PLANS_URL} target="_blank" rel="noreferrer" className="flex h-8 shrink-0 items-center rounded-lg bg-[#053877] px-3 text-[12px] font-bold text-white hover:bg-[#0a4a99]" data-testid="studio-hours-upgrade">
