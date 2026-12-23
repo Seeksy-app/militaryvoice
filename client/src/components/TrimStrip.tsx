@@ -429,9 +429,11 @@ export function TrimStrip({ videoRef, duration, time, start, end, onChange, minL
         </div>
       </div>
 
-      <div className="flex items-end">
+      {/* On a phone the timeline has the whole width, and the intro and outro sit under it: between them it was 130px, and a
+          thumb's width of drag was ten minutes (23 Dec). */}
+      <div className="flex items-end max-sm:flex-wrap max-sm:gap-2">
       {lead}
-      <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden px-2 pb-1" onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onKeyDown={keys} tabIndex={0} onScroll={(e) => setScrollX(e.currentTarget.scrollLeft)}>
+      <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden px-2 pb-1 max-sm:order-first max-sm:basis-full" onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onKeyDown={keys} tabIndex={0} onScroll={(e) => setScrollX(e.currentTarget.scrollLeft)}>
         <div ref={track} className="relative" style={{ width: inner }}>
           {/* The ruler: press anywhere on it to grab the playhead. */}
           <div onPointerDown={down("head")} className={`relative cursor-ew-resize touch-none ${cut ? "h-8" : "h-6"}`} data-testid="trim-ruler">
@@ -557,8 +559,9 @@ export function TrimStrip({ videoRef, duration, time, start, end, onChange, minL
 
           {/* The playhead, over the ruler and the frames; its knob can be dragged. */}
           <div className="pointer-events-none absolute bottom-0 top-0 z-30" style={{ left: x(head) }}>
-            {/* The whole line can be grabbed, not just the knob: a wide, invisible handle along it. */}
-            <div onPointerDown={downKnob} className="pointer-events-auto absolute -left-2.5 bottom-0 top-0 w-5 cursor-ew-resize touch-none" data-testid="trim-playhead-grab" />
+            {/* The whole line can be grabbed, not just the knob: a wide, invisible handle along it. Not while trimming: it lay over
+                the gold Start handle (the playhead opens at 0:00), so the first drag moved the playhead (first-time walk, 23 Dec). */}
+            {!trimming && <div onPointerDown={downKnob} className="pointer-events-auto absolute -left-2.5 bottom-0 top-0 w-5 cursor-ew-resize touch-none" data-testid="trim-playhead-grab" />}
             {cut ? (
               <button
                 type="button"

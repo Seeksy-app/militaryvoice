@@ -1223,10 +1223,11 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   );
   // Pinned to the bottom of the window while the timeline above it is taller than the screen, so
   // Save to Library / Music are always in reach (at 1180×800 they sat on the fold, under the help button).
+  // Not on a phone: there it lay over the timeline itself (23 Dec).
   const footer = (
-    <div className={`mt-3 flex flex-wrap items-end gap-3 border-t border-border pt-3 ${tab === "edit" ? "sticky bottom-0 z-10 -mx-3 -mb-3 rounded-b-2xl bg-card px-3 pb-3 shadow-[0_-8px_10px_-8px_rgba(0,0,0,0.12)]" : ""}`} data-testid="edit-footer">
+    <div className={`mt-3 flex flex-wrap items-end gap-3 border-t border-border pt-3 ${tab === "edit" ? "bottom-0 z-10 -mx-3 -mb-3 sm:sticky rounded-b-2xl bg-card px-3 pb-3 shadow-[0_-8px_10px_-8px_rgba(0,0,0,0.12)]" : ""}`} data-testid="edit-footer">
       {tab === "edit" && (
-        <div className="min-w-0 flex-1" data-testid="edit-log">
+        <div className="min-w-0 flex-1 max-sm:basis-full" data-testid="edit-log">
           <p className="flex flex-wrap items-baseline gap-x-2 text-xs font-semibold text-muted-foreground">
             Your edits
             {log.length > 0 && <span className="font-normal tabular-nums">· {hms(pos.d)} → {hms(Math.max(0, keepLen - cutTotal))}</span>}
@@ -2684,7 +2685,7 @@ export function PostStudio() {
   );
   // The four numbers in the toolbar row, the ums count always there ("–" until the clean pass has run).
   const statsEl = (
-    <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tabular-nums" data-testid="tool-stats">
+    <span className="hidden min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs tabular-nums sm:flex" data-testid="tool-stats">
       {stats.slice(0, 4).map((st) => (
         <span key={st.label} className="flex items-baseline gap-1 whitespace-nowrap"><span className={`font-bold ${st.color}`}>{st.n}</span><span className="text-muted-foreground">{st.label === "Ums and false starts" ? "ums and false starts" : st.label.toLowerCase()}</span></span>
       ))}
