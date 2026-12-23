@@ -22,6 +22,7 @@ import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
 import { inviteShow, ownerShows, studioShow, studioShowKey, studioTitle, studioTypedTitle, studioTypedTitleKey, TYPED_TITLE_MAX } from "./hostShows.js";
 import { endStudioSession, markStudioStatus, registerStudioSetups } from "./studioSetups.js";
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
+import { captionSettings } from "./liveCaptions.js";
 import { startTracks } from "./recordingTracks.js";
 import { SITE_ORIGIN } from "./origins.js";
 import { clearCohosts, cohostOnFor, cohostSeatFor, cohostsOf, registerStudioCohost, studioCohostOf, studioControl, studioEmailOf } from "./studioCohost.js";
@@ -233,7 +234,11 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     const out = await panel(email, s, picked?.id);
     // Co-hosts (22 Dec): who's asking, and the host's list for "Make co-host" / "Remove co-host". A co-host sees their own name.
     const cohost = { on: await cohostOnFor(email), list: await cohostsOf(s.id) };
-    res.json(co ? { ...out, you: co.name, role: "cohost", cohost } : { ...out, role: "host", cohost });
+    // Live captions (23 Dec): captions.on is the host's switch, off by default; locked tells the screen it can't change
+    // now (a co-host, or the studio is recording or live).
+    const cap = await captionSettings(s);
+    const captions = { ...cap, locked: !!co || !!(s.liveEgressId || s.recordingEgressId) };
+    res.json(co ? { ...out, you: co.name, role: "cohost", cohost, captions } : { ...out, role: "host", cohost, captions });
   });
 
   app.patch("/api/host/my-studio", requireHostSession, async (req, res) => {

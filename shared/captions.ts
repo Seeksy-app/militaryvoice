@@ -1,14 +1,19 @@
 // Live captions (Andrew, 30 Nov 2026: "Yes, build it", on Deepgram nova-3 from the Alex VPS).
 // The shapes the server, the captions worker (agent/liveCaptions.ts) and the client share, and the .srt/.vtt writers.
 
-/** A studio's two settings (GET/PATCH /api/host/my-studio/captions). */
+/** A studio's caption settings (GET/PATCH /api/host/my-studio/captions, and `captions` on GET /api/host/my-studio). */
 export interface CaptionSettings {
-  /** Show captions on the watch page. On by default. */
+  /**
+   * Captions run in this studio at all (PM, 23 Dec: each minute is a Deepgram cost, so the host turns them on). Off by
+   * default. The host's switch only, and it can't change while the studio records or is live.
+   */
+  on: boolean;
+  /** Show captions on the watch page (when on). On by default. */
   watch: boolean;
-  /** Put captions in the stream (burned into the composite). Off by default; takes effect on the next broadcast. */
+  /** Put captions in the stream (burned into the composite, when on). Off by default; takes effect on the next broadcast. */
   burn: boolean;
 }
-export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = { watch: true, burn: false };
+export const DEFAULT_CAPTION_SETTINGS: CaptionSettings = { on: false, watch: true, burn: false };
 
 /** One message on the room's "captions" data topic. Interim lines from one speaker replace each other until final. */
 export interface CaptionMessage {

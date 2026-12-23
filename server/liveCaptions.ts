@@ -2,8 +2,8 @@
 //
 // The captions worker on the Alex VPS (agent/liveCaptions.ts) polls GET /api/agent/captions/rooms every 15s. A My
 // Studio room is listed only while it is recording or live (with a running recorder, or live on the MilitaryVoices page)
-// AND the host has "Show captions on the watch page" or "Put captions in the stream" on, and only while today's minutes
-// are under the cap. Sitting in the room or the green room never lists it. The worker joins hidden, streams each
+// AND the host has turned captions on (off by default since 23 Dec; host only, not while on air) with "Show captions
+// on the watch page" or "Put captions in the stream" on, and only while today's minutes are under the cap. Sitting in the room or the green room never lists it. The worker joins hidden, streams each
 // unmuted on-stage mic to Deepgram, and sends lines on the room's "captions" topic ({type, speaker, text, final, role}).
 // It never touches scenes, the live switch or anything else in the room.
 //
@@ -17,7 +17,7 @@ import { and, asc, eq, inArray, like, ne, or, sql } from "drizzle-orm";
 import { AccessToken } from "livekit-server-sdk";
 import { db, inTransaction, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
-import { studioControl, studioEmailOf } from "./studioCohost.js";
+import { studioCohostOf, studioControl, studioEmailOf } from "./studioCohost.js";
 import { isLiveKitConfigured, publicLiveKitUrl, rooms, runningEgressIds } from "./livekit.js";
 import { captionLines, personalStudios, recordings } from "../shared/schema.js";
 import {
@@ -49,10 +49,36 @@ const readJson = async <T>(key: string, blank: T): Promise<T> => {
   try { const v = await storage.getSetting(key); return v ? { ...blank, ...(JSON.parse(v) as T) } : blank; } catch { return blank; }
 };
 
-export async function captionSettings(studioId: number): Promise<CaptionSettings> {
-  const v = await readJson<Partial<CaptionSettings>>(settingsKey(studioId), {});
-  return { watch: v.watch !== false, burn: v.burn === true };
+/**
+ * Studios whose captions were running when the host switch came in (PM, 23 Dec): they stay on until the host turns
+ * them off, so nobody loses captions mid-week. Keyed by studio id, never by anyone's email: Riccoh's studio (2) and the
+ * rehearsal studio (13) here, and any others in the setting "captions:kept-on", a list of studio ids like "27, 31". Every other
+ * studio starts off. Once a host saves the switch, the saved value wins.
+ */
+const KEPT_ON_STUDIOS = [2, 13];
+export const KEPT_ON_KEY = "captions:kept-on";
+
+/** The studio ids kept on: the ones above plus the setting's. */
+export const keptOnFrom = (setting: unknown): Set<number> =>
+  new Set([...KEPT_ON_STUDIOS, ...String(setting ?? "").split(/[\s,]+/).map(Number).filter((n) => Number.isInteger(n) && n > 0)]);
+
+/** What the switch says, from what's saved: off unless saved on (or the studio is one that kept captions). */
+export function captionsOnFrom(saved: unknown, studioId: number, keptOn: Set<number>): boolean {
+  return saved === true || (saved === undefined && keptOn.has(studioId));
 }
+
+export async function captionSettings(s: { id: number }): Promise<CaptionSettings> {
+  const [v, kept] = await Promise.all([readJson<Partial<CaptionSettings>>(settingsKey(s.id), {}), storage.getSetting(KEPT_ON_KEY).catch(() => null)]);
+  return { on: captionsOnFrom(v.on, s.id, keptOnFrom(kept)), watch: v.watch !== false, burn: v.burn === true };
+}
+
+/** What the room's views read: watch and burn count only while captions are on. */
+export const roomCaptions = (set: CaptionSettings) => ({ captionsOn: set.on, captionsWatch: set.on && set.watch, captionsBurn: set.on && set.burn });
+
+/** Recording or live by the studio's own row (the same lock the Show panel uses). */
+export const studioOnAir = (s: { liveEgressId: string; recordingEgressId: string }) => !!(s.liveEgressId || s.recordingEgressId);
+export const CAPTIONS_HOST_ONLY = "The host chooses this.";
+export const CAPTIONS_ON_AIR = "Captions can't be turned on or off during a show. Change it after you stop.";
 
 export async function captionsCapMinutes(): Promise<number> {
   const n = Number(await storage.getSetting("captions:cap-day-min").catch(() => null));
@@ -237,11 +263,11 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     return row ?? null;
   };
 
-  // ---- The host's two settings -------------------------------------------------------------------------------------
+  // ---- The host's settings -----------------------------------------------------------------------------------------
   app.get("/api/host/my-studio/captions", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await myStudio(req);
-    res.json(s ? await captionSettings(s.id) : DEFAULT_CAPTION_SETTINGS);
+    res.json(s ? await captionSettings(s) : DEFAULT_CAPTION_SETTINGS);
   });
 
   app.patch("/api/host/my-studio/captions", control, async (req, res) => {
@@ -249,11 +275,21 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     const s = await myStudio(req);
     if (!s) return res.status(404).json({ message: "Open your studio first." });
     const b = (req.body ?? {}) as Record<string, unknown>;
-    for (const k of ["watch", "burn"] as const) {
+    for (const k of ["on", "watch", "burn"] as const) {
       if (b[k] !== undefined && typeof b[k] !== "boolean") return res.status(400).json({ message: "That setting didn't come through. Try again." });
     }
-    const cur = await captionSettings(s.id);
-    const next: CaptionSettings = { watch: typeof b.watch === "boolean" ? b.watch : cur.watch, burn: typeof b.burn === "boolean" ? b.burn : cur.burn };
+    const cur = await captionSettings(s);
+    // The on/off switch is the host's (it's their cost), and it holds still while the studio records or is live.
+    // Watch and burn stay as before: a co-host may switch them, and they only count while captions are on.
+    if (typeof b.on === "boolean" && b.on !== cur.on) {
+      if (studioCohostOf(req)) return res.status(403).json({ message: CAPTIONS_HOST_ONLY });
+      if (studioOnAir(s)) return res.status(409).json({ message: CAPTIONS_ON_AIR });
+    }
+    const next: CaptionSettings = {
+      on: typeof b.on === "boolean" ? b.on : cur.on,
+      watch: typeof b.watch === "boolean" ? b.watch : cur.watch,
+      burn: typeof b.burn === "boolean" ? b.burn : cur.burn,
+    };
     try {
       await storage.setSetting(settingsKey(s.id), JSON.stringify(next));
     } catch (err) {
@@ -261,7 +297,7 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
       return res.status(500).json({ message: "That didn't save. Try again." });
     }
     // Every view reads them from the room. No room yet: the worker's poll writes them once one is up.
-    await mergeRoomMeta(`my-${s.id}`, { captionsWatch: next.watch, captionsBurn: next.burn }).catch(() => false);
+    await mergeRoomMeta(`my-${s.id}`, roomCaptions(next)).catch(() => false);
     void wakeCaptions();
     res.json(next);
   });
@@ -288,17 +324,19 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     const seen = new Set<number>();
     for (const { s, recording } of live) {
       seen.add(s.id);
-      const set = await captionSettings(s.id);
+      const set = await captionSettings(s);
       if (recording) await linkRecording(s.id, s.recordingEgressId).catch((e) => console.warn("[captions] link:", (e as Error).message));
       const room = `my-${s.id}`;
       // Keep the room's copy of the settings right (a room made after the last save starts without them).
+      const want = roomCaptions(set);
       try {
         const [r] = await rooms().listRooms([room]);
         if (!r) continue;
-        const md = JSON.parse(r.metadata || "{}") as { captionsWatch?: boolean; captionsBurn?: boolean };
-        if (md.captionsWatch !== set.watch || md.captionsBurn !== set.burn) await mergeRoomMeta(room, { captionsWatch: set.watch, captionsBurn: set.burn });
+        const md = JSON.parse(r.metadata || "{}") as { captionsOn?: boolean; captionsWatch?: boolean; captionsBurn?: boolean };
+        if (md.captionsOn !== want.captionsOn || md.captionsWatch !== want.captionsWatch || md.captionsBurn !== want.captionsBurn) await mergeRoomMeta(room, want);
       } catch { continue; }
-      if (!(set.watch || set.burn) || today.capped) { off.push(s.id); continue; }
+      // Captions off (the host's switch, off by default): the worker never joins, so no Deepgram minutes.
+      if (!set.on || !(set.watch || set.burn) || today.capped) { off.push(s.id); continue; }
       const people = await rooms().listParticipants(room).catch(() => []);
       const names = people.filter((p) => /^(owner|guest)-/.test(p.identity)).map((p) => cleanName(p.name)).filter(Boolean);
       const title = await studioTitle(s.ownerEmail, s.id, s.name).catch(() => s.name);

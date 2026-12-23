@@ -5073,6 +5073,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait."
    ],
    [
+    "p",
+    "Live captions"
+   ],
+   [
+    "p",
+    "Captions are off until you turn them on. Turn on captions in your studio settings before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop."
+   ],
+   [
     "h2",
     "7 Streaming keys"
    ],
