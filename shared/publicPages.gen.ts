@@ -5908,7 +5908,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "All your studios share the same notes. Save a script for each show, and pick the right one before you start."
+    "Each studio keeps its own notes. Your saved scripts are in all your studios."
    ],
    [
     "li",
@@ -5928,7 +5928,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: Before each show, press the script's name above your notes and pick the right script, like Episode 13."
+    "5 Step 5: To use a script you saved, press Scripts above your notes and pick it, like Episode 13. With a script open, the button shows its name."
    ],
    [
     "li",
@@ -5952,7 +5952,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "Press the script's name above your notes and pick the right one. If it asks about notes you haven't saved, press Save mine first."
+    "Check you opened the right studio. An older studio can start with notes from another show. Change them there, and your other studios stay as they are."
    ],
    [
     "dt",
@@ -6973,7 +6973,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a Notes and teleprompter: your notes save as you type, and Saved shows when they're in. All your studios share the same notes and saved scripts, so pick the right script before each show. See Get your notes and videos ready before a show."
+    "a Notes and teleprompter: your notes save as you type, and Saved to your studio shows when they're in. Each studio keeps its own notes, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, its notes go too, and your saved scripts stay. See Get your notes and videos ready before a show."
    ],
    [
     "p",

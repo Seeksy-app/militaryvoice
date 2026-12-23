@@ -418,7 +418,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "Get your notes and videos ready before a show",
     summary: "Write your teleprompter script and add your videos ahead of time, so everything is there when you record.",
     href: "/help/get-your-studio-ready",
-    keywords: "teleprompter notes script saved scripts prepare before show get ready media upload video clip studio wrong notes shared prompter read my lines sounds",
+    keywords: "teleprompter notes script saved scripts prepare before show get ready media upload video clip studio wrong notes each studio own notes scripts button shared scripts prompter read my lines sounds",
     audience: "podcasters",
     category: "making",
   },

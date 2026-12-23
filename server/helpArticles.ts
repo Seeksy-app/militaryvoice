@@ -688,17 +688,17 @@ Get your notes and videos ready before a show
 Write your teleprompter script and add your videos ahead of time, so everything is there when you record.
 Before you start
 Use a computer. The teleprompter isn't on phones.
-All your studios share the same notes. Save a script for each show, and pick the right one before you start.
+Each studio keeps its own notes. Your saved scripts are in all your studios.
 1 Step 1: In the menu, press Studios, then Open on the studio you'll use.
 2 Step 2: Press Enter studio. Nothing records until you press Record.
 3 Step 3: On the right, press Teleprompter and type your notes. Only you see them.
 4 Step 4: Press Save as script, name it for this show, then press Save.
-5 Step 5: Before each show, press the script's name above your notes and pick the right script, like Episode 13.
+5 Step 5: To use a script you saved, press Scripts above your notes and pick it, like Episode 13. With a script open, the button shows its name.
 6 Step 6: Turn on Teleprompter to see your words over the stage.
 7 Step 7: To add a video, press Media, then Upload media.
 8 Step 8: Check I have the rights to use this, then press Choose a file.
 If something goes wrong
-The wrong show's notes are up. Press the script's name above your notes and pick the right one. If it asks about notes you haven't saved, press Save mine first.
+The wrong show's notes are up. Check you opened the right studio. An older studio can start with notes from another show. Change them there, and your other studios stay as they are.
 Your video isn't there. Videos stay with the studio you added them in. Open that studio, or add the video to this one.
 You want music or sound effects ready too. Press Sounds on the right. You add them the same way.
 Related
@@ -835,7 +835,7 @@ You can add up to six. Go live needs at least one place to go: YouTube or a key.
 On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
 8 What saves by itself
 There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:
-a Notes and teleprompter: your notes save as you type, and Saved shows when they're in. All your studios share the same notes and saved scripts, so pick the right script before each show. See Get your notes and videos ready before a show.
+a Notes and teleprompter: your notes save as you type, and Saved to your studio shows when they're in. Each studio keeps its own notes, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, its notes go too, and your saved scripts stay. See Get your notes and videos ready before a show.
 b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change.
 c Your files: pictures, videos and sounds you upload stay in your studio. So does your slide deck.
 If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again.

@@ -1610,8 +1610,9 @@ const getReady = {
     "POST /api/host/my-studio/token": cohostStudio.routes["POST /api/host/my-studio/token"],
     "GET /api/host/room/look": () => ({ look: { ...scenesLook.look, videos: stVideos } }),
     "PUT /api/host/room/look": () => ({ look: { ...scenesLook.look, videos: stVideos } }),
-    "GET /api/host/my-studio/notes": () => ({ text: stNotes, at: iso(0) }),
-    "PUT /api/host/my-studio/notes": (req) => { stNotes = JSON.parse(req.postData() || "{}").text ?? ""; return { text: stNotes, at: iso(0) }; },
+    // Each saved studio keeps its own notes: the server says which one the room is in (server/studioNotes.ts).
+    "GET /api/host/my-studio/notes": () => ({ text: stNotes, at: iso(0), setup: "s1", active: "s1" }),
+    "PUT /api/host/my-studio/notes": (req) => { stNotes = JSON.parse(req.postData() || "{}").text ?? ""; return { text: stNotes, at: iso(0), setup: "s1", active: "s1" }; },
     "GET /api/host/my-studio/scripts": () => ({ scripts: stScripts }),
     "PUT /api/host/my-studio/scripts": (req) => { stScripts = JSON.parse(req.postData() || "{}").scripts ?? []; return { scripts: stScripts }; },
   },
@@ -1647,11 +1648,17 @@ const getReady = {
     await shoot("get-your-studio-ready-4.webp", { area: right, marks: await mark(name, page.getByTestId("script-save-new")) });
     await page.getByTestId("script-save-new").click();
     await page.getByTestId("script-saved").waitFor();
+    // With no script open the button reads "Scripts" and a count, as it does the next time they want one.
+    await page.getByTestId("scripts-open").click();
+    await page.getByTestId("script-new").click();
+    await page.getByTestId("scripts-open").getByText("Scripts").waitFor();
+    await page.waitForTimeout(400);
     await page.getByTestId("scripts-open").click();
     await page.getByTestId("scripts-menu").waitFor();
     await page.waitForTimeout(400);
     await shoot("get-your-studio-ready-5.webp", { area: right, marks: await mark(page.getByTestId("scripts-open"), page.getByTestId("scripts-menu").getByText("Episode 13")) });
-    await page.keyboard.press("Escape");
+    await page.getByTestId("scripts-menu").getByText("Episode 13").click(); // and it's back in the notes
+    await page.getByTestId("script-saved").waitFor();
     await page.waitForTimeout(300);
     const sw = page.getByTestId("prompter-switch");
     await sw.click();
