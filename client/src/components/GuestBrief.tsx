@@ -109,7 +109,8 @@ export function BriefCard({ id, onGone, onAddQuestion, onPrompter }: { id: numbe
       ) : b && (
         <>
           {b.summary && <p className="mt-2 leading-relaxed [text-wrap:pretty]">{b.summary}{b.sources.map((s) => <a key={s.n} href={s.url} target="_blank" rel="noreferrer" title={s.title} className="ml-1 rounded bg-[#eef3fb] px-1 align-[1px] text-[11px] font-bold text-[#053877] no-underline dark:bg-white/10 dark:text-[#8fb5e8]">{s.n}</a>)}</p>}
-          <div className="mt-2.5 grid gap-x-6 gap-y-2.5 sm:grid-cols-2 [&>*]:min-w-0">
+          {/* Side by side only where each gets 240px, whatever the screen: the studio's Show panel is narrow on a wide one (PM, 23 Dec). */}
+          <div className="mt-2.5 grid gap-x-6 gap-y-2.5 [grid-template-columns:repeat(auto-fit,minmax(min(100%,max(240px,40%)),1fr))] [&>*]:min-w-0 [&>*:empty]:hidden">
             <div className="space-y-2.5">
               {b.service && <Section k="Service"><Row t={b.service} d={b.serviceWhere ? `on ${b.serviceWhere.replace(/^on /, "")}` : ""} /></Section>}
               {b.podcasts.length > 0 && <Section k="Recent podcasts">{b.podcasts.map((p, i) => <Row key={i} t={/^(host|guest)$/i.test(p.episode) ? `${p.show} · as ${p.episode.toLowerCase() === "host" ? "host" : "a guest"}` : `${p.show} · "${p.episode}"`} d={p.date} href={p.url} />)}</Section>}
