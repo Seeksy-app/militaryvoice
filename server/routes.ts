@@ -9695,7 +9695,8 @@ export function registerRoutes(app: Express): void {
     if (!ok(b.url) && !ok(b.verticalUrl) && !ok(b.squareUrl)) return res.status(400).json({ message: "No files came back." });
     await storage.updateClip(clip.id, {
       title: clip.editTitle || clip.title,
-      subtitle: clip.editSubtitle,
+      // One shape made again shows the show's name when the clip has no subtitle of its own. It still has none after, or the thumbnail they just saved would read as out of date.
+      subtitle: clip.editShapes.startsWith("only:") && !clip.subtitle ? "" : clip.editSubtitle,
       url: ok(b.url) ? b.url : clip.url,
       verticalUrl: ok(b.verticalUrl) ? b.verticalUrl : clip.verticalUrl,
       squareUrl: ok(b.squareUrl) ? b.squareUrl : clip.squareUrl,
