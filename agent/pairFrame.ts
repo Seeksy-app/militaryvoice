@@ -116,12 +116,10 @@ function panFor(crop: Box, head: Head | null, pic: Box): Half["pan"] {
   return pan;
 }
 
-/** Everywhere a head lands in the clip, the cut's own moves included. */
-export function landsOver(head: Head, half: Half): Box {
-  if (!half.pan || !head.seen) return lands(head.reach ?? head, half);
-  const all = head.seen.map(({ b }, i) => lands(b, { crop: { ...half.crop, x: half.pan![i].x, y: half.pan![i].y }, to: half.to }));
-  const x = Math.min(...all.map((b) => b.x)), y = Math.min(...all.map((b) => b.y));
-  return { x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y };
+/** Where a head lands in the clip: its usual place, and each place we saw it, with the cut that follows it out and back. */
+export function landsAt(head: Head, half: Half): { usual: Box; looks: Box[] } {
+  const looks = head.seen?.map(({ b }, i) => lands(b, half.pan ? { crop: { ...half.crop, x: half.pan[i].x, y: half.pan[i].y }, to: half.to } : half));
+  return { usual: lands(head, half), looks: looks ?? (head.reach ? [lands(head.reach, half)] : []) };
 }
 
 /**
@@ -188,30 +186,41 @@ export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, 
   });
 }
 
+/** Down a head, from hair to chin: the eyes, nose and mouth, which captions never cover. */
+const FACE: [number, number] = [0.34, 0.86];
+
 /**
- * Where captions go so they cover neither face: the middle of a block `h` tall, as near `want` as there's room for, in the space
- * above, between or below the faces, with a little space round them (faces: where each usually is). scale: under 1 when even the
- * biggest space needs smaller words.
- *
- * reach: everywhere each face goes. The captions move over in their space, or get up to 15% smaller, to miss a lean. One that
- * needs more than that may touch them while it lasts: a dip of a second made them tiny for a whole clip (Podcasting, 23 Dec).
+ * Where the captions go, for a block `h` tall: its middle, and its size (1, or 0.9 when that's what it takes; never less, so a
+ * podcaster's clips look alike). faces: where each head usually is, and every place we saw it (PM's order, 23 Dec 2026):
+ *   1. never over anybody's eyes, nose or mouth, wherever they lean;
+ *   2. in the lower half, or between two people one over the other (between: true). Elsewhere only when nothing else keeps 1;
+ *   3. off the whole head where it usually is;
+ *   4. a lean may brush them with hair or a chin, as little as there's room for;
+ *   5. as near `want` as the rest allows.
  */
-export function captionSpot(faces: Box[], H: number, band: number, h: number, want: number, reach: Box[] = []): { centre: number; scale: number } {
-  const air = Math.max(H * 0.015, 24), end = H * 0.98;
-  const free: [number, number][] = [];
-  let at = band;
-  for (const f of [...faces].sort((a, b) => a.y - b.y)) { free.push([at, f.y]); at = Math.max(at, f.y + f.h); }
-  free.push([at, end]);
-  const room = ([a, b]: [number, number]) => b - a - 2 * air;
-  const near = free.filter((s) => room(s) >= h).map(([a, b]) => Math.min(b - air - h / 2, Math.max(a + air + h / 2, want))).sort((x, y) => Math.abs(x - want) - Math.abs(y - want));
-  const big = free.reduce((x, y) => (room(y) > room(x) ? y : x));
-  const { centre, scale } = near.length ? { centre: near[0], scale: 1 } : { centre: (big[0] + big[1]) / 2, scale: Math.max(0.6, room(big) / h) };
-  const [lo, hi] = free.find(([a, b]) => centre > a && centre < b) ?? big;
-  let top = lo, low = hi;
-  reach.forEach((r, i) => { if (faces[i].y + faces[i].h / 2 < centre) top = Math.max(top, r.y + r.h); else low = Math.min(low, r.y); });
-  const fits = Math.min(scale, room([top, low]) / h), s = fits >= Math.min(scale, 0.85) ? fits : scale, half = (h * s) / 2;
-  const within = (v: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
-  return { centre: within(within(centre, top + air + half, low - air - half), lo + air + half, hi - air - half), scale: s };
+export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, band: number, h: number, want: number, between = false): { centre: number; scale: number } {
+  const air = Math.max(H * 0.0125, 24), mid = (b: Box) => b.y + b.h / 2, mids = faces.map((f) => mid(f.usual)).sort((a, b) => a - b);
+  const zone = between && mids.length > 1 ? [mids[0], mids[mids.length - 1]] : [H * 0.72, H];
+  let best = { centre: want, scale: 1 }, least = Infinity;
+  if (!faces.length) return best;
+  for (const scale of [1, 0.9]) {
+    // What's drawn is a little less tall than its block.
+    const half = (h * scale) / 2, ink = half * 0.85;
+    const lo = band + H * 0.015 + half, hi = H * 0.98 - half;
+    const over = (c: number, a: number, b: number) => Math.max(0, Math.min(c + ink, b) - Math.max(c - ink, a));
+    for (let k = 0, n = Math.max(0, Math.ceil((hi - lo) / 2)); k <= n; k++) {
+      const c = n ? lo + ((hi - lo) * k) / n : lo;
+      let cost = Math.abs(c - want) * 0.05 + (scale < 1 ? 400 : 0) + (c < zone[0] || c > zone[1] ? 1e5 : 0);
+      for (const { usual, looks } of faces) {
+        for (const b of [usual, ...looks]) { const on = over(c, b.y + b.h * FACE[0], b.y + b.h * FACE[1]); if (on > 0) cost += 1e6 + on * 1e3; }
+        const on = over(c, usual.y, usual.y + usual.h);
+        cost += on > 0 ? 300 + on * 20 : 0;
+        cost += Math.max(...looks.map((b) => over(c, b.y, b.y + b.h)), 0) * 2 + (over(c, usual.y - air, usual.y + usual.h + air) - on) * 1;
+      }
+      if (cost < least) { least = cost; best = { centre: c, scale }; }
+    }
+  }
+  return best;
 }
 
 /** A tile shown whole in the middle of its panel. */

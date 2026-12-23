@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { captionSpot, findPair, halvesFor, headOver, landsOver, lookAgain, lookTimes, lands, pictureIn, samePair, whichOf, wholeIn, MATCH_UP, type Box, type Head } from "../agent/pairFrame.js";
+import { captionSpot, findPair, halvesFor, headOver, landsAt, lookAgain, lookTimes, lands, pictureIn, samePair, whichOf, wholeIn, MATCH_UP, type Box, type Head } from "../agent/pairFrame.js";
 import { parseClipOptions } from "../shared/schema.js";
 import { frameAround, framingFor, render, titleBand } from "../agent/clipper.js";
 
@@ -58,9 +58,9 @@ for (const from of ["side", "stacked"] as const) for (const H of [1080, 1920]) f
     const halves = halvesFor(pics, 1080, H, band, [s.heads[0], s.heads[1]]);
     assert.ok(halves);
     halves.forEach((r, i) => { const p = pics[i]; assert.ok(r.crop.x >= p.x - 0.01 && r.crop.y >= p.y - 0.01 && r.crop.x + r.crop.w <= p.x + p.w + 0.01 && r.crop.y + r.crop.h <= p.y + p.h + 0.01, "only their own picture"); assert.ok(Math.abs(r.crop.w / r.crop.h - r.to.w / r.to.h) < 0.001, "not stretched"); });
-    const faces = s.heads.map((b, i) => lands(b, halves[i])), words = 212, spot = captionSpot(faces, H, band, words, H === 1080 ? 929 : band + (H - band) / 2);
-    for (const f of faces) assert.ok(spot.centre - (words * spot.scale) / 2 >= f.y + f.h || spot.centre + (words * spot.scale) / 2 <= f.y, "captions clear of the face");
-    assert.ok(spot.centre + (words * spot.scale) / 2 <= H * 0.98 && spot.scale >= 0.6, `captions in the clip and readable: ${spot.scale}`);
+    const faces = s.heads.map((b, i) => lands(b, halves[i])), words = 212, spot = captionSpot(faces.map((usual) => ({ usual, looks: [] })), H, band, words, H === 1080 ? 929 : band + (H - band) / 2, H === 1920), ink = words * spot.scale * 0.425;
+    for (const f of faces) assert.ok(spot.centre - ink >= f.y + f.h || spot.centre + ink <= f.y, "captions clear of the face");
+    assert.ok(spot.centre + (words * spot.scale) / 2 <= H * 0.98 && spot.scale >= 0.9, `captions in the clip and readable: ${spot.scale}`);
     s.heads.forEach((head, i) => assert.equal(wrong(head, halves![i], band), "", `person ${i + 1}`));
   });
 }
@@ -83,8 +83,8 @@ test("somebody whose head we can't place is never cropped on a guess", () => {
 test("a close-up on a phone: a vertical keeps the tiles whole, and the captions still miss both faces", async () => {
   const s = await stacked(true), f = await raw(sharp(s.png)), p = findPair(f.rgb, f.w, f.h)!;
   assert.equal(halvesFor([pictureIn(f.rgb, f.w, p.first), pictureIn(f.rgb, f.w, p.second)], 1080, 1920, BAND, [s.heads[0], s.heads[1]]), null);
-  const faces = [p.first, p.second].map((t, k) => lands(s.heads[k], wholeIn(t, { x: 0, y: BAND + k * 850, w: 1080, h: 850 }))), c = captionSpot(faces, 1920, BAND, 212, 1070);
-  for (const b of faces) assert.ok(c.centre - 106 * c.scale >= b.y + b.h || c.centre + 106 * c.scale <= b.y);
+  const faces = [p.first, p.second].map((t, k) => lands(s.heads[k], wholeIn(t, { x: 0, y: BAND + k * 850, w: 1080, h: 850 }))), c = captionSpot(faces.map((usual) => ({ usual, looks: [] })), 1920, BAND, 212, 1070, true);
+  for (const b of faces) assert.ok(c.centre - 90 * c.scale >= b.y + b.h * 0.86 || c.centre + 90 * c.scale <= b.y + b.h * 0.34, "off eyes, nose and mouth");
 });
 
 // Podcasting's look at finished clips (23 Dec 2026): a wide camera over a phone held upright. In the square the host's head was
@@ -126,8 +126,9 @@ test("a lean near the end and a look down near the start: both in, and the capti
   for (const H of [1080, 1920]) {
     const halves = halvesFor(pics, 1080, H, BAND, [host, guest])!;
     for (const b of looks) assert.equal(wrong(b, halves[0], BAND), "", `${H}: ${JSON.stringify(b)}`);
-    const words = 170, spot = captionSpot([lands(host.reach!, halves[0]), lands(guest.reach!, halves[1])], H, BAND, words, H === 1080 ? 929 : BAND + (H - BAND) / 2), half = (words * spot.scale) / 2;
-    for (const b of [...looks.map((k) => lands(k, halves[0])), lands(OVER[1], halves[1])]) assert.ok(spot.centre - half >= b.y + b.h + 20 || spot.centre + half <= b.y - 20, `${H}: space round the words`);
+    const words = 170, spot = captionSpot([landsAt(host, halves[0]), landsAt(guest, halves[1])], H, BAND, words, H === 1080 ? 929 : BAND + (H - BAND) / 2, H === 1920), half = words * spot.scale * 0.425;
+    assert.equal(spot.scale, 1);
+    for (const b of [...looks.map((k) => lands(k, halves[0])), lands(OVER[1], halves[1])]) assert.ok(spot.centre - half >= b.y + b.h || spot.centre + half <= b.y, `${H}: off all of it`);
   }
   // Up and down more than a half can hold: still each in their own half, their usual place whole.
   const jumpy = headOver([{ ...u, y: 40 }, u, u, u, { ...u, y: 230 }])!, v = halvesFor(pics, 1080, 1920, BAND, [jumpy, guest])!;
@@ -155,8 +156,7 @@ test("a lean further than a square can hold: the cut waits, then goes with them;
   assert.ok(h.pan!.slice(0, 5).every((k) => Math.abs(k.x - h.pan![0].x) < 0.5), "still until they move");
   host.seen!.forEach((k, i) => assert.equal(wrong(k.b, { ...h, crop: { ...h.crop, x: h.pan![i].x, y: h.pan![i].y } }, BAND), "", `at ${k.t} s`));
   for (const k of h.pan!) assert.ok(k.x >= pics[0].x - 0.01 && k.x + h.crop.w <= pics[0].x + pics[0].w + 0.01, "never past their own picture");
-  const all = landsOver(host, h);
-  assert.ok(all.x >= h.to.x - 0.5 && all.x + all.w <= h.to.x + h.to.w + 0.5);
+  for (const b of landsAt(host, h).looks) assert.ok(b.x >= h.to.x - 0.5 && b.x + b.w <= h.to.x + h.to.w + 0.5, "the captions know where the cut puts them");
   const v = halvesFor(pics, 1080, 1920, BAND, [host, guest])!;
   host.seen!.forEach((k, i) => assert.equal(wrong(k.b, v[0].pan ? { ...v[0], crop: { ...v[0].crop, x: v[0].pan[i].x, y: v[0].pan[i].y } } : v[0], BAND), "", `vertical at ${k.t} s`));
 });
@@ -173,28 +173,24 @@ test("a vertical leaves out the name card's strip, unless the head needs it", ()
   assert.ok(a.crop.y + a.crop.h <= 472 * 0.88 + 0.01); assert.ok(b.crop.y + b.crop.h >= 440);
 });
 
-test("captions: nearest free place, and smaller words before covering a face", () => {
-  const f = (y: number, h: number): Box => ({ x: 300, y, w: 400, h });
-  assert.deepEqual(captionSpot([], 1920, 220, 212, 1070), { centre: 1070, scale: 1 });
-  assert.equal(captionSpot([f(300, 440), f(1175, 490)], 1920, 220, 212, 1070).scale, 1);
-  const tight = captionSpot([f(300, 700), f(1180, 720)], 1920, 220, 212, 1070);
-  assert.ok(tight.scale < 1 && tight.centre - 106 * tight.scale >= 1000 && tight.centre + 106 * tight.scale <= 1180, JSON.stringify(tight));
-});
-
-test("captions: a lean moves them over or takes up to 15% off, a dip doesn't make them tiny or send them elsewhere", () => {
-  const f = (y: number, h: number): Box => ({ x: 300, y, w: 400, h }), up = f(300, 440), down = f(1175, 490), words = 212;
-  const at = (reach: Box[]) => captionSpot([up, down], 1920, 220, words, 1070, reach), bare = at([]);
-  assert.deepEqual(at([up, down]), bare, "nobody moves: as before");
-  const over = at([f(300, 590), down]);
-  assert.equal(over.scale, 1); assert.ok(over.centre - words / 2 >= 890 + 28 && over.centre + words / 2 <= 1175 - 28, JSON.stringify(over));
-  const less = at([f(300, 625), down]);
-  assert.ok(less.scale < 1 && less.scale >= 0.85 && less.centre - (words * less.scale) / 2 >= 925 + 28, JSON.stringify(less));
-  // 734: one look down takes nearly all the room. Still full size, still between them, still off where both usually are.
-  const dip = at([f(300, 830), down]);
-  assert.equal(dip.scale, 1); assert.ok(dip.centre - words / 2 >= 740 + 24 - 0.01 && dip.centre + words / 2 <= 1175 - 24 + 0.01, JSON.stringify(dip));
-  // Side by side in a square: below both, and it stays there when one of them dips.
-  const sq = [f(380, 420), f(420, 380)], low = captionSpot(sq, 1080, 220, 170, 929, [f(380, 640), sq[1]]);
-  assert.equal(low.scale, 1); assert.ok(low.centre - 85 >= 824 - 0.01 && low.centre + 85 <= 1080, JSON.stringify(low));
+test("captions: PM's order, one size, lower half or between the two, never on eyes, nose or mouth", () => {
+  const f = (y: number, h: number): Box => ({ x: 300, y, w: 400, h }), at = (usual: Box, ...looks: Box[]) => ({ usual, looks });
+  const clear = (c: { centre: number; scale: number }, h: number, b: Box, a = 0, z = 1) => c.centre - h * c.scale * 0.425 >= b.y + b.h * z - 0.01 || c.centre + h * c.scale * 0.425 <= b.y + b.h * a + 0.01;
+  assert.deepEqual(captionSpot([], 1920, 220, 212, 1070, true), { centre: 1070, scale: 1 });
+  // One over the other: between them, and a dip of one doesn't change the size or send them away (734).
+  const up = f(300, 440), down = f(1175, 490), calm = captionSpot([at(up), at(down)], 1920, 220, 212, 1070, true);
+  assert.equal(calm.scale, 1);
+  const lean = f(300, 660), dip = f(430, 440), v = captionSpot([at(up, up, lean, dip), at(down)], 1920, 220, 212, 1070, true);
+  assert.equal(v.scale, 1); assert.ok(v.centre > 520 && v.centre < 1420); for (const b of [up, dip, down]) assert.ok(clear(v, 212, b), JSON.stringify(v));
+  // A square: under both chins, at full size, and still there when one dips low.
+  const l = f(330, 415), r = f(400, 400), low = f(410, 440), q = captionSpot([at(l, l, low), at(r)], 1080, 220, 212, 929);
+  assert.equal(q.scale, 1); assert.ok(q.centre > 650 && q.centre + 106 <= 1080 * 0.98 + 0.01); assert.ok(clear(q, 212, l) && clear(q, 212, r) && clear(q, 212, low, 0.34, 0.86));
+  // Tight between two big heads: 90%, never less, over a chin or hair before a mouth or eyes.
+  const a = f(300, 720), b = f(1150, 720), t = captionSpot([at(a), at(b)], 1920, 220, 212, 1070, true);
+  assert.ok(t.scale === 1 || t.scale === 0.9); for (const k of [a, b]) assert.ok(clear(t, 212, k, 0.34, 0.86), JSON.stringify(t));
+  // Nothing below keeps a mouth clear: only then up over their heads.
+  const deep = f(560, 520), top = captionSpot([at(deep), at(deep)], 1080, 220, 212, 929);
+  assert.ok(top.centre < 650 && clear(top, 212, deep, 0.34, 0.86), JSON.stringify(top));
 });
 
 test("just the speaker: their own picture only, and the top of the head stays in", () => {

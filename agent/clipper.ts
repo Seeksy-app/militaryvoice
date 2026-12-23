@@ -63,7 +63,7 @@ import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
-import { captionSpot, findPair, halvesFor, type Half, type Head, headOver, lands, landsOver, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn } from "./pairFrame.js";
+import { captionSpot, findPair, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -741,10 +741,8 @@ export async function render(
   const chain: string[] = [];
   const shotInputs: string[] = [];
   /** Both faces as they land in the clip: the captions keep off them, unless the person chose the captions' place. */
-  let faces: Box[] = [];
-  /** Everywhere each of those faces goes in the clip. */
-  let reach: Box[] = [];
-  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? captionSpot(faces, H, H - videoH, h, faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want, reach) : null);
+  let faces: { usual: Box; looks: Box[] }[] = [];
+  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? captionSpot(faces, H, H - videoH, h, faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want, shape === "vertical") : null);
   if (shape === "wide") {
     // A wide shot in a wide frame keeps its letterbox — cropping a two-shot to
     // 16:9 is how one of the two people disappears. The blur is of real
@@ -765,8 +763,7 @@ export async function render(
     // vertical (Andrew and PM, 23 Dec 2026). Null when a head can't be placed: then both tiles whole, one over the other, as below.
     const two = twoOf(geo);
     const halves = two && halvesFor(two.pics, W, H, H - videoH, two.heads);
-    const seats = two ? two.heads.flatMap((b, k) => (b ? [{ b, at: halves ? halves[k] : wholeIn(k ? geo.right! : geo.left!, { x: 0, y: H - videoH + k * panel, w: W, h: panel }) }] : [])) : [];
-    if (two) { faces = seats.map(({ b, at }) => lands(b, at)); reach = seats.map(({ b, at }) => landsOver(b, at)); }
+    if (two) faces = two.heads.flatMap((b, k) => (b ? [landsAt(b, halves ? halves[k] : wholeIn(k ? geo.right! : geo.left!, { x: 0, y: H - videoH + k * panel, w: W, h: panel }))] : []));
     const box =(b: { w: number; h: number; x: number; y: number }) =>
       `crop=${even(b.w)}:${even(b.h)}:${b.x}:${b.y},scale=${W}:${panel}:force_original_aspect_ratio=increase,crop=${W}:${panel},setsar=1`;
     chain.length = 0;
