@@ -1686,7 +1686,7 @@ export function StageGrid({
         )}
       </>
     ) : tiles.length === 0 ? (
-      <div className="relative flex h-full w-full flex-col items-center justify-center gap-5 px-6 text-center">
+      <div className="relative flex h-full w-full flex-col items-center justify-center gap-[min(1.25rem,3cqw)] px-6 text-center">
         {/* The holding card gets the background too. Without it, a producer
             setting one up in an empty studio — which is exactly when you set
             one up — sees no change at all. */}
@@ -1719,11 +1719,12 @@ export function StageGrid({
           </>
         ) : (
           <>
-            <img src="/logo-wave.png?v=2" alt="" className="relative h-20 w-auto opacity-90" />
-            <p className="relative text-2xl font-semibold text-white/85 sm:text-3xl" style={HEADLINE_FONT}>
+            {/* Sized off the frame, up to its usual size, so it's whole on a phone's small stage (PM, 23 Dec: cut top and bottom at 390). */}
+            <img src="/logo-wave.png?v=2" alt="" className="relative w-auto opacity-90" style={{ height: "min(5rem, 14cqw)" }} />
+            <p className="relative font-semibold leading-tight text-white/85" style={{ ...HEADLINE_FONT, fontSize: "min(1.875rem, 6cqw)" }}>
               {idleTitle ?? meta.eventName ?? "Back shortly"}
             </p>
-            <p className="relative text-base text-white/50">We'll be right back.</p>
+            <p className="relative text-white/50" style={{ fontSize: "min(1rem, 4.3cqw)" }}>We'll be right back.</p>
           </>
         )}
       </div>

@@ -52,7 +52,7 @@ export function StudioHoursBar({ busy }: { busy: boolean }) {
   if (hidden === state) return null;
   const cap = Math.round(h.capMin / 60);
   const line = !h.over
-    ? <><span className="font-semibold text-[#101828]">{hm(h.leftMin ?? 0)} of Studio time left this month.</span> {LIVE_COUNTS} {busy ? "Your show keeps going." : `They come back on ${resetDay(h.resetsAt)}.`}</>
+    ? <><span className="font-semibold text-[#101828]">{hm(h.leftMin ?? 0)} of Studio time left this month.</span> {LIVE_COUNTS} {busy ? "Your show keeps going." : `Your hours come back on ${resetDay(h.resetsAt)}.`}</>
     : busy
       ? <><span className="font-semibold text-[#101828]">You've used this month's {hoursWord(cap)}.</span> {LIVE_COUNTS} Your show keeps going. To record or go live again, {h.upgradeTo ? "upgrade or " : ""}wait for {resetDay(h.resetsAt)}.</>
       : <><span className="font-semibold text-[#101828]">You've used this month's {hoursWord(cap)} on {h.plan}.</span> {LIVE_COUNTS} {h.upgradeTo ? `Upgrade to ${h.upgradeTo.name} for ${hoursWord(h.upgradeTo.hours)} a month, or they come back on ${resetDay(h.resetsAt)}.` : `They come back on ${resetDay(h.resetsAt)}.`}</>;
