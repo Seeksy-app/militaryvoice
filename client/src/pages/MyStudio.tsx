@@ -857,6 +857,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   // The practice guest is never recorded or streamed: Record and Go live ask to take it off first (Andrew, 24 Nov).
   const [askPractice, setAskPractice] = useState<null | "record" | "live">(null);
   useEffect(() => () => practice.set(false), []);
+  useEffect(() => { practice.setOnAir(!!rec || !!live); return () => practice.setOnAir(false); }, [!!rec, !!live]); // eslint-disable-line react-hooks/exhaustive-deps
   // Only an on-stage practice guest asks first; one backstage isn't drawn, so it doesn't block (19 Dec).
   const startRecord = () => { if (practice.onStage()) setAskPractice("record"); else void record(true); };
   // Nothing picked to go live to: Go live opens Add a destination instead (the destinations mockup, 25 Nov).
@@ -1187,7 +1188,7 @@ function useStageTracks() {
   const tracks = useTracks([{ source: Track.Source.Camera, withPlaceholder: true }, { source: Track.Source.ScreenShare, withPlaceholder: false }], { onlySubscribed: false });
   const cams = tracks.filter((t) => t.source === Track.Source.Camera && !isPlayer(t.participant))
     .sort((a, b) => Number(b.participant.attributes?.role === "host") - Number(a.participant.attributes?.role === "host") || (a.participant.joinedAt?.getTime() ?? 0) - (b.participant.joinedAt?.getTime() ?? 0));
-  const screens = tracks.filter((t) => t.source === Track.Source.ScreenShare);
+  const screens = tracks.filter((t) => t.source === Track.Source.ScreenShare && !isPlayer(t.participant));
   return { cams, screens };
 }
 
@@ -1409,7 +1410,7 @@ function PracticeTile({ scenes }: { scenes: boolean }) {
   const hushed = usePracticeHushed() && !!talk;
   if (!pg.on) return null;
   const on = !pg.back;
-  // Alone on an empty stage, the stage shows "We'll be right back", so the card doesn't say On stage (PM, 23 Dec).
+  // Alone while recording or live, the stage shows "We'll be right back", so the card doesn't say On stage (PM, 23 Dec).
   const shown = on && !away;
   const name = talk ? `${talk.name} · AI practice guest` : PRACTICE_NAME;
   const tileBtn = "flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold";
@@ -1539,8 +1540,8 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
           )}
           {/* kit.backstage(identity, on): true brings them on stage, false sends them backstage. */}
           {scenes && (on ? (
-            <button type="button" onClick={() => void kit.backstage(p.identity, false, mine)} className={`${tileBtn} border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label={mine ? "Go backstage" : `Send ${name} backstage`} data-testid="strip-stage-off">
-              <ArrowDownToLine className="h-4 w-4" />Backstage
+            <button type="button" disabled={mine && kit.leaving} onClick={() => void kit.backstage(p.identity, false, mine)} className={`${tileBtn} border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb] disabled:cursor-default`} aria-label={mine ? "Go backstage" : `Send ${name} backstage`} data-testid="strip-stage-off">
+              {mine && kit.leaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowDownToLine className="h-4 w-4" />}Backstage
             </button>
           ) : (
             <button type="button" onClick={() => void kit.backstage(p.identity, true, mine)} className={`${tileBtn} bg-[#F0A71F] text-[#1d1300] hover:brightness-105`} aria-label={mine ? "Go back on stage" : `Bring ${name} on stage`} data-testid="strip-stage-on">
@@ -1866,44 +1867,53 @@ function useMeBackstage(kit: RoomKit): boolean {
   return !kit.isOnStage(localParticipant.identity, stage);
 }
 
+/** The notice shows each time you go backstage, until you close it (Andrew, 23 Dec: "let the host x out"). Your card still says Backstage. */
+function useBackstageNote(kit: RoomKit): { show: boolean; close: () => void } {
+  const back = useMeBackstage(kit);
+  // Kept in the kit: the note sits in one place on a wide screen and another on a phone, and closing it closes both.
+  const { noteClosed: closed, setNoteClosed: setClosed } = kit;
+  useEffect(() => { if (!back) setClosed(false); }, [back, setClosed]);
+  return { show: back && !closed, close: () => setClosed(true) };
+}
+
 /**
  * Right under the stage: Mark a clip on the right and, while the host or a co-host is backstage, their notice beside it.
  * The row is there either way, so the stage keeps its size as they step off and back (PM, 23 Dec: it went from 577 to 474
  * wide and everything jumped). A phone has no room for both; its notice is lower down (Backstage).
  */
 function ClipRow({ kit, recording }: { kit: RoomKit; recording: boolean }) {
-  const back = useMeBackstage(kit);
+  const note = useBackstageNote(kit);
   // Beside a small stage the row may run as wide as the people row, for the notice to fit on its one line.
-  const w = back ? `max(${STAGE_ONLY_W}, min(100% - 16px - var(--talk-room, 0px), ${STRIP_ROW}px))` : STAGE_ONLY_W;
+  const w = note.show ? `max(${STAGE_ONLY_W}, min(100% - 16px - var(--talk-room, 0px), ${STRIP_ROW}px))` : STAGE_ONLY_W;
   return (
     <div className="mt-2 flex w-full shrink-0 justify-end gap-2" style={{ maxWidth: w, marginRight: "var(--talk-room, 0px)" }} data-testid="clip-row">
-      {back && <BackstageNote kit={kit} className="hidden h-8 min-w-0 flex-1 rounded-[10px] pl-3 [container-type:inline-size] sm:flex" row />}
+      {note.show && <BackstageNote onClose={note.close} className="hidden h-8 min-w-0 flex-1 rounded-[10px] pl-3 [container-type:inline-size] sm:flex" row />}
       <MarkClip recording={recording} onStage />
     </div>
   );
 }
 
-/** The host's or a co-host's own "You're backstage", with the way back (Andrew, 23 Dec). */
-function BackstageNote({ kit, className, row = false }: { kit: RoomKit; className: string; row?: boolean }) {
+/** The host's or a co-host's own "You're backstage". The way back is On stage on their own card (Andrew, 23 Dec: no second one here). */
+function BackstageNote({ onClose, className, row = false }: { onClose: () => void; className: string; row?: boolean }) {
   const role = useStudioRole();
-  const { localParticipant } = useLocalParticipant();
   const more = role.cohost ? "You're not in the recording or the live show." : "Only people in the studio can hear you.";
   return (
-    <div className={`items-center bg-[#fff8e6] text-[#7a4e00] ${row ? "gap-2 text-[13px]" : "gap-3 text-sm"} ${className}`} title={row ? more : undefined} data-testid={row ? "you-backstage-row" : "you-backstage"}>
+    <div className={`items-center gap-2 bg-[#fff8e6] text-[#7a4e00] ${row ? "text-[13px]" : "text-sm"} ${className}`} title={row ? more : undefined} data-testid={row ? "you-backstage-row" : "you-backstage"}>
       {/* In the row, the second sentence only where the whole of it fits on the line. */}
-      <p className={`min-w-0 flex-1 ${row ? "truncate" : "text-pretty"}`}><span className="font-bold">You're backstage.</span>{row ? <span className={`hidden ${role.cohost ? "[@container(min-width:505px)]:inline" : "[@container(min-width:475px)]:inline"}`}> {more}</span> : ` ${more}`}</p>
-      <button type="button" onClick={() => void kit.backstage(localParticipant.identity, true, true)} className={`flex shrink-0 items-center gap-1.5 bg-[#F0A71F] text-[13px] font-bold text-[#1d1300] hover:brightness-105 ${row ? "h-8 rounded-[10px] px-3" : "tap-44 h-9 rounded-lg px-3.5"}`} data-testid={row ? "you-stage-on-row" : "you-stage-on"}><ArrowUpToLine className="h-4 w-4" />On stage</button>
+      <p className={`min-w-0 flex-1 ${row ? "truncate" : "text-pretty"}`}><span className="font-bold">You're backstage.</span>{row ? <span className={`hidden ${role.cohost ? "[@container(min-width:440px)]:inline" : "[@container(min-width:410px)]:inline"}`}> {more}</span> : ` ${more}`}</p>
+      <button type="button" onClick={onClose} aria-label="Close this note" title="Close" className={`flex shrink-0 items-center justify-center rounded-lg hover:bg-[#fdecc0] ${row ? "h-7 w-7" : "tap-44 h-9 w-9"}`} data-testid={row ? "you-backstage-close-row" : "you-backstage-close"}><X className="h-4 w-4" /></button>
     </div>
   );
 }
 
 /**
- * Whoever is backstage is told so: they're in the room, not in the recording or the show. The host and a co-host bring
- * themselves back (Andrew, 23 Dec), so theirs has the button: beside Mark a clip (ClipRow), or here on a phone.
+ * Whoever is backstage is told so: they're in the room, not in the recording or the show. The host's and a co-host's is
+ * beside Mark a clip (ClipRow), or here on a phone, and they can close it.
  */
 function Backstage({ kit, owner }: { kit: RoomKit; owner: boolean }) {
-  if (!useMeBackstage(kit)) return null;
-  if (owner) return <BackstageNote kit={kit} className={`mt-3 flex w-full shrink-0 rounded-xl py-2 pl-4 pr-2 ${MARK_CLIP ? "sm:hidden" : ""}`} />;
+  const back = useMeBackstage(kit), note = useBackstageNote(kit);
+  if (!back) return null;
+  if (owner) return note.show ? <BackstageNote onClose={note.close} className={`mt-3 flex w-full shrink-0 rounded-xl py-2 pl-4 pr-2 ${MARK_CLIP ? "sm:hidden" : ""}`} /> : null;
   return <p style={{ maxWidth: STAGE_W }} className="mt-3 w-full shrink-0 rounded-xl bg-[#fff8e6] px-4 py-2.5 text-sm font-semibold text-[#7a4e00]" data-testid="you-backstage">You're backstage. You're not in the recording or the live show until the host brings you on.</p>;
 }
 

@@ -6857,7 +6857,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Press Add a practice guest next to Present or invite (on a phone, it's inside that menu). A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done."
+    "Press Add a practice guest next to Present or invite (on a phone, it's inside that menu). A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. If you step off stage to rehearse, it stays in the picture. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done."
    ],
    [
     "h2",
@@ -6881,7 +6881,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "You can step off too. Your own card has Mute and Backstage. Press Backstage and you leave the picture, the recording and the live show, but you stay in the studio. Your mic stays as it was, and only people in the studio can hear you. Press On stage on your card, or under the stage, to come back."
+    "You can step off too. Your own card has Mute and Backstage. Press Backstage and you leave the picture, the recording and the live show, but you stay in the studio. Your mic stays as it was, and only people in the studio can hear you. If a guest is on stage, they fill the picture. If you're sharing your screen, it stays up without you. Wait for your card to say Backstage before you talk off the air. Press On stage on your card to come back."
+   ],
+   [
+    "p",
+    "To talk with a guest in private during your show, both of you need to be backstage with your mics on. Anyone still on stage can hear you too, so ask them to wear headphones, or their mic may pick you up."
    ],
    [
     "p",

@@ -9,6 +9,28 @@ type Person<S> = { identity: string; screen?: S | null };
 type Rect = { x: number; y: number; w: number; h: number };
 
 /** The host's own picture (not one of their extra cameras). */
+/**
+ * A share and its kept copy (keepShare.ts) overlap for a moment as the sharer steps off or comes back. The one that arrived
+ * last is the one to show: the copy as they leave, their own as they return, so each swap happens while both are alive.
+ * `order` is this page's memory of what arrived when.
+ */
+export function newestOfPair<T extends { sid?: string }, P extends { identity: string; screen?: T | null; shareKey?: string }>(people: P[], copies: P[], order: Map<string, number>): P[] {
+  const all = [...people, ...copies].filter((p) => p.screen);
+  const id = (p: P) => `${p.identity}|${p.screen!.sid ?? ""}`;
+  const here = new Set(all.map(id));
+  Array.from(order.keys()).forEach((k) => { if (!here.has(k)) order.delete(k); });
+  for (const p of all) if (!order.has(id(p))) order.set(id(p), Math.max(0, ...Array.from(order.values())) + 1);
+  const at = (p: P) => order.get(id(p)) ?? 0;
+  const older = new Set<P>();
+  for (const c of copies) {
+    if (!c.screen) { older.add(c); continue; }
+    const own = people.find((p) => p.screen?.sid && p.screen.sid === c.shareKey);
+    if (own) older.add(at(c) > at(own) ? own : c);
+  }
+  // The person stays (they may still be on stage); only their screen steps aside.
+  return [...people.map((p) => (older.has(p) ? { ...p, screen: null, shareAudio: null } : p)), ...copies.filter((c) => !older.has(c))];
+}
+
 const isHost = (id: string) => /^owner-/.test(id) && !/-cam-/.test(id);
 
 /** Whose shared screen is shown: anyone on stage who is sharing, the host first. */

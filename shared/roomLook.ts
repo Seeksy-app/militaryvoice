@@ -231,6 +231,11 @@ export const isPlayer = (identity: string, attrs?: Record<string, string>) => id
  * studio. The recording never plays it, since its own copy of the video already carries that sound in sync.
  */
 export const isClipSound = (identity: string) => /^player-\d+-clip$/.test(identity);
+/**
+ * A shared screen kept on stage after its sharer stepped off ("player-<id>-screen-<hex>", keepShare.ts): a picture for the
+ * stage, never a person. Its track is named after the share it stands in for, so a scene treats the two as one share.
+ */
+export const isKeptShare = (identity: string) => /^player-\d+-screen-[a-f0-9]+$/.test(identity);
 
 /** The stage layouts StageView understands: contain, cover, showtime, sidebar, pip. */
 export const ROOM_LAYOUT_TO_STAGE: Record<RoomLayoutKey, string> = {

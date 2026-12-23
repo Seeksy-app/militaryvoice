@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties } from "react";
+import { isKeptShare } from "@shared/roomLook";
 import { videosOf } from "@/components/room/shareStage";
 import { GripVertical } from "lucide-react";
 import QRCode from "qrcode";
@@ -105,6 +106,8 @@ export interface StageTile {
   audio: Track | null;
   /** A shared screen's or tab's own sound (Share tab audio), kept apart so it never replaces their voice. */
   shareAudio?: Track | null;
+  /** A kept share (keepShare.ts): the share it stands in for. */
+  shareKey?: string;
   /** Their shared screen, apart from their camera (only when the stage asks for it: RoomPicture). */
   screen?: Track | null;
   /** Put on stage on purpose (a guest the host pressed On stage, the practice guest): drawn in every scene. */
@@ -259,6 +262,7 @@ export function useStageRoom(
           // here so she sits on our stage instead of a wall of green.
           keyed: p.attributes?.avatar === "1",
           ...(lost.has(p.identity) ? { lost: true } : {}),
+          ...(isKeptShare(p.identity) ? { shareKey: p.getTrackPublication(Track.Source.ScreenShare)?.trackName } : {}),
         });
       });
       next.sort((a, b) => a.identity.localeCompare(b.identity));

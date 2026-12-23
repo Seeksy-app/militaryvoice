@@ -336,6 +336,23 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
   });
 
   /**
+   * A shared screen stays on stage when its sharer steps off (Andrew, 23 Dec 2026: "The placeholder should only show if no
+   * one is on the stage. In this case the sharescreen was on stage"). Off stage, nothing from their own connection may reach
+   * viewers, so their page publishes the screen (and a shared tab's sound) again through this one. Publish only, no mic or
+   * camera, and it's a "player-" so it is never counted as a person.
+   */
+  app.post("/api/host/my-studio/screen-token", control, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const got = await studioOf(req);
+    if (!got) return res.status(404).json({ message: "Open your studio first." });
+    if (!isLiveKitConfigured()) return res.status(503).json({ message: "The studio isn't switched on yet." });
+    const at = new AccessToken(process.env.LIVEKIT_API_KEY ?? "", process.env.LIVEKIT_API_SECRET ?? "", { identity: `player-${got.row.id}-screen-${crypto.randomBytes(3).toString("hex")}`, name: "Shared screen", ttl: "6h" });
+    at.addGrant({ room: roomOf(got.row), roomJoin: true, canPublish: true, canPublishSources: [TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO], canPublishData: false, canSubscribe: false });
+    at.attributes = { role: "player", stage: "on" };
+    res.json({ url: publicLiveKitUrl(), token: await keepStudioRoom(at, roomOf(got.row)).toJwt() });
+  });
+
+  /**
    * On stage or backstage: guests and extra cameras by the host or a co-host; the host by themselves only (23 Dec). A
    * co-host's own place is a guest identity, so they move themselves here too.
    */

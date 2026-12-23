@@ -15,6 +15,8 @@ let on = false;
 let back = false;
 /** When it last came on stage (ms), so it takes its seat in turn with real guests (seats fill in on-stage order). */
 let since = 0;
+/** Recording or live now. Viewers can't see the practice guest, so then it no longer counts as someone on stage. */
+let onAir = false;
 let face = guideFace(DEFAULT_GUIDE, DEFAULT_AGE);
 let guideName = "Lori";
 const subs = new Set<() => void>();
@@ -41,17 +43,20 @@ export const practice = {
   /** On and on stage: what Record and Go live ask about. */
   onStage: () => on && !back,
   setBack(v: boolean) { if (on && back !== v) { back = v; if (!v) since = Date.now(); tell(); } },
+  setOnAir(v: boolean) { if (onAir !== v) { onAir = v; tell(); } },
   since: () => since,
   face: () => face,
   guideName: () => guideName,
 };
 
-export function usePractice(): { on: boolean; back: boolean; face: string; name: string } {
+/** counts: the stage has someone on it when the host steps off (Andrew, 23 Dec: "my guest should appear"). */
+export function usePractice(): { on: boolean; back: boolean; face: string; name: string; counts: boolean } {
   const isOn = useSyncExternalStore(subscribe, () => on);
   const isBack = useSyncExternalStore(subscribe, () => back);
+  const counts = useSyncExternalStore(subscribe, () => on && !back && !onAir);
   const f = useSyncExternalStore(subscribe, () => face);
   const n = useSyncExternalStore(subscribe, () => guideName);
-  return { on: isOn, back: isBack, face: f, name: n };
+  return { on: isOn, back: isBack, face: f, name: n, counts };
 }
 
 /** The tile the host's own stage view draws for it: a guest with a photo and no camera or mic. */

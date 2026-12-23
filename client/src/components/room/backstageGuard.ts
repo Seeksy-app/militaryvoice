@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useRoomContext } from "@livekit/components-react";
 import { ConnectionState, RoomEvent, Track, type LocalTrackPublication, type Participant, type Room } from "livekit-client";
 import { isOffStage } from "@/components/room/offStage";
+import { ignoreKeptShare } from "@/components/room/keepShare";
 
 /**
  * Off stage is private (PM for Andrew, 19 Dec). A guest sent backstage (My Studio: stage "off") or waiting in an
@@ -93,5 +94,6 @@ export function BackstageGuard() {
     room.on(RoomEvent.Connected, start);
     return () => { room.off(RoomEvent.Connected, start); stop?.(); };
   }, [room]);
+  useEffect(() => ignoreKeptShare(room), [room]);
   return null;
 }

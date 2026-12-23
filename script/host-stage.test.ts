@@ -2,8 +2,9 @@
 // Run: npx tsx --test script/host-stage.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { awayNow, shownOnStage, type RoomLive, type RoomScene } from "../shared/roomLook.js";
+import { awayNow, isClipSound, isKeptShare, isPlayer, shownOnStage, type RoomLive, type RoomScene } from "../shared/roomLook.js";
 import { hostStageOf, isHostIdentity, mayMove } from "../server/hostStage.js";
+import { newestOfPair, sharedScreen } from "../client/src/components/room/shareStage.js";
 import { keepStudioRoom, STUDIO_ROOM_KEEP_S } from "../server/livekit.js";
 import { AccessToken, TokenVerifier } from "livekit-server-sdk";
 
@@ -58,4 +59,25 @@ test("a studio's room outlasts a drop; other rooms are left alone", async () => 
   assert.equal(((await claims("my-13")).roomConfig as { departureTimeout?: number })?.departureTimeout, STUDIO_ROOM_KEEP_S);
   assert.ok(STUDIO_ROOM_KEEP_S > 180, "longer than the empty-studio pass takes to end a show");
   for (const r of ["event-5", "booth-my-13", "my-13-x"]) assert.equal((await claims(r)).roomConfig, undefined, r);
+});
+
+test("a shared screen stays when its sharer steps off, and never counts as a person", () => {
+  const copy = "player-13-screen-a1b2c3";
+  assert.ok(isKeptShare(copy) && isPlayer(copy) && !isClipSound(copy));
+  for (const id of ["player-13", "player-13-clip", "owner-13-a1b2c3", "owner-13-cam-a1b2c3", "guest-1a2b3c"]) assert.ok(!isKeptShare(id), id);
+  assert.ok(!mayMove(copy, 13, false).ok, "nobody can move it");
+  type P = { identity: string; screen?: { sid?: string } | null; shareKey?: string };
+  const order = new Map<string, number>();
+  const host = (sid?: string): P => ({ identity: "owner-13-a1b2c3", screen: sid ? { sid } : null }), guest: P = { identity: "guest-1a2b3c", screen: null };
+  const kept: P = { identity: copy, screen: { sid: "TR_copy" }, shareKey: "TR_own" };
+  const shown = (people: P[], copies: P[]) => sharedScreen(newestOfPair(people, copies, order))?.sid;
+  assert.equal(shown([host("TR_own"), guest], []), "TR_own");
+  assert.equal(shown([host("TR_own"), guest], [{ ...kept, screen: null }]), "TR_own", "the copy hasn't arrived yet");
+  assert.equal(shown([host("TR_own"), guest], [kept]), "TR_copy", "leaving: the copy takes over while both are up");
+  assert.equal(shown([guest], [kept]), "TR_copy", "gone");
+  assert.equal(shown([host("TR_own"), guest], [kept]), "TR_own", "back: their own takes over while both are up");
+  assert.equal(shown([host("TR_own"), guest], []), "TR_own");
+  assert.equal(newestOfPair([host("TR_own"), guest], [kept], order).filter((p) => /^(owner|guest)/.test(p.identity)).length, 2, "nobody leaves the picture over it");
+  assert.equal(shown([guest], []), undefined, "stopped sharing");
+  assert.equal(shown([{ ...guest, screen: { sid: "TR_guest" } }], [kept]), "TR_guest", "a guest's own share is another one");
 });

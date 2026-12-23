@@ -3,7 +3,7 @@ import { Captions, HiddenVoices, LogoOverlay, NameTagContext, StageGrid, Tile, T
 import { apiRequest } from "@/lib/queryClient";
 import type { CaptionLine } from "@/components/captions/LiveCaptions";
 import type { Track } from "livekit-client";
-import { makeRoom, shareInScene, shareLayout, sharePlan, sharedScreen } from "@/components/room/shareStage";
+import { newestOfPair, makeRoom, shareInScene, shareLayout, sharePlan, sharedScreen } from "@/components/room/shareStage";
 import { useClipSync } from "@/components/room/clipSound";
 import { useReadyScene } from "@/components/room/mediaReady";
 import { practiceTile, usePractice } from "@/components/room/practiceGuest";
@@ -11,7 +11,7 @@ import { useTalkingGuest } from "@/components/room/PracticeTalk";
 import { AwayScreen } from "@/components/room/AwayScreen";
 import { setStageAway } from "@/components/room/stageAway";
 import {
-  CARD_TITLE, awayNow, boxCast, castOf, countdownText, gridColumns, isClipSound, isPlayer, musicCreditOf, roomStageMeta, sceneOf, shownOnStage, studioIdFromRoom,
+  CARD_TITLE, awayNow, boxCast, castOf, countdownText, gridColumns, isClipSound, isKeptShare, isPlayer, musicCreditOf, roomStageMeta, sceneOf, shownOnStage, studioIdFromRoom,
   type RoomAway, type RoomBox, type RoomBoxShape, type RoomCardSlot, type RoomCorner, type RoomLive, type RoomLook, type RoomProfile,
 } from "@shared/roomLook";
 
@@ -44,6 +44,7 @@ export function RoomPicture({
   onMediaEnded,
   onState,
   extra,
+  extraCounts = false,
   onCaptions,
   clean = false,
   hostView = false,
@@ -60,6 +61,8 @@ export function RoomPicture({
   onState?: (s: { connected: boolean; failed: boolean }) => void;
   /** People drawn on this page only, never in the room (the host's practice guest). The recorder's and viewers' pages never pass any. */
   extra?: StageTile[];
+  /** They count as someone on stage, so stepping off leaves them in the picture. Not while recording or live: viewers can't see them. */
+  extraCounts?: boolean;
   /** A watch page draws its own captions band and CC button: the latest line, and whether the host left captions for viewers on (watch on, not burnt in). */
   onCaptions?: (c: { line: CaptionLine | null; own: boolean }) => void;
   /** The recording's copy (record clean): never burn captions in, whatever the room says. */
@@ -135,7 +138,7 @@ export function RoomPicture({
 
   // v3: the player bot is heard, never drawn; the scene type decides who is drawn and how.
   // The host page's clip sound is for the people in the studio; this page plays its own copy of the clip.
-  const players = tiles.filter((t) => isPlayer(t.identity) && !isClipSound(t.identity));
+  const players = tiles.filter((t) => isPlayer(t.identity) && !isClipSound(t.identity) && !isKeptShare(t.identity));
   // The practice guest (extra) is only here when the host put it on stage, so it's always drawn (pinned).
   const people = [...tiles.filter((t) => !isPlayer(t.identity)), ...(extra ?? []).map((t) => ({ ...t, pinned: true }))];
   const castPeople = people.map((t) => ({ identity: t.identity, host: /^owner-/.test(t.identity) && !/-cam-/.test(t.identity), who: t.identity, pinned: !!t.pinned, since: t.since }));
@@ -183,11 +186,14 @@ export function RoomPicture({
   // Cards, the intro and the outro still take the whole frame. Stop sharing and the scene is exactly as it was: none
   // of this is saved, and the scene on air never changes.
   // A share stays on through scene changes; each scene shows it only where it's designed to (shareInScene).
-  const anyShare = sharedScreen<Track>(people);
-  const shareKey = anyShare?.sid ?? "";
+  // Someone who stepped off while sharing leaves their screen up (keepShare.ts).
+  const shareOrder = useRef(new Map<string, number>());
+  const sharers = newestOfPair<Track, StageTile & { pinned?: boolean }>(people, tiles.filter((t) => isKeptShare(t.identity)), shareOrder.current);
+  const anyShare = sharedScreen<Track>(sharers);
+  const shareKey = sharers.find((t) => anyShare && t.screen === anyShare)?.shareKey ?? anyShare?.sid ?? "";
   const inScene = shareInScene(v3 ? scene : undefined, live.share, shareKey);
   useShareStart(hostView, shareKey, onAir);
-  const plan = sharePlan<Track, StageTile>({ people, playing: !!live.playing || !inScene, boxes: boxed ? scene?.boxes : null, boxDrawn: bc?.drawn ?? null, drawn, extra: bc?.extra });
+  const plan = sharePlan<Track, StageTile>({ people: sharers, playing: !!live.playing || !inScene, boxes: boxed ? scene?.boxes : null, boxDrawn: bc?.drawn ?? null, drawn, extra: bc?.extra });
   const share = plan.screen, mediaBox = plan.mediaBox, beside = plan.beside;
   const logoCorner = String((meta as { logoCorner?: string }).logoCorner ?? "");
   const logoPlate = (meta as { logoPlate?: string }).logoPlate;
@@ -216,7 +222,7 @@ export function RoomPicture({
     <ProfileCard p={scene.profile ?? {}} people={people} bg={bg} logo={logo} color={style?.brandColor} font={style?.font} />
   ) : null;
 
-  // Nobody on stage: "We'll be right back" until someone is. From the moment this page has first connected, so it also
+  // Nobody and no shared screen on stage: "We'll be right back" until there is. From the moment this page has first connected, so it also
   // covers this page's own connection dropping.
   const [joined, setJoined] = useState(false);
   // The host's own preview can connect just before the host does: a moment's wait there, so it doesn't flash as they walk
@@ -226,8 +232,9 @@ export function RoomPicture({
     const t = window.setTimeout(() => setJoined(true), hostView ? 2000 : 0);
     return () => window.clearTimeout(t);
   }, [connected, joined, hostView]);
-  // The practice guest is on the host's page only, so it doesn't count: the host sees what viewers would (PM, 23 Dec).
-  const isAway = joined && awayNow(tiles.filter((t) => !isPlayer(t.identity) && !t.lost).length, live, sceneOf(look, live));
+  // The practice guest counts while rehearsing, so it stays when the host steps off (Andrew, 23 Dec). While recording or
+  // live it doesn't: it's on the host's page only, and the host sees what viewers do.
+  const isAway = joined && awayNow(tiles.filter((t) => !isPlayer(t.identity) && !t.lost).length + (extraCounts ? extra?.length ?? 0 : 0) + (share ? 1 : 0), live, sceneOf(look, live));
   // The host's people row and scene cards say what the stage shows (stageAway.ts).
   useEffect(() => {
     if (!hostView) return;
@@ -243,7 +250,7 @@ export function RoomPicture({
     <div ref={root} className="relative h-full w-full" style={{ containerType: "inline-size" }} data-stage-root>
       {players.map((t) => <PlayerAudio key={t.identity} tile={t} muted={muted} />)}
       {/* A shared browser tab's own sound (Share tab audio), beside the sharer's voice, for whoever is shown. */}
-      {inScene && people.filter((t) => t.shareAudio).map((t) => <PlayerAudio key={`${t.identity}-share`} tile={{ ...t, audio: t.shareAudio ?? null }} muted={muted} />)}
+      {inScene && sharers.filter((t) => t.shareAudio).map((t) => <PlayerAudio key={`${t.identity}-share`} tile={{ ...t, audio: t.shareAudio ?? null }} muted={muted} />)}
       {isAway ? (
         <>
           <AwayScreen away={away} bg={bg} color={style?.brandColor} font={style?.font} />
@@ -455,6 +462,22 @@ function BoxStage({ boxes, byBox, people, media, screen = null, loop = true, bg,
 
 /** A shared screen: all of it, never cropped unless its box says cover. Picture only (its sound is the sharer's shareAudio). */
 function ScreenPicture({ track, cover = false }: { track: Track; cover?: boolean }) {
+  // When the share changes hands (its sharer steps off or comes back: keepShare.ts), the old picture stays until the new
+  // one has arrived, so the screen never blinks.
+  const [shown, setShown] = useState(track);
+  const both = shown === track ? [track] : [shown, track];
+  useEffect(() => {
+    if (shown === track) return;
+    const t = window.setTimeout(() => setShown(track), 3000); // never stuck on an old picture
+    return () => window.clearTimeout(t);
+  }, [shown, track]);
+  return (
+    <div className="relative h-full w-full">
+      {both.map((t) => <ScreenVideo key={t.sid ?? "local"} track={t} cover={cover} onPicture={t === track ? () => setShown(track) : undefined} />)}
+    </div>
+  );
+}
+function ScreenVideo({ track, cover, onPicture }: { track: Track; cover: boolean; onPicture?: () => void }) {
   const ref = useRef<HTMLVideoElement | null>(null);
   useEffect(() => {
     const el = ref.current;
@@ -462,7 +485,7 @@ function ScreenPicture({ track, cover = false }: { track: Track; cover?: boolean
     track.attach(el);
     return () => { track.detach(el); };
   }, [track]);
-  return <video ref={ref} autoPlay playsInline muted className={`h-full w-full ${cover ? "object-cover" : "object-contain"}`} data-testid="room-screen" />;
+  return <video ref={ref} autoPlay playsInline muted onLoadedData={onPicture} className={`absolute inset-0 h-full w-full ${cover ? "object-cover" : "object-contain"}`} data-testid="room-screen" />;
 }
 
 /** Everyone on stage in one grid: a scene's own layout with no box for someone put On stage. */
@@ -596,7 +619,7 @@ export function RoomStage({ muted = true, onMediaEnded, className = "" }: { mute
 
   return (
     <div className={`relative isolate aspect-video w-full overflow-hidden rounded-2xl bg-[#04102b] ${className}`} data-testid="room-stage">
-      <RoomPicture url={conn?.url ?? null} token={conn?.token ?? null} studioId={conn?.studioId} lookKey={conn?.lookKey ?? null} name={conn?.name} muted={muted} onMediaEnded={onMediaEnded} extra={guest} hostView />
+      <RoomPicture url={conn?.url ?? null} token={conn?.token ?? null} studioId={conn?.studioId} lookKey={conn?.lookKey ?? null} name={conn?.name} muted={muted} onMediaEnded={onMediaEnded} extra={guest} extraCounts={pg.counts} hostView />
     </div>
   );
 }

@@ -39,10 +39,10 @@ function useCast(kit: RoomKit): (s: Scene) => string[] {
     .filter((p) => !isPlayer(p.identity, p.attributes) && p.attributes?.role !== "listener" && kit.isOnStage(p.identity, p.attributes?.stage))
     .map((p) => ({ name: p.name || p.identity, host: p.attributes?.role === "host", who: p.attributes?.who ?? p.identity }))
     .sort((a, b) => Number(b.host) - Number(a.host));
-  // The practice guest counts in the scene pictures, as it does on the host's stage: not when it would be alone on an
-  // otherwise empty one, where the stage shows "We'll be right back" (PM, 23 Dec).
+  // The practice guest counts in the scene pictures, as it does on the host's stage: not when it would be alone while
+  // recording or live, where the stage shows "We'll be right back" (23 Dec).
   const pg = usePractice();
-  const alone = roster.length === 0;
+  const alone = roster.length === 0 && !pg.counts;
   const withPractice = pg.on && !pg.back ? [...roster, { name: PRACTICE_NAME, host: false, who: PRACTICE_ID }] : roster;
   return (s) => (alone && awayNow(0, { v3: true }, s) ? roster : withPractice).filter((p) => p.host || !s.stage?.length || s.stage.includes(p.who)).map((p) => p.name);
 }
