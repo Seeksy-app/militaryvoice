@@ -321,21 +321,21 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
           <button type="button" onClick={() => { setNaming(null); setThen(null); }} className="h-9 px-1.5 text-[13px] font-semibold text-[#475467] hover:text-[#101828]">Cancel</button>
         </form>
       ) : asking ? (
-        <div className="rounded-xl border border-[#fedf89] bg-[#fffaeb] p-3 text-[13px] text-[#7a2e0e]" data-testid="script-replace-ask">
-          <p>Put <b>{asking.name}</b> in Notes? What's there now isn't saved as a script.</p>
+        <div className="relative rounded-xl border border-[#fedf89] bg-[#fffaeb] p-3 text-[13px] text-[#7a2e0e]" data-testid="script-replace-ask">
+          <button type="button" onClick={() => setAsking(null)} aria-label="Cancel" title="Cancel" className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-lg text-[#667085] hover:bg-[#fef0c7]"><X className="h-4 w-4" /></button>
+          <p className="pr-6">Open <b>{asking.name}</b>? What's here now isn't saved.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => use(asking)} className="h-8 rounded-lg bg-[#053877] px-3 text-[13px] font-bold text-white" data-testid="script-replace">Replace my notes</button>
-            <button type="button" onClick={() => { const x = asking; setAsking(null); if (current && !rewritten) void saveChanges().then((ok) => { if (ok) use(x); }); else { setThen(x); setNaming(firstLine(text)); } }} className="h-8 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd]">Save mine first</button>
-            <button type="button" onClick={() => setAsking(null)} className="h-8 px-1.5 text-[13px] font-semibold text-[#475467]">Cancel</button>
+            <button type="button" onClick={() => { const x = asking; setAsking(null); if (current && !rewritten) void saveChanges().then((ok) => { if (ok) use(x); }); else { setThen(x); setNaming(firstLine(text)); } }} className="h-8 rounded-lg bg-[#053877] px-3 text-[13px] font-bold text-white">Save this first</button>
+            <button type="button" onClick={() => use(asking)} className="h-8 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd]" data-testid="script-replace">Replace it</button>
           </div>
         </div>
       ) : over && current ? (
-        <div className="rounded-xl border border-[#fedf89] bg-[#fffaeb] p-3 text-[13px] text-[#7a2e0e]" data-testid="script-over-ask">
-          <p>These are new words. Save them over <b>{current.name}</b>, or as a new script?</p>
+        <div className="relative rounded-xl border border-[#fedf89] bg-[#fffaeb] p-3 text-[13px] text-[#7a2e0e]" data-testid="script-over-ask">
+          <button type="button" onClick={() => setOver(false)} aria-label="Cancel" title="Cancel" className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-lg text-[#667085] hover:bg-[#fef0c7]"><X className="h-4 w-4" /></button>
+          <p className="pr-6">These are new words. Save them over <b>{current.name}</b>, or as a new script?</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => { setOver(false); setNaming(firstLine(text)); }} className="h-8 rounded-lg bg-[#053877] px-3 text-[13px] font-bold text-white" data-testid="script-over-new">New script</button>
             <button type="button" disabled={busy} onClick={() => void saveChanges().then((ok) => { if (ok) setOver(false); })} className="h-8 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd] disabled:opacity-60" data-testid="script-over-yes">Save over it</button>
-            <button type="button" onClick={() => setOver(false)} className="h-8 px-1.5 text-[13px] font-semibold text-[#475467]">Cancel</button>
           </div>
         </div>
       ) : (
@@ -350,7 +350,7 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-72" data-testid="scripts-menu">
-                <DropdownMenuLabel className="text-[12px] font-semibold text-[#667085]">{list.length ? "Pick a script to put it in Notes" : "No saved scripts yet"}</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[12px] font-semibold text-[#667085]">{list.length ? "Pick a script to open it" : "No saved scripts yet"}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {list.map((x) => (
                   <DropdownMenuItem key={x.id} onSelect={() => pick(x)} className="group gap-2 pr-1" data-testid={`script-${x.id}`}>
@@ -365,10 +365,10 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
                 ))}
                 {list.length > 0 && <DropdownMenuSeparator />}
                 {text.trim() && current && <DropdownMenuItem onSelect={() => setNaming("")} className="gap-2" data-testid="script-save-as-new"><Plus className="h-4 w-4" /> Save as a new script</DropdownMenuItem>}
-                {text.trim() && !current && <DropdownMenuItem onSelect={() => setNaming(firstLine(text))} className="gap-2" data-testid="script-save-as-menu"><Plus className="h-4 w-4" /> Save what's in Notes</DropdownMenuItem>}
+                {text.trim() && !current && <DropdownMenuItem onSelect={() => setNaming(firstLine(text))} className="gap-2" data-testid="script-save-as-menu"><Plus className="h-4 w-4" /> Save this as a script</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => void blank()} className="items-start gap-2" data-testid="script-new">
                   <FileText className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>Start a blank script{(changed || (!current && text.trim() && !list.some((x) => x.text === text))) && <span className="block text-[12px] text-[#667085]">We'll save what's in Notes first.</span>}</span>
+                  <span>Start a blank script{(changed || (!current && text.trim() && !list.some((x) => x.text === text))) && <span className="block text-[12px] text-[#667085]">We'll save this script first.</span>}</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -393,7 +393,7 @@ export function NotesSwapLine({ swap, putBack, close }: { swap: NotesSwap; putBa
   if (!swap) return null;
   return (
     <div className="mx-4 mt-3 flex items-center gap-1.5 text-[13px] text-[#344054]" role="status" data-testid="notes-swap">
-      <p className="min-w-0 flex-1 text-balance leading-snug">{swap.kept ? "The other window's notes are in Scripts." : "Another window changed these notes."}</p>
+      <p className="min-w-0 flex-1 text-balance leading-snug">{swap.kept ? "The other window's words are in Scripts." : "Another window changed this script."}</p>
       <button type="button" onClick={putBack} className="h-8 shrink-0 whitespace-nowrap rounded-lg px-2 font-semibold text-[#053877] ring-1 ring-[#d0d5dd] hover:bg-[#f9fafb]" data-testid="notes-put-back">Put it back</button>
       <button type="button" onClick={close} aria-label="Close this note" title="Close" className="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg text-[#667085] hover:bg-[#f2f4f7]" data-testid="notes-swap-close"><X className="h-4 w-4" /></button>
     </div>
@@ -413,7 +413,7 @@ export function PrompterSwitch({ roomKey, text }: { roomKey: string; text: strin
         <span className="text-sm font-semibold">Teleprompter</span>
         <div className="relative">
           <button type="button" onClick={() => setTip(!tip)} onBlur={() => setTip(false)} aria-label="What's the teleprompter?" className="flex h-5 w-5 items-center justify-center rounded-full border border-[#98a2b3] text-[11px] font-bold text-[#475467]">?</button>
-          {tip && <div className="absolute left-1/2 top-7 z-30 w-60 -translate-x-1/2 rounded-lg bg-[#101828] p-2.5 text-[12px] leading-snug text-white shadow-lg">Your notes scroll over your own stage, so you can read them while looking at the camera. Only you see them. They're never in the recording or the live show.</div>}
+          {tip && <div className="absolute left-1/2 top-7 z-30 w-60 -translate-x-1/2 rounded-lg bg-[#101828] p-2.5 text-[12px] leading-snug text-white shadow-lg">Your script scrolls over your own stage, so you can read it while looking at the camera. Only you see it. It's never in the recording or the live show.</div>}
         </div>
         {p.on && <span className="ml-auto whitespace-nowrap text-[12px] text-[#667085]" data-testid="prompter-read-time">{readTime(text, p.speed)}</span>}
       </div>
@@ -565,7 +565,7 @@ export function PrompterOverlay({ roomKey, text }: { roomKey: string; text: stri
         <div ref={box} onScroll={onScroll} className="relative min-h-0 flex-1 overflow-y-auto px-[6%] pb-[40%] pt-4" style={{ scrollbarWidth: "none" }}>
           {text.trim()
             ? <p className="whitespace-pre-wrap text-center font-semibold leading-[1.35]" style={{ fontSize: p.size }} data-testid="prompter-text">{text}</p>
-            : <p className="pt-6 text-center text-[15px] text-white/70">Your script goes in Notes. Type it there and it shows here.</p>}
+            : <p className="pt-6 text-center text-[15px] text-white/70">Type your script in the Teleprompter panel, and it shows here.</p>}
         </div>
         {/* Pull any corner or edge to resize. The corners show a small mark so they're easy to find. */}
         {handle("n", "inset-x-4 top-0 h-1.5 cursor-ns-resize")}
@@ -591,7 +591,7 @@ export function PrompterNews({ onOpen }: { onOpen: () => void }) {
   return (
     <div className="mt-3 hidden w-full max-w-[768px] shrink-0 items-center gap-3 rounded-xl border border-[#d0d5dd] bg-white px-4 py-2.5 lg:flex" data-testid="prompter-news">
       <span className="shrink-0 text-[13px] font-bold text-[#9A6700]">New</span>
-      <p className="min-w-0 flex-1 text-[13px] text-[#1d2939]"><span className="font-bold">Teleprompter.</span> Your notes scroll over your own stage while you talk. Only you see them.</p>
+      <p className="min-w-0 flex-1 text-[13px] text-[#1d2939]"><span className="font-bold">Teleprompter.</span> Your script scrolls over your own stage while you talk. Only you see it.</p>
       <button type="button" onClick={() => { setSeen(true); onOpen(); }} className="shrink-0 text-[13px] font-bold text-[#053877] hover:underline">Try it</button>
       <button type="button" onClick={() => setSeen(true)} className="h-8 shrink-0 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd] hover:bg-[#f9fafb]" data-testid="prompter-news-ok">Got it</button>
     </div>

@@ -2051,7 +2051,7 @@ function Switch({ on, onChange, label, testId }: { on: boolean; onChange: (on: b
 function NotesPanel({ roomKey, text, setText, prompter, sync, ready, scriptKey, swapLine }: { swapLine: ReactNode; roomKey: string; text: string; setText: (t: string) => void; prompter: boolean; sync?: NotesSync; ready: boolean; scriptKey: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <PanelHead title={prompter ? "Teleprompter" : "Notes"} line={sync === undefined ? "Only you see these. They stay on this computer." : "Only you see these. Each studio keeps its own, and they're here on any computer."} />
+      <PanelHead title={prompter ? "Teleprompter" : "Notes"} line={sync === undefined ? "Only you see these. They stay on this computer." : "Only you see this. Each studio keeps its own, and it's here on any computer."} />
       {sync !== undefined && sync !== "" && (
         <p className={`mx-4 mt-2 text-[12px] ${sync === "error" ? "text-[#b42318]" : "text-[#667085]"}`} data-testid="notes-sync">
           {sync === "saving" ? "Saving…" : sync === "saved" ? "Saved to your studio" : "Couldn't save just now. It's kept on this computer, and we'll try again when you type."}
@@ -2061,7 +2061,7 @@ function NotesPanel({ roomKey, text, setText, prompter, sync, ready, scriptKey, 
       {prompter && <PrompterSwitch roomKey={roomKey} text={text} />}
       {/* Saved scripts live on the studio, so only when Notes are saved there (the owner). */}
       {prompter && sync !== undefined && ready && <ScriptsBar key={scriptKey} roomKey={scriptKey} text={text} setText={setText} />}
-      <textarea value={text} readOnly={!ready} onChange={(e) => setText(e.target.value)} placeholder={ready ? "Questions for your guest, talking points, the sponsor read…" : "Opening this studio's notes…"} className="m-4 min-h-0 flex-1 resize-none rounded-xl border border-[#d0d5dd] p-3.5 text-[14px] leading-relaxed outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" data-testid="studio-notes" />
+      <textarea value={text} readOnly={!ready} onChange={(e) => setText(e.target.value)} placeholder={ready ? "Questions for your guest, talking points, the sponsor read…" : "Opening this studio's script…"} className="m-4 min-h-0 flex-1 resize-none rounded-xl border border-[#d0d5dd] p-3.5 text-[14px] leading-relaxed outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" data-testid="studio-notes" />
     </div>
   );
 }
