@@ -1,0 +1,104 @@
+import type { ByShape, Frame, Frames, FramedShape, Part } from "@shared/clipFraming";
+import type { ClipView } from "@shared/clipView";
+// The clip maker's own sums (no imports of its own), so what they place here is what a remake cuts.
+import { findPair, movesIn, pictureIn, samePair, setCrop, setHalves, type Box } from "../../../agent/pairFrame";
+import type { ClipShape } from "./clipPoster";
+
+/**
+ * "Adjust" in Create thumbnail (Andrew, 23 Dec: "a reframer to allow podcaster to adjust how the image appears"): the picture is
+ * drawn again from the recording, with the title on top, so a head the finished clip cut off can come back.
+ */
+export type Source = {
+  url: string; start: number; end: number;
+  /** Each person's own picture, whether it cuts between cameras, and our framing: null on a clip made before we kept them. */
+  people: Part[] | null; cuts: boolean | null; view: ClipView | null; auto: ByShape | null; framing: ByShape;
+  thumbs: Partial<Record<ClipShape, { frames?: Frames; upload?: boolean }>>;
+};
+export type Size = { w: number; h: number };
+export const BAND = 220;
+const CANVAS: Record<ClipShape, [number, number]> = { vertical: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
+const WHOLE: Part = { x: 0, y: 0, w: 1, h: 1 };
+const isFramed = (s: ClipShape): s is FramedShape => s !== "wide";
+
+/** Where each person goes in the finished picture, under the title (wide has none). */
+export function panels(s: ClipShape, count: number): Box[] {
+  const [W, H] = CANVAS[s], band = isFramed(s) ? BAND : 0;
+  if (count < 2) return [{ x: 0, y: band, w: W, h: H - band }];
+  const any: Box = { x: 0, y: 0, w: 1, h: 1 }, mid = [[{ x: 0.5, y: 0.5, h: 1 }], [{ x: 0.5, y: 0.5, h: 1 }]];
+  return setHalves(mid, [any, any], { w: 1, h: 1 }, W, H, band).map((p) => p.to);
+}
+const px = (p: Part, src: Size): Box => ({ x: p.x * src.w, y: p.y * src.h, w: p.w * src.w, h: p.h * src.h });
+/** The part of the recording this frame shows, kept inside that person's own picture. */
+export const cutOf = (f: Frame, room: Part, panel: Box, src: Size): Box => setCrop(f, px(room, src), panel.w / panel.h, src);
+/** How far they can zoom: out to all of that person's picture, in until it would look soft (about two and a half times its real size). */
+export function limits(room: Part, panel: Box, src: Size): [number, number] {
+  const pic = px(room, src), most = Math.min(pic.h, pic.w / (panel.w / panel.h));
+  return [Math.min(most * 0.85, Math.max(pic.h * 0.12, panel.h / 2.5)) / src.h, most / src.h];
+}
+/** The same frame, as it will really be cut: a drag past the edge stops at the edge. */
+export function settle(f: Frame, room: Part, panel: Box, src: Size): Frame {
+  const c = cutOf(f, room, panel, src);
+  return { x: (c.x + c.w / 2) / src.w, y: (c.y + c.h / 2) / src.h, h: c.h / src.h };
+}
+const middle = (r: Part): Frame => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h });
+/** A wide of one person starts from all of the recording, the way the clip shows it. */
+export const roomsOf = (s: ClipShape, rooms: Part[]) => (s === "wide" && rooms.length === 1 ? [WHOLE] : rooms);
+const holds = (r: Part, f: Frame) => f.x >= r.x && f.x <= r.x + r.w && f.y >= r.y && f.y <= r.y + r.h;
+
+/** How many people the picture is made of, and the part of the recording each may show. */
+export function roomsFor(src: Source, found: [Part, Part] | null): Part[] {
+  const two = src.people?.length === 2 ? src.people : found;
+  if (src.view === "both" && two) return two;
+  const one = src.auto?.vertical?.speaker?.[0]?.[0] ?? src.auto?.square?.speaker?.[0]?.[0];
+  return [(one && src.people?.find((p) => holds(p, one))) || (src.people?.length === 1 ? src.people[0] : WHOLE)];
+}
+const flat = (f: Frames | undefined, count: number): Frame[] | null => (f?.length === count ? f.map((own) => own[0]) : null);
+/** Our own framing for a shape. A wide has none of its own: each head where the square has it, with as much round it as fits. */
+export function ours(src: Source, s: ClipShape, rooms: Part[], start: Part | null): Frame[] {
+  const view: ClipView = rooms.length === 2 ? "both" : "speaker";
+  if (isFramed(s)) return flat(src.auto?.[s]?.[view], rooms.length) ?? (rooms.length === 1 && start ? [middle(start)] : rooms.map(middle));
+  const sq = rooms.length === 2 ? flat(src.auto?.square?.both, 2) : null;
+  return rooms.map((r, i) => (sq ? { ...sq[i], h: 1 } : middle(r)));
+}
+/** What they already placed: on the thumbnail, else on the clip's video. */
+export const placedThumb = (src: Source, s: ClipShape, count: number) => flat(src.thumbs?.[s]?.frames, count);
+export const placedVideo = (src: Source, s: ClipShape, count: number) => (isFramed(s) ? flat(src.framing?.[s]?.[count === 2 ? "both" : "speaker"], count) : null);
+export const same = (a: Frame[] | null, b: Frame[] | null) => !!a && !!b && a.length === b.length && a.every((f, i) => (["x", "y", "h"] as const).every((k) => Math.abs(f[k] - b[i][k]) < 0.003));
+export const toSend = (f: Frame[]): Frames => f.map((one) => [one]);
+
+/** A frame, small, as the clip maker's sums read it. */
+function pixels(frame: HTMLCanvasElement) {
+  const w = 480, h = Math.round((w * frame.height) / frame.width / 2) * 2, c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d")!; g.drawImage(frame, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, rgb = new Uint8Array(w * h * 3);
+  for (let i = 0; i < w * h; i++) { rgb[i * 3] = d[i * 4]; rgb[i * 3 + 1] = d[i * 4 + 1]; rgb[i * 3 + 2] = d[i * 4 + 2]; }
+  return { w, h, rgb };
+}
+const round = (a: Box, b: Box): Box => { const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y); return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y }; };
+/**
+ * The two people in a frame of the recording, for a clip made before the clip maker told us. steady: they must be in the same places
+ * in the other frame, since between cameras one frame can't say where anybody is. Boxes found by their outlines alone may be a slide or
+ * two photos: those must be in both frames, and both of them moved (the clip maker's own rule).
+ */
+export function findPeople(frame: HTMLCanvasElement, other: HTMLCanvasElement, steady: boolean): [Part, Part] | null {
+  const { w, h, rgb } = pixels(frame), pair = findPair(rgb, w, h);
+  if (!pair) return null;
+  const o = pixels(other).rgb, then = findPair(o, w, h), stayed = samePair(pair, then, w);
+  if ((steady || pair.edges) && !stayed) return null;
+  if ((pair.edges || (steady && then!.edges)) && ![pair.first, pair.second].every((t) => movesIn(rgb, o, w, t))) return null;
+  // A dark wall can pass for the plain bars beside an upright phone in one frame and not the next: the wider of the two is their picture.
+  const part = (k: "first" | "second"): Part => {
+    const now = pictureIn(rgb, w, pair[k]), b = stayed ? round(now, pictureIn(o, w, then![k])) : now;
+    return { x: b.x / w, y: b.y / h, w: b.w / w, h: b.h / h };
+  };
+  return [part("first"), part("second")];
+}
+
+/** The picture as placed: each person cut from the recording at their own moment, under the title. */
+export function drawPlaced(onto: HTMLCanvasElement, s: ClipShape, frames: Frame[], rooms: Part[], shots: HTMLCanvasElement[], band: HTMLImageElement | null) {
+  const g = onto.getContext("2d")!, src = { w: shots[0].width, h: shots[0].height };
+  g.imageSmoothingQuality = "high";
+  g.fillStyle = "#000741"; g.fillRect(0, 0, onto.width, onto.height);
+  panels(s, frames.length).forEach((p, i) => { const c = cutOf(frames[i], rooms[i], p, src); g.drawImage(shots[i] ?? shots[0], c.x, c.y, c.w, c.h, p.x, p.y, p.w, p.h); });
+  if (band && isFramed(s)) g.drawImage(band, 0, 0, onto.width, BAND);
+}
