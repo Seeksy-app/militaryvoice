@@ -64,6 +64,8 @@ relay.close();
 const QUICK = [
   { q: "How do I get my podcast on Spotify and Apple?", a: "Two steps, about 5 minutes:\n1. Open your show, then **Directory**.\n2. Press **List it** next to Apple, then next to Spotify.\nIf anything's missing, like a cover or a description, that screen tells you first.\n[[GO:directories]]" },
   { q: "How do I make clips from an episode?", a: "1. Open **Pōstify**.\n2. Drop in your video, or pick one from your Library.\n3. Press **Start Pōstify**.\nYour captioned clips are ready in a few minutes. Your first episode is free.\n[[GO:postify]]" },
+  // As the Post window is today; UI/UX's bigger preview (23 Dec) changes step 2.
+  { q: "How do I pick the picture (thumbnail or frame) for a clip?", a: "1. Under **Pōstify**, open **Clips** and press **Post** on your clip.\n2. Under **Thumbnail**, press **Another frame** until you like the picture, or **Upload your own**.\n3. Post or schedule it. The picture you see goes out with it.\nAlready scheduled? On the **Calendar**, open it, press **Delete from queue**, then post it again.\n[[GO:postify]]" },
   { q: "Where are my Marathon recording and clips?", a: "They're in your **Library**. Open the Marathon recording to see its clips and files.\n[[GO:library]]" },
   { q: "How do I connect Zoom?", a: "1. Open **Integrations**.\n2. Press **Connect Zoom** and sign in to Zoom.\n3. Switch on **Auto-import new**.\nYour cloud recordings then come into your Library by themselves.\n[[GO:zoom]]" },
   { q: "How do I add a new episode?", a: "1. Open your show and press **New episode**.\n2. Pick a recording from your Library, or drop in a file.\n3. Add a title, then publish it now or schedule it.\n[[GO:new-episode]]" },

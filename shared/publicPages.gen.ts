@@ -6379,7 +6379,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Delete (a trash can) asks first, in plain words. Say yes and the time comes off your list. A guest who booked a time gets an email that it is cancelled. An invitation comes off your list in Guests. A studio stays, and only its time is cleared. Your recordings and episodes are never touched."
+    "Delete (a trash can) asks first, in plain words. Say yes and the time comes off your list. A guest who booked a time gets an email that it is canceled. An invitation comes off your list in Guests. A studio stays, and only its time is cleared. Your recordings and episodes are never touched."
    ],
    [
     "p",

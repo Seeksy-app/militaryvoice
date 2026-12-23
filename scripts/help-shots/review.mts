@@ -25,7 +25,7 @@ const KNOWN = new Set(["/help", "/help/send-a-recording", "/help/zoom-story", "/
 let bad = 0;
 const fail = (slug: string, msg: string) => { bad++; console.log(`  ✗ ${slug}: ${msg}`); };
 // British words, with the American one to use. "Tick" is "check": the app's own labels are UI/UX's to change.
-const BRITISH: [RegExp, string][] = [[/\b(un)?tick(s|ed|ing)?\b/i, "check / uncheck"], [/\bcolour\w*/i, "color"], [/\bgrey\w*/i, "gray"], [/\bcentre\w*/i, "center"], [/\bfavourite\w*/i, "favorite"], [/\borganis\w+/i, "organiz-"], [/\brecognis\w+/i, "recogniz-"], [/\bprogrammes?\b/i, "program"]];
+const BRITISH: [RegExp, string][] = [[/\b(un)?tick(s|ed|ing)?\b/i, "check / uncheck"], [/\bcolour\w*/i, "color"], [/\bgrey\w*/i, "gray"], [/\bcentre\w*/i, "center"], [/\bfavourite\w*/i, "favorite"], [/\borganis\w+/i, "organiz-"], [/\brecognis\w+/i, "recogniz-"], [/\bprogrammes?\b/i, "program"], [/\bcancell(ed|ing)\b/i, "canceled / canceling"]];
 const helpPages = readdirSync(join(root, "client/src/pages")).filter((f) => /^Help.*\.tsx$/.test(f)).map((f) => `client/src/pages/${f}`);
 for (const f of ["client/src/lib/helpGuides.ts", "client/src/lib/helpIndex.ts", ...helpPages, "server/help.ts", "server/helpArticles.ts", "shared/publicPages.gen.ts"]) {
   let page = "/help"; // the generated files hold other pages too (Features, the FAQ); only the help ones are checked here

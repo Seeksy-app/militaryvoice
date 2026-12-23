@@ -1059,7 +1059,7 @@ Each line has three small icons on the right. The same three are on each line un
 Invite (a person with a plus) shows when nobody is invited yet. It opens Guests with this show, this day and time, and your studio already filled in. Add the guest's name and email and send it.
 Reschedule (a calendar with a clock) shows once a guest is invited or booked. For a booking, it opens the page where the guest can pick another time, and they are told. For an invitation, it opens that invitation in Guests.
 Open the studio (a camera) opens that recording's studio. On a Zoom recording it opens the Zoom link instead, and it is left out when there is no link.
-Delete (a trash can) asks first, in plain words. Say yes and the time comes off your list. A guest who booked a time gets an email that it is cancelled. An invitation comes off your list in Guests. A studio stays, and only its time is cleared. Your recordings and episodes are never touched.
+Delete (a trash can) asks first, in plain words. Say yes and the time comes off your list. A guest who booked a time gets an email that it is canceled. An invitation comes off your list in Guests. A studio stays, and only its time is cleared. Your recordings and episodes are never touched.
 After you record, the line is replaced by the episode we make from the recording, ready for you to work on. If the time passes and nothing was recorded, the line stays for a day as Not recorded yet, so you can still go in and record, then it goes away.
 Put it on the Events calendar. Each published or scheduled episode, and each scheduled recording, has a calendar icon with a plus: Add to Events. Press it to put it on the MilitaryVoices Events page, so people find your show there. You see what goes up first: the title, the day and time, your show's cover and a line or two about it. Change the title or the words if you like, then press Add.
 On Events it has one button: Listen for an episode, Watch for a live show, See the show for a recording. Nobody signs up, and we send no emails. Once it's on, the icon turns into a check. Press the check to see its page. To change it or take it off, go to My events.
@@ -1615,6 +1615,10 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   {
     "q": "How do I make clips from an episode?",
     "a": "1. Open **Pōstify**.\n2. Drop in your video, or pick one from your Library.\n3. Press **Start Pōstify**.\nYour captioned clips are ready in a few minutes. Your first episode is free.\n[[GO:postify]]"
+  },
+  {
+    "q": "How do I pick the picture (thumbnail or frame) for a clip?",
+    "a": "1. Under **Pōstify**, open **Clips** and press **Post** on your clip.\n2. Under **Thumbnail**, press **Another frame** until you like the picture, or **Upload your own**.\n3. Post or schedule it. The picture you see goes out with it.\nAlready scheduled? On the **Calendar**, open it, press **Delete from queue**, then post it again.\n[[GO:postify]]"
   },
   {
     "q": "Where are my Marathon recording and clips?",
