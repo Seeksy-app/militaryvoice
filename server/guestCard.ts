@@ -83,6 +83,37 @@ async function ringed(src: Buffer, r: number, ring: number): Promise<Buffer> {
     .toBuffer();
 }
 
+/** Clear space kept between a name and the logo. */
+export const NAME_LOGO_GAP = 28;
+
+/**
+ * Where the logo's own marks start (their left edge on the card) on the rows y0 to y1; the card's width when it has none
+ * there. The marks, not the logo's box: Riccoh's helmet is far narrower than the words under it, and only the helmet is
+ * beside the names.
+ */
+export async function logoEdge(logo: Buffer, at: { left: number; top: number }, y0: number, y1: number): Promise<number> {
+  const { data, info } = await sharp(logo).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  let left = info.width;
+  for (let y = Math.max(0, y0 - at.top); y < Math.min(info.height, y1 - at.top); y++) {
+    for (let x = 0; x < left; x++) if (data[(y * info.width + x) * 4 + 3] > 24) { left = x; break; }
+  }
+  return left < info.width ? at.left + left : GUEST_CARD.w;
+}
+
+/**
+ * A name under its photo, clear of the logo at `edge`: full size when it fits, else smaller, still centred. One too long
+ * even at the smallest size moves left, over the empty middle, and past that shrinks to what's left (from `start`).
+ */
+export function placeName(name: string, cx: number, edge: number, start = 0): { size: number; x: number; right: number } {
+  const t = name.trim().toUpperCase();
+  const limit = edge < GUEST_CARD.w ? edge - NAME_LOGO_GAP : GUEST_CARD.w;
+  let size = fitSize(t, "bold", 40, 22, Math.min(480, 2 * (limit - cx)));
+  if (edge < GUEST_CARD.w && textWidth(t, size, "bold") > limit - start) size = fitSize(t, "bold", size, 10, limit - start);
+  const width = textWidth(t, size, "bold");
+  const x = Math.min(cx, limit - width / 2);
+  return { size, x, right: x + width / 2 };
+}
+
 export async function renderStyledCard(i: StyledCardInput): Promise<Buffer> {
   const { w, h } = GUEST_CARD;
   const R = 190, ring = 5, cy = 285;
@@ -90,9 +121,13 @@ export async function renderStyledCard(i: StyledCardInput): Promise<Buffer> {
   const lx = solo ? Math.round(w / 2) : 330, rx = 950;
   const nameY = cy + R + 34 + 32;
   const ruleY = cy + R + 100;
-  const name = (n: string, cx: number) => {
-    const t = n.trim().toUpperCase();
-    return textPath(t, { x: cx, y: nameY, size: fitSize(t, "bold", 40, 22, 480), weight: "bold", fill: "#ececee", anchor: "middle" });
+  const lm = i.logo ? await sharp(i.logo).metadata() : null;
+  const logoAt = lm ? { left: w - (lm.width ?? 146) - 40, top: h - (lm.height ?? 176) - 26 } : null;
+  // The rows a name can touch: capitals with an accent above, a comma or a Q's tail below.
+  const edge = i.logo && logoAt ? await logoEdge(i.logo, logoAt, nameY - 42, nameY + 12) : w;
+  const name = (n: string, cx: number, start = 0) => {
+    const p = placeName(n, cx, edge, start);
+    return textPath(n.trim().toUpperCase(), { x: p.x, y: nameY, size: p.size, weight: "bold", fill: "#ececee", anchor: "middle" });
   };
   const rule = (cx: number) => `<line x1="${cx - 120}" y1="${ruleY}" x2="${cx + 120}" y2="${ruleY}" stroke="#96969c" stroke-width="2"/><line x1="${cx - 120}" y1="${ruleY + 6}" x2="${cx + 120}" y2="${ruleY + 6}" stroke="#96969c" stroke-width="2"/>`;
   const foot = i.footerLeft ? textPath(i.footerLeft.toUpperCase(), { x: 44, y: h - 38, size: 22, weight: "bold", fill: "#bebec4" }) : "";
@@ -100,7 +135,7 @@ export async function renderStyledCard(i: StyledCardInput): Promise<Buffer> {
   const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
   <defs><filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="22"/></filter></defs>
   ${shadow(lx)}${solo ? "" : shadow(rx)}
-  ${name(i.hostName, lx)}${rule(lx)}${solo ? "" : `${name(i.guestName!, rx)}${rule(rx)}`}${foot}
+  ${name(i.hostName, lx)}${rule(lx)}${solo ? "" : `${name(i.guestName!, rx, placeName(i.hostName, lx, edge).right + NAME_LOGO_GAP)}${rule(rx)}`}${foot}
 </svg>`);
   const [host, guest] = await Promise.all([ringed(i.hostPhoto, R, ring), solo ? null : ringed(i.guestPhoto!, R, ring)]);
   const layers: OverlayOptions[] = [
@@ -108,10 +143,7 @@ export async function renderStyledCard(i: StyledCardInput): Promise<Buffer> {
     { input: host, left: lx - R - ring, top: cy - R - ring },
     ...(guest ? [{ input: guest, left: rx - R - ring, top: cy - R - ring }] : []),
   ];
-  if (i.logo) {
-    const m = await sharp(i.logo).metadata();
-    layers.push({ input: i.logo, left: w - (m.width ?? 146) - 40, top: h - (m.height ?? 176) - 26 });
-  }
+  if (i.logo && logoAt) layers.push({ input: i.logo, ...logoAt });
   return sharp(i.background).resize(w, h, { fit: "cover" }).composite(layers).png().toBuffer();
 }
 
