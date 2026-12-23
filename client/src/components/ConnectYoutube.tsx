@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Loader2, Sparkles } from "lucide-react";
+import { AlertTriangle, Eye, EyeOff, Loader2, Sparkles } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { BrandMark } from "@/components/BrandMark";
@@ -43,9 +43,10 @@ export const youtubeConnectHref = (then: "integrations" | "studio" = "integratio
 export const YOUTUBE_KEY_QUERY = ["/api/host/youtube-key"];
 
 /** Where the key is, in one line, with the whole walkthrough behind it: the same words here and in Go live. */
+// It takes the colour of the panel it sits in: the dashboard's dark card, or the Studio's always-white sheets.
 export function YoutubeKeyHowTo({ className = "" }: { className?: string }) {
   return (
-    <p className={`text-[13px] leading-relaxed text-[#475467] ${className}`}>
+    <p className={`text-[13px] leading-relaxed text-[color-mix(in_srgb,currentColor_78%,transparent)] ${className}`}>
       Where it is: <b>YouTube Studio → Create → Go live → Stream</b>. Copy the <b>stream key</b> (the default one) and turn on <b>Auto-start</b>.{" "}
       <YoutubeKeyHelp />
     </p>
@@ -76,7 +77,7 @@ export function YoutubeKeyHelp() {
   return (
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <button type="button" className="font-semibold text-[#053877] underline decoration-[#98a2b3] underline-offset-2 dark:text-white" data-testid="youtube-key-help">Show me how</button>
+        <button type="button" className="font-semibold text-inherit underline decoration-[#98a2b3] underline-offset-2" data-testid="youtube-key-help">Show me how</button>
       </SheetTrigger>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
         <SheetHeader className="text-left">
@@ -119,12 +120,14 @@ export function YoutubeKeyForm({ onSaved, compact = false, autoFocus = false }: 
   const { toast } = useToast();
   const qc = useQueryClient();
   const [key, setKey] = useState("");
+  const [showKey, setShowKey] = useState(false);
   const save = useMutation({
     mutationFn: async () => (await (await apiRequest("PUT", "/api/host/youtube-key", { key })).json()) as YoutubeKeyStatus,
     onSuccess: (s) => {
       qc.setQueryData(YOUTUBE_KEY_QUERY, s);
       void qc.invalidateQueries({ queryKey: ["/api/host/my-studio"] });
       setKey("");
+      setShowKey(false);
       toast({ title: "YouTube stream key saved" });
       onSaved?.();
     },
@@ -132,10 +135,18 @@ export function YoutubeKeyForm({ onSaved, compact = false, autoFocus = false }: 
   });
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (key.trim()) save.mutate(); }} data-testid="youtube-key-form">
-      <div className="flex gap-2">
-        <input value={key} onChange={(e) => setKey(e.target.value)} type="password" autoComplete="off" spellCheck={false} autoFocus={autoFocus}
-          placeholder={compact ? "YouTube stream key" : "Paste your YouTube stream key"} aria-label="YouTube stream key"
-          className="h-10 min-w-0 flex-1 rounded-lg border border-[#d0d5dd] bg-white px-3 text-sm outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" data-testid="youtube-key-input" />
+      {/* Too narrow for a whole key beside the button (phones): the button drops under it. */}
+      <div className="flex flex-wrap gap-2">
+        {/* The eye lets them check what they pasted, the same as the Facebook key box in Connections. */}
+        <span className="relative min-w-[15.5rem] flex-1">
+          <input value={key} onChange={(e) => setKey(e.target.value)} type={showKey ? "text" : "password"} autoComplete="off" spellCheck={false} autoFocus={autoFocus}
+            placeholder={compact ? "YouTube stream key" : "Paste your YouTube stream key"} aria-label="YouTube stream key"
+            className="h-10 w-full rounded-lg border border-[#d0d5dd] bg-white pl-3 pr-11 text-sm text-[#101828] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" data-testid="youtube-key-input" />
+          <button type="button" onClick={() => setShowKey(!showKey)} aria-label={showKey ? "Hide the stream key" : "Show the stream key"} aria-pressed={showKey}
+            className="absolute right-1 top-1/2 flex h-8 w-9 -translate-y-1/2 items-center justify-center rounded-md text-[#667085] hover:bg-[#f2f4f7] hover:text-[#101828]" data-testid="youtube-key-show">
+            {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+          </button>
+        </span>
         <button type="submit" disabled={!key.trim() || save.isPending} className="flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#053877] px-4 text-sm font-bold text-white disabled:opacity-50" data-testid="youtube-key-save">
           {save.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{compact ? "Save" : "Save key"}
         </button>
