@@ -346,7 +346,7 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
                 <button type="button" onClick={done} className="h-9 rounded-lg bg-[#053877] px-4 text-[13px] font-bold text-white hover:bg-[#04306a]" data-testid="layout-done">Done</button>
               </div>
             </div>
-            <p className="mt-2 text-center text-xs text-[#667085]">Boxes snap to the edges, the centre and each other. A thin gold line shows where.</p>
+            <p className="mt-2 text-center text-xs text-[#667085]">Boxes snap to the edges, the center and each other. A thin gold line shows where.</p>
           </div>
 
           <div className="hidden lg:block">{presets}</div>

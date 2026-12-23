@@ -726,7 +726,7 @@ function BackgroundPanel({
       </label>
 
       <div>
-        <Label className={CAP}>Colour</Label>
+        <Label className={CAP}>Color</Label>
         <div className="mt-1.5 grid grid-cols-5 gap-1.5">
           {BG_COLORS.map((c) => (
             <button
@@ -753,7 +753,7 @@ function BackgroundPanel({
               wheelTimer.current = setTimeout(() => pick(v), 350);
             }}
             className="h-8 w-10 shrink-0 cursor-pointer rounded border border-white/25 bg-transparent p-0.5"
-            title="Pick any colour"
+            title="Pick any color"
             data-testid="input-background-wheel"
           />
           <Input

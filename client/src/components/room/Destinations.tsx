@@ -115,7 +115,7 @@ export const SITES: Record<KeySite, SiteInfo> = {
   facebook: {
     name: "Facebook", brand: "facebook", hint: "Page, profile or group", server: "rtmps://live-api-s.facebook.com:443/rtmp/",
     link: { href: "https://www.facebook.com/live/producer", text: "Open it" },
-    steps: [<>In Facebook, open <b>Live Producer</b> and choose <b>Streaming software</b>.</>, <>Copy the <b>Stream key</b>. Tick "Use a persistent stream key" so it works every week.</>, <>Paste it below. We've filled in Facebook's server for you.</>],
+    steps: [<>In Facebook, open <b>Live Producer</b> and choose <b>Streaming software</b>.</>, <>Copy the <b>Stream key</b>. Check "Use a persistent stream key" so it works every week.</>, <>Paste it below. We've filled in Facebook's server for you.</>],
   },
   linkedin: {
     name: "LinkedIn", brand: "linkedin", hint: "Needs LinkedIn Live turned on for you", server: "",

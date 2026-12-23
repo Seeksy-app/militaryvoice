@@ -2205,7 +2205,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
           <input type="checkbox" checked={recordToo} disabled={!!studio.recording || busy !== ""} onChange={(e) => setAlsoRecord(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#067647]" data-testid="golive-also-record" />
           <span className="min-w-0">
             <span className="block font-semibold">Also record to my Library</span>
-            <span className="block text-[13px] text-[#475467]">{studio.recording ? "You're already recording. It keeps going." : recordToo ? "Your episode and clips start from the recording. Untick to stream only." : "Streaming only. You can press Record at the top any time."}</span>
+            <span className="block text-[13px] text-[#475467]">{studio.recording ? "You're already recording. It keeps going." : recordToo ? "Your episode and clips start from the recording. Uncheck to stream only." : "Streaming only. You can press Record at the top any time."}</span>
           </span>
         </label>
       )}

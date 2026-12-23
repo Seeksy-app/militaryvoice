@@ -42,13 +42,13 @@ export function StylePanel({ kit }: { kit: RoomKit }) {
         })}
       </div>
 
-      <p className={label}>Brand colour</p>
+      <p className={label}>Brand color</p>
       <div className="mt-2.5 flex flex-wrap items-center gap-2" data-testid="style-color">
         {COLORS.map((c) => (
-          <button key={c} type="button" onClick={() => set({ brandColor: c })} aria-label={`Colour ${c}`} aria-pressed={style.brandColor === c} className={`h-8 w-8 rounded-full ${style.brandColor === c ? "ring-2 ring-[#053877] ring-offset-2" : "ring-1 ring-[#d0d5dd]"}`} style={{ background: c }} />
+          <button key={c} type="button" onClick={() => set({ brandColor: c })} aria-label={`Color ${c}`} aria-pressed={style.brandColor === c} className={`h-8 w-8 rounded-full ${style.brandColor === c ? "ring-2 ring-[#053877] ring-offset-2" : "ring-1 ring-[#d0d5dd]"}`} style={{ background: c }} />
         ))}
         <label className="flex h-8 items-center gap-1.5 rounded-lg border border-[#d0d5dd] bg-white pl-1 pr-2 text-[12px] font-semibold text-[#475467]">
-          <input type="color" value={style.brandColor} onChange={(e) => set({ brandColor: e.target.value.toUpperCase() })} className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0" aria-label="Pick any colour" />
+          <input type="color" value={style.brandColor} onChange={(e) => set({ brandColor: e.target.value.toUpperCase() })} className="h-6 w-6 cursor-pointer rounded border-0 bg-transparent p-0" aria-label="Pick any color" />
           {style.brandColor}
         </label>
       </div>

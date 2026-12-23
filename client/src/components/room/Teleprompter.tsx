@@ -293,7 +293,7 @@ export function PrompterSwitch({ roomKey, text }: { roomKey: string; text: strin
   const [tip, setTip] = useState(false);
   return (
     <div className="mx-4 mt-3 rounded-xl border border-[#e4e7ec] bg-[#fcfcfd] p-3" data-testid="prompter-switch-box">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <button type="button" role="switch" aria-checked={p.on} onClick={() => setP({ ...p, on: !p.on })} className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${p.on ? "bg-[#053877]" : "bg-[#d0d5dd]"}`} data-testid="prompter-switch">
           <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-[left] ${p.on ? "left-[22px]" : "left-0.5"}`} />
         </button>
@@ -302,7 +302,7 @@ export function PrompterSwitch({ roomKey, text }: { roomKey: string; text: strin
           <button type="button" onClick={() => setTip(!tip)} onBlur={() => setTip(false)} aria-label="What's the teleprompter?" className="flex h-5 w-5 items-center justify-center rounded-full border border-[#98a2b3] text-[11px] font-bold text-[#475467]">?</button>
           {tip && <div className="absolute left-1/2 top-7 z-30 w-60 -translate-x-1/2 rounded-lg bg-[#101828] p-2.5 text-[12px] leading-snug text-white shadow-lg">Your notes scroll over your own stage, so you can read them while looking at the camera. Only you see them. They're never in the recording or the live show.</div>}
         </div>
-        {p.on && <span className="ml-auto whitespace-nowrap text-[12px] text-[#667085]">{readTime(text, p.speed)}</span>}
+        {p.on && <span className="ml-auto whitespace-nowrap text-[12px] text-[#667085]" data-testid="prompter-read-time">{readTime(text, p.speed)}</span>}
       </div>
       {p.on && !text.trim() && <p className="mt-2 text-[12px] text-[#667085]">Type your script below. It shows on your stage as you go.</p>}
     </div>
