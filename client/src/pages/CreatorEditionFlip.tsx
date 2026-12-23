@@ -14,7 +14,8 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 
 const PHONE = "(max-width: 760px)";
 const TURN_MS = 280;
-const thumb = (n: number) => `/edition/thumbs/p${String(n).padStart(2, "0")}.jpg`;
+/** The pictures are of all 50 pages. While the Radio spread (36–37) is out, the pages after it use the picture two on. */
+const thumb = (n: number, count: number) => `/edition/thumbs/p${String(count < 50 && n > 35 ? n + 2 : n).padStart(2, "0")}.jpg`;
 
 export const FLIP_CSS = String.raw`
 .ce.flipping { height:100vh; height:100dvh; min-height:0; overflow:hidden; }
@@ -266,7 +267,7 @@ export function FlipView({ stackRef }: { stackRef: RefObject<HTMLElement> }) {
           {items.map((ns) => (
             <button type="button" role="listitem" key={ns.join("-")} className={`fv-th ${ns.includes(page) || (!phone && spreadOf(ns[0]) === k) ? "on" : ""}`}
               onClick={() => { setPage(ns[0]); setOpen(false); setTurned(true); }} aria-label={ns.length > 1 ? `Pages ${ns[0]} and ${ns[1]}` : `Page ${ns[0]}`}>
-              {ns.map((n) => <img key={n} src={thumb(n)} alt="" loading="lazy" width={57} height={74} />)}
+              {ns.map((n) => <img key={n} src={thumb(n, count)} alt="" loading="lazy" width={57} height={74} />)}
               <span>{ns.join("–")}</span>
             </button>
           ))}
