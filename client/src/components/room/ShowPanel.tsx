@@ -141,20 +141,21 @@ export function ShowPanel({ showTitle: given, onShow, onPrompter }: { showTitle:
           </div>
         ) : (
           // The time is one unbroken line under the name (PM, 26 Nov: never break at the "·"); when the row is too
-          // narrow for it and the button, the button drops to the next line instead.
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-2" data-testid="show-panel-guest">
-            <div className="flex max-w-full items-center gap-2.5">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eef3fb] text-sm font-bold text-[#053877]" aria-hidden>{initials(g.guestName)}</span>
-              <div className="min-w-0">
+          // narrow for it and the button, the button drops to the next line instead. In a panel too narrow for it beside
+          // the photo, it starts under the photo (PM, 23 Dec: at 1024 it ran past the card).
+          <div className="[container-type:inline-size]">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-2" data-testid="show-panel-guest">
+              <div className="grid max-w-full grid-cols-[40px_minmax(0,1fr)] items-center gap-x-2.5">
+                <span className="row-span-2 flex h-10 w-10 items-center justify-center rounded-full bg-[#eef3fb] text-sm font-bold text-[#053877] [@container(max-width:254px)]:row-span-1" aria-hidden>{initials(g.guestName)}</span>
                 <div className="truncate text-[15px] font-bold text-[#101828]">{g.guestName}</div>
-                <div className="flex items-center gap-1 whitespace-nowrap text-[13px] text-[#475467]"><CalendarClock className="h-3.5 w-3.5 shrink-0" />{(() => { const [d, t] = when(g.whenIso, g.whenText); return t ? `${d} · ${t}` : d; })()}</div>
+                <div className="flex items-center gap-1 whitespace-nowrap text-[13px] text-[#475467] [@container(max-width:254px)]:col-span-2 [@container(max-width:254px)]:mt-1.5"><CalendarClock className="h-3.5 w-3.5 shrink-0 [@container(max-width:210px)]:hidden" />{(() => { const [d, t] = when(g.whenIso, g.whenText); return t ? `${d} · ${t}` : d; })()}</div>
               </div>
+              {hasBrief && (
+                <button type="button" onClick={() => setBrief(!brief)} aria-expanded={brief} className="ml-auto flex shrink-0 items-center gap-1 rounded-lg border border-[#d0d5dd] px-2 py-1.5 text-[13px] font-bold text-[#053877] hover:bg-[#f9fafb]" data-testid="show-panel-brief">
+                  <Search className="h-3.5 w-3.5" />{brief ? "Hide brief" : "Guest brief"}
+                </button>
+              )}
             </div>
-            {hasBrief && (
-              <button type="button" onClick={() => setBrief(!brief)} aria-expanded={brief} className="ml-auto flex shrink-0 items-center gap-1 rounded-lg border border-[#d0d5dd] px-2 py-1.5 text-[13px] font-bold text-[#053877] hover:bg-[#f9fafb]" data-testid="show-panel-brief">
-                <Search className="h-3.5 w-3.5" />{brief ? "Hide brief" : "Guest brief"}
-              </button>
-            )}
           </div>
         )}
       </div>
