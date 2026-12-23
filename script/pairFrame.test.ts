@@ -6,13 +6,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { captionSpot, findPair, halvesFor, lands, pictureIn, samePair, whichOf, wholeIn, type Box } from "../agent/pairFrame.js";
+import { captionSpot, findPair, halvesFor, lands, pictureIn, samePair, whichOf, wholeIn, MATCH_UP, type Box, type Head } from "../agent/pairFrame.js";
 import { parseClipOptions } from "../shared/schema.js";
 import { frameAround, framingFor, render, titleBand } from "../agent/clipper.js";
 
 delete process.env.ANTHROPIC_API_KEY; // no looks: where the heads are is given here
+// The people in every picture here are made up (our own Alex and Lori): this repository is public, so no customer's picture goes in it.
 const FILE = "script/fixtures/studio-two-tiles.jpg"; // 960x540, two people side by side
-const HEADS: Box[] = [{ x: 218, y: 150, w: 100, h: 160 }, { x: 684, y: 168, w: 92, h: 150 }]; // hair to chin, read off the picture
+const HEADS: Box[] = [{ x: 204, y: 156, w: 128, h: 134 }, { x: 650, y: 168, w: 127, h: 140 }]; // hair to chin
 const TILES = [{ left: 12, top: 140, width: 463, height: 260 }, { left: 485, top: 140, width: 463, height: 260 }];
 const BAND = 220;
 const dir = mkdtempSync(path.join(os.tmpdir(), "pair-"));
@@ -84,6 +85,30 @@ test("a close-up on a phone: a vertical keeps the tiles whole, and the captions 
   assert.equal(halvesFor([pictureIn(f.rgb, f.w, p.first), pictureIn(f.rgb, f.w, p.second)], 1080, 1920, BAND, [s.heads[0], s.heads[1]]), null);
   const faces = [p.first, p.second].map((t, k) => lands(s.heads[k], wholeIn(t, { x: 0, y: BAND + k * 850, w: 1080, h: 850 }))), c = captionSpot(faces, 1920, BAND, 212, 1070);
   for (const b of faces) assert.ok(c.centre - 106 * c.scale >= b.y + b.h || c.centre + 106 * c.scale <= b.y);
+});
+
+// Podcasting's look at finished clips (23 Dec 2026): a wide camera over a phone held upright. In the square the host's head was
+// twice the guest's and higher up.
+const OVER: [Box, Box] = [{ x: 870, y: 95, w: 249, h: 275 }, { x: 912, y: 745, w: 115, h: 120 }];
+const over = async () => { const f = await raw(sharp("script/fixtures/studio-over-phone.jpg")), p = findPair(f.rgb, f.w, f.h); assert.equal(p?.from, "stacked"); return [pictureIn(f.rgb, f.w, p!.first), pictureIn(f.rgb, f.w, p!.second)] as [Box, Box]; };
+for (const H of [1080, 1920]) test(`a wide camera over a phone, ${H === 1080 ? "square" : "vertical"}: heads alike in size, eyes at one height, no bars`, async () => {
+  const pics = await over();
+  assert.ok(pics[1].x >= 819 && pics[1].x + pics[1].w <= 1100, `the phone's bars are off: ${JSON.stringify(pics[1])}`);
+  const halves = halvesFor(pics, 1080, H, BAND, OVER)!, at = OVER.map((h, i) => lands(h, halves[i]));
+  const eyes = at.map((h, i) => h.y + h.h * 0.45 - halves[i].to.y);
+  assert.ok(Math.abs(eyes[0] - eyes[1]) < 2, `eyes ${eyes}`);
+  assert.ok(Math.min(at[0].h, at[1].h) / Math.max(at[0].h, at[1].h) > 0.84, `heads ${at.map((h) => Math.round(h.h))}`);
+  OVER.forEach((h, i) => { assert.equal(wrong(h, halves[i], BAND), ""); const c = halves[i].crop, q = pics[i]; assert.ok(c.x >= q.x - 0.01 && c.x + c.w <= q.x + q.w + 0.01 && c.y >= q.y - 0.01 && c.y + c.h <= q.y + q.h + 0.01, "only their own picture"); });
+  assert.ok(halves[1].to.w / halves[1].crop.w <= Math.max(MATCH_UP, 1080 / pics[1].w) + 0.01, "never enlarged past what stays clear");
+});
+
+test("somebody who leans: everywhere their head goes is in, and matching never closes in past it", async () => {
+  const pics = await over();
+  const host: Head = { ...OVER[0], w: 180, x: 905, reach: { x: 900, y: 90, w: 270, h: 285 } }, guest: Head = { ...OVER[1], reach: { x: 880, y: 735, w: 170, h: 140 } };
+  for (const H of [1080, 1920]) { const halves = halvesFor(pics, 1080, H, BAND, [host, guest])!; [host, guest].forEach((h, i) => assert.equal(wrong(h.reach!, halves[i], BAND), "", `${H}, person ${i + 1}`)); }
+  // Without looking at more than one moment, the lean is cut: what the reach is for.
+  const once = halvesFor(pics, 1080, 1080, BAND, [{ ...OVER[0], w: 180, x: 905 }, OVER[1]])!;
+  assert.equal(wrong({ ...host.reach!, x: 890, w: 280 }, once[0], BAND), "cut at the side");
 });
 
 test("off to one side: followed, never past their own picture", () => {

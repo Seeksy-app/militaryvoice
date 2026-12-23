@@ -1,4 +1,5 @@
 // Two framed tiles in our own studio's picture (24 Nov 2026, Riccoh's recording 474 cropped to one face in its verticals).
+// The people in these pictures are made up; the layout is that recording's.
 // Run: npx tsx --test script/layout-tiles.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";

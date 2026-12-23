@@ -45,7 +45,9 @@ export function pictureIn(rgb: Uint8Array, w: number, tile: Tile): Box {
   while (l < t.w / 2 && plain(t.x + l)) l++;
   while (r < t.w / 2 && plain(t.x + t.w - 1 - r)) r++;
   const bars = l >= t.w * 0.06 && r >= t.w * 0.06 && Math.abs(l - r) <= t.w * 0.06 && t.w - l - r >= t.w * 0.2;
-  return bars ? { x: t.x + l + 1, y: t.y, w: t.w - l - r - 2, h: t.h } : t;
+  // A video's compression smears the bar's edge over a few columns: enlarged, they'd be a thin dark line down the side.
+  const smear = Math.max(1, Math.ceil(tile.w * 0.004));
+  return bars ? { x: t.x + l + smear, y: t.y, w: t.w - l - r - 2 * smear, h: t.h } : t;
 }
 
 /** Which of the two a spot is in: the one it's inside, else the nearer. */
@@ -55,38 +57,66 @@ export function whichOf(tiles: [Box, Box], spot: Box): 0 | 1 {
   return off(tiles[1]) < off(tiles[0]) ? 1 : 0;
 }
 
+/** A head, hair to chin, and everywhere it goes during the clip (reach), when we looked at more than one moment. */
+export type Head = Box & { reach?: Box };
+/** How much a picture may be enlarged to match the other person's head: past this, a phone's picture looks soft. */
+export const MATCH_UP = 3.5;
+const EYES = 0.45; // how far down a head the eyes are
+
 /**
  * Each person in their own half of the clip, under a title band `band` tall: beside each other in a square, one over the other in
  * a vertical (PM, 23 Dec). The half is filled from their own picture at its full height, centred on their head (heads: hair to
  * chin). A picture narrower than its half (a phone held upright) keeps its width, and the height that has to go comes off below
- * their head. Null when a head would be cut, or we can't tell where one is and the cut could take it: the caller then shows both
- * tiles whole. Never past the picture's own edge, so nothing else can show.
+ * their head. Then the two are matched: whoever's head is smaller comes closer, as far as their picture allows (MATCH_UP), and
+ * their eyes go at one height. Null when a head would be cut, or we can't tell where one is and the cut could take it: the caller
+ * then shows both tiles whole. Never past the picture's own edge, so nothing else can show.
  */
-export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, heads: [Box | null, Box | null] = [null, null], gap = 8): { crop: Box; to: Box }[] | null {
+export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, heads: [Head | null, Head | null] = [null, null], gap = 8): { crop: Box; to: Box }[] | null {
   const down = H > W;
   const w = down ? W : (W - gap) / 2, h = down ? (H - band - gap) / 2 : H - band;
+  const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
   const out = pics.map((whole, i) => {
-    const head = heads[i];
+    const head = heads[i], all = head?.reach ?? head;
     // The name card sits along the bottom. A vertical's crop starts partway into it, so that strip goes, unless it's needed for the head.
     const short = { ...whole, h: whole.h * 0.88 };
-    const p = down && head && (short.h * w) / h < whole.w && head.y + head.h <= short.y + short.h && head.h <= short.h * 0.75 ? short : whole;
+    const p = down && all && (short.h * w) / h < whole.w && all.y + all.h <= short.y + short.h && all.h <= short.h * 0.75 ? short : whole;
     const full = Math.min(p.w, (p.h * w) / h);
     const at = (cw: number): Box | null => {
       const ch = (cw * h) / w;
-      if (head ? head.h > ch * 0.92 || head.w > cw : cw < p.w * 0.85 || ch < p.h * 0.85) return null;
+      if (head ? all!.h > ch * 0.92 || head.w > cw : cw < p.w * 0.85 || ch < p.h * 0.85) return null;
+      // On where their head mostly is, moved over just enough to keep all of where it goes.
       const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
+      const x = all && all.w <= cw ? clamp(mid - cw / 2, all.x + all.w - cw, all.x) : all ? all.x + all.w / 2 - cw / 2 : mid - cw / 2;
       // Air above the head, less of it when the head fills the half.
-      const y = head ? head.y - Math.min(ch * 0.12, (ch - head.h) / 2) : p.y;
-      return { x: Math.min(p.x + p.w - cw, Math.max(p.x, mid - cw / 2)), y: Math.min(p.y + p.h - ch, Math.max(p.y, y)), w: cw, h: ch };
+      const y = all ? all.y - Math.min(ch * 0.12, (ch - all.h) / 2) : p.y;
+      return { x: clamp(x, p.x, p.x + p.w - cw), y: clamp(y, p.y, p.y + p.h - ch), w: cw, h: ch };
     };
     let crop = at(full);
     if (!crop) return null;
     // Somebody low in their picture: closer in, so their chin is above where the captions go.
-    const chin = (c: Box) => (head!.y + head!.h - c.y) / c.h;
-    if (head) for (let z = 0.96; chin(crop) > (down ? 0.82 : 0.69) && z >= 0.6; z -= 0.04) { const c = at(full * z); if (c && chin(c) < chin(crop)) crop = c; }
-    return { crop, to: { x: down ? 0 : i * (w + gap), y: band + (down ? i * (h + gap) : 0), w, h } };
+    const chin = (c: Box) => (all!.y + all!.h - c.y) / c.h, low = down ? 0.82 : 0.69;
+    if (head) for (let z = 0.96; chin(crop) > low && z >= 0.6; z -= 0.04) { const c = at(full * z); if (c && chin(c) < chin(crop)) crop = c; }
+    return { p, head, all, at, crop, chin, low };
   });
-  return out.every(Boolean) ? (out as { crop: Box; to: Box }[]) : null;
+  if (!out.every(Boolean)) return null;
+  const two = out as NonNullable<(typeof out)[number]>[];
+  if (two.every((s) => s.head)) {
+    const size = (s: (typeof two)[number]) => s.head!.h / s.crop.h;
+    const [near, far] = size(two[0]) >= size(two[1]) ? two : [two[1], two[0]];
+    const c = far.at(Math.min(far.crop.w, Math.max((far.crop.w * size(far)) / size(near), w / MATCH_UP, far.all!.w / 0.9)));
+    if (c) far.crop = c;
+    // One eye line: each crop may slide while the head keeps some air above and its chin stays clear of the captions.
+    const eye = (s: (typeof two)[number]) => (s.head!.y + s.head!.h * EYES - s.crop.y) / s.crop.h;
+    const room = two.map((s) => {
+      const end = Math.max(s.p.y, s.all!.y + s.all!.h - s.crop.h * Math.max(s.low, s.chin(s.crop)));
+      const hi = clamp(s.all!.y - s.crop.h * 0.06, s.crop.y, s.p.y + s.p.h - s.crop.h), lo = Math.min(s.crop.y, end), e = s.head!.y + s.head!.h * EYES;
+      return [(e - hi) / s.crop.h, (e - lo) / s.crop.h];
+    });
+    const lo = Math.max(room[0][0], room[1][0]), hi = Math.min(room[0][1], room[1][1]);
+    const line = lo <= hi ? clamp((eye(two[0]) + eye(two[1])) / 2, lo, hi) : (lo + hi) / 2;
+    two.forEach((s, i) => { s.crop = { ...s.crop, y: s.head!.y + s.head!.h * EYES - clamp(line, room[i][0], room[i][1]) * s.crop.h }; });
+  }
+  return two.map((s, i) => ({ crop: s.crop, to: { x: down ? 0 : i * (w + gap), y: band + (down ? i * (h + gap) : 0), w, h } }));
 }
 
 /**
