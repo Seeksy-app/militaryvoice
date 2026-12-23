@@ -5092,6 +5092,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Change Caption for your posts and press Save caption. The video stays as it is."
    ],
    [
+    "dt",
+    "Two people show and you want one"
+   ],
+   [
+    "dd",
+    "Press ⋯, then Edit text and captions. Under Who's in the picture, press Just the speaker, then Update clip. Watch it before you post: it doesn't switch when the other person talks."
+   ],
+   [
     "h2",
     "Related"
    ],
@@ -7509,7 +7517,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Under Captions, drag Size to make the words bigger or smaller, and pick Where they sit: Automatic (the usual: we keep them off faces), Top, Middle, Lower third or Bottom, or drag the slider to place them exactly. The preview beside it shows the clip as it will look. Then press Update clip; every shape is remade in about a minute."
+    "Under Captions, drag Size to make the words bigger or smaller, and pick Where they sit: Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom, or drag the slider to place them exactly. The preview beside it shows the clip as it will look. Then press Update clip; every shape is remade in about a minute."
+   ],
+   [
+    "p",
+    "Two people in the clip? Under Who's in the picture, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close. It doesn't switch when the other person talks, so watch the new clip before you post it. The wide shape shows the whole picture either way. Press Update clip to remake it. You won't see this choice on a clip where we found one person."
    ],
    [
     "p",
