@@ -1235,6 +1235,10 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   // The public nav is for people deciding whether to take part; somebody who
   // has already taken a slot just loses a band of screen to it.
   const workspace = !!data && ready && !inSetup;
+  /** Bought (or was given) a plan before setting up: Plan & billing still opens, so they can see it, change it or cancel (Andrew, 23 Dec). */
+  const setupBilling = inSetup && screen === "billing";
+  /** The welcome step: "Which one sounds like you?" */
+  const welcomeStep = inSetup && !setupBilling && !pending && !profile?.interests && !interests;
   const newOpps = (oppsPeek ?? []).filter((o) => o.status === "new").length;
   // Growth creators have a free taste of Discovery now (3 searches, 3 full profiles): open, with its counter.
   const discoveryLocked = Boolean(discoverMe?.locked) && !discoverMe?.free;
@@ -1296,7 +1300,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
              slim line. */
           null
         ) : (
-          <div className="flex items-start justify-between gap-4">
+          <div className={`flex items-start justify-between gap-4 ${setupBilling ? "mx-auto mb-8 max-w-3xl" : welcomeStep ? "mx-auto mb-8 max-w-6xl" : ""}`}>
             <div>
               <h1 className="text-2xl font-bold tracking-tight text-foreground">
                 {crewMode
@@ -1304,7 +1308,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                   : cohostOnly || screen === "cohost"
                     ? "Co-host"
                     : inSetup
-                      ? !pending && !profile?.interests && !interests
+                      ? welcomeStep || setupBilling
                         ? "Your account"
                         : pending || isPodcaster(profile?.interests || interests) ? "Set up your show" : "Set up your profile"
                       : "Your dashboard"}
@@ -1312,7 +1316,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
               {data && (
                 <p className="mt-1 text-sm text-muted-foreground">
                   {/* Four steps, counted the same on every screen: email, code, what you're here for, your name. */}
-                  {inSetup ? (!pending && !profile?.interests && !interests ? "Step 3 of 4 · " : "Step 4 of 4 · ") : ""}
+                  {inSetup && !setupBilling ? (welcomeStep ? "Step 3 of 4 · " : "Step 4 of 4 · ") : ""}
                   Signed in as {data.email}
                 </p>
               )}
@@ -1422,7 +1426,14 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
               }}
             />
           </section>
-        ) : inSetup && !pending && !profile?.interests && !interests ? (
+        ) : setupBilling ? (
+          <>
+            <PlanBilling />
+            <p className="mx-auto mt-6 max-w-3xl text-sm">
+              <button type="button" onClick={() => goTo("dashboard")} className="font-semibold text-[#053877] hover:underline dark:text-[#8ab4f0]" data-testid="billing-finish-setup">Finish setting up your account</button>
+            </p>
+          </>
+        ) : welcomeStep ? (
           // A new account, not arriving through a time on the schedule: ask
           // what they came for before asking about a show they may not have.
           <IntentPicker
