@@ -108,8 +108,6 @@ function join(onto: HTMLCanvasElement, a: HTMLCanvasElement, b: HTMLCanvasElemen
   g.drawImage(strip, x0, y0);
 }
 
-/** The captions as they are, for a remake that leaves them alone. */
-const styleOf = (c: ClipRow): { scale: number; pos: number | null } => { try { const j = JSON.parse(c.captionStyle || "null"); return { scale: Number(j?.scale) || 1, pos: j?.pos ?? null }; } catch { return { scale: 1, pos: null }; } };
 class NotRemade extends Error {}
 /** The server's own sentence when it says no; nothing for a crash or a lost connection. */
 const saysWhy = (e: unknown) => { const { status, message } = e as Error & { status?: number }; return status === 409 || status === 400 ? message : null; };
@@ -255,7 +253,8 @@ function Picker({ c, onDone, from, adjusting: onAdjust, tellRemaking }: { c: Cli
   useEffect(() => { if (adjusting && orig) setBeen((l) => (l.includes(shape) ? l : [...l, shape])); }, [adjusting, orig, shape]);
   const newForVideo = (s: ClipShape) => !!orig && !same(framesNow(s), videoOf(s) ?? oursOf(s));
   const remaking = mine ? [] : shapes.filter((s) => (been.includes(s) || moved.includes(s)) && !skip.includes(s) && canRemake(s) && newForVideo(s));
-  const many = remaking.length > 1;
+  /** One video is made at a time, the one on screen first. The other keeps its placement on its thumbnail, so Adjust offers it again. */
+  const first = remaking.includes(shape) ? shape : remaking[0], later = remaking.find((s) => s !== first);
   useEffect(() => { tellRemaking(remaking.length > 0); }, [remaking.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const busyNow = useRef(false);
 
@@ -406,16 +405,12 @@ function Picker({ c, onDone, from, adjusting: onAdjust, tellRemaking }: { c: Cli
       // Last: a clip that's being remade doesn't take a new thumbnail.
       setStep(saving.length + 1);
       try {
-        for (const s of remaking) {
-          const frames = framesNow(s);
-          await apiRequest("PUT", `/api/host/clips/${c.id}/framing`, { shape: s, view: count === 2 ? "both" : "speaker", frames: same(frames, oursOf(s)) ? null : toSend(frames), remake: !many });
-        }
-        // Two shapes: both framings are kept first, then the clip is made once with them, the way "Update clip" makes it.
-        if (many) await apiRequest("POST", `/api/host/clips/${c.id}/text`, { title: c.title, subtitle: c.subtitle, captionStyle: styleOf(c) });
+        const frames = framesNow(first);
+        await apiRequest("PUT", `/api/host/clips/${c.id}/framing`, { shape: first, view: count === 2 ? "both" : "speaker", frames: same(frames, oursOf(first)) ? null : toSend(frames), remake: true });
       } catch (e) { throw new NotRemade(saysWhy(e) ?? "Try again in a minute."); }
     },
     onSuccess: () => {
-      toast(remaking.length ? { title: many ? "Remaking your videos" : "Remaking your clip", description: many ? "The new vertical and square videos take a few minutes. The old ones stay until they're ready." : `The new ${remaking[0]} video takes a few minutes. The old one stays until it's ready.` }
+      toast(remaking.length ? { title: "Remaking your clip", description: later ? `We make one video at a time, so the ${first} one is first. When it's ready, open Adjust again and pick ${NAME[later]} to remake that one.` : `The new ${first} video takes a few minutes. The old one stays until it's ready.` }
         : { title: "Thumbnail saved", description: "It's on the clip, and it goes out when you post it." });
       onDone();
     },
@@ -537,7 +532,7 @@ function Picker({ c, onDone, from, adjusting: onAdjust, tellRemaking }: { c: Cli
               <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" data-testid="clip-adjust-remake">
                 <Checkbox checked={!skip.includes(shape)} onCheckedChange={(v) => setSkip((l) => (v === true ? l.filter((s) => s !== shape) : [...l, shape]))} disabled={busy} className="mt-0.5" />
                 <span><span className="font-semibold">Use this for the {shape} clip too</span>
-                  <span className="block text-pretty text-muted-foreground">{skip.includes(shape) ? "Only the thumbnail changes." : "We remake that video, which takes a few minutes. The old one stays until the new one is ready."}</span></span>
+                  <span className="block text-pretty text-muted-foreground">{skip.includes(shape) ? "Only the thumbnail changes." : later && shape === first ? `We make one video at a time, so this one is first. When it's ready, open Adjust again to remake the ${later} one.` : "We remake that video, which takes a few minutes. The old one stays until the new one is ready."}</span></span>
               </label>
             )}
             {/* Never nothing there: why the video can't take it. */}
@@ -591,7 +586,7 @@ function Picker({ c, onDone, from, adjusting: onAdjust, tellRemaking }: { c: Cli
         <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border bg-background px-6 pb-4 pt-3 sm:static sm:m-0 sm:mt-auto sm:border-0 sm:p-0" data-testid="clip-picture-actions">
           {poster?.by === "host" && !onAdjust && <button type="button" onClick={() => back.mutate()} disabled={busy} className="mr-auto text-[13px] font-semibold text-[#053877] hover:underline disabled:opacity-50 dark:text-[#8fb5e8]" data-testid="clip-picture-back">Go back to our pick</button>}
           <Button type="button" onClick={() => save.mutate()} disabled={busy || (!mine && ((!saving.length && !remaking.length) || (needOrig && !orig && !noOrig) || (saving.length > 0 && !clip)))} className="gap-2 rounded-md bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="clip-picture-save">
-            {save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step > saving.length ? many ? "Starting the new videos…" : "Starting the new video…" : `Saving ${step || 1} of ${saving.length || 1}…`}</> : remaking.length ? "Save and remake clip" : "Use this thumbnail"}
+            {save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step > saving.length ? "Starting the new video…" : `Saving ${step || 1} of ${saving.length || 1}…`}</> : remaking.length ? "Save and remake clip" : "Use this thumbnail"}
           </Button>
         </div>
       </div>

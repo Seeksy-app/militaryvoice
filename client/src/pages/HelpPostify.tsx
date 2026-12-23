@@ -103,7 +103,7 @@ export default function HelpPostify() {
             <li>Press a small picture or drag the slider. The arrows move a blink at a time.</li>
             <li>Or press <strong>Upload your own</strong> to use a picture you have.</li>
             <li>Press <strong>Use this thumbnail</strong>. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change.</li>
-            <li><strong>Head cut off, or too far away?</strong> Press <strong>Adjust</strong>, at the top. Drag the picture to move it, and use <strong>Zoom</strong> to get closer. The vertical or square video changes too, so press <strong>Save and remake clip</strong>. It takes a few minutes and uses no credits. To change only the thumbnail, uncheck <strong>Use this for the vertical clip too</strong>. If the clip switches between cameras, only the thumbnail can change.</li>
+            <li><strong>Head cut off, or too far away?</strong> Press <strong>Adjust</strong>, at the top. Drag the picture to move it, and use <strong>Zoom</strong> to get closer. The vertical or square video changes too, so press <strong>Save and remake clip</strong>. It takes a few minutes and uses no credits. If you move both, we make one video at a time, so open Adjust again for the other one. To change only the thumbnail, uncheck <strong>Use this for the vertical clip too</strong>. If the clip switches between cameras, only the thumbnail can change.</li>
             <li>To swap it later, press <strong>Change thumbnail</strong>. <strong>Go back to our pick</strong> takes yours off.</li>
             <li>If you trim the clip or change its words, open the thumbnail and save it again.</li>
           </ul>
