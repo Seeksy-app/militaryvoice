@@ -528,7 +528,7 @@ You only want different words in the post Change Caption for your posts and pres
 Related
 Post a clip to social media
 Make clips with captions
-Edit your episode in Pōstify
+Pick a clip's thumbnail
 Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
@@ -758,17 +758,19 @@ Start free
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/pick-a-clip-thumbnail ===
 All help Help · Growing it
 Pick a clip's thumbnail
-Choose the picture people see before your clip plays.
+Choose the picture people see before your clip plays. It saves on its own, and you don't have to post.
+Before you start
+Trim the clip and finish its words first. After either one, you save the thumbnail again.
 1 Step 1: In the menu, under Pōstify, press Clips.
-2 Step 2: Find your clip and press Post under it.
-3 Step 3: Under Thumbnail, press the picture to see it large.
-4 Step 4: Press Another frame to see another moment from your clip. Press it as often as you like.
-5 Step 5: Liked an earlier one better? Press it in the row under Pictures you've looked at.
-6 Step 6: Press Use this picture. It goes out with the clip when you post or schedule it.
+2 Step 2: On the clip, press ⋯.
+3 Step 3: Press Create thumbnail. If you've made one before, it says Change thumbnail.
+4 Step 4: Under Pick a moment, press a small picture. Or drag the slider.
+5 Step 5: Eyes shut? Press an arrow beside the slider to move a blink's length.
+6 Step 6: Press Use this thumbnail. It's saved for every shape, and it goes out when you post the clip.
 If something goes wrong
-You want to use your own picture Press Upload your own and pick a JPG or PNG under 2 MB.
-The clip is already scheduled Open it on the Calendar and press Delete from queue. Then post it again with the new picture.
-TikTok or Threads shows another picture Threads always shows the start of the video. TikTok uses your picture only on some accounts.
+You want to use your own picture In the same window, press Upload your own and pick a JPG or PNG. Then press Use this thumbnail.
+You want a different picture for one post Press Post on the clip, then the picture under Thumbnail. Press Another frame or Upload your own, then Use this picture.
+A post shows another picture A scheduled post keeps its old one. On the Calendar, open it, press Delete from queue, and post it again. Threads always shows the start of the video, and so do some TikTok accounts.
 Related
 Post a clip to social media
 Make clips with captions
@@ -1018,6 +1020,13 @@ Picture: steady framing, with no black or frozen frames.
 Story: it makes sense to someone who has never seen the episode, and the first seconds hook them.
 If one is off, trim the clip or fix its captions (below), or delete it and make your own.
 Press ⋯ on any clip (in Pōstify or your Library's Clips tab):
+Create a thumbnail
+The thumbnail is the picture people see before the clip plays. To make one, press ⋯ on the clip, then Create thumbnail. It's also in Edit text and captions, and in Trim this clip, where it opens on the moment you paused at.
+Press a small picture or drag the slider. The arrows move a blink at a time.
+Or press Upload your own to use a picture you have.
+Press Use this thumbnail. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change.
+To swap it later, press Change thumbnail. Go back to our pick takes yours off.
+If you trim the clip or change its words, open the thumbnail and save it again.
 Trim this clip
 Play it. Press Start here and End here at the right moments, or use the sliders. It has to be at least 5 seconds. Press Play the new version to check, then Trim the clip. Every shape is remade in about a minute.
 Edit text and captions
@@ -1669,7 +1678,7 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   },
   {
     "q": "How do I pick the picture (thumbnail or frame) for a clip?",
-    "a": "1. Under **Pōstify**, open **Clips** and press **Post** on your clip.\n2. Under **Thumbnail**, press the picture to see it large. Press **Another frame** to try others, then press **Use this picture**. Or press **Upload your own**.\n3. Post or schedule it.\nAlready scheduled? On the **Calendar**, open it, press **Delete from queue**, then post it again.\n[[GO:postify]]"
+    "a": "1. Under **Pōstify**, open **Clips**. Press **⋯** on your clip, then **Create thumbnail**.\n2. Press a small picture, or drag the slider. Or press **Upload your own**.\n3. Press **Use this thumbnail**. It saves right away.\nAlready scheduled? That post keeps its old picture: delete it from the **Calendar** and post it again.\n[[GO:postify]]"
   },
   {
     "q": "How do I find my event and my time slot?",
