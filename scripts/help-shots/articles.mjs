@@ -1775,7 +1775,7 @@ const questionTemplate = {
 const withPicture = (c) => ({ ...c, poster: JSON.stringify({ by: "auto", vertical: { key: "demo/ours.jpg", at: [1] } }), posterUrls: { vertical: "/__demo/clip-frame.png" } });
 const pickThumbnail = {
   slug: "pick-a-clip-thumbnail",
-  routes: { ...postAClip.routes, "GET /api/host/clips": postAClip.routes["GET /api/host/clips"].map(withPicture) },
+  routes: { ...postAClip.routes, "GET /api/host/clips": postAClip.routes["GET /api/host/clips"].map(withPicture), "GET /api/host/clips/*/source": { url: "/api/__demo-clip", start: 0, end: 16, people: null, cuts: null, view: null, auto: null, framing: {}, thumbs: {} } },
   async shots({ page, go, mark, shoot, shootPhone }) {
     await go("/host/dashboard/clips");
     const more = page.getByTestId("clip-more-901");
@@ -1806,6 +1806,72 @@ const pickThumbnail = {
     const use = page.getByTestId("clip-picture-save");
     await shoot("pick-a-clip-thumbnail-6.webp", { area: win, marks: await mark(use) });
     await shootPhone("pick-a-clip-thumbnail-6.webp", { around: use, marks: [use] });
+  },
+};
+
+// ---- Adjust the picture on a thumbnail ------------------------------------------------------------------------------
+// A clip of two people whose heads our framing cut off (run.mjs draws them), and what the server knows about it.
+const both = (y, h) => ({ both: [[{ x: 0.265, y, h }], [{ x: 0.735, y, h }]] });
+const pairSource = {
+  url: "/api/__demo-pair", start: 0, end: 16, width: 1920, height: 1080, cuts: false, view: "both", framing: {}, thumbs: {},
+  people: [{ x: 0.04, y: 0.08, w: 0.45, h: 0.84 }, { x: 0.51, y: 0.08, w: 0.45, h: 0.84 }], auto: { vertical: both(0.62, 0.5), square: both(0.62, 0.5) },
+};
+const adjustThumbnail = {
+  slug: "adjust-a-clip-thumbnail",
+  routes: {
+    ...postAClip.routes,
+    "GET /api/host/clips": postAClip.routes["GET /api/host/clips"].map((c, i) => (i ? withPicture(c) : { ...c, poster: JSON.stringify({ by: "auto", vertical: { key: "demo/ours.jpg", at: [1] } }), posterUrls: { vertical: "/__demo/pair-vertical.png" } })),
+    "GET /api/host/clips/901/source": pairSource,
+    "GET /api/host/clips/901/band": { file: "band.png" },
+    "GET /api/host/clips/901/video?shape=vertical": { url: "/api/__demo-tall" },
+    "GET /api/host/clips/901/video?shape=square": { url: "/api/__demo-square" },
+    "GET /api/host/clips/901/video?shape=wide": { url: "/api/__demo-pair" },
+    "GET /api/__demo-pair": { file: "pair.mp4" }, "GET /api/__demo-tall": { file: "pair-vertical.mp4" }, "GET /api/__demo-square": { file: "pair-square.mp4" },
+  },
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    const n = (i) => `adjust-a-clip-thumbnail-${i}.webp`;
+    await go("/host/dashboard/clips");
+    const more = page.getByTestId("clip-more-901");
+    await more.waitFor();
+    await page.getByTestId("clip-picture-img-901").waitFor();
+    await shoot(n(1), { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
+    await more.click();
+    const item = page.getByTestId("clip-change-picture-901");
+    await item.waitFor();
+    await page.waitForTimeout(300);
+    const m = await page.getByRole("menu").boundingBox(), y0 = Math.max(0, m.y - 200);
+    await shoot(n(2), { area: { x: Math.max(0, m.x + m.width / 2 - 380), y: y0, width: 760, height: Math.min(800 - y0, m.height + 240) }, marks: await mark(item) });
+    await item.click();
+    const win = page.getByTestId("clip-picture"), adjust = page.getByTestId("clip-picture-adjust");
+    await page.getByTestId("clip-picture-strip").locator("button").nth(8).waitFor();
+    await adjust.waitFor();
+    await page.waitForTimeout(500);
+    const both2 = async (i, marks, around = marks[0]) => { await shoot(n(i), { area: win, marks: await mark(...marks) }); await shootPhone(n(i), { around, marks }); };
+    await both2(3, [adjust]);
+    await adjust.click();
+    const top = page.getByTestId("clip-adjust-person-0"), zoom = page.getByTestId("clip-adjust-zoom");
+    await top.waitFor();
+    await page.waitForTimeout(800);
+    await both2(4, [win.getByRole("group", { name: "Which shape" })]);
+    await both2(5, [win.getByRole("group", { name: "Whose picture" })]);
+    // Drag the top person down until their head is in the picture.
+    const b = await top.boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2, b.y + 30 + b.height * 0.42, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    await both2(6, [top]);
+    await page.getByTestId("clip-adjust-who-1").click();
+    const c = await page.getByTestId("clip-adjust-person-1").boundingBox();
+    await page.mouse.move(c.x + c.width / 2, c.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(c.x + c.width / 2, c.y + 30 + c.height * 0.42, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForTimeout(400);
+    await both2(7, [zoom.locator("xpath=..")]);
+    const use = page.getByTestId("clip-picture-save");
+    await both2(8, [use]);
   },
 };
 
@@ -1877,5 +1943,5 @@ const findYourSlot = {
   },
 };
 
-export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
+export const ARTICLES = [hostYourPodcast, adjustThumbnail, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
   listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube, emailFans, addAShow, changeCover, fixAName, getReady, questionTemplate, findYourSlot, pickThumbnail];

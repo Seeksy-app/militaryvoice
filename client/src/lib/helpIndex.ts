@@ -343,6 +343,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "growing",
   },
   {
+    title: "Adjust the picture on a thumbnail",
+    summary: "In Create thumbnail, press Adjust. Drag to move each person's picture, and zoom to get closer. The video changes too, unless you say not to.",
+    href: "/help/adjust-a-clip-thumbnail",
+    keywords: "adjust thumbnail reframe move zoom drag crop head cut off too far away closer center picture vertical square wide top bottom left right reset use this for the square clip too save and remake clip",
+    audience: "podcasters",
+    category: "growing",
+  },
+  {
     title: "Post an episode or its clips",
     summary: "A whole episode goes to YouTube only. Post its clips to Instagram, TikTok, Facebook, LinkedIn, X and Threads.",
     href: "/help/postify#post",

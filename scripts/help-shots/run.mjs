@@ -68,6 +68,20 @@ async function makeAssets() {
     await sharp(Buffer.from(cam)).png().toFile(join(ASSETS, "cam.png"));
     execFileSync("ffmpeg", ["-loglevel", "error", "-loop", "1", "-i", join(ASSETS, "cam.png"), "-t", "1", "-r", "15", "-pix_fmt", "yuv420p", "-y", join(ASSETS, "cam.y4m")]);
   }
+  // A recording with two drawn people in tall boxes, and the clip made from it with the heads cut off, for "Adjust".
+  if (!existsSync(join(ASSETS, "pair-square.mp4"))) {
+    const person = (x, wall, shirt, dx) => `<g transform="translate(${x} 86)"><clipPath id="c${x}"><rect width="864" height="907" rx="24"/></clipPath><g clip-path="url(#c${x})"><rect width="864" height="907" fill="${wall}"/><rect x="${dx > 0 ? 70 : 600}" y="110" width="190" height="300" rx="10" fill="#fff" opacity=".45"/><circle cx="${432 + dx}" cy="330" r="150" fill="${shirt}"/><path d="M${72 + dx} 907c24-250 170-365 360-365s336 115 360 365z" fill="${shirt}"/></g></g>`;
+    const pair = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="#0b3a8f"/>${person(77, "#c3d0de", "#3b4b5f", 40)}${person(979, "#ecd3a2", "#7a4a1d", -40)}</svg>`)).png().toBuffer();
+    const band = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="220"><rect width="1080" height="220" fill="${NAVY}"/><text x="540" y="100" font-family="Arial" font-weight="700" font-size="58" fill="#fff" text-anchor="middle">Why I almost didn't come home</text><text x="540" y="168" font-family="Arial" font-weight="700" font-size="38" fill="${GOLD}" text-anchor="middle">The Demo Show</text></svg>`)).png().toBuffer();
+    await sharp(pair).toFile(join(ASSETS, "pair.png"));
+    await sharp(band).toFile(join(ASSETS, "band.png"));
+    const cut = (left, top, width, height, w, h) => sharp(pair).extract({ left, top, width, height }).resize(w, h).png().toBuffer();
+    // The same places "our framing" gives in articles.mjs (adjustThumbnail).
+    const tall = [{ input: band, left: 0, top: 0 }, { input: await cut(166, 400, 686, 540, 1080, 850), left: 0, top: 220 }, { input: await cut(1068, 400, 686, 540, 1080, 850), left: 0, top: 1070 }];
+    const sq = [{ input: band, left: 0, top: 0 }, { input: await cut(340, 400, 339, 540, 540, 860), left: 0, top: 220 }, { input: await cut(1241, 400, 339, 540, 540, 860), left: 540, top: 220 }];
+    for (const [name, h, parts] of [["pair-vertical", 1920, tall], ["pair-square", 1080, sq]]) await sharp({ create: { width: 1080, height: h, channels: 3, background: NAVY } }).composite(parts).png().toFile(join(ASSETS, `${name}.png`));
+    for (const name of ["pair", "pair-vertical", "pair-square"]) execFileSync("ffmpeg", ["-loglevel", "error", "-loop", "1", "-i", join(ASSETS, `${name}.png`), "-t", "16", "-r", "10", "-g", "5", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-y", join(ASSETS, `${name}.mp4`)]);
+  }
   if (!existsSync(join(ASSETS, "mic.wav"))) execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=220:duration=5", "-y", join(ASSETS, "mic.wav")]);
 }
 
@@ -84,7 +98,7 @@ async function ensureLivekit() {
   for (let i = 0; i < 40 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250));
 }
 
-const FILES = { "/__demo/cover1.png": "cover1.png", "/__demo/cover2.png": "cover2.png", "/__demo/cover3.png": "cover3.png", "/__demo/cover4.png": "cover4.png", "/__demo/cover5.png": "cover5.png", "/__demo/cover6.png": "cover6.png", "/__demo/episode.mp4": "episode.mp4", "/__demo/clip.mp4": "clip.mp4", "/__demo/clip-frame.png": "clip-frame-0.png", "/__demo/host.png": "cam.png" };
+const FILES = { "/__demo/cover1.png": "cover1.png", "/__demo/cover2.png": "cover2.png", "/__demo/cover3.png": "cover3.png", "/__demo/cover4.png": "cover4.png", "/__demo/cover5.png": "cover5.png", "/__demo/cover6.png": "cover6.png", "/__demo/episode.mp4": "episode.mp4", "/__demo/clip.mp4": "clip.mp4", "/__demo/clip-frame.png": "clip-frame-0.png", "/__demo/host.png": "cam.png", "/__demo/pair-vertical.png": "pair-vertical.png" };
 
 // ---- The page ---------------------------------------------------------------------------------------------------
 const HIDE = `[data-testid="button-help-open"],[data-testid="button-checklist-open"],[data-testid="panel-checklist"],[data-testid="guide"]{display:none!important}`;
@@ -112,6 +126,7 @@ async function newPage(browser, extra = {}) {
     if (v && typeof v === "object" && "file" in v) {
       // Byte ranges, so the player can seek (the editor's playhead and Split need a real currentTime).
       const buf = readFileSync(join(ASSETS, v.file));
+      if (v.file.endsWith(".png")) return r.fulfill({ status: 200, contentType: "image/png", body: buf });
       const m = /bytes=(\d+)-(\d*)/.exec(r.request().headers()["range"] ?? "");
       if (!m) return r.fulfill({ status: 200, contentType: "video/mp4", headers: { "accept-ranges": "bytes" }, body: buf });
       const a = Number(m[1]), z = m[2] ? Math.min(Number(m[2]), buf.length - 1) : buf.length - 1;

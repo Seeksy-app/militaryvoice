@@ -834,10 +834,37 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["A post shows another picture", "A scheduled post keeps its old one. On the **Calendar**, open it, press **Delete from queue**, and post it again. Threads always shows the start of the video, and so do some TikTok accounts."],
     ],
     related: [
+      { title: "Adjust the picture on a thumbnail", href: "/help/adjust-a-clip-thumbnail" },
       { title: "Post a clip to social media", href: "/help/post-a-clip" },
       { title: "Make clips with captions", href: "/help/clips-with-captions" },
     ],
     screens: ["Pōstify: Clips", "Clip menu", "Create thumbnail", "Post window"],
+  },
+  {
+    slug: "adjust-a-clip-thumbnail",
+    section: "growing",
+    title: "Adjust the picture on a thumbnail",
+    lead: "Head cut off, or too far away? You can place the picture yourself.",
+    steps: [
+      { text: "In the menu, under **Pōstify**, press **Clips**.", shot: "adjust-a-clip-thumbnail-1.webp", alt: "The menu, with Clips highlighted under Pōstify" },
+      { text: "On the clip, press **⋯**, then **Create thumbnail**. If you've made one before, it says **Change thumbnail**.", shot: "adjust-a-clip-thumbnail-2.webp", alt: "The clip's menu, with Create thumbnail highlighted" },
+      { text: "At the top, press **Adjust**.", shot: "adjust-a-clip-thumbnail-3.webp", alt: "Create thumbnail, with the Adjust tab highlighted. The two people's heads are cut off." },
+      { text: "Pick **Vertical**, **Square** or **Wide**. Each keeps its own picture.", shot: "adjust-a-clip-thumbnail-4.webp", alt: "Adjust, with Vertical, Square and Wide highlighted" },
+      { text: "Two people? Press **Top** or **Bottom** to pick whose picture to move. On some shapes it says **Left** and **Right**.", shot: "adjust-a-clip-thumbnail-5.webp", alt: "Adjust, with Top and Bottom highlighted under Whose picture?" },
+      { text: "Drag the picture to move it. The arrow keys work too. **Reset** goes back to the way we framed it.", shot: "adjust-a-clip-thumbnail-6.webp", alt: "Adjust, with the top person's picture highlighted and their whole head showing" },
+      { text: "To get closer, drag the **Zoom** slider. It stops before the picture would look soft.", shot: "adjust-a-clip-thumbnail-7.webp", alt: "Adjust, with the Zoom slider highlighted" },
+      { text: "Press **Save and remake clip**. The video changes too. It takes a few minutes and uses no credits.", shot: "adjust-a-clip-thumbnail-8.webp", alt: "Adjust, with Save and remake clip highlighted" },
+    ],
+    problems: [
+      ["You want to change only the thumbnail", "Uncheck **Use this for the vertical clip too** (or square). Then press **Use this thumbnail**."],
+      ["It says the video won't change", "The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press **Use this thumbnail** to save it."],
+      ["You moved both Vertical and Square", "We make one video at a time, and the one on screen goes first. When it's ready, open **Adjust** again, pick the other one and press **Save and remake clip**."],
+    ],
+    related: [
+      { title: "Pick a clip's thumbnail", href: "/help/pick-a-clip-thumbnail" },
+      { title: "Post a clip to social media", href: "/help/post-a-clip" },
+    ],
+    screens: ["Clip menu", "Create thumbnail", "Create thumbnail: Adjust"],
   },
   {
     slug: "find-your-time-slot",

@@ -774,8 +774,32 @@ You want to use your own picture In the same window, press Upload your own and p
 You want a different picture for one post Press Post on the clip, then the picture under Thumbnail. Press Another frame or Upload your own, then Use this picture.
 A post shows another picture A scheduled post keeps its old one. On the Calendar, open it, press Delete from queue, and post it again. Threads always shows the start of the video, and so do some TikTok accounts.
 Related
+Adjust the picture on a thumbnail
 Post a clip to social media
 Make clips with captions
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/adjust-a-clip-thumbnail ===
+All help Help · Growing it
+Adjust the picture on a thumbnail
+Head cut off, or too far away? You can place the picture yourself.
+1 Step 1: In the menu, under Pōstify, press Clips.
+2 Step 2: On the clip, press ⋯, then Create thumbnail. If you've made one before, it says Change thumbnail.
+3 Step 3: At the top, press Adjust.
+4 Step 4: Pick Vertical, Square or Wide. Each keeps its own picture.
+5 Step 5: Two people? Press Top or Bottom to pick whose picture to move. On some shapes it says Left and Right.
+6 Step 6: Drag the picture to move it. The arrow keys work too. Reset goes back to the way we framed it.
+7 Step 7: To get closer, drag the Zoom slider. It stops before the picture would look soft.
+8 Step 8: Press Save and remake clip. The video changes too. It takes a few minutes and uses no credits.
+If something goes wrong
+You want to change only the thumbnail Uncheck Use this for the vertical clip too (or square). Then press Use this thumbnail.
+It says the video won't change The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press Use this thumbnail to save it.
+You moved both Vertical and Square We make one video at a time, and the one on screen goes first. When it's ready, open Adjust again, pick the other one and press Save and remake clip.
+Related
+Pick a clip's thumbnail
+Post a clip to social media
 Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
@@ -1028,7 +1052,7 @@ The thumbnail is the picture people see before the clip plays. To make one, pres
 Press a small picture or drag the slider. The arrows move a blink at a time.
 Or press Upload your own to use a picture you have.
 Press Use this thumbnail. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change.
-Head cut off, or too far away? Press Adjust, at the top. Drag the picture to move it, and use Zoom to get closer. The vertical or square video changes too, so press Save and remake clip. It takes a few minutes and uses no credits. To change only the thumbnail, uncheck Use this for the vertical clip too. If the clip switches between cameras, only the thumbnail can change.
+Head cut off, or too far away? Press Adjust, at the top. Drag the picture to move it, and use Zoom to get closer. The vertical or square video changes too, so press Save and remake clip. It takes a few minutes and uses no credits. If you move both, we make one video at a time, so open Adjust again for the other one. To change only the thumbnail, uncheck Use this for the vertical clip too. If the clip switches between cameras, only the thumbnail can change. See Adjust the picture on a thumbnail.
 To swap it later, press Change thumbnail. Go back to our pick takes yours off.
 If you trim the clip or change its words, open the thumbnail and save it again.
 Trim this clip
@@ -1689,6 +1713,10 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   {
     "q": "How do I pick the picture (thumbnail or frame) for a clip?",
     "a": "1. Under **Pōstify**, open **Clips**. Press **⋯** on your clip, then **Create thumbnail**.\n2. Press a small picture, or drag the slider. Or press **Upload your own**.\n3. Press **Use this thumbnail**. It saves right away.\nAlready scheduled? That post keeps its old picture: delete it from the **Calendar** and post it again.\n[[GO:postify]]"
+  },
+  {
+    "q": "A head is cut off in my clip or its thumbnail. How do I move or zoom the picture?",
+    "a": "1. Under **Pōstify**, open **Clips**. Press **⋯** on your clip, then **Create thumbnail**.\n2. Press **Adjust**. Drag to move the picture, and **Zoom** to get closer.\n3. Press **Save and remake clip**. The new video takes a few minutes and uses no credits.\nIf your clip switches between cameras, only the thumbnail can change.\n[[GO:postify]]"
   },
   {
     "q": "How do I find my event and my time slot?",
