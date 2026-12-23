@@ -482,8 +482,8 @@ export const HELP_GUIDES: HelpGuide[] = [
     steps: [
       { text: "In the menu, press **Studios**, then **Open**, then **Enter studio**.", shot: "switch-scenes-1.webp", alt: "Studios, with the Open button highlighted" },
       { text: "Your scenes are on the left. The one viewers see says **ON STAGE**.", shot: "switch-scenes-2.webp", alt: "The scenes on the left, with ON STAGE highlighted on the first one" },
-      { text: "Click another scene to put it on stage. Typing its number, 1 to 9, does the same.", shot: "switch-scenes-3.webp", alt: "The second scene, now ON STAGE, highlighted" },
-      { text: "To add a scene, press **+ New scene** under your scenes, then pick a type, such as **Two people**.", shot: "switch-scenes-4.webp", alt: "The New scene list, with Two people highlighted" },
+      { text: "Point at another scene and click **Show on stage**. Typing its number, 1 to 9, does the same. On a phone, tap the scene.", shot: "switch-scenes-3.webp", alt: "The second scene, now ON STAGE, highlighted" },
+      { text: "To add a scene, press **+ New scene** under your scenes, then pick a type, such as **Two people**. **Two people, tall** makes both boxes taller.", shot: "switch-scenes-4.webp", alt: "The New scene list, with Two people highlighted" },
       { text: "To try your scenes before your guest comes, press **Add a practice guest**. Only you see it, and it's never recorded.", shot: "switch-scenes-5.webp", alt: "The people row, with Add a practice guest highlighted" },
     ],
     problems: [

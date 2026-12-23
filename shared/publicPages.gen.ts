@@ -4827,11 +4827,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "3 Step 3: Click another scene to put it on stage. Typing its number, 1 to 9, does the same."
+    "3 Step 3: Point at another scene and click Show on stage. Typing its number, 1 to 9, does the same. On a phone, tap the scene."
    ],
    [
     "li",
-    "4 Step 4: To add a scene, press + New scene under your scenes, then pick a type, such as Two people."
+    "4 Step 4: To add a scene, press + New scene under your scenes, then pick a type, such as Two people. Two people, tall makes both boxes taller."
    ],
    [
     "li",
@@ -6841,7 +6841,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a Scenes are what viewers see. People are who's in the room. Click a scene card, or press its number key (1 to 9), to put it on stage. The one on stage says ON STAGE, and each card says who's on it. Press + New scene and pick its type. A Media presentation asks what it shows: a clip, a picture or a shared screen. To change a scene, press ⋯ on its card: Rename changes its name right there, and Edit opens it on the stage, where you set its name, what its Media box shows (your shared screen, or a clip or picture), its seats (Host, Guest 1, Guest 2… filled in order by whoever is on stage, so one scene works with any guest), and drag its boxes. Shared screen adds a box your screen fills when you press Share."
+    "a Scenes are what viewers see. People are who's in the room. Point at a scene card and click Show on stage, or press its number key (1 to 9). On a phone, tap the card. The one on stage says ON STAGE, and the others fade. Each card is a small copy of the stage, so you can see who's where. Press + New scene and pick its type. Two people, tall puts you and a guest side by side in bigger, taller boxes, so sit near the middle of your camera. A Media presentation asks what it shows: a clip, a picture or a shared screen. To change a scene, press ⋯ on its card: Rename changes its name right there, and Edit opens it on the stage, where you set its name, what its Media box shows (your shared screen, or a clip or picture), its seats (Host, Guest 1, Guest 2… filled in order by whoever is on stage, so one scene works with any guest), and drag its boxes. Shared screen adds a box your screen fills when you press Share."
    ],
    [
     "p",

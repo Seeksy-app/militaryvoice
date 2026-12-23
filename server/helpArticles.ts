@@ -473,8 +473,8 @@ Switch scenes in your studio
 A scene is what viewers see: you and a guest side by side, just you, or a shared screen. Switch with one click while you record or go live.
 1 Step 1: In the menu, press Studios, then Open, then Enter studio.
 2 Step 2: Your scenes are on the left. The one viewers see says ON STAGE.
-3 Step 3: Click another scene to put it on stage. Typing its number, 1 to 9, does the same.
-4 Step 4: To add a scene, press + New scene under your scenes, then pick a type, such as Two people.
+3 Step 3: Point at another scene and click Show on stage. Typing its number, 1 to 9, does the same. On a phone, tap the scene.
+4 Step 4: To add a scene, press + New scene under your scenes, then pick a type, such as Two people. Two people, tall makes both boxes taller.
 5 Step 5: To try your scenes before your guest comes, press Add a practice guest. Only you see it, and it's never recorded.
 If something goes wrong
 Your guest isn't in the scene They're backstage. Press On stage under their picture.
@@ -801,7 +801,7 @@ Want a fresh link?
 In your studio, open People and press New link under your invite link. The old link stops working at once. Anyone who opens it is told to ask you for a new one.
 3 Scenes and your look
 On a computer, your scenes are on the left and Your look is on the right. What you change shows on the stage straight away, and it's what your recording and your live show see.
-a Scenes are what viewers see. People are who's in the room. Click a scene card, or press its number key (1 to 9), to put it on stage. The one on stage says ON STAGE, and each card says who's on it. Press + New scene and pick its type. A Media presentation asks what it shows: a clip, a picture or a shared screen. To change a scene, press ⋯ on its card: Rename changes its name right there, and Edit opens it on the stage, where you set its name, what its Media box shows (your shared screen, or a clip or picture), its seats (Host, Guest 1, Guest 2… filled in order by whoever is on stage, so one scene works with any guest), and drag its boxes. Shared screen adds a box your screen fills when you press Share.
+a Scenes are what viewers see. People are who's in the room. Point at a scene card and click Show on stage, or press its number key (1 to 9). On a phone, tap the card. The one on stage says ON STAGE, and the others fade. Each card is a small copy of the stage, so you can see who's where. Press + New scene and pick its type. Two people, tall puts you and a guest side by side in bigger, taller boxes, so sit near the middle of your camera. A Media presentation asks what it shows: a clip, a picture or a shared screen. To change a scene, press ⋯ on its card: Rename changes its name right there, and Edit opens it on the stage, where you set its name, what its Media box shows (your shared screen, or a clip or picture), its seats (Host, Guest 1, Guest 2… filled in order by whoever is on stage, so one scene works with any guest), and drag its boxes. Shared screen adds a box your screen fills when you press Share.
 b Intro and outro video: add them at the top and bottom of the scenes, then press play to show one. The stage goes back to your people when it ends.
 c Play a video: press Present or invite, then Video file. It plays once, with its sound, for everyone in your studio and in the recording, then the stage goes back to your scene. Check Loop it to keep it going until you stop presenting.
 d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks None under Logo.
