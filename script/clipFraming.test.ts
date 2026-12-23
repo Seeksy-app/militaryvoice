@@ -2,7 +2,7 @@
 import test, { after } from "node:test"; import assert from "node:assert/strict"; import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"; import os from "node:os"; import path from "node:path"; import sharp from "sharp";
 import { framesOf, seenOf, viewFor } from "../shared/clipFraming.js"; import { asFrame, setCrop, setHalves, type Box } from "../agent/pairFrame.js";
-import { framingSeen, render } from "../agent/clipper.js"; import { titleBand } from "../server/clipBand.js";
+import { framingSeen, render } from "../agent/clipper.js"; import { titleBand } from "../agent/clipBand.js";
 const dir = mkdtempSync(path.join(os.tmpdir(), "framing-")); after(() => rmSync(dir, { recursive: true, force: true }));
 
 test("frames: one or two people, in range, nothing else", () => {
@@ -92,7 +92,10 @@ test("what we tell the page: ours, and drawn from it the clip comes out the same
 });
 test("the worker's image has every server file the worker imports", () => {
   const docker = readFileSync("agent/Dockerfile", "utf8");
-  for (const f of ["agent/clipper.ts", "agent/pairFrame.ts", "server/clipBand.ts", "server/textPath.ts"]) for (const x of Array.from(readFileSync(f, "utf8").matchAll(/^import (?!type).*?from "((?:\.\.\/server|\.\.\/shared|\.)\/[^"]+)\.js"/gm))) {
-    const file = path.posix.join(path.posix.dirname(f), `${x[1]}.ts`); if (!file.startsWith("agent/")) assert.ok(docker.includes(`COPY ${file} ./${file}`) || (file.startsWith("server/assets/") && docker.includes("COPY server/assets ./server/assets")), `${f} needs ${file}`);
+  // The box builds from these paths alone. The updater already on it does the build, so adding a path here comes one update too late.
+  const fetched = /^PATHS=\((.*)\)$/m.exec(readFileSync("agent/vps/update.sh", "utf8"))![1].split(" ");
+  for (const f of ["agent/clipper.ts", "agent/pairFrame.ts", "agent/clipBand.ts", "server/textPath.ts"]) for (const x of Array.from(readFileSync(f, "utf8").matchAll(/^import (?!type).*?from "((?:\.\.\/server|\.\.\/shared|\.)\/[^"]+)\.js"/gm))) {
+    const file = path.posix.join(path.posix.dirname(f), `${x[1]}.ts`); if (!file.startsWith("agent/")) assert.ok(docker.includes(`COPY ${file} ./${file}`) || (file.startsWith("server/assets/") && docker.includes("COPY server/assets ./server/assets")), `${f} needs ${file}`); 
+    assert.ok(fetched.some((p) => file === p || file.startsWith(`${p}/`)), `the box never fetches ${file}`);
   }
 });

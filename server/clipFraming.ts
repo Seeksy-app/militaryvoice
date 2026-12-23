@@ -12,7 +12,7 @@ import { db, schemaIsReady, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { viewsOf } from "./clipViews.js";
-import { titleBand, BAND_H, BAND_W } from "./clipBand.js";
+import { titleBand, BAND_H, BAND_W } from "../agent/clipBand.js";
 import { clips, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
 import type { ClipView } from "../shared/clipView.js";
 import { cutFromClean } from "../shared/clipSource.js";

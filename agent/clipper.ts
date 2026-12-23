@@ -56,7 +56,7 @@ import { Transform } from "node:stream";
 import Anthropic from "@anthropic-ai/sdk";
 import sharp from "sharp";
 import { textPath, textWidth } from "../server/textPath.js";
-import { titleBand } from "../server/clipBand.js";
+import { titleBand } from "./clipBand.js";
 export { titleBand };
 import { cutList, snapToAudio, keepRanges, selectGraph, envelope, type Word } from "./refine.js";
 import { cleanPicture, intoClean, keptFrames, snapTo, soundGraph, toStore, watchFfmpeg } from "./cleanVideo.js";

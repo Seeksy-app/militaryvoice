@@ -1,7 +1,8 @@
 // The title band of a vertical or square clip: 1080 by 220. One copy, for the clip worker and for the page that shows a clip being
-// reframed. The worker's image gets this file by name (agent/Dockerfile), so it may import only textPath and packages.
+// reframed. It lives in agent/ because the worker's box fetches only agent/, server/textPath.ts and server/assets (agent/vps/update.sh): from
+// server/ the worker could never build. So it may import only textPath and packages.
 import sharp from "sharp";
-import { fitSize, textPath, textWidth } from "./textPath.js";
+import { fitSize, textPath, textWidth } from "../server/textPath.js";
 
 export const BAND_W = 1080, BAND_H = 220;
 

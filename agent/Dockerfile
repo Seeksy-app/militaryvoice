@@ -44,7 +44,6 @@ COPY --from=whisper /ggml-base.en.bin /models/ggml-base.en.bin
 
 COPY agent ./agent
 COPY server/textPath.ts ./server/textPath.ts
-COPY server/clipBand.ts ./server/clipBand.ts
 COPY server/assets ./server/assets
 COPY tsconfig.json ./tsconfig.json
 
