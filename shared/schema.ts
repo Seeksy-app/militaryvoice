@@ -3124,6 +3124,26 @@ export const savedPosts = pgTable("saved_posts", {
 export type SavedPostRow = typeof savedPosts.$inferSelect;
 
 /**
+ * A clip's picture, one per shape (Andrew, 23 Dec 2026): what shows before it plays. Theirs ("host") and ours ("auto") are
+ * separate rows, so "Go back to our pick" only takes theirs away. The clip's video is never touched. at: seconds from the
+ * clip's start; look: what was drawn on the clip when it was saved (shared/clipPicture.ts), so an edited clip drops it.
+ */
+export const clipPictures = pgTable("clip_pictures", {
+  id: serial("id").primaryKey(),
+  clipId: integer("clip_id").notNull(),
+  shape: text("shape").notNull(),
+  by: text("by").notNull(),
+  key: text("key").notNull(),
+  at: text("at").notNull().default("[]"),
+  startSec: integer("start_sec").notNull().default(0),
+  look: text("look").notNull(),
+  /** Ours only: where the title band ends, and where two people meet. */
+  top: real("top").notNull().default(0),
+  split: text("split").notNull().default("null"),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [uniqueIndex("clip_pictures_one_idx").on(t.clipId, t.shape, t.by)]);
+
+/**
  * The copy of a post's YouTube upload kept to send it again if YouTube's daily limit stops it (22 Dec 2026). One per
  * post. state: armed (saved with the post) | waiting (stopped by the limit, goes out at retry_at) | retried (sent
  * again, outcome not read yet) | done | gave_up. The payload holds a 7-day link to the video: never sent to a browser.
