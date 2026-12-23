@@ -80,7 +80,7 @@ export default function HelpRooms() {
           <p className="mt-2">YouTube has to switch on live streaming for your channel before anyone can stream to it. In YouTube Studio, press <strong>Create</strong>, then <strong>Go live</strong>. YouTube asks for a phone number, and the first time can take up to a day. Do it before your first show, not on the day.</p>
           <p className="mt-3">If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait.</p>
           <HelpSub>Live captions</HelpSub>
-          <p className="mt-2">Captions are off until you turn them on. Turn on captions in your studio settings before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop.</p>
+          <p className="mt-2">Captions are off until you turn them on. To use captions, open <strong>Captions</strong> at the top of your studio and turn on <strong>Live captions</strong> before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop.</p>
         </HelpSection>
 
         <HelpSection n={7} id="keys" title="Streaming keys">

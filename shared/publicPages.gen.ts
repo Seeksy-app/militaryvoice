@@ -5078,7 +5078,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Captions are off until you turn them on. Turn on captions in your studio settings before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop."
+    "Captions are off until you turn them on. To use captions, open Captions at the top of your studio and turn on Live captions before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop."
    ],
    [
     "h2",

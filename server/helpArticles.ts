@@ -467,7 +467,7 @@ Turn on live streaming first
 YouTube has to switch on live streaming for your channel before anyone can stream to it. In YouTube Studio, press Create, then Go live. YouTube asks for a phone number, and the first time can take up to a day. Do it before your first show, not on the day.
 If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait.
 Live captions
-Captions are off until you turn them on. Turn on captions in your studio settings before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop.
+Captions are off until you turn them on. To use captions, open Captions at the top of your studio and turn on Live captions before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop.
 7 Streaming keys
 Go live on Facebook, LinkedIn, Twitch, Kick and most others with a streaming key. Each gives you a server address and a key in its "Live" or "Stream" settings.
 a On Studios, press Connections and pick the site under Add another place. In your studio, press + beside Going to.
