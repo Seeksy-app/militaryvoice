@@ -58,12 +58,12 @@ import sharp from "sharp";
 import { textPath, fitSize, textWidth } from "../server/textPath.js";
 import { cutList, snapToAudio, keepRanges, selectGraph, envelope, type Word } from "./refine.js";
 import { cleanPicture, intoClean, keptFrames, snapTo, soundGraph, toStore, watchFfmpeg } from "./cleanVideo.js";
-import { captionTrack, type CaptionStyle, type TimedWord } from "./wordCaptions.js";
+import { captionLayout, captionTrack, type CaptionStyle, type TimedWord } from "./wordCaptions.js";
 import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
-import { findPair, pictureIn, samePair, squareHalves, whichOf } from "./pairFrame.js";
+import { captionSpot, findPair, halvesFor, lands, pictureIn, samePair, whichOf, wholeIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -553,7 +553,8 @@ export async function frameGeometry(source: string, atSec: number) {
 
 type Box = { w: number; h: number; x: number; y: number };
 
-export async function speakerFocus(source: string, m: Moment, words: string, whole: Box | null, dir: string, atSec?: number): Promise<Box | null> {
+/** head: just the head, hair to chin, of the one person in `whole`. Otherwise the head and shoulders of whoever is speaking. */
+export async function speakerFocus(source: string, m: Moment, words: string, whole: Box | null, dir: string, atSec?: number, head = false): Promise<Box | null> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key || !whole) return null;
   try {
@@ -572,12 +573,12 @@ export async function speakerFocus(source: string, m: Moment, words: string, who
       max_tokens: 1000,
       tools: [{
         name: "speaker_box",
-        description: "Where the person speaking in this moment is, as fractions of the image (0 to 1).",
+        description: head ? "Where the person's head is, as fractions of the image (0 to 1)." : "Where the person speaking in this moment is, as fractions of the image (0 to 1).",
         input_schema: {
           type: "object" as const,
           properties: {
-            found: { type: "boolean", description: "False if you can't tell who is speaking or nobody is visible." },
-            x: { type: "number", description: "Left edge of a box around the speaker's head and shoulders, 0-1." },
+            found: { type: "boolean", description: head ? "False if no head is visible." : "False if you can't tell who is speaking or nobody is visible." },
+            x: { type: "number", description: head ? "Left edge of a box around the head only, 0-1." : "Left edge of a box around the speaker's head and shoulders, 0-1." },
             y: { type: "number", description: "Top edge, 0-1." },
             w: { type: "number", description: "Width, 0-1." },
             h: { type: "number", description: "Height, 0-1." },
@@ -590,7 +591,7 @@ export async function speakerFocus(source: string, m: Moment, words: string, who
         role: "user",
         content: [
           { type: "image", source: { type: "base64", media_type: "image/jpeg", data: img } },
-          { type: "text", text: `This frame is from the middle of a clip. What is being said in the clip:\n\n"${words.slice(0, 1500)}"\n\nDraw a box around the head and shoulders of the person most likely speaking — look for an open mouth, who others are facing, a microphone. If it's one person on camera, box them. If you genuinely can't tell, say found: false.` },
+          { type: "text", text: head ? "One person on camera. Draw a tight box around their whole head: from the top of the hair (or hat) to the bottom of the chin (or beard), ear to ear. Not the neck or shoulders. If you can't see a head, say found: false." : `This frame is from the middle of a clip. What is being said in the clip:\n\n"${words.slice(0, 1500)}"\n\nDraw a box around the head and shoulders of the person most likely speaking — look for an open mouth, who others are facing, a microphone. If it's one person on camera, box them. If you genuinely can't tell, say found: false.` },
         ],
       }],
     });
@@ -634,7 +635,7 @@ export async function shotsIn(source: string, m: Moment): Promise<{ from: number
 
 const focusOf = (g: unknown): Box | null => ((g as { focus?: Box | null } | undefined)?.focus ?? null);
 const shotsOf = (g: unknown) => (g as { focusShots?: { from: number; to: number; focus: Box | null }[] | null } | undefined)?.focusShots ?? null;
-/** Two people on screen: each one's own picture, and where their head and shoulders are in it (null: couldn't tell). */
+/** Two people on screen: each one's own picture, and where their head is in it, hair to chin (null: couldn't tell). */
 type Two = { pics: [Box, Box]; heads: [Box | null, Box | null] };
 const twoOf = (g: unknown): Two | null => ((g as { two?: Two | null } | undefined)?.two ?? null);
 /** "Just the speaker" with two on screen: the picture of whoever is framed, so the other one never shows in the crop. */
@@ -726,6 +727,9 @@ export async function render(
 
   const chain: string[] = [];
   const shotInputs: string[] = [];
+  /** Both faces as they land in the clip: the captions keep off them, unless the person chose the captions' place. */
+  let faces: Box[] = [];
+  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? captionSpot(faces, H, H - videoH, h, faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want) : null);
   if (shape === "wide") {
     // A wide shot in a wide frame keeps its letterbox — cropping a two-shot to
     // 16:9 is how one of the two people disappears. The blur is of real
@@ -742,20 +746,22 @@ export async function render(
     // height, so two faces end up roughly four times the size letterboxing
     // gave them.
     const panel = even(videoH / 2);
-    // A square is too short for one over the other: beside each other, each in their own tall half, heads whole and clear of the
-    // band (Andrew, 23 Dec 2026). Null when a head can't be placed: then both tiles whole, one over the other, as below.
-    const two = shape === "square" ? twoOf(geo) : null;
-    const halves = two && squareHalves(two.pics, W, H - videoH, two.heads);
+    // Each person fills their own half, head whole and clear of the band: beside each other in a square, one over the other in a
+    // vertical (Andrew and PM, 23 Dec 2026). Null when a head can't be placed: then both tiles whole, one over the other, as below.
+    const two = twoOf(geo);
+    const halves = two && halvesFor(two.pics, W, H, H - videoH, two.heads);
+    if (two) faces = two.heads.flatMap((b, k) => (b ? [lands(b, halves ? halves[k] : wholeIn(k ? geo.right! : geo.left!, { x: 0, y: H - videoH + k * panel, w: W, h: panel }))] : []));
     const box =(b: { w: number; h: number; x: number; y: number }) =>
       `crop=${even(b.w)}:${even(b.h)}:${b.x}:${b.y},scale=${W}:${panel}:force_original_aspect_ratio=increase,crop=${W}:${panel},setsar=1`;
     chain.length = 0;
     if (halves) {
-      const hw = even(halves[0].to.w), gap = W - 2 * hw;
+      const down = shape === "vertical", hw = even(halves[0].to.w), hh = even(halves[0].to.h);
       const part = (k: 0 | 1, i: string) => {
         const c = halves[k].crop;
-        return `[${i}]crop=${even(c.w)}:${even(c.h)}:${Math.round(c.x)}:${Math.round(c.y)},scale=${hw}:${videoH},setsar=1`;
+        return `[${i}]crop=${even(c.w)}:${even(c.h)}:${Math.round(c.x)}:${Math.round(c.y)},scale=${hw}:${hh},setsar=1`;
       };
-      chain.push(`[0:v]split=2[l][rr]`, `${part(0, "l")},pad=${hw + gap}:${videoH}:0:0:color=#000741[top]`, `${part(1, "rr")}[bot]`, `[top][bot]hstack=inputs=2[stage]`);
+      // The thin line between them is the title band's navy.
+      chain.push(`[0:v]split=2[l][rr]`, `${part(0, "l")},pad=${down ? W : W - hw}:${down ? videoH - hh : videoH}:0:0:color=#000741[top]`, `${part(1, "rr")}[bot]`, `[top][bot]${down ? "vstack" : "hstack"}=inputs=2[stage]`);
     } else if (two || (geo as { wholeTiles?: boolean }).wholeTiles) {
       // Our studio's tiles: each shown whole (its name card is in its lower corner, and a fill-crop cut it in half), over a
       // soft blur of itself where the half is taller than the tile.
@@ -818,7 +824,9 @@ export async function render(
     last = "[banded]";
   }
 
-  const track = words && dir ? await captionTrack(words, shape, W, H, m.endSec - m.startSec, path.join(dir, `words-${shape}`), style, band?.height ?? 0) : null;
+  const usual = captionLayout(shape, W, H, style, band?.height ?? 0), free = spot(usual.h, usual.y + usual.h / 2);
+  const look = free ? { scale: (style?.scale || 1) * free.scale, pos: free.centre / H } : style;
+  const track = words && dir ? await captionTrack(words, shape, W, H, m.endSec - m.startSec, path.join(dir, `words-${shape}`), look, band?.height ?? 0) : null;
   if (words) {
     if (track) {
       const idx = inputs();
@@ -850,7 +858,8 @@ export async function render(
       const idx = inputs() - 1;
       const from = Math.max(0, c.startSec - m.startSec).toFixed(2);
       const to = Math.max(0, c.endSec - m.startSec).toFixed(2);
-      const y = H - Math.round(H * 0.055) - ch;
+      const low = H - Math.round(H * 0.055) - ch, clear = spot(ch, low + ch / 2);
+      const y = clear ? Math.round(clear.centre - ch / 2) : low;
       const label = i === caps.length - 1 ? "[v]" : `[c${i}]`;
       chain.push(`${prev}[${idx}:v]overlay=(W-w)/2:${y}:enable='between(t,${from},${to})'${label}`);
       prev = `[c${i}]`;
@@ -1818,10 +1827,10 @@ export async function studioTiles(source: string, atSec: number, endSec = atSec)
   }
 }
 
-/** Where each of two people is in their own picture, for the square's halves: one small look each (under a cent for the two). */
+/** Where each of two people's heads is in their own picture, for the halves and the captions: one small look each. */
 async function headsIn(source: string, m: Moment, pics: [Box, Box], dir: string): Promise<[Box | null, Box | null]> {
   const at = m.startSec + (m.endSec - m.startSec) / 2;
-  const [a, b] = await Promise.all(pics.map((p, i) => speakerFocus(source, m, "", p, dir, at + i * 0.2)));
+  const [a, b] = await Promise.all(pics.map((p, i) => speakerFocus(source, m, "", p, dir, at + i * 0.2, true)));
   return [a, b];
 }
 
@@ -1847,6 +1856,8 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
   const both = async <T extends { left: Box | null; right: Box | null }>(g: T, pics: [Box, Box]) =>
     ({ ...g, two: { pics, heads: mode === "none" ? [null, null] : await headsIn(source, m, pics, dir) } as Two, focus: null as Box | null, focusShots: null as Shots });
   let layout = job.options?.layout ?? "auto";
+  // "Both people" picked for a clip: both when there really are two. With one, as Automatic: "stacked" would cut them down the middle.
+  if (layout === "both") layout = (await twoPeopleAt(source, m.startSec)) ? "stacked" : "auto";
   // The podcaster's account-wide default, for a recording with no layout of its own and nothing chosen on screen: used only when two people
   // are really on screen, so a solo episode is never cut in half by a default meant for two.
   // Nothing chosen and two people really on screen (Radio tiles, or two equal panels: a Zoom gallery of two filling 16:9 too):

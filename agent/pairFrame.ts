@@ -56,24 +56,60 @@ export function whichOf(tiles: [Box, Box], spot: Box): 0 | 1 {
 }
 
 /**
- * Each person in their own tall half of a square, under a title band `band` tall. The half is cut from their picture at its full
- * height, centred on their head. An upright phone picture is narrower than its half: it keeps its width, and the height that has
- * to go comes off below their head. Null when we can't tell where somebody's head is and the cut could take it: the caller then
- * shows both tiles whole. Never past the picture's own edge, so nothing else can show.
+ * Each person in their own half of the clip, under a title band `band` tall: beside each other in a square, one over the other in
+ * a vertical (PM, 23 Dec). The half is filled from their own picture at its full height, centred on their head (heads: hair to
+ * chin). A picture narrower than its half (a phone held upright) keeps its width, and the height that has to go comes off below
+ * their head. Null when a head would be cut, or we can't tell where one is and the cut could take it: the caller then shows both
+ * tiles whole. Never past the picture's own edge, so nothing else can show.
  */
-export function squareHalves(pics: [Box, Box], size: number, band: number, heads: [Box | null, Box | null] = [null, null], gap = 8): { crop: Box; to: Box }[] | null {
-  const h = size - band, w = (size - gap) / 2;
-  const out = pics.map((p, i) => {
+export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, heads: [Box | null, Box | null] = [null, null], gap = 8): { crop: Box; to: Box }[] | null {
+  const down = H > W;
+  const w = down ? W : (W - gap) / 2, h = down ? (H - band - gap) / 2 : H - band;
+  const out = pics.map((whole, i) => {
     const head = heads[i];
-    let cw = (p.h * w) / h, ch = p.h, cy = p.y;
-    if (cw > p.w) {
-      cw = p.w; ch = (p.w * h) / w;
-      if (head) cy = Math.min(p.y + p.h - ch, Math.max(p.y, head.y - ch * 0.12));
-    } else if (!head && cw < p.w * 0.6) return null;
-    const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
-    return { crop: { x: Math.min(p.x + p.w - cw, Math.max(p.x, mid - cw / 2)), y: cy, w: cw, h: ch }, to: { x: i * (w + gap), y: band, w, h } };
+    // The name card sits along the bottom. A vertical's crop starts partway into it, so that strip goes, unless it's needed for the head.
+    const short = { ...whole, h: whole.h * 0.88 };
+    const p = down && head && (short.h * w) / h < whole.w && head.y + head.h <= short.y + short.h && head.h <= short.h * 0.75 ? short : whole;
+    const full = Math.min(p.w, (p.h * w) / h);
+    const at = (cw: number): Box | null => {
+      const ch = (cw * h) / w;
+      if (head ? head.h > ch * 0.92 || head.w > cw : cw < p.w * 0.85 || ch < p.h * 0.85) return null;
+      const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
+      // Air above the head, less of it when the head fills the half.
+      const y = head ? head.y - Math.min(ch * 0.12, (ch - head.h) / 2) : p.y;
+      return { x: Math.min(p.x + p.w - cw, Math.max(p.x, mid - cw / 2)), y: Math.min(p.y + p.h - ch, Math.max(p.y, y)), w: cw, h: ch };
+    };
+    let crop = at(full);
+    if (!crop) return null;
+    // Somebody low in their picture: closer in, so their chin is above where the captions go.
+    const chin = (c: Box) => (head!.y + head!.h - c.y) / c.h;
+    if (head) for (let z = 0.96; chin(crop) > (down ? 0.82 : 0.69) && z >= 0.6; z -= 0.04) { const c = at(full * z); if (c && chin(c) < chin(crop)) crop = c; }
+    return { crop, to: { x: down ? 0 : i * (w + gap), y: band + (down ? i * (h + gap) : 0), w, h } };
   });
   return out.every(Boolean) ? (out as { crop: Box; to: Box }[]) : null;
+}
+
+/**
+ * Where captions go so they cover neither face: the middle of a block `h` tall, as near `want` as there's room for, in the space
+ * above, between or below the faces. scale: under 1 when even the biggest space needs smaller words.
+ */
+export function captionSpot(faces: Box[], H: number, band: number, h: number, want: number): { centre: number; scale: number } {
+  const air = H * 0.015, end = H * 0.98;
+  const free: [number, number][] = [];
+  let at = band;
+  for (const f of [...faces].sort((a, b) => a.y - b.y)) { free.push([at, f.y]); at = Math.max(at, f.y + f.h); }
+  free.push([at, end]);
+  const room = ([a, b]: [number, number]) => b - a - 2 * air;
+  const near = free.filter((s) => room(s) >= h).map(([a, b]) => Math.min(b - air - h / 2, Math.max(a + air + h / 2, want))).sort((x, y) => Math.abs(x - want) - Math.abs(y - want));
+  if (near.length) return { centre: near[0], scale: 1 };
+  const big = free.reduce((x, y) => (room(y) > room(x) ? y : x));
+  return { centre: (big[0] + big[1]) / 2, scale: Math.max(0.6, room(big) / h) };
+}
+
+/** A tile shown whole in the middle of its panel. */
+export function wholeIn(tile: Box, panel: Box): { crop: Box; to: Box } {
+  const s = Math.min(panel.w / tile.w, panel.h / tile.h), w = tile.w * s, h = tile.h * s;
+  return { crop: tile, to: { x: panel.x + (panel.w - w) / 2, y: panel.y + (panel.h - h) / 2, w, h } };
 }
 
 /** Where a box in the recording (a face) lands in the clip. */

@@ -1824,7 +1824,7 @@ export const clips = pgTable(
     editAt: text("edit_at").notNull().default(""),
     /** The clip's caption look, set in Pōstify's editor (JSON {scale, pos}); empty = the usual size and place. */
     captionStyle: text("caption_style").notNull().default(""),
-    /** The layout chosen for this clip on the timeline's Make clip ("stacked" | "side" | "single" | "radio"); "" = the recording's own. Edit-text remakes keep it. */
+    /** The layout chosen for this clip on the timeline's Make clip ("stacked" | "side" | "single" | "radio"), or its view: "both" (both people when there are two) | "single"; "" = the recording's own. Edit-text remakes keep it. */
     editLayout: text("edit_layout").notNull().default(""),
     /** The Library folder it's filed in (library_folders.id); 0 for none. */
     folderId: integer("folder_id").notNull().default(0),
@@ -1998,8 +1998,8 @@ export interface ClipOptions {
   music?: string;
   /** "Generate more": this many more clips, none overlapping the ones already made. */
   more?: { count: number; avoid: [number, number][] };
-  /** Two people side by side: "auto" (stack them when the picture is two panels), "stacked" (always, one over the other), "single" (follow one speaker), or "radio" (a MilitaryVoices Radio show: the two tiles of the station's own picture are stacked, without its on-screen cards). */
-  layout?: "auto" | "stacked" | "single" | "radio" | "side";
+  /** Two people side by side: "auto" (stack them when the picture is two panels), "stacked" (always, one over the other), "single" (follow one speaker), or "radio" (a MilitaryVoices Radio show: the two tiles of the station's own picture are stacked, without its on-screen cards), or "both" (a clip's "Both people": stacked when two are really there, as "auto" when not). */
+  layout?: "auto" | "stacked" | "single" | "radio" | "side" | "both";
   /** Room "Mark a clip": seconds from the recording's start the host marked live. Added at claim time, never stored here. */
   marks?: number[];
 }
@@ -2012,7 +2012,7 @@ export function parseClipOptions(raw: unknown): ClipOptions {
   const more = v?.more && Number(v.more.count) > 0
     ? { count: Math.min(8, Math.round(Number(v.more.count))), avoid: (Array.isArray(v.more.avoid) ? v.more.avoid : []).filter((a: unknown) => Array.isArray(a) && a.length === 2).map((a: number[]) => [Number(a[0]) || 0, Number(a[1]) || 0] as [number, number]) }
     : undefined;
-  return { formats: formats.length ? formats : [...DEFAULT_CLIP_OPTIONS.formats], captions: v?.captions === "classic" ? "classic" : "animated", music, ...(more ? { more } : {}), ...(["stacked", "single", "radio", "side"].includes(v?.layout) ? { layout: v.layout as "stacked" | "single" | "radio" | "side" } : {}) };
+  return { formats: formats.length ? formats : [...DEFAULT_CLIP_OPTIONS.formats], captions: v?.captions === "classic" ? "classic" : "animated", music, ...(more ? { more } : {}), ...(["stacked", "single", "radio", "side", "both"].includes(v?.layout) ? { layout: v.layout as "stacked" | "single" | "radio" | "side" } : {}) };
 }
 
 export const clipResultSchema = z.object({
