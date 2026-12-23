@@ -158,7 +158,7 @@ function Ask() {
   return (
     <div className="relative pb-6">
       <div className={`${card} p-5 opacity-95`}>
-        <p className="text-[13px] font-semibold text-muted-foreground">Your SmartLink · latest episodes</p>
+        <p className="text-[13px] font-semibold text-muted-foreground">Your Social Bio Link · latest episodes</p>
         <ul className="mt-3 space-y-2.5 text-[13.5px]">
           {[["Ep. 48 · Coming home to a stranger", "52 min"], ["Ep. 47 · What I tell new Marines", "47 min"]].map(([t, d]) => (
             <li key={t} className="flex items-center gap-3"><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white" style={{ background: NAVY }}><Mic className="h-4 w-4" /></span><span className="flex-1 font-medium">{t}</span><span className="tabular-nums text-muted-foreground">{d}</span></li>
@@ -183,7 +183,7 @@ const SECS: Sec[] = [
   { id: "live", kicker: "Live Studio", title: ["Clip from your", "live transcript."], body: "The transcript writes itself while you talk. Tap the line that landed and it becomes a clip, ready before the show is over.", more: ["How the Studio works", "/help/studio"], pic: <LiveTranscript />, coming: LIVE_CLIP_COMING },
   { id: "stats", kicker: "Podcast Stats and Social Analytics", title: ["Learn what's working", "on every app."], body: "Downloads counted the way sponsors count them, and what your clips did on every app, on one page you can share with a brand.", more: ["How we count downloads", "/help/stats"], pic: <Stats /> },
   { id: "hosting", kicker: "Podcast hosting", title: ["Push episodes to", "every podcast app."], body: "Upload once. Your feed goes to Apple Podcasts, Spotify, YouTube and the rest. Unlimited audio hosting, free.", more: ["How hosting works", "/help/podcast"], pic: <Hosting /> },
-  { id: "ask", kicker: "Ask my show", title: ["Your episodes answer", "your listeners."], body: "Listeners ask a question on your SmartLink page and get an answer from your own episodes, with the moment to play. Any time of day, free on every plan.", more: ["How your SmartLink works", "/help/smartlink"], pic: <Ask /> },
+  { id: "ask", kicker: "Ask my show", title: ["Your episodes answer", "your listeners."], body: "Listeners ask a question on your Social Bio Link and get an answer from your own episodes, with the moment to play. Any time of day, free on every plan.", more: ["How your Social Bio Link works", "/help/smartlink"], pic: <Ask /> },
 ];
 
 // Only things that work today.
@@ -208,7 +208,7 @@ const MORE: [typeof Mic, string, string, string][] = [
 
 const FREE: [string, string][] = [
   ["Unlimited audio hosting", "Upload as many episodes as you like, any length. We host the audio and your feed, on every plan, free."],
-  ["Your SmartLink page", "Your own page with your episodes, clips, links and a way for brands to reach you."],
+  ["Your Social Bio Link", "Your own page with your episodes, clips, links and a way for brands to reach you."],
   ["Podcast Stats", "Downloads counted the way sponsors count them: bots and repeats left out."],
   ["Ask my show", "Listeners ask your show a question and get an answer from your own episodes."],
 ];

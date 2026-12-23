@@ -53,7 +53,7 @@ export function FanEmails() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Email your fans</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Write to everyone who signed up on your SmartLink. It comes from {d.showName} via MilitaryVoices, and replies come to you.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Write to everyone who signed up on your Social Bio Link. It comes from {d.showName} via MilitaryVoices, and replies come to you.</p>
         </div>
         {d.audience > 0 && <Button onClick={() => setOpen("new")} className="gap-1.5 rounded-sm bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="fans-new"><Plus className="h-4 w-4" /> New email</Button>}
       </div>
@@ -62,9 +62,9 @@ export function FanEmails() {
         <IconTile icon={Users} />
         <div className="min-w-0 flex-1">
           <p className="text-2xl font-bold tabular-nums">{d.audience}</p>
-          <p className="text-sm text-muted-foreground">{d.audience === 1 ? "fan has" : "fans have"} signed up on your SmartLink{d.audience ? "" : " yet"}.</p>
+          <p className="text-sm text-muted-foreground">{d.audience === 1 ? "fan has" : "fans have"} signed up on your Social Bio Link{d.audience ? "" : " yet"}.</p>
         </div>
-        {d.audience === 0 && <a href="/host/dashboard/page" className="shrink-0 text-sm font-semibold text-[#053877] hover:underline dark:text-white">{d.hasPage ? "Add a Stay in touch block" : "Make your SmartLink"} →</a>}
+        {d.audience === 0 && <a href="/host/dashboard/page" className="shrink-0 text-sm font-semibold text-[#053877] hover:underline dark:text-white">{d.hasPage ? "Add a Stay in touch block" : "Make your Social Bio Link"} →</a>}
       </section>
 
       {d.campaigns.length > 0 ? (

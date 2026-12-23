@@ -81,7 +81,7 @@ export const GUIDE_TARGETS: GuideTarget[] = [
     steps: [
       { title: "Search", at: [t("guest-q", "Type a topic, like veteran entrepreneurs, and press Search.")] },
     ] },
-  { id: "smartlink", label: "your SmartLink", about: "The one link for everything: show, episodes, socials, and the free podcast website.", path: "/host/dashboard/page",
+  { id: "smartlink", label: "your Social Bio Link", about: "The one link for everything: show, episodes, socials, and the free podcast website.", path: "/host/dashboard/page",
     steps: [
       { title: "Your link", at: [t("bio-handle", "Pick the name for your link here. It saves as you go.")] },
       { title: "Fill it in", at: [t("bio-step", "Work down these steps. Everything saves as you go.")] },
@@ -92,7 +92,7 @@ export const GUIDE_TARGETS: GuideTarget[] = [
       { title: "Record", at: [t("my-studio-record", "Click Record when you're ready. It lands in your Library.")] },
       { title: "Go live", at: [t("my-studio-live", "Click Go live to stream to YouTube or another channel.")] },
     ] },
-  { id: "photo", label: "your profile photo", about: "Add or change the photo shown on your SmartLink and show pages.", path: "/host/dashboard/profile",
+  { id: "photo", label: "your profile photo", about: "Add or change the photo shown on your Social Bio Link and show pages.", path: "/host/dashboard/profile",
     steps: [{ title: "Your photo", at: [t("button-upload-photo", "Click the circle and pick a photo.")] }] },
   { id: "events", label: "your events", about: "The events they have a time slot in (day, time, green room, changing the time), and the events they run.", path: "/host/dashboard/my-events",
     steps: [{ title: "Your event", at: [t("my-events-in", "Press Open to see your day and time."), t("my-events", "Your events show here.")] }] },

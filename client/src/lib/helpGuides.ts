@@ -103,16 +103,16 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Press **Start Pōstify**.", shot: "clips-with-captions-4.webp", alt: "Ready for Pōstify, with Start Pōstify highlighted" },
       { text: "Wait a few minutes. You can leave this page. Your clips will be in Pōstify when they're ready.", shot: "clips-with-captions-5.webp", alt: "The steps Pōstify works through, with the current one turning" },
       { text: "In the menu, under **Pōstify**, press **Clips**. Press a clip to play it.", shot: "clips-with-captions-6.webp", alt: "Your clips, with Clips highlighted in the menu" },
-      { text: "To change a clip's words or captions, press **⋯** under it, then **Edit text and captions**.", shot: "clips-with-captions-7.webp", alt: "A clip's ⋯ menu open, with Edit text and captions highlighted" },
+      { text: "To change a clip's title or how its captions look, press **⋯** under it, then **Edit text and captions**.", shot: "clips-with-captions-7.webp", alt: "A clip's ⋯ menu open, with Edit text and captions highlighted" },
     ],
     problems: [
       ["**Start Pōstify** isn't there.", "You're out of credits. Pick a plan or add credits on the same screen."],
       ["Your video won't upload.", "Use an MP4, MOV or WebM file, up to 2GB."],
-      ["A caption word is wrong.", "Fix it in **Edit text and captions**. The clip is made again with your change."],
+      ["A caption word is wrong.", "If it's a name, use **Fix a misspelled name** on the episode. For any other word, press **Ask Alex** and tell us the clip and the word. Someone will get back to you as soon as possible."],
     ],
     related: [
       { title: "Post a clip to social media", href: "/help/post-a-clip" },
-      { title: "Trim your episode and add music", href: "/help/postify" },
+      { title: "Fix a misspelled name", href: "/help/fix-a-name" },
       { title: "What is Pōstify, and what are credits?", href: "/faq#what-is-p-stify-and-what-are-credits" },
     ],
     screens: ["Pōstify: pick a recording", "Pōstify: ready", "Pōstify: working", "Pōstify: clips"],
@@ -200,7 +200,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     slug: "change-your-plan",
     section: "start",
     title: "Change or cancel your plan",
-    lead: "Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way.",
+    lead: "Start a plan, change your card, or cancel. Your Social Bio Link and your podcast stay free either way.",
     steps: [
       { text: "Press your picture at the top right, then **Plan & billing**.", shot: "change-your-plan-1.webp", alt: "Your account menu, with Plan & billing marked" },
       { text: "To start a plan, press **Upgrade to Scale** or **Upgrade to Pro**, then pay on the secure Stripe page.", shot: "change-your-plan-2.webp", alt: "Plan & billing, with the two Upgrade buttons marked" },
@@ -253,7 +253,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Press **List it** beside Apple Podcasts.", shot: "list-on-apple-and-spotify-3.webp", alt: "The Apple Podcasts row, with List it highlighted" },
       { text: "Press **Open Apple Podcasts**. We copy your feed address for you.", shot: "list-on-apple-and-spotify-4.webp", alt: "Apple's three steps, with Open Apple Podcasts highlighted" },
       { text: "On Apple's page, sign in with your Apple ID. Choose to add a show with an **RSS feed**, paste your feed, and submit. Apple checks it, usually in a day or two.", external: true },
-      { text: "Once Apple says it's live, paste your show's Apple link in the box and press **Save link**. Your SmartLink links to it.", shot: "list-on-apple-and-spotify-6.webp", alt: "The box for your Apple link, with Save link highlighted" },
+      { text: "Once Apple says it's live, paste your show's Apple link in the box and press **Save link**. It shows on your Social Bio Link too.", shot: "list-on-apple-and-spotify-6.webp", alt: "The box for your Apple link, with Save link highlighted" },
       { text: "Now press **List it** beside Spotify and do the same. Spotify emails a code to your owner email: type it in. It's usually live within a few hours.", shot: "list-on-apple-and-spotify-7.webp", alt: "The Spotify row, with List it highlighted" },
     ],
     problems: [
@@ -563,7 +563,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     problems: [
       ["You want to know what uses credits", "Pōstify clips, cleaning an episode again, and Discovery past your free ones each month. See [Credits](/help/account#credits), and **How credits work** on the [pricing page](/pricing)."],
-      ["You're not sure something costs credits", "Your SmartLink, podcast hosting, Ask my show and your first Pōstify episode are free. Credits come off only when you press **Start**."],
+      ["You're not sure something costs credits", "Your Social Bio Link, podcast hosting, Ask my show and your first Pōstify episode are free. Credits come off only when you press **Start**."],
       ["Credits came back by themselves", "An episode with no talking has nothing to clip, so its credits come back."],
     ],
     related: [
@@ -654,8 +654,8 @@ export const HELP_GUIDES: HelpGuide[] = [
     slug: "email-your-fans",
     section: "growing",
     title: "Email your fans",
-    lead: "Write to everyone who signed up on your SmartLink. The email comes from your show, and replies come to you.",
-    before: ["Fans join your list with the **Stay in touch** block on your SmartLink. **New email** shows once one fan has signed up."],
+    lead: "Write to everyone who signed up on your Social Bio Link. The email comes from your show, and replies come to you.",
+    before: ["Fans join your list with the **Stay in touch** block on your Social Bio Link. **New email** shows once one fan has signed up."],
     steps: [
       { text: "In the menu, under **Audience**, press **Email**.", shot: "email-your-fans-1.webp", alt: "The menu, with Email highlighted under Audience" },
       { text: "Press **New email**.", shot: "email-your-fans-2.webp", alt: "Email your fans, with New email highlighted" },
@@ -672,7 +672,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["It says one email a day", "You can send your fans one email a day. Schedule this one for tomorrow."],
     ],
     related: [
-      { title: "Change the top of your SmartLink", href: "/help/smartlink-hero" },
+      { title: "Change the top of your Social Bio Link", href: "/help/smartlink-hero" },
       { title: "Get your podcast on Apple Podcasts and Spotify", href: "/help/list-on-apple-and-spotify" },
       { title: "Post a clip to social media", href: "/help/post-a-clip" },
     ],
@@ -729,7 +729,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     related: [
       { title: "Host your podcast", href: "/help/host-your-podcast" },
       { title: "Get your podcast on Apple Podcasts and Spotify", href: "/help/list-on-apple-and-spotify" },
-      { title: "Change the top of your SmartLink", href: "/help/smartlink-hero" },
+      { title: "Change the top of your Social Bio Link", href: "/help/smartlink-hero" },
     ],
     screens: ["Podcast: Settings, Show details"],
   },
@@ -867,12 +867,12 @@ export const HELP_GUIDES: HelpGuide[] = [
   {
     slug: "smartlink-hero",
     section: "growing",
-    title: "Change the top of your SmartLink",
-    lead: "Put your photo right across the top of your SmartLink, with your name over it.",
-    before: ["A photo on your SmartLink. It shows across the top of your page."],
+    title: "Change the top of your Social Bio Link",
+    lead: "Put your photo right across the top of your Social Bio Link, with your name over it.",
+    before: ["A photo on your Social Bio Link. It shows across the top of your page."],
     steps: [
-      { text: "In the menu, press **SmartLink**.", shot: "smartlink-hero-1.webp", alt: "The menu with SmartLink highlighted" },
-      { text: "Press the **Design** tab.", shot: "smartlink-hero-2.webp", alt: "The SmartLink tabs, with Design highlighted" },
+      { text: "In the menu, press **Social Bio Link**.", shot: "smartlink-hero-1.webp", alt: "The menu with Social Bio Link highlighted" },
+      { text: "Press the **Design** tab.", shot: "smartlink-hero-2.webp", alt: "The Social Bio Link tabs, with Design highlighted" },
       { text: "Under **Top of the page**, press **Hero**.", shot: "smartlink-hero-3.webp", alt: "The page-top choices, with Hero highlighted" },
       { text: "Move the sliders until it looks right: **Name size**, **Name position**, **Photo position** and **Photo size**.", shot: "smartlink-hero-4.webp", alt: "The four Hero sliders" },
       { text: "Check the phone preview on the right. Your changes save by themselves.", shot: "smartlink-hero-5.webp", alt: "The phone preview showing the photo across the top" },
@@ -883,11 +883,11 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["Your photo already says your name", "Turn off **Show my name**."],
     ],
     related: [
-      { title: "What is a SmartLink?", href: "/faq#what-is-a-smartlink" },
+      { title: "What is a Social Bio Link?", href: "/faq#what-is-a-smartlink" },
       { title: "Make a talking intro", href: "/help/smartlink#intro" },
       { title: "Your podcast website", href: "/help/smartlink#website" },
     ],
-    screens: ["SmartLink: Design"],
+    screens: ["Social Bio Link: Design"],
   },
   {
     slug: "connect-zoom",

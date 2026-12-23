@@ -30,7 +30,7 @@ export function ContactsScreen({ contacts }: { contacts: Contact[] }) {
             <span className="rounded-full bg-[#053877]/10 px-2 py-0.5 text-xs font-bold text-[#053877] dark:bg-white/10 dark:text-white">{rows.length}</span>
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            People who want to hear from you: those who signed up on your SmartLink, and those who asked to be reminded when your show is on. The list is yours.
+            People who want to hear from you: those who signed up on your Social Bio Link, and those who asked to be reminded when your show is on. The list is yours.
           </p>
         </div>
         <Button size="sm" variant="outline" className="gap-1.5 rounded-full" onClick={download} disabled={!rows.length} data-testid="button-contacts-csv">
@@ -47,7 +47,7 @@ export function ContactsScreen({ contacts }: { contacts: Contact[] }) {
                 <span className="min-w-[10rem] font-medium text-foreground">{c.name || "—"}</span>
                 <a href={`mailto:${c.email}`} className="min-w-[14rem] text-primary hover:underline">{c.email}</a>
                 <span className="text-muted-foreground">{c.phone}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${c.source === "SmartLink" ? "bg-[#F0A71F]/15 text-[#8a5300] dark:text-[#F0A71F]" : "bg-muted text-muted-foreground"}`}>{c.source ?? "Show reminder"}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${(c.source === "SmartLink" || c.source === "Social Bio Link") ? "bg-[#F0A71F]/15 text-[#8a5300] dark:text-[#F0A71F]" : "bg-muted text-muted-foreground"}`}>{c.source === "SmartLink" ? "Social Bio Link" : c.source ?? "Show reminder"}</span>
                 <span className="ml-auto text-xs text-muted-foreground">
                   {new Date(c.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                 </span>

@@ -33,7 +33,7 @@ export default function HelpAccount() {
         toc={[["#free", "Growth: what's free"], ["#plans", "Pōstify plans"], ["#credits", "Credits"], ["#discovery", "Discovery Pro"], ["#manage", "Manage billing"], ["#deleted", "Recently deleted"], ["#team", "Co-hosts and your team"], ["#studio-hours", "Studio hours"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="free" title="Growth: what's free">
-          <p>Growth is the free plan. Your SmartLink, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. {pro.name} is included with {PLANS.pro.name}, and is a {cents(pro.cents)} a month add-on on {PLANS.creator.name}. For brands and event planners, Discovery is free.</p>
+          <p>Growth is the free plan. Your Social Bio Link, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. {pro.name} is included with {PLANS.pro.name}, and is a {cents(pro.cents)} a month add-on on {PLANS.creator.name}. For brands and event planners, Discovery is free.</p>
         </HelpSection>
 
         <HelpSection n={2} id="plans" title="Pōstify plans">
@@ -41,7 +41,7 @@ export default function HelpAccount() {
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li><strong>{PLANS.creator.name}</strong>, {cents(PLANS.creator.cents)} a month: {PLANS.creator.credits} credits a month, {PLANS.creator.clipsPerEpisode} clips an episode.</li>
             <li><strong>{PLANS.pro.name}</strong>, {cents(PLANS.pro.cents)} a month: {PLANS.pro.credits} credits a month, {PLANS.pro.clipsPerEpisode} clips an episode.</li>
-            <li>Both take the MilitaryVoices.io bar off your SmartLink.</li>
+            <li>Both take the MilitaryVoices.io bar off your Social Bio Link.</li>
           </ul>
           <HelpStep k="a">Open the account menu and press <strong>Plan &amp; billing</strong>.</HelpStep>
           <HelpStep k="b">Press <strong>Upgrade to {PLANS.creator.name}</strong> or <strong>Upgrade to {PLANS.pro.name}</strong>. Checkout is secure, by Stripe.</HelpStep>

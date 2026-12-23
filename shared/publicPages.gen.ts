@@ -40,7 +40,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "SmartLink"
+    "Social Bio Link"
    ],
    [
     "a",
@@ -112,7 +112,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h3",
-    "SmartLink",
+    "Social Bio Link",
     "/help/smartlink"
    ],
    [
@@ -165,7 +165,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "SmartLink for every bio"
+    "Your Social Bio Link"
    ],
    [
     "li",
@@ -177,7 +177,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Ask my show, on your SmartLink"
+    "Ask my show, on your Social Bio Link"
    ],
    [
     "li",
@@ -522,7 +522,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Hosting, SmartLink and SmartChat Free"
+    "Hosting, Social Bio Link and SmartChat Free"
    ],
    [
     "li",
@@ -760,16 +760,16 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Listeners ask a question on your SmartLink page and get an answer from your own episodes, with the moment to play. Any time of day, free on every plan."
+    "Listeners ask a question on your Social Bio Link and get an answer from your own episodes, with the moment to play. Any time of day, free on every plan."
    ],
    [
     "a",
-    "How your SmartLink works",
+    "How your Social Bio Link works",
     "/help/smartlink"
    ],
    [
     "p",
-    "Your SmartLink · latest episodes"
+    "Your Social Bio Link · latest episodes"
    ],
    [
     "li",
@@ -837,7 +837,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Your SmartLink page Your own page with your episodes, clips, links and a way for brands to reach you."
+    "Your Social Bio Link Your own page with your episodes, clips, links and a way for brands to reach you."
    ],
    [
     "li",
@@ -1429,7 +1429,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Change or cancel your plan Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way. 4 steps",
+    "Change or cancel your plan Start a plan, change your card, or cancel. Your Social Bio Link and your podcast stay free either way. 4 steps",
     "/help/change-your-plan"
    ],
    [
@@ -1641,7 +1641,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Host your podcast, get it on Apple and Spotify, post clips, and your SmartLink."
+    "Host your podcast, get it on Apple and Spotify, post clips, and your Social Bio Link."
    ],
    [
     "li",
@@ -1680,7 +1680,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Email your fans Write to everyone who signed up on your SmartLink. The email comes from your show, and replies come to you. 8 steps",
+    "Email your fans Write to everyone who signed up on your Social Bio Link. The email comes from your show, and replies come to you. 8 steps",
     "/help/email-your-fans"
    ],
    [
@@ -1705,7 +1705,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Change the top of your SmartLink Put your photo right across the top of your SmartLink, with your name over it. 5 steps",
+    "Change the top of your Social Bio Link Put your photo right across the top of your Social Bio Link, with your name over it. 5 steps",
     "/help/smartlink-hero"
    ],
    [
@@ -2734,7 +2734,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: To change a clip's words or captions, press ⋯ under it, then Edit text and captions."
+    "7 Step 7: To change a clip's title or how its captions look, press ⋯ under it, then Edit text and captions."
    ],
    [
     "h2",
@@ -2762,7 +2762,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "Fix it in Edit text and captions. The clip is made again with your change."
+    "If it's a name, use Fix a misspelled name on the episode. For any other word, press Ask Alex and tell us the clip and the word. Someone will get back to you as soon as possible."
    ],
    [
     "h2",
@@ -2775,8 +2775,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Trim your episode and add music",
-    "/help/postify"
+    "Fix a misspelled name",
+    "/help/fix-a-name"
    ],
    [
     "li",
@@ -3168,7 +3168,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  },
  "/help/change-your-plan": {
   "title": "Change or cancel your plan — MilitaryVoices.io help",
-  "description": "Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way.",
+  "description": "Start a plan, change your card, or cancel. Your Social Bio Link and your podcast stay free either way.",
   "blocks": [
    [
     "a",
@@ -3186,7 +3186,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way."
+    "Start a plan, change your card, or cancel. Your Social Bio Link and your podcast stay free either way."
    ],
    [
     "li",
@@ -3419,7 +3419,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: Once Apple says it's live, paste your show's Apple link in the box and press Save link. Your SmartLink links to it."
+    "6 Step 6: Once Apple says it's live, paste your show's Apple link in the box and press Save link. It shows on your Social Bio Link too."
    ],
    [
     "li",
@@ -3610,8 +3610,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
   ]
  },
  "/help/smartlink-hero": {
-  "title": "Change the top of your SmartLink — MilitaryVoices.io help",
-  "description": "Put your photo right across the top of your SmartLink, with your name over it.",
+  "title": "Change the top of your Social Bio Link — MilitaryVoices.io help",
+  "description": "Put your photo right across the top of your Social Bio Link, with your name over it.",
   "blocks": [
    [
     "a",
@@ -3625,11 +3625,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h1",
-    "Change the top of your SmartLink"
+    "Change the top of your Social Bio Link"
    ],
    [
     "p",
-    "Put your photo right across the top of your SmartLink, with your name over it."
+    "Put your photo right across the top of your Social Bio Link, with your name over it."
    ],
    [
     "h2",
@@ -3637,11 +3637,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "A photo on your SmartLink. It shows across the top of your page."
+    "A photo on your Social Bio Link. It shows across the top of your page."
    ],
    [
     "li",
-    "1 Step 1: In the menu, press SmartLink."
+    "1 Step 1: In the menu, press Social Bio Link."
    ],
    [
     "li",
@@ -3693,7 +3693,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "What is a SmartLink?",
+    "What is a Social Bio Link?",
     "/faq#what-is-a-smartlink"
    ],
    [
@@ -5370,7 +5370,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  },
  "/help/email-your-fans": {
   "title": "Email your fans — MilitaryVoices.io help",
-  "description": "Write to everyone who signed up on your SmartLink. The email comes from your show, and replies come to you.",
+  "description": "Write to everyone who signed up on your Social Bio Link. The email comes from your show, and replies come to you.",
   "blocks": [
    [
     "a",
@@ -5388,7 +5388,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Write to everyone who signed up on your SmartLink. The email comes from your show, and replies come to you."
+    "Write to everyone who signed up on your Social Bio Link. The email comes from your show, and replies come to you."
    ],
    [
     "h2",
@@ -5396,7 +5396,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Fans join your list with the Stay in touch block on your SmartLink. New email shows once one fan has signed up."
+    "Fans join your list with the Stay in touch block on your Social Bio Link. New email shows once one fan has signed up."
    ],
    [
     "li",
@@ -5464,7 +5464,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Change the top of your SmartLink",
+    "Change the top of your Social Bio Link",
     "/help/smartlink-hero"
    ],
    [
@@ -5728,7 +5728,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Change the top of your SmartLink",
+    "Change the top of your Social Bio Link",
     "/help/smartlink-hero"
    ],
    [
@@ -6457,7 +6457,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Once it's live, paste your show's Apple link under Apple Podcasts in Directory and press Save link, so your page and SmartLink link to it."
+    "d Once it's live, paste your show's Apple link under Apple Podcasts in Directory and press Save link, so listeners can open it from your page and your Social Bio Link."
    ],
    [
     "p",
@@ -6585,7 +6585,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "When you set a time for a recording, it shows at the top of your episode list, marked Scheduled, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your SmartLink."
+    "When you set a time for a recording, it shows at the top of your episode list, marked Scheduled, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your Social Bio Link."
    ],
    [
     "p",
@@ -7065,7 +7065,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your SmartLink is for."
+    "b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your Social Bio Link is for."
    ],
    [
     "p",
@@ -7169,7 +7169,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Under Pitch yourself, say what you'd talk about (or leave it and we'll suggest), then press Write my pitch. SI writes it from your SmartLink and your show."
+    "d Under Pitch yourself, say what you'd talk about (or leave it and we'll suggest), then press Write my pitch. SI writes it from your Social Bio Link and your show."
    ],
    [
     "p",
@@ -7530,6 +7530,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "p",
     "A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode (see Fixing a misspelled name). It puts the name right in the clip's words and makes the video again when the name is in it."
+   ],
+   [
+    "p",
+    "Another word wrong in the captions? You can't change a single caption word yourself yet. Press Ask Alex and tell us the clip and the word, and someone will get back to you as soon as possible."
    ],
    [
     "p",
@@ -8359,8 +8363,8 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
   ]
  },
  "/help/smartlink": {
-  "title": "Your SmartLink — MilitaryVoices.io help",
-  "description": "Your SmartLink is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press SmartLink in the menu to edit it; the phone beside the editor shows your changes as you make them.",
+  "title": "Your Social Bio Link — MilitaryVoices.io help",
+  "description": "Your Social Bio Link is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press Social Bio Link in the menu to edit it; the phone beside the editor shows your changes as you make them.",
   "blocks": [
    [
     "a",
@@ -8369,19 +8373,19 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "HELP · SMARTLINK"
+    "HELP · SOCIAL BIO LINK"
    ],
    [
     "h1",
-    "Your SmartLink: the top of your page and your talking intro"
+    "Your Social Bio Link: the top of your page and your talking intro"
    ],
    [
     "p",
-    "Your SmartLink is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press SmartLink in the menu to edit it; the phone beside the editor shows your changes as you make them."
+    "Your Social Bio Link is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press Social Bio Link in the menu to edit it; the phone beside the editor shows your changes as you make them."
    ],
    [
     "h2",
-    "1 Change the top of your SmartLink"
+    "1 Change the top of your Social Bio Link"
    ],
    [
     "p",
@@ -8485,7 +8489,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Everyone who signs up with the Stay in touch block on your SmartLink is on your list, and you can write to them."
+    "Everyone who signs up with the Stay in touch block on your Social Bio Link is on your list, and you can write to them."
    ],
    [
     "p",
@@ -8505,7 +8509,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "It comes from Your show via MilitaryVoices, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list."
+    "It comes from Your show via MilitaryVoices, and replies come to you. Your Social Bio Link's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list."
    ],
    [
     "h2",
@@ -8513,11 +8517,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Every SmartLink comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves."
+    "Every Social Bio Link comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves."
    ],
    [
     "p",
-    "a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you. At the top are your site's name and where it stands: Published, or Draft changes when you've changed something visitors don't see yet. Under that is your website's menu: Design & Templates, Pages & Content, Version History and Website Settings. On a phone they read Design, Pages, History and Settings."
+    "a In the menu, under Social Bio Link, press Website. Your show's name, about and listen links are filled in for you. At the top are your site's name and where it stands: Published, or Draft changes when you've changed something visitors don't see yet. Under that is your website's menu: Design & Templates, Pages & Content, Version History and Website Settings. On a phone they read Design, Pages, History and Settings."
    ],
    [
     "p",
@@ -8545,7 +8549,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Your changes save as you go. Changed your mind? Discard changes puts back what's live. When someone signs up for your newsletter on your site, they land in Audience on your email list, and you'll see a note in your SmartLink messages. Nothing is sent to them until you write to your list. Taking off \"Powered by Military Voices\" comes with Scale and Pro, and your own web address (like yourshow.com) is coming later. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way."
+    "Your changes save as you go. Changed your mind? Discard changes puts back what's live. When someone signs up for your newsletter on your site, they land in Audience on your email list, and you'll see a note in your Social Bio Link messages. Nothing is sent to them until you write to your list. Taking off \"Powered by Military Voices\" comes with Scale and Pro, and your own web address (like yourshow.com) is coming later. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way."
    ],
    [
     "h2",
@@ -8569,7 +8573,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "a",
-    "Open my SmartLink",
+    "Open my Social Bio Link",
     "/host/dashboard/page"
    ]
   ]
@@ -8798,7 +8802,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "Your SmartLink, podcast hosting, Ask my show and your first Pōstify episode are free. Credits come off only when you press Start."
+    "Your Social Bio Link, podcast hosting, Ask my show and your first Pōstify episode are free. Credits come off only when you press Start."
    ],
    [
     "dt",
@@ -8874,7 +8878,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Growth is the free plan. Your SmartLink, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. Discovery Pro is included with Pro, and is a $50 a month add-on on Scale. For brands and event planners, Discovery is free."
+    "Growth is the free plan. Your Social Bio Link, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. Discovery Pro is included with Pro, and is a $50 a month add-on on Scale. For brands and event planners, Discovery is free."
    ],
    [
     "h2",
@@ -8894,7 +8898,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Both take the MilitaryVoices.io bar off your SmartLink."
+    "Both take the MilitaryVoices.io bar off your Social Bio Link."
    ],
    [
     "p",
@@ -9089,4 +9093,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your SmartLink"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/edit-your-episode","Edit your episode in Pōstify"],["/help/edit-your-episode","Before you start"],["/help/edit-your-episode","If something goes wrong"],["/help/edit-your-episode","Related"],["/help/edit-your-episode","Still have a question?"],["/help/put-back-deleted","Put back something you deleted"],["/help/put-back-deleted","If something goes wrong"],["/help/put-back-deleted","Related"],["/help/put-back-deleted","Still have a question?"],["/help/cohost-in-your-studio","Bring your co-host into your studio"],["/help/cohost-in-your-studio","If something goes wrong"],["/help/cohost-in-your-studio","Related"],["/help/cohost-in-your-studio","Still have a question?"],["/help/youtube-stream-key","Go live on YouTube with a stream key"],["/help/youtube-stream-key","Before you start"],["/help/youtube-stream-key","If something goes wrong"],["/help/youtube-stream-key","Related"],["/help/youtube-stream-key","Still have a question?"],["/help/music-intro-outro","Add music, an intro or an outro"],["/help/music-intro-outro","Before you start"],["/help/music-intro-outro","If something goes wrong"],["/help/music-intro-outro","Related"],["/help/music-intro-outro","Still have a question?"],["/help/go-live-from-your-studio","Go live from your studio"],["/help/go-live-from-your-studio","Before you start"],["/help/go-live-from-your-studio","If something goes wrong"],["/help/go-live-from-your-studio","Related"],["/help/go-live-from-your-studio","Still have a question?"],["/help/go-live-on-facebook","Go live on Facebook too"],["/help/go-live-on-facebook","If something goes wrong"],["/help/go-live-on-facebook","Related"],["/help/go-live-on-facebook","Still have a question?"],["/help/switch-scenes","Switch scenes in your studio"],["/help/switch-scenes","If something goes wrong"],["/help/switch-scenes","Related"],["/help/switch-scenes","Still have a question?"],["/help/booking-page","Set up your booking page"],["/help/booking-page","If something goes wrong"],["/help/booking-page","Related"],["/help/booking-page","Still have a question?"],["/help/trim-a-clip","Trim a clip or change its title"],["/help/trim-a-clip","If something goes wrong"],["/help/trim-a-clip","Related"],["/help/trim-a-clip","Still have a question?"],["/help/take-your-podcast-down","Take your podcast down"],["/help/take-your-podcast-down","If something goes wrong"],["/help/take-your-podcast-down","Related"],["/help/take-your-podcast-down","Still have a question?"],["/help/show-on-youtube","Put your podcast on YouTube"],["/help/show-on-youtube","Before you start"],["/help/show-on-youtube","If something goes wrong"],["/help/show-on-youtube","Related"],["/help/show-on-youtube","Still have a question?"],["/help/email-your-fans","Email your fans"],["/help/email-your-fans","Before you start"],["/help/email-your-fans","If something goes wrong"],["/help/email-your-fans","Related"],["/help/email-your-fans","Still have a question?"],["/help/add-a-show","Put all your shows in one account"],["/help/add-a-show","Before you start"],["/help/add-a-show","If something goes wrong"],["/help/add-a-show","Related"],["/help/add-a-show","Still have a question?"],["/help/change-cover-or-hosts","Change your show's cover or host names"],["/help/change-cover-or-hosts","Before you start"],["/help/change-cover-or-hosts","If something goes wrong"],["/help/change-cover-or-hosts","Related"],["/help/change-cover-or-hosts","Still have a question?"],["/help/fix-a-name","Fix a misspelled name"],["/help/fix-a-name","Before you start"],["/help/fix-a-name","If something goes wrong"],["/help/fix-a-name","Related"],["/help/fix-a-name","Still have a question?"],["/help/get-your-studio-ready","Get your notes and videos ready before a show"],["/help/get-your-studio-ready","Before you start"],["/help/get-your-studio-ready","If something goes wrong"],["/help/get-your-studio-ready","Related"],["/help/get-your-studio-ready","Still have a question?"],["/help/save-guest-questions","Save your guest questions as a template"],["/help/save-guest-questions","If something goes wrong"],["/help/save-guest-questions","Related"],["/help/save-guest-questions","Still have a question?"],["/help/find-your-time-slot","Find your event and your time slot"],["/help/find-your-time-slot","Before you start"],["/help/find-your-time-slot","If something goes wrong"],["/help/find-your-time-slot","Related"],["/help/find-your-time-slot","Still have a question?"],["/help/pick-a-clip-thumbnail","Pick a clip's thumbnail"],["/help/pick-a-clip-thumbnail","Before you start"],["/help/pick-a-clip-thumbnail","If something goes wrong"],["/help/pick-a-clip-thumbnail","Related"],["/help/pick-a-clip-thumbnail","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/send-a-recording","If something goes wrong"],["/help/send-a-recording","Related"],["/help/send-a-recording","Still have a question?"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/youtube","Your show on your own YouTube, too"],["/help/smartlink","Your SmartLink: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","See your credits and get more"],["/help/credits","If something goes wrong"],["/help/credits","Related"],["/help/credits","Still have a question?"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your Social Bio Link"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/edit-your-episode","Edit your episode in Pōstify"],["/help/edit-your-episode","Before you start"],["/help/edit-your-episode","If something goes wrong"],["/help/edit-your-episode","Related"],["/help/edit-your-episode","Still have a question?"],["/help/put-back-deleted","Put back something you deleted"],["/help/put-back-deleted","If something goes wrong"],["/help/put-back-deleted","Related"],["/help/put-back-deleted","Still have a question?"],["/help/cohost-in-your-studio","Bring your co-host into your studio"],["/help/cohost-in-your-studio","If something goes wrong"],["/help/cohost-in-your-studio","Related"],["/help/cohost-in-your-studio","Still have a question?"],["/help/youtube-stream-key","Go live on YouTube with a stream key"],["/help/youtube-stream-key","Before you start"],["/help/youtube-stream-key","If something goes wrong"],["/help/youtube-stream-key","Related"],["/help/youtube-stream-key","Still have a question?"],["/help/music-intro-outro","Add music, an intro or an outro"],["/help/music-intro-outro","Before you start"],["/help/music-intro-outro","If something goes wrong"],["/help/music-intro-outro","Related"],["/help/music-intro-outro","Still have a question?"],["/help/go-live-from-your-studio","Go live from your studio"],["/help/go-live-from-your-studio","Before you start"],["/help/go-live-from-your-studio","If something goes wrong"],["/help/go-live-from-your-studio","Related"],["/help/go-live-from-your-studio","Still have a question?"],["/help/go-live-on-facebook","Go live on Facebook too"],["/help/go-live-on-facebook","If something goes wrong"],["/help/go-live-on-facebook","Related"],["/help/go-live-on-facebook","Still have a question?"],["/help/switch-scenes","Switch scenes in your studio"],["/help/switch-scenes","If something goes wrong"],["/help/switch-scenes","Related"],["/help/switch-scenes","Still have a question?"],["/help/booking-page","Set up your booking page"],["/help/booking-page","If something goes wrong"],["/help/booking-page","Related"],["/help/booking-page","Still have a question?"],["/help/trim-a-clip","Trim a clip or change its title"],["/help/trim-a-clip","If something goes wrong"],["/help/trim-a-clip","Related"],["/help/trim-a-clip","Still have a question?"],["/help/take-your-podcast-down","Take your podcast down"],["/help/take-your-podcast-down","If something goes wrong"],["/help/take-your-podcast-down","Related"],["/help/take-your-podcast-down","Still have a question?"],["/help/show-on-youtube","Put your podcast on YouTube"],["/help/show-on-youtube","Before you start"],["/help/show-on-youtube","If something goes wrong"],["/help/show-on-youtube","Related"],["/help/show-on-youtube","Still have a question?"],["/help/email-your-fans","Email your fans"],["/help/email-your-fans","Before you start"],["/help/email-your-fans","If something goes wrong"],["/help/email-your-fans","Related"],["/help/email-your-fans","Still have a question?"],["/help/add-a-show","Put all your shows in one account"],["/help/add-a-show","Before you start"],["/help/add-a-show","If something goes wrong"],["/help/add-a-show","Related"],["/help/add-a-show","Still have a question?"],["/help/change-cover-or-hosts","Change your show's cover or host names"],["/help/change-cover-or-hosts","Before you start"],["/help/change-cover-or-hosts","If something goes wrong"],["/help/change-cover-or-hosts","Related"],["/help/change-cover-or-hosts","Still have a question?"],["/help/fix-a-name","Fix a misspelled name"],["/help/fix-a-name","Before you start"],["/help/fix-a-name","If something goes wrong"],["/help/fix-a-name","Related"],["/help/fix-a-name","Still have a question?"],["/help/get-your-studio-ready","Get your notes and videos ready before a show"],["/help/get-your-studio-ready","Before you start"],["/help/get-your-studio-ready","If something goes wrong"],["/help/get-your-studio-ready","Related"],["/help/get-your-studio-ready","Still have a question?"],["/help/save-guest-questions","Save your guest questions as a template"],["/help/save-guest-questions","If something goes wrong"],["/help/save-guest-questions","Related"],["/help/save-guest-questions","Still have a question?"],["/help/find-your-time-slot","Find your event and your time slot"],["/help/find-your-time-slot","Before you start"],["/help/find-your-time-slot","If something goes wrong"],["/help/find-your-time-slot","Related"],["/help/find-your-time-slot","Still have a question?"],["/help/pick-a-clip-thumbnail","Pick a clip's thumbnail"],["/help/pick-a-clip-thumbnail","Before you start"],["/help/pick-a-clip-thumbnail","If something goes wrong"],["/help/pick-a-clip-thumbnail","Related"],["/help/pick-a-clip-thumbnail","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/send-a-recording","If something goes wrong"],["/help/send-a-recording","Related"],["/help/send-a-recording","Still have a question?"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/youtube","Your show on your own YouTube, too"],["/help/smartlink","Your Social Bio Link: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","See your credits and get more"],["/help/credits","If something goes wrong"],["/help/credits","Related"],["/help/credits","Still have a question?"],["/help/account","Your plan, credits, and what you deleted"]];

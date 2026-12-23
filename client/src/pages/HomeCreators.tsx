@@ -20,7 +20,7 @@ const GOLD = "#F0A71F";
 const PILLARS = [
   { icon: Clapperboard, title: "Create", body: "An episode, video or live stream doesn't end when it's published. We find the moments that become clips, posts, newsletter content, sponsor inventory and speaking topics.", today: "Pōstify · Social" },
   { icon: Users, title: "Connect", body: "Find another creator for a guest swap, an expert for an episode, a collaborator, or get discovered by organizations looking for military and veteran voices.", today: "Discovery · Directory · Verified" },
-  { icon: Megaphone, title: "Audience", body: "Own your audience and earn from it: email, followers, community, events, courses and affiliate offers.", today: "SmartLink · media kit · analytics" },
+  { icon: Megaphone, title: "Audience", body: "Own your audience and earn from it: email, followers, community, events, courses and affiliate offers.", today: "Social Bio Link · media kit · analytics" },
   { icon: Handshake, title: "Earn", body: "An Opportunity Marketplace, not an ad marketplace: sponsorships, paid UGC, ambassador campaigns, speaking, guest spots and event appearances.", today: "Sponsors · counted links" },
 ];
 const MORNING = [
@@ -35,7 +35,7 @@ const OFFER = [
   { icon: Clapperboard, title: "Clips in minutes with Pōstify", body: "Your best moments, captioned and cut in every shape, ready to post." },
   { icon: Share2, title: "Post everywhere from one place", body: "One calendar for every channel, and one view of what's working." },
   { icon: CalendarDays, title: "Events, run for you", body: "From a one-hour panel to an all-day marathon: run of show, simulcast and replays." },
-  { icon: HomeIcon, title: "Your page, hosting and media kit", body: "Free podcast hosting, your SmartLink page, and a media kit brands can read in a minute." },
+  { icon: HomeIcon, title: "Your page, hosting and media kit", body: "Free podcast hosting, your Social Bio Link, and a media kit brands can read in a minute." },
   { icon: Sparkles, title: "An SI co-host in every studio", body: "Alex checks guests in, keeps the run of show and answers questions, so you can focus on the conversation." },
 ];
 const FLOW = ["Moment", "Intelligence", "Match", "Action", "Revenue and reach"];

@@ -23,12 +23,12 @@ const PATHS: { key: "podcaster" | "creator" | "planner" | "brand"; interests: In
   {
     key: "podcaster", interests: ["grow", "events"], title: "I'm a podcaster", icon: Mic,
     line: "Host your show, get clips from every episode, and get booked on live events.",
-    points: ["Podcast hosting on every app", "Pōstify clips, first episode free", "A SmartLink for your bio"],
+    points: ["Podcast hosting on every app", "Pōstify clips, first episode free", "A free Social Bio Link"],
   },
   {
     key: "creator", interests: ["create"], title: "I'm a content creator", icon: Clapperboard,
     line: "Turn your videos into clips, post everywhere, and grow an audience you own.",
-    points: ["Pōstify clips and posting", "A SmartLink that collects emails", "Discovery to find collaborators"],
+    points: ["Pōstify clips and posting", "A Social Bio Link that collects emails", "Discovery to find collaborators"],
   },
   {
     key: "planner", interests: ["host"], title: "I'm an event planner", icon: CalendarDays,

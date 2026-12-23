@@ -345,7 +345,7 @@ export function BioBuilder() {
       {/* One slim bar: the link, copy and open, and the last 30 days as small chips. */}
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm" data-testid="bio-hero">
         <div className="min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#b36b00] dark:text-[#F0A71F]">Your SmartLink</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#b36b00] dark:text-[#F0A71F]">Your Social Bio Link</p>
           <p className="truncate text-base font-bold tracking-tight">{url.replace(/^https?:\/\/(www\.)?/, "")}</p>
         </div>
         <div className="flex items-center gap-1.5">
@@ -2162,7 +2162,7 @@ function WebsiteCard() {
     <Card icon={Monitor} tone="gold" title="Your podcast website">
       <p className="-mt-1 text-xs text-muted-foreground">Free. Every episode gets its own page with notes and a transcript, plus your clips, a "be a guest" form and your media kit. It updates itself when you publish.</p>
       {!d.published ? (
-        <p className="text-sm text-muted-foreground">Publish your SmartLink and your website goes live with it.</p>
+        <p className="text-sm text-muted-foreground">Publish your Social Bio Link and your website goes live with it.</p>
       ) : (
         <>
           <div className="flex items-center justify-between gap-3 rounded-xl border border-border p-3">
@@ -2632,7 +2632,7 @@ function BrandsTab({ d, change, url, kit, episodes }: { d: Page; change: (p: Par
     ["Downloads per episode", n?.perEpisode ? fmt(n.perEpisode) : null, "Host your show here, or connect your host in Integrations"],
     ["Downloads, last 30 days", n?.last30 ? fmt(n.last30) : null, "Comes with your downloads"],
     ["Social followers", n?.reach ? fmt(n.reach) : null, "Connect your social accounts in Integrations"],
-    ["Page views, last 30 days", n?.pageViews30 ? fmt(n.pageViews30) : null, "Share your SmartLink"],
+    ["Page views, last 30 days", n?.pageViews30 ? fmt(n.pageViews30) : null, "Share your Social Bio Link"],
   ];
   const fold = useFold("brands");
   // A section's switch: most just show or hide; rates and the sponsor form have their own switch too.

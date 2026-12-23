@@ -212,7 +212,7 @@ export function BookingSetup() {
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
           <button type="button" onClick={() => save.mutate(draft)} disabled={!dirty || save.isPending} className={navyBtn} data-testid="booking-save">{save.isPending ? "Saving…" : "Save"}</button>
           <SaveAsTemplate settings={{ hours: draft.hours, length: draft.length, gap: draft.gap, noticeHours: draft.noticeHours, daysAhead: draft.daysAhead }} />
-          {dirty ? <Note>You have changes to save.</Note> : <Note>Put it on your SmartLink: add Book a meeting, then pick "My MilitaryVoices booking page".</Note>}
+          {dirty ? <Note>You have changes to save.</Note> : <Note>Put it on your Social Bio Link: add Book a meeting, then pick "My MilitaryVoices booking page".</Note>}
         </div>
 
         </div>}

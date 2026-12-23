@@ -101,7 +101,7 @@ export function MoveShow({ showId, title, onClose, onMoved, initialTo = "" }: { 
               {p.spots > 0 && row("Sponsor spots", p.spots)}
               {row("Transcripts", p.transcripts, p.chunks ? `${p.chunks} passages for Ask my show` : undefined)}
               {p.posts > 0 && row("YouTube posting history", p.posts)}
-              {p.smartlink && row(`SmartLink /${p.smartlink.handle}`, p.smartlink.moves ? "Moves" : "Stays", p.smartlink.why || "With its subscribers, visits and listener questions")}
+              {p.smartlink && row(`Social Bio Link /${p.smartlink.handle}`, p.smartlink.moves ? "Moves" : "Stays", p.smartlink.why || "With its subscribers, visits and listener questions")}
               {p.stats.map((s) => row(`${s.source[0].toUpperCase()}${s.source.slice(1)} stats connection`, s.moves ? "Moves" : "Stays"))}
               {row("Apple and Spotify listings", "Move", "Links, directory status and the owner email stay on the show")}
             </ul>

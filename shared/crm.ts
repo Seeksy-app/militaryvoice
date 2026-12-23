@@ -26,7 +26,7 @@ export const BUILT_IN_AUDIENCES: { key: string; label: string; scope: "platform"
   { key: "team", label: "Event team", scope: "both", test: (p) => p.roles.includes("Team") },
   { key: "listeners", label: "Listeners", scope: "both", test: (p) => p.roles.includes("Listener") },
   { key: "imported", label: "Imported", scope: "platform", test: (p) => p.roles.includes("Imported") },
-  { key: "no-smartlink", label: "No SmartLink yet", scope: "platform", test: (p) => p.roles.includes("Member") && !p.smartlink },
+  { key: "no-smartlink", label: "No Social Bio Link yet", scope: "platform", test: (p) => p.roles.includes("Member") && !p.smartlink },
 ];
 
 /**

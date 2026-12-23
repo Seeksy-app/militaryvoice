@@ -15,7 +15,7 @@ export const PRODUCT_CARDS = [
   { name: "Pōstify", icon: "scissors", pic: "postify", href: "/help/postify", line: "Clips with captions, in the three shapes apps want." },
   { name: "Social", icon: "send", pic: "social", href: "/features", line: "Plan a week of posts on one calendar." },
   { name: "Library", icon: "folder", pic: "library", href: "/help/library", line: "Every recording and clip, kept in one place." },
-  { name: "SmartLink", icon: "link", pic: "smartlink", href: "/help/smartlink", line: "One page for your show, your bio and your links." },
+  { name: "Social Bio Link", icon: "link", pic: "smartlink", href: "/help/smartlink", line: "One page for your show, your bio and your links." },
   { name: "Discovery", icon: "search", pic: "discovery", href: "/discover", line: "Find veteran creators, guests and sponsors." },
   { name: "Events", icon: "calendar", pic: "events", href: "/events", line: "Put on a live day for your community." },
 ] as const;

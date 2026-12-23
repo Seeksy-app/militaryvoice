@@ -884,7 +884,7 @@ export function YourShowElsewhere({ name, rss, onMoved }: { name: string; rss: s
         <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Your show</p>
         <p className="mt-0.5 text-lg font-semibold">{show?.title || name}</p>
         <p className="text-sm text-muted-foreground">{[show?.episodes ? `${show.episodes} episodes` : "", host && `hosted at ${host}`].filter(Boolean).join(" · ")}{show?.apple ? <> · <a href={show.apple} target="_blank" rel="noreferrer" className="hover:underline">on Apple Podcasts</a></> : null}</p>
-        <p className="mt-1 text-sm">{!ours ? "It's on your card and SmartLink already. Host it here and your downloads are counted the way sponsors count them."
+        <p className="mt-1 text-sm">{!ours ? "It's on your card and Social Bio Link already. Host it here and your downloads are counted the way sponsors count them."
           : sent ? <span className="font-medium text-emerald-700 dark:text-emerald-400" data-testid="hosting-ask-sent">Sent. We'll move it with its feed, listings and downloads unchanged, and email you when it's done.</span>
           : "This show is hosted on another MilitaryVoices account. We'll move it to this one, with its feed, listings and downloads unchanged."}</p>
       </div>
@@ -1315,7 +1315,7 @@ function MoveHost({ show, feedUrl, onSaved }: { show: HostedShowRow; feedUrl: st
         ? <><b>Your feed forwards to your new host.</b> Every podcast app is sent there, and your subscribers follow. <span className="text-muted-foreground">(A 301 redirect, plus Apple's new-feed&nbsp;tag.)</span></>
         : <><b>Paste your new host's feed address below</b> and press Move my feed. Every podcast app is sent there, and your subscribers follow. <span className="text-muted-foreground">(A 301 redirect, plus Apple's new-feed&nbsp;tag.)</span></>, done: moving },
     { body: <><b>Keep this show here, and don't delete&nbsp;it.</b> The forward only works while it's here. Apple and Spotify usually follow within a few&nbsp;days.</> },
-    { body: <><b>Your SmartLink, Studio, clips and MilitaryVoices page stay&nbsp;yours.</b></> },
+    { body: <><b>Your Social Bio Link, Studio, clips and MilitaryVoices page stay&nbsp;yours.</b></> },
   ];
   return (
     <div id="move-host" className="scroll-mt-24 rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="move-host">

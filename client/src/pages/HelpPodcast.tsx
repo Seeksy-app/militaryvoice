@@ -56,7 +56,7 @@ export default function HelpPodcast() {
           <Step k="a" text={<>On your Podcast screen, open your show's <em>Directory</em> tab. When the list at the top is done, press <strong>List it</strong> beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.</>} />
           <Step k="b" text={<>Choose to add a new show with an <strong>RSS feed</strong>, and paste your feed address. It's right there in the step, with a <strong>Copy</strong> button.</>} />
           <Step k="c" text={<>Check the details and submit. Apple reviews it, usually in a day or two, and emails the owner email.</>} />
-          <Step k="d" text={<>Once it's live, paste your show's Apple link under Apple Podcasts in <em>Directory</em> and press <strong>Save link</strong>, so your page and SmartLink link to it.</>} />
+          <Step k="d" text={<>Once it's live, paste your show's Apple link under Apple Podcasts in <em>Directory</em> and press <strong>Save link</strong>, so listeners can open it from your page and your Social Bio Link.</>} />
 
           <p className="mt-6 font-semibold text-foreground">Spotify</p>
           <Step k="a" text={<>Press <strong>List it</strong> beside Spotify in <em>Directory</em>, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.</>} />
@@ -101,7 +101,7 @@ export default function HelpPodcast() {
         </Section>
 
         <Section n={6} id="scheduled" title="Recordings you have scheduled">
-          <p>When you set a time for a recording, it shows at the top of your episode list, marked <strong>Scheduled</strong>, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your SmartLink.</p>
+          <p>When you set a time for a recording, it shows at the top of your episode list, marked <strong>Scheduled</strong>, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your Social Bio Link.</p>
           <p className="mt-3">A recording lands here when you do any of these:</p>
           <ul className="mt-2 list-disc space-y-2 pl-5">
             <li>Invite a guest and give a day and time, in your studio or on Zoom.</li>

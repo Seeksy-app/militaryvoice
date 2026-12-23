@@ -215,7 +215,7 @@ export function registerLinkGuardRoutes(app: Express, requireAdmin: RequestHandl
   // System health → Email links (push 2): one live sample of each kind of link we email, on www, every 5 minutes.
   addHealthCheck({
     key: "email-links", db: true, name: "Email links", group: "Mail and messages",
-    powers: "Every link in our emails opens a real page: Open the Studio, join links, bookings, dashboard, episodes, SmartLinks, help",
+    powers: "Every link in our emails opens a real page: Open the Studio, join links, bookings, dashboard, episodes, Social Bio Links, help",
     run: async () => {
       const r = await emailLinkSamples(lookups);
       const dead = r.filter((x) => !x.ok || x.unsure);

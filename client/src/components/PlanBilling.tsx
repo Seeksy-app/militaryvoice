@@ -89,7 +89,7 @@ export function PlanBilling() {
                 ? `${plan!.credits} credits a month, on us${plan!.periodEnd ? ` until ${day(plan!.periodEnd)}` : ""}.${plan!.nextCreditsAt ? ` Next ${plan!.credits} on ${short(plan!.nextCreditsAt)}.` : ""}`
                 : onPlan
                 ? `${plan!.credits} credits a month${plan!.interval === "year" ? ", paid yearly" : ""}${plan!.periodEnd ? `${plan!.status === "trialing" ? " · free until" : " · renews"} ${day(plan!.periodEnd)}` : ""}${plan!.status === "past_due" ? " · payment didn't go through" : ""}`
-                : features.data?.beta.unlimited ? "Free, always, and a tester's unlimited credits on top." : "Free, always: your SmartLink, podcast hosting and Ask my show."}
+                : features.data?.beta.unlimited ? "Free, always, and a tester's unlimited credits on top." : "Free, always: your Social Bio Link, podcast hosting and Ask my show."}
             </p>
           </div>
           {onPlan && !plan!.comp && (
@@ -111,7 +111,7 @@ export function PlanBilling() {
                   <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{p.credits} credits a month for clips and clean episodes</li>
                   <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{p.clipsPerEpisode} clips an episode</li>
                   <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />{hoursWord(STUDIO_HOURS[p.key])} a month to record or go live</li>
-                  <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />Take the MilitaryVoices.io bar off your SmartLink</li>
+                  <li className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />Take the MilitaryVoices.io bar off your Social Bio Link</li>
                 </ul>
                 <Button onClick={() => void go(p.key, () => startPlanCheckout(p.key))} disabled={busy !== null} className="mt-4 gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid={`billing-upgrade-${p.key}`}>
                   {spin(p.key) || <Sparkles className="h-4 w-4" />} Upgrade to {p.name}

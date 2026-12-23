@@ -248,7 +248,7 @@ export const homeTour = (name = "Alex"): GuideStep[] => [
     { sel: '[data-testid="todo-strip"] button[data-testid^="todo-"]', text: "Your next step, outlined. Click it and we'll take you there and show you exactly where to click." },
     { sel: '[data-testid="todo-strip"]', text: "The things you'll do most, one click each." },
   ] },
-  { title: "Your files", at: [{ sel: '[data-testid="dashboard-files"]', text: "Everything you've made: your show and SmartLink, episodes, clips and posts." }] },
+  { title: "Your files", at: [{ sel: '[data-testid="dashboard-files"]', text: "Everything you've made: your show and Social Bio Link, episodes, clips and posts." }] },
 ];
 export const HOME_TOUR = homeTour();
 

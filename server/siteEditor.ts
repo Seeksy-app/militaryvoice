@@ -236,7 +236,7 @@ export function registerSiteEditor(app: Express, requireHostSession: RequestHand
   async function mine(req: Request, res: import("express").Response): Promise<BioPageRow | null> {
     if (!(await allowed(req))) { res.status(404).json({ message: "Not open to your account yet." }); return null; }
     const row = await pageOfHost(hostEmail(req));
-    if (!row) { res.status(404).json({ message: "Set up your SmartLink first." }); return null; }
+    if (!row) { res.status(404).json({ message: "Set up your Social Bio Link first." }); return null; }
     return row;
   }
   const urlOf = (row: BioPageRow) => `${ORIGIN}/${row.handle}/show`;

@@ -36,10 +36,10 @@ const STUDIO_HOURS = { growth: 2, creator: 4, pro: 10 } as const;
 
 const GROWTH: Feature[] = [
   { t: `${STUDIO_HOURS.growth} hours of Studio production a month`, tip: "Record, stream or go live from your browser, with your logo, scenes and guests.", note: LIVE_COUNTS },
-  { t: "SmartLink for every bio", tip: "Your page at militaryvoices.io/you: your show, your links, your latest episodes and a way for listeners to reach you." },
+  { t: "Your Social Bio Link", tip: "Your page at militaryvoices.io/you: your show, your links, your latest episodes and a way for listeners to reach you." },
   { t: "Free podcast hosting", tip: "We host your show and its feed, and list it in the MilitaryVoices directory." },
   { t: "Publish to Apple, Spotify and every podcast app", tip: "One feed reaches Apple Podcasts, Spotify, Amazon Music, YouTube Music and the rest. We walk you through each one." },
-  { t: "Ask my show, on your SmartLink", tip: "Listeners type a question on your SmartLink and get an answer from your own episodes." },
+  { t: "Ask my show, on your Social Bio Link", tip: "Listeners type a question on your Social Bio Link and get an answer from your own episodes." },
   // Free since 20 Nov 2026 (Andrew): guestInvites.ts has no plan gate. Wording Andrew-approved 30 Nov.
   { t: "Invite podcast guests", tip: "Send your guest one link with the time, a few questions and a spot for their photo." },
   { t: "Zoom recordings, straight in", tip: "Connect Zoom once. Every cloud recording comes in on its own, ready for clips and a clean episode." },
@@ -96,7 +96,7 @@ function Line({ f }: { f: Feature }) {
 const STACKS = [
   { name: "Buzzsprout + OpusClip", lines: [["Hosting (Buzzsprout Audio)", "$15"], ["Clips (OpusClip Pro)", "$29"]], total: "$44", ours: false },
   { name: "Podbean + OpusClip", lines: [["Hosting (Podbean Unlimited Audio)", "$17"], ["Clips (OpusClip Pro)", "$29"]], total: "$46", ours: false },
-  { name: "MilitaryVoices Scale", lines: [["Hosting, SmartLink and SmartChat", "Free"], ["Clips and a clean episode (Pōstify)", "$19.95"]], total: "$19.95", ours: true },
+  { name: "MilitaryVoices Scale", lines: [["Hosting, Social Bio Link and\u00a0SmartChat", "Free"], ["Clips and a clean episode (Pōstify)", "$19.95"]], total: "$19.95", ours: true },
 ];
 
 function Comparison() {

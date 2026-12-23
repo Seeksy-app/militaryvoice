@@ -251,7 +251,7 @@ const DEFS: Def[] = [
     },
   },
   {
-    key: "fal", name: "fal", group: "SI", powers: "Photo cut-outs, styles and living photos on SmartLinks",
+    key: "fal", name: "fal", group: "SI", powers: "Photo cut-outs, styles and living photos on Social Bio Links",
     // No status call, but an empty request is refused before it costs anything, and a locked account says so (Exhausted balance, 17 Nov).
     run: async () => {
       const k = env("FAL_KEY");

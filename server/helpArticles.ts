@@ -61,14 +61,14 @@ Your first episode is free. After that, each one uses credits from your plan.
 4 Step 4: Press Start Pōstify.
 5 Step 5: Wait a few minutes. You can leave this page. Your clips will be in Pōstify when they're ready.
 6 Step 6: In the menu, under Pōstify, press Clips. Press a clip to play it.
-7 Step 7: To change a clip's words or captions, press ⋯ under it, then Edit text and captions.
+7 Step 7: To change a clip's title or how its captions look, press ⋯ under it, then Edit text and captions.
 If something goes wrong
 Start Pōstify isn't there. You're out of credits. Pick a plan or add credits on the same screen.
 Your video won't upload. Use an MP4, MOV or WebM file, up to 2GB.
-A caption word is wrong. Fix it in Edit text and captions. The clip is made again with your change.
+A caption word is wrong. If it's a name, use Fix a misspelled name on the episode. For any other word, press Ask Alex and tell us the clip and the word. Someone will get back to you as soon as possible.
 Related
 Post a clip to social media
-Trim your episode and add music
+Fix a misspelled name
 What is Pōstify, and what are credits?
 Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
@@ -149,7 +149,7 @@ Start free
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/change-your-plan ===
 All help Help · Getting started
 Change or cancel your plan
-Start a plan, change your card, or cancel. Your SmartLink and your podcast stay free either way.
+Start a plan, change your card, or cancel. Your Social Bio Link and your podcast stay free either way.
 1 Step 1: Press your picture at the top right, then Plan & billing.
 2 Step 2: To start a plan, press Upgrade to Scale or Upgrade to Pro, then pay on the secure Stripe page.
 3 Step 3: Already on a plan? Press Manage billing.
@@ -196,7 +196,7 @@ Your show is hosted here, with at least one episode out.
 3 Step 3: Press List it beside Apple Podcasts.
 4 Step 4: Press Open Apple Podcasts. We copy your feed address for you.
 5 Step 5: On Apple's page, sign in with your Apple ID. Choose to add a show with an RSS feed, paste your feed, and submit. Apple checks it, usually in a day or two.
-6 Step 6: Once Apple says it's live, paste your show's Apple link in the box and press Save link. Your SmartLink links to it.
+6 Step 6: Once Apple says it's live, paste your show's Apple link in the box and press Save link. It shows on your Social Bio Link too.
 7 Step 7: Now press List it beside Spotify and do the same. Spotify emails a code to your owner email: type it in. It's usually live within a few hours.
 If something goes wrong
 The tab says Directory · to do Your show needs a few things before the apps take it. The list at the top of Directory says what's left.
@@ -235,11 +235,11 @@ Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/smartlink-hero ===
 All help Help · Growing it
-Change the top of your SmartLink
-Put your photo right across the top of your SmartLink, with your name over it.
+Change the top of your Social Bio Link
+Put your photo right across the top of your Social Bio Link, with your name over it.
 Before you start
-A photo on your SmartLink. It shows across the top of your page.
-1 Step 1: In the menu, press SmartLink.
+A photo on your Social Bio Link. It shows across the top of your page.
+1 Step 1: In the menu, press Social Bio Link.
 2 Step 2: Press the Design tab.
 3 Step 3: Under Top of the page, press Hero.
 4 Step 4: Move the sliders until it looks right: Name size, Name position, Photo position and Photo size.
@@ -249,7 +249,7 @@ The sliders don't show Add a photo first, on the Profile tab.
 The photo cuts off a head Move Photo position until it fits. Reset puts every slider back.
 Your photo already says your name Turn off Show my name.
 Related
-What is a SmartLink?
+What is a Social Bio Link?
 Make a talking intro
 Your podcast website
 Still have a question?
@@ -583,9 +583,9 @@ Start free
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/email-your-fans ===
 All help Help · Growing it
 Email your fans
-Write to everyone who signed up on your SmartLink. The email comes from your show, and replies come to you.
+Write to everyone who signed up on your Social Bio Link. The email comes from your show, and replies come to you.
 Before you start
-Fans join your list with the Stay in touch block on your SmartLink. New email shows once one fan has signed up.
+Fans join your list with the Stay in touch block on your Social Bio Link. New email shows once one fan has signed up.
 1 Step 1: In the menu, under Audience, press Email.
 2 Step 2: Press New email.
 3 Step 3: Pick a start: Personal note, New episode or Newsletter. Or press Or have SI write it and say what it's about.
@@ -599,7 +599,7 @@ The send button is gray The lines with a red mark say what's missing, like a sub
 You want to stop a scheduled email Open it and press Don't send it at the top. You can also change the words, and it keeps its time.
 It says one email a day You can send your fans one email a day. Schedule this one for tomorrow.
 Related
-Change the top of your SmartLink
+Change the top of your Social Bio Link
 Get your podcast on Apple Podcasts and Spotify
 Post a clip to social media
 Still have a question?
@@ -652,7 +652,7 @@ Save is gray. Nothing has changed yet. A new cover doesn't need Save.
 Related
 Host your podcast
 Get your podcast on Apple Podcasts and Spotify
-Change the top of your SmartLink
+Change the top of your Social Bio Link
 Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
@@ -1037,6 +1037,7 @@ Two people in the clip? Under Who's in the picture, pick Both people or Just the
 Your clip's music stays when it's remade after a trim, new text or new captions.
 Under Caption for your posts, write the words that go with the clip when you post it. Copy the caption, the new-post box and Fill my week all start from it. It saves at once and doesn't make the video again. Posts already out or scheduled keep their own copy of the text.
 A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode (see Fixing a misspelled name). It puts the name right in the clip's words and makes the video again when the name is in it.
+Another word wrong in the captions? You can't change a single caption word yourself yet. Press Ask Alex and tell us the clip and the word, and someone will get back to you as soon as possible.
 The same menu has downloads for each shape, Download subtitles (.srt), Copy the caption and Delete this clip.
 9 Posting
 Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now, Pick a time or Save.
@@ -1078,7 +1079,7 @@ Apple Podcasts
 a On your Podcast screen, open your show's Directory tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.
 b Choose to add a new show with an RSS feed, and paste your feed address. It's right there in the step, with a Copy button.
 c Check the details and submit. Apple reviews it, usually in a day or two, and emails the owner email.
-d Once it's live, paste your show's Apple link under Apple Podcasts in Directory and press Save link, so your page and SmartLink link to it.
+d Once it's live, paste your show's Apple link under Apple Podcasts in Directory and press Save link, so listeners can open it from your page and your Social Bio Link.
 Spotify
 a Press List it beside Spotify in Directory, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.
 b Choose to add a podcast you already host somewhere else, and paste your feed address (press Copy beside it in the step).
@@ -1110,7 +1111,7 @@ Your podcast feed updates too, and apps can take a day to show it. Posts already
 Your show's spelling list. Some accounts have a Spelling list at the bottom of Settings → Show details. We're starting with a few. Add a guest's name, a rank, a unit or an acronym the way your show spells it, and any wrong spellings you've seen. New transcripts, captions and clips for that show come out spelled your way. When you fix a misspelled name, check Always spell it this way for this show to add it to the list at the same time.
 Under the list, Recent fixes shows each fix and what it changed. Undo puts back what that one fix changed. You can also undo right after a fix, in the same window. Anything you edited since stays the way you left it, and a clip video we made again keeps the new spelling. Without the spelling list there's no undo once the spellings are merged, so look over what's checked before you press the button.
 6 Recordings you have scheduled
-When you set a time for a recording, it shows at the top of your episode list, marked Scheduled, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your SmartLink.
+When you set a time for a recording, it shows at the top of your episode list, marked Scheduled, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your Social Bio Link.
 A recording lands here when you do any of these:
 Invite a guest and give a day and time, in your studio or on Zoom.
 A guest books a time on your booking page.
@@ -1277,10 +1278,10 @@ Ask Alex. She knows the site and your dashboard. When she can't answer, someone 
 Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/smartlink ===
-All help Help · SmartLink
-Your SmartLink: the top of your page and your talking intro
-Your SmartLink is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press SmartLink in the menu to edit it; the phone beside the editor shows your changes as you make them.
-1 Change the top of your SmartLink
+All help Help · Social Bio Link
+Your Social Bio Link: the top of your page and your talking intro
+Your Social Bio Link is your page at militaryvoices.io/you: your podcast, your links, and a way for listeners to reach you. It's free. Press Social Bio Link in the menu to edit it; the phone beside the editor shows your changes as you make them.
+1 Change the top of your Social Bio Link
 Hero puts your photo right across the top of your page, with your name over it.
 a Open the Design tab. Under Layout, in Top of the page, pick Hero.
 b With a photo on your page, four sliders appear under it:
@@ -1306,28 +1307,28 @@ Sarge: rough, war-torn sergeant.
 Jerry: gruff, gritty commander.
 They're under Man's voice, with the others.
 4 Email your fans
-Everyone who signs up with the Stay in touch block on your SmartLink is on your list, and you can write to them.
+Everyone who signs up with the Stay in touch block on your Social Bio Link is on your list, and you can write to them.
 a In the menu, under Audience, press Email. It shows how many fans have signed up.
 b Press New email. Start from a personal note, a new episode or a newsletter, or press Or have SI write it and say what it's about.
 c Add blocks (text, heading, picture, button, callout, divider) and watch the email take shape beside them (on a phone, below them). Press First name above a text box to greet each fan by name. Press Send me a test to see it in your own inbox.
 d Press Review & send, then Send now or Schedule. You can still change a scheduled email, and it keeps its time. To stop it, open it and press Don't send it.
-It comes from Your show via MilitaryVoices, and replies come to you. Your SmartLink's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.
+It comes from Your show via MilitaryVoices, and replies come to you. Your Social Bio Link's cover picture sits at the top. You can send one email a day, and every fan can unsubscribe from your emails in one click. People who only asked for a reminder of your show aren't on this list.
 5 Your podcast website
-Every SmartLink comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves.
-a In the menu, under SmartLink, press Website. Your show's name, about and listen links are filled in for you. At the top are your site's name and where it stands: Published, or Draft changes when you've changed something visitors don't see yet. Under that is your website's menu: Design & Templates, Pages & Content, Version History and Website Settings. On a phone they read Design, Pages, History and Settings.
+Every Social Bio Link comes with a free website for your show at militaryvoices.io/you/show. Your episodes appear on it by themselves.
+a In the menu, under Social Bio Link, press Website. Your show's name, about and listen links are filled in for you. At the top are your site's name and where it stands: Published, or Draft changes when you've changed something visitors don't see yet. Under that is your website's menu: Design & Templates, Pages & Content, Version History and Website Settings. On a phone they read Design, Pages, History and Settings.
 b On Design & Templates, pick a look at the top. There are eight, and you can scroll the row to see them all. Classic is your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. Plain is words first: one clean column. Night is a dark page with your name and listen links in a side panel. Magazine has a masthead, one lead story and a few cards. Screen is video first, made for shows on YouTube. Spotlight is a full-screen photo of you with your headline over it. Every look uses your colors, logo and main picture. The preview shows it with your real site. Press Apply to keep it, or Cancel.
 c Change your words, colors, logo, main picture and listen links on the left. Short on words? Press Write it for me under About, then Use this or Keep mine. In Website Settings, use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit. Your site's address is there too, and the switch that turns your whole site off and on.
 d Colors not quite right? Under Brand colors, type a hex code like #053877 in the box beside a color, or press the color to pick one. If the words would be hard to read, a note under the colors says so. To change all four at once, pick one of the Color sets, like MV Navy & Gold or Olive Drab. If your show has a cover picture, the first set is From your cover art: four colors taken from your cover and made easy to read. Undo colors puts back the colors you had when you opened the editor.
 e See it on a computer or a phone with Desktop and Mobile, and look at an episode page with Episode. Pages & Content lists your episodes: press Preview beside one to see its page. Preview website at the top opens your whole site in a new tab, or full screen on a phone.
 f Press Publish site the first time, and Publish changes after that. Until then, visitors see your site as it was. After you publish, give it about a minute before everyone sees the change.
 g Want an earlier version back? Open Version History. A version is saved each time you publish, pick a new look, use Write it for me or restore, and we keep your last 30. Each one shows when it was made, what made it, and a line about what changed; Live now marks what visitors see. Press Preview to see that version on your real site, and Back to your draft to return. Press Restore, then Restore again to make it your draft, or Restore and publish to put it live too. Your current version is saved first, so nothing is lost.
-Your changes save as you go. Changed your mind? Discard changes puts back what's live. When someone signs up for your newsletter on your site, they land in Audience on your email list, and you'll see a note in your SmartLink messages. Nothing is sent to them until you write to your list. Taking off "Powered by Military Voices" comes with Scale and Pro, and your own web address (like yourshow.com) is coming later. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way.
+Your changes save as you go. Changed your mind? Discard changes puts back what's live. When someone signs up for your newsletter on your site, they land in Audience on your email list, and you'll see a note in your Social Bio Link messages. Nothing is sent to them until you write to your list. Taking off "Powered by Military Voices" comes with Scale and Pro, and your own web address (like yourshow.com) is coming later. Website is opening to podcasters a few at a time, so if it isn't in your menu yet, it's on its way.
 6 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.
 Edit your page and see it change on the phone beside it.
-Open my SmartLink
+Open my Social Bio Link
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/guests ===
 All help Help · Guests
@@ -1335,7 +1336,7 @@ Guests: invite one, find one, or be one
 Guests in your menu opens to four pages: Invite a guest, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.
 1 Invite a guest
 a In the menu, press Guests to open it, then press Invite a guest.
-b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your SmartLink is for.
+b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your Social Bio Link is for.
 c Want them to pick the time? Check Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
 d Ask the same questions each time? Press Save these questions as a template under your questions, or Save as template at the bottom, and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.
 e Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and Saved with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under Drafts at the top of the page until you press Finish and send. Save draft saves it right away.
@@ -1361,7 +1362,7 @@ See credits and Discovery Pro.
 a In the menu, press Guests to open it, then press Be a guest.
 b Search what you'd talk about: leadership, transition, faith. You'll see podcasts that have guests and put out an episode in the last 90 days.
 c Open one to see its host and how to reach them.
-d Under Pitch yourself, say what you'd talk about (or leave it and we'll suggest), then press Write my pitch. SI writes it from your SmartLink and your show.
+d Under Pitch yourself, say what you'd talk about (or leave it and we'll suggest), then press Write my pitch. SI writes it from your Social Bio Link and your show.
 e Read it and change anything. Press Open in my email to send it from your own email, or Copy. Write another gives you a fresh one.
 No email for a show? Paste your pitch into their website's contact form, or send it to them on social.
 6 Search and Saved
@@ -1421,12 +1422,12 @@ All help Help · Your account
 Your plan, credits, and what you deleted
 Two things live in your account menu (press your photo, top right): Plan & billing and Recently deleted.
 1 Growth: what's free
-Growth is the free plan. Your SmartLink, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. Discovery Pro is included with Pro, and is a $50 a month add-on on Scale. For brands and event planners, Discovery is free.
+Growth is the free plan. Your Social Bio Link, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. Discovery Pro is included with Pro, and is a $50 a month add-on on Scale. For brands and event planners, Discovery is free.
 2 Pōstify plans
 A plan gives you credits every month for clips and clean episodes.
 Scale, $19.95 a month: 30 credits a month, 4 clips an episode.
 Pro, $49 a month: 90 credits a month, 6 clips an episode.
-Both take the MilitaryVoices.io bar off your SmartLink.
+Both take the MilitaryVoices.io bar off your Social Bio Link.
 a Open the account menu and press Plan & billing.
 b Press Upgrade to Scale or Upgrade to Pro. Checkout is secure, by Stripe.
 Scale paid yearly gets two months free: choose Yearly in Pōstify's Pick a plan window. Pro is paid every three months ($147). Cancel any time.
@@ -1487,7 +1488,7 @@ Credits pay for the work Pōstify and Discovery do for you. See how many you hav
 5 Step 5: Pay on the secure checkout page. Back here, your new credits show. Credits you buy don't run out.
 If something goes wrong
 You want to know what uses credits Pōstify clips, cleaning an episode again, and Discovery past your free ones each month. See Credits, and How credits work on the pricing page.
-You're not sure something costs credits Your SmartLink, podcast hosting, Ask my show and your first Pōstify episode are free. Credits come off only when you press Start.
+You're not sure something costs credits Your Social Bio Link, podcast hosting, Ask my show and your first Pōstify episode are free. Credits come off only when you press Start.
 Credits came back by themselves An episode with no talking has nothing to clip, so its credits come back.
 Related
 Change or cancel your plan
@@ -1554,9 +1555,9 @@ One RSS feed, every app.
 Ask my show
 Your episodes answer
 your listeners.
-Listeners ask a question on your SmartLink page and get an answer from your own episodes, with the moment to play. Any time of day, free on every plan.
-How your SmartLink works
-Your SmartLink · latest episodes
+Listeners ask a question on your Social Bio Link and get an answer from your own episodes, with the moment to play. Any time of day, free on every plan.
+How your Social Bio Link works
+Your Social Bio Link · latest episodes
 Ep. 48 · Coming home to a stranger 52 min
 Ep. 47 · What I tell new Marines 47 min
 Ask my show
@@ -1574,7 +1575,7 @@ Invite a guest, let them pick a time Send an invite with one button. With your b
 Post a picture, not just clips Your saved pictures sit beside your clips. Pick one, check the caption and post it, or download it. How it works
 Free to start
 Unlimited audio hosting Upload as many episodes as you like, any length. We host the audio and your feed, on every plan, free.
-Your SmartLink page Your own page with your episodes, clips, links and a way for brands to reach you.
+Your Social Bio Link Your own page with your episodes, clips, links and a way for brands to reach you.
 Podcast Stats Downloads counted the way sponsors count them: bots and repeats left out.
 Ask my show Listeners ask your show a question and get an answer from your own episodes.
 Questions
@@ -1604,7 +1605,7 @@ Questions, answered.
 What podcasters ask us most. Search, or jump to a section.
 Getting started
 What does it cost?
-Your SmartLink, podcast hosting and Ask my show are free, always, on the free Growth plan. Your first Pōstify episode is free too. For more clips each month there are two plans: Scale is $19.95 a month with 30 credits, and Pro is $49 a month, paid every three months ($147), with 90 credits. You can cancel any time. See Pricing.
+Your Social Bio Link, podcast hosting and Ask my show are free, always, on the free Growth plan. Your first Pōstify episode is free too. For more clips each month there are two plans: Scale is $19.95 a month with 30 credits, and Pro is $49 a month, paid every three months ($147), with 90 credits. You can cancel any time. See Pricing.
 Do I need a password?
 No. Each time you sign in, we email a 6-digit code to you. Your email is your account, so use the same one each time you come back. See Your account.
 How do I get help?
@@ -1625,8 +1626,8 @@ Can you host my podcast?
 Yes, for free. We keep your show's feed, the one web address every podcast app reads. You give it to Apple Podcasts and Spotify once. After that, each episode you publish reaches them by itself, usually within the hour. See Your podcast.
 How do I move my show here from another host?
 On your Podcast screen, paste your current feed address and your episodes come over. At your old host, turn on the redirect to your new MilitaryVoices feed, then press Check the redirect here. Apple and Spotify follow within a few days, and nobody has to subscribe again. See Your podcast.
-What is a SmartLink?
-Your own free page at militaryvoices.io/your-name: your podcast, your links, and a way for listeners to reach you. It comes with a free website for your show, where your episodes appear by themselves. See SmartLink.
+What is a Social Bio Link?
+Your own free page at militaryvoices.io/your-name (it used to be called SmartLink): your podcast, your links, and a way for listeners to reach you. It comes with a free website for your show, where your episodes appear by themselves. See Social Bio Link.
 How do I put my show on the Events calendar?
 On your Podcast screen, press the calendar with a plus beside an episode or a recording you have scheduled. Check the title and the words, then press Add. It goes on Events with one button: Listen, Watch or See the show. Nobody signs up, and we send no emails. See Your podcast.
 Still have a question?
@@ -1675,6 +1676,10 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
     "a": "Two steps, about 5 minutes:\n1. Open your show, then **Directory**.\n2. Press **List it** next to Apple, then next to Spotify.\nIf anything's missing, like a cover or a description, that screen tells you first.\n[[GO:directories]]"
   },
   {
+    "q": "How do I fix a wrong word in my captions?",
+    "a": "If it's a name:\n1. Open the episode in **Podcast**.\n2. Press **Fix a misspelled name**.\nYou can't change any other caption word yourself yet. Tell us the clip and the word, and someone will get back to you as soon as possible.\n[[GO:fix-name]]"
+  },
+  {
     "q": "How do I make clips from an episode?",
     "a": "1. Open **Pōstify**.\n2. Drop in your video, or press **Clips** on one in your Library.\n3. Press **Start Pōstify**. Nothing starts or is used before that.\nYour captioned clips are ready in a few minutes. Your first episode is free.\n[[GO:postify]]"
   },
@@ -1699,8 +1704,12 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
     "a": "1. Open your show and press **New episode**.\n2. Pick a recording from your Library, or drop in a file.\n3. Add a title, then publish it now or schedule it.\n[[GO:new-episode]]"
   },
   {
-    "q": "How do I set up my SmartLink?",
-    "a": "1. Open **SmartLink**.\n2. Pick the name for your link.\n3. Work down the steps. Everything saves as you go.\n[[GO:smartlink]]"
+    "q": "Where did my SmartLink go?",
+    "a": "SmartLink is now called **Social Bio Link**. It's the same page at the same address, so every link you've shared still works.\n1. Press **Social Bio Link** in the menu.\n[[GO:smartlink]]"
+  },
+  {
+    "q": "How do I set up my Social Bio Link?",
+    "a": "1. Open **Social Bio Link**.\n2. Pick the name for your link.\n3. Work down the steps. Everything saves as you go.\n[[GO:smartlink]]"
   },
   {
     "q": "How do I play a video during my show?",

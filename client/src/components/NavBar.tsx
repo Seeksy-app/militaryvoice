@@ -55,12 +55,12 @@ const FEATURE_PRODUCTS: [string, string][] = [
   ["Pōstify", "/help/postify"],
   ["Social", "/features"],
   ["Library", "/help/library"],
-  ["SmartLink", "/help/smartlink"],
+  ["Social Bio Link", "/help/smartlink"],
   ["Discovery", "/discover"],
 ];
 const FEATURE_COLUMNS: { title: string; items: [string, string][] }[] = [
   { title: "Create", items: [["Go live and record", "/help/studio#live"], ["Check your shot and sound", "/help/studio#enter"], ["Guests wait backstage", "/help/studio#backstage"], ["Clips with captions", "/help/postify"], ["Fix a misspelled name", "/help/podcast#fix-name"]] },
-  { title: "Publish", items: [["Host your podcast", "/help/podcast"], ["Send us a recording", "/help/send-a-recording"], ["Your SmartLink page", "/help/smartlink"], ["Post to every app", "/features"], ["Ask my show", "/features#ask"]] },
+  { title: "Publish", items: [["Host your podcast", "/help/podcast"], ["Send us a recording", "/help/send-a-recording"], ["Your Social Bio Link", "/help/smartlink"], ["Post to every app", "/features"], ["Ask my show", "/features#ask"]] },
   { title: "Grow", items: [["Podcast Stats", "/help/stats"], ["Find creators and guests", "/discover"], ["Put on an event", "/events"], ["Plans and prices", "/pricing"]] },
 ];
 
@@ -129,7 +129,7 @@ function FeaturesMenu({ linkClass, testid }: { linkClass: string; testid: string
             </div>
             <div className="border-t border-border/70">
               <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 text-sm sm:px-6">
-                <span className="text-muted-foreground">Free to start: hosting, a SmartLink page and Studio hours.</span>
+                <span className="text-muted-foreground">Free to start: hosting, a Social Bio Link and Studio hours.</span>
                 <Link href="/features" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline dark:text-[#8ab4f8]">See every feature <ArrowRight className="h-3.5 w-3.5" /></Link>
               </div>
             </div>

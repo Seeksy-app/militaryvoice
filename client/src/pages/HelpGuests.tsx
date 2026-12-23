@@ -27,7 +27,7 @@ export default function HelpGuests() {
       >
         <HelpSection n={1} id="invite" title="Invite a guest">
           <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Invite a guest</strong>.</HelpStep>
-          <HelpStep k="b">Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under <strong>For which show?</strong> It starts on the show your SmartLink is for.</HelpStep>
+          <HelpStep k="b">Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under <strong>For which show?</strong> It starts on the show your Social Bio Link is for.</HelpStep>
           <HelpStep k="c">Want them to pick the time? Check <strong>Let them pick a time from your booking page</strong>. The line above the form says if your booking page is on, with a link to its settings.</HelpStep>
           <HelpStep k="d">Ask the same questions each time? Press <strong>Save these questions as a template</strong> under your questions, or <strong>Save as template</strong> at the bottom, and name it. Next time, pick it from <strong>Use a template</strong> at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.</HelpStep>
           <HelpStep k="e">Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and <strong>Saved</strong> with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under <strong>Drafts</strong> at the top of the page until you press <strong>Finish and send</strong>. <strong>Save draft</strong> saves it right away.</HelpStep>
@@ -65,7 +65,7 @@ export default function HelpGuests() {
           <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Be a guest</strong>.</HelpStep>
           <HelpStep k="b">Search what you'd talk about: leadership, transition, faith. You'll see podcasts that have guests and put out an episode in the last 90 days.</HelpStep>
           <HelpStep k="c">Open one to see its host and how to reach them.</HelpStep>
-          <HelpStep k="d">Under <strong>Pitch yourself</strong>, say what you'd talk about (or leave it and we'll suggest), then press <strong>Write my pitch</strong>. SI writes it from your SmartLink and your show.</HelpStep>
+          <HelpStep k="d">Under <strong>Pitch yourself</strong>, say what you'd talk about (or leave it and we'll suggest), then press <strong>Write my pitch</strong>. SI writes it from your Social Bio Link and your show.</HelpStep>
           <HelpStep k="e">Read it and change anything. Press <strong>Open in my email</strong> to send it from your own email, or <strong>Copy</strong>. <strong>Write another</strong> gives you a fresh one.</HelpStep>
           <HelpNote>No email for a show? Paste your pitch into their website's contact form, or send it to them on social.</HelpNote>
         </HelpSection>

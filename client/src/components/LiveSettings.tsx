@@ -79,7 +79,7 @@ function LivePageRow() {
   const set = useSetLivePage();
   if (!data) return null;
   const line = !data.handle
-    ? <>Publish your <a href="/host/dashboard/page" className="font-semibold text-[#053877] hover:underline dark:text-white">SmartLink</a> to get your live page.</>
+    ? <>Publish your <a href="/host/dashboard/page" className="font-semibold text-[#053877] hover:underline dark:text-white">Social Bio Link</a> to get your live page.</>
     : <>
         <a href={data.url} target="_blank" rel="noreferrer" className="font-medium text-[#053877] hover:underline dark:text-white" data-testid="live-page-link">{data.url.replace(/^https?:\/\/(www\.)?/, "")}</a>
         {data.live ? " · live now" : ": every live show plays there."}

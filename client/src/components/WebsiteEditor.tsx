@@ -235,7 +235,7 @@ function HexBox({ value, name, onColor }: { value: string; name: string; onColor
 
 const SECTIONS: { k: keyof SiteSections; name: string; hint: string }[] = [
   { k: "latest", name: "Latest episodes", hint: "Your newest episodes, with a play button on each." },
-  { k: "guests", name: "Be a guest", hint: "A form for people who want on your show. It lands in your SmartLink Messages." },
+  { k: "guests", name: "Be a guest", hint: "A form for people who want on your show. It lands in your Social Bio Link Messages." },
   { k: "newsletter", name: "Newsletter signup", hint: "An email box. Signups join your Audience list." },
   { k: "sponsors", name: "Sponsors and media kit", hint: "A link to your media kit, for brands." },
 ];
@@ -685,7 +685,7 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
           </Field>
 
           {(["logoUrl", "heroUrl"] as const).map((k) => (
-            <Field key={k} label={k === "logoUrl" ? "Logo" : "Main picture"} hint={k === "logoUrl" ? "Without one, your cover art shows." : "Without one, your SmartLink cover photo shows."}>
+            <Field key={k} label={k === "logoUrl" ? "Logo" : "Main picture"} hint={k === "logoUrl" ? "Without one, your cover art shows." : "Without one, your Social Bio Link cover photo shows."}>
               <div className="flex items-center gap-3">
                 <span className={`block shrink-0 overflow-hidden rounded-[6px] border border-border bg-muted bg-cover bg-center ${k === "logoUrl" ? "h-12 w-12" : "h-12 w-20"}`} style={{ backgroundImage: `url(${draft[k] || (k === "logoUrl" ? st.show?.artworkUrl ?? "" : st.fallbackHeroUrl)})` }} data-testid={`website-${k}-thumb`} />
                 <Button type="button" size="sm" variant="outline" onClick={() => pickImage(k)} disabled={!!busy} data-testid={`website-${k}-upload`}>

@@ -207,7 +207,7 @@ export function HostNav({
       bare: true,
       items: [
         { key: "dashboard", label: "Dashboard", hint: "Your home base: your events, your audience and what to do next", icon: LayoutDashboard },
-        { key: "page", label: "SmartLink", hint: "Your SmartLink at militaryvoices.io/you: your podcast, links, messages from listeners, and a media kit for brands", icon: Globe },
+        { key: "page", label: "Social Bio Link", hint: "Your Social Bio Link at militaryvoices.io/you: your podcast, links, messages from listeners, and a media kit for brands", icon: Globe },
         // Website (21 Dec 2026, Andrew via PM: "Podcast Website"): the podcast website editor, under SmartLink. Only where it's open.
         ...(siteEditor.data ? [{ key: "website" as const, label: "Website", hint: "Your podcast website: pick a look, edit your words and colors, then publish", icon: AppWindow }] : []),
         ...(nextBooth ? [{ key: "dashboard" as const, label: "Radio", hint: "Your MilitaryVoices Radio show: it opens an hour before your time", icon: Radio, href: `/booth/${nextBooth.id}`, status: boothStatus }] : []),
@@ -258,7 +258,7 @@ export function HostNav({
     {
       title: "Audience",
       items: [
-        { key: "fans", label: "Email", hint: "Write to everyone who signed up on your SmartLink: blocks, live preview, schedule, opens and clicks", icon: Mail },
+        { key: "fans", label: "Email", hint: "Write to everyone who signed up on your Social Bio Link: blocks, live preview, schedule, opens and clicks", icon: Mail },
         { key: "discovery", label: "Search profiles", hint: discoveryLocked ? "Search military and veteran creators to find guests, partners and sponsors. Included with Pro, or a $50 a month add-on on Scale." : "Search military and veteran creators to find guests, partners and sponsors", icon: Compass, ...(discoveryLocked ? { upsell: true, tag: "Upgrade" } : {}) },
         { key: "verified", label: "Creator directory", hint: discoveryLocked ? "Creators who've been on a MilitaryVoices event lineup, to invite as guests or collaborators. $10 a month, or included with Pro and Discovery Pro." : verifiedLocked ? "Creators who've been on a MilitaryVoices event lineup. $10 a month, or included with Pro and Discovery Pro." : "Creators who've been on a MilitaryVoices event lineup", icon: BadgeCheck, ...(discoveryLocked || verifiedLocked ? { upsell: true, tag: "Upgrade" } : {}) },
         ...(contactsCount > 0 ? [{ key: "contacts" as const, label: "Contacts", hint: `${contactsCount} ${contactsCount === 1 ? "person wants" : "people want"} to hear from you`, icon: Users }] : []),
@@ -490,7 +490,7 @@ export function HostNav({
                 {avatar("h-8 w-8")}
                 <span className="min-w-0 flex-1 leading-tight">
                   <span className="block truncate text-sm font-semibold text-foreground">{account.name}</span>
-                  <span className="block truncate text-[11px] text-muted-foreground">Your SmartLink</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">Your Social Bio Link</span>
                 </span>
               </a>
             )}

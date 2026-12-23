@@ -294,6 +294,8 @@ Scripts in `scripts/` also read `MV_API`, `MV_SITE`, `MV_VPS`, `PUBLIC_BASE_URL`
 | `hosted_downloads` | IAB-style downloads: one row per listener hash per episode per day. |
 
 ### SmartLink and Ask my show
+
+People read "Social Bio Link" since 23 Dec 2026. The code, tables, keys, file names and `/help/smartlink` keep the old name, so links and saved data still work.
 | Table | Purpose · key columns |
 |---|---|
 | `bio_pages` | The SmartLink at `/<handle>`: `theme` (JSON, shape in `shared/bio.ts`), `sections`, `socials`, `brands`, `family`, cutout/living/intro URLs and job JSON, `published`. |

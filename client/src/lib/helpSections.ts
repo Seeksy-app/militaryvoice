@@ -7,7 +7,7 @@ export type HelpSection = "start" | "making" | "growing";
 export const HELP_SECTIONS: { key: HelpSection; title: string; blurb: string }[] = [
   { key: "start", title: "Getting started", blurb: "Signing in, your plan and credits, and getting help." },
   { key: "making", title: "Making your show", blurb: "Record with guests, go live, bring in your recordings, and turn an episode into clips." },
-  { key: "growing", title: "Growing it", blurb: "Host your podcast, get it on Apple and Spotify, post clips, and your SmartLink." },
+  { key: "growing", title: "Growing it", blurb: "Host your podcast, get it on Apple and Spotify, post clips, and your Social Bio Link." },
 ];
 
 export const sectionTitle = (k: HelpSection) => HELP_SECTIONS.find((s) => s.key === k)!.title;

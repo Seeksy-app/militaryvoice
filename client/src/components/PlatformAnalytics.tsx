@@ -94,12 +94,12 @@ export function PlatformAnalytics() {
           <div className="grid gap-3 md:grid-cols-2">
             <Bars data={d.series} k="accounts" label="New accounts" />
             <Bars data={d.series} k="clips" label="Clips made" />
-            <Bars data={d.series} k="views" label="SmartLink views" />
+            <Bars data={d.series} k="views" label="Social Bio Link views" />
             <Bars data={d.series} k="downloads" label="Episode downloads" />
           </div>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             <Card icon={Scissors} title={`Pōstify · ${d.days} days`} rows={[["Episodes uploaded", d.postify.uploads], ["Episodes clipped", d.postify.episodes], ["Clips made", d.postify.clips]]} />
-            <Card icon={Link2} title="SmartLinks" rows={[["Pages", d.smartlink.pages], ["Live", d.smartlink.live], [`Views · ${d.days}d`, d.smartlink.views], [`Clicks · ${d.days}d`, d.smartlink.clicks]]} />
+            <Card icon={Link2} title="Social Bio Links" rows={[["Pages", d.smartlink.pages], ["Live", d.smartlink.live], [`Views · ${d.days}d`, d.smartlink.views], [`Clicks · ${d.days}d`, d.smartlink.clicks]]} />
             <Card icon={Radio} title="Hosting" rows={[["Shows hosted", d.hosting.shows], [`Downloads · ${d.days}d`, d.hosting.downloads]]} />
             <Card icon={Compass} title="Discovery" rows={[["Members", d.discovery.members], [`New · ${d.days}d`, d.discovery.new], [`Searches · ${d.days}d`, d.discovery.searches], [`Contacts revealed · ${d.days}d`, d.discovery.reveals]]} />
             <Card icon={BookOpen} title="Magazine" open={magOpen} onOpen={d.magazineEventId ? () => setMagOpen((v) => !v) : undefined} rows={[["Plays", d.magazine.plays], ["Pictures clicked", d.magazine.pictures], ["Links clicked", d.magazine.links], ["QR scans", d.magazine.scans], ["Share links opened", d.magazine.shares ?? 0]]} />

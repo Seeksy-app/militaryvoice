@@ -129,7 +129,7 @@ function Picker({ handle, tz, setTz, except, invite, onPicked, header }: { handl
         {d.invite?.booked ? (
           <div data-testid="book-already"><p className="text-[15px] font-semibold">You already have a time booked</p><p className="mt-1 text-sm text-muted-foreground [text-wrap:pretty]">To change it, use the link in your confirmation email.</p></div>
         ) : d.bookedOut ? (
-          <div data-testid="book-out"><p className="text-[15px] font-semibold">No open times right now</p><p className="mt-1 text-sm text-muted-foreground">Every time is taken for now. Check back soon, or reach the host on their SmartLink.</p><a href={`/${d.handle}`} className={`mt-3 inline-block text-sm ${link}`}>Go to their SmartLink</a></div>
+          <div data-testid="book-out"><p className="text-[15px] font-semibold">No open times right now</p><p className="mt-1 text-sm text-muted-foreground">Every time is taken for now. Check back soon, or reach the host on their Social Bio Link.</p><a href={`/${d.handle}`} className={`mt-3 inline-block text-sm ${link}`}>Go to their Social Bio Link</a></div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_12rem]">
             <Month month={shown} open={open} day={day} setDay={(x) => { setDay(x); setSlot(""); }}

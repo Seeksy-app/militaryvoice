@@ -204,7 +204,8 @@ export function Shortcuts({ catalog, defaults, next, pinned, offer = [] }: { cat
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 text-sm font-semibold leading-tight text-foreground lg:text-[13px]">
-              <span className="min-w-0 truncate">{s.title}</span>
+              {/* Two lines on a phone, so a longer name ("Your Social Bio Link") isn't cut off. */}
+              <span className="line-clamp-2 min-w-0 sm:line-clamp-1">{s.title}</span>
               {s.tag && <span className="shrink-0 rounded-full bg-[#F0A71F]/20 px-1.5 py-px text-[10px] font-semibold leading-4 text-[#8a5a00] dark:text-[#F0A71F]">{s.tag}</span>}
             </span>
             <span className="mt-0.5 block truncate text-xs leading-snug text-muted-foreground lg:text-[11.5px]">

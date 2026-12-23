@@ -613,7 +613,7 @@ function PitchBox({ show }: { show: PodShowFull }) {
         <>
           <Input value={angle} onChange={(e) => setAngle(e.target.value)} maxLength={300} placeholder="What would you talk about? (optional: leave it and we'll suggest)" className="h-10 bg-background" data-testid="pod-pitch-angle" />
           <Button onClick={() => void write()} disabled={busy} className="h-10 gap-2 rounded-full bg-[#F0A71F] font-semibold text-[#1a1200] hover:bg-[#f5b94a]" data-testid="pod-pitch-write">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />} Write my pitch</Button>
-          <p className="text-xs text-muted-foreground">Written from your SmartLink and your show, for {show.title}. You read it and send it yourself.</p>
+          <p className="text-xs text-muted-foreground">Written from your Social Bio Link and your show, for {show.title}. You read it and send it yourself.</p>
         </>
       ) : (
         <>

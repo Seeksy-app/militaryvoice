@@ -12,7 +12,7 @@ const GOLD = "#F0A71F";
 const NAVY = "#000741";
 
 const PILLARS = [
-  { icon: Mic, title: "Creators", body: "Military and veteran podcasters, YouTubers and writers are running real businesses. They get the tools to grow them: a SmartLink, hosting, and clips from every episode." },
+  { icon: Mic, title: "Creators", body: "Military and veteran podcasters, YouTubers and writers are running real businesses. They get the tools to grow them: a Social Bio Link, hosting, and clips from every episode." },
   { icon: Handshake, title: "Brands", body: "Reach the community through the voices it already trusts. Discovery finds the right military and veteran creators, and sponsorships put you in front of their audiences." },
   { icon: CalendarDays, title: "Events", body: "National Military Podcast Day returns in October 2027: sixteen hours live, reveille to end of duty, with a new show every thirty minutes." },
 ];

@@ -21,7 +21,8 @@ const date = (iso: string) => (iso ? new Date(iso).toLocaleDateString(undefined,
 const length = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m` : s > 0 ? `${Math.max(1, Math.round(s / 60))} min` : "");
 const NETWORK: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", facebook: "Facebook", linkedin: "LinkedIn", x: "X", threads: "Threads", bluesky: "Bluesky", pinterest: "Pinterest", reddit: "Reddit" };
 
-type Row = { key: string; icon: React.ReactNode; name: string; detail: string; when: string; action: string; go: () => void };
+/** `address` sits beside the name on a wide screen, and in place of the detail on a phone, where both can't fit on one line. */
+type Row = { key: string; icon: React.ReactNode; name: string; address?: string; detail: string; when: string; action: string; go: () => void };
 
 export function HomeFiles({ goTo, handle }: { goTo: (s: Screen) => void; handle: string }) {
   const { toast } = useToast();
@@ -50,8 +51,8 @@ export function HomeFiles({ goTo, handle }: { goTo: (s: Screen) => void; handle:
       ? [{ key: "show-new", icon: icon(Headphones), name: "Your podcast", detail: "Host it free, or bring it over", when: "", action: "Start", go: () => goTo("podcast") }]
       : []),
     handle
-      ? { key: "smartlink", icon: icon(Globe), name: `SmartLink · militaryvoices.io/${handle}`, detail: "One link for every bio", when: "", action: "Copy", go: () => void navigator.clipboard.writeText(`https://www.militaryvoices.io/${handle}`).then(() => toast({ title: "Link copied" })) }
-      : { key: "smartlink", icon: icon(Globe), name: "SmartLink", detail: "One link for every bio", when: "", action: "Make it", go: () => goTo("page") },
+      ? { key: "smartlink", icon: icon(Globe), name: "Social Bio Link", address: `militaryvoices.io/${handle}`, detail: "One link for every bio", when: "", action: "Copy", go: () => void navigator.clipboard.writeText(`https://www.militaryvoices.io/${handle}`).then(() => toast({ title: "Link copied" })) }
+      : { key: "smartlink", icon: icon(Globe), name: "Social Bio Link", detail: "One link for every bio", when: "", action: "Make it", go: () => goTo("page") },
   ];
   // His own episodes; our how-to videos live in their own Library row (lib/howTo.ts).
   const episodes: Row[] = (recs.data ?? []).filter((r) => !isHowTo(r.title))
@@ -102,7 +103,7 @@ export function HomeFiles({ goTo, handle }: { goTo: (s: Screen) => void; handle:
         </div>
         {rows.map((r) => (
           <button key={r.key} type="button" onClick={r.go} className="grid w-full grid-cols-[minmax(0,1fr)_72px] items-center gap-4 border-b border-border px-4 py-3 text-left text-sm last:border-b-0 hover:bg-muted/50 sm:grid-cols-[minmax(0,1fr)_200px_170px_72px]" data-testid={`files-row-${r.key}`}>
-            <span className="flex min-w-0 items-center gap-3">{r.icon}<span className="min-w-0"><span className="block truncate font-medium text-foreground">{r.name}</span><span className="block truncate text-xs text-muted-foreground sm:hidden">{[r.detail, r.when].filter(Boolean).join(" · ")}</span></span></span>
+            <span className="flex min-w-0 items-center gap-3">{r.icon}<span className="min-w-0"><span className="block truncate font-medium text-foreground">{r.name}{r.address && <span className="hidden sm:inline"> · {r.address}</span>}</span><span className="block truncate text-xs text-muted-foreground sm:hidden">{[r.address ?? r.detail, r.when].filter(Boolean).join(" · ")}</span></span></span>
             <span className="hidden truncate text-muted-foreground sm:block">{r.detail}</span>
             <span className="hidden truncate text-muted-foreground sm:block">{r.when}</span>
             <span className="text-right text-sm font-semibold text-[#053877] dark:text-[#8ab4f8]">{r.action}</span>

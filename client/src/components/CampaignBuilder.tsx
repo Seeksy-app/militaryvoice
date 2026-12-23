@@ -399,7 +399,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Preview text <span className="font-normal">(the gray line after the subject)</span></span>
               <Input value={preheader} onChange={(e) => setPreheader(e.target.value.slice(0, 200))} placeholder={creator ? "One more line about it" : "Finish the thought the subject starts"} data-testid="builder-preheader" />
             </label>
-            {creator ? <p className="mt-3 text-xs text-muted-foreground">Your SmartLink's cover picture goes at the top. No cover yet? We use one of ours.</p> : <div className="mt-3">
+            {creator ? <p className="mt-3 text-xs text-muted-foreground">Your Social Bio Link's cover picture goes at the top. No cover yet? We use one of ours.</p> : <div className="mt-3">
               <span className="mb-1 block text-xs font-medium text-muted-foreground">Header picture</span>
               <div className="flex gap-2 overflow-x-auto pb-1">
                 {BANNERS.map((t) => (

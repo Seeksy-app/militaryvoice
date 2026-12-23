@@ -264,7 +264,7 @@ button.ce-btn { cursor:pointer; font-family:var(--sans); }
 .dash-r .deck { margin-top:0; }
 .dash-r .cap { margin-top:12px; }
 
-/* ---- SmartLink ---- */
+/* ---- Social Bio Link ---- */
 .sl-body { margin-top:30px; display:grid; grid-template-columns:320px 1fr; gap:36px; }
 .phones { position:relative; height:480px; }
 .dev { position:absolute; width:196px; aspect-ratio:390/844; padding:7px; border-radius:34px; background:#0b0d16; box-shadow:0 30px 50px -20px rgba(10,12,30,.55), 0 0 0 1px rgba(0,0,0,.4); }
@@ -844,7 +844,7 @@ export default function CreatorEdition() {
             </div>
             <div className="issue">Creator <span className="nw">Edition</span></div>
             <div className="lines">
-              <div><small>SmartLink · p.6</small><span>Everything you make, behind one shareable link</span></div>
+              <div><small>Social Bio Link · p.6</small><span>Everything you make, behind one shareable link</span></div>
               <div><small>Your numbers · p.28</small><span>Get your own data, or bring it with you</span></div>
               <div><small>The Marathon · p.30</small><span>Faces of National Military Podcast Day</span></div>
               <div><small>Award · p.32</small><span>Excellence in Storytelling</span></div>
@@ -865,7 +865,7 @@ export default function CreatorEdition() {
             <nav className="toc">
               {([
                 [4, "Your dashboard", "Your whole show, on one screen"],
-                [6, "SmartLink", "Everything behind one link"],
+                [6, "Social Bio Link", "Everything behind one link"],
                 [8, "Your show's website", "A page for every episode"],
                 [10, "My Studio", "Your guest is one link away"],
                 [12, "Alex and your guide", "Meet your SI producer"],
@@ -936,15 +936,15 @@ export default function CreatorEdition() {
         </Frame>
 
         {/* 6–7 · SmartLink */}
-        <Frame w={1632} label="Pages 6 and 7: SmartLink">
+        <Frame w={1632} label="Pages 6 and 7: Social Bio Link">
           <section className="pg full" id="p6">
             <img className="photo" src={IMG("smartlink.jpg")} alt="" style={{ objectPosition: "40% 50%" }} />
             <div className="grad" />
             <p className="pcap">One link for a business card, a profile and the last line of every episode. <span>Illustrative photograph.</span></p>
-            <div className="folio light"><span><b>6</b> &nbsp; SmartLink</span><span>Military Voices · Creator Edition</span></div>
+            <div className="folio light"><span><b>6</b> &nbsp; Social Bio Link</span><span>Military Voices · Creator Edition</span></div>
           </section>
           <section className="pg pad">
-            <div className="kicker">SmartLink</div>
+            <div className="kicker">Social Bio Link</div>
             <h2 className="hd" style={{ fontSize: 74 }}>Everything you make, behind one <em>shareable link.</em></h2>
             <p className="deck">Put it in every bio and say it at the end of every episode. It holds your show, your links and your latest episodes, and gives every listener a way to reach you.</p>
             <div className="urlrow"><div className="url">militaryvoices.io/<span>yourshow</span></div><span className="tag">Free on every plan</span></div>
@@ -957,10 +957,10 @@ export default function CreatorEdition() {
                 <div><h4>Ask my show</h4><p>Listeners ask a question and get an answer from your own episodes, any time of day.</p></div>
                 <div><h4>Say hello in your own voice</h4><p>A talking intro of up to 45 seconds greets everyone who opens your link.</p></div>
                 <div><h4>Your photo, studio-ready</h4><p>Cutout lifts you off any background, so you look like you were shot in a studio.</p></div>
-                <p className="cap" style={{ marginTop: 12 }}>SmartLink pictured with a sample show.</p>
+                <p className="cap" style={{ marginTop: 12 }}>Social Bio Link pictured with a sample show.</p>
               </div>
             </div>
-            <Folio n={7} name="SmartLink" side="r" />
+            <Folio n={7} name="Social Bio Link" side="r" />
           </section>
         </Frame>
 
@@ -969,8 +969,8 @@ export default function CreatorEdition() {
           <section className="pg pad" id="p8">
             <div className="kicker">Your show's website</div>
             <h2 className="hd">Your show gets its own <em>website.</em></h2>
-            <p className="deck">Every SmartLink comes with a free website for your podcast. It builds itself from your feed, and every episode gets a page of its own.</p>
-            <div className="urlrow"><div className="url">militaryvoices.io/yourshow/<span>show</span></div><span className="tag">Free with SmartLink</span></div>
+            <p className="deck">Every Social Bio Link comes with a free website for your podcast. It builds itself from your feed, and every episode gets a page of its own.</p>
+            <div className="urlrow"><div className="url">militaryvoices.io/yourshow/<span>show</span></div><span className="tag">Free with Social Bio Link</span></div>
             <div className="feat" style={{ marginTop: 34 }}>
               <div><h4>A page for every episode</h4><p>Notes on every page, with the transcript and clips when you have them.</p></div>
               <div><h4>One player, page to page</h4><p>Listeners press play and keep listening as they move around your site.</p></div>
@@ -983,7 +983,7 @@ export default function CreatorEdition() {
           <section className="pg white site-right">
             <Browser url="militaryvoices.io/thelongwatch/show" src={IMG("ui-site.jpg")} />
             <p className="cap" style={{ marginTop: 14 }}>A show website, pictured with a sample show.</p>
-            <p className="big">Built from what you already have: <em>your SmartLink, your feed, your clips and your transcripts.</em></p>
+            <p className="big">Built from what you already have: <em>your Social Bio Link, your feed, your clips and your&nbsp;transcripts.</em></p>
             <Folio n={9} name="Your show's website" side="r" />
           </section>
         </Frame>
@@ -1155,7 +1155,7 @@ export default function CreatorEdition() {
 
         {/* 24–25 · Ads */}
         <Frame w={1632} label="Pages 24 and 25: advertisements">
-          <Ad src="ad-smartlink.jpg" alt="SmartLink: one link for everything you make">
+          <Ad src="ad-smartlink.jpg" alt="Social Bio Link: one link for everything you make">
             {/* The brands media kit isn't live yet (BRANDS_LIVE is false). */}
             <span className="soon" style={{ right: "7.4%", top: "68.9%" }}>Coming soon</span>
             <p className="soonnote">Coming soon: the brands media kit is on our roadmap and isn't available yet. Everything else here is live today.</p>
@@ -1394,7 +1394,7 @@ export default function CreatorEdition() {
               <p>For most of podcasting's history, an episode had one shape: an audio file in a feed. You uploaded it, shared a link and hoped. The people who might have loved it scrolled past, because an hour of audio asks a lot of a stranger on a phone.</p>
               <p>Clips changed that. A short moment with good captions asks for almost nothing, and it travels where the full episode never would. The catch was the work: someone had to find the moment, cut it, caption it word by word and resize it for every platform.</p>
               <p>On MilitaryVoices.io, the recording can come from My Studio, from Zoom, from StreamYard, OBS or Restream, or from the podcast host you already use. Pōstify finds the strongest moments and cuts them vertical, square and wide, with word-by-word captions and music from our library if you want it. It makes a clean copy of the episode as MP3 and MP4, and never touches your original.</p>
-              <p>Then the episode goes out in every shape at once. The feed carries it to Apple Podcasts, Spotify and the other apps. Your show's website gives it a page, ready for search engines. The Social desk posts or schedules the clips, and on your SmartLink, Ask my show answers listeners' questions from your own episodes.</p>
+              <p>Then the episode goes out in every shape at once. The feed carries it to Apple Podcasts, Spotify and the other apps. Your show's website gives it a page, ready for search engines. The Social desk posts or schedules the clips, and on your Social Bio Link, Ask my show answers listeners' questions from your own episodes.</p>
               <p className="end">The story doesn't change. It just gets more ways in.</p>
             </div>
             <Folio n={40} name="Every episode, every shape" side="l" />
@@ -1453,7 +1453,7 @@ export default function CreatorEdition() {
             <h2 className="hd m">Three steps to your first <em>show.</em></h2>
             <div className="big-steps">
               <div><h4>Make your free account</h4><p>Go to militaryvoices.io and press Start free. We email you a code to sign in, so there's no password to remember.</p></div>
-              <div><h4>Set up your SmartLink</h4><p>Add your photo, your show and your links. Your link is live at militaryvoices.io/yourname.</p></div>
+              <div><h4>Set up your Social Bio Link</h4><p>Add your photo, your show and your links. Your link is live at militaryvoices.io/yourname.</p></div>
               <div><h4>Open My Studio and invite your guest</h4><p>My Studio is your online studio, built in. Press Invite guests, send the link, and press record.</p></div>
             </div>
             <div className="qr">

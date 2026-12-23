@@ -29,7 +29,7 @@ export function BrandsOptIn({ on, onGoPage, hasKit }: { on: boolean; onGoPage: (
         <p className="mt-0.5 text-sm text-muted-foreground [text-wrap:pretty]">Show up when brands search for military and veteran creators to sponsor, hire or book. They see your card and your media kit, and ask us to introduce you. Your email and number stay private.</p>
         {on && (
           <button type="button" onClick={onGoPage} className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#053877] hover:underline dark:text-[#9cc2ff]">
-            {hasKit ? "Your media kit is what they see" : "Add a media kit to your SmartLink"} <ExternalLink className="h-3.5 w-3.5" />
+            {hasKit ? "Your media kit is what they see" : "Add a media kit to your Social Bio Link"} <ExternalLink className="h-3.5 w-3.5" />
           </button>
         )}
       </div>

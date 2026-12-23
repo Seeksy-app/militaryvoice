@@ -134,7 +134,7 @@ export function ContactProfile({ email, onClose, moveShowId = 0, moveTo = "" }: 
               {(d.smartlink || d.shows.length > 0) && (
                 <section className="space-y-1.5 rounded-xl border p-3 text-sm">
                   <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><Globe className="h-3.5 w-3.5" /> On MilitaryVoices</p>
-                  {d.smartlink && <a href={d.smartlink.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-medium text-[#053877] hover:underline dark:text-[#8fb5e8]">SmartLink: /{d.smartlink.handle} <ExternalLink className="h-3 w-3" /></a>}
+                  {d.smartlink && <a href={d.smartlink.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-medium text-[#053877] hover:underline dark:text-[#8fb5e8]">Social Bio Link: /{d.smartlink.handle} <ExternalLink className="h-3 w-3" /></a>}
                   {d.shows.map((s) => (
                     <div key={s.id} className="flex items-center gap-2">
                       <a href={s.url} target="_blank" rel="noreferrer" className="flex min-w-0 flex-1 items-center gap-1 font-medium text-[#053877] hover:underline dark:text-[#8fb5e8]"><span className="truncate">{s.title} · {s.episodes} ep{s.archived ? " · archived" : ""}</span> <ExternalLink className="h-3 w-3 shrink-0" /></a>

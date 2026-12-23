@@ -13,7 +13,11 @@ const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as c
 interface QA {
   q: string;
   a: React.ReactNode;
+  /** The anchor when it isn't the question's own words: a renamed question keeps its old address. */
+  id?: string;
 }
+
+const anchor = (it: QA) => it.id ?? faqSlug(it.q);
 
 /** The anchor for a question: the words, lower-case, dashed. Search links land on it. */
 export function faqSlug(q: string): string {
@@ -32,7 +36,7 @@ export default function Faq() {
       q: "What does it cost?",
       a: (
         <>
-          Your SmartLink, podcast hosting and Ask my show are free, always, on the free Growth plan. Your first Pōstify episode is
+          Your Social Bio Link, podcast hosting and Ask my show are free, always, on the free Growth plan. Your first Pōstify episode is
           free too. For more clips each month there are two plans: Scale is $19.95 a month with 30 credits, and Pro is $49 a
           month, paid every three months ($147), with 90 credits. You can cancel any time. See <L href="/pricing">Pricing</L>.
         </>
@@ -131,11 +135,12 @@ export default function Faq() {
       ),
     },
     {
-      q: "What is a SmartLink?",
+      q: "What is a Social Bio Link?",
+      id: "what-is-a-smartlink",
       a: (
         <>
-          Your own free page at militaryvoices.io/your-name: your podcast, your links, and a way for listeners to reach you. It
-          comes with a free website for your show, where your episodes appear by themselves. See <L href="/help/smartlink">SmartLink</L>.
+          Your own free page at militaryvoices.io/your-name (it used to be called SmartLink): your podcast, your links, and a way for listeners to reach you. It
+          comes with a free website for your show, where your episodes appear by themselves. See <L href="/help/smartlink">Social Bio Link</L>.
         </>
       ),
     },
@@ -181,9 +186,9 @@ export default function Faq() {
           ))}
         </div>
       ) : (
-      <Accordion type="single" collapsible value={items.some((it) => faqSlug(it.q) === open) ? open : undefined} onValueChange={(v) => setOpen(v ?? "")} className="overflow-hidden rounded-2xl border border-border bg-card">
+      <Accordion type="single" collapsible value={items.some((it) => anchor(it) === open) ? open : undefined} onValueChange={(v) => setOpen(v ?? "")} className="overflow-hidden rounded-2xl border border-border bg-card">
         {items.map((item, i) => (
-          <AccordionItem key={item.q} id={faqSlug(item.q)} value={faqSlug(item.q)} className="scroll-mt-24 border-border px-5 last:border-b-0">
+          <AccordionItem key={item.q} id={anchor(item)} value={anchor(item)} className="scroll-mt-24 border-border px-5 last:border-b-0">
             <AccordionTrigger className="py-4 text-left text-base font-semibold hover:no-underline" data-testid={`faq-${id}-${i}`}>
               {item.q}
             </AccordionTrigger>

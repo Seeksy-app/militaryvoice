@@ -503,7 +503,7 @@ export async function sendLoginCodeEmail(input: LoginCodeEmailInput): Promise<bo
 export async function sendListenerQuestionEmail(input: { to: string; show: string; name: string; fromEmail: string; question: string; episode: string; dashboardUrl: string }): Promise<boolean> {
   const who = input.name || (input.fromEmail ? input.fromEmail : "A listener");
   const quote = `<div style="background:#f5f7fb;border-left:4px solid #f0a71f;border-radius:0 12px 12px 0;padding:14px 18px;margin:0 0 16px;color:#1f2937;font-size:15px;line-height:1.55;white-space:pre-wrap;">${escapeHtml(input.question)}</div>`;
-  const reply = input.fromEmail ? `Reply from your SmartLink and they'll see it on your page and by email.` : "Reply from your SmartLink and they'll see it next time they visit your page.";
+  const reply = input.fromEmail ? `Reply from your Social Bio Link and they'll see it on your page and by email.` : "Reply from your Social Bio Link and they'll see it next time they visit your page.";
   return sendRawEmail({ kind: "sendListenerQuestionEmail",
     to: input.to,
     ...(input.fromEmail ? { replyTo: input.fromEmail } : {}),
@@ -511,12 +511,12 @@ export async function sendListenerQuestionEmail(input: { to: string; show: strin
     html: emailShell({
       banner: EMAIL_BANNERS.podcasters,
       bannerAlt: "MilitaryVoices.io",
-      eyebrow: "From your SmartLink",
+      eyebrow: "From your Social Bio Link",
       heading: `${escapeHtml(who)} sent you a message`,
       body: `${input.episode ? `<p style="margin:0 0 10px;color:#6b7280;font-size:13px;">About: ${escapeHtml(input.episode)}</p>` : ""}${quote}<p style="margin:0 0 16px;">${reply}</p><p style="margin:0;"><a href="${input.dashboardUrl}" style="display:inline-block;background:#053877;color:#ffffff;font-weight:600;text-decoration:none;padding:10px 18px;border-radius:999px;">Reply</a></p>`,
-      footerNote: `Sent because someone messaged you from your SmartLink${input.show ? ` for ${escapeHtml(input.show)}` : ""}.`,
+      footerNote: `Sent because someone messaged you from your Social Bio Link${input.show ? ` for ${escapeHtml(input.show)}` : ""}.`,
     }),
-    text: `${who} sent you a message${input.episode ? ` (about ${input.episode})` : ""}:\n\n${input.question}\n\nReply from your SmartLink: ${input.dashboardUrl}\n`,
+    text: `${who} sent you a message${input.episode ? ` (about ${input.episode})` : ""}:\n\n${input.question}\n\nReply from your Social Bio Link: ${input.dashboardUrl}\n`,
   }).then((id) => Boolean(id));
 }
 
@@ -1515,7 +1515,7 @@ export function renderCreatorEmail(o: { showName: string; banner?: string; first
       body: textToHtml(body),
       // Their own button to their page is enough: two gold buttons to one place reads like a mistake.
       cta: o.pageUrl && !body.includes(`](${o.pageUrl})`) ? { href: o.pageUrl, label: `More from ${o.showName}`.slice(0, 60) } : undefined,
-      footerNote: `You're getting this because you signed up on ${escapeHtml(o.showName)}'s SmartLink.<br><a href="${o.unsubscribeUrl}" style="color:#6b7280;">Unsubscribe</a>`,
+      footerNote: `You're getting this because you signed up on ${escapeHtml(o.showName)}'s Social Bio Link.<br><a href="${o.unsubscribeUrl}" style="color:#6b7280;">Unsubscribe</a>`,
       preheader: o.preheader ? fill(o.preheader) : "",
       toFans: true,
     }),

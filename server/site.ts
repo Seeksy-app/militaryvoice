@@ -420,7 +420,7 @@ export function registerSite(app: Express, requireHostSession: RequestHandler, r
   app.post("/api/host/site", requireHostSession, async (req, res) => {
     const email = String((req as any).hostEmail ?? "");
     const [row] = await db.select({ id: bioPages.id, handle: bioPages.handle, published: bioPages.published }).from(bioPages).where(eq(bioPages.email, email)).limit(1);
-    if (!row) return res.status(404).json({ message: "Set up your SmartLink first." });
+    if (!row) return res.status(404).json({ message: "Set up your Social Bio Link first." });
     const on = req.body?.on !== false;
     await storage.setSetting(offKey(row.id), on ? "" : "1");
     res.json({ on, url: `${ORIGIN}/${row.handle}/show`, published: row.published });

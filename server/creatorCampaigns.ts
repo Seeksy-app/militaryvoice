@@ -159,9 +159,9 @@ export function registerCreatorCampaigns(app: Express, requireHostSession: Reque
     if (c.status === "sending" || c.status === "sent") return res.status(409).json({ message: "It's already gone out." });
     const email = me(req);
     const s = await sender(email);
-    if (!s.page) return res.status(400).json({ message: "Make your SmartLink first: your fans sign up there." });
+    if (!s.page) return res.status(400).json({ message: "Make your Social Bio Link first: your fans sign up there." });
     const list = await fans(s.page.id);
-    if (!list.length) return res.status(400).json({ message: "Nobody has signed up yet. Add a Stay in touch block to your SmartLink." });
+    if (!list.length) return res.status(400).json({ message: "Nobody has signed up yet. Add a Stay in touch block to your Social Bio Link." });
     if (list.length > MAX_LIST) return res.status(400).json({ message: `Your list is over ${MAX_LIST.toLocaleString()}. Write to us and we'll raise your limit.` });
     const [last] = await db.select({ at: creatorCampaigns.sentAt }).from(creatorCampaigns).where(and(eq(creatorCampaigns.ownerEmail, email), inArray(creatorCampaigns.status, ["sending", "sent"]))).orderBy(desc(creatorCampaigns.sentAt)).limit(1);
     const lastAt = Date.parse(last?.at || "") || 0;

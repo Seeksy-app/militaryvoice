@@ -89,7 +89,7 @@ export function registerContactProfile(app: Express, requireAdmin: RequestHandle
       ...got.map((g): Moment => ({ at: g.receivedAt, kind: "email-in", title: g.subject, detail: clip(g.summary || g.bodyText, 180), label: g.status })),
       ...bookings.map((b): Moment => ({ at: b.at, kind: "booking", title: `Booked ${b.podcast}${b.event ? ` at ${b.event}` : ""}`, detail: [b.when, b.status].filter(Boolean).join(" · ") })),
       ...cohosting.map((b): Moment => ({ at: b.at, kind: "cohost", title: `Co-host on ${b.podcast}`, detail: [b.when, b.status].filter(Boolean).join(" · ") })),
-      ...subs.map((s): Moment => ({ at: s.at, kind: "signup", title: `Signed up on ${s.name || s.handle}'s SmartLink` })),
+      ...subs.map((s): Moment => ({ at: s.at, kind: "signup", title: `Signed up on ${s.name || s.handle}'s Social Bio Link` })),
       ...rems.map((r): Moment => ({ at: r.at, kind: "reminder", title: `Asked for a reminder${r.podcast ? ` of ${r.podcast}` : ""}` })),
       ...texts.map((t): Moment => ({ at: t.createdAt, kind: t.direction === "in" ? "text-in" : "text-out", title: clip(t.body, 160), detail: t.direction === "in" ? "" : t.status, ok: t.status !== "failed" && t.status !== "blocked" })),
       ...ownEvents.map((e): Moment => ({ at: e.createdAt, kind: "event", title: `Created the event ${e.name}`, detail: e.review === "approved" ? "Approved" : e.review === "pending" ? "Waiting for approval" : "Draft" })),

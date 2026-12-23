@@ -124,19 +124,19 @@ const TIERS = [
   {
     name: "Growth", price: 0, cost: COST.base + COST.uploadPost,
     costNote: "free for good; the first Pōstify episode (~$1.10) once",
-    bullets: ["SmartLink, podcast hosting, Ask my show", "Discovery: 10 contact emails a month", "MilitaryVoices event invitations", "First episode of clips free"],
+    bullets: ["Social Bio Link, podcast hosting, Ask my show", "Discovery: 10 contact emails a month", "MilitaryVoices event invitations", "First episode of clips free"],
   },
   {
     name: PLANS.creator.name, price: PLANS.creator.cents / 100, pick: false,
     cost: scaleEpisodes * COST.episode4 + COST.uploadPost + COST.base + COST.stripe(PLANS.creator.cents / 100),
     costNote: `if all ${PLANS.creator.credits} credits are used (~${scaleEpisodes.toFixed(1)} episodes)`,
-    bullets: [`${PLANS.creator.credits} credits a month`, `${PLANS.creator.clipsPerEpisode} clips an episode, every shape`, "Clean episode, posting and scheduling", "No MilitaryVoices bar on the SmartLink"],
+    bullets: [`${PLANS.creator.credits} credits a month`, `${PLANS.creator.clipsPerEpisode} clips an episode, every shape`, "Clean episode, posting and scheduling", "No MilitaryVoices bar on the Social Bio Link"],
   },
   {
     name: PLANS.pro.name, price: PLANS.pro.cents / 100, pick: true,
     cost: proEpisodes * COST.episode6 + COST.uploadPost + COST.base + COST.stripe(PLANS.pro.cents / 100),
     costNote: `if all ${PLANS.pro.credits} credits are used (~${proEpisodes.toFixed(1)} episodes)`,
-    bullets: [`${PLANS.pro.credits} credits a month`, `${PLANS.pro.clipsPerEpisode} clips an episode, every shape`, "Clean episode, posting and scheduling", "No MilitaryVoices bar on the SmartLink"],
+    bullets: [`${PLANS.pro.credits} credits a month`, `${PLANS.pro.clipsPerEpisode} clips an episode, every shape`, "Clean episode, posting and scheduling", "No MilitaryVoices bar on the Social Bio Link"],
   },
 ];
 

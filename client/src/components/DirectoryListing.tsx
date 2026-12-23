@@ -20,7 +20,7 @@ export function DirectoryListing({ hidden, hasPhoto }: { hidden: boolean; hasPho
         <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
           {on
             ? hasPhoto ? "Your card is on the public directory, where event organizers find you. " : "Your card shows once you add a photo below. "
-            : "Your card is hidden. Your SmartLink, show pages and events aren't affected. "}
+            : "Your card is hidden. Your Social Bio Link, show pages and events aren't affected. "}
           <a href="/directory" target="_blank" rel="noreferrer" className="whitespace-nowrap font-semibold text-[#053877] underline-offset-2 hover:underline dark:text-[#8ab4f8]">See the directory</a>
         </p>
         {set.error && <p className="mt-1 text-[13px] text-destructive">{(set.error as Error).message}</p>}

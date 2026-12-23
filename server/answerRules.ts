@@ -17,7 +17,7 @@ export const OTHERS_PRIVATE_LINE = "I can't share details about another show or 
 export const moneyRule = (where: string, end: string) =>
   `- Money details are off limits: the asker's own billing, payment method, card, payout, refund, invoice, a failed or disputed charge, or a price exception (a discount, a deal, a coupon). Say that's on their Plan & billing page${where}, then "${GET_BACK_LINE}" ${end} Public plan prices, what each plan includes, and credits are platform facts: answer those from the knowledge like any other question.`;
 
-export const PLATFORM_RULE = `- Answer every question about the platform: its tools, the dashboard, the studio, SmartLink, guests, episodes, Pōstify, newsletters, settings and how-tos. The knowledge covers these; look there first and give the answer. Don't deflect a platform question or hand it off when the knowledge answers it.`;
+export const PLATFORM_RULE = `- Answer every question about the platform: its tools, the dashboard, the studio, Social Bio Link, guests, episodes, Pōstify, newsletters, settings and how-tos. The knowledge covers these; look there first and give the answer. Don't deflect a platform question or hand it off when the knowledge answers it.`;
 
 export const OTHERS_RULE = `- Another account's private details are off limits: nothing about a show, host, guest or subscriber that isn't the asker's own (their downloads, stats, earnings, plan, bookings, recordings, contact details), beyond what's already on a public page. Say exactly "${OTHERS_PRIVATE_LINE}" and stop. Don't hand it off and don't suggest the team might share it.`;
 

@@ -83,7 +83,7 @@ export async function plan(showId: number, toRaw: string) {
   const [chunks] = trIds.length ? await db.select({ n: sql<number>`count(*)::int` }).from(transcriptChunks).where(inArray(transcriptChunks.transcriptId, trIds)) : [{ n: 0 }];
   const alone = others.length === 0;
   const smartlink = pageFrom
-    ? { handle: pageFrom.handle, moves: alone && !pageTo, why: !alone ? `${from} has other shows, so its SmartLink stays.` : pageTo ? `${to} already has a SmartLink (/${pageTo.handle}), so /${pageFrom.handle} stays with ${from}.` : "" }
+    ? { handle: pageFrom.handle, moves: alone && !pageTo, why: !alone ? `${from} has other shows, so its Social Bio Link stays.` : pageTo ? `${to} already has a Social Bio Link (/${pageTo.handle}), so /${pageFrom.handle} stays with ${from}.` : "" }
     : null;
   const haveTo = new Set(statsTo.map((s) => s.source));
   const stats = statsFrom.map((s) => ({ id: s.id, source: s.source, moves: alone && !haveTo.has(s.source) }));
@@ -173,7 +173,7 @@ export function registerShowMove(app: Express, requireAdmin: RequestHandler) {
     const [show] = await db.select({ email: hostedShows.email }).from(hostedShows).where(eq(hostedShows.id, m.showId)).limit(1);
     if (!show || lc(show.email) !== m.to) return res.status(409).json({ message: `The show isn't on ${m.to} any more, so this can't be undone automatically.` });
     const [pageBack] = m.pageId ? await db.select({ id: bioPages.id }).from(bioPages).where(eq(sql`lower(${bioPages.email})`, m.from)).limit(1) : [];
-    if (pageBack) return res.status(409).json({ message: `${m.from} has a new SmartLink since, so the old one can't go back without clashing.` });
+    if (pageBack) return res.status(409).json({ message: `${m.from} has a new Social Bio Link since, so the old one can't go back without clashing.` });
     const t = new Date().toISOString();
     await inTransaction(async (tx) => {
       await tx.update(hostedShows).set({ email: m.from, updatedAt: t }).where(eq(hostedShows.id, m.showId));

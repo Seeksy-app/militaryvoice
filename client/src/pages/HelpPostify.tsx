@@ -115,6 +115,7 @@ export default function HelpPostify() {
           <HelpNote>Your clip's music stays when it's remade after a trim, new text or new captions.</HelpNote>
           <p className="mt-2">Under <strong>Caption for your posts</strong>, write the words that go with the clip when you post it. <strong>Copy the caption</strong>, the new-post box and <strong>Fill my week</strong> all start from it. It saves at once and doesn't make the video again. Posts already out or scheduled keep their own copy of the text.</p>
           <p className="mt-2">A guest's name spelled wrong in a clip? Use <strong>Fix a misspelled name</strong> on the episode (see <Link href="/help/podcast#fix-name" className="font-medium text-primary hover:underline">Fixing a misspelled name</Link>). It puts the name right in the clip's words and makes the video again when the name is in it.</p>
+          <p className="mt-2">Another word wrong in the captions? You can't change a single caption word yourself yet. Press <strong>Ask Alex</strong> and tell us the clip and the word, and someone will get back to you as soon as possible.</p>
           <p className="mt-3">The same menu has downloads for each shape, <strong>Download subtitles (.srt)</strong>, <strong>Copy the caption</strong> and <strong>Delete this clip</strong>.</p>
         </HelpSection>
 

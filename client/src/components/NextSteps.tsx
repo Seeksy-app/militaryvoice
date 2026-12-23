@@ -94,7 +94,7 @@ const t = (sel: string, text: string) => ({ sel: `[data-testid="${sel}"]`, text 
 export const STEP_GUIDE: Partial<Record<keyof typeof STEP_ANCHOR, GuideStep>> = {
   profile: { title: "Finish setup", at: [t("input-host-name", "Start with your name. Then fill in the rest and save at the bottom.")] },
   photo: { title: "Add your photo", at: [t("button-upload-photo", "Click the circle and pick a photo. You can zoom and frame it before it saves.")] },
-  smartlink: { title: "Your SmartLink", at: [
+  smartlink: { title: "Your Social Bio Link", at: [
     t("bio-handle", "Pick the name for your link here, like militaryvoices.io/yourname. Everything saves as you go."),
     t("bio-checklist", "Work down these steps. Everything saves as you go."),
   ] },
@@ -186,8 +186,8 @@ function buildPathSteps(state: StepState, nav: StepNav): Step[] {
   }
   if (path === "creator") {
     return [
-      { key: "photo", label: "Add your photo", detail: "It goes on your SmartLink and your directory card.", done: Boolean(state.hasPhoto), cta: "Add a photo", go: goTo(nav.onGoProfile) },
-      { key: "smartlink", label: "Make your SmartLink", detail: "One link for every bio: your videos, your links, and a way to collect emails. Free.", done: Boolean(state.hasSmartLink), cta: "Make my SmartLink", go: goTo(nav.onGoPage) },
+      { key: "photo", label: "Add your photo", detail: "It goes on your Social Bio Link and your directory card.", done: Boolean(state.hasPhoto), cta: "Add a photo", go: goTo(nav.onGoProfile) },
+      { key: "smartlink", label: "Make your Social Bio Link", detail: "One link for every bio: your videos, your links, and a way to collect emails. Free.", done: Boolean(state.hasSmartLink), cta: "Make my Social Bio Link", go: goTo(nav.onGoPage) },
       { key: "accounts", label: "Connect your social accounts", detail: "Pōstify posts your clips to them, on a schedule.", done: state.hasAccounts, cta: "Connect accounts", go: nav.onGoIntegrations },
       { key: "postify", label: "Turn a video into clips", detail: "Your first one is free: short clips with captions, in every shape.", done: Boolean(state.hasClips), cta: "Try Pōstify", go: goTo(nav.onGoPostify) },
       ...(state.discoveryLocked ? [] : ([{ key: "discovery", label: "Find collaborators in Discovery", detail: "Creators and shows to work with, with their real reach.", done: false, cta: "Open Discovery", go: goTo(nav.onGoDiscovery) }] as Step[])),
@@ -200,8 +200,8 @@ function buildPathSteps(state: StepState, nav: StepNav): Step[] {
   // one link for their bio, their show, their accounts, then the paid-for
   // things they can try free.
   const growth: Step[] = [
-    { key: "photo", label: "Add your photo", detail: "It goes on your SmartLink and your directory card.", done: Boolean(state.hasPhoto), cta: "Add a photo", go: go(nav.onGoProfile) },
-    { key: "smartlink", label: "Make your SmartLink", detail: "One link for every bio: your show, your videos, and a way to collect emails. Free.", done: Boolean(state.hasSmartLink), cta: "Make my SmartLink", go: go(nav.onGoPage) },
+    { key: "photo", label: "Add your photo", detail: "It goes on your Social Bio Link and your directory card.", done: Boolean(state.hasPhoto), cta: "Add a photo", go: go(nav.onGoProfile) },
+    { key: "smartlink", label: "Make your Social Bio Link", detail: "One link for every bio: your show, your videos, and a way to collect emails. Free.", done: Boolean(state.hasSmartLink), cta: "Make my Social Bio Link", go: go(nav.onGoPage) },
     ...(wants("grow") || wants("events") || wants("host")
       ? ([{ key: "podcast", label: "Host or bring over your podcast", detail: "Your feed on every app, free. Already hosted? Paste your feed and we copy it across.", done: Boolean(state.hasPodcast), cta: "Set up my podcast", go: go(nav.onGoPodcast) }] as Step[])
       : []),

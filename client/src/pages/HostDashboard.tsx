@@ -1817,7 +1817,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                       } }] : []),
                       { key: "clips", art: "wand", title: "Pōstify", hint: "Pōstify an episode", go: () => goTo("postify") },
                       { key: "live", art: "video", title: "Go live", hint: "Studio or OBS", go: () => setLiveOpen((v) => !v), active: liveOpen, expands: true },
-                      { key: "page", art: "globe", title: "Your SmartLink", hint: "Edit your page", go: () => goTo("page") },
+                      { key: "page", art: "globe", title: "Your Social Bio Link", hint: "Edit your page", go: () => goTo("page") },
                       { key: "downloads", art: "chart", title: "Podcast stats", hint: "Downloads, listens", go: () => goTo("podcaststats") },
                       { key: "library", art: "books", title: "Library", hint: "Your recordings", go: () => goTo("recordings") },
                       { key: "social", art: "megaphone", title: "Social", hint: "Post everywhere", go: () => goTo("social") },

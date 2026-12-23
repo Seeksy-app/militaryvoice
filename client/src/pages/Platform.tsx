@@ -54,7 +54,7 @@ const HERO_FEATURES = [
   { name: "Clips", icon: "scissors" },
   { name: "Hosting", icon: "headphone" },
   { name: "Posting", icon: "send" },
-  { name: "SmartLink", icon: "link" },
+  { name: "Social Bio Link", icon: "link" },
 ] as const;
 
 /** What Discovery does, capability by capability. */

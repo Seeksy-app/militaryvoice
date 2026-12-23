@@ -194,7 +194,7 @@ export function People({ eventId, onSelect, onEmail }: {
             {!eventId && <Chips label="Came for" options={Object.entries(PATH_LABEL).map(([value, label]) => ({ value, label }))} on={(v) => !!filter.paths?.includes(v)} toggle={(v) => flip("paths", v)} />}
             <Chips label="Joined" options={[{ value: 7, label: "This week" }, { value: 30, label: "Last 30 days" }, { value: 90, label: "Last 90 days" }]} on={(v) => filter.joinedDays === v} toggle={(v) => one("joinedDays", v)} />
             <Chips label="Gone quiet" options={[{ value: 30, label: "30+ days" }, { value: 90, label: "90+ days" }]} on={(v) => filter.quietDays === v} toggle={(v) => one("quietDays", v)} />
-            {!eventId && <Chips label="SmartLink" options={[{ value: "yes", label: "Has one" }, { value: "no", label: "Not yet" }]} on={(v) => filter.smartlink === v} toggle={(v) => one("smartlink", v as "yes" | "no")} />}
+            {!eventId && <Chips label="Social Bio Link" options={[{ value: "yes", label: "Has one" }, { value: "no", label: "Not yet" }]} on={(v) => filter.smartlink === v} toggle={(v) => one("smartlink", v as "yes" | "no")} />}
             {!eventId && <Chips label="Event" options={eventOptions} on={(v) => !!filter.eventIds?.includes(v)} toggle={flipEvent} />}
             <Chips label="Tag" options={tagOptions.map((t) => ({ value: t, label: t }))} on={(v) => !!filter.tags?.includes(v)} toggle={(v) => flip("tags", v)} />
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
