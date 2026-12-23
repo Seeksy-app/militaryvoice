@@ -124,8 +124,13 @@ export function registerCreatorCampaigns(app: Express, requireHostSession: Reque
     if (!c) return res.status(404).json({ message: "No such email." });
     if (c.status === "sending" || c.status === "sent") return res.status(409).json({ message: "It's already gone out." });
     const v = clean(req.body);
-    const when = typeof req.body?.scheduledFor === "string" && Date.parse(req.body.scheduledFor) > Date.now() ? new Date(req.body.scheduledFor).toISOString() : "";
-    const [out] = await db.update(creatorCampaigns).set({ ...v, scheduledFor: when, status: when ? "scheduled" : "draft", updatedAt: now() }).where(eq(creatorCampaigns.id, c.id)).returning();
+    // An edit, or the save a test makes first, keeps the time already set: no time sent, or the same one (even when it has
+    // just passed and the next minute's run is about to take it). Only a new time, or an empty one, changes the schedule.
+    const asked = req.body?.scheduledFor;
+    const when = asked === undefined || asked === c.scheduledFor ? c.scheduledFor : typeof asked === "string" && Date.parse(asked) > Date.now() ? new Date(asked).toISOString() : "";
+    const [out] = await db.update(creatorCampaigns).set({ ...v, scheduledFor: when, status: when ? "scheduled" : "draft", updatedAt: now() })
+      .where(and(eq(creatorCampaigns.id, c.id), inArray(creatorCampaigns.status, ["draft", "scheduled"]))).returning();
+    if (!out) return res.status(409).json({ message: "It's already gone out." });
     res.json(out);
   });
 
