@@ -2746,11 +2746,11 @@ export async function handleEpisodeVoiced(job: Job): Promise<void> {
     const wrong = voicedLengthWrong({ introSec, episodeSec: episodeSec > 30 ? episodeSec : job.durationSec, outroSec, skipSec, finishedSec: durationSec });
     if (wrong) throw new Error(wrong);
     const audioKey = await uploadBig(out, vinfo ? "video/mp4" : "audio/mpeg");
-    await api("POST", `/api/agent/episode-voiced/${id}/done`, { audioKey, sizeBytes, durationSec, introText, ...(skipSec ? { skipSec } : {}), ...(vinfo ? { video: true } : {}) });
+    await api("POST", `/api/agent/episode-voiced/${id}/done`, { claim: v.claim, audioKey, sizeBytes, durationSec, introText, ...(skipSec ? { skipSec } : {}), ...(vinfo ? { video: true } : {}) });
     console.log(`${tag}: done (${Math.round(sizeBytes / 1048576)}MB, ${durationSec}s)`);
   } catch (err) {
     console.warn(`${tag} failed: ${(err as Error).message}`);
-    await api("POST", `/api/agent/episode-voiced/${id}/failed`, { error: (err as Error).message }).catch(() => {});
+    await api("POST", `/api/agent/episode-voiced/${id}/failed`, { claim: v.claim, error: (err as Error).message }).catch(() => {});
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }

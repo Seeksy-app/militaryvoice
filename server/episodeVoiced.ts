@@ -12,10 +12,12 @@
  * Nothing is posted anywhere, nothing is emailed, and YouTube is never touched.
  */
 import type { Express, RequestHandler } from "express";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import crypto from "node:crypto";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
 import { hostedShows, hostedEpisodes, showTranscripts, recordings, type VoicedPreset } from "../shared/schema.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
+import { readSetting, takeSetting, writeSetting, type Tx } from "./settingClaim.js";
 import { wantsBookends } from "./hosting.js";
 import { madeFileInPlace, wrongShow } from "./voicedShowGuard.js";
 import { readSkip, skipMismatch } from "./voicedSkip.js";
@@ -29,6 +31,8 @@ export interface Swap {
   status: "queued" | "running" | "done" | "failed";
   queuedAt: string;
   startedAt?: string;
+  /** Which taking of the job this is. Only the lane that was given it can finish or fail the job. */
+  claim?: string;
   doneAt?: string;
   error?: string;
   /** Left blank: the worker names the guest from the conversation (an imported episode has none on file). */
@@ -61,24 +65,19 @@ async function presetOf(ownerEmail: string): Promise<VoicedPreset | null> {
 const now = () => new Date().toISOString();
 
 /**
- * Taking a job, finishing it and failing it, one at a time across every server: the worker has several lanes, and on 23 Dec
- * two of them took episode 318 in the same instant. Everything inside goes through `tx`, so it needs no second connection.
+ * The worker's answer for a job, with the job's record held until we're done. Null unless the job is still being made AND
+ * the answer is from the lane that holds it: each time a job is taken it gets its own `claim`, which the worker sends back.
  */
-type Tx = Parameters<Parameters<typeof inTransaction>[0]>[0];
-const oneAtATime = <T,>(fn: (tx: Tx) => Promise<T>): Promise<T> => inTransaction(async (tx) => {
-  await tx.execute(sql`select pg_advisory_xact_lock(hashtext('voiced-swap'))`);
-  return fn(tx);
-});
-async function readIn(tx: Tx, key: string): Promise<unknown> {
-  const rows = (await tx.execute(sql`select value from site_settings where key = ${key}`)) as unknown as { value: string | null }[];
-  try { return JSON.parse(rows[0]?.value || "null"); } catch { return null; }
+async function heldSwap(tx: Tx, id: number, claim: unknown): Promise<Swap | null> {
+  let s: Swap | null = null;
+  try { s = JSON.parse((await readSetting(tx, swapKey(id), true)) || "null") as Swap | null; } catch { s = null; }
+  return s?.status === "running" && !!s.claim && s.claim === claim ? s : null;
 }
-const writeIn = (tx: Tx, key: string, v: unknown) => tx.execute(sql`insert into site_settings (key, value) values (${key}, ${JSON.stringify(v)}) on conflict (key) do update set value = excluded.value`);
-const swapIn = async (tx: Tx, id: number) => (await readIn(tx, swapKey(id))) as Swap | null;
 async function finishIn(tx: Tx, id: number, s: Swap) {
-  await writeIn(tx, swapKey(id), s);
-  const q = (await readIn(tx, QUEUE)) as { ids?: number[] } | null;
-  await writeIn(tx, QUEUE, { ids: (Array.isArray(q?.ids) ? q.ids : []).filter((n) => n !== id) });
+  await writeSetting(tx, swapKey(id), JSON.stringify(s));
+  let ids: number[] = [];
+  try { ids = (JSON.parse((await readSetting(tx, QUEUE, true)) || "{}") as { ids?: number[] }).ids ?? []; } catch { ids = []; }
+  await writeSetting(tx, QUEUE, JSON.stringify({ ids: ids.filter((n) => n !== id) }));
 }
 
 /** The next queued swap for the worker (one at a time), with everything it needs; null when there is none. */
@@ -90,7 +89,12 @@ export async function claimVoicedSwap(): Promise<null | {
   const ids = await getQueue();
   if (!ids.length) return null;
   // One at a time: nothing starts while another is running (unless that one has gone quiet).
-  const swaps = await Promise.all(ids.map(async (id) => ({ id, s: await getSwap(id) })));
+  const swaps = await Promise.all(ids.map(async (id) => {
+    const raw = await readSetting(db, swapKey(id));
+    let s: Swap | null = null;
+    try { s = JSON.parse(raw || "null") as Swap | null; } catch { s = null; }
+    return { id, raw, s };
+  }));
   const live = swaps.some(({ s }) => s?.status === "running" && s.startedAt && Date.now() - Date.parse(s.startedAt) < STALE_MS);
   if (live) return null;
   const next = swaps.find(({ s }) => s && (s.status === "queued" || s.status === "running"));
@@ -99,19 +103,14 @@ export async function claimVoicedSwap(): Promise<null | {
   const [sh] = e ? await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1) : [];
   const preset = sh ? await presetOf(sh.email) : null;
   const src = e ? (e.audioKey ? await signedRecordingUrl(e.audioKey, 6 * 3600).catch(() => "") : e.audioUrl) : "";
-  // Ours only if the record is still as we read it above: when two lanes get here together, the second finds it taken.
-  const seen = next.s;
-  const mine = await oneAtATime(async (tx) => {
-    const s = await swapIn(tx, next.id);
-    if (!s || s.status !== seen.status || s.startedAt !== seen.startedAt || s.queuedAt !== seen.queuedAt) return false;
-    if (!e || !sh || !preset || !src) {
-      await finishIn(tx, next.id, { ...s, status: "failed", error: "The episode, its show's voiced intro, or its audio couldn't be found." });
-      return false;
-    }
-    await writeIn(tx, swapKey(next.id), { ...s, status: "running", startedAt: now(), error: undefined });
-    return true;
-  });
-  if (!mine || !e || !sh || !preset || !src) return null;
+  if (!e || !sh || !preset || !src) {
+    const gone: Swap = { ...next.s, status: "failed", error: "The episode, its show's voiced intro, or its audio couldn't be found." };
+    if (await takeSetting(swapKey(next.id), next.raw, JSON.stringify(gone))) await putQueue((await getQueue()).filter((n) => n !== next.id));
+    return null;
+  }
+  // Ours only if the record still says what we read above: when two lanes get here together, one gets it.
+  const claim = crypto.randomUUID();
+  if (!(await takeSetting(swapKey(next.id), next.raw, JSON.stringify({ ...next.s, status: "running", startedAt: now(), claim, error: undefined } satisfies Swap)))) return null;
   // What was said in it, when Ask my show has already listened; otherwise the worker listens.
   let transcript: { speaker: string; text: string; startSec: number; endSec: number }[] = [];
   try {
@@ -126,7 +125,7 @@ export async function claimVoicedSwap(): Promise<null | {
     id: e.id, title: e.title, durationSec: e.durationSec, audioUrl: src, transcript,
     voiced: {
       ...preset, intro: true, outro: !!preset.outroAudioKey, guestName: guest, findGuest: !guest || undefined, soloCheck: undefined,
-      introText: next.s.introText?.trim() || undefined, title: e.title, skipSec: next.s.skipSec || undefined,
+      introText: next.s.introText?.trim() || undefined, title: e.title, skipSec: next.s.skipSec || undefined, claim,
       bedUrl: await sign(preset.bedKey), outroAudioUrl: preset.outroAudioKey ? await sign(preset.outroAudioKey) : undefined,
       cardBgUrl: await sign(preset.cardBgKey), logoUrl: await sign(preset.logoKey),
     },
@@ -158,7 +157,7 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
       out.push({
         id: e.id, number: e.episodeNumber, title: e.title, status: e.status, publishedAt: e.publishedAt, durationSec: e.durationSec, sizeBytes: e.sizeBytes,
         hasOurFile: !!e.audioKey, hasOwnIntro: !!e.introKey, showBookendsApply: wantsBookends(sh, e), recordingId: e.recordingId ?? null,
-        libraryVoicedEdit: libraryEdit, swap: swap ? { status: swap.status, queuedAt: swap.queuedAt, doneAt: swap.doneAt ?? null, error: swap.error ?? null, introText: swap.introText ?? null, skipSec: swap.skipSec ?? 0, restored: !!swap.restoredAt } : null,
+        libraryVoicedEdit: libraryEdit, swap: swap ? { status: madeFileInPlace(swap) ? "done" : swap.status, queuedAt: swap.queuedAt, doneAt: swap.doneAt ?? null, error: madeFileInPlace(swap) ? null : swap.error ?? null, introText: swap.introText ?? null, skipSec: swap.skipSec ?? 0, restored: !!swap.restoredAt } : null,
       });
     }
     res.json({
@@ -228,10 +227,10 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     const sizeBytes = Math.round(Number(req.body?.sizeBytes));
     const durationSec = Math.round(Number(req.body?.durationSec));
     if (!(sizeBytes > 100_000) || !(durationSec > 30)) return res.status(400).json({ message: "That file is too small to be an episode." });
-    const out = await oneAtATime(async (tx): Promise<{ status: number; body: object }> => {
-      const swap = await swapIn(tx, id);
+    const out = await inTransaction(async (tx): Promise<{ status: number; body: object }> => {
+      const swap = await heldSwap(tx, id, req.body?.claim);
       const [e] = await tx.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
-      if (!swap || swap.status !== "running" || !e) return { status: 409, body: { message: "Nothing is waiting for that." } };
+      if (!swap || !e) return { status: 409, body: { message: "Nothing is waiting for that." } };
       // A worker from before skipSec would have left the opening in: its file is not put in place.
       if (skipMismatch(swap.skipSec, req.body?.skipSec)) return { status: 409, body: { message: "That file wasn't cut where it was asked to be, so it was not used." } };
       const prev = { audioKey: e.audioKey, audioUrl: e.audioUrl, mime: e.mime, sizeBytes: e.sizeBytes, durationSec: e.durationSec, bookends: e.bookends };
@@ -246,10 +245,10 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
   });
   app.post("/api/agent/episode-voiced/:id/failed", requireAgent, async (req, res) => {
     const id = Number(req.params.id);
-    const ignored = await oneAtATime(async (tx) => {
-      const swap = await swapIn(tx, id);
-      // Only a job that is still being made can fail: a late word from a second copy never undoes a finished one's record.
-      if (swap?.status !== "running") return true;
+    const ignored = await inTransaction(async (tx) => {
+      const swap = await heldSwap(tx, id, req.body?.claim);
+      // A late word from a lane that doesn't hold the job never changes its record.
+      if (!swap) return true;
       await finishIn(tx, id, { ...swap, status: "failed", error: String(req.body?.error ?? "It didn't finish.").slice(0, 300) });
       return false;
     });

@@ -35,6 +35,8 @@ export interface VoicedBookends {
   findGuest?: boolean;
   /** A published episode only: the second it starts at, when our intro takes the place of its old opening theme. */
   skipSec?: number;
+  /** Sent back with the result, so the server knows it is from the lane that holds the job. */
+  claim?: string;
   /** Use these words for the intro instead of writing one. */
   introText?: string;
   /** The podcaster's own pattern for the intro (DEFAULT_INTRO when not set), and this episode's title for {title}. */

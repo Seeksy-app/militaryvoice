@@ -10,7 +10,8 @@
 // (set the first time this runs) are left alone unless marked "want": no surprise emails about last week.
 import { getLayoutDefault } from "./layoutDefault.js";
 import type { Express, RequestHandler } from "express";
-import { storage } from "./storage.js";
+import { db, storage } from "./storage.js";
+import { readSetting, takeSetting } from "./settingClaim.js";
 import { bookingTimes } from "./booth.js";
 import { dxEventIds } from "./digitalExperience.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
@@ -36,7 +37,8 @@ export async function claimRadioShowCut(): Promise<RadioCutJob | null> {
     const signups = (await storage.listSignups(eventId)).filter((x) => x.status !== "cancelled" && x.showFormat !== "prerecorded" && x.id !== 60 && x.email);
     let recs: { id: number; url: string; startMs: number; durMs: number; status: string; signupId: number | null }[] | null = null;
     for (const s of signups.sort((a, b) => a.slotIndex - b.slotIndex)) {
-      const state = ((await storage.getSetting(stateKey(s.id))) ?? "").trim();
+      const was = await readSetting(db, stateKey(s.id));
+      const state = was.trim();
       const t = bookingTimes(ev, s);
       const endedRaw = await storage.getSetting(`dx:ended:${s.id}`);
       const ended = endedRaw ? Date.parse(endedRaw) : 0;
@@ -63,7 +65,7 @@ export async function claimRadioShowCut(): Promise<RadioCutJob | null> {
         if (!open && now - showEnd > 3 * 3600_000) await storage.setSetting(stateKey(s.id), "missed");
         continue;
       }
-      await storage.setSetting(stateKey(s.id), `running:${new Date().toISOString()}`);
+      if (!(await takeSetting(stateKey(s.id), was, `running:${new Date().toISOString()}`))) continue; // another lane has it
       const day = new Date(ev.startAtUtc).toLocaleDateString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric" });
       return {
         signupId: s.id, title: `${s.podcastName} · MilitaryVoices Radio · ${day}`.slice(0, 160), durationSec: Math.round((showEnd - showStart) / 1000),

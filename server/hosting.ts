@@ -609,7 +609,7 @@ export async function claimEpisodeBookends(canStitch = false, canSegments = fals
       if (plan.hasMid && !canSegments) continue;
       if (e.bookendJob === "failed" || (e.bookendJob === "running" && e.bookendJobAt > stale)) continue;
       const got = await db.update(hostedEpisodes).set({ bookendJob: "running", bookendJobAt: now() })
-        .where(and(eq(hostedEpisodes.id, e.id), eq(hostedEpisodes.bookendJob, e.bookendJob))).returning({ id: hostedEpisodes.id });
+        .where(and(eq(hostedEpisodes.id, e.id), eq(hostedEpisodes.bookendJob, e.bookendJob), eq(hostedEpisodes.bookendJobAt, e.bookendJobAt))).returning({ id: hostedEpisodes.id });
       if (!got.length) continue;
       const keys = Array.from(new Set(plan.segs.map((x) => (x.key === "main" ? e.audioKey : x.key))));
       const sources = await Promise.all(keys.map((k) => signedRecordingUrl(k, 6 * 3600)));
