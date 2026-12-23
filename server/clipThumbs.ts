@@ -18,6 +18,8 @@ import type { Frames, Part } from "../shared/clipFraming.js";
 
 /** Set to "on" to pick for every clip that comes in or is edited. Anything else: only the clips an admin names. Pictures already made stay. */
 const SWITCH = "clip-thumbs";
+/** Set to "on" to let the worker measure faces (agent/faces.ts). Anything else: it never does, and nothing about a face is saved. Off until a lawyer has looked. */
+const FACES = "clip-thumb-faces";
 const TRIES = 3, STALE_MS = 10 * 60_000, MAX_JPG = 2_500_000;
 
 let ready: Promise<void> | null = null;
@@ -68,6 +70,7 @@ type Work = {
   view: "both" | "speaker" | null; whole: boolean; people: Part[] | null; cuts: boolean | null;
   auto: { vertical?: Frames; square?: Frames }; set: { vertical?: Frames; square?: Frames };
   redo?: { shape: PictureShape; at: number[]; frames: Frames | null; key: string }[];
+  faces?: true;
 };
 /** Until then an upload of their own wasn't marked as one, so an unmarked thumbnail from before is never drawn again. */
 const MARKED_SINCE = "2026-12-24T00:00:00.000Z";
@@ -123,6 +126,7 @@ async function workFor(job: Job, showName: (rec: RecordingRow) => Promise<string
 export function registerClipThumbs(app: Express, requireAgent: RequestHandler, requireAdmin: RequestHandler, deps: { showName: (rec: RecordingRow) => Promise<string> }): void {
   const trouble = (what: string, e: unknown) => console.error(`[clip thumbs] ${what}:`, String((e as { cause?: Error }).cause?.message ?? (e as Error).message).slice(0, 200));
   const isOn = async () => ((await storage.getSetting(SWITCH).catch(() => null)) ?? "").trim() === "on";
+  const facesOn = async () => ((await storage.getSetting(FACES).catch(() => null)) ?? "").trim() === "on";
   const idOf = (v: unknown) => { const id = Number(v); return Number.isInteger(id) && id > 0 && id < 2 ** 31 ? id : 0; };
   const isJpg = (b: Buffer) => b.length >= 1000 && b.length <= MAX_JPG && b[0] === 0xff && b[1] === 0xd8;
   const keyFor = (id: number, shape: string) => `show-assets/${Date.now()}-${crypto.randomBytes(6).toString("hex")}-clip-${id}-${shape}.jpg`;
@@ -147,7 +151,7 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
         const j = await claim(all);
         if (!j) break;
         const w = await workFor(j, deps.showName).catch((e) => { trouble(`clip ${j.clip_id}`, e); return "Couldn't read what the thumbnail needs."; });
-        if (w && typeof w !== "string") return res.json({ job: w });
+        if (w && typeof w !== "string") return res.json({ job: (await facesOn()) ? { ...w, faces: true } : w });
         await settle(j, w === null ? "theirs" : "failed", w === null ? {} : { error: w });
       }
       res.json({ job: null });
@@ -205,10 +209,14 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
   });
 
   /** Older clips: { clipIds: [...] }, up to 60. Thumbnails only. { clipIds, remove: true } takes our picks off again (never theirs). { on: true }
-   *  picks for every clip that comes in or is edited from then on; { on: false } stops that. The clips named here are done either way. */
+   *  picks for every clip that comes in or is edited from then on; { on: false } stops that. The clips named here are done either way. { faces: true | false }: whether faces may be measured. */
   app.post("/api/admin/clip-thumbs", requireAdmin, async (req, res) => {
     if (typeof req.body?.on === "boolean") {
       try { await storage.setSetting(SWITCH, req.body.on ? "on" : "off"); return res.json({ on: await isOn() }); }
+      catch (e) { trouble("switch", e); return res.status(502).json({ message: "Couldn't change that." }); }
+    }
+    if (typeof req.body?.faces === "boolean") {
+      try { await storage.setSetting(FACES, req.body.faces ? "on" : "off"); return res.json({ faces: await facesOn() }); }
       catch (e) { trouble("switch", e); return res.status(502).json({ message: "Couldn't change that." }); }
     }
     const ids: number[] = Array.from(new Set((Array.isArray(req.body?.clipIds) ? req.body.clipIds : []).map(idOf))).filter(Boolean) as number[];
@@ -246,7 +254,7 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
         try { result = JSON.parse(j.result); } catch { /* shown empty */ }
         return { clipId: Number(j.clip_id), status: j.status, tries: j.tries, updatedAt: j.updated_at, ...result, pictures };
       }));
-      res.json({ on: await isOn(), clips: clipsOut });
+      res.json({ on: await isOn(), faces: await facesOn(), clips: clipsOut });
     } catch (e) { trouble("admin list", e); res.status(502).json({ message: "Couldn't read those." }); }
   });
 }

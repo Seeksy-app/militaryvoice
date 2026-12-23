@@ -1,9 +1,11 @@
 // The thumbnail we pick for a clip (Andrew, 23 Dec 2026: "we need to get MUCH better at choosing a good thumbnail. Most … had his
 // eyes closed. OR cut off"). A lane of its own beside the job lanes: a clip never waits for it, and nothing that goes wrong here
-// touches the clip. For each person the face finder (agent/faces.ts) measures the RECORDING every half second (no captions over a
-// face): eyes, mouth, which way they face. Its eight best go to Claude, who sees what it can't: a hand over the mouth, hair or a
-// hat cut off. Both must say the eyes are open. Then all three shapes are drawn from those moments with the clip's framing and
-// title. No face found, or a face too small to measure: Claude looks at sixteen sharp moments alone.
+// touches the clip. For each person Claude looks at sixteen sharp, still moments of the RECORDING (no captions over a face), close
+// up, and says which have open eyes, nothing over the face and the whole head. Then all three shapes are drawn from those moments
+// with the clip's framing and title.
+// Off unless the server says so (job.faces; PM, 23 Dec: until a lawyer has looked): the face finder (agent/faces.ts) measures eyes,
+// mouth and which way they face every half second first, and its eight best go to Claude. Off, it isn't even loaded, and nothing
+// about a face is in what we save or log.
 // The server's half is server/clipThumbs.ts.
 import Anthropic from "@anthropic-ai/sdk";
 import fs from "node:fs/promises";
@@ -12,6 +14,7 @@ import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { titleBand, BAND_H } from "./clipBand.js";
 import { findPair, type FrameSet, halvesFor, movesIn, pictureIn, samePair, setCrop, setHalves, type Box } from "./pairFrame.js";
+import { clearOfTag, cutsTag, tightTag } from "./nameTag.js";
 import { textPath } from "../server/textPath.js";
 import { faceFinder, headOf, type Face, type FaceFinder } from "./faces.js";
 
@@ -24,6 +27,7 @@ export type ThumbJob = {
   clipId: number; /** Ours until somebody asks again: sent back with the result. */ claim: string; look: string; url: string; startSec: number; endSec: number; shapes: Shape[]; title: string; subtitle: string;
   view: "both" | "speaker" | null; /** The whole picture on purpose ("side by side"): nobody is framed. */ whole?: boolean;
   people: Part[] | null; cuts: boolean | null;
+  /** Measure faces (agent/faces.ts). Never without this. */ faces?: boolean;
   auto: { vertical?: FrameSet; square?: FrameSet }; set: { vertical?: FrameSet; square?: FrameSet };
   /** Thumbnails they made themselves, of the clip before this edit: to draw again. at: seconds from the clip's start as it is now. key: which one it was. */
   redo?: { shape: Shape; at: number[]; frames: FrameSet | null; key: string }[];
@@ -33,11 +37,11 @@ export type ThumbPicture = { shape: Shape; jpg: Buffer; at: number[]; top: numbe
 export type ThumbResult = { pictures: ThumbPicture[]; redone: ThumbPicture[]; costUsd: number; asks: number; note: string };
 
 const SIZE: Record<Shape, [number, number]> = { vertical: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
-const LOOKS = 16, MEASURED = 8, CELL = 336, COLS = 4;
+const LOOKS = 16, MEASURED = 8;
 /** A face narrower than this, in the recording's pixels: the eyes can't be measured (blinks and open eyes read the same at 31, apart at 47). */
 const SMALL_FACE = 44;
 /** Eyes need the better one; finding where somebody sits doesn't, and costs a twentieth. */
-const MODEL = (tool: string) => (tool === "heads" ? "claude-haiku-5-5" : process.env.THUMB_MODEL || "claude-sonnet-5-6");
+const MODEL = (tool: string) => (tool !== "thumbnail_picks" ? "claude-haiku-5-5" : process.env.THUMB_MODEL || "claude-sonnet-5-6");
 /** The model our other looks use, asked the way they ask, for when the newer one refuses. */
 const BACKUP = "claude-sonnet-5";
 /** Dollars per million tokens in and out (the pricing page, 23 Dec 2026): Sonnet, else Haiku 5.5. */
@@ -103,7 +107,7 @@ export function bestMoments(ranked: ({ worth: number; shut: boolean } | null)[],
 }
 
 /** What the judge said of one numbered picture. head: a box in that picture, as fractions. */
-export type Verdict = { n: number; eyes: "open" | "half" | "closed"; looking: "camera" | "away" | "down"; mouth: "relaxed" | "smiling" | "talking"; covered: boolean; whole_head: boolean; sharp: boolean; x: number; y: number; w: number; h: number };
+export type Verdict = { n: number; eyes: "open" | "half" | "closed"; looking: "camera" | "away" | "down"; mouth: "relaxed" | "smiling" | "talking"; /** Missing: as calm. */ look?: "warm" | "calm" | "tense"; covered: boolean; whole_head: boolean; sharp: boolean; x: number; y: number; w: number; h: number };
 export function verdictsOf(v: unknown, count: number): Verdict[] {
   const list = (v as { picks?: unknown } | null)?.picks;
   if (!Array.isArray(list)) return [];
@@ -118,9 +122,12 @@ export function verdictsOf(v: unknown, count: number): Verdict[] {
 export const isGood = (v: Verdict) => v.eyes === "open" && !v.covered && v.whole_head && v.sharp && v.looking === "camera" && v.mouth !== "talking";
 /** Never a thumbnail: worse than the frame the page shows without one. */
 export const isBad = (v: Verdict) => v.eyes === "closed" || v.covered;
-/** The best of what was seen. The judge's own order only settles a tie, so one slip in it can't put shut eyes first. */
+/**
+ * The best of what was seen. Two as good as each other: a warm or calm face before a frown or raised brows. The judge's own order only
+ * settles what's still a tie, so one slip in it can't put shut eyes first.
+ */
 export function bestOf<T extends { v: Verdict; order: number }>(all: T[]): T | null {
-  const worth = ({ v, order }: T) => (v.eyes === "open" ? 0 : v.eyes === "half" ? -40 : -200) - (v.covered ? 200 : 0) - (v.whole_head ? 0 : 60) - (v.looking === "camera" ? 0 : v.looking === "away" ? 12 : 25) - (v.mouth === "talking" ? 10 : 0) - (v.sharp ? 0 : 20) - order;
+  const worth = ({ v, order }: T) => (v.eyes === "open" ? 0 : v.eyes === "half" ? -40 : -200) - (v.covered ? 200 : 0) - (v.whole_head ? 0 : 60) - (v.looking === "camera" ? 0 : v.looking === "away" ? 12 : 25) - (v.mouth === "talking" ? 10 : 0) - (v.look === "tense" ? 9 : 0) - (v.sharp ? 0 : 20) - order;
   return [...all].filter((x) => !isBad(x.v)).sort((a, b) => worth(b) - worth(a))[0] ?? null;
 }
 
@@ -186,6 +193,7 @@ const TOOL = {
             eyes: { type: "string", enum: ["open", "half", "closed"], description: "Look closely at each eye. closed: a blink, or looking down so far the eyes look shut. half: partly shut." },
             looking: { type: "string", enum: ["camera", "away", "down"], description: "camera: at or near the lens or the screen." },
             mouth: { type: "string", enum: ["relaxed", "smiling", "talking"], description: "talking: caught in the middle of a word." },
+            look: { type: "string", enum: ["warm", "calm", "tense"], description: "warm: smiling, or relaxed and interested. calm: neither. tense: a frown, raised brows, a grimace." },
             covered: { type: "boolean", description: "A hand, a cup or anything else over part of the face. A microphone below the chin is fine." },
             whole_head: { type: "boolean", description: "All of the head is in the picture, hair to chin, nothing cut by an edge." },
             sharp: { type: "boolean", description: "The face is in focus, not blurred by moving." },
@@ -194,7 +202,7 @@ const TOOL = {
             w: { type: "number", description: "Width, 0 to 1." },
             h: { type: "number", description: "Height, 0 to 1." },
           },
-          required: ["n", "eyes", "looking", "mouth", "covered", "whole_head", "sharp", "x", "y", "w", "h"],
+          required: ["n", "eyes", "looking", "mouth", "look", "covered", "whole_head", "sharp", "x", "y", "w", "h"],
         },
       },
     },
@@ -216,12 +224,28 @@ const FIND = {
   },
 };
 export const ASK_PICK = (n: number) => `These are ${n} numbered moments of the same person in a podcast video, left to right, then down. Choose the 3 that would make the best thumbnail for their clip.
-What matters, in this order: both eyes clearly open; nothing over the face; the whole head in the picture; the face sharp; looking at the camera; the mouth relaxed or smiling, not caught in the middle of a word; a warm or interested look before a frown or a grimace.
+What matters, in this order: both eyes clearly open; nothing over the face; the whole head in the picture; the face sharp; looking at the camera; the mouth relaxed or smiling, not caught in the middle of a word; a warm or relaxed look before a frown, raised brows or a grimace.
 Check the eyes in each picture before you choose. If fewer than 3 are any good, still give the 3 least bad and say honestly what each shows. Answer with the thumbnail_picks tool only.`;
 const ASK_FIND = (n: number) => `These are ${n} numbered moments of one video, left to right, then down. In each, find the head of the main person: whoever is talking or, if you can't tell, whoever is largest. Answer with the heads tool only.`;
 
+const TAGS = {
+  name: "name_tags",
+  description: "Where a name tag is drawn on each numbered picture.",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      tags: {
+        type: "array", description: "One for each picture with a name tag on it. Empty when there is none.",
+        items: { type: "object", properties: { n: { type: "integer" }, x: { type: "number", description: "Left edge of a tight box round all of the tag, its card and every line of its words, 0 to 1 of that one picture's square." }, y: { type: "number" }, w: { type: "number" }, h: { type: "number" } }, required: ["n", "x", "y", "w", "h"] },
+      },
+    },
+    required: ["tags"],
+  },
+};
+const ASK_TAGS = (n: number) => `${n === 1 ? "This is a picture" : `These are ${n} numbered pictures, left to right,`} from a podcast video. The studio may have drawn a name tag over the picture: the person's name, often with their show or title under it, on a small card or as plain words, mostly in a bottom corner. Find it in each picture. Writing on a shirt, a wall or a microphone is not a name tag. Answer with the name_tags tool only.`;
+
 /** A question about one contact sheet. The tool's own answer, or null when it wouldn't. */
-export type Ask = (sheet: Buffer, prompt: string, tool: typeof TOOL | typeof FIND) => Promise<{ input: unknown; costUsd: number }>;
+export type Ask = (sheet: Buffer, prompt: string, tool: typeof TOOL | typeof FIND | typeof TAGS) => Promise<{ input: unknown; costUsd: number }>;
 export const askClaude: Ask = async (sheet, prompt, tool) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("no key to ask with");
@@ -243,7 +267,7 @@ export const askClaude: Ask = async (sheet, prompt, tool) => {
 };
 
 /** Numbered squares, each a cut of one moment with nothing left out, so a box in a square can be put back into the recording. */
-async function sheetOf(shots: Shot[], cells: { shot: number; cut: Box }[], W: number, H: number): Promise<{ jpg: Buffer; back: (n: number, b: Part) => Box }> {
+async function sheetOf(shots: Shot[], cells: { shot: number; cut: Box }[], W: number, H: number, CELL = 336, COLS = 4): Promise<{ jpg: Buffer; back: (n: number, b: Part) => Box }> {
   const rows = Math.ceil(cells.length / COLS), at = cells.map(({ cut }) => { const k = Math.min(CELL / cut.w, CELL / cut.h); return { k, dx: (CELL - cut.w * k) / 2, dy: (CELL - cut.h * k) / 2 }; });
   const tiles = await Promise.all(cells.map(async ({ shot, cut }, i) => ({
     input: await sharp(shots[shot].file).extract(whole(cut, W, H)).resize(Math.max(1, Math.round(cut.w * at[i].k)), Math.max(1, Math.round(cut.h * at[i].k)), { fit: "fill" }).toBuffer(),
@@ -307,7 +331,7 @@ export async function makeThumbs(job: ThumbJob, run: Run, ask: Ask = askClaude, 
     const people: Person[] = both || (two && (job.shapes.includes("wide") || job.whole)) ? two!.map((room, i) => ({ room, frame: both ? frameOf(i, 2) : i === theirs ? one : null })) : [{ room: theirs >= 0 ? two![theirs] : job.people?.length === 1 && !job.cuts ? px(job.people[0], W, H) : all, frame: one }];
 
     // Every moment measured, each person in their own picture: read once for both, one at a time, so the box keeps its other cores.
-    const find = await finder(), measured: (Face | null)[][] = people.map(() => shots.map(() => null));
+    const find = job.faces ? await finder() : null, measured: (Face | null)[][] = people.map(() => shots.map(() => null));
     if (find && job.shapes.length) for (const [k, s] of Array.from(shots.entries())) {
       const { data, info } = await sharp(s.file).removeAlpha().raw().toBuffer({ resolveWithObject: true }), img = { data: new Uint8Array(data.buffer, data.byteOffset, data.length), w: info.width, h: info.height };
       for (const [i, p] of Array.from(people.entries())) {
@@ -336,11 +360,12 @@ export async function makeThumbs(job: ThumbJob, run: Run, ask: Ask = askClaude, 
         let cells = [...(wide ? again : []), ...more].sort((a, b) => a - b).map((shot) => ({ shot, cut: wide ? p.room : near(shot) ?? p.room }));
         cells.forEach((c) => had.add(c.shot));
         if (!cells.length) break;
-        if (!f && !ranked) {
-          // We don't know where they are, or the camera changes: find them first, or their eyes are a few dots.
+        if (!ranked && !wide) {
+          // Find their head first, for a close look: from where they usually sit, their eyes are a few dots.
           const s = await sheetOf(shots, cells, W, H), a = await ask(s.jpg, ASK_FIND(cells.length), FIND); asks++; costUsd += a.costUsd; keep?.(`find-${i}-${round}`, s.jpg);
           const heads = ((a.input as { heads?: { n: number; x: number; y: number; w: number; h: number }[] } | null)?.heads ?? []).filter((h) => Number.isInteger(h?.n) && h.n >= 1 && h.n <= cells.length && [h.x, h.y, h.w, h.h].every((k) => typeof k === "number" && k >= 0 && k <= 1) && h.w > 0.01 && h.h > 0.01);
-          cells = heads.map((h) => { const b = s.back(h.n, h); return { shot: cells[h.n - 1].shot, cut: area({ x: b.x - b.w * 0.45, y: b.y - b.h * 0.4, w: b.w * 1.9, h: b.h * 1.9 }) }; });
+          // Where the clip is framed we know somebody sits, so a moment they weren't found in is looked at as it is.
+          cells = cells.flatMap((c, k) => { const h = heads.find((x) => x.n === k + 1), b = h && s.back(h.n, h); return b ? [{ shot: c.shot, cut: area({ x: b.x - b.w * 0.45, y: b.y - b.h * 0.4, w: b.w * 1.9, h: b.h * 1.9 }) }] : f ? [c] : []; });
           if (!cells.length) continue;
         }
         const s = await sheetOf(shots, cells, W, H), a = await ask(s.jpg, ASK_PICK(cells.length), TOOL); asks++; costUsd += a.costUsd; keep?.(`sheet-${i}-${round}`, s.jpg);
@@ -359,9 +384,32 @@ export async function makeThumbs(job: ThumbJob, run: Run, ask: Ask = askClaude, 
     };
     const main = !both && people.length === 2 ? Math.max(0, theirs) : 0, found = job.shapes.length ? await Promise.all(people.map(look)) : null;
     // Somebody we found no good moment for: with two, the other's moment is used for both rather than none at all.
-    const picks = found && (found[main].pick || (both && found[1].pick)) ? (found.map((f, i) => f.pick ?? found[1 - i]?.pick ?? null) as (Pick | null)[]) : null, none = found && !picks ? "no moment with their eyes open" : "";
-    if (none && !job.redo?.length) throw new Error(none);
-    const note = picks ? found!.map((f, i) => `person ${i + 1}: ${f.pick ? `${f.pick.t}s eyes ${f.pick.v.eyes}, ${f.pick.v.looking}, ${f.pick.v.mouth}${f.pick.v.whole_head ? "" : ", head cut in the recording"}` : "nothing good"} of ${f.seen}${f.measured ? ` (${measured[i].filter(Boolean).length} measured)` : ""}`).join("; ") : "";
+    const picks = found && (found[main].pick || (both && found[1].pick)) ? (found.map((f, i) => f.pick ?? found[1 - i]?.pick ?? null) as (Pick | null)[]) : null, none = found && !picks ? "no moment good enough to use" : "";
+    if (none && !job.redo?.length) throw Object.assign(new Error(none), { final: true });
+    // What was seen of a face is only told when faces may be measured.
+    const note = picks ? found!.map((f, i) => !job.faces ? `person ${i + 1}: ${f.pick ? `${f.pick.t}s` : "nothing used"}, ${f.seen} moments looked at` : `person ${i + 1}: ${f.pick ? `${f.pick.t}s eyes ${f.pick.v.eyes}, ${f.pick.v.looking}, ${f.pick.v.mouth}${f.pick.v.whole_head ? "" : ", head cut in the recording"}` : "nothing good"} of ${f.seen}${f.measured ? ` (${measured[i].filter(Boolean).length} measured)` : ""}`).join("; ") : "";
+
+    // Their name tag, on the very pictures that are drawn. Not found, or the question fails: drawn as before.
+    const tags: (Box | null)[] = people.map(() => null);
+    if (picks && !job.whole && job.shapes.some((s) => s !== "wide")) try {
+      const cells = people.flatMap((p, i) => (picks[i] && (both || i === main) ? [{ i, shot: picks[i]!.shot, cut: p.room }] : []));
+      const s = await sheetOf(shots, cells, W, H, 640, 2), a = await ask(s.jpg, ASK_TAGS(cells.length), TAGS); asks++; costUsd += a.costUsd; keep?.("tags", s.jpg);
+      const grey = async (k: number) => { const { data, info } = await sharp(shots[k].file).greyscale().raw().toBuffer({ resolveWithObject: true }); return { data: new Uint8Array(data), w: info.width, h: info.height }; };
+      for (const t of (a.input as { tags?: (Part & { n: number })[] } | null)?.tags ?? []) {
+        const c = cells[t?.n - 1];
+        if (!c || tags[c.i] || ![t.x, t.y, t.w, t.h].every((k) => typeof k === "number" && k >= 0 && k <= 1) || t.w < 0.03 || t.h < 0.01 || t.h > 0.3) continue;
+        // Between cameras, another moment is another picture.
+        const others = job.cuts || c.cut === all ? [] : [0.1, 0.3, 0.5, 0.7, 0.9].map((k) => Math.floor(shots.length * k)).filter((k) => k !== c.shot);
+        tags[c.i] = tightTag(s.back(t.n, t), await Promise.all([c.shot, ...others].map(grey)), c.cut);
+      }
+    } catch (err) { console.warn(`[thumbs ${job.clipId}] name tags not looked for: ${(err as Error).message.slice(0, 160)}`); }
+    /** The cut, moved so the tag is all in or all out. The head comes first: no such cut, and it stays as it was. */
+    const past = (cut: Box | null, head: Box | null, i: number, room: Box): Box | null => {
+      const tag = tags[i];
+      if (!cut || !tag || !head || !cutsTag(cut, tag)) return cut;
+      for (const [air, sides] of AIR) { const need = withAir(head, room, air, sides), c = need.w <= room.w && need.h <= room.h ? clearOfTag(cut, need, tag, room) : null; if (c) return c; }
+      return cut;
+    };
 
     const draw = async (shot: number, cut: Box, to: { w: number; h: number }) => {
       const k = to.h / cut.h, img = sharp(shots[shot].file).extract(whole(cut, W, H)).resize(Math.round(to.w), Math.round(to.h), { fit: "fill", kernel: "lanczos3" });
@@ -396,7 +444,7 @@ export async function makeThumbs(job: ThumbJob, run: Run, ask: Ask = askClaude, 
         const halves = set ? setHalves(set, two!, src, SW, SH, top) : halvesFor(two!, SW, SH, top, heads as [Box | null, Box | null]);
         const places = halves?.map((h) => h.to) ?? setHalves([[{ x: 0.5, y: 0.5, h: 1 }], [{ x: 0.5, y: 0.5, h: 1 }]], [all, all], src, SW, SH, top).map((h) => h.to);
         for (const i of [0, 1] as const) {
-          const to = places[i], aspect = to.w / to.h, room = two![i], start = halves?.[i].crop ?? setCrop({ x: mid(room).x / W, y: mid(room).y / H, h: 1 }, room, aspect, src), cut = heads[i] && !fixed ? keepHead(start, heads[i]!, room, aspect) : start;
+          const to = places[i], aspect = to.w / to.h, room = two![i], start = halves?.[i].crop ?? setCrop({ x: mid(room).x / W, y: mid(room).y / H, h: 1 }, room, aspect, src), cut = heads[i] && !fixed ? past(keepHead(start, heads[i]!, room, aspect), heads[i], i, room) : start;
           layers.push({ input: cut ? await draw(picks[i]!.shot, cut, to) : await fitted(shots[picks[i]!.shot].file, allOfHead(heads[i]!, room, aspect), Math.round(to.w), Math.round(to.h)), left: Math.round(to.x), top: Math.round(to.y) });
         }
         at = picks.map((p) => p!.t);
@@ -407,7 +455,7 @@ export async function makeThumbs(job: ThumbJob, run: Run, ask: Ask = askClaude, 
         let room = people[main].room;
         // Between cameras, two may be side by side at this moment: then only the one we picked is in the picture.
         if (room === all && head) { const { data, info } = await sharp(shots[p.shot].file).resize(480).removeAlpha().raw().toBuffer({ resolveWithObject: true }), rgb = new Uint8Array(data), pair = findPair(rgb, info.width, info.height), k = W / info.width; if (pair && !pair.edges) { const r = [pair.first, pair.second].map((t) => { const b = pictureIn(rgb, info.width, t); return { x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k }; }).find((t) => mid(head).x >= t.x && mid(head).x <= t.x + t.w && mid(head).y >= t.y && mid(head).y <= t.y + t.h); if (r) room = r; } }
-        const start = set ? setCrop(set[0][0], room, aspect, src) : head ? frameHead(head, room, aspect, src) : setCrop({ x: mid(room).x / W, y: mid(room).y / H, h: 1 }, room, aspect, src), cut = head && !fixed ? keepHead(start, head, room, aspect) : start;
+        const start = set ? setCrop(set[0][0], room, aspect, src) : head ? frameHead(head, room, aspect, src) : setCrop({ x: mid(room).x / W, y: mid(room).y / H, h: 1 }, room, aspect, src), cut = head && !fixed ? past(keepHead(start, head, room, aspect), head, main, room) : start;
         layers.push({ input: cut ? await draw(p.shot, cut, { w: SW, h: sh }) : await fitted(shots[p.shot].file, allOfHead(head!, room, aspect), SW, sh), left: 0, top });
         at = [p.t];
       }
@@ -470,9 +518,9 @@ export async function thumbLane(api: Api, run: Run, ask: Ask = askClaude): Promi
           await api("POST", `/api/agent/clip-thumbs/${job.clipId}/done`, { claim: job.claim, look: job.look, ms, costUsd: r.costUsd, asks: r.asks, note: r.note, pictures: r.pictures.map((p) => ({ shape: p.shape, at: p.at, top: p.top, split: p.split, jpg: p.jpg.toString("base64") })), redone: r.redone.map((p) => ({ shape: p.shape, at: p.at, jpg: p.jpg.toString("base64"), key: job.redo?.find((x) => x.shape === p.shape)?.key })) });
           console.log(`${tag} ${r.pictures.length} pictures in ${(ms / 1000).toFixed(1)}s, $${r.costUsd.toFixed(4)}: ${r.note}`);
         } catch (err) {
-          const e = err as Error & { costUsd?: number; asks?: number };
+          const e = err as Error & { costUsd?: number; asks?: number; final?: boolean };
           console.warn(`${tag} ${e.message.slice(0, 300)}`);
-          await api("POST", `/api/agent/clip-thumbs/${job.clipId}/failed`, { claim: job.claim, error: e.message.slice(0, 300), ms: Date.now() - t0, costUsd: e.costUsd ?? 0, asks: e.asks ?? 0, final: /eyes open/.test(e.message) }).catch(() => {});
+          await api("POST", `/api/agent/clip-thumbs/${job.clipId}/failed`, { claim: job.claim, error: e.message.slice(0, 300), ms: Date.now() - t0, costUsd: e.costUsd ?? 0, asks: e.asks ?? 0, final: e.final === true }).catch(() => {});
         }
       }
     } catch (err) {

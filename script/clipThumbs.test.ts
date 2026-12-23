@@ -2,7 +2,7 @@
 import test, { after } from "node:test"; import assert from "node:assert/strict"; import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"; import os from "node:os"; import path from "node:path"; import sharp from "sharp";
 import { allOfHead, bestMoments, bestOf, frameHead, isBad, isGood, keepHead, makeThumbs, patchScore, pickMoments, rankFaces, verdictsOf, withAir, type Ask, type ThumbJob, type Verdict } from "../agent/clipThumbs.js";
-import type { Box } from "../agent/pairFrame.js";
+import type { Box } from "../agent/pairFrame.js"; import { clearOfTag, cutsTag, tightTag } from "../agent/nameTag.js";
 const dir = mkdtempSync(path.join(os.tmpdir(), "thumb-test-")); after(() => rmSync(dir, { recursive: true, force: true }));
 const V: Verdict = { n: 1, eyes: "open", looking: "camera", mouth: "relaxed", covered: false, whole_head: true, sharp: true, x: 0.3, y: 0.2, w: 0.4, h: 0.5 };
 
@@ -23,6 +23,9 @@ test("the pick: open eyes before everything, never shut eyes or a hand over the 
   assert.equal(of({ n: 1, eyes: "half" }, { n: 2, mouth: "talking" }, { n: 3, looking: "down" })?.n, 2, "the judge's order is not the last word");
   assert.equal(of({ n: 1, whole_head: false }, { n: 2, looking: "away", mouth: "talking" })?.n, 2);
   assert.equal(of({ n: 5 }, { n: 6 })?.n, 5);
+  // Two as good as each other: a frown or raised brows comes second. Never before open eyes, or a mouth caught mid-word.
+  assert.equal(of({ n: 1, look: "tense" }, { n: 2, look: "warm" })?.n, 2); assert.equal(of({ n: 1, look: "tense" }, { n: 2 })?.n, 2);
+  assert.equal(of({ n: 1, look: "tense" }, { n: 2, look: "warm", mouth: "talking" })?.n, 1); assert.equal(of({ n: 1, look: "warm", eyes: "half" }, { n: 2, look: "tense" })?.n, 2);
   assert.ok(isGood(V) && !isGood({ ...V, mouth: "talking" }) && isBad({ ...V, covered: true }));
   assert.equal(verdictsOf({ picks: [V, { ...V }, { ...V, n: 40 }, { ...V, n: 2, x: 7 }, null, { ...V, n: 3 }] }, 16).length, 2);
   for (const bad of [null, {}, { picks: "3" }]) assert.deepEqual(verdictsOf(bad, 16), []);
@@ -69,7 +72,7 @@ test("two people: each from their own moment, whole heads, in all three shapes",
   // Their own framing for the tall one takes the top off the first person's head; the square goes by ours.
   const o = { calls: [] as string[] }, tight = [{ x: 0.26, y: 0.6, h: 0.4 }];
   const r = await makeThumbs({ ...JOB, set: { vertical: [tight, [{ x: 0.74, y: 0.6, h: 0.7 }]] }, auto: { square: [[{ x: 0.26, y: 0.5, h: 0.8 }], [{ x: 0.74, y: 0.5, h: 0.8 }]] } }, run, judge(o));
-  assert.deepEqual(r.pictures.map((p) => p.shape), ["vertical", "square", "wide"]); assert.ok(o.calls.length <= 4); assert.ok(r.costUsd > 0);
+  assert.deepEqual(r.pictures.map((p) => p.shape), ["vertical", "square", "wide"]); assert.deepEqual([...o.calls].sort(), ["heads", "heads", "name_tags", "thumbnail_picks", "thumbnail_picks"]); assert.ok(r.costUsd > 0);
   for (const p of r.pictures) {
     assert.ok(p.at[0] >= 3 && p.at[0] <= 7.1 && p.at[1] >= 12 && p.at[1] <= 16.1, JSON.stringify(p.at));
     const { width, height } = await sharp(p.jpg).metadata(); assert.deepEqual([width, height], p.shape === "vertical" ? [1080, 1920] : p.shape === "square" ? [1080, 1080] : [1920, 1080]);
@@ -90,8 +93,8 @@ test("an older clip we know nothing about, one person, and one that switches cam
   }
 });
 test("nobody with their eyes open: no thumbnail, and it says what was spent", async () => {
-  await assert.rejects(makeThumbs(JOB, run, judge({ calls: [], none: true })), (e: Error & { costUsd?: number }) => /eyes open/.test(e.message) && (e.costUsd ?? 0) > 0);
-  await assert.rejects(makeThumbs({ ...JOB, url: path.join(dir, "gone.mp4") }, run, judge({ calls: [] })), (e: Error) => !/eyes open/.test(e.message));
+  await assert.rejects(makeThumbs(JOB, run, judge({ calls: [], none: true })), (e: Error & { costUsd?: number }) => /good enough/.test(e.message) && (e.costUsd ?? 0) > 0);
+  await assert.rejects(makeThumbs({ ...JOB, url: path.join(dir, "gone.mp4") }, run, judge({ calls: [] })), (e: Error) => !/good enough/.test(e.message));
 });
 const face = (blink: number, more: object = {}) => ({ blink, lips: 0.01, yaw: 0, ...more }), flat = (n: number) => Array.from({ length: n }, () => ({ sharp: 10, moved: 1 }));
 test("measured faces: a blink is judged against that person's own eyes, and the best moments are spread out", () => {
@@ -110,8 +113,44 @@ test("measured faces: a blink is judged against that person's own eyes, and the 
 const finder = (blinkAt: (t: number, i: number) => number, seen: number[] = []) => async () => ({ faces: async (_img: unknown, room?: Box) => { const i = room && room.x > W * 0.4 ? 1 : 0, own = i ? B : A, k = (seen[i] = (seen[i] ?? 0) + 1) - 1; return [{ mesh: { x: own.x + own.w / 2 - 90, y: own.y + own.h * 0.3, w: 180, h: 200 }, score: 0.9, sure: 5, blink: blinkAt(k, i), lips: 0, smile: 0, frown: 0, yaw: 0 }]; } });
 test("measured shut is shut, whatever Claude says", async () => {
   const o = { calls: [] as string[] };
-  await assert.rejects(makeThumbs({ ...JOB, view: "speaker", shapes: ["square"], auto: { square: [[{ x: 0.26, y: 0.5, h: 0.8 }]] } }, run, judge(o), undefined, finder(() => 0.9)), /eyes open/);
+  await assert.rejects(makeThumbs({ ...JOB, faces: true, view: "speaker", shapes: ["square"], auto: { square: [[{ x: 0.26, y: 0.5, h: 0.8 }]] } }, run, judge(o), undefined, finder(() => 0.9)), /good enough/);
   assert.deepEqual(o.calls, [], "and Claude isn't asked");
+});
+test("no face is measured unless the server says so, and then nothing about one is told", async () => {
+  let opened = 0; const never = async () => { opened++; return null; }, one = { ...JOB, view: "speaker" as const, shapes: ["square" as const], auto: { square: [[{ x: 0.26, y: 0.5, h: 0.8 }]] } };
+  const off = await makeThumbs({ ...one, redo: [{ shape: "vertical", at: [5], frames: null, key: "k" }] }, run, judge({ calls: [] }), undefined, never);
+  assert.equal(opened, 0, "not even loaded"); assert.match(off.note, /^person 1: [\d.]+s, 16 moments looked at/); assert.doesNotMatch(off.note, /eyes|camera|mouth|relaxed|measured|head/);
+  await makeThumbs({ ...one, faces: true }, run, judge({ calls: [] }), undefined, never); assert.equal(opened, 1);
+});
+test("a name tag is all in or all out, with the head in it and the same proportions", () => {
+  const room: Box = { x: 100, y: 50, w: 860, h: 900 }, tag: Box = { x: 124, y: 852, w: 400, h: 74 }, head: Box = { x: 400, y: 200, w: 260, h: 340 };
+  const at = (cut: Box, need = head, t = tag) => { const c = clearOfTag(cut, need, t, room); if (c) { assert.ok(!cutsTag(c, t), JSON.stringify(c)); assert.ok(holds(c, need) && holds({ ...room, w: room.w + 1, h: room.h + 1 }, c)); assert.ok(Math.abs(c.w / c.h - cut.w / cut.h) < 0.001); } return c; };
+  const clean = { x: 200, y: 100, w: 700, h: 600 }; assert.equal(at(clean), clean, "clear of it already: left alone");
+  const up = at({ x: 200, y: 280, w: 700, h: 600 }, { ...head, y: 285 })!; assert.ok(up.y + up.h <= tag.y && Math.abs(up.h - 600) < 13, "moved up, above it");
+  const side = at({ x: 380, y: 60, w: 400, h: 880 }, { ...head, x: 560, y: 100, w: 200, h: 780 })!; assert.ok(side.x >= tag.x + tag.w, "no room above: past its side");
+  const wide = at({ x: 300, y: 60, w: 640, h: 880 }, { ...head, x: 380, y: 100, h: 780 })!; assert.ok(wide.x <= tag.x && wide.y + wide.h >= tag.y + tag.h, "no room there either: all of it shows");
+  assert.equal(at({ x: 300, y: 60, w: 640, h: 880 }, { x: 310, y: 70, w: 620, h: 860 }), null, "a head that fills it comes first");
+});
+test("a name tag in the recording: found from a rough guess, and no scrap of it in any thumbnail", async () => {
+  // A magenta card with dark lines for words, at the bottom left of each picture.
+  const tags = [A, B].map((b) => ({ x: b.x + 16, y: b.y + b.h - 66, w: 330, h: 50 })), file = path.join(dir, "tags.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", src, "-vf", tags.flatMap((t) => [box(t, "0xff00ff"), ...[0, 1, 2, 3, 4, 5].map((k) => box({ x: t.x + 14 + k * 52, y: t.y + 12, w: 36, h: 26 }, "0x101010"))]).join(","), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", "-pix_fmt", "yuv420p", file]);
+  const o = { calls: [] as string[] }, look = judge(o), z = 640 / 600, dx = (640 - 580 * z) / 2, rough = { x: (30 * z + dx) / 640, y: (540 * z) / 640, w: (270 * z) / 640, h: (40 * z) / 640 };
+  const ask: Ask = async (sheet, p, tool) => (tool.name === "name_tags" ? { input: { tags: [{ n: 1, ...rough }, { n: 2, ...rough }, { n: 9, ...rough }, null] }, costUsd: 0.001 } : look(sheet, p, tool));
+  // The framing goes through the tag in both shapes.
+  const fr = (h: number) => [[{ x: 0.3, y: 0.62, h }], [{ x: 0.78, y: 0.62, h }]], r = await makeThumbs({ ...JOB, url: file, auto: { vertical: fr(0.55), square: fr(0.72) } }, run, ask);
+  for (const p of r.pictures) {
+    const { data, info } = await sharp(p.jpg).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (const [k, h] of HALF[p.shape].entries()) {
+      let n = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+      for (let y = h.top; y < h.top + h.height; y++) for (let x = h.left; x < h.left + h.width; x++) { const i = (y * info.width + x) * 3; if (data[i] > 170 && data[i + 1] < 90 && data[i + 2] > 170) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }
+      assert.ok(n < 60 || Math.abs((x1 - x0) / (y1 - y0) - 330 / 50) < 0.5, `${p.shape} ${k}: a scrap ${JSON.stringify({ n, x0, x1, y0, y1 })}`);
+      const s = await seen(p.jpg, h); assert.ok(s.open > 2000 && Math.abs(s.ratio - 200 / 260) < 0.05, `${p.shape} ${k}: the head is whole`);
+    }
+  }
+  // The question failing changes nothing else.
+  const r2 = await makeThumbs({ ...JOB, url: file, shapes: ["square"], auto: { square: fr(0.72) } }, run, async (a, b, t) => { if (t.name === "name_tags") throw new Error("busy"); return look(a, b, t); }); assert.equal(r2.pictures.length, 1);
+  const g = await sharp({ create: { width: 200, height: 100, channels: 3, background: "#555" } }).greyscale().raw().toBuffer(), blank = { data: new Uint8Array(g), w: 200, h: 100 }; assert.deepEqual(tightTag({ x: 20, y: 60, w: 80, h: 20 }, [blank], { x: 0, y: 0, w: 200, h: 100 }).w >= 80, true);
 });
 test("their own thumbnails after an edit: the same moment, drawn again, without asking Claude", async () => {
   const o = { calls: [] as string[] }, fr = [[{ x: 0.26, y: 0.5, h: 0.8 }], [{ x: 0.74, y: 0.5, h: 0.8 }]];
