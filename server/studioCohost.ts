@@ -115,9 +115,16 @@ export function studioControl(requireHostSession: RequestHandler): RequestHandle
   };
 }
 
-/** Every seat ends: the host made a new invite link. */
+/**
+ * Every seat ends: the host made a new invite link. Anyone still in the room loses the co-host mark too (UI/UX, 23 Dec:
+ * otherwise "Co-host" stays under their name and the host's menu still offers "Remove co-host"), the same as the
+ * host's Remove co-host. Someone who already left has nothing to clear.
+ */
 export async function clearCohosts(studioId: number): Promise<void> {
-  if ((await readSeats(studioId)).length) await writeSeats(studioId, []);
+  const seats = await readSeats(studioId);
+  if (!seats.length) return;
+  await writeSeats(studioId, []);
+  await Promise.all(seats.map((s) => rooms().updateParticipant(`my-${studioId}`, s.identity, { attributes: { cohost: "" } }).catch(() => {})));
 }
 
 /** One seat ends (the host removed that person from the studio). */
