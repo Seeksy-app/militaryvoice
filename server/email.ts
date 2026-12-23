@@ -1681,9 +1681,9 @@ export async function sendRecordingReminderEmail(v: { to: string; kind: "before"
       subject: "Your interview recorded in Zoom. Bring it into your Library",
       heading: "It's in Zoom, not in your Library yet",
       body: `<p style="margin:0 0 14px;">Zoom recorded your interview${escapeHtml(withGuest)} (${escapeHtml(v.whenLabel)}). It isn't in your Library yet because automatic import is off.</p>
-        <p style="margin:0;">Open Integrations, press <b>Import past</b>, tick the recording, and press <b>Import</b>.</p>`,
+        <p style="margin:0;">Open Integrations, press <b>Import past</b>, check the recording, and press <b>Import</b>.</p>`,
       cta: { href: integrationsUrl, label: "Open Integrations" },
-      text: `Zoom recorded your interview${withGuest} (${v.whenLabel}). It isn't in your Library yet because automatic import is off.\n\nOpen Integrations, press Import past, tick the recording, and press Import: ${integrationsUrl}\n`,
+      text: `Zoom recorded your interview${withGuest} (${v.whenLabel}). It isn't in your Library yet because automatic import is off.\n\nOpen Integrations, press Import past, check the recording, and press Import: ${integrationsUrl}\n`,
     },
   }[v.kind];
   return sendEmail({

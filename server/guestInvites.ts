@@ -231,7 +231,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     const bookingUrl = req.body?.includeBooking === true ? await bookingLinkIfOn(owner) : "";
     // With the booking page included the link is optional (Andrew, 29 Nov: "Yes, both"): the booking confirmation
     // carries the host's /<handle>/meet link. Without it, the guest needs a link as before.
-    if (!zoomLink && !linkLater && !bookingUrl) return res.status(400).json({ message: linkKind ? "Paste the link your guest opens, or tick \"I'll send the link in a separate email\"." : "Paste your Zoom link, or tick \"I'll send the Zoom link in a separate email\"." });
+    if (!zoomLink && !linkLater && !bookingUrl) return res.status(400).json({ message: linkKind ? "Paste the link your guest opens, or check \"I'll send the link in a separate email\"." : "Paste your Zoom link, or check \"I'll send the Zoom link in a separate email\"." });
     const count = Number(rows(await db.execute(sql`select count(*)::int n from guest_invites where owner_email=${owner} and created_at > ${new Date(Date.now() - 24 * 3600_000).toISOString()}`))[0]?.n ?? 0);
     if (count >= 20) return res.status(429).json({ message: "That's a lot of invitations today. Try again tomorrow." });
     const profile = await storage.getProfileByEmail(owner);
@@ -416,7 +416,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     if (!r) return res.status(404).json({ message: "That link isn't working. Ask your host to send it again." });
     const name = str(req.body?.name, 80);
     if (!name) return res.status(400).json({ message: "Add your name, as you'd like it to read." });
-    if (String(req.body?.consent ?? "") !== "yes") return res.status(400).json({ message: "Please tick the box to say we may show your name and photo with the episode." });
+    if (String(req.body?.consent ?? "") !== "yes") return res.status(400).json({ message: "Please check the box to say we may show your name and photo with the episode." });
     const file = (req as unknown as { file?: { buffer: Buffer } }).file;
     let photoKey = String(r.photo_key || "");
     if (file) {

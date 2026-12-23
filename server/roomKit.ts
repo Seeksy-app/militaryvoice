@@ -490,7 +490,7 @@ export function registerRoomKit(app: Express, requireHostSession: RequestHandler
     if ((kind === "intro" || kind === "outro" || kind === "video") && !media) return res.status(400).json({ message: "Use a video or audio file." });
     if ((kind === "sound" || kind === "music") && !audio) return res.status(400).json({ message: "Use an audio file: MP3, WAV or M4A." });
     // Their own clips, sounds and music (v3): they confirm they have the rights ("I have the rights to use this").
-    if ((kind === "video" || kind === "sound" || kind === "music") && req.body?.rights !== true) return res.status(400).json({ message: "Tick \"I have the rights to use this\" first." });
+    if ((kind === "video" || kind === "sound" || kind === "music") && req.body?.rights !== true) return res.status(400).json({ message: "Check \"I have the rights to use this\" first." });
     if (image && size > 10 * 1024 * 1024) return res.status(400).json({ message: "That picture is over 10 MB. Use a smaller one." });
     if (media && size > 500 * 1024 * 1024) return res.status(400).json({ message: "That file is over 500 MB. Use a shorter or smaller one." });
     const sec = Math.max(0, Math.min(3600, Math.round(Number(req.body?.sec) || 0)));

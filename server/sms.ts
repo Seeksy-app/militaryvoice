@@ -236,7 +236,7 @@ export function registerSms(app: Express, requireAdmin: RequestHandler) {
     const phone = toE164(String(req.body?.phone ?? ""));
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ message: "Enter the email you booked with." });
     if (!phone) return res.status(400).json({ message: "Enter a US mobile number." });
-    if (req.body?.consent !== true) return res.status(400).json({ message: "Tick the box to agree to the texts." });
+    if (req.body?.consent !== true) return res.status(400).json({ message: "Check the box to agree to the texts." });
     await schemaIsReady();
     await db.insert(smsOptIns).values({ email, name, phone, consentText: SMS_CONSENT, ip, createdAt: now() });
     await db.delete(smsOptOuts).where(eq(smsOptOuts.phone, phone));
