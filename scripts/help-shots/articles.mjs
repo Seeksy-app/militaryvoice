@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { AccessToken } from "livekit-server-sdk";
-import { DEMO_EMAIL, iso, studio, routes as base, hostedWithShow, demoEpisodes, bioWith } from "./fixtures.mjs";
+import { DEMO_EMAIL, iso, event, studio, routes as base, hostedWithShow, demoEpisodes, bioWith } from "./fixtures.mjs";
 
 const NAV = { x: 0, y: 0, width: 760, height: 480 };
 
@@ -1719,5 +1719,73 @@ const questionTemplate = {
   },
 };
 
+// ---- Find your event and your time slot ---------------------------------------------------------------------------
+// An evening event nine days out, 6 PM to 10 PM Eastern in half hours; the demo host is on at 7:30.
+const showDay = (() => { const d = new Date(Date.now() + 9 * 86400000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 23, 0)).toISOString(); })();
+const demoEvent = { ...event, id: 7, slug: "demo-event", name: "Demo Veterans Podcast Night", startAtUtc: showDay, durationHours: 4, slotMinutes: 30, closed: false, isFeatured: false, kind: "lineup" };
+const demoShow = { eventId: 7, showName: "The Demo Show", showFormat: "live", recordingUrl: "", interviewNeed: "", description: "", imageUrl: "", guests: "" };
+let mySlot = 3;
+const others = [[0, "Second Demo Show", "Demo Guest"], [1, "Demo Coffee Hour", "Co-host"], [4, "The Demo Debrief", "Demo Host Two"], [6, "Demo Family Hour", "Demo Host Three"]];
+const seat = (slotIndex, podcastName, hostName, id) => ({ id, eventId: 7, slotIndex, podcastName, hostName, status: "confirmed", photoUrl: "", createdAt: iso(-48) });
+const findYourSlot = {
+  slug: "find-your-time-slot",
+  routes: {
+    "GET /api/host/events": () => [{ event: demoEvent, show: demoShow, slotIndex: mySlot, signupId: mySlot == null ? null : 900 }],
+    "GET /api/host/shows/7": () => demoShow,
+    "GET /api/signups": () => [...others.map(([i, p, h]) => seat(i, p, h, 800 + i)), ...(mySlot == null ? [] : [seat(mySlot, "The Demo Show", "Demo Host", 900)])],
+    "GET /api/host/cohost": { isCohost: false, studioHost: false, handoffs: [] },
+    "GET /api/host/cohost-slots/7": { blocks: [] },
+    "GET /api/host/campaign": { posts: [] },
+    "DELETE /api/host/signups/900": () => { mySlot = null; return { ok: true }; },
+  },
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    mySlot = 3;
+    await go("/host/dashboard/my-events");
+    const nav = page.getByTestId("nav-host-myevents");
+    await nav.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    const nb = await nav.boundingBox();
+    await shoot("find-your-time-slot-1.webp", { area: { ...NAV, y: Math.max(0, nb.y - 240) }, marks: await mark(nav) });
+    const inBox = page.getByTestId("my-events-in");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    const ib = await inBox.boundingBox();
+    const openIt = inBox.getByText("Open", { exact: true });
+    await shoot("find-your-time-slot-2.webp", { area: { x: ib.x - 24, y: Math.max(0, ib.y - 90), width: ib.width + 48, height: 300 }, marks: await mark(openIt) });
+    await shootPhone("find-your-time-slot-2.webp", { around: inBox, marks: [openIt] });
+    await openIt.click();
+    const dash = page.getByTestId("event-dashboard");
+    await dash.waitFor();
+    await page.waitForTimeout(600);
+    const db = await dash.boundingBox();
+    const when = dash.locator("span.rounded-full", { hasText: /\d:\d\d/ }).first();
+    await shoot("find-your-time-slot-3.webp", { area: { x: db.x - 16, y: db.y - 34, width: db.width + 32, height: 330 }, marks: await mark(when) });
+    await shootPhone("find-your-time-slot-3.webp", { around: when, marks: [when] });
+    const green = page.getByTestId("event-door-greenroom");
+    await shoot("find-your-time-slot-4.webp", { area: { x: db.x - 16, y: db.y + 120, width: db.width + 32, height: 330 }, marks: await mark(green) });
+    const give = page.getByRole("button", { name: "Give up this time" });
+    const strip = page.getByTestId("event-strip"), sb = await strip.boundingBox();
+    await shoot("find-your-time-slot-5.webp", { area: { x: sb.x - 16, y: sb.y - 150, width: sb.width + 32, height: 260 }, marks: await mark(give) });
+    await shootPhone("find-your-time-slot-5.webp", { around: strip, marks: [give] });
+    await give.click();
+    const yes = page.getByTestId("button-remove-slot");
+    await yes.waitFor();
+    await page.waitForTimeout(400);
+    await shoot("find-your-time-slot-6.webp", { area: page.getByRole("alertdialog"), marks: await mark(yes) });
+    await shootPhone("find-your-time-slot-6.webp", { around: page.getByRole("alertdialog"), marks: [yes] });
+    await yes.click();
+    await page.mouse.move(4, 4);
+    const free = page.getByTestId("button-take-slot-5");
+    await free.waitFor();
+    await page.waitForTimeout(6000); // the "Time released" note goes
+    await page.getByRole("heading", { name: "Choose a time" }).evaluate((e) => e.scrollIntoView({ block: "start" }));
+    await page.evaluate(() => window.scrollBy(0, -90));
+    await page.waitForTimeout(400);
+    const hb = await page.getByRole("heading", { name: "Choose a time" }).boundingBox();
+    await shoot("find-your-time-slot-7.webp", { area: { x: hb.x - 24, y: hb.y - 20, width: 960, height: 480 }, marks: await mark(free) });
+    await shootPhone("find-your-time-slot-7.webp", { around: free, marks: [free] });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube, emailFans, addAShow, changeCover, fixAName, getReady, questionTemplate];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube, emailFans, addAShow, changeCover, fixAName, getReady, questionTemplate, findYourSlot];

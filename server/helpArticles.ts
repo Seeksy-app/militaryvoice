@@ -732,6 +732,30 @@ Still have a question?
 Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
 Start free
 
+=== MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/find-your-time-slot ===
+All help Help · Growing it
+Find your event and your time slot
+See the day and time you're on, test your camera, or move to another time.
+Before you start
+Sign in with the email you used to take your time.
+1 Step 1: In the menu, press Events.
+2 Step 2: Next to You're in an event, press Open. In more than one? Then pick the event.
+3 Step 3: Your day and time are under the event's name, in your own time zone.
+4 Step 4: To test your camera and mic, press Green room. You go on from there on the day too.
+5 Step 5: Want another time? Press Give up this time.
+6 Step 6: Press Remove it. Anyone can take your old time after that.
+7 Step 7: Under Choose a time, press a time marked Open. It's yours right away.
+If something goes wrong
+You don't see You're in an event. This email has no time in a coming event. If you used another email, sign in with that one. After an event, your recording is in your Library.
+You want another time, but the lineup is full. Keep the time you have. If you give it up, there may be no other one to take.
+A time says Live only. You need to be there live for it. To play a recorded episode, pick a time without that label.
+Related
+Record in your studio
+Post a clip to social media
+Still have a question?
+Ask Alex. She knows the site and your dashboard. When she can't answer, someone will get back to you as soon as possible. Or email hello@militaryvoices.ai.
+Start free
+
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/studio ===
 All help Help · Studio
 Your studio: record and go live with guests
@@ -1624,6 +1648,10 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   {
     "q": "How do I pick the picture (thumbnail or frame) for a clip?",
     "a": "1. Under **Pōstify**, open **Clips** and press **Post** on your clip.\n2. Under **Thumbnail**, press the picture to see it large. Press **Another frame** to try others, then press **Use this picture**. Or press **Upload your own**.\n3. Post or schedule it.\nAlready scheduled? On the **Calendar**, open it, press **Delete from queue**, then post it again.\n[[GO:postify]]"
+  },
+  {
+    "q": "How do I find my event and my time slot?",
+    "a": "1. In the menu, press **Events**.\n2. Next to **You're in an event**, press **Open**.\n3. Your day and time are under the event's name, in your own time zone.\nNo box there? This email has no time in a coming event. Try the email you used to take your time.\n[[GO:events]]"
   },
   {
     "q": "Where are my Marathon recording and clips?",

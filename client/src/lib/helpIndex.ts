@@ -423,6 +423,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "making",
   },
   {
+    title: "Find your event and your time slot",
+    summary: "In the menu press Events, then Open. Your day and time are under the event's name, in your own time zone.",
+    href: "/help/find-your-time-slot",
+    keywords: "find my event time slot when am i on what time is my show schedule lineup green room change my time move give up this time pick another time cancel my slot choose a time open live only",
+    audience: "podcasters",
+    category: "growing",
+  },
+  {
     title: "Make a talking intro",
     summary: "Your photo says hello on your SmartLink, in your own voice or one you pick, like the Marine voices Brock, Sarge and Jerry.",
     href: "/help/smartlink#intro",

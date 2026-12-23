@@ -94,6 +94,8 @@ export const GUIDE_TARGETS: GuideTarget[] = [
     ] },
   { id: "photo", label: "your profile photo", about: "Add or change the photo shown on your SmartLink and show pages.", path: "/host/dashboard/profile",
     steps: [{ title: "Your photo", at: [t("button-upload-photo", "Click the circle and pick a photo.")] }] },
+  { id: "events", label: "your events", about: "The events they have a time slot in (day, time, green room, changing the time), and the events they run.", path: "/host/dashboard/my-events",
+    steps: [{ title: "Your event", at: [t("my-events-in", "Press Open to see your day and time."), t("my-events", "Your events show here.")] }] },
   { id: "analytics", label: "your podcast analytics", about: "Downloads and listens for the show.", path: "/host/dashboard/podcast?tab=analytics",
     steps: [{ title: "Your numbers", at: [t("podcast-analytics", "See downloads and listens here.")] }] },
   { id: "billing", label: "your plan and billing", about: "What your plan includes and your billing. Opening it only; changes are yours to make.", path: "/host/dashboard/billing",
