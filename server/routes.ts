@@ -12,6 +12,7 @@ import { storage, db } from "./storage.js";
 import { sql } from "drizzle-orm";
 import { requireHuman, turnstileSiteKey } from "./turnstile.js";
 import { cleanDraftBookend } from "../shared/editDraft.js";
+import { cutFromClean } from "../shared/clipSource.js";
 import { afterReport, afterStop, parseClean } from "./cleanRuns.js";
 import { beatClean, claimCleanJob } from "./cleanJobs.js";
 import { answerHelp, isHelpAgentConfigured, CHECKING, GET_BACK, RADIO_OFF_NOTE, type HelpTurn } from "./help.js";
@@ -7821,7 +7822,8 @@ export function registerRoutes(app: Express): void {
       const rec = await storage.getRecording(edit.recordingId);
       let cleanKey = "";
       try { cleanKey = rec?.clean ? (JSON.parse(rec.clean) as CleanResult).videoKey ?? "" : ""; } catch { cleanKey = ""; }
-      const from = edit.source === "clean" && cleanKey ? cleanKey : rec?.url ?? "";
+      // The same file the clip was cut from: a recording of two minutes or less is cut from its cleaned copy (shared/clipSource.ts).
+      const from = cleanKey && cutFromClean(edit, rec?.clean) ? cleanKey : rec?.url ?? "";
       const url = from ? (/^https?:\/\//i.test(from) ? from : await signedRecordingUrl(from, 7200).catch(() => "")) : "";
       if (!rec || !url) {
         await storage.updateClip(edit.id, { editStatus: "failed", editError: "The recording couldn't be opened." });
