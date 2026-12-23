@@ -7,18 +7,24 @@ import { and, eq, inArray } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { postCoverUrl } from "./postCovers.js";
+import { viewsOf } from "./clipViews.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { clipPictures, type ClipRow } from "../shared/schema.js";
+import type { ClipView } from "../shared/clipView.js";
 import { PICTURE_KEY, PICTURE_SHAPES, pictureFile, pictureLook, pictureMoments, picturesFor, type ClipPictures, type PictureShape } from "../shared/clipPicture.js";
 
 const lookOf = (c: ClipRow) => crypto.createHash("sha256").update(pictureLook(c)).digest("hex").slice(0, 32);
 const shapeOf = (v: unknown) => PICTURE_SHAPES.find((s) => s === v);
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 
-export type PicturedClip = ClipRow & { poster: ClipPictures["poster"]; posterUrls: Partial<Record<PictureShape, string>> };
+/** view: a two-person clip's choice now; missing on every other clip, and the page offers no choice there. */
+export type ListedClip = ClipRow & { view?: ClipView };
+export type PicturedClip = ListedClip & { poster: ClipPictures["poster"]; posterUrls: Partial<Record<PictureShape, string>> };
 /** The clip list as the page wants it. A problem reading pictures never costs them the list: those clips come back plain. */
-export async function withPictures(list: ClipRow[]): Promise<(ClipRow | PicturedClip)[]> {
-  if (!list.length) return list;
+export async function withPictures(rowsIn: ClipRow[]): Promise<(ListedClip | PicturedClip)[]> {
+  if (!rowsIn.length) return rowsIn;
+  const views = await viewsOf(rowsIn);
+  const list: ListedClip[] = rowsIn.map((c) => { const view = views.get(c.id); return view ? { ...c, view } : c; });
   try {
     await schemaIsReady();
     const rows = await db.select().from(clipPictures).where(inArray(clipPictures.clipId, list.map((c) => c.id)));

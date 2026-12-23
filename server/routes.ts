@@ -185,6 +185,8 @@ import { registerSocialCleanup } from "./socialCleanup.js";
 import { postCoverUrl, registerPostCovers } from "./postCovers.js";
 import { registerSavedPosts } from "./savedPosts.js";
 import { registerClipPictures, withPictures } from "./clipPictures.js";
+import { viewsOf } from "./clipViews.js";
+import { isClipView, layoutForView } from "../shared/clipView.js";
 import { registerPromo, noteFoundingTrial, codeForCheckout, notePromoCheckout } from "./promo.js";
 import { promoCheckoutExpiry } from "../shared/promoCodes.js";
 import { deliverClaimed } from "./broadcastDeliver.js";
@@ -7834,8 +7836,8 @@ export function registerRoutes(app: Express): void {
             host: "",
             transcript: [],
             // The recording's own choices (the Radio stack, single, ...): without them an edit remade the clip as a plain crop.
-            // ...and this clip's own layout, when one was picked on Make clip.
-            options: { ...parseClipOptions(rec.clipOptions), ...(["stacked", "side", "single", "radio"].includes(edit.editLayout) ? { layout: edit.editLayout as "stacked" | "side" | "single" | "radio" } : {}) },
+            // ...and this clip's own layout, when one was picked on Make clip, or its view (both people, or one: shared/clipView.ts).
+            options: { ...parseClipOptions(rec.clipOptions), ...(["stacked", "side", "single", "radio", "both"].includes(edit.editLayout) ? { layout: edit.editLayout as "stacked" | "side" | "single" | "radio" | "both" } : {}) },
             layoutDefault: await getLayoutDefault(rec.email),
             clipEdit: {
               clipId: edit.id, title: edit.editTitle, subtitle: edit.editSubtitle, startSec: edit.startSec, endSec: edit.endSec,
@@ -8557,14 +8559,25 @@ export function registerRoutes(app: Express): void {
     // It isn't in the video, so changing only it saves at once and the clip isn't remade (19 Dec 2026: Riccoh's wrong name kept coming back from here).
     const hasCaption = typeof req.body?.caption === "string";
     const caption = hasCaption ? String(req.body.caption).replace(/\r\n/g, "\n").trim().slice(0, 2200) : clip.caption;
+    // Who's in the picture of a two-person clip: both of them, or one up close. Kept on the clip, so later remakes keep it.
+    const look: { editLayout?: string } = {};
+    if (req.body?.view !== undefined) {
+      if (!isClipView(req.body.view)) return res.status(400).json({ message: "Pick both people or one person." });
+      const now = (await viewsOf([clip])).get(clip.id);
+      if (!now) return res.status(400).json({ message: "We only found one person in this clip." });
+      if (req.body.view !== now) look.editLayout = layoutForView(req.body.view, parseClipOptions((await storage.getRecording(clip.recordingId))?.clipOptions).layout);
+    }
     const videoChanged = title !== clip.title || subtitle !== clip.subtitle
       || (times.startSec !== undefined && (times.startSec !== clip.startSec || times.endSec !== clip.endSec))
-      || (style.captionStyle !== undefined && style.captionStyle !== clip.captionStyle);
+      || (style.captionStyle !== undefined && style.captionStyle !== clip.captionStyle)
+      || look.editLayout !== undefined
+      // The last remake failed: what they chose is saved but isn't in the video yet, so Update clip tries again.
+      || clip.editStatus === "failed";
     if (hasCaption && !videoChanged) {
       res.json(caption === clip.caption ? clip : await storage.updateClip(clip.id, { caption }));
       return;
     }
-    const row = await storage.updateClip(clip.id, { ...times, ...style, ...(hasCaption ? { caption } : {}), editTitle: title, editSubtitle: subtitle, editStatus: "queued", editError: "", editAt: new Date().toISOString() });
+    const row = await storage.updateClip(clip.id, { ...times, ...style, ...look, ...(hasCaption ? { caption } : {}), editTitle: title, editSubtitle: subtitle, editStatus: "queued", editError: "", editAt: new Date().toISOString() });
     res.json(row);
   });
 
