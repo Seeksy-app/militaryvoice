@@ -525,6 +525,7 @@ If something goes wrong
 Trim the clip is gray Move the start or the end first. A clip is at least 5 seconds.
 You already posted it Posts that went out keep the old version. Post it again to share the new one.
 You only want different words in the post Change Caption for your posts and press Save caption. The video stays as it is.
+Two people show and you want one Press ⋯, then Edit text and captions. Under Who's in the picture, press Just the speaker, then Update clip. Watch it before you post: it doesn't switch when the other person talks.
 Related
 Post a clip to social media
 Make clips with captions
@@ -1031,7 +1032,8 @@ Trim this clip
 Play it. Press Start here and End here at the right moments, or use the sliders. It has to be at least 5 seconds. Press Play the new version to check, then Trim the clip. Every shape is remade in about a minute.
 Edit text and captions
 Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it.
-Under Captions, drag Size to make the words bigger or smaller, and pick Where they sit: Automatic (the usual: we keep them off faces), Top, Middle, Lower third or Bottom, or drag the slider to place them exactly. The preview beside it shows the clip as it will look. Then press Update clip; every shape is remade in about a minute.
+Under Captions, drag Size to make the words bigger or smaller, and pick Where they sit: Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom, or drag the slider to place them exactly. The preview beside it shows the clip as it will look. Then press Update clip; every shape is remade in about a minute.
+Two people in the clip? Under Who's in the picture, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close. It doesn't switch when the other person talks, so watch the new clip before you post it. The wide shape shows the whole picture either way. Press Update clip to remake it. You won't see this choice on a clip where we found one person.
 Your clip's music stays when it's remade after a trim, new text or new captions.
 Under Caption for your posts, write the words that go with the clip when you post it. Copy the caption, the new-post box and Fill my week all start from it. It saves at once and doesn't make the video again. Posts already out or scheduled keep their own copy of the text.
 A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode (see Fixing a misspelled name). It puts the name right in the clip's words and makes the video again when the name is in it.

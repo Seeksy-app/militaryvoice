@@ -1826,7 +1826,7 @@ const readLook = (raw: string | null | undefined): CaptionLook => {
   try { const j = raw ? JSON.parse(raw) : null; return { scale: Number(j?.scale) || 1, pos: j?.pos ?? null }; } catch { return { scale: 1, pos: null }; }
 };
 const PLACES = [
-  // The clipper finds the place: the lower third, or clear of both faces with two people. Every clip nobody moved is this one.
+  // The clipper picks: the lower third, or between two people when it finds both heads. Every clip nobody moved is this one.
   { label: "Automatic", pos: null },
   { label: "Top", pos: 0.24 },
   { label: "Middle", pos: 0.5 },
@@ -1839,8 +1839,8 @@ type ClipView = "both" | "speaker";
 const viewOf = (c: ClipRow): ClipView | null => { const v = (c as { view?: string }).view; return v === "both" || v === "speaker" ? v : null; };
 const VIEWS: { v: ClipView; label: string }[] = [{ v: "both", label: "Both people" }, { v: "speaker", label: "Just the speaker" }];
 
-/** Since when captions nobody moved keep clear of both faces on a two-person clip (d1351fc1 went live). */
-const OFF_FACES = Date.parse("2026-12-23T16:49:00Z");
+/** Since when captions nobody moved can sit between two people (the clipper restarted on d1351fc1). */
+const OFF_FACES = Date.parse("2026-12-23T16:52:00Z");
 /** When this version of the clip was made: its last update, or the day it was cut. */
 const made = (c: ClipRow) => Math.max(Date.parse(String(c.createdAt ?? "")) || 0, Date.parse(String(c.editAt ?? "")) || 0);
 
@@ -1982,7 +1982,7 @@ export function EditTextDialog({ c, open, onOpenChange }: { c: ClipRow; open: bo
               <div className="shrink-0"><CaptionPreview c={c} title={title} subtitle={subtitle} look={look} view={view ?? undefined} W={small ? 132 : 200} /></div>
               <div className="min-w-0 sm:mt-3">
                 {canPick(c) && <Button type="button" variant="outline" onClick={() => setPicturing(true)} className="h-9 w-full gap-1.5 rounded-md px-3 text-[13px] font-semibold" data-testid="clip-window-thumbnail"><ImageIcon className="h-4 w-4 shrink-0" /> {thumbnailLabel(c)}</Button>}
-                <p className="mt-2 text-[11px] text-muted-foreground [text-wrap:pretty] sm:text-center">{sampling ? (look.pos == null ? "A sample line in the new size. Automatic keeps it off faces, so it may sit higher." : "A sample line in the new size and place. Square and wide match it.") : view && view !== viewOf(c) ? view === "speaker" ? "One person, up close. It may be the other person. Wide stays the same." : "Both people, in vertical and square. Wide stays the same." : "Your vertical clip as it is now."}</p>
+                <p className="mt-2 text-[11px] text-muted-foreground [text-wrap:pretty] sm:text-center">{sampling ? (look.pos == null ? "A sample line in the new size. We pick the best spot, so it may sit higher." : "A sample line in the new size and place. Square and wide match it.") : view && view !== viewOf(c) ? view === "speaker" ? "One person, up close. It may be the other person. Wide stays the same." : "Both people, in vertical and square. Wide stays the same." : "Your vertical clip as it is now."}</p>
               </div>
             </div>
             <div className="space-y-4">
