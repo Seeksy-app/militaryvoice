@@ -11,7 +11,7 @@ import {
   type RemoteTrack,
   type RemoteTrackPublication,
 } from "livekit-client";
-import { readCaption, speakerLabel, type CaptionLine } from "@/components/captions/LiveCaptions";
+import { fromCaptioner, readCaption, speakerLabel, type CaptionLine } from "@/components/captions/LiveCaptions";
 import { isOffStage } from "@/components/room/offStage";
 
 // The stage, as an audience sees it. Shared by two very different pages: the
@@ -240,10 +240,11 @@ export function useStageRoom(
       .on(RoomEvent.ParticipantNameChanged, snapshot)
       .on(RoomEvent.ActiveSpeakersChanged, snapshot)
       .on(RoomEvent.RoomMetadataChanged, readMeta)
-      .on(RoomEvent.DataReceived, (payload: Uint8Array, _p, _k, topic?: string) => {
-        // An interim line replaces the one before it until the final one; a blank one clears it.
+      .on(RoomEvent.DataReceived, (payload: Uint8Array, p, _k, topic?: string) => {
+        // An interim line replaces the one before it until the final one; a blank one clears it. Only the room's
+        // captioner may set it: a line from anyone else, or with no sender, is dropped.
         const c = readCaption(payload, topic);
-        if (c !== undefined) setCaption(c);
+        if (c !== undefined && fromCaptioner(p, room.name)) setCaption(c);
       })
       .on(RoomEvent.Disconnected, () => !cancelled && setConnected(false));
 

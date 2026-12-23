@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RoomEvent, type Room } from "livekit-client";
+import { isCaptionSender } from "@shared/captionSender";
 import { Captions as CaptionsIcon, Check, Download, FileText, Loader2, Settings } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { apiRequest } from "@/lib/queryClient";
@@ -30,12 +31,25 @@ export function readCaption(payload: Uint8Array, topic?: string): CaptionLine | 
   }
 }
 
+/** Whether a "captions" message came from the room's captioner (UI/UX, 23 Dec). A guest could post on the topic too,
+ *  so a line from anyone the page can see who isn't the captioner is dropped (shared/captionSender.ts). A line with no
+ *  sender is kept: the captioner joins hidden, and LiveKit hands the page no participant for a hidden sender. Only the
+ *  server makes hidden seats (captions-<id>, booth-captions, the listener); guests and viewers are never hidden. */
+export function fromCaptioner(sender: { identity?: string; isAgent?: boolean } | null | undefined, roomName: string): boolean {
+  if (!sender) return true;
+  return isCaptionSender({ identity: sender.identity, isAgent: sender.isAgent }, roomName);
+}
+
 /** The latest line heard in a room the page is already in (Studio's own LiveKit room). */
 export function useRoomCaption(room: Room | undefined) {
   const [line, setLine] = useState<CaptionLine | null>(null);
   useEffect(() => {
     if (!room) return;
-    const on = (payload: Uint8Array, _p?: unknown, _k?: unknown, topic?: string) => { const c = readCaption(payload, topic); if (c !== undefined && c) setLine(c); };
+    const on = (payload: Uint8Array, p?: { identity?: string; isAgent?: boolean }, _k?: unknown, topic?: string) => {
+      const c = readCaption(payload, topic);
+      if (c === undefined || !fromCaptioner(p, room.name)) return;
+      if (c) setLine(c);
+    };
     room.on(RoomEvent.DataReceived, on);
     return () => { room.off(RoomEvent.DataReceived, on); };
   }, [room]);

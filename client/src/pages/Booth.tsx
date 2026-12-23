@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRadioSwitch } from "@/lib/radioSwitch";
 import { ControlBar, GridLayout, LiveKitRoom, ParticipantTile, RoomAudioRenderer, useLocalParticipant, useMaybeTrackRefContext, useRemoteParticipants, useRoomContext, useTracks, type LocalUserChoices } from "@livekit/components-react";
 import { ConnectionState, LocalAudioTrack, LocalVideoTrack, MediaDeviceFailure, RoomEvent, Track, type RemoteParticipant, type Room } from "livekit-client";
+import { fromCaptioner } from "@/components/captions/LiveCaptions";
 import { Check, CircleAlert, Clapperboard, Copy, Loader2, LogIn, Mic, MicOff, Radio, Square, Timer, Upload, Video, VideoOff } from "lucide-react";
 import { apiRequest, getQueryFn } from "@/lib/queryClient";
 import { RadioStreamIn } from "@/components/RadioStreamIn";
@@ -327,7 +328,7 @@ function useLevelVar(media: MediaStreamTrack | undefined, el: RefObject<HTMLElem
 }
 
 /** Something that hands out the room's data messages: the LiveKit room, or a stand-in when testing. */
-type DataSource = Pick<Room, "on" | "off">;
+type DataSource = Pick<Room, "on" | "off" | "name">;
 
 /**
  * The host's last two lines as listeners get them (Andrew, 10 Dec, "1 + 2", part 2): the booth's captions worker sends
@@ -341,8 +342,9 @@ function useBoothCaptions(room: DataSource | null | undefined, signupId: number,
   useEffect(() => {
     setLines({ done: [], now: "" });
     if (!room || !live) return;
-    const on = (payload: Uint8Array, _p?: unknown, _k?: unknown, topic?: string) => {
+    const on = (payload: Uint8Array, p?: { identity?: string; isAgent?: boolean }, _k?: unknown, topic?: string) => {
       if (topic && topic !== "captions") return;
+      if (!fromCaptioner(p, room.name)) return; // only the booth's captioner (it joins hidden, so its lines come with no sender)
       let m: { type?: string; text?: string; final?: boolean; role?: string; signupId?: number | string };
       try { m = JSON.parse(new TextDecoder().decode(payload)); } catch { return; }
       if (m.type !== "caption") return;
