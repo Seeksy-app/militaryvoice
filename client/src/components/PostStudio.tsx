@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import { AnimatePresence, motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1108,6 +1109,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const busy = ed?.status === "queued" || ed?.status === "running";
   // Asked once, as they save (Andrew, 24 Nov): move in on whoever's talking, or keep the full picture.
   const [askFocus, setAskFocus] = useState(false);
+  const [small, setSmall] = useState(() => window.matchMedia("(max-width: 1023px)").matches);
+  useEffect(() => { const m = window.matchMedia("(max-width: 1023px)"); const on = () => setSmall(m.matches); m.addEventListener("change", on); return () => m.removeEventListener("change", on); }, []);
   // Off every time: the picture only moves when they ask for it.
   const [zoom, setZoom] = useState(false);
   const introWords = useRef("");
@@ -1264,11 +1267,23 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
       onAdd={(m) => { setMusic((ms) => [...ms, m]); setSel(null); setMusicDlg(false); toast({ title: "Music added", description: `${m.name}, ${hms(m.from)}–${hms(m.to)}. It's mixed in when you save the episode.` }); }}
     />
   );
+  // Phones and tablets have the site's menu along the bottom, so there the button sits in a bar of its own just above it.
+  const saveButton = tab === "edit" && savedId && !busy && !makeEdit.isPending ? tip("This edit is saved as a new copy in your Library. Change anything here to save another.", (
+          <Button asChild variant="outline" className="h-10 shrink-0 gap-2 rounded-lg border-emerald-400/60 px-5 text-emerald-700 dark:text-emerald-400" data-testid="edit-saved">
+            <a href="/host/dashboard/library"><Check className="h-4 w-4" /> In your Library</a>
+          </Button>
+        )) : tab === "edit" && tip(nothingToSave ?"Make a change first: trim, split, or add an intro or outro" : "Saves the edited episode to your Library as a new copy. Your original stays, and nothing goes to your podcast until you add it there.", (
+          <span className="inline-flex">
+            <Button type="button" onClick={() => { if (shortKeep && !window.confirm(`This keeps only ${hms(keepLen)} of ${hms(pos.d)}. Save it anyway?`)) return; setZoom(false); setAskFocus(true); }} disabled={busy || makeEdit.isPending || nothingToSave} className="h-10 shrink-0 gap-2 rounded-lg bg-[#053877] px-5 text-white hover:bg-[#0a4a99] disabled:pointer-events-none" data-testid="edit-make">
+              {busy || makeEdit.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><Library className="h-4 w-4" /> Save episode</>}
+            </Button>
+          </span>
+        ));
   // Pinned to the bottom of the window while the timeline above it is taller than the screen, so
   // Save episode / Music are always in reach (at 1180×800 they sat on the fold, under the help button).
-  // Not on a phone: there it lay over the timeline itself (23 Dec).
+  // Not where the site's menu is along the bottom: the menu covered it, and on a phone it lay over the timeline (23 Dec).
   const footer = (
-    <div className={`mt-3 flex flex-wrap items-end gap-3 border-t border-border pt-3 ${tab === "edit" ? "bottom-0 z-10 -mx-3 -mb-3 sm:sticky rounded-b-2xl bg-card px-3 pb-3 shadow-[0_-8px_10px_-8px_rgba(0,0,0,0.12)]" : ""}`} data-testid="edit-footer">
+    <div className={`mt-3 flex flex-wrap items-end gap-3 border-t border-border pt-3 ${tab === "edit" ? "bottom-0 z-10 -mx-3 -mb-3 lg:sticky rounded-b-2xl bg-card px-3 pb-3 shadow-[0_-8px_10px_-8px_rgba(0,0,0,0.12)]" : ""}`} data-testid="edit-footer">
       {tab === "edit" && (
         <div className="min-w-0 flex-1 max-sm:basis-full" data-testid="edit-log">
           <p className="flex flex-wrap items-baseline gap-x-2 text-xs font-semibold text-muted-foreground">
@@ -1290,22 +1305,11 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
           {shortKeep && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">That takes out most of the episode.</p>}
         </div>
       )}
-      {/* Wraps at phone width: Save to Library ran off the edge at 390 (27 Nov). */}
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2 lg:mr-12">
         {(tab === "edit" || onMusic) && tip(tab === "edit" ? "Music under part of the episode: the opening, the close, a piece you picked, or all of it" : "Music for your clips", (
           <button type="button" onClick={() => (tab === "edit" ? setMusicDlg(true) : onMusic?.())} aria-label={tab === "edit" ? "Music for the episode" : "Music for your clips"} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-semibold hover:bg-muted" data-testid="edit-music"><Music2 className="h-4 w-4" /> Music</button>
         ))}
-        {tab === "edit" && savedId && !busy && !makeEdit.isPending ? tip("This edit is saved as a new copy in your Library. Change anything here to save another.", (
-          <Button asChild variant="outline" className="h-10 shrink-0 gap-2 rounded-lg border-emerald-400/60 px-5 text-emerald-700 dark:text-emerald-400" data-testid="edit-saved">
-            <a href="/host/dashboard/library"><Check className="h-4 w-4" /> In your Library</a>
-          </Button>
-        )) : tab === "edit" && tip(nothingToSave ?"Make a change first: trim, split, or add an intro or outro" : "Saves the edited episode to your Library as a new copy. Your original stays, and nothing goes to your podcast until you add it there.", (
-          <span className="inline-flex">
-            <Button type="button" onClick={() => { if (shortKeep && !window.confirm(`This keeps only ${hms(keepLen)} of ${hms(pos.d)}. Save it anyway?`)) return; setZoom(false); setAskFocus(true); }} disabled={busy || makeEdit.isPending || nothingToSave} className="h-10 shrink-0 gap-2 rounded-lg bg-[#053877] px-5 text-white hover:bg-[#0a4a99] disabled:pointer-events-none" data-testid="edit-make">
-              {busy || makeEdit.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><Library className="h-4 w-4" /> Save episode</>}
-            </Button>
-          </span>
-        ))}
+        {!small && saveButton}
         {/* The spinner belongs to whichever version is being made; say so when it isn't the one on screen (22 Dec 2026:
             "Saving…" over Clean was the Original's edit, still running). */}
         {tab === "edit" && busy && ed && ed.source !== source && (
@@ -1314,6 +1318,16 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
           </p>
         )}
       </div>
+      {small && tab === "edit" && createPortal(
+        <div className="fixed inset-x-0 bottom-[calc(3.375rem+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card lg:hidden" data-testid="edit-save-bar">
+          <div className="mx-auto flex h-16 max-w-3xl items-center justify-between gap-3 pl-4 pr-[4.5rem]">
+            <p className="min-w-0 text-[13px] leading-tight">
+              <span className="block font-semibold tabular-nums text-foreground" data-testid="edit-save-length">{hms(Math.max(0, keepLen - cutTotal))}</span>
+              <span className={`block truncate text-xs ${draftFailed ? "font-semibold text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}>{draftFailed ? "Not saved yet" : draftSaving ? "Saving…" : draftAt ? "Draft saved" : nothingToSave ? "No edits yet" : "New length"}</span>
+            </p>
+            {saveButton}
+          </div>
+        </div>, document.body)}
       <Dialog open={askFocus} onOpenChange={(o) => { if (!makeEdit.isPending) setAskFocus(o); }}>
         <DialogContent className="max-w-md" data-testid="save-ask">
           <DialogHeader>

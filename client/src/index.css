@@ -396,6 +396,13 @@
    dialog's own buttons (the Post window's button on a phone, 22 Nov 2026). Hide it until the dialog closes. */
 body[data-scroll-locked] [data-testid="button-help-open"] { display: none; }
 
+/* The editor's Save bar on phones and tablets, just above the menu: room for it under the page, and Ask Alex in its end. */
+@media (max-width: 1023px) {
+  body:has([data-testid="edit-save-bar"]) { padding-bottom: 4rem; }
+  body:has([data-testid="edit-save-bar"]) [data-testid="button-help-open"] { bottom: calc(4rem + env(safe-area-inset-bottom)); }
+  html:has([data-testid="edit-save-bar"]) { scroll-padding-bottom: 9rem; }
+}
+
 /* A 44px tap area without changing how a small control looks (phones; WCAG target size). Not for positioned elements. */
 .tap-44:not(.absolute):not(.fixed):not(.sticky) { position: relative; }
 .tap-44::before { content: ""; position: absolute; top: min(0px, calc((100% - 44px) / 2)); bottom: min(0px, calc((100% - 44px) / 2)); left: min(0px, calc((100% - 44px) / 2)); right: min(0px, calc((100% - 44px) / 2)); }

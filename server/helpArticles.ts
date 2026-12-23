@@ -314,12 +314,12 @@ An episode Pōstify has finished: its card says Clips ready.
 4 Step 4: Drag the yellow handles to where your show should start and end, then press Done.
 5 Step 5: To take out a part in the middle, click the timeline where it starts and press Split. Do the same where it ends.
 6 Step 6: Click the piece between your two splits, then press Delete on it.
-7 Step 7: Your changes are listed under Your edits. When you're done, press Save to Library.
-8 Step 8: Choose Yes, focus on the speaker or No, keep the full picture. A few minutes later the edited copy is in your Library, next to your original.
+7 Step 7: Your changes are listed under Your edits. When you're done, press Save episode.
+8 Step 8: To move the picture in on each speaker, check Zoom in on whoever is talking. Then press Save episode. A few minutes later the edited copy is in your Library, next to your original.
 If something goes wrong
 Split is gray Click the timeline first, away from the start, the end and your other splits.
 You took out the wrong part Under Your edits, press the × next to it.
-Save to Library is gray Make a change first: trim, split, or add an intro or outro.
+Save episode is gray Make a change first: trim, split, or add an intro or outro.
 Related
 Make clips with captions
 Upload a video
@@ -405,7 +405,7 @@ An episode Pōstify has finished: its card says Clips ready.
 4 Step 4: For music, press Music.
 5 Step 5: Pick where it plays, such as The opening, and how loud: Under the voices while people talk, Full when nobody does.
 6 Step 6: Press play to hear a track, pick one, then press Add at the bottom.
-7 Step 7: Press Save to Library. The intro, outro and music go in as it saves, and your original stays as it was.
+7 Step 7: Press Save episode, then Save episode again in the box that opens. The intro, outro and music go in as it saves, and your original stays as it was.
 If something goes wrong
 The Intro and Outro are already filled in That's your show's own. Press it and choose Play to hear it, or the small × to take it off this episode.
 You took one off by mistake Press Add your intro or Add your outro where it was.
@@ -939,10 +939,10 @@ Press the sparkle, Suggest edits. SI listens to the episode and marks tech check
 Under the timeline, Your edits lists what you've done in plain words, like "16 sec trimmed from the beginning" or "11 sec taken out at 12:40", with the length before and after.
 Click an edit to play from there.
 Press its ✕ to undo just that one. Undo all starts over.
-Your work saves as you go. You'll see Draft saved.
-Save & close keeps your edits and takes you to your Library. Open the episode again to carry on where you left off. Nothing is made yet.
-5 Save to Library
-a When your edits are done, press Save to Library.
+Your work is kept as you go. You'll see Draft saved. Leave whenever you like, and open the episode again to carry on where you left off. Nothing is made until you save the episode.
+Clean and Original each keep their own edits on the device you're using.
+5 Save your episode
+a When your edits are done, press Save episode. On a phone it's in the bar just above the menu. To move the picture in on each speaker, check Zoom in on whoever is talking. Then press Save episode.
 b It takes a few minutes. You can close the page; it keeps going.
 c It lands in your Library as a new copy, Edited, next to your original. The original isn't touched.
 Nothing goes to your podcast yet. When you're happy with it, press ⋯ on it in your Library and choose Add as an episode.
@@ -952,7 +952,7 @@ a In Edit episode, press Music at the bottom.
 b Where: The opening (first 30 seconds), The close (last 30 seconds), The piece I picked (split, then click a piece first), or The whole episode (quietly, all the way through).
 c How loud: Under the voices (soft, while people talk), or Full (for a part with no talking).
 d Press play to hear a Track, pick one, then press Add.
-It shows in Your edits, where you can undo it. It's mixed in when you save to your Library. Add more than one if you like: one for the opening, another for the close.
+It shows in Your edits, where you can undo it. It's mixed in when you save the episode. Add more than one if you like: one for the opening, another for the close.
 7 Intro and outro
 a At the left end of the timeline, press Intro. At the right end, Outro. Pick a short video (under 500MB).
 b The round button where it meets the episode sets the join: Fade, Dip to black or Cut.
@@ -981,6 +981,7 @@ A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode
 The same menu has downloads for each shape, Download subtitles (.srt), Copy the caption and Delete this clip.
 9 Posting
 Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time.
+The thumbnail is the picture that goes out with your post. Press it to see it large, press Another frame to try others, and press any you've looked at to go back to it. Then press Use this picture. On Instagram it's the Reel cover.
 A whole episode goes to YouTube only. Instagram takes videos up to 15 minutes, and short videos do better on the other apps. So for Instagram, TikTok, Facebook, LinkedIn, X and Threads, post the episode's clips: Choose clips to post → takes you to them.
 A picture: on Social media post, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up.
 Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar.

@@ -653,10 +653,10 @@ const editYourEpisode = {
     await shoot("edit-your-episode-7.webp", { area: { x: foot.x - 16, y: foot.y - 2, width: foot.width + 32, height: foot.height + 18 }, marks: await mark(page.getByTestId("edit-make")) });
 
     await page.getByTestId("edit-make").click();
-    const dlg = page.getByTestId("focus-ask");
+    const dlg = page.getByTestId("save-ask");
     await dlg.waitFor();
     await page.waitForTimeout(400);
-    await shoot("edit-your-episode-8.webp", { area: dlg, marks: await mark(page.getByTestId("focus-yes"), page.getByTestId("focus-no")) });
+    await shoot("edit-your-episode-8.webp", { area: dlg, marks: await mark(page.getByTestId("focus-box"), page.getByTestId("save-confirm")) });
   },
 };
 
@@ -892,7 +892,7 @@ const musicIntroOutro = {
     await page.waitForTimeout(250);
     await shoot("music-intro-outro-6.webp", { area: box, marks: await mark(dlg.getByRole("button", { name: "Play Steady March" }), page.getByTestId("episode-music-add")), phoneFocus: [1] });
     await page.getByTestId("episode-music-add").click();
-    // The "Music added" note sits over Save to Library for a few seconds; wait it out.
+    // The "Music added" note sits over Save episode for a few seconds; wait it out.
     await page.getByText("Music added", { exact: true }).waitFor({ state: "hidden", timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(600);
 

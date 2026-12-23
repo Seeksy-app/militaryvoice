@@ -1622,7 +1622,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Your edits, drafts and Save to Library",
+    "Your edits, drafts and Save episode",
     "/help/postify#edits"
    ],
    [
@@ -4002,11 +4002,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: Your changes are listed under Your edits. When you're done, press Save to Library."
+    "7 Step 7: Your changes are listed under Your edits. When you're done, press Save episode."
    ],
    [
     "li",
-    "8 Step 8: Choose Yes, focus on the speaker or No, keep the full picture. A few minutes later the edited copy is in your Library, next to your original."
+    "8 Step 8: To move the picture in on each speaker, check Zoom in on whoever is talking. Then press Save episode. A few minutes later the edited copy is in your Library, next to your original."
    ],
    [
     "h2",
@@ -4030,7 +4030,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "Save to Library is gray"
+    "Save episode is gray"
    ],
    [
     "dd",
@@ -4466,7 +4466,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: Press Save to Library. The intro, outro and music go in as it saves, and your original stays as it was."
+    "7 Step 7: Press Save episode, then Save episode again in the box that opens. The intro, outro and music go in as it saves, and your original stays as it was."
    ],
    [
     "h2",
@@ -7087,19 +7087,19 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Your work saves as you go. You'll see Draft saved."
+    "Your work is kept as you go. You'll see Draft saved. Leave whenever you like, and open the episode again to carry on where you left off. Nothing is made until you save the episode."
    ],
    [
     "li",
-    "Save & close keeps your edits and takes you to your Library. Open the episode again to carry on where you left off. Nothing is made yet."
+    "Clean and Original each keep their own edits on the device you're using."
    ],
    [
     "h2",
-    "5 Save to Library"
+    "5 Save your episode"
    ],
    [
     "p",
-    "a When your edits are done, press Save to Library."
+    "a When your edits are done, press Save episode. On a phone it's in the bar just above the menu. To move the picture in on each speaker, check Zoom in on whoever is talking. Then press Save episode."
    ],
    [
     "p",
@@ -7139,7 +7139,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "It shows in Your edits, where you can undo it. It's mixed in when you save to your Library. Add more than one if you like: one for the opening, another for the close."
+    "It shows in Your edits, where you can undo it. It's mixed in when you save the episode. Add more than one if you like: one for the opening, another for the close."
    ],
    [
     "h2",
@@ -7252,6 +7252,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time."
+   ],
+   [
+    "li",
+    "The thumbnail is the picture that goes out with your post. Press it to see it large, press Another frame to try others, and press any you've looked at to go back to it. Then press Use this picture. On Instagram it's the Reel cover."
    ],
    [
     "li",

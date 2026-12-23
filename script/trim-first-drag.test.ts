@@ -1,6 +1,7 @@
 // The editor's timeline in a real browser: press Trim start & end, drag the Start handle once, and Start has moved.
 // The playhead opens at 0:00, right on that handle, and used to take the first drag (23 Dec 2026).
-// Run: npx tsx --test script/trim-first-drag.test.ts   (needs Chrome on this computer; no server, no database)
+// Run: npx tsx --test script/trim-first-drag.test.ts   (no server, no database)
+// Needs Chrome on this computer, and playwright-core installed: it's in package.json, so run npm install first if it can't be found.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type ViteDevServer } from "vite";
