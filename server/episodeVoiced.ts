@@ -17,6 +17,7 @@ import { db, storage, schemaIsReady } from "./storage.js";
 import { hostedShows, hostedEpisodes, showTranscripts, recordings, type VoicedPreset } from "../shared/schema.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { wantsBookends } from "./hosting.js";
+import { wrongShow } from "./voicedShowGuard.js";
 
 const swapKey = (id: number) => `voiced-swap:${id}`;
 const QUEUE = "voiced-swap-queue";
@@ -137,16 +138,19 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     });
   });
 
-  // Queue ONE episode. Body { guestName?, introText?, dryRun? }. Refused for a draft, for an episode with no audio, when
-  // the show has no voiced intro, or while another is queued or running (one at a time).
+  // Queue ONE episode. Body { showId, guestName?, introText?, dryRun? }. showId is the show you mean: none, or a different
+  // one, is refused (voicedShowGuard.ts), dry run or not, and the answer names the show. Also refused for a draft, for an
+  // episode with no audio, when the show has no voiced intro, or while another is queued or running (one at a time).
   app.post("/api/admin/hosted-episodes/:id/voiced-swap", requireAdmin, async (req, res) => {
     if (!adminOnly(req, res)) return;
     const id = Number(req.params.id);
     const [e] = Number.isSafeInteger(id) ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
     if (!e) return res.status(404).json({ message: "No such episode." });
+    const [sh] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
+    const wrong = wrongShow(req.body?.showId, sh);
+    if (wrong) return res.status(wrong.status).json(wrong.body);
     if (e.status !== "published") return res.status(409).json({ message: "That episode isn't published. Only published ones are swapped this way." });
     if (!e.audioKey && !e.audioUrl) return res.status(409).json({ message: "That episode has no audio." });
-    const [sh] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
     const preset = sh ? await presetOf(sh.email) : null;
     if (!sh || !preset) return res.status(409).json({ message: "That show has no voiced intro turned on." });
     const prior = await getSwap(id);
@@ -159,22 +163,27 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     }
     const guestName = String(req.body?.guestName ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
     const introText = String(req.body?.introText ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
-    const plan = { episode: { id: e.id, number: e.episodeNumber, title: e.title, durationSec: e.durationSec }, guestName: guestName || "(named from the conversation)", ownWords: !!introText, outro: !!preset.outroAudioKey, showBookendsApply: wantsBookends(sh, e) };
+    const plan = { show: { id: sh.id, title: sh.title }, episode: { id: e.id, number: e.episodeNumber, title: e.title, durationSec: e.durationSec }, guestName: guestName || "(named from the conversation)", ownWords: !!introText, outro: !!preset.outroAudioKey, showBookendsApply: wantsBookends(sh, e) };
     if (req.body?.dryRun === true) return res.json({ dryRun: true, ...plan });
     await putSwap(id, { status: "queued", queuedAt: now(), guestName: guestName || undefined, introText: introText || undefined, ...(prior?.prev ? { prev: prior.prev } : {}) });
     await putQueue([id]);
     res.json({ queued: true, ...plan });
   });
 
-  // Undo: the episode plays the file it had before. The made file stays in storage.
+  // Undo: the episode plays the file it had before. The made file stays in storage. Body { showId }, checked the same way.
   app.post("/api/admin/hosted-episodes/:id/voiced-swap/undo", requireAdmin, async (req, res) => {
     if (!adminOnly(req, res)) return;
     const id = Number(req.params.id);
-    const swap = Number.isSafeInteger(id) ? await getSwap(id) : null;
+    const [e] = Number.isSafeInteger(id) ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
+    if (!e) return res.status(404).json({ message: "No such episode." });
+    const [sh] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
+    const wrong = wrongShow(req.body?.showId, sh);
+    if (wrong) return res.status(wrong.status).json(wrong.body);
+    const swap = await getSwap(id);
     if (!swap || swap.status !== "done" || !swap.prev || swap.restoredAt) return res.status(409).json({ message: "There is nothing to put back for that episode." });
     await db.update(hostedEpisodes).set({ audioKey: swap.prev.audioKey, audioUrl: swap.prev.audioUrl, mime: swap.prev.mime, sizeBytes: swap.prev.sizeBytes, durationSec: swap.prev.durationSec, bookends: swap.prev.bookends }).where(eq(hostedEpisodes.id, id));
     await putSwap(id, { ...swap, restoredAt: now() });
-    res.json({ restored: true, episodeId: id });
+    res.json({ restored: true, show: { id: sh.id, title: sh.title }, episodeId: id });
   });
 
   // The worker is done: the new file takes the episode's place. Same row, so the id, GUID, page and link do not change.
