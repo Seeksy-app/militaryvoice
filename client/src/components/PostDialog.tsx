@@ -16,7 +16,11 @@ import { videoFrame } from "@/lib/videoFrame";
 import { isSocialLocked402, socialLocked, SOCIAL_UPGRADE_NOTE, type SocialTrial } from "@/components/SocialTrial";
 import { UpgradeDialog } from "@/components/PostStudio";
 import { postableTitle } from "@shared/episodeTitle";
-import { AlertCircle, CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
+import { scheduleOk } from "@shared/libraryPublish";
+import { SAVED_UNSURE, type SavedPost, type SavedPostForm } from "@shared/savedPost";
+import { ConfirmDelete } from "@/components/ConfirmDelete";
+import { SAVED_POSTS, coverLink, useSavedPosts } from "@/lib/savedPosts";
+import { AlertCircle, AlertTriangle, Bookmark, CalendarClock, Loader2, Send, Sparkles } from "lucide-react";
 
 interface YouTubeSettings { privacyStatus: "public" | "unlisted" | "private"; tags: string; madeForKids: boolean; notifySubscribers: boolean }
 const blankYt: YouTubeSettings = { privacyStatus: "public", tags: "", madeForKids: false, notifySubscribers: true };
@@ -178,13 +182,14 @@ function ThumbnailRow({ thumb, seen, shape, where, onAnother, onUseFrame, onCove
   );
 }
 
-/** What's being posted: a whole recording from the Library, or one clip in one shape. */
-export type PostTarget =
+/** What's being posted: a whole recording from the Library, or one clip in one shape. saved: a post kept for later, opened again. */
+export type PostTarget = { saved?: SavedPost } & (
   /** A whole episode: YouTube, and LinkedIn when it fits. clipsFrom: the episode its clips hang off (an edited copy's original). */
   | { kind: "recording"; id: number; title: string; clipsFrom?: number }
   | { kind: "clip"; id: number; title: string; caption?: string; shapes: ("vertical" | "square" | "wide")[] }
   /** A picture: uploaded for this post, or picked from Social's Images (caption: the one saved with it). */
-  | { kind: "photo"; id: 0; title: string; storageKey: string; preview: string; caption?: string };
+  | { kind: "photo"; id: 0; title: string; storageKey: string; preview: string; caption?: string }
+);
 
 const SHAPE_LABEL = { vertical: "Vertical 9:16", square: "Square 1:1", wide: "Wide 16:9" } as const;
 
@@ -297,11 +302,29 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   const [liText, setLiText] = useState("");
   const [picked, setPicked] = useState<SocialPlatform[]>([]);
   const [drafting, setDrafting] = useState(false);
-  // When: the next open slot in their queue (the usual), now, or a time they pick.
-  const [mode, setMode] = useState<"queue" | "now" | "later">("queue");
+  // When: the next open slot in their queue (the usual), now, a time they pick, or not yet: kept to finish later
+  // (Andrew, 23 Dec: "we need to add a 'Save' option").
+  const [mode, setMode] = useState<"queue" | "now" | "later" | "save">("queue");
   const later = mode === "later";
+  const saving = mode === "save";
+  // The saved post this window is working on: the one it was opened with, or one they opened from the line at the top.
+  const [opened, setOpened] = useState<SavedPost | null>(null);
+  const from = target?.saved ?? opened;
+  // It turned out to be posted or deleted elsewhere: from here on this copy is a post of its own.
+  const [fromGone, setFromGone] = useState(false);
+  const savedId = from && !fromGone ? from.id : 0;
+  // It may have gone out already (we never heard back): said at the top, and posting it again is then their call.
+  const [unsure, setUnsure] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const savedPosts = useSavedPosts(!!target);
+  const already = !target || from ? undefined : (savedPosts.data ?? []).find((s) => s.kind === target.kind && s.refId === target.id && s.mediaKey === (target.kind === "photo" ? target.storageKey : ""));
   const [yt, setYt] = useState<YouTubeSettings>(blankYt);
   const [when, setWhen] = useState(inAnHour);
+  // Looked at again as the minutes pass, so a time that was ahead when they picked it doesn't go by unnoticed (UI/UX, 23 Dec).
+  const [, tick] = useState(0);
+  const watching = !!target && later;
+  useEffect(() => { if (!watching) return; const t = setInterval(() => tick((n) => n + 1), 15_000); return () => clearInterval(t); }, [watching]);
+  const ahead = scheduleOk(when);
   // A whole episode opens on black, and LinkedIn shows the first frame: a still from a good moment is picked, put under
   // our title band and uploaded while they write, and goes with the post as its cover (Andrew, 23 Nov). They can step to
   // another frame or upload their own; the Post button never waits on it for long.
@@ -322,12 +345,32 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   // Post pressed while the cover's still being made: the button says so, and a post that went without one says that after.
   const [finishing, setFinishing] = useState(false);
   const wentWithout = useRef(false);
-  const thumbFor = target && target.kind !== "photo" ? `${target.kind}-${target.id}-${target.kind === "clip" ? shape : ""}` : "";
+  const pickKey = (savedAs: number) => (target && target.kind !== "photo" ? `${target.kind}-${target.id}-${target.kind === "clip" ? shape : ""}${savedAs ? `-saved${savedAs}` : ""}` : "");
+  const thumbFor = pickKey(from?.id ?? 0);
+  // They chose or uploaded the picture themselves, so Save waits for it. The one we make on our own can be made again.
+  const chose = useRef(false);
 
   // Fresh each time a different thing is opened.
-  const key = target ? `${target.kind}-${target.id}-${target.kind === "photo" ? target.storageKey : ""}` : "";
+  const key = target ? `${target.kind}-${target.id}-${target.kind === "photo" ? target.storageKey : ""}${from ? `-saved${from.id}` : ""}` : "";
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  useEffect(() => { if (!target) setOpened(null); }, [!target]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!target) return;
+    setFromGone(false);
+    setUnsure(from?.unsure ?? false);
+    // A saved post opens the way it was left, word for word, with nothing drafted over it.
+    if (from) {
+      setTitle(from.title);
+      setDescription(from.description);
+      setLiOwn(from.liOwn);
+      setLiText(from.liText);
+      setShape(target.kind === "clip" ? target.shapes.find((s) => s === from.shape) ?? target.shapes[0] ?? "vertical" : "vertical");
+      setMode("save");
+      setWhen(inAnHour());
+      setYt(from.youtube);
+      return;
+    }
     setTitle(target.kind === "recording" ? postableTitle(target.title) : target.title);
     setDescription(target.kind === "clip" || target.kind === "photo" ? target.caption ?? "" : "");
     setLiOwn(false);
@@ -340,13 +383,27 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     if (target.kind === "recording") void draft(target.id, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, schedule]);
-  useEffect(() => setPicked(platforms), [platforms.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Every account that can take it, or the ones a saved post had checked (less any no longer connected).
+  useEffect(() => setPicked(from ? platforms.filter((p) => from.platforms.includes(p)) : platforms), [platforms.join(","), key]); // eslint-disable-line react-hooks/exhaustive-deps
   // A fresh cover for each video opened (and each clip shape): the first good moment, under the title as it opens.
   useEffect(() => {
     window.clearTimeout(thumbTimer.current);
     if (!target || target.kind === "photo") return;
-    // Opened again in the same visit: the picture they'd settled on.
+    chose.current = false;
     const kept = picks.get(thumbFor);
+    // The picture a saved post was kept with (it belongs to the shape it was saved in), beside any looked at this visit.
+    if (from?.thumb && (target.kind !== "clip" || shape === from.shape)) {
+      const s: Thumb = { ...from.thumb, for: thumbFor, state: "ready", preview: coverLink(from.thumb.key), note: "" };
+      thumbRun.current += 1;
+      thumbPending.current = null;
+      thumbStep.current = kept?.step ?? 0;
+      lastFrame.current = s.own || s.cover ? kept?.frame ?? null : { key: s.key, preview: s.preview, frameKey: s.frameKey, titled: s.titled };
+      setHasCover(s.cover ? true : kept?.hasCover ?? null);
+      setSeen(kept?.seen ?? []);
+      setThumb(s);
+      return;
+    }
+    // Opened again in the same visit: the picture they'd settled on.
     if (kept) {
       thumbRun.current += 1;
       thumbPending.current = null;
@@ -361,7 +418,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     thumbStep.current = 0;
     lastFrame.current = null;
     setThumb(blankThumb);
-    if (target.kind === "recording") pickCover(postableTitle(target.title), true);
+    if (target.kind === "recording") pickCover(from ? from.title.trim() : postableTitle(target.title), true);
     else grab(0, "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thumbFor]);
@@ -387,7 +444,8 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   const remade = useRef("");
   function remake() {
     const t = thumbRef.current;
-    if (t.state !== "ready" || t.own || remade.current === t.key) return;
+    // A clip's picture is a plain frame: there's no title on it to make again.
+    if (t.state !== "ready" || t.own || remade.current === t.key || target?.kind === "clip") return;
     remade.current = t.key;
     setSeen((l) => l.filter((x) => x.key !== t.key));
     if (t.cover) return pickCover(titleRef.current.trim());
@@ -497,7 +555,10 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   async function draft(id: number, onlyIfEmpty = false) {
     setDrafting(true);
     try {
+      const forThis = keyRef.current;
       const d = (await (await apiRequest("GET", `/api/host/recordings/${id}/youtube-draft`)).json()) as { description: string; tags: string[] };
+      // They've opened something else meanwhile (their saved post, say): these words aren't for it.
+      if (keyRef.current !== forThis) return;
       // The title stays theirs (Frank, 22 Nov: a drafted title silently overrode it).
       setDescription((cur) => (onlyIfEmpty && cur.trim() ? cur : d.description));
       setYt((y) => ({ ...y, tags: y.tags || d.tags.join(", ") }));
@@ -514,6 +575,14 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   const limit = !episode ? 2200 : has("linkedin") && !liOwn ? 3000 : 5000;
   const tooLong = description.length > limit || (liOwn && liText.length > 3000);
 
+  /** The picture once it's made, waiting 15 seconds at most. Watched rather than awaited: one job can hand over to another. */
+  async function thumbSettled(): Promise<Thumb> {
+    const end = Date.now() + 15_000;
+    while (thumbRef.current.state === "busy" && Date.now() < end) await new Promise((r) => setTimeout(r, 100));
+    return thumbRef.current;
+  }
+  const savedChanged = () => void qc.invalidateQueries({ queryKey: [SAVED_POSTS] });
+
   // A failed post is said inside the window, solid and in plain words, right above the button (Andrew, 30 Nov: "I can't
   // read that error": the toast sat under the window's dimmed backdrop).
   const [postErr, setPostErr] = useState<{ text: string; reconnect: boolean } | null>(null);
@@ -528,11 +597,8 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
       const waited = target.kind !== "photo" && thumbRef.current.state === "busy" && !!thumbPending.current;
       if (waited) {
         setFinishing(true);
-        try {
-          await Promise.race([thumbPending.current, new Promise((r) => setTimeout(r, 15_000))]);
-        } finally {
-          setFinishing(false);
-        }
+        await thumbSettled();
+        setFinishing(false);
       }
       const th = thumbRef.current;
       let thumbnailKey = target.kind !== "photo" && th.state === "ready" ? th.key : "";
@@ -542,6 +608,8 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
       }
       wentWithout.current = waited && !thumbnailKey;
       const body = {
+        // The saved post this came from: it becomes this post, and its saved copy goes.
+        ...(savedId ? { savedId, unsureOk: unsure } : {}),
         ...(thumbnailKey ? { thumbnailKey } : {}),
         platforms: picked,
         title: title.trim(),
@@ -558,6 +626,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     onSuccess: (r: { scheduledAt?: string } | null) => {
       void qc.invalidateQueries({ queryKey: ["/api/host/posts"] });
       void qc.invalidateQueries({ queryKey: ["/api/host/social/queue"] });
+      savedChanged();
       const fmt = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
       toast(
         mode !== "now" && r?.scheduledAt
@@ -571,10 +640,56 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     onError: (e: Error) => {
       // The free 30 days ran out while it was open: the plans, not an error.
       if (isSocialLocked402(e)) { void qc.invalidateQueries({ queryKey: ["/api/host/social"] }); setUpgrade(true); onClose(); return; }
+      const said = (e as Error & { body?: { savedUnsure?: boolean; savedGone?: boolean } }).body;
+      if (savedId) savedChanged();
+      // About the saved post itself, already in plain words.
+      if (said?.savedUnsure || said?.savedGone) {
+        if (said.savedUnsure) setUnsure(true); else setFromGone(true);
+        void qc.invalidateQueries({ queryKey: ["/api/host/posts"] });
+        setPostErr({ text: e.message, reconnect: false });
+        return;
+      }
       const err = plainPostError(e.message);
       setPostErr(err);
       // The server says their link is gone (409 reconnect): read the accounts again, so the window shows the one way back.
       if (err.reconnect) void qc.invalidateQueries({ queryKey: ["/api/host/social"] });
+    },
+  });
+  /** Save: everything in the window, finished or not. Nothing goes to any account. */
+  const save = useMutation({
+    mutationFn: async () => {
+      setPostErr(null);
+      if (!target) return null;
+      let th = thumbRef.current;
+      if (target.kind !== "photo" && th.state === "busy" && chose.current) {
+        setFinishing(true);
+        th = await thumbSettled();
+        setFinishing(false);
+        // Say so rather than save it without the picture they chose.
+        if (th.state !== "ready" || th.note) throw new Error("Your picture isn't ready yet. Try again in a minute.");
+      }
+      const form: SavedPostForm = {
+        platforms: picked, shape: target.kind === "clip" ? shape : "", title, description, liOwn, liText, youtube: yt,
+        thumb: target.kind !== "photo" && th.state === "ready" && th.key ? { key: th.key, frameKey: th.frameKey, titled: th.titled, own: th.own, cover: th.cover } : null,
+      };
+      const body = { ...form, kind: target.kind, refId: target.id, mediaKey: target.kind === "photo" ? target.storageKey : "" };
+      const make = async () => (await apiRequest("POST", SAVED_POSTS, body)).json() as Promise<SavedPost>;
+      if (!savedId) return make();
+      // Deleted or posted from another device meanwhile: kept again as a new one, so nothing typed here is lost.
+      return apiRequest("PUT", `${SAVED_POSTS}/${savedId}`, body).then((r) => r.json() as Promise<SavedPost>).catch((e: Error & { status?: number }) => { if (e.status === 404) return make(); throw e; });
+    },
+    onSuccess: (s) => {
+      // The pictures looked at stay with the saved post, for the rest of this visit.
+      const kept = picks.get(thumbFor);
+      picks.delete(thumbFor);
+      if (kept && s) picks.set(pickKey(s.id), kept);
+      savedChanged();
+      toast({ title: "Saved", description: "It's under Saved on your Social media post page. Nothing was posted." });
+      onClose();
+    },
+    onError: (e: Error) => {
+      const m = e.message.trim();
+      setPostErr({ text: `Couldn't save that. ${m && m.length < 200 && !/^\d{3}:|[{}<>]|fetch/i.test(m) ? m.replace(/\.?$/, ".") : "Try again in a minute."}`, reconnect: false });
     },
   });
   // Connect = the same as Integrations → Social media → "Connect accounts": makes their profile again and opens the link page.
@@ -596,11 +711,15 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   const pickedTime = new Date(when);
   // The button says what happens (Andrew, 22 Nov).
   const action =
-    mode === "now" ? `Post to ${names(picked) || "your accounts"} now`
+    saving ? "Save"
+    : mode === "now" ? `Post to ${names(picked) || "your accounts"} now`
     : later ? `Schedule for ${shortWhen(pickedTime) || "that time"}`
     : nextSlot ? `Schedule for ${shortWhen(nextSlot)}`
     : "Add to your queue";
   const heading = episode ? "Post this episode" : target?.kind === "photo" ? "Post this picture" : "Post this clip";
+  // The form only shows with somewhere to post to; without it there's nothing on screen to save.
+  const formShown = episode ? platforms.length > 0 : dests.length > 0;
+  const busy = send.isPending || save.isPending;
   const minutes = episode && info.data?.seconds ? `${Math.max(1, Math.round(info.data.seconds / 60))} min` : "";
 
   return (
@@ -631,6 +750,16 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
             </div>
           ) : (
             <div className="flex flex-col">
+              {already && (
+                <p className="mb-3 text-[13px] text-muted-foreground" data-testid="post-already-saved">
+                  You saved {episode ? "this episode" : target?.kind === "photo" ? "this picture" : "this clip"} to finish later. <button type="button" onClick={() => setOpened(already)} className={`whitespace-nowrap ${link}`} data-testid="post-open-saved">Open it</button>
+                </p>
+              )}
+              {unsure && postErr?.text !== SAVED_UNSURE && (
+                <p className="mb-3 flex items-start gap-2 text-[13px] font-medium text-foreground" data-testid="post-unsure">
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#b07800] dark:text-[#F0A71F]" aria-hidden /> <span className="text-pretty">{SAVED_UNSURE}</span>
+                </p>
+              )}
               {target?.kind === "photo" && <img src={target.preview} alt="" className="mb-4 max-h-48 w-full rounded-xl bg-muted object-contain" />}
 
               <div className="mb-1.5 flex items-baseline justify-between gap-3">
@@ -684,11 +813,12 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
               {(episode ? platforms.length > 0 : true) && (
                 <div className="mt-3.5">
                   <p className="mb-1.5 text-[13px] font-semibold">When</p>
-                  <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted/70 p-1" role="radiogroup" aria-label="When">
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted/70 p-1 sm:grid-cols-4" role="radiogroup" aria-label="When">
                     {([
                       { v: "queue", l: "Next open slot", s: nextSlot ? shortWhen(nextSlot) : "" },
                       { v: "now", l: "Now", s: "" },
                       { v: "later", l: "Pick a time", s: later ? shortWhen(pickedTime) : "" },
+                      { v: "save", l: "Save", s: "Finish it later" },
                     ] as const).map((o) => (
                       <button
                         key={o.v}
@@ -705,6 +835,8 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
                     ))}
                   </div>
                   {later && <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="mt-2 h-9 w-auto" data-testid="input-post-when" />}
+                  {later && when && !ahead && <p className="mx-0.5 mt-1.5 text-[13px] font-medium text-[#b42318] dark:text-[#ff8a7a]" role="alert" data-testid="post-when-past">Pick a time that's still ahead.</p>}
+                  {saving && <p className="mx-0.5 mt-2 text-pretty text-[13px] text-muted-foreground" data-testid="post-save-note">We keep it under Saved on your Social media post page.</p>}
                 </div>
               )}
 
@@ -765,7 +897,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
                   )}
 
                   {target && target.kind !== "photo" && picked.some((p) => THUMB_PLATFORMS.includes(p)) && (
-                    <ThumbnailRow thumb={thumb} seen={seen} where={thumbWhere(picked)} onPick={pickSeen} onBroken={remake} shape={target.kind === "clip" ? shape : undefined} onAnother={anotherFrame} onUseFrame={backToFrame} onCover={target.kind === "recording" && hasCover !== false ? () => pickCover(titleRef.current.trim()) : undefined} onUpload={uploadOwn} />
+                    <ThumbnailRow thumb={thumb} seen={seen} where={thumbWhere(picked)} onPick={pickSeen} onBroken={remake} shape={target.kind === "clip" ? shape : undefined} onAnother={() => { chose.current = true; anotherFrame(); }} onUseFrame={() => { chose.current = true; backToFrame(); }} onCover={target.kind === "recording" && hasCover !== false ? () => { chose.current = true; pickCover(titleRef.current.trim()); } : undefined} onUpload={(f) => { chose.current = true; uploadOwn(f); }} />
                   )}
 
                   {has("youtube") && <div className="mt-3.5 pb-4"><YouTubeExtras key={key} yt={yt} onChange={setYt} /></div>}
@@ -785,13 +917,23 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
             </div>
           )}
           <div className="flex items-center gap-2.5">
-            <p className="mr-auto hidden text-xs text-muted-foreground sm:block">Nothing goes out until you press the button.</p>
-            <Button onClick={() => send.mutate()} disabled={loading || reconnect || send.isPending || picked.length === 0 || !title.trim() || tooLong} className="flex-1 gap-2 rounded-full sm:flex-none" data-testid="button-publish-confirm">
-              {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : mode === "now" ? <Send className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}
+            {savedId > 0 && <button type="button" onClick={() => setDeleting(true)} disabled={busy} className="shrink-0 whitespace-nowrap text-[13px] font-semibold text-destructive hover:underline disabled:opacity-50" data-testid="post-delete-saved">Delete</button>}
+            <p className="mr-auto hidden text-xs text-muted-foreground sm:block">{saving ? "Nothing goes out when you save." : "Nothing goes out until you press the button."}</p>
+            {/* Save takes it half finished: no accounts, no title and long words are all fine until it's posted. */}
+            <Button onClick={() => (saving ? save.mutate() : later && !scheduleOk(when) ? tick((n) => n + 1) : send.mutate())} disabled={loading || reconnect || busy || !formShown || (!saving && (picked.length === 0 || !title.trim() || tooLong || (later && !ahead)))} className="flex-1 gap-2 rounded-full sm:flex-none" data-testid="button-publish-confirm">
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : saving ? <Bookmark className="h-4 w-4" /> : mode === "now" ? <Send className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}
               {finishing ? "Finishing the thumbnail…" : action}
             </Button>
           </div>
         </div>}
+        <ConfirmDelete
+          open={deleting}
+          onOpenChange={setDeleting}
+          title="Delete this saved post?"
+          description={`Only this saved copy goes away. ${episode ? "The episode" : target?.kind === "photo" ? "The picture" : "The clip"} stays.`}
+          url={`${SAVED_POSTS}/${savedId}`}
+          onDeleted={() => { picks.delete(thumbFor); savedChanged(); onClose(); }}
+        />
       </DialogContent>
     </Dialog>
   );

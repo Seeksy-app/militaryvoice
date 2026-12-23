@@ -153,7 +153,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "In the menu, under **Pōstify**, press **Clips**.", shot: "post-a-clip-1.webp", alt: "The menu, with Clips marked under Pōstify" },
       { text: "Find your clip and press **Post** under it.", shot: "post-a-clip-2.webp", alt: "A clip, with its Post button marked" },
       { text: "Under **Where it goes**, uncheck any account you want to skip.", shot: "post-a-clip-3.webp", alt: "The post window, with Where it goes marked" },
-      { text: "Under **When**, pick **Next open slot**, **Now** or **Pick a time**.", shot: "post-a-clip-4.webp", alt: "The post window, with the When choices marked" },
+      { text: "Under **When**, pick **Next open slot**, **Now** or **Pick a time**. Not ready? Pick **Save** and finish it later.", shot: "post-a-clip-4.webp", alt: "The post window, with the When choices marked" },
       { text: "Check the **Title** and the **Caption**. Change any words you like.", shot: "post-a-clip-5.webp", alt: "The post window, with the Title and Caption boxes marked" },
       { text: "Press the blue button at the bottom. It says what will happen, like **Schedule for** a day and time.", shot: "post-a-clip-6.webp", alt: "The post window, with the blue button at the bottom marked" },
       { text: "To see what's going out and when, press **Calendar** in the menu.", shot: "post-a-clip-7.webp", alt: "The menu, with Calendar marked" },
@@ -161,6 +161,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     problems: [
       ["An account is grayed out", "Press it. It says why, and how to fix it, like connecting it again."],
       ["A post says **Waiting on YouTube's daily limit**", "Nothing to do. We send it again after 3 AM Eastern."],
+      ["You saved a post and want it back", "In the menu press **Social media post**. It's at the top, under **Saved**. Press **Open**."],
       ["No clips yet", "Make them first: see [Make clips with captions](/help/clips-with-captions)."],
     ],
     related: [

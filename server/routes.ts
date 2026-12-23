@@ -183,6 +183,7 @@ import { registerSocialImages } from "./socialImages.js";
 import { accountsWithoutFacebookIfOff, dropFacebookIfOff, facebookOff, registerFacebookOff } from "./facebookOff.js";
 import { registerSocialCleanup } from "./socialCleanup.js";
 import { postCoverUrl, registerPostCovers } from "./postCovers.js";
+import { registerSavedPosts } from "./savedPosts.js";
 import { registerPromo, noteFoundingTrial } from "./promo.js";
 import { deliverClaimed } from "./broadcastDeliver.js";
 import { socialTrial, socialBlocked } from "./socialTrial.js";
@@ -3999,6 +4000,9 @@ export function registerRoutes(app: Express): void {
       throw err;
     }
   }
+
+  // Save in the post window (23 Dec). Before the publish routes below: it takes hold of a saved post as it goes out.
+  registerSavedPosts(app, requireHostSession);
 
   /** A picture uploaded just for this post, to their accounts: now, a time, or the next open slot. */
   app.post("/api/host/posts/photo", requireHostSession, async (req, res) => {

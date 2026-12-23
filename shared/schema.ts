@@ -3101,6 +3101,29 @@ export type PostMetrics = Record<string, { views?: number; likes?: number; comme
 export type HostPostRow = typeof hostPosts.$inferSelect;
 
 /**
+ * A post kept for later with Save in the post window (Andrew, 23 Dec 2026; server/savedPosts.ts). Its own table, not a
+ * host_posts status: everything that sends or counts posts reads host_posts, and some of it doesn't look at the status.
+ * form: what was in the window (shared/savedPost.ts), JSON. sending_at: a post made from it is going out right now, so
+ * a second device can't send it too; the row goes when that post is made. unsure: it was sent and we never heard back
+ * clearly, so they're asked to check first. Create-only.
+ */
+export const savedPosts = pgTable("saved_posts", {
+  id: serial("id").primaryKey(),
+  email: text("email").notNull(),
+  /** clip | recording | photo */
+  kind: text("kind").notNull(),
+  refId: integer("ref_id").notNull().default(0),
+  /** For a photo: its storage key. */
+  mediaKey: text("media_key").notNull().default(""),
+  form: text("form").notNull().default("{}"),
+  sendingAt: text("sending_at").notNull().default(""),
+  unsure: boolean("unsure").notNull().default(false),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull().default(""),
+}, (t) => [index("saved_posts_email_idx").on(t.email)]);
+export type SavedPostRow = typeof savedPosts.$inferSelect;
+
+/**
  * The copy of a post's YouTube upload kept to send it again if YouTube's daily limit stops it (22 Dec 2026). One per
  * post. state: armed (saved with the post) | waiting (stopped by the limit, goes out at retry_at) | retried (sent
  * again, outcome not read yet) | done | gave_up. The payload holds a 7-day link to the video: never sent to a browser.

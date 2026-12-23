@@ -107,13 +107,14 @@ Connect your accounts once: in the menu press Social media post, then Connect ac
 1 Step 1: In the menu, under Pōstify, press Clips.
 2 Step 2: Find your clip and press Post under it.
 3 Step 3: Under Where it goes, uncheck any account you want to skip.
-4 Step 4: Under When, pick Next open slot, Now or Pick a time.
+4 Step 4: Under When, pick Next open slot, Now or Pick a time. Not ready? Pick Save and finish it later.
 5 Step 5: Check the Title and the Caption. Change any words you like.
 6 Step 6: Press the blue button at the bottom. It says what will happen, like Schedule for a day and time.
 7 Step 7: To see what's going out and when, press Calendar in the menu.
 If something goes wrong
 An account is grayed out Press it. It says why, and how to fix it, like connecting it again.
 A post says Waiting on YouTube's daily limit Nothing to do. We send it again after 3 AM Eastern.
+You saved a post and want it back In the menu press Social media post. It's at the top, under Saved. Press Open.
 No clips yet Make them first: see Make clips with captions.
 Related
 Make clips with captions
@@ -980,11 +981,12 @@ Under Caption for your posts, write the words that go with the clip when you pos
 A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode (see Fixing a misspelled name). It puts the name right in the clip's words and makes the video again when the name is in it.
 The same menu has downloads for each shape, Download subtitles (.srt), Copy the caption and Delete this clip.
 9 Posting
-Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time.
+Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now, Pick a time or Save.
+Not ready to post? Under When, pick Save, then press the Save button. We keep the accounts, words, thumbnail and settings, and nothing goes out. Find it under Saved on Social media post, on any device. Press Open to finish it, post it or delete it. Clips, episodes and pictures can all be saved.
 The thumbnail is the picture that goes out with your post. Press it to see it large, press Another frame to try others, and press any you've looked at to go back to it. Then press Use this picture. On Instagram it's the Reel cover.
 A whole episode goes to YouTube only. Instagram takes videos up to 15 minutes, and short videos do better on the other apps. So for Instagram, TikTok, Facebook, LinkedIn, X and Threads, post the episode's clips: Choose clips to post → takes you to them.
 A picture: on Social media post, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up.
-Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar.
+Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar. Saved posts aren't, because they have no time yet.
 A podcast episode post looks different from a clip or a picture: the cover art of its show, a small podcast mark and a gold edge, on your Calendar, on Social media post and in its post sheet.
 YouTube sometimes stops new videos for the day, because its limit is shared by every app that posts there. If that happens when you post now, and your channel is connected to us, we send it straight to your channel. Otherwise your post says Waiting on YouTube's daily limit and the time it goes out. We send it again for you just after the limit starts over (3 AM Eastern), so there is nothing for you to do. Your other accounts post as normal.
 Your podcast can post episodes to YouTube too. See your episodes on YouTube.

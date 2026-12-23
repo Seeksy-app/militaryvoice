@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { PostDialog, type PostTarget } from "@/components/PostDialog";
+import { SAVED_POSTS, coverLink, useSavedPosts } from "@/lib/savedPosts";
+import { SAVED_UNSURE, type SavedPost } from "@shared/savedPost";
 import { SocialTrialLine, isSocialLocked402, socialLocked, useSocialUpgrade, type SocialTrial } from "@/components/SocialTrial";
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { UploadRecording } from "@/components/UploadRecording";
@@ -18,7 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ClipRow, HostPostRow, PostMetrics, PostResult, RecordingRow, SocialPlatform } from "@shared/schema";
-import { AlertTriangle, BarChart3, Heart, Lightbulb, MessageCircle, Mic, Podcast, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Download, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X, GripVertical } from "lucide-react";
+import { AlertTriangle, BarChart3, Bookmark, Heart, Lightbulb, MessageCircle, Mic, Podcast, Repeat2, TrendingDown, TrendingUp, Users, Eye, ChevronDown, Clapperboard, Download, Film, ImagePlus, Images as ImagesIcon, Upload, CalendarClock, CalendarDays, Check, ChevronLeft, ChevronRight, Clock, ExternalLink, Home, Link2, Loader2, Play, Plus, Send, Settings2, Share2, Sparkles, Target, Trash2, X, GripVertical } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
 
 /**
@@ -90,6 +92,7 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   const [queueOpen, setQueueOpen] = useState(false);
   const [viewing, setViewing] = useState<{ src: string; title: string } | null>(null);
   const [removing, setRemoving] = useState<Post | null>(null);
+  const [removingSaved, setRemovingSaved] = useState<SavedPost | null>(null);
 
   const social = useQuery<{ configured: boolean; accounts: { platform: SocialPlatform; username?: string; followers?: number }[]; trial?: SocialTrial; facebookOff?: boolean }>({ queryKey: ["/api/host/social"], queryFn: async () => (await apiRequest("GET", "/api/host/social")).json() });
   // Growth's 30 days of free posting (Andrew, 21 Nov): once over, making a post opens the plans. Moving or deleting what's queued stays open.
@@ -101,6 +104,9 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   const clips = useQuery<ClipRow[]>({ queryKey: ["/api/host/clips"], queryFn: async () => (await apiRequest("GET", "/api/host/clips")).json() });
   const recs = useQuery<RecordingRow[]>({ queryKey: ["/api/host/recordings"], queryFn: async () => (await apiRequest("GET", "/api/host/recordings")).json() });
   const postsQ = useQuery<HostPostRow[]>({ queryKey: ["/api/host/posts"], queryFn: async () => (await apiRequest("GET", "/api/host/posts")).json(), refetchInterval: 60_000 });
+  // Kept for later with Save in the post window (23 Dec). Never among the posts: not sent, not counted, and its clip is still ready to post.
+  const savedQ = useSavedPosts(view !== "analytics");
+  const saved = savedQ.data ?? [];
   // Podcast episodes that go live later (Podcasting's route): read-only markers on the Calendar, never posts (Andrew via PM, 26 Nov).
   const launches = useQuery<EpisodeLaunch[]>({
     queryKey: ["/api/host/episodes/upcoming"],
@@ -162,8 +168,21 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
 
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["/api/host/posts"] }); void qc.invalidateQueries({ queryKey: ["/api/host/social/queue"] }); };
   const shapesOf = (c: ClipRow) => ([["vertical", c.verticalUrl], ["square", c.squareUrl], ["wide", c.url]] as const).filter(([, u]) => u).map(([s]) => s);
-  const postClip = (c: ClipRow, at?: string) => { setTargetAt(at); setTarget({ kind: "clip", id: c.id, title: c.title, caption: c.caption, shapes: [...shapesOf(c)] }); };
-  const postEpisode = (r: RecordingRow, at?: string) => { setTargetAt(at); setTarget({ kind: "recording", id: r.id, title: r.title, clipsFrom: Number(r.egressId.match(/^CLEAN_(?:EDIT_)?(\d+)/)?.[1]) || r.id }); };
+  const postClip = (c: ClipRow, at?: string, saved?: SavedPost) => { setTargetAt(at); setTarget({ saved, kind: "clip", id: c.id, title: c.title, caption: c.caption, shapes: [...shapesOf(c)] }); };
+  const postEpisode = (r: RecordingRow, at?: string, saved?: SavedPost) => { setTargetAt(at); setTarget({ saved, kind: "recording", id: r.id, title: r.title, clipsFrom: Number(r.egressId.match(/^CLEAN_(?:EDIT_)?(\d+)/)?.[1]) || r.id }); };
+  // A saved post: what it's of, its picture, and the way back into the post window. No open: its clip or episode was deleted.
+  const savedRow = (s: SavedPost): { s: SavedPost; what: string; look: React.ReactNode; open?: () => void } => {
+    const box = "block h-12 w-12 shrink-0 overflow-hidden rounded-sm bg-muted";
+    const still = (key: string) => <span className={box}><img src={coverLink(key)} alt="" loading="lazy" className="h-full w-full object-cover" onError={(e) => { e.currentTarget.style.display = "none"; }} /></span>;
+    if (s.kind === "photo") return { s, what: "Picture", look: still(s.mediaKey), open: () => { setTargetAt(undefined); setTarget({ saved: s, kind: "photo", id: 0, title: s.title, storageKey: s.mediaKey, preview: coverLink(s.mediaKey), caption: s.description }); } };
+    if (s.kind === "clip") {
+      const c = clipList.find((x) => x.id === s.refId);
+      const url = c && ((s.shape === "square" ? c.squareUrl : s.shape === "wide" ? c.url : c.verticalUrl) || c.verticalUrl || c.squareUrl || c.url);
+      return { s, what: "Clip", look: s.thumb ? still(s.thumb.key) : <span className={box}>{url && <video src={`${url}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover" />}</span>, open: c && (() => postClip(c, undefined, s)) };
+    }
+    const r = episodes.find((x) => x.id === s.refId);
+    return { s, what: "Episode", look: s.thumb ? still(s.thumb.key) : <EpisodeArt id={s.id} ep={episodeLook(s.refId)} className="h-12 w-12" />, open: r && (() => postEpisode(r, undefined, s)) };
+  };
 
   const move = useMutation({
     mutationFn: async (v: { id: number; at: number }) => (await apiRequest("PATCH", `/api/host/posts/${v.id}`, { scheduledAt: new Date(v.at).toISOString() })).json(),
@@ -182,12 +201,14 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   const inWeek = (t: number) => t >= wk && t < wk + 7 * DAY;
   const openSlots = (queue.data?.slots ?? []).filter((x) => x.available && x.post_count === 0).map((x) => Date.parse(x.datetime_utc)).filter((t) => t > now && inWeek(t));
   const later = upcoming.filter((p) => p.at >= wk + 7 * DAY).length;
-  const fillN = Math.min(openSlots.length, ready.length);
+  // One they saved to finish later is left for them: Fill my week would send it with its first words.
+  const fillable = savedQ.isLoading ? [] : ready.filter((c) => !saved.some((s) => s.kind === "clip" && s.refId === c.id));
+  const fillN = Math.min(openSlots.length, fillable.length);
   // Fill my week: the newest ready clips, one to each open slot, every connected channel.
   const fill = useMutation({
     mutationFn: async () => {
       const times: number[] = [];
-      for (const c of ready.slice(0, fillN)) {
+      for (const c of fillable.slice(0, fillN)) {
         const r = (await (await apiRequest("POST", `/api/host/clips/${c.id}/publish`, { platforms: connected, title: c.title, description: c.caption ?? "", shape: shapesOf(c)[0], queue: true })).json()) as { scheduledAt?: string };
         if (r.scheduledAt) times.push(Date.parse(r.scheduledAt));
       }
@@ -261,6 +282,13 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
         <Analytics clips={clipList} episodeLook={episodeLook} onOpen={(id) => { const p = posts.find((x) => x.id === id); if (p) setOpen(p); }} />
       ) : view === "social" ? (
         <div className="grid gap-4 lg:grid-cols-2" data-testid="social-home">
+          {saved.length > 0 && (
+            <div className="min-w-0 lg:col-span-2" data-testid="social-saved">
+              <Card title="Saved" icon={Bookmark} note={`${saved.length} to finish`}>
+                <ul className="divide-y divide-border">{saved.map((s) => <SavedRow key={s.id} {...savedRow(s)} known={s.kind === "photo" || (s.kind === "clip" ? clips.isSuccess : recs.isSuccess)} onOpen={(go) => (locked ? upgrade.open() : go())} onRemove={() => setRemovingSaved(s)} />)}</ul>
+              </Card>
+            </div>
+          )}
           <Card title="Up next" icon={CalendarClock} note={upcoming.length ? `${upcoming.length} queued` : undefined}>
             {upcoming.length ? (
               <ul className="divide-y divide-border">{upcoming.slice(0, 6).map((p) => <PostRow key={p.id} p={p} compactRow onOpen={() => setOpen(p)} onRemove={() => setRemoving(p)} />)}</ul>
@@ -348,6 +376,15 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
         description={removing ? `It was going out ${fmtWhen(removing.at)}. It won't post, and the clip goes back to Ready to post.` : ""}
         url={`/api/host/posts/${removing?.id}`}
         onDeleted={() => { setRemoving(null); setOpen(null); void qc.invalidateQueries({ queryKey: ["/api/host/social/queue"] }); }}
+      />
+
+      <ConfirmDelete
+        open={!!removingSaved}
+        onOpenChange={(v) => !v && setRemovingSaved(null)}
+        title={`Delete the saved post "${removingSaved?.title || "Untitled"}"?`}
+        description={`Only this saved copy goes away. ${removingSaved?.kind === "recording" ? "The episode" : removingSaved?.kind === "photo" ? "The picture" : "The clip"} stays.`}
+        url={`${SAVED_POSTS}/${removingSaved?.id}`}
+        onDeleted={() => { setRemovingSaved(null); void qc.invalidateQueries({ queryKey: [SAVED_POSTS] }); }}
       />
 
       <QueueDialog open={queueOpen} onClose={() => setQueueOpen(false)} settings={queue.data?.settings ?? null} onSaved={refresh} onLocked={() => { setQueueOpen(false); onLocked(); }} goal={goal} setGoal={(g) => { setGoal(g); try { localStorage.setItem("mv_post_goal", String(g)); } catch { /* this visit */ } }} />
@@ -470,6 +507,30 @@ function PostRow({ p, onOpen, onRemove, compactRow }: { p: Post; onOpen: () => v
           <button type="button" onClick={onRemove} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-red-50 hover:text-destructive dark:hover:bg-red-950" aria-label="Delete from the queue" data-testid={`social-remove-${p.id}`}><Trash2 className="h-4 w-4" /></button>
         </Tip>
       )}
+    </li>
+  );
+}
+
+/** One saved post: press it to finish it. known: we've read their clips and episodes, so "deleted" is really so. */
+function SavedRow({ s, what, look, open, known, onOpen, onRemove }: { s: SavedPost; what: string; look: React.ReactNode; open?: () => void; known: boolean; onOpen: (go: () => void) => void; onRemove: () => void }) {
+  const gone = !open && known;
+  const when = new Date(s.updatedAt || s.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return (
+    <li className="flex items-center gap-1">
+      <button type="button" disabled={!open} onClick={() => open && onOpen(open)} className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left enabled:hover:bg-muted/40" data-testid={`social-saved-row-${s.id}`}>
+        {look}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{s.title.trim() || "Untitled"}</span>
+          <span className={`block text-pretty text-xs ${s.unsure ? "font-medium text-foreground" : "text-muted-foreground"}`}>
+            {gone ? `${what} deleted. You can delete this too.` : s.unsure ? <><AlertTriangle className="mr-1 inline h-3 w-3 text-[#b07800] dark:text-[#F0A71F]" aria-hidden />{SAVED_UNSURE}</> : `${what} · Saved ${when}`}
+          </span>
+        </span>
+        <span className="hidden gap-1 sm:flex">{(s.platforms as SocialPlatform[]).map((pl) => <span key={pl} title={platformLabel(pl)} style={{ background: platformBackground(pl) }} className="inline-flex h-5 w-5 items-center justify-center rounded-full text-white ring-1 ring-white/25"><PlatformIcon platform={pl} className="h-3 w-3" /></span>)}</span>
+        {open && <span className="shrink-0 px-1 text-[13px] font-semibold text-[#053877] dark:text-[#8fb5e8]">Open</span>}
+      </button>
+      <Tip text="Delete this saved post">
+        <button type="button" onClick={onRemove} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-red-50 hover:text-destructive dark:hover:bg-red-950" aria-label="Delete this saved post" data-testid={`social-saved-remove-${s.id}`}><Trash2 className="h-4 w-4" /></button>
+      </Tip>
     </li>
   );
 }

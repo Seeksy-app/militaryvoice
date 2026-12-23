@@ -2958,7 +2958,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 Step 4: Under When, pick Next open slot, Now or Pick a time."
+    "4 Step 4: Under When, pick Next open slot, Now or Pick a time. Not ready? Pick Save and finish it later."
    ],
    [
     "li",
@@ -2991,6 +2991,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "dd",
     "Nothing to do. We send it again after 3 AM Eastern."
+   ],
+   [
+    "dt",
+    "You saved a post and want it back"
+   ],
+   [
+    "dd",
+    "In the menu press Social media post. It's at the top, under Saved. Press Open."
    ],
    [
     "dt",
@@ -7251,7 +7259,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time."
+    "Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now, Pick a time or Save."
+   ],
+   [
+    "li",
+    "Not ready to post? Under When, pick Save, then press the Save button. We keep the accounts, words, thumbnail and settings, and nothing goes out. Find it under Saved on Social media post, on any device. Press Open to finish it, post it or delete it. Clips, episodes and pictures can all be saved."
    ],
    [
     "li",
@@ -7267,7 +7279,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar."
+    "Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar. Saved posts aren't, because they have no time yet."
    ],
    [
     "li",
