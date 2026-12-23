@@ -673,16 +673,25 @@ function SceneCard({ s, kit, v3, cast, on, next, full, sheet = false, onPick, on
     <div {...drop} data-scene-card className={`group relative shrink-0 rounded-[14px] ${drag ? "border-2 border-dashed border-[#053877] bg-[#eef3fb]" : on ? "border-2 border-[#053877] shadow-[0_6px_16px_rgba(5,56,119,0.16)]" : next ? "border-2 border-[#F0A71F] shadow-[0_0_0_4px_rgba(240,167,31,0.2)]" : "border border-[#e4e7ec]"}`} data-testid={`scene-${s.n}`}>
       {add.el}
       {/* The clip is on the button, not the card, so the ⋯ menu isn't cut off. */}
-      <button type="button" onClick={onPick} onPointerDown={(e) => onDragStart(e, false)} onDragStart={(e) => e.preventDefault()} className={`w-full select-none overflow-hidden rounded-[12px] text-left [-webkit-user-drag:none] ${sheet ? "flex" : "block"}`} aria-label={`Put ${s.name} on air (key ${s.n})`} aria-pressed={on}>
+      <button type="button" data-scene-pick onClick={onPick} onPointerDown={(e) => onDragStart(e, false)} onDragStart={(e) => e.preventDefault()} className={`w-full select-none overflow-hidden rounded-[12px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[#2e90fa] [-webkit-user-drag:none] ${sheet ? "flex" : "block"}`} aria-label={`Show on stage: ${s.name} (key ${s.n})`} aria-pressed={on}>
         {/* The whole stage, small: 16:9, the same background, everything where the stage draws it (Andrew, 23 Dec). */}
-        <div className={`relative overflow-hidden ${pic}`} style={{ background: v3 ? stageBg(cardBg) : bgCss(cardBg) }} data-testid="scene-frame">
+        <div className={`relative overflow-hidden ${pic}`}>
+          {/* The scenes that aren't on stage step back a little, and come forward when pointed at (Andrew, 23 Dec: "Fades the
+              other scenes"). Only the picture fades: the name stays easy to read. */}
+          <div className={`absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none ${on || next ? "" : "opacity-60 group-hover:opacity-100 group-focus-within:opacity-100"}`} style={{ background: v3 ? stageBg(cardBg) : bgCss(cardBg) }} data-testid="scene-frame">
           <MiniScene s={s} cast={cast} light={lightBg} />
           {logo && <img src={logo.asset.url} alt="" className={`absolute h-auto w-[11.7%] ${logo.corner.startsWith("b") ? "bottom-[4%]" : "top-[4%]"} ${logo.corner.endsWith("l") ? "left-[3%]" : "right-[3%]"}`} />}
+          </div>
+          {/* Pointed at, or reached with Tab: what a click does. It's part of the card's one button, so the whole picture still
+              switches in a click. It keeps clear of the grip, the ⋯ and "Add a video or picture". Never on a phone: a tap switches. */}
+          {!on && !sheet && <span aria-hidden className="absolute inset-0 bg-[#101828]/30 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-has-[[data-scene-pick]:focus-visible]:opacity-100 motion-reduce:transition-none" data-testid="scene-show">
+            <span className={`absolute inset-x-[38px] mx-auto flex h-[30px] max-w-[160px] -translate-y-1/2 items-center justify-center whitespace-nowrap rounded-lg bg-white text-[12px] font-bold text-[#053877] shadow-[0_2px_8px_rgba(16,24,40,0.25)] ${media && !s.media ? "top-[41%]" : "top-1/2"}`}>Show on stage</span>
+          </span>}
           {on && !stageAway && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#12b76a] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-white">ON STAGE</span>}
           {!on && next && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#F0A71F] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-[#101828]">TAKE ME NEXT</span>}
         </div>
         <div className={`flex justify-between gap-2 bg-white px-3 py-2 ${sheet ? "min-w-0 flex-1 items-start" : "items-center"}`}>
-          <span className="min-w-0"><span className="block truncate text-[13px] font-bold">{s.name}</span>{v3 ? (s.boxes?.length ? <span className="block text-[11px] text-[#667085]">Your own layout</span> : <span className="flex items-center gap-1 text-[11px] text-[#667085]">{typeOf(s) === "media" ? "Media" : typeLabel(typeOf(s))} · <Users className="h-3 w-3" aria-label="People on stage" />{peopleOf(s)}</span>)
+          <span className="min-w-0"><span className={`block truncate text-[13px] font-bold ${sheet ? "pr-7" : ""}`}>{s.name}</span>{v3 ? (s.boxes?.length ? <span className="block text-[11px] text-[#667085]">Your own layout</span> : <span className="flex items-center gap-1 text-[11px] text-[#667085]">{typeOf(s) === "media" ? "Media" : typeOf(s) === "group" ? "Group" : typeLabel(typeOf(s))} · <Users className="h-3 w-3" aria-label="People on stage" />{peopleOf(s)}</span>)
             : <span className="flex items-center gap-1 text-[11px] text-[#667085]" data-testid="scene-who"><Users className="h-3 w-3 shrink-0" aria-hidden />{whoOn(s)}</span>}</span>
           <span className={`rounded-md bg-[#f2f4f7] px-[7px] py-px text-xs font-semibold text-[#667085] ${sheet ? "self-end" : ""}`}>{s.n}</span>
         </div>
@@ -696,7 +705,7 @@ function SceneCard({ s, kit, v3, cast, on, next, full, sheet = false, onPick, on
       </div>
       {sheet && pickMedia("bottom-2 left-[160px]")}
       {add.panel && <div className="border-t border-[#e4e7ec] p-1.5">{add.panel}</div>}
-      <button type="button" onClick={() => setMenu(!menu)} aria-label={`${s.name}: more`} aria-expanded={menu} title="Scene options" className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#344054] shadow transition-opacity focus:opacity-100 group-hover:opacity-100 ${menu ? "opacity-100" : "opacity-0"}`} data-testid={`scene-menu-${s.n}`}><MoreHorizontal className="h-4 w-4" /></button>
+      <button type="button" onClick={() => setMenu(!menu)} aria-label={`${s.name}: more`} aria-expanded={menu} title="Scene options" className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#344054] shadow transition-colors hover:text-[#101828]`} data-testid={`scene-menu-${s.n}`}><MoreHorizontal className="h-4 w-4" /></button>
       {menu && (
         <>
           <button type="button" aria-label="Close" className="fixed inset-0 z-10 cursor-default" onClick={() => setMenu(false)} />
