@@ -48,6 +48,7 @@ export function RoomPicture({
   onCaptions,
   clean = false,
   hostView = false,
+  beforeShow = false,
 }: {
   url: string | null;
   token: string | null;
@@ -69,6 +70,8 @@ export function RoomPicture({
   clean?: boolean;
   /** The host's own stage: it tells the room which scene a share started on, and says when a share isn't in this scene. */
   hostView?: boolean;
+  /** The host's stage, not recording and not live: the holding card says the show is about to begin, not "We'll be right back" (PM, 23 Dec). */
+  beforeShow?: boolean;
 }) {
   const id = studioId ?? studioIdFromRoom(roomOfToken(token));
   const [look, setLook] = useState<RoomLook | null>(null);
@@ -267,7 +270,7 @@ export function RoomPicture({
         </>
       ) : (
         <NameTagContext.Provider value={tag}>
-          <StageGrid tiles={drawn} meta={{ ...(stageMeta as unknown as RoomMeta), captionsBurn: burnt != null }} muted={muted} caption={burnt} idleTitle={name || "Starting soon"} onMediaEnded={onMediaEnded} />
+          <StageGrid tiles={drawn} meta={{ ...(stageMeta as unknown as RoomMeta), captionsBurn: burnt != null }} muted={muted} caption={burnt} idleTitle={name || "Starting soon"} idleLine={beforeShow ? "The show begins in a moment." : undefined} onMediaEnded={onMediaEnded} />
           <HiddenVoices tiles={heard} muted={muted} />
         </NameTagContext.Provider>
       )}
@@ -601,7 +604,7 @@ function ProfileCard({ p, people, bg, logo, color, font }: { p: RoomProfile; peo
  * `onMediaEnded` fires when the intro or outro finishes; answer it with
  * POST /api/host/my-studio/media {action: "stop"} so the stage returns to the people.
  */
-export function RoomStage({ muted = true, onMediaEnded, className = "" }: { muted?: boolean; onMediaEnded?: () => void; className?: string }) {
+export function RoomStage({ muted = true, onMediaEnded, beforeShow, className = "" }: { muted?: boolean; onMediaEnded?: () => void; beforeShow?: boolean; className?: string }) {
   // The host's practice guest, on this view only (it's never in the room).
   const pg = usePractice();
   // While the AI practice guest talks, its face and name, and the speaking ring (approved design, 19 Dec).
@@ -619,7 +622,7 @@ export function RoomStage({ muted = true, onMediaEnded, className = "" }: { mute
 
   return (
     <div className={`relative isolate aspect-video w-full overflow-hidden rounded-2xl bg-[#04102b] ${className}`} data-testid="room-stage">
-      <RoomPicture url={conn?.url ?? null} token={conn?.token ?? null} studioId={conn?.studioId} lookKey={conn?.lookKey ?? null} name={conn?.name} muted={muted} onMediaEnded={onMediaEnded} extra={guest} extraCounts={pg.counts} hostView />
+      <RoomPicture url={conn?.url ?? null} token={conn?.token ?? null} studioId={conn?.studioId} lookKey={conn?.lookKey ?? null} name={conn?.name} muted={muted} onMediaEnded={onMediaEnded} extra={guest} extraCounts={pg.counts} beforeShow={beforeShow} hostView />
     </div>
   );
 }

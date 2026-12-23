@@ -1583,6 +1583,7 @@ export function StageGrid({
   meta,
   muted = false,
   idleTitle,
+  idleLine = "We'll be right back.",
   caption,
   onReorder,
   onMediaEnded,
@@ -1591,6 +1592,8 @@ export function StageGrid({
   meta: RoomMeta;
   muted?: boolean;
   idleTitle?: string;
+  /** Under the title while nobody is on: what a break says, unless the show hasn't started. */
+  idleLine?: string;
   caption?: CaptionLine | null;
   /** Console only: drag people to swap places on stage. */
   onReorder?: (identities: string[]) => void;
@@ -1724,7 +1727,7 @@ export function StageGrid({
             <p className="relative font-semibold leading-tight text-white/85" style={{ ...HEADLINE_FONT, fontSize: "min(1.875rem, 6cqw)" }}>
               {idleTitle ?? meta.eventName ?? "Back shortly"}
             </p>
-            <p className="relative text-white/50" style={{ fontSize: "min(1rem, 4.3cqw)" }}>We'll be right back.</p>
+            <p className="relative text-white/50" style={{ fontSize: "min(1rem, 4.3cqw)" }}>{idleLine}</p>
           </>
         )}
       </div>

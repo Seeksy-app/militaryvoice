@@ -1023,7 +1023,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             // The host sees exactly what's recorded and streamed (Engineering's RoomStage); guests keep the plain grid.
             // select-none: a drag or Cmd+A painted Chrome's blue selection over the preview (Andrew's "pale blue wash", 30 Nov).
             <div className="relative shrink-0 select-none rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_ONLY_W, marginRight: "var(--talk-room, 0px)" }} data-fit="stage">
-              <RoomStage muted onMediaEnded={() => { if (kit.live.playing) kit.play(null); }} />
+              <RoomStage muted beforeShow={!rec && !live} onMediaEnded={() => { if (kit.live.playing) kit.play(null); }} />
               {/* The teleprompter: on this screen only, over the preview; the program is drawn elsewhere. */}
               <PrompterOverlay roomKey={noteKey} text={notes} />
               <SlidesBar kit={kit} />
