@@ -33,6 +33,8 @@ export interface VoicedBookends {
   soloCheck?: boolean;
   /** No guest known on a photo-optional show (18 Dec 2026): name the guest from the conversation, if there is one. */
   findGuest?: boolean;
+  /** A published episode only: the second it starts at, when our intro takes the place of its old opening theme. */
+  skipSec?: number;
   /** Use these words for the intro instead of writing one. */
   introText?: string;
   /** The podcaster's own pattern for the intro (DEFAULT_INTRO when not set), and this episode's title for {title}. */
@@ -229,6 +231,16 @@ export function spoken(v: VoicedBookends, line: string): string {
   let s = line;
   for (const [from, to] of Object.entries(v.say ?? {})) s = s.split(from).join(to);
   return s;
+}
+
+/** Why a finished voiced episode can't be right, from the lengths of its parts in seconds; null when it adds up. */
+export function voicedLengthWrong(p: { introSec: number; episodeSec: number; outroSec: number; skipSec: number; finishedSec: number }): string | null {
+  const s = (n: number) => `${Math.round(n)}s`;
+  if (p.introSec < 5) return `the intro came out ${s(p.introSec)} long`;
+  const kept = p.episodeSec - p.skipSec;
+  if (kept < 30) return `the episode is ${s(p.episodeSec)}, too short to start at ${s(p.skipSec)}`;
+  const want = p.introSec + kept + p.outroSec;
+  return Math.abs(p.finishedSec - want) > 5 ? `the finished file is ${s(p.finishedSec)}, and its parts add up to ${s(want)}` : null;
 }
 
 /**

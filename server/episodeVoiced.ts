@@ -18,6 +18,7 @@ import { hostedShows, hostedEpisodes, showTranscripts, recordings, type VoicedPr
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { wantsBookends } from "./hosting.js";
 import { wrongShow } from "./voicedShowGuard.js";
+import { readSkip, skipMismatch } from "./voicedSkip.js";
 
 const swapKey = (id: number) => `voiced-swap:${id}`;
 const QUEUE = "voiced-swap-queue";
@@ -34,6 +35,8 @@ export interface Swap {
   guestName?: string;
   /** Written by the worker (or given by us); kept so the words can be read back. */
   introText?: string;
+  /** Where the episode starts, in seconds: what is before it (its old theme music) is left out, and our intro takes its place. */
+  skipSec?: number;
   /** What was playing before, so it can be put back. The files stay where they are. */
   prev?: { audioKey: string; audioUrl: string; mime: string; sizeBytes: number; durationSec: number; bookends: string };
   restoredAt?: string;
@@ -95,7 +98,7 @@ export async function claimVoicedSwap(): Promise<null | {
     id: e.id, title: e.title, durationSec: e.durationSec, audioUrl: src, transcript,
     voiced: {
       ...preset, intro: true, outro: !!preset.outroAudioKey, guestName: guest, findGuest: !guest || undefined, soloCheck: undefined,
-      introText: next.s.introText?.trim() || undefined, title: e.title,
+      introText: next.s.introText?.trim() || undefined, title: e.title, skipSec: next.s.skipSec || undefined,
       bedUrl: await sign(preset.bedKey), outroAudioUrl: preset.outroAudioKey ? await sign(preset.outroAudioKey) : undefined,
       cardBgUrl: await sign(preset.cardBgKey), logoUrl: await sign(preset.logoKey),
     },
@@ -127,7 +130,7 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
       out.push({
         id: e.id, number: e.episodeNumber, title: e.title, status: e.status, publishedAt: e.publishedAt, durationSec: e.durationSec, sizeBytes: e.sizeBytes,
         hasOurFile: !!e.audioKey, hasOwnIntro: !!e.introKey, showBookendsApply: wantsBookends(sh, e), recordingId: e.recordingId ?? null,
-        libraryVoicedEdit: libraryEdit, swap: swap ? { status: swap.status, queuedAt: swap.queuedAt, doneAt: swap.doneAt ?? null, error: swap.error ?? null, introText: swap.introText ?? null, restored: !!swap.restoredAt } : null,
+        libraryVoicedEdit: libraryEdit, swap: swap ? { status: swap.status, queuedAt: swap.queuedAt, doneAt: swap.doneAt ?? null, error: swap.error ?? null, introText: swap.introText ?? null, skipSec: swap.skipSec ?? 0, restored: !!swap.restoredAt } : null,
       });
     }
     res.json({
@@ -138,7 +141,8 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     });
   });
 
-  // Queue ONE episode. Body { showId, guestName?, introText?, dryRun? }. showId is the show you mean: none, or a different
+  // Queue ONE episode. Body { showId, guestName?, introText?, skipSec?, dryRun? }. skipSec (voicedSkip.ts) is where the
+  // episode starts, for one whose opening theme our intro replaces; audio episodes only. showId is the show you mean: none, or a different
   // one, is refused (voicedShowGuard.ts), dry run or not, and the answer names the show. Also refused for a draft, for an
   // episode with no audio, when the show has no voiced intro, or while another is queued or running (one at a time).
   app.post("/api/admin/hosted-episodes/:id/voiced-swap", requireAdmin, async (req, res) => {
@@ -163,9 +167,11 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     }
     const guestName = String(req.body?.guestName ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
     const introText = String(req.body?.introText ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
-    const plan = { show: { id: sh.id, title: sh.title }, episode: { id: e.id, number: e.episodeNumber, title: e.title, durationSec: e.durationSec }, guestName: guestName || "(named from the conversation)", ownWords: !!introText, outro: !!preset.outroAudioKey, showBookendsApply: wantsBookends(sh, e) };
+    const skip = readSkip(req.body?.skipSec, e.mime);
+    if (typeof skip === "string") return res.status(400).json({ message: skip });
+    const plan = { skipSec: skip, show: { id: sh.id, title: sh.title }, episode: { id: e.id, number: e.episodeNumber, title: e.title, durationSec: e.durationSec }, guestName: guestName || "(named from the conversation)", ownWords: !!introText, outro: !!preset.outroAudioKey, showBookendsApply: wantsBookends(sh, e) };
     if (req.body?.dryRun === true) return res.json({ dryRun: true, ...plan });
-    await putSwap(id, { status: "queued", queuedAt: now(), guestName: guestName || undefined, introText: introText || undefined, ...(prior?.prev ? { prev: prior.prev } : {}) });
+    await putSwap(id, { status: "queued", queuedAt: now(), guestName: guestName || undefined, introText: introText || undefined, skipSec: skip || undefined, ...(prior?.prev ? { prev: prior.prev } : {}) });
     await putQueue([id]);
     res.json({ queued: true, ...plan });
   });
@@ -197,6 +203,8 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     const swap = await getSwap(id);
     const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
     if (!swap || swap.status !== "running" || !e) return res.status(409).json({ message: "Nothing is waiting for that." });
+    // A worker from before skipSec would have left the opening in: its file is not put in place.
+    if (skipMismatch(swap.skipSec, req.body?.skipSec)) return res.status(409).json({ message: "That file wasn't cut where it was asked to be, so it was not used." });
     const prev = { audioKey: e.audioKey, audioUrl: e.audioUrl, mime: e.mime, sizeBytes: e.sizeBytes, durationSec: e.durationSec, bookends: e.bookends };
     // bookends "off": the show's own intro and outro are not put on top of these.
     // A video episode stays a video: the made file is an MP4 and the episode's type stays video.

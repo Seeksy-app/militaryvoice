@@ -63,7 +63,7 @@ import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
-import { writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
+import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
 const API_BASE = (process.env.API_BASE || "http://localhost:3000").replace(/\/+$/, "");
@@ -2692,6 +2692,9 @@ export async function handleEpisodeVoiced(job: Job): Promise<void> {
     // A video episode stays a video (22 Dec 2026, Andrew: "Put the intro on the video"): the intro and the outro play over
     // the show's card (its background and logo), then the episode's own picture, at the episode's size and frame rate.
     const vinfo = await probeVideo(episode);
+    // Where the episode starts: its old opening theme is left out, and our intro is in its place (23 Dec 2026). Audio only.
+    const skipSec = Number(v.skipSec) > 0 ? Number(v.skipSec) : 0;
+    if (skipSec && vinfo) throw new Error("a video episode can't have its opening left out");
     const out = path.join(dir, vinfo ? `episode-${id}-voiced.mp4` : `episode-${id}-voiced.mp3`);
     if (vinfo) {
       const hasOutro = parts.length > 2;
@@ -2727,20 +2730,23 @@ export async function handleEpisodeVoiced(job: Job): Promise<void> {
     } else {
       const args: string[] = [];
       for (const f of parts) args.push("-i", f);
-      const norm = parts.map((_, i) => `[${i}:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`).join(";");
+      const cut = skipSec ? `atrim=start=${skipSec.toFixed(2)},asetpts=PTS-STARTPTS,afade=t=in:d=0.1,` : "";
+      const norm = parts.map((_, i) => `[${i}:a]${i === 1 ? cut : ""}aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a${i}]`).join(";");
       const join = `${parts.map((_, i) => `[a${i}]`).join("")}concat=n=${parts.length}:v=0:a=1,loudnorm=I=-16:TP=-1.5:LRA=11[out]`;
       await ffmpeg([...args, "-filter_complex", `${norm};${join}`, "-map", "[out]", "-c:a", "libmp3lame", "-b:a", "128k", "-ar", "44100", "-id3v2_version", "3", out]);
     }
     const sizeBytes = (await fs.stat(out)).size;
     const durationSec = Math.round(Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", out]).catch(() => "0")).trim()) || 0);
-    // The new file must be longer than the old one by about an intro and an outro: a result that isn't is not put in place.
-    // "The old one" is the file we just downloaded, measured here: the length on the episode's row can be wrong (episode 46
-    // said 1773 s and was 1660 s, so a good 1711 s result was refused), and the new length goes back on the row either way.
-    const measured = Math.round(Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", episode]).catch(() => "0")).trim()) || 0);
-    const sourceSec = measured > 30 ? measured : job.durationSec;
-    if (!durationSec || durationSec < sourceSec) throw new Error(`the finished file is ${durationSec}s, shorter than the episode (${sourceSec}s)`);
+    // The new file must be the intro, the episode (from where it starts) and the outro, all there: a result that isn't is not
+    // put in place. The episode is measured here, not read from its row, which can be wrong (episode 46 said 1773 s and was
+    // 1660 s, so a good 1711 s result was refused); the new length goes back on the row either way. An intro that came out
+    // empty (its music couldn't be read) used to pass, because the outro alone made the file longer (23 Dec 2026).
+    const lengthOf = async (f: string) => Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f]).catch(() => "0")).trim()) || 0;
+    const [introSec, episodeSec, outroSec] = [await lengthOf(introSound), await lengthOf(episode), parts[2] ? await lengthOf(parts[2]) : 0];
+    const wrong = voicedLengthWrong({ introSec, episodeSec: episodeSec > 30 ? episodeSec : job.durationSec, outroSec, skipSec, finishedSec: durationSec });
+    if (wrong) throw new Error(wrong);
     const audioKey = await uploadBig(out, vinfo ? "video/mp4" : "audio/mpeg");
-    await api("POST", `/api/agent/episode-voiced/${id}/done`, { audioKey, sizeBytes, durationSec, introText, ...(vinfo ? { video: true } : {}) });
+    await api("POST", `/api/agent/episode-voiced/${id}/done`, { audioKey, sizeBytes, durationSec, introText, ...(skipSec ? { skipSec } : {}), ...(vinfo ? { video: true } : {}) });
     console.log(`${tag}: done (${Math.round(sizeBytes / 1048576)}MB, ${durationSec}s)`);
   } catch (err) {
     console.warn(`${tag} failed: ${(err as Error).message}`);
