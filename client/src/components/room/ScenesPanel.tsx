@@ -3,12 +3,13 @@ import { useParticipants } from "@livekit/components-react";
 import { RoomEvent } from "livekit-client";
 import { Check, ChevronDown, Clapperboard, Copy, GripVertical, Image as ImageIcon, LayoutDashboard, Loader2, Lock, MonitorUp, MoreHorizontal, Pencil, Play, Plus, Square, Trash2, Users, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { isPlayer, type RoomBoxKind, type RoomBoxShape } from "@shared/roomLook";
+import { awayNow, isPlayer, type RoomBoxKind, type RoomBoxShape } from "@shared/roomLook";
 import { LIMITS, PEOPLE_DEFAULT, bgCss, newId, type Asset, type Layout, type RoomKit, type Scene, type SceneType, type Slot } from "./look";
 import { isVideo, mmss, useThumb } from "./thumbs";
 import { PRACTICE_ID, PRACTICE_NAME, usePractice } from "./practiceGuest";
 import { usePracticeTalk } from "./practiceVoice";
 import { Select } from "./Select";
+import { useStageAway } from "./stageAway";
 
 /**
  * What a media scene shows, as a small picture (Andrew, 24 Nov: "we need to be able to see the video
@@ -38,10 +39,12 @@ function useCast(kit: RoomKit): (s: Scene) => string[] {
     .filter((p) => !isPlayer(p.identity, p.attributes) && p.attributes?.role !== "listener" && kit.isOnStage(p.identity, p.attributes?.stage))
     .map((p) => ({ name: p.name || p.identity, host: p.attributes?.role === "host", who: p.attributes?.who ?? p.identity }))
     .sort((a, b) => Number(b.host) - Number(a.host));
-  // The practice guest counts in the scene pictures, as it does on the host's stage.
+  // The practice guest counts in the scene pictures, as it does on the host's stage: not when it would be alone on an
+  // otherwise empty one, where the stage shows "We'll be right back" (PM, 23 Dec).
   const pg = usePractice();
-  if (pg.on && !pg.back) roster.push({ name: PRACTICE_NAME, host: false, who: PRACTICE_ID });
-  return (s) => roster.filter((p) => p.host || !s.stage?.length || s.stage.includes(p.who)).map((p) => p.name);
+  const alone = roster.length === 0;
+  const withPractice = pg.on && !pg.back ? [...roster, { name: PRACTICE_NAME, host: false, who: PRACTICE_ID }] : roster;
+  return (s) => (alone && awayNow(0, { v3: true }, s) ? roster : withPractice).filter((p) => p.host || !s.stage?.length || s.stage.includes(p.who)).map((p) => p.name);
 }
 const initials = (name: string) => name.trim().split(/\s+/).map((w) => w[0] ?? "").slice(0, 2).join("").toUpperCase();
 
@@ -604,6 +607,8 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
   // navy on the light one.
   const cardBg = s.look?.background ?? look.background;
   const lightBg = cardBg.kind === "color" && cardBg.value === "light";
+  // Picked, but the stage shows "We'll be right back": the navy edge stays, the green ON STAGE waits for someone on it.
+  const stageAway = useStageAway();
   return (
     <div {...drop} data-scene-card className={`group relative shrink-0 rounded-[14px] ${drag ? "border-2 border-dashed border-[#053877] bg-[#eef3fb]" : on ? "border-2 border-[#053877] shadow-[0_6px_16px_rgba(5,56,119,0.16)]" : next ? "border-2 border-[#F0A71F] shadow-[0_0_0_4px_rgba(240,167,31,0.2)]" : "border border-[#e4e7ec]"}`} data-testid={`scene-${s.n}`}>
       {add.el}
@@ -612,7 +617,7 @@ function SceneCard({ s, kit, v3, cast, on, next, full, onPick, onDragStart, onCh
         <div className="relative flex items-center justify-center" style={{ height: "calc(88px * var(--scene-scale, 1))", background: bgCss(cardBg) }}>
           {v3 && s.boxes?.length ? <span className="block" style={{ width: "calc(104px * var(--scene-scale, 1))" }}><BoxThumb boxes={s.boxes} light={lightBg} media={s.media} className="!bg-transparent" /></span> : <MiniScene s={s} cast={cast} light={lightBg} />}
           {logo && <img src={logo.asset.url} alt="" className={`absolute h-4 w-auto rounded-sm ${logo.corner.startsWith("b") ? "bottom-2" : "top-2"} ${logo.corner.endsWith("l") ? "left-2.5" : "right-2.5"}`} />}
-          {on && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#12b76a] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-white">ON STAGE</span>}
+          {on && !stageAway && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#12b76a] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-white">ON STAGE</span>}
           {!on && next && <span className="absolute left-2.5 top-2.5 rounded-full bg-[#F0A71F] px-[7px] py-0.5 text-[10px] font-bold tracking-[0.02em] text-[#101828]">TAKE ME NEXT</span>}
         </div>
         <div className="flex items-center justify-between gap-2 bg-white px-3 py-2">

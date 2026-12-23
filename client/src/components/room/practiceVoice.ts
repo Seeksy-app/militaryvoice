@@ -33,6 +33,7 @@ let timer: number | undefined;
 let clock: number | undefined;
 let run = 0; // bumps on stop, so late replies from an ended go are dropped
 let paused = false; // backstage: nothing is sent and the guest's voice is muted
+let hushed = false; // Mute on the guest's card: not heard, but the talk goes on
 
 const post = async (url: string, body: unknown): Promise<Response> =>
   fetch(url, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -108,7 +109,7 @@ async function say(mine: number, text: string) {
   const url = URL.createObjectURL(await r.blob());
   if (mine !== run) { URL.revokeObjectURL(url); return; }
   player = new Audio(url);
-  player.muted = paused;
+  player.muted = paused || hushed;
   await new Promise<void>((done) => {
     if (!player) return done();
     player.onended = () => done();
@@ -176,6 +177,7 @@ export function markEnded(message: string): void {
 
 /** Done: clear the conversation from the page (nothing of it is kept anywhere). */
 export function closePractice(): void {
+  hushed = false; // the next guest starts heard
   pending = null;
   set({ phase: "idle", lines: [], guest: null, endsAt: 0, message: "" });
 }
@@ -199,6 +201,16 @@ export function pausePractice(v: boolean): void {
     if (view.phase === "listening") set({ phase: "paused" });
   } else if (view.phase === "paused") listen(run);
 }
+
+/** Mute on the guest's card (Andrew via PM, 23 Dec: mute works on the guest's tile): you don't hear them, the talk goes on
+ *  and what they say still shows in the transcript. */
+export function hushPractice(v: boolean): void {
+  if (hushed === v) return;
+  hushed = v;
+  if (player) player.muted = paused || hushed;
+  subs.forEach((f) => f());
+}
+export const usePracticeHushed = (): boolean => useSyncExternalStore(subscribe, () => hushed);
 
 /** Stop everything at once: mic copy, the guest's voice, timers. Record and Go live call this first. */
 export async function stopPractice(): Promise<void> {

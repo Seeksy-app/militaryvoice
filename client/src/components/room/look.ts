@@ -347,15 +347,15 @@ export function useRoomKit(owner: boolean, meta: string | undefined) {
     catch (e) { toast({ title: "Couldn't do that", description: say(e), variant: "destructive" }); }
   };
 
-  /** Bring a guest on stage, or send them backstage. */
+  /** Bring someone on stage, or send them backstage. `me`: it's their own tile. */
   const [stageOver, setStageOver] = useState<Record<string, boolean>>({});
-  const backstage = async (identity: string, on: boolean) => {
+  const backstage = async (identity: string, on: boolean, me = false) => {
     setStageOver((s) => ({ ...s, [identity]: on }));
     try { await post("/api/host/my-studio/backstage", { identity, on }); }
-    catch (e) { toast({ title: on ? "Couldn't bring them on stage" : "Couldn't send them backstage", description: say(e), variant: "destructive" }); }
+    catch (e) { toast({ title: me ? (on ? "Couldn't bring you on stage" : "Couldn't move you backstage") : on ? "Couldn't bring them on stage" : "Couldn't send them backstage", description: say(e), variant: "destructive" }); }
     finally { window.setTimeout(() => setStageOver((s) => { const n = { ...s }; delete n[identity]; return n; }), 4000); }
   };
-  /** On stage? The host always is; guests by their stage attribute (or the click that's on its way). */
+  /** On stage? By their stage attribute, the host too (23 Dec), or by the click that's on its way. */
   const isOnStage = (identity: string, attr?: string) => (identity in stageOver ? stageOver[identity] : attr !== "off");
 
   return { look, loading: owner && q.isLoading, live, change, addAsset, removeAsset, toScene, showBanner, setTicker, play, playSound, playMusic, present, stopPresenting, backOf, clipAct, backstage, isOnStage };

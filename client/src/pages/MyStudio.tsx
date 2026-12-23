@@ -7,6 +7,8 @@ import { useAudioTest } from "@/components/room/audioTest";
 import { useCompactHelp, useHideHelpOnPhone } from "@/lib/helpPlacement";
 import { PRACTICE_NAME, practice, usePractice } from "@/components/room/practiceGuest";
 import { PracticeTalk, endPracticeTalk, practiceCard, usePracticeMe, usePracticePanelOpen, useTalkingGuest } from "@/components/room/PracticeTalk";
+import { hushPractice, usePracticeHushed } from "@/components/room/practiceVoice";
+import { useStageAway } from "@/components/room/stageAway";
 import { startScreenShare } from "@/components/room/screenShare";
 import { BrandMark } from "@/components/BrandMark";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -15,7 +17,7 @@ import {
   useLocalParticipant, useMediaDeviceSelect, useParticipantAttribute, useParticipants, useRoomContext, useRoomInfo, useSpeakingParticipants, useTracks,
   type TrackReferenceOrPlaceholder,
 } from "@livekit/components-react";
-import { ConnectionState, DisconnectReason, LocalVideoTrack, Track, type Participant } from "livekit-client";
+import { ConnectionState, DisconnectReason, LocalVideoTrack, Track, type LocalParticipant, type Participant } from "livekit-client";
 import {
   ArrowLeft, Check, Circle, Clapperboard, Copy, ExternalLink, Image as ImageIcon, Loader2, LogOut, MessageSquare, Mic, MicOff, MonitorUp, MoreHorizontal, NotebookPen, Presentation,
   ArrowDownToLine, ArrowUpToLine, Headphones, RotateCw, ChevronLeft, ChevronRight, LayoutDashboard, Lightbulb, Music, Type, Palette, Pause, Play, Plus, RotateCcw, Settings, Square, UserCheck, UserMinus, UserPlus, UserRound, Users, Video, VideoOff, Volume2, X, } from "lucide-react";
@@ -50,6 +52,7 @@ import { NewVersionBar } from "@/components/NewVersionBar";
 import { STUDIO_HOURS_KEY, StudioHoursBar } from "@/components/StudioHoursBar";
 import { EXTRA_CAMS, addExtraCamera, freeCameras, isExtraCam, stopAllExtraCameras, stopExtraCamera, useExtraCams } from "@/components/room/extraCamera";
 import { Select } from "@/components/room/Select";
+import { AwayScreen } from "@/components/room/AwayScreen";
 import { BackstageGuard } from "@/components/room/backstageGuard";
 
 /** The room is light in both themes, so always the light logo file. */
@@ -1015,11 +1018,11 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
               <SlidesBar kit={kit} />
             </div>
           ) : (
-            <Stage kit={kit} scene={scene} fallbackLogo={look ? undefined : logo} />
+            <Stage kit={kit} scene={scene} fallbackLogo={look ? undefined : logo} title={roomName} />
           )}
           {/* Mark a clip just below the stage, right-aligned (Andrew, 26 Nov: "it's below the stage. It doesn't float
               around on the stage"): never over the video or its frame. */}
-          {owner && MARK_CLIP && <div className="mt-2 flex w-full shrink-0 justify-end" style={{ maxWidth: STAGE_ONLY_W, marginRight: "var(--talk-room, 0px)" }} data-testid="clip-row"><MarkClip recording={!!rec} onStage /></div>}
+          {owner && MARK_CLIP && <ClipRow kit={kit} recording={!!rec} />}
           {owner && <ClipBar kit={kit} />}
           {/* Conversation starters: only what the listener sends, only to the owner, never on air (Studio v2). */}
           {owner && v3 && <div className="w-full shrink-0" style={{ maxWidth: STAGE_W }}><StarterCard /></div>}
@@ -1029,7 +1032,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             </div>
           )}
           {v3 && <PhoneStudio kit={kit} onEditLayout={setLayoutFor} menu={setupMenu} show={host ? <ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /> : undefined} />}
-          <Backstage kit={kit} />
+          <Backstage kit={kit} owner={owner} />
           {owner && <PrompterNews onOpen={() => setTab("notes")} />}
           <PeopleStrip kit={kit} owner={owner} sharing={isScreenShareEnabled} onShare={() => void share()} onInvite={copyInvite} />
           {/* Below lg the bar sits above Ask Alex (bottom right on every page) so nothing is covered. At lg it stands 40px up
@@ -1189,7 +1192,7 @@ function useStageTracks() {
  * backstage aren't), the background, the logo in its corner, any banner and a playing intro or
  * outro. Guests see this one (with no look it's the plain grid); the host sees Engineering's RoomStage.
  */
-function Stage({ kit, scene, fallbackLogo }: { kit: RoomKit; scene?: Scene; fallbackLogo?: string }) {
+function Stage({ kit, scene, fallbackLogo, title = "" }: { kit: RoomKit; scene?: Scene; fallbackLogo?: string; title?: string }) {
   const look = kit.look;
   const all = useStageTracks();
   const cams = all.cams.filter((t) => kit.isOnStage(t.participant.identity, t.participant.attributes?.stage));
@@ -1228,13 +1231,16 @@ function Stage({ kit, scene, fallbackLogo }: { kit: RoomKit; scene?: Scene; fall
   const playing = kit.live.playing;
   const clip = playing && (playing.slot === "intro" || playing.slot === "outro") ? look?.[playing.slot] : null;
   const card = playing && !clip && playing.slot !== "intro" && playing.slot !== "outro" ? playing : null;
-  if (!cams.length && !screens.length) body = <div className="flex h-full items-center justify-center text-center text-[15px] font-semibold text-white/80">No one is on the stage in this scene</div>;
+  const empty = !cams.length && !screens.length;
+  if (empty) body = null;
 
   return (
     <div className="relative shrink-0 overflow-hidden rounded-2xl shadow-[0_12px_32px_rgba(16,24,40,0.22)]" style={{ width: STAGE_W, aspectRatio: "16 / 9", background }} data-fit="stage" data-testid="my-studio-stage">
       <div className={`absolute inset-x-[4.5%] top-[12.5%] transition-[bottom] duration-300 ${banner ? "bottom-[17%]" : "bottom-[8%]"}`}>{body}</div>
       {logo && <img src={logo} alt="Your show's logo" className={`absolute h-[11%] max-h-[50px] w-auto rounded-md object-contain ${corner.startsWith("b") ? (banner ? "bottom-[17%]" : "bottom-4") : "top-2"} ${corner.endsWith("l") ? "left-4" : "right-4"}`} />}
       {banner && <div className="absolute bottom-[3%] left-[4.5%] max-w-[80%] truncate rounded-lg bg-[#053877] px-4 py-2 text-[15px] font-bold text-white shadow-[0_6px_18px_rgba(0,0,0,0.3)]" data-testid="stage-banner">{banner.text}</div>}
+      {/* Nobody on stage: the same screen the recording and the show have (Andrew, 23 Dec). */}
+      {empty && <AwayScreen away={{ art: logo ? { kind: "logo", url: logo, plate: "none" } : { kind: "mark", url: "", plate: "none" }, name: title, message: "", image: "" }} />}
       {card && <LiveCard p={card} />}
       {clip && <video key={clip.id} src={clip.url} autoPlay muted playsInline onEnded={() => kit.play(null)} onError={() => kit.play(null)} className="absolute inset-0 h-full w-full bg-black object-contain" data-testid="stage-clip" />}
     </div>
@@ -1293,6 +1299,8 @@ function Tile({ t, big, small }: { t: TrackReferenceOrPlaceholder; big?: boolean
 const CARD_HOST = 232, CARD_GUEST = 184;
 /** One host card beside Present or invite (sm:w-44) and the practice card (176px), with the two gap-2s. */
 const STRIP_MIN = CARD_HOST + 176 + 176 + 16;
+/** Two whole cards (the host and a guest, or the practice guest) beside Present or invite, so it doesn't wrap under them. */
+const STRIP_ROW = CARD_HOST * 2 + 176 + 16;
 
 /** Everyone in the room. The owner brings guests on stage or sends them backstage (phase 2). */
 function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit; owner: boolean; sharing: boolean; onShare: () => void; onInvite: () => void }) {
@@ -1346,7 +1354,7 @@ function PeopleStrip({ kit, owner, sharing, onShare, onInvite }: { kit: RoomKit;
     // may run wider than a small stage, up to the column, to fit a card beside Present and the practice card
     // (STRIP_MIN); if even the column can't, the practice card goes into the Present or invite menu (tight, below), and
     // only past that does Present wrap under the row.
-    <div ref={strip} className="mt-3 flex w-full shrink-0 flex-wrap gap-2" style={{ maxWidth: `max(${STAGE_W}, min(100%, ${STRIP_MIN}px))` }}>
+    <div ref={strip} className="mt-3 flex w-full shrink-0 flex-wrap gap-2" style={{ maxWidth: `max(${STAGE_W}, min(100%, ${STRIP_ROW}px))` }}>
     <div className="relative flex min-w-0" style={{ minWidth: `min(100%, ${owner ? CARD_HOST : CARD_GUEST}px)` }}>
     <div ref={row} onScroll={measure} className="flex min-w-0 snap-x gap-3 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>*]:snap-start" data-testid="my-studio-strip">
       {cams.map((t) => <PersonTile key={key(t)} t={t} kit={kit} owner={owner} scenes={scenes} />)}
@@ -1393,24 +1401,37 @@ function PracticeAdd() {
 function PracticeTile({ scenes }: { scenes: boolean }) {
   const pg = usePractice();
   const talk = useTalkingGuest();
+  const away = useStageAway();
+  const hushed = usePracticeHushed() && !!talk;
   if (!pg.on) return null;
   const on = !pg.back;
+  // Alone on an empty stage, the stage shows "We'll be right back", so the card doesn't say On stage (PM, 23 Dec).
+  const shown = on && !away;
   const name = talk ? `${talk.name} · AI practice guest` : PRACTICE_NAME;
   const tileBtn = "flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-bold";
   const remove = () => { void endPracticeTalk(); practice.set(false); };
   return (
-    <div className={`relative w-56 shrink-0 overflow-hidden rounded-xl border-2 bg-white ${scenes && on ? "border-[#F0A71F]" : "border-[#e4e7ec]"} ${talk?.speaking && on ? "ring-2 ring-[#12b76a] ring-offset-1" : ""}`} data-testid="strip-practice" data-on-stage={on ? "yes" : "no"}>
+    <div className={`relative w-56 shrink-0 overflow-hidden rounded-xl border-2 bg-white ${scenes && shown ? "border-[#F0A71F]" : "border-[#e4e7ec]"} ${talk?.speaking && on && !hushed ? "ring-2 ring-[#12b76a] ring-offset-1" : ""}`} data-testid="strip-practice" data-on-stage={on ? "yes" : "no"}>
       <div className={`relative aspect-video w-full bg-[#e4e7ec] ${on ? "" : "opacity-60"}`}>
         <img src={talk?.face ?? pg.face} alt="" className="h-full w-full object-cover" />
         {/* On the picture, so the name below shows in full (it read "Practic…" beside this label). */}
         <span className="absolute bottom-2 left-2 rounded-[3px] bg-[#101828]/90 px-1.5 py-0.5 text-[11px] font-semibold text-white">Not recorded</span>
       </div>
+      {hushed && <span className="absolute left-2.5 top-2.5 flex h-7 items-center gap-1 rounded-md bg-[#d92d20] px-2 text-xs font-bold text-white" data-testid="practice-muted"><MicOff className="h-3.5 w-3.5" />Muted</span>}
+      {/* With Mute in the row there's no room for the word, so Remove is the X where a guest's card has its ⋯. */}
+      {talk && scenes && <button type="button" onClick={remove} aria-label="Remove the practice guest" title="Remove" className="absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#344054] shadow-[0_1px_3px_rgba(16,24,40,0.25)] hover:bg-[#f2f4f7]" data-testid="practice-remove"><X className="h-4 w-4" /></button>}
       <div className="flex h-8 items-center gap-1.5 px-2 text-left text-xs font-semibold">
-        {talk ? <Volume2 className={`h-3.5 w-3.5 shrink-0 ${talk.speaking && on ? "text-[#079455]" : "text-[#667085]"}`} /> : <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />}
+        {talk ? <Volume2 className={`h-3.5 w-3.5 shrink-0 ${talk.speaking && on && !hushed ? "text-[#079455]" : "text-[#667085]"}`} /> : <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />}
         <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
-        {scenes && (on ? <span className="shrink-0 text-[11px] font-bold text-[#B9770E]">On stage</span> : <span className="shrink-0 text-[11px] font-semibold text-[#667085]" data-testid="practice-backstage">Backstage</span>)}
+        {scenes && (shown ? <span className="shrink-0 text-[11px] font-bold text-[#B9770E]">On stage</span> : on ? <span className="shrink-0 text-[11px] font-semibold text-[#667085]" data-testid="practice-only">Practice only</span> : <span className="shrink-0 text-[11px] font-semibold text-[#667085]" data-testid="practice-backstage">Backstage</span>)}
       </div>
       <div className="flex gap-1.5 px-2 pb-2" data-testid="practice-controls">
+        {/* The AI practice guest has a voice, so it has a guest's Mute, and Unmute (only you hear it). The silent one has nothing to mute. */}
+        {talk && (
+          <button type="button" onClick={() => hushPractice(!hushed)} className={`${tileBtn} min-w-0 flex-1 border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label={hushed ? "Unmute the practice guest" : "Mute the practice guest"} data-testid="practice-mute">
+            {hushed ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}{hushed ? "Unmute" : "Mute"}
+          </button>
+        )}
         {scenes && (on ? (
           <button type="button" onClick={() => practice.setBack(true)} className={`${tileBtn} min-w-0 flex-1 border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label="Send the practice guest backstage" data-testid="practice-stage-off">
             <ArrowDownToLine className="h-4 w-4" />Backstage
@@ -1420,7 +1441,7 @@ function PracticeTile({ scenes }: { scenes: boolean }) {
             <ArrowUpToLine className="h-4 w-4" />On stage
           </button>
         ))}
-        <button type="button" onClick={remove} className={`${tileBtn} ${scenes ? "shrink-0 px-2.5" : "flex-1"} border border-[#e4e7ec] text-[13px] font-semibold text-[#475467] hover:bg-[#f9fafb]`} aria-label="Remove the practice guest" data-testid="practice-remove"><X className="h-3.5 w-3.5" />Remove</button>
+        {!(talk && scenes) && <button type="button" onClick={remove} className={`${tileBtn} ${scenes ? "shrink-0 px-2.5" : "flex-1"} border border-[#e4e7ec] text-[13px] font-semibold text-[#475467] hover:bg-[#f9fafb]`} aria-label="Remove the practice guest" data-testid="practice-remove"><X className="h-3.5 w-3.5" />Remove</button>}
       </div>
     </div>
   );
@@ -1430,6 +1451,8 @@ function PracticeTile({ scenes }: { scenes: boolean }) {
  * One person in the row (StreamYard's person tile, 21 Nov): their picture, a mic light (red when
  * muted, a green ring while they talk), and for the owner on a guest, a ⋯ menu: on stage or
  * backstage, mute their mic, remove them from the studio.
+ * The host's and a co-host's own tile has the same two buttons (Andrew, 23 Dec: "Mute/unmute, same style as guest
+ * tiles"; "Backstage: host leaves the stage but stays in the room"; "No Remove on your own tile").
  */
 function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder; kit: RoomKit; owner: boolean; scenes: boolean }) {
   const { toast } = useToast();
@@ -1438,6 +1461,7 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
   const on = kit.isOnStage(p.identity, p.attributes?.stage);
   const guest = p.identity.startsWith("guest-");
   const cam = isExtraCam(p.identity);
+  const mine = owner && p.isLocal && !cam;
   const micPub = p.getTrackPublication(Track.Source.Microphone);
   const muted = useIsMuted(micPub ? { participant: p, source: Track.Source.Microphone, publication: micPub } : { participant: p, source: Track.Source.Microphone });
   const speaking = useIsSpeaking(p);
@@ -1476,8 +1500,11 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
     // in one pill over it, the name underneath. On stage shows as a gold edge, talking as a green ring.
     <div className={`relative ${owner ? "w-56" : "w-44"} shrink-0 overflow-hidden rounded-xl border-2 bg-white ${scenes && on ? "border-[#F0A71F]" : "border-[#e4e7ec]"} ${speaking && !muted ? "ring-2 ring-[#12b76a] ring-offset-1" : ""} ${on || owner ? "" : "opacity-70"}`} data-testid="strip-person" data-on-stage={on ? "yes" : "no"}>
       {/* Backstage dims the picture; for the host only the picture, so the On stage button stays full strength. */}
-      <div className={`relative aspect-video w-full bg-[#e4e7ec] ${!on && owner ? "opacity-60" : ""}`}><MiniFace t={t} /></div>
-      {owner && guest && muted && <span className="absolute left-2.5 top-2.5 flex h-7 items-center gap-1 rounded-md bg-[#d92d20] px-2 text-xs font-bold text-white" data-testid="strip-muted"><MicOff className="h-3.5 w-3.5" />Muted</span>}
+      <div className={`relative aspect-video w-full bg-[#e4e7ec] ${!on && owner ? "opacity-60" : ""}`}><MiniFace t={t} />
+        {/* On the picture, so the name below shows in full (it read "Co-… (you)" beside the two labels). */}
+        {co && <span className="absolute bottom-2 left-2 rounded-[3px] bg-[#053877] px-1.5 py-0.5 text-[11px] font-semibold text-white" data-testid="strip-cohost">Co-host</span>}
+      </div>
+      {owner && (guest || mine) && muted && <span className="absolute left-2.5 top-2.5 flex h-7 items-center gap-1 rounded-md bg-[#d92d20] px-2 text-xs font-bold text-white" data-testid="strip-muted"><MicOff className="h-3.5 w-3.5" />Muted</span>}
       <div className="absolute right-2.5 top-2.5 flex h-7 items-center gap-0.5 rounded-full bg-white px-1 shadow-[0_1px_3px_rgba(16,24,40,0.25)]">
         {cam ? <span className="flex h-6 w-6 items-center justify-center text-[#475467]" aria-label="Extra camera"><Video className="h-4 w-4" /></span>
           : <span className={`flex h-6 w-6 items-center justify-center rounded-full ${muted ? "text-[#d92d20]" : speaking ? "text-[#067647]" : "text-[#475467]"}`} data-testid="strip-mic" aria-label={muted ? "Mic off" : "Mic on"}>{muted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}</span>}
@@ -1487,27 +1514,32 @@ function PersonTile({ t, kit, owner, scenes }: { t: TrackReferenceOrPlaceholder;
       </div>
       <div className="flex h-8 items-center gap-1.5 px-2 text-left text-xs font-semibold">
         {cam ? <Video className="h-3.5 w-3.5 shrink-0 text-[#667085]" /> : <UserRound className="h-3.5 w-3.5 shrink-0 text-[#667085]" />}
-        <span className="min-w-0 flex-1 truncate">{name}{p.isLocal ? " (you)" : ""}</span>
-        {co && <span className="shrink-0 text-[11px] font-bold text-[#053877]" data-testid="strip-cohost">Co-host</span>}
-        {scenes && (on ? (owner && (guest || cam) ? <span className="shrink-0 text-[11px] font-bold text-[#B9770E]" data-testid="strip-onstage">On stage</span> : null)
+        <span className="flex min-w-0 flex-1" title={name}><span className="truncate">{name}</span>{p.isLocal && <span className="shrink-0 whitespace-pre" data-testid="strip-you"> (you)</span>}</span>
+        {scenes && (on ? (owner && (guest || cam || mine) ? <span className="shrink-0 text-[11px] font-bold text-[#B9770E]" data-testid="strip-onstage">On stage</span> : null)
           : <span className="shrink-0 text-[11px] font-semibold text-[#667085]" data-testid="strip-backstage">Backstage</span>)}
       </div>
       {/* The two jobs as buttons you can see (Riccoh: "big, clear buttons to mute guests and bring them in and out";
           Andrew 19 Dec: "go with proposed"): Mute, and Backstage or On stage. ⋯ keeps Remove. A host can't unmute anyone. */}
-      {owner && (guest || cam) && (!cam || scenes) && (
+      {owner && (guest || cam || mine) && (!cam || scenes) && (
         <div className="flex gap-1.5 px-2 pb-2" data-testid="strip-controls">
           {!cam && !p.isLocal && (
             <button type="button" disabled={muted || busy} onClick={() => void act("/api/host/my-studio/mute", `Couldn't mute ${first}`)} className={`${tileBtn} border ${muted ? "border-[#e4e7ec] text-[#98a2b3]" : "border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]"}`} aria-label={muted ? `${name}'s mic is off` : `Mute ${name}`} data-testid="strip-mute">
               <MicOff className="h-4 w-4" />{muted ? "Mic off" : "Mute"}
             </button>
           )}
+          {/* Your own mic: the same switch as Mic in the bar below, so the two always agree. */}
+          {mine && (
+            <button type="button" onClick={() => void (p as LocalParticipant).setMicrophoneEnabled(muted).catch((e) => toast({ title: muted ? "Couldn't unmute you" : "Couldn't mute you", description: say(e), variant: "destructive" }))} className={`${tileBtn} border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label={muted ? "Unmute yourself" : "Mute yourself"} data-testid="strip-mute-me">
+              {muted ? <Mic className="h-4 w-4" /> : <MicOff className="h-4 w-4" />}{muted ? "Unmute" : "Mute"}
+            </button>
+          )}
           {/* kit.backstage(identity, on): true brings them on stage, false sends them backstage. */}
           {scenes && (on ? (
-            <button type="button" onClick={() => void kit.backstage(p.identity, false)} className={`${tileBtn} border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label={`Send ${name} backstage`} data-testid="strip-stage-off">
+            <button type="button" onClick={() => void kit.backstage(p.identity, false, mine)} className={`${tileBtn} border border-[#d0d5dd] text-[#344054] hover:bg-[#f9fafb]`} aria-label={mine ? "Go backstage" : `Send ${name} backstage`} data-testid="strip-stage-off">
               <ArrowDownToLine className="h-4 w-4" />Backstage
             </button>
           ) : (
-            <button type="button" onClick={() => void kit.backstage(p.identity, true)} className={`${tileBtn} bg-[#F0A71F] text-[#1d1300] hover:brightness-105`} aria-label={`Bring ${name} on stage`} data-testid="strip-stage-on">
+            <button type="button" onClick={() => void kit.backstage(p.identity, true, mine)} className={`${tileBtn} bg-[#F0A71F] text-[#1d1300] hover:brightness-105`} aria-label={mine ? "Go back on stage" : `Bring ${name} on stage`} data-testid="strip-stage-on">
               <ArrowUpToLine className="h-4 w-4" />On stage
             </button>
           ))}
@@ -1823,12 +1855,51 @@ function PresentButton({ kit, owner, sharing, canPresent, onShare, onInvite, pra
   );
 }
 
-/** A guest who's backstage is told so: they're in the room, not in the recording or the show. */
-function Backstage({ kit }: { kit: RoomKit }) {
+/** Whether you're backstage. useLocalParticipant doesn't re-render on attribute changes; the attribute hook does, so it shows the moment you're moved. */
+function useMeBackstage(kit: RoomKit): boolean {
   const { localParticipant } = useLocalParticipant();
-  // useLocalParticipant doesn't re-render on attribute changes; this does, so the notice shows the moment the host sends you backstage.
   const stage = useParticipantAttribute("stage", { participant: localParticipant });
-  if (kit.isOnStage(localParticipant.identity, stage)) return null;
+  return !kit.isOnStage(localParticipant.identity, stage);
+}
+
+/**
+ * Right under the stage: Mark a clip on the right and, while the host or a co-host is backstage, their notice beside it.
+ * The row is there either way, so the stage keeps its size as they step off and back (PM, 23 Dec: it went from 577 to 474
+ * wide and everything jumped). A phone has no room for both; its notice is lower down (Backstage).
+ */
+function ClipRow({ kit, recording }: { kit: RoomKit; recording: boolean }) {
+  const back = useMeBackstage(kit);
+  // Beside a small stage the row may run as wide as the people row, for the notice to fit on its one line.
+  const w = back ? `max(${STAGE_ONLY_W}, min(100% - 16px - var(--talk-room, 0px), ${STRIP_ROW}px))` : STAGE_ONLY_W;
+  return (
+    <div className="mt-2 flex w-full shrink-0 justify-end gap-2" style={{ maxWidth: w, marginRight: "var(--talk-room, 0px)" }} data-testid="clip-row">
+      {back && <BackstageNote kit={kit} className="hidden h-8 min-w-0 flex-1 rounded-[10px] pl-3 [container-type:inline-size] sm:flex" row />}
+      <MarkClip recording={recording} onStage />
+    </div>
+  );
+}
+
+/** The host's or a co-host's own "You're backstage", with the way back (Andrew, 23 Dec). */
+function BackstageNote({ kit, className, row = false }: { kit: RoomKit; className: string; row?: boolean }) {
+  const role = useStudioRole();
+  const { localParticipant } = useLocalParticipant();
+  const more = role.cohost ? "You're not in the recording or the live show." : "Only people in the studio can hear you.";
+  return (
+    <div className={`items-center bg-[#fff8e6] text-[#7a4e00] ${row ? "gap-2 text-[13px]" : "gap-3 text-sm"} ${className}`} title={row ? more : undefined} data-testid={row ? "you-backstage-row" : "you-backstage"}>
+      {/* In the row, the second sentence only where the whole of it fits on the line. */}
+      <p className={`min-w-0 flex-1 ${row ? "truncate" : "text-pretty"}`}><span className="font-bold">You're backstage.</span>{row ? <span className={`hidden ${role.cohost ? "[@container(min-width:505px)]:inline" : "[@container(min-width:475px)]:inline"}`}> {more}</span> : ` ${more}`}</p>
+      <button type="button" onClick={() => void kit.backstage(localParticipant.identity, true, true)} className={`flex shrink-0 items-center gap-1.5 bg-[#F0A71F] text-[13px] font-bold text-[#1d1300] hover:brightness-105 ${row ? "h-8 rounded-[10px] px-3" : "tap-44 h-9 rounded-lg px-3.5"}`} data-testid={row ? "you-stage-on-row" : "you-stage-on"}><ArrowUpToLine className="h-4 w-4" />On stage</button>
+    </div>
+  );
+}
+
+/**
+ * Whoever is backstage is told so: they're in the room, not in the recording or the show. The host and a co-host bring
+ * themselves back (Andrew, 23 Dec), so theirs has the button: beside Mark a clip (ClipRow), or here on a phone.
+ */
+function Backstage({ kit, owner }: { kit: RoomKit; owner: boolean }) {
+  if (!useMeBackstage(kit)) return null;
+  if (owner) return <BackstageNote kit={kit} className={`mt-3 flex w-full shrink-0 rounded-xl py-2 pl-4 pr-2 ${MARK_CLIP ? "sm:hidden" : ""}`} />;
   return <p style={{ maxWidth: STAGE_W }} className="mt-3 w-full shrink-0 rounded-xl bg-[#fff8e6] px-4 py-2.5 text-sm font-semibold text-[#7a4e00]" data-testid="you-backstage">You're backstage. You're not in the recording or the live show until the host brings you on.</p>;
 }
 

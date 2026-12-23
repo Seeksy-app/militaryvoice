@@ -9,6 +9,7 @@ import { useReadyScene } from "@/components/room/mediaReady";
 import { practiceTile, usePractice } from "@/components/room/practiceGuest";
 import { useTalkingGuest } from "@/components/room/PracticeTalk";
 import { AwayScreen } from "@/components/room/AwayScreen";
+import { setStageAway } from "@/components/room/stageAway";
 import {
   CARD_TITLE, awayNow, boxCast, castOf, countdownText, gridColumns, isClipSound, isPlayer, musicCreditOf, roomStageMeta, sceneOf, shownOnStage, studioIdFromRoom,
   type RoomAway, type RoomBox, type RoomBoxShape, type RoomCardSlot, type RoomCorner, type RoomLive, type RoomLook, type RoomProfile,
@@ -218,8 +219,21 @@ export function RoomPicture({
   // Nobody on stage: "We'll be right back" until someone is. From the moment this page has first connected, so it also
   // covers this page's own connection dropping.
   const [joined, setJoined] = useState(false);
-  useEffect(() => { if (connected) setJoined(true); }, [connected]);
-  const isAway = joined && awayNow(people.filter((t) => !t.lost).length, live, sceneOf(look, live));
+  // The host's own preview can connect just before the host does: a moment's wait there, so it doesn't flash as they walk
+  // in. Never on the recording, the stream or the watch page.
+  useEffect(() => {
+    if (!connected || joined) return;
+    const t = window.setTimeout(() => setJoined(true), hostView ? 2000 : 0);
+    return () => window.clearTimeout(t);
+  }, [connected, joined, hostView]);
+  // The practice guest is on the host's page only, so it doesn't count: the host sees what viewers would (PM, 23 Dec).
+  const isAway = joined && awayNow(tiles.filter((t) => !isPlayer(t.identity) && !t.lost).length, live, sceneOf(look, live));
+  // The host's people row and scene cards say what the stage shows (stageAway.ts).
+  useEffect(() => {
+    if (!hostView) return;
+    setStageAway(isAway);
+    return () => setStageAway(false);
+  }, [hostView, isAway]);
 
   const besideCorner = useBesideCorner(root, !!banner);
   // Who a full-frame picture draws (everyone else is still heard).
