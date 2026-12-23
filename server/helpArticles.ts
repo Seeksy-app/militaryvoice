@@ -760,9 +760,9 @@ Start free
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/pick-a-clip-thumbnail ===
 All help Help · Growing it
 Pick a clip's thumbnail
-Choose the picture people see before your clip plays. It saves on its own, and you don't have to post.
+We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post.
 Before you start
-Trim the clip and finish its words first. After either one, you save the thumbnail again.
+Trim the clip and finish its words first. After either one, we draw yours again with the new words.
 1 Step 1: In the menu, under Pōstify, press Clips.
 2 Step 2: On the clip, press ⋯.
 3 Step 3: Press Create thumbnail. If you've made one before, it says Change thumbnail.
@@ -770,6 +770,7 @@ Trim the clip and finish its words first. After either one, you save the thumbna
 5 Step 5: Eyes shut? Press ‹ or › beside the slider to move a blink's length.
 6 Step 6: Press Use this thumbnail. It's saved for every shape, and it goes out when you post the clip.
 If something goes wrong
+Your new clip has no thumbnail yet Ours comes a minute or two after the clip. If nobody's eyes are open in the whole clip, it shows the video, and you can make your own.
 You want to use your own picture In the same window, press Upload your own and pick a JPG or PNG. Then press Use this thumbnail.
 You want a different picture for one post Press Post on the clip, then the picture under Thumbnail. Press Another frame or Upload your own, then Use this picture.
 A post shows another picture A scheduled post keeps its old one. On the Calendar, open it, press Delete from queue, and post it again. Threads always shows the start of the video, and so do some TikTok accounts.
@@ -1048,13 +1049,13 @@ Story: it makes sense to someone who has never seen the episode, and the first s
 If one is off, trim the clip or fix its captions (below), or delete it and make your own.
 Press ⋯ on any clip (in Pōstify or your Library's Clips tab):
 Create a thumbnail
-The thumbnail is the picture people see before the clip plays. To make one, press ⋯ on the clip, then Create thumbnail. It's also in Edit text and captions, and in Trim this clip, where it opens on the moment you paused at.
+The thumbnail is the picture people see before the clip plays. We pick one for each new clip, with eyes open and nobody's head cut off. To make your own, press ⋯ on the clip, then Create thumbnail. It's also in Edit text and captions, and in Trim this clip, where it opens on the moment you paused at.
 Press a small picture or drag the slider. The arrows move a blink at a time.
 Or press Upload your own to use a picture you have.
 Press Use this thumbnail. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change.
 Head cut off, or too far away? Press Adjust, at the top. Drag the picture to move it, and use Zoom to get closer. The vertical or square video changes too, so press Save and remake clip. It takes a few minutes and uses no credits. If you move both, we make one video at a time, so open Adjust again for the other one. To change only the thumbnail, uncheck Use this for the vertical clip too. If the clip switches between cameras, only the thumbnail can change. See Adjust the picture on a thumbnail.
 To swap it later, press Change thumbnail. Go back to our pick takes yours off.
-If you trim the clip or change its words, open the thumbnail and save it again.
+If you trim the clip or change its words, we pick again. One you made is drawn again with the new words. If its moment was trimmed off, we show our pick.
 Trim this clip
 Play it. Press Start here and End here at the right moments, or use the sliders. It has to be at least 5 seconds. Press Play the new version to check, then Trim the clip. Every shape is remade in about a minute.
 Edit text and captions

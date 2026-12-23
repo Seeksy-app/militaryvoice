@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { posterUrl } from "@/lib/clipPoster";
 import type { ClipRow } from "@shared/schema";
 import { Scissors, Download, Copy, Play, Info } from "lucide-react";
 
@@ -114,6 +115,7 @@ export function MyClips() {
                 <video
                   key={c.id}
                   src={c.verticalUrl || c.url || c.squareUrl}
+                  poster={posterUrl(c, c.verticalUrl ? "vertical" : c.url ? "wide" : "square") || undefined}
                   controls
                   playsInline
                   className="mx-auto max-h-[60vh] w-auto rounded-xl bg-black"

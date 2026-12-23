@@ -12,6 +12,7 @@ import { requireHostSession } from "./session.js";
 import { sendListenerQuestionEmail } from "./email.js";
 import { readFeed, ownEpisodeArt } from "./hosting.js";
 import { resolveFeed } from "./podcastIntake.js";
+import { withPictures } from "./clipPictures.js";
 import { bioPages, bioEvents, clips, siteSettings, hostedEpisodes, hostedShows, listenerQuestions, showTranscripts, type BioPageRow } from "../shared/schema.js";
 import { parseBrands, parseSocials, parseTheme } from "../shared/bio.js";
 import type { SiteEpisode, SiteEpisodeFull, SitePublic } from "../shared/site.js";
@@ -202,6 +203,7 @@ export function registerSite(app: Express, requireHostSession: RequestHandler, r
       transcribed(row.email),
       db.select().from(clips).where(and(eq(clips.email, row.email), ne(clips.url, ""))).orderBy(desc(clips.createdAt)).limit(12),
     ]);
+    const pictured = await withPictures(made).catch(() => made);
     const theme = parseTheme(row.theme);
     const out: SitePublic = {
       handle: row.handle,
@@ -215,7 +217,7 @@ export function registerSite(app: Express, requireHostSession: RequestHandler, r
       youtubeUrl: profile?.youtubeUrl ?? "",
       show: show ? { title: show.title, description: show.description, author: show.author, artworkUrl: show.artworkUrl, appleUrl: show.appleUrl, spotifyUrl: show.spotifyUrl, feedUrl: show.feedUrl, pageUrl: show.pageUrl } : null,
       episodes: (show?.episodes ?? []).map((e) => ({ ...bare(e), hasTranscript: have.has(e.transcriptKey) })),
-      clips: made.map((c) => ({ id: c.id, title: c.editTitle || c.title, caption: c.caption, url: c.url, verticalUrl: c.verticalUrl, squareUrl: c.squareUrl })),
+      clips: pictured.map((c) => ({ id: c.id, title: c.editTitle || c.title, caption: c.caption, url: c.url, verticalUrl: c.verticalUrl, squareUrl: c.squareUrl, posterUrl: ("posterUrls" in c && c.posterUrls[c.verticalUrl ? "vertical" : c.squareUrl ? "square" : "wide"]) || "" })),
       brandsOn: parseBrands(row.brands).on,
       askEnabled: row.askEnabled,
       site: await siteLookFor(row, show, { preview, template: preview ? templateOf(req) : undefined, version: preview ? versionQ(req) : undefined }),

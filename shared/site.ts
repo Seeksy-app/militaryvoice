@@ -31,7 +31,7 @@ export interface SitePublic {
   youtubeUrl: string;
   show: null | { title: string; description: string; author: string; artworkUrl: string; appleUrl: string; spotifyUrl: string; feedUrl: string; pageUrl: string };
   episodes: SiteEpisode[];
-  clips: { id: number; title: string; caption: string; url: string; verticalUrl: string; squareUrl: string }[];
+  clips: { id: number; title: string; caption: string; url: string; verticalUrl: string; squareUrl: string; /** The thumbnail of the shape the page shows; "" for none. */ posterUrl?: string }[];
   /** Their media kit is on (the Sponsors section links to it). */
   brandsOn: boolean;
   askEnabled: boolean;

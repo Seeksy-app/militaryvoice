@@ -64,6 +64,7 @@ import { captionLayout, captionTrack, type CaptionStyle, type TimedWord } from "
 import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
+import { askForThumb, thumbLane } from "./clipThumbs.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { asFrame, captionSpot, findPair, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
@@ -2136,6 +2137,7 @@ async function handleEdit(job: Job): Promise<void> {
     });
     console.log(`${tag} updated`);
     if (tall) await tellFraming({ clipId: e.clipId }, geo, cut, m);
+    void askForThumb(api, { clipId: e.clipId });
   } catch (err) {
     console.warn(`${tag} edit failed: ${(err as Error).message}`);
     await api("POST", `/api/agent/clip-edits/${e.clipId}/failed`, { error: (err as Error).message }).catch(() => {});
@@ -3772,6 +3774,8 @@ async function handle(job: Job): Promise<void> {
       // On the podcaster's screen now, not when the last clip is done.
       await api("POST", `/api/agent/clip-jobs/${job.recordingId}/clip`, { clip: out[i] }).catch((err) => console.warn(`[${job.recordingId}] couldn't send clip ${i + 1} early (${(err as Error).message}); it goes with the rest`));
       if (tall) await tellFraming({ recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, geo, source, m);
+      // Not waited for: the thumbnail comes a little after the clip.
+      void askForThumb(api, { recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec });
       finishedN++;
       progress(job.recordingId, { stage: "render", pct: (finishedN / moments.length) * 100, finished: finishedN, detail: `${finishedN} of ${moments.length} ready` });
     };
@@ -3930,7 +3934,7 @@ async function main(): Promise<void> {
   // Leftovers from a worker that was killed mid-job fill the disk, and a full
   // disk stalls every render after it.
   for (const f of await fs.readdir(os.tmpdir()).catch(() => [] as string[])) {
-    if (/^(clip|clean|edit|suggest|epedit|import|music|epaudio|living|epstill|tr|segment|mediacheck|tracks)-/.test(f)) await fs.rm(path.join(os.tmpdir(), f), { recursive: true, force: true }).catch(() => {});
+    if (/^(clip|clean|edit|suggest|epedit|import|music|epaudio|living|epstill|tr|segment|mediacheck|tracks|thumbs)-/.test(f)) await fs.rm(path.join(os.tmpdir(), f), { recursive: true, force: true }).catch(() => {});
   }
   console.log(`Clipper watching ${API_BASE}, every ${Math.round(POLL_MS / 1000)}s`);
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -3969,8 +3973,9 @@ async function main(): Promise<void> {
   };
   // The Glimpse pilot: idle unless an admin turns it on (server/glimpse.ts).
   // Radio's spoken clips: idle unless an admin armed a remake (server/radioVoice.ts).
+  // The thumbnail we pick for a clip, after the clip is in (agent/clipThumbs.ts).
   // How silent each recording is, for the Library banner: only while no job is in hand (agent/levels.ts).
-  await Promise.all([...Array.from({ length: LANES }, (_, i) => lane(i)), quickLane(), glimpseLane(api, run), radioVoiceLane(api, run), levelLane(api, run, () => inHand)]);
+  await Promise.all([...Array.from({ length: LANES }, (_, i) => lane(i)), quickLane(), glimpseLane(api, run), radioVoiceLane(api, run), levelLane(api, run, () => inHand), thumbLane(api, run)]);
 }
 
 // Importing this file to test a piece of it must not start the loop.

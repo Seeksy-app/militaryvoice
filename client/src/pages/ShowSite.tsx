@@ -367,6 +367,7 @@ function Clip({ c }: { c: SitePublic["clips"][number] }) {
       <video
         ref={v}
         src={`${src}#t=3`}
+        poster={c.posterUrl || undefined}
         className={`w-full object-cover ${tall ? "aspect-[9/16]" : "aspect-square"}`}
         preload="metadata"
         playsInline

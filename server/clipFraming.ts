@@ -30,11 +30,11 @@ function ensure(): Promise<void> {
 }
 
 /** Everything a remake draws from, apart from the framing. Different after a failure: something else is waiting too. */
-const asked = (c: ClipRow, title: string, subtitle: string) => JSON.stringify([title, subtitle, c.startSec, c.endSec, c.captionStyle, c.editLayout]);
+export const asked = (c: ClipRow, title: string, subtitle: string) => JSON.stringify([title, subtitle, c.startSec, c.endSec, c.captionStyle, c.editLayout]);
 
 type Kind = "video" | "thumb" | "auto" | "seen" | "redo";
 type Row = { kind: Kind; shape: string; view: string; value: string };
-async function rowsOf(clipId: number): Promise<Row[]> {
+export async function rowsOf(clipId: number): Promise<Row[]> {
   await ensure();
   const r = await db.execute(sql`select kind, shape, view, value from clip_framing where clip_id = ${clipId}`);
   return ((r as { rows?: unknown[] }).rows ?? (r as unknown as unknown[])) as Row[];
@@ -46,8 +46,8 @@ async function put(clipId: number, kind: Kind, shape: string, view: string, valu
   await db.execute(sql`insert into clip_framing (clip_id, kind, shape, view, value, updated_at) values (${clipId}, ${kind}, ${shape}, ${view}, ${v}, ${at})
     on conflict (clip_id, kind, shape, view) do update set value = excluded.value, updated_at = excluded.updated_at`);
 }
-const read = (v: string): unknown => { try { return JSON.parse(v); } catch { return null; } };
-function byShape(rows: Row[], kind: Kind): ByShape {
+export const read = (v: string): unknown => { try { return JSON.parse(v); } catch { return null; } };
+export function byShape(rows: Row[], kind: Kind): ByShape {
   const out: ByShape = {};
   for (const r of rows) {
     const f = r.kind === kind && isFramedShape(r.shape) && (r.view === "both" || r.view === "speaker") ? framesOf(read(r.value)) : null;
@@ -55,7 +55,7 @@ function byShape(rows: Row[], kind: Kind): ByShape {
   }
   return out;
 }
-const seenIn = (rows: Row[]): Seen | null => { const r = rows.find((x) => x.kind === "seen"); return r ? seenOf(read(r.value)) : null; };
+export const seenIn = (rows: Row[]): Seen | null => { const r = rows.find((x) => x.kind === "seen"); return r ? seenOf(read(r.value)) : null; };
 
 /** What they set for each clip's video, for the clip list: by clip id, only clips that have any. */
 export async function framingOf(clipIds: number[]): Promise<Map<number, ByShape>> {
@@ -79,6 +79,12 @@ export async function framingForWorker(clip: ClipRow): Promise<{ vertical?: Fram
     // Their own framing left out without a word would look like it was lost: the remake fails instead, and the old video stays.
     throw new Error(`Couldn't read the clip's framing: ${(e as Error).message}`);
   }
+}
+
+/** For the thumbnail we pick (server/clipThumbs.ts): where the people are, how we framed them, and how the podcaster did. */
+export async function framingFacts(clip: ClipRow): Promise<{ people: Part[] | null; cuts: boolean | null; view: ClipView | null; auto: ByShape; set: ByShape; thumbs: Record<string, { frames: Frames | null; upload: boolean }> }> {
+  const [rows, views] = await Promise.all([rowsOf(clip.id), viewsOf([clip])]), seen = seenIn(rows);
+  return { people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(clip.id) ?? null, auto: byShape(rows, "auto"), set: byShape(rows, "video"), thumbs: Object.fromEntries(rows.filter((r) => r.kind === "thumb").map((r) => { const v = (read(r.value) ?? {}) as { frames?: unknown; upload?: unknown }; return [r.shape, { frames: framesOf(v.frames), upload: v.upload === true }]; })) };
 }
 
 /** The thumbnail's own framing, saved with it. Saved without any: the old one goes. */
@@ -115,7 +121,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       const thumbs: Record<string, unknown> = {};
       for (const r of rows) if (r.kind === "thumb") thumbs[r.shape] = read(r.value);
       res.json({
-        url, start: m.clip.startSec, end: m.clip.endSec, width: seen?.width ?? null, height: seen?.height ?? null,
+        url, start: m.clip.startSec, end: m.clip.endSec, length: m.rec.durationSec || null, width: seen?.width ?? null, height: seen?.height ?? null,
         people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(m.clip.id) ?? null,
         auto: Object.keys(auto).length ? auto : null, framing: byShape(rows, "video"), thumbs,
       });

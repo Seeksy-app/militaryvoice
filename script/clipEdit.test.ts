@@ -1,0 +1,32 @@
+// The Edit clip window's one save: what's a change, what's refused, and that a refusal names its part (shared/clipEdit.ts).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { captionStyleOf, changesAll, readEdit, type Edit, type EditNow } from "../shared/clipEdit.js";
+const NOW: EditNow = { startSec: 100, endSec: 140, title: "Hold the line", subtitle: "Morning Muster", captionStyle: "", caption: "Words", view: "both", shapes: ["vertical", "square"], cuts: false, length: 600.4 };
+const F2 = [[{ x: 0.25, y: 0.5, h: 0.8 }], [{ x: 0.75, y: 0.5, h: 0.8 }]], F1 = [F2[0]];
+const ok = (b: unknown, now: Partial<EditNow> = {}): Edit => { const r = readEdit(b, { ...NOW, ...now }); assert.ok("edit" in r, JSON.stringify(r)); return r.edit; };
+const no = (b: unknown, now: Partial<EditNow> = {}) => { const r = readEdit(b, { ...NOW, ...now }); assert.ok("no" in r, JSON.stringify(r)); return [r.no.part, r.no.shape]; };
+test("only what changed", () => {
+  assert.deepEqual(ok({}), {}); assert.deepEqual(ok(null), {});
+  assert.deepEqual(ok({ trim: { startSec: 100.2, endSec: 139.8 }, title: " Hold  the line ", subtitle: "Morning Muster", captionStyle: { scale: 1, pos: null }, view: "both", caption: "Words\r\n" }), {});
+  const e = ok({ trim: { startSec: 98, endSec: 150 }, title: "New", subtitle: "", captionStyle: { scale: 1.25, pos: 0.7 }, view: "speaker", frames: { vertical: F1, square: null }, caption: "More" });
+  assert.deepEqual(e, { startSec: 98, endSec: 150, title: "New", subtitle: "", captionStyle: '{"scale":1.25,"pos":0.7}', view: "speaker", frames: { vertical: F1, square: null }, caption: "More" });
+  assert.equal(changesAll(e), true); assert.equal(changesAll(ok({ frames: { vertical: F2 }, caption: "x" })), false);
+  assert.deepEqual(ok({ captionStyle: "" }, { captionStyle: '{"scale":1.25,"pos":null}' }), { captionStyle: "" });
+  assert.equal(captionStyleOf('{"scale":1.25,"pos":0.7}'), '{"scale":1.25,"pos":0.7}');
+});
+test("a part that can't be used is named, one at a time", () => {
+  for (const t of [null, {}, { startSec: 1 }, { startSec: "1", endSec: 20 }, { startSec: -3, endSec: 20 }, { startSec: 10, endSec: 14 }, { startSec: 0, endSec: 181 }, { startSec: 580, endSec: 602 }]) assert.deepEqual(no({ trim: t }), ["trim", undefined], JSON.stringify(t));
+  assert.deepEqual(ok({ trim: { startSec: 580, endSec: 601 } }), { startSec: 580, endSec: 601 }); assert.ok(ok({ trim: { startSec: 580, endSec: 640 } }, { length: 0 }));
+  assert.deepEqual(no({ title: "  " }), ["title", undefined]); assert.deepEqual(no({ title: "x".repeat(91) }), ["title", undefined]); assert.deepEqual(no({ subtitle: "x".repeat(71) }), ["subtitle", undefined]); assert.deepEqual(no({ subtitle: 5 }), ["subtitle", undefined]);
+  for (const c of ["{", 5, { scale: 3 }, { scale: 1, pos: 2 }, { scale: "1" }, []]) assert.deepEqual(no({ captionStyle: c }), ["captions", undefined], JSON.stringify(c));
+  assert.deepEqual(no({ view: "all" }), ["view", undefined]); assert.deepEqual(no({ view: "both" }, { view: null }), ["view", undefined]); assert.deepEqual(ok({ view: "speaker" }, { view: null }), {});
+  assert.deepEqual(no({ caption: "x".repeat(2201) }), ["caption", undefined]); assert.deepEqual(no({ caption: null }), ["caption", undefined]);
+  assert.deepEqual(no({ title: "Fine", caption: 5 }), ["caption", undefined]);
+});
+test("framing: for the view it will have, and only shapes the clip has", () => {
+  assert.deepEqual(no({ frames: { vertical: F1 } }), ["frames", "vertical"]); assert.deepEqual(no({ frames: { vertical: F2, square: F1 } }), ["frames", "square"]);
+  assert.deepEqual(no({ frames: { square: F2 }, view: "speaker" }), ["frames", "square"]); assert.ok(ok({ frames: { square: F1 } }, { view: null }).frames);
+  assert.deepEqual(no({ frames: { square: F2 } }, { shapes: ["vertical"] }), ["frames", "square"]); assert.deepEqual(no({ frames: { wide: F2 } }), ["frames", undefined]); assert.deepEqual(no({ frames: [] }), ["frames", undefined]);
+  assert.deepEqual(no({ frames: { square: F1 } }, { view: null, cuts: true }), ["frames", "square"]); assert.deepEqual(ok({ frames: { square: null } }, { cuts: true }), { frames: { square: null } });
+});

@@ -17,6 +17,7 @@ import { dropFacebookIfOff } from "./facebookOff.js";
 import { socialTrial } from "./socialTrial.js";
 import { saveYoutubeHold } from "./postReconcile.js";
 import { slackNote } from "./slack.js";
+import { clipCover } from "./clipPictures.js";
 import { NO_AUTO_YOUTUBE } from "../shared/youtubeHold.js";
 
 const nowIso = () => new Date().toISOString();
@@ -119,11 +120,13 @@ async function postOne(row: { id: number; clipId: number; email: string; platfor
   if (NO_AUTO_YOUTUBE.has(profile.uploadPostUsername)) platforms = platforms.filter((p) => p !== "youtube");
   if (platforms.length === 0) { await set({ state: "skipped", error: "No accounts to post to." }); return "skipped"; }
   const title = clip.title, description = clip.caption ?? "";
+  // The clip's own thumbnail, as when they post it themselves. None: the platform picks a frame, as before.
+  const thumbnailUrl = await clipCover(clip, "vertical").catch(() => undefined);
   const post = await storage.addHostPost({ email: row.email, kind: "clip", refId: clip.id, shape: "vertical", title, description, platforms: platforms.join(","), scheduledAt: "", status: "sending", error: "", jobId: "", requestId: "", results: "", mediaKey: "", metrics: "", metricsAt: "" });
   // Written down BEFORE Upload-Post is asked, so a run that dies half-way leaves a trace of what it may have sent.
   await set({ hostPostId: post.id });
   try {
-    const r = await publishContext.run({ email: row.email }, () => publishVideo({ username: profile.uploadPostUsername!, platforms, videoUrl, title, description: description || undefined, addToQueue: true, externalId: `hp-${post.id}` }));
+    const r = await publishContext.run({ email: row.email }, () => publishVideo({ username: profile.uploadPostUsername!, platforms, videoUrl, title, description: description || undefined, ...(thumbnailUrl ? { thumbnailUrl } : {}), addToQueue: true, externalId: `hp-${post.id}` }));
     const at = r.scheduledDate && Number.isFinite(Date.parse(r.scheduledDate)) ? new Date(r.scheduledDate).toISOString() : "";
     await storage.updateHostPost(post.id, { status: at ? "scheduled" : "sent", scheduledAt: at, jobId: r.jobId ?? "", requestId: r.requestId ?? `hp-${post.id}` });
     if (r.youtubeRetry) await saveYoutubeHold(post.id, r.youtubeRetry);

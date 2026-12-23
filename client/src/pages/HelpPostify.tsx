@@ -98,14 +98,14 @@ export default function HelpPostify() {
           <p className="mt-2">If one is off, trim the clip or fix its captions (below), or delete it and make your own.</p>
           <p className="mt-3">Press <strong>⋯</strong> on any clip (in Pōstify or your Library's Clips tab):</p>
           <HelpSub>Create a thumbnail</HelpSub>
-          <p>The thumbnail is the picture people see before the clip plays. To make one, press <strong>⋯</strong> on the clip, then <strong>Create thumbnail</strong>. It's also in <strong>Edit text and captions</strong>, and in <strong>Trim this clip</strong>, where it opens on the moment you paused at.</p>
+          <p>The thumbnail is the picture people see before the clip plays. We pick one for each new clip, with eyes open and nobody's head cut off. To make your own, press <strong>⋯</strong> on the clip, then <strong>Create thumbnail</strong>. It's also in <strong>Edit text and captions</strong>, and in <strong>Trim this clip</strong>, where it opens on the moment you paused at.</p>
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>Press a small picture or drag the slider. The arrows move a blink at a time.</li>
             <li>Or press <strong>Upload your own</strong> to use a picture you have.</li>
             <li>Press <strong>Use this thumbnail</strong>. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change.</li>
             <li><strong>Head cut off, or too far away?</strong> Press <strong>Adjust</strong>, at the top. Drag the picture to move it, and use <strong>Zoom</strong> to get closer. The vertical or square video changes too, so press <strong>Save and remake clip</strong>. It takes a few minutes and uses no credits. If you move both, we make one video at a time, so open Adjust again for the other one. To change only the thumbnail, uncheck <strong>Use this for the vertical clip too</strong>. If the clip switches between cameras, only the thumbnail can change. See <Link href="/help/adjust-a-clip-thumbnail" className="font-medium text-primary hover:underline">Adjust the picture on a thumbnail</Link>.</li>
             <li>To swap it later, press <strong>Change thumbnail</strong>. <strong>Go back to our pick</strong> takes yours off.</li>
-            <li>If you trim the clip or change its words, open the thumbnail and save it again.</li>
+            <li>If you trim the clip or change its words, we pick again. One you made is drawn again with the new words. If its moment was trimmed off, we show our pick.</li>
           </ul>
           <HelpSub>Trim this clip</HelpSub>
           <p className="mt-2">Play it. Press <strong>Start here</strong> and <strong>End here</strong> at the right moments, or use the sliders. It has to be at least 5 seconds. Press <strong>Play the new version</strong> to check, then <strong>Trim the clip</strong>. Every shape is remade in about a minute.</p>

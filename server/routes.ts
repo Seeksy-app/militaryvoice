@@ -3,6 +3,8 @@ import { registerNewsletter } from "./newsletter.js";
 import { billMonthOf } from "../shared/finance.js";
 import { allowClean, registerCleanStop, saveCleanReport } from "./cleanStop.js";
 import { framingForWorker, registerClipFraming } from "./clipFraming.js";
+import { registerClipThumbs } from "./clipThumbs.js";
+import { registerClipEdit } from "./clipEdit.js";
 import express from "express";
 import type { Express, Request, Response, NextFunction, RequestHandler } from "express";
 import crypto from "node:crypto";
@@ -8587,6 +8589,10 @@ export function registerRoutes(app: Express): void {
     const row = await storage.updateClip(clip.id, { ...times, ...style, ...look, ...(hasCaption ? { caption } : {}), editTitle: title, editSubtitle: subtitle, editStatus: "queued", editError: "", editAt: new Date().toISOString() });
     res.json(row);
   });
+
+  // The Edit clip window's one save, and the thumbnail we pick for a clip (Andrew, 23 Dec 2026).
+  registerClipEdit(app, requireHostSession, { showName: showNameFor });
+  registerClipThumbs(app, requireAgent, requireAdmin, { showName: showNameFor });
 
   /** Three better titles for a clip, from what's said in it: short, specific, never bait. */
   app.post("/api/host/clips/:id/suggest-title", requireHostSession, async (req, res) => {

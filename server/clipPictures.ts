@@ -15,7 +15,8 @@ import { clipPictures, clips, type ClipRow } from "../shared/schema.js";
 import type { ClipView } from "../shared/clipView.js";
 import { PICTURE_KEY, PICTURE_SHAPES, pictureFile, pictureLook, pictureMoments, picturesFor, type ClipPictures, type PictureShape } from "../shared/clipPicture.js";
 
-const lookOf = (c: ClipRow) => crypto.createHash("sha256").update(pictureLook(c)).digest("hex").slice(0, 32);
+/** What a saved picture is compared with: the clip as its own row has it, never the list's copy. */
+export const lookOf = (c: ClipRow) => crypto.createHash("sha256").update(pictureLook(c)).digest("hex").slice(0, 32);
 const shapeOf = (v: unknown) => PICTURE_SHAPES.find((s) => s === v);
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 
@@ -45,6 +46,12 @@ export async function withPictures(rowsIn: ClipRow[]): Promise<(ListedClip | Pic
     console.error("[clip pictures] list:", (e as Error).message);
     return list;
   }
+}
+
+/** The picture a clip's post goes out with when we book it for them: theirs, else ours. undefined: none, or it couldn't be read. */
+export async function clipCover(c: ClipRow, shape: PictureShape): Promise<string | undefined> {
+  const [x] = await withPictures([c]);
+  return x && "posterUrls" in x ? x.posterUrls[shape] : undefined;
 }
 
 /** Whether what they uploaded really is there, and a picture. */

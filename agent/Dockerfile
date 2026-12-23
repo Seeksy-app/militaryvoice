@@ -39,6 +39,13 @@ RUN npm init -y >/dev/null && npm pkg set type=module \
       @livekit/rtc-node@^0.13.35 \
       ws@^8.18.0
 
+# Finds faces for the thumbnails (agent/faces.ts). Its extras (GPU files, other systems' copies) are left out, and it reports
+# its use to Microsoft unless told not to. Not there or won't start: Claude looks alone, as before.
+ENV ORT_DISABLE_TELEMETRY=1
+RUN npm install --omit=dev --no-audit --no-fund --ignore-scripts onnxruntime-node@1.31.1 \
+ && rm -rf node_modules/onnxruntime-node/bin/napi-v6/darwin node_modules/onnxruntime-node/bin/napi-v6/win32 \
+      node_modules/onnxruntime-node/bin/napi-v6/linux/arm64
+
 COPY --from=whisper /whisper-cli /usr/local/bin/whisper-cli
 COPY --from=whisper /ggml-base.en.bin /models/ggml-base.en.bin
 

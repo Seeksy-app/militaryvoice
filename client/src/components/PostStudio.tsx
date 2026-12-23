@@ -18,7 +18,7 @@ import { startPlanCheckout, openBillingPortal, startTokenCheckout } from "@/lib/
 import { AfterFreeDays, PromoCodeField } from "@/components/PromoCodeField";
 import { PostDialog } from "@/components/PostDialog";
 import { ClipPictureDialog, thumbnailLabel } from "@/components/ClipPictureDialog";
-import { canPick, cardPoster, personBox, postPosters, readPoster } from "@/lib/clipPoster";
+import { canPick, cardPoster, personBox, postPosters, posterUrl, readPoster, type ClipShape } from "@/lib/clipPoster";
 import { durationOf, uploadToStorage } from "@/lib/upload";
 import { addedLength, endsToFill } from "@shared/bookendFill";
 import { keepDraft, lastEdited, newestDraft } from "@/lib/editDrafts";
@@ -2070,7 +2070,7 @@ export function ClipPreview({ c, onClose }: { c: ClipRow | null; onClose: () => 
         {cur && (
           <>
             <div className="flex justify-center">
-              <video key={file(held.current)} src={held.current} controls autoPlay playsInline className={`${cur.box} max-w-full rounded-xl bg-black object-contain`} />
+              <video key={file(held.current)} src={held.current} poster={posterUrl(c!, cur.key as ClipShape) || undefined} controls autoPlay playsInline className={`${cur.box} max-w-full rounded-xl bg-black object-contain`} />
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs text-muted-foreground">Best for {cur.tip}</span>
@@ -2722,7 +2722,7 @@ export function PostStudio() {
               </div>
             ) : done && mine[0] ? (
               <button type="button" onClick={() => setPreview({ kind: "clip", url: mine[0].url || mine[0].verticalUrl })} className="absolute inset-0">
-                <video src={`${mine[0].url || mine[0].verticalUrl}#t=1`} preload="metadata" muted playsInline className="h-full w-full object-cover opacity-80" />
+                <video src={`${mine[0].url || mine[0].verticalUrl}#t=1`} poster={posterUrl(mine[0], mine[0].url ? "wide" : "vertical") || undefined} preload="metadata" muted playsInline className="h-full w-full object-cover opacity-80" />
                 <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/35 text-white">
                   <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-[#000741]"><Play className="h-6 w-6 fill-current" /></span>
                   <span className="text-sm font-medium">Play the first clip</span>

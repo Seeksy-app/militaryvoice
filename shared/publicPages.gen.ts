@@ -1690,7 +1690,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Pick a clip's thumbnail Choose the picture people see before your clip plays. It saves on its own, and you don't have to post. 6 steps",
+    "Pick a clip's thumbnail We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post. 6 steps",
     "/help/pick-a-clip-thumbnail"
    ],
    [
@@ -6252,7 +6252,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  },
  "/help/pick-a-clip-thumbnail": {
   "title": "Pick a clip's thumbnail — MilitaryVoices.io help",
-  "description": "Choose the picture people see before your clip plays. It saves on its own, and you don't have to post.",
+  "description": "We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post.",
   "blocks": [
    [
     "a",
@@ -6270,7 +6270,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Choose the picture people see before your clip plays. It saves on its own, and you don't have to post."
+    "We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post."
    ],
    [
     "h2",
@@ -6278,7 +6278,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Trim the clip and finish its words first. After either one, you save the thumbnail again."
+    "Trim the clip and finish its words first. After either one, we draw yours again with the new words."
    ],
    [
     "li",
@@ -6307,6 +6307,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "h2",
     "If something goes wrong"
+   ],
+   [
+    "dt",
+    "Your new clip has no thumbnail yet"
+   ],
+   [
+    "dd",
+    "Ours comes a minute or two after the clip. If nobody's eyes are open in the whole clip, it shows the video, and you can make your own."
    ],
    [
     "dt",
@@ -7602,7 +7610,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "The thumbnail is the picture people see before the clip plays. To make one, press ⋯ on the clip, then Create thumbnail. It's also in Edit text and captions, and in Trim this clip, where it opens on the moment you paused at."
+    "The thumbnail is the picture people see before the clip plays. We pick one for each new clip, with eyes open and nobody's head cut off. To make your own, press ⋯ on the clip, then Create thumbnail. It's also in Edit text and captions, and in Trim this clip, where it opens on the moment you paused at."
    ],
    [
     "li",
@@ -7626,7 +7634,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "If you trim the clip or change its words, open the thumbnail and save it again."
+    "If you trim the clip or change its words, we pick again. One you made is drawn again with the new words. If its moment was trimmed off, we show our pick."
    ],
    [
     "p",

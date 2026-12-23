@@ -818,8 +818,8 @@ export const HELP_GUIDES: HelpGuide[] = [
     slug: "pick-a-clip-thumbnail",
     section: "growing",
     title: "Pick a clip's thumbnail",
-    lead: "Choose the picture people see before your clip plays. It saves on its own, and you don't have to post.",
-    before: ["Trim the clip and finish its words first. After either one, you save the thumbnail again."],
+    lead: "We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post.",
+    before: ["Trim the clip and finish its words first. After either one, we draw yours again with the new words."],
     steps: [
       { text: "In the menu, under **Pōstify**, press **Clips**.", shot: "pick-a-clip-thumbnail-1.webp", alt: "The menu, with Clips highlighted under Pōstify" },
       { text: "On the clip, press **⋯**.", shot: "pick-a-clip-thumbnail-2.webp", alt: "A clip, with its ⋯ button highlighted" },
@@ -829,6 +829,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Press **Use this thumbnail**. It's saved for every shape, and it goes out when you post the clip.", shot: "pick-a-clip-thumbnail-6.webp", alt: "Create thumbnail, with Use this thumbnail highlighted" },
     ],
     problems: [
+      ["Your new clip has no thumbnail yet", "Ours comes a minute or two after the clip. If nobody's eyes are open in the whole clip, it shows the video, and you can make your own."],
       ["You want to use your own picture", "In the same window, press **Upload your own** and pick a JPG or PNG. Then press **Use this thumbnail**."],
       ["You want a different picture for one post", "Press **Post** on the clip, then the picture under **Thumbnail**. Press **Another frame** or **Upload your own**, then **Use this picture**."],
       ["A post shows another picture", "A scheduled post keeps its old one. On the **Calendar**, open it, press **Delete from queue**, and post it again. Threads always shows the start of the video, and so do some TikTok accounts."],
