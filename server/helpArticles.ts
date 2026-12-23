@@ -766,7 +766,7 @@ Trim the clip and finish its words first. After either one, you save the thumbna
 2 Step 2: On the clip, press ⋯.
 3 Step 3: Press Create thumbnail. If you've made one before, it says Change thumbnail.
 4 Step 4: Under Pick a moment, press a small picture. Or drag the slider.
-5 Step 5: Eyes shut? Press an arrow beside the slider to move a blink's length.
+5 Step 5: Eyes shut? Press ‹ or › beside the slider to move a blink's length.
 6 Step 6: Press Use this thumbnail. It's saved for every shape, and it goes out when you post the clip.
 If something goes wrong
 You want to use your own picture In the same window, press Upload your own and pick a JPG or PNG. Then press Use this thumbnail.

@@ -825,7 +825,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "On the clip, press **⋯**.", shot: "pick-a-clip-thumbnail-2.webp", alt: "A clip, with its ⋯ button highlighted" },
       { text: "Press **Create thumbnail**. If you've made one before, it says **Change thumbnail**.", shot: "pick-a-clip-thumbnail-3.webp", alt: "The clip's menu, with Create thumbnail highlighted" },
       { text: "Under **Pick a moment**, press a small picture. Or drag the slider.", shot: "pick-a-clip-thumbnail-4.webp", alt: "Create thumbnail, with the row of small pictures highlighted" },
-      { text: "Eyes shut? Press an arrow beside the slider to move a blink's length.", shot: "pick-a-clip-thumbnail-5.webp", alt: "Create thumbnail, with the two arrows beside the slider highlighted" },
+      { text: "Eyes shut? Press **‹** or **›** beside the slider to move a blink's length.", shot: "pick-a-clip-thumbnail-5.webp", alt: "Create thumbnail, with the two arrows beside the slider highlighted" },
       { text: "Press **Use this thumbnail**. It's saved for every shape, and it goes out when you post the clip.", shot: "pick-a-clip-thumbnail-6.webp", alt: "Create thumbnail, with Use this thumbnail highlighted" },
     ],
     problems: [
