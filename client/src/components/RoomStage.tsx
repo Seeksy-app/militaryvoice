@@ -8,9 +8,10 @@ import { useClipSync } from "@/components/room/clipSound";
 import { useReadyScene } from "@/components/room/mediaReady";
 import { practiceTile, usePractice } from "@/components/room/practiceGuest";
 import { useTalkingGuest } from "@/components/room/PracticeTalk";
+import { AwayScreen } from "@/components/room/AwayScreen";
 import {
-  CARD_TITLE, boxCast, castOf, countdownText, gridColumns, isClipSound, isPlayer, musicCreditOf, roomStageMeta, sceneOf, shownOnStage, studioIdFromRoom,
-  type RoomBox, type RoomBoxShape, type RoomCardSlot, type RoomCorner, type RoomLive, type RoomLook, type RoomProfile,
+  CARD_TITLE, awayNow, boxCast, castOf, countdownText, gridColumns, isClipSound, isPlayer, musicCreditOf, roomStageMeta, sceneOf, shownOnStage, studioIdFromRoom,
+  type RoomAway, type RoomBox, type RoomBoxShape, type RoomCardSlot, type RoomCorner, type RoomLive, type RoomLook, type RoomProfile,
 } from "@shared/roomLook";
 
 /** The room name inside a LiveKit token ("my-12"), without verifying anything: the page only needs to know which look to read. */
@@ -68,6 +69,8 @@ export function RoomPicture({
   const id = studioId ?? studioIdFromRoom(roomOfToken(token));
   const [look, setLook] = useState<RoomLook | null>(null);
   const [corner, setCorner] = useState<RoomCorner | null>(null);
+  // "We'll be right back": the show's art, name and line, for whenever nobody is on stage.
+  const [away, setAway] = useState<RoomAway | null>(null);
   const lookRef = useRef<RoomLook | null>(null);
   const liveRef = useRef<RoomLive>({});
   // Who is shown depends on the scene on air, so the stage is read again when that changes.
@@ -102,12 +105,17 @@ export function RoomPicture({
   useEffect(() => {
     if (!id || !lookKey) return;
     let alive = true;
-    void fetch(`/api/room/${id}/look?k=${encodeURIComponent(lookKey)}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { look?: RoomLook; corner?: RoomCorner | null } | null) => { if (alive && j?.look) { setLook(j.look); setCorner(j.corner ?? null); } })
-      .catch(() => {});
-    return () => { alive = false; };
-  }, [id, lookKey, onAir.lookRev]);
+    let again: number | undefined;
+    // Tried a few times: a recording that missed it once would film the whole show without the look.
+    const load = (tries: number) => {
+      void fetch(`/api/room/${id}/look?k=${encodeURIComponent(lookKey)}`)
+        .then((r) => { if (r.ok) return r.json(); if (r.status === 404) return null; throw new Error(String(r.status)); })
+        .then((j: { look?: RoomLook; corner?: RoomCorner | null; away?: RoomAway | null } | null) => { if (alive && j?.look) { setLook(j.look); setCorner(j.corner ?? null); setAway(j.away ?? null); } })
+        .catch(() => { if (alive && tries < 5) again = window.setTimeout(() => load(tries + 1), 1000 * 2 ** tries); });
+    };
+    load(0);
+    return () => { alive = false; window.clearTimeout(again); };
+  }, [id, lookKey, onAir.lookRev, onAir.showRev]);
 
   // A banner shows for its own seconds, so re-read the clock when it is due to go.
   const [now, setNow] = useState(() => Date.now());
@@ -207,6 +215,12 @@ export function RoomPicture({
     <ProfileCard p={scene.profile ?? {}} people={people} bg={bg} logo={logo} color={style?.brandColor} font={style?.font} />
   ) : null;
 
+  // Nobody on stage: "We'll be right back" until someone is. From the moment this page has first connected, so it also
+  // covers this page's own connection dropping.
+  const [joined, setJoined] = useState(false);
+  useEffect(() => { if (connected) setJoined(true); }, [connected]);
+  const isAway = joined && awayNow(people.length, live, sceneOf(look, live));
+
   const besideCorner = useBesideCorner(root, !!banner);
   // Who a full-frame picture draws (everyone else is still heard).
   const fullDrawn = share && !mediaBox ? plan.drawn : room && room.mode !== "none" ? room.ids : bc ? bc.drawn : [];
@@ -216,7 +230,12 @@ export function RoomPicture({
       {players.map((t) => <PlayerAudio key={t.identity} tile={t} muted={muted} />)}
       {/* A shared browser tab's own sound (Share tab audio), beside the sharer's voice, for whoever is shown. */}
       {inScene && people.filter((t) => t.shareAudio).map((t) => <PlayerAudio key={`${t.identity}-share`} tile={{ ...t, audio: t.shareAudio ?? null }} muted={muted} />)}
-      {full ? (
+      {isAway ? (
+        <>
+          <AwayScreen away={away} bg={bg} color={style?.brandColor} font={style?.font} />
+          <TickerOverlay text={ticker} />
+        </>
+      ) : full ? (
         <>
           {full}
           {/* The scrolling banner over boxed scenes, cards and profiles too (StageGrid draws its own). */}

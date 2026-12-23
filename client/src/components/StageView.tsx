@@ -247,20 +247,44 @@ export function useStageRoom(
         const c = readCaption(payload, topic);
         if (c !== undefined && fromCaptioner(p, room.name)) setCaption(c);
       })
-      .on(RoomEvent.Disconnected, () => !cancelled && setConnected(false));
-
-    void room
-      .connect(url, token, { autoSubscribe: false })
-      .then(() => {
+      .on(RoomEvent.Disconnected, () => {
         if (cancelled) return;
-        readMeta(room.metadata);
-        snapshot();
-        setConnected(true);
-      })
-      .catch(() => !cancelled && setFailed(true));
+        setConnected(false);
+        if (!rejoins) return;
+        // Nobody in the picture we can still see is really there: don't film their last frame.
+        setTiles([]);
+        again = window.setTimeout(join, 1000);
+      });
+
+    // My Studio's recorder comes back by itself when its connection is lost for good or the room closed and opened again
+    // (23 Dec): LiveKit doesn't reload the page, so it would film an empty stage while the show went on in the room.
+    const rejoins = forRecording && splitScreen;
+    let again: number | undefined;
+    let been = false;
+    let tries = 0;
+    const join = () => {
+      if (cancelled) return;
+      void room
+        .connect(url, token, { autoSubscribe: false })
+        .then(() => {
+          if (cancelled) return;
+          been = true;
+          tries = 0;
+          readMeta(room.metadata);
+          snapshot();
+          setConnected(true);
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (been && rejoins) { again = window.setTimeout(join, Math.min(10_000, 1000 * 2 ** tries++)); return; }
+          setFailed(true);
+        });
+    };
+    join();
 
     return () => {
       cancelled = true;
+      window.clearTimeout(again);
       void room.disconnect();
       roomRef.current = null;
     };

@@ -135,12 +135,42 @@ export interface RoomLook extends RoomLookStyle {
 export type RoomCardSlot = "brb" | "soon" | "thanks" | "countdown";
 export const ROOM_CARD_SLOTS: RoomCardSlot[] = ["brb", "soon", "thanks", "countdown"];
 
+/**
+ * The "We'll be right back" screen (Andrew, 23 Dec 2026): what the stage, the recording, the stream and the watch page
+ * show while nobody is on stage. Sent with the look (GET /api/room/:studioId/look), so the recording page has it with no
+ * login. Every field is always filled except `image`: a host's own picture for the whole screen, which nobody can set
+ * yet; when it has a URL the page draws it in place of the art.
+ */
+export interface RoomAway {
+  /** The studio's show cover, else their logo, else our mark. `plate`: what sits behind a logo so it reads ("none" for a cover). */
+  art: { kind: "cover" | "logo" | "mark"; url: string; plate: string };
+  /** The show's name, or "" when the studio has no name of its own yet. */
+  name: string;
+  /** The line to draw. */
+  message: string;
+  image: string;
+}
+export const AWAY_MESSAGE = "We'll be right back";
+
+/**
+ * Whether that screen is up: nobody on stage, and nothing the host put on air fills the frame by itself (the intro or
+ * outro, a ready-made card, a scene's own clip or picture, a profile card). `people` counts everyone shown or heard on
+ * stage: host, guests, extra cameras and the practice guest, never the player bot.
+ */
+export function awayNow(people: number, live: RoomLive, scene: RoomScene | undefined): boolean {
+  if (people > 0 || live.playing) return false;
+  if (scene?.media?.url && (scene.type === "media" || (scene.boxes ?? []).some((b) => b.kind === "media"))) return false;
+  return !(live.v3 === true && scene?.type === "profile");
+}
+
 /** Ours: written to the LiveKit room's metadata by the server, read by every view of the room. */
 export interface RoomLive {
   activeScene?: string;
   showing?: { bannerId: string; until: number } | null;
   playing?: { slot: "intro" | "outro" | RoomCardSlot; at: number; minutes?: number; next?: string } | null;
   lookRev?: number;
+  /** Bumped when the studio's show or its typed name changes, so a page already open fetches the look (and `away`) again. */
+  showRev?: number;
   /** v3: a sound pad pressed (plays once per `at`), and the music bed on air. The player bot plays both. */
   sound?: { id: string; at: number } | null;
   music?: { id: string; at: number } | null;

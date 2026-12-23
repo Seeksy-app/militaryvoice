@@ -17,12 +17,13 @@ import { getYoutubeKey, youtubeKeyHint, youtubePushUrl, YOUTUBE_OAUTH } from "./
 import { onLookSaved, roomLookKey } from "./roomKit.js";
 import { liveHandleOf, livePageOn, liveUrlOf } from "./livePage.js";
 import { wakeCaptions } from "./captionsWake.js";
-import { bumpLookRev, noteMusicOnAir, registerRoomStage, roomTemplateUrl, useRoomKit, v3For } from "./roomStage.js";
+import { bumpLookRev, mergeRoomMeta, noteMusicOnAir, registerRoomStage, roomTemplateUrl, useRoomKit, v3For } from "./roomStage.js";
 import { personalStudios, type PersonalStudioRow } from "../shared/schema.js";
 import { inviteShow, ownerShows, studioShow, studioShowKey, studioTitle, studioTypedTitle, studioTypedTitleKey, TYPED_TITLE_MAX } from "./hostShows.js";
 import { endStudioSession, markStudioStatus, openSetup, registerStudioSetups } from "./studioSetups.js";
 import { notesOf, saveNotes } from "./studioNotes.js";
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
+import { hostStageFor } from "./hostStage.js";
 import { captionSettings } from "./liveCaptions.js";
 import { startTracks } from "./recordingTracks.js";
 import { SITE_ORIGIN } from "./origins.js";
@@ -262,6 +263,7 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
       if (typed.length > TYPED_TITLE_MAX) return res.status(400).json({ message: `Keep the show name under ${TYPED_TITLE_MAX} characters.` });
       if (pick !== undefined) await setStudioShow(s, pick);
       if (typeof b.showTitle === "string") await storage.setSetting(studioTypedTitleKey(s.id), typed);
+      void mergeRoomMeta(room(s), { showRev: Date.now() });
       return res.json(await panel(email, s));
     }
     const s = await mine(email);
@@ -350,8 +352,10 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     const profile = await storage.getProfileByEmail(email).catch(() => undefined);
     const name = String(req.body?.name ?? "").trim().slice(0, 60) || profile?.hostName || email.split("@")[0];
     const identity = `owner-${s.id}-${crypto.randomBytes(3).toString("hex")}`;
-    const token = await studioToken({ room: room(s), identity, name, canPublish: true, admin: true, attributes: { role: "host", stage: "on", who: identity, ...titleOf(req) } });
-    res.json({ url: publicLiveKitUrl(), token, name: await studioTitle(s.ownerEmail, s.id, s.name), v3: v3For(s.id) });
+    // Backstage when they refreshed or lost their connection there (hostStage.ts); otherwise on stage, as always.
+    const stage = await hostStageFor(s.id, !!(s.recordingEgressId || s.liveEgressId));
+    const token = await studioToken({ room: room(s), identity, name, canPublish: true, admin: true, attributes: { role: "host", stage, who: identity, ...titleOf(req) } });
+    res.json({ url: publicLiveKitUrl(), token, name: await studioTitle(s.ownerEmail, s.id, s.name), v3: v3For(s.id), stage });
   });
 
   /** A guest on the invite link: no account, just a name. */

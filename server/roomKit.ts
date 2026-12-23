@@ -17,12 +17,12 @@ import { and, asc, eq } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { studioControl, studioEmailOf } from "./studioCohost.js";
-import { cornerLogoOf } from "./showLogo.js";
-import { studioShowKey } from "./hostShows.js";
+import { cornerLogoOf, showCoverOf } from "./showLogo.js";
+import { studioShow, studioShowKey, studioTitle, studioTypedTitle } from "./hostShows.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { libraryAsset, libraryReady, registerStudioLibrary, type LibraryItem, type LibrarySource } from "./studioLibrary.js";
 import { personalStudios, recordings, roomAssets, roomLooks, roomMarks, type PersonalStudioRow, type RoomAssetRow } from "../shared/schema.js";
-import { BOX_LIMIT, BOX_MIN, type RoomBox, type RoomBoxKind } from "../shared/roomLook.js";
+import { AWAY_MESSAGE, BOX_LIMIT, BOX_MIN, type RoomBox, type RoomAway, type RoomBoxKind } from "../shared/roomLook.js";
 import { SITE_ORIGIN } from "./origins.js";
 
 const ORIGIN = SITE_ORIGIN;
@@ -459,11 +459,25 @@ export function registerRoomKit(app: Express, requireHostSession: RequestHandler
     // Their show logo (else their cover) for the corner when they haven't picked a logo in Media (Andrew, 23 Nov).
     // The room's own show, not just their first (Riccoh's Warriors' Voice studio showed his Devil Dawg cover, 24 Nov).
     const [owner] = await db.select({ email: personalStudios.ownerEmail, name: personalStudios.name }).from(personalStudios).where(eq(personalStudios.id, id)).limit(1).catch(() => []);
-    const own = owner?.email ? await cornerLogoOf(owner.email, { name: owner.name, show: req.query.show ?? (await storage.getSetting(studioShowKey(id)).catch(() => null)) ?? "" }).catch(() => null) : null;
+    const ofRoom = { name: owner?.name ?? "", show: req.query.show ?? (await storage.getSetting(studioShowKey(id)).catch(() => null)) ?? "" };
+    const own = owner?.email ? await cornerLogoOf(owner.email, ofRoom).catch(() => null) : null;
     // No show logo or cover: our MilitaryVoices icon tile (Andrew, 26 Nov: "We need a Military Voices icon instead of
     // just putting up the frequency"), so the corner and the ready-made cards always have a proper mark.
     const corner = own?.url ? own : { url: `${ORIGIN}/icons/mv-tile.png`, plate: "none" as const };
-    res.json({ look, corner });
+    // "We'll be right back" (Andrew, 23 Dec): the cover of the studio's own show first, else their logo, else our mark.
+    const cover = owner?.email ? await showCoverOf(owner.email, ofRoom).catch(() => "") : "";
+    let title = owner?.email ? (await studioTitle(owner.email, id, owner.name, req.query.show).catch(() => owner.name)).trim() : "";
+    // A studio with no show is called "My studio" or after the host themselves (mine() in myStudio.ts): neither is a show's
+    // name to put on air.
+    if (owner?.email && title === owner.name.trim() && !(await studioTypedTitle(id)) && !(await studioShow(owner.email, id, owner.name, req.query.show).catch(() => null))) {
+      const host = (await storage.getProfileByEmail(owner.email).catch(() => undefined))?.hostName?.trim() || "";
+      if (/^my studio$/i.test(title) || title.toLowerCase() === host.toLowerCase()) title = "";
+    }
+    const away: RoomAway = {
+      art: cover ? { kind: "cover", url: cover, plate: "none" } : own?.url ? { kind: "logo", url: own.url, plate: own.plate } : { kind: "mark", url: `${ORIGIN}/icons/mv-tile.png`, plate: "none" },
+      name: title, message: AWAY_MESSAGE, image: "",
+    };
+    res.json({ look, corner, away });
   });
 
   // ---- files ----

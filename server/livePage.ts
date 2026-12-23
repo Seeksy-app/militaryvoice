@@ -11,7 +11,7 @@ import { db, storage, schemaIsReady } from "./storage.js";
 import { freeHandle, slugify, podcastFor } from "./bioPage.js";
 import { getSessionEmail } from "./session.js";
 import { studioControl, studioEmailOf } from "./studioCohost.js";
-import { isLiveKitConfigured, publicLiveKitUrl } from "./livekit.js";
+import { isLiveKitConfigured, keepStudioRoom, publicLiveKitUrl } from "./livekit.js";
 import { roomLookKey } from "./roomKit.js";
 import { bioPages, personalStudios, streamKeys, watchPages, type BioPageRow } from "../shared/schema.js";
 import { ownHlsBase, ownWatchOn, watchIdKey } from "./streamIn.js";
@@ -68,7 +68,7 @@ async function viewerToken(room: string): Promise<string> {
     ttl: "4h",
   });
   at.addGrant({ room, roomJoin: true, canPublish: false, canSubscribe: true, canPublishData: false, hidden: true });
-  return at.toJwt();
+  return keepStudioRoom(at, room).toJwt();
 }
 
 export type LiveNow =

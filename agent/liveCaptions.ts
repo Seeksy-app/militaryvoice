@@ -50,8 +50,8 @@ type RoomPass = { studioId: number; room: string; url: string; token: string; ke
 type Done = { at: number; end: number; speaker: string; role: "host" | "guest"; text: string };
 
 const real = (id: string) => /^(owner|guest)-/.test(id);
-/** On stage: the host always; a guest unless they're held backstage (the green room). */
-const onStage = (p: Participant) => p.identity.startsWith("owner-") || (p.attributes?.stage ?? "on") !== "off";
+/** On stage: anyone not sent backstage, the host included (they can step off stage since 23 Dec). */
+const onStage = (p: Participant) => (p.attributes?.stage ?? "on") !== "off";
 const roleOf = (p: Participant): "host" | "guest" => (p.identity.startsWith("owner-") ? "host" : "guest");
 
 /** One person's mic: its own Deepgram connection, open only while it's unmuted and on stage. */

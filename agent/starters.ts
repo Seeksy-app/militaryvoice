@@ -48,6 +48,8 @@ type Line = { at: number; text: string };
 
 const real = (id: string) => /^(owner|guest)-/.test(id);
 const owners = (room: Room) => [...room.remoteParticipants.values()].map((p) => p.identity).filter((x) => x.startsWith("owner-"));
+/** Backstage is private: nobody there is listened to, the host included (23 Dec). */
+const offStage = (room: Room, identity: string) => [...room.remoteParticipants.values()].find((p) => p.identity === identity)?.attributes?.stage === "off";
 /** People, not tabs: every owner tab is the one host. */
 const peopleIn = (room: Room) => {
   const ids = [...room.remoteParticipants.values()].map((p) => p.identity).filter(real);
@@ -150,7 +152,8 @@ class Session {
 
     // Mix every voice into one 16 kHz stream (one Deepgram connection, however many people).
     const mix = new Int32Array(BLOCK);
-    for (const q of this.bufs.values()) {
+    for (const [key, q] of this.bufs) {
+      if (offStage(this.room, key.split(":")[0])) { q.length = 0; continue; }
       let i = 0;
       while (i < BLOCK && q.length) {
         const head = q[0];
@@ -182,6 +185,8 @@ class Session {
   private pauseReason(people: number): string {
     if (this.cap) return "cap";
     if (people < 2) return "alone";
+    // Everyone's backstage: nothing to listen to, and Deepgram bills by the second.
+    if (![...this.room.remoteParticipants.values()].some((p) => real(p.identity) && p.attributes?.stage !== "off")) return "break";
     const m = this.meta;
     if (m.playing || m.music || (m.sound?.at && Date.now() - Number(m.sound.at) < 10_000)) return "break";
     return "";

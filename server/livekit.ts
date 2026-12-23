@@ -11,6 +11,7 @@ import {
   VideoCodec,
   WebhookReceiver,
   TokenVerifier,
+  RoomConfiguration,
 } from "livekit-server-sdk";
 import type { EncodedFileOutput, StreamOutput } from "livekit-server-sdk";
 
@@ -57,6 +58,22 @@ let _egress: EgressClient | null = null;
 export function egress(): EgressClient {
   if (!_egress) _egress = new EgressClient(httpUrl(), LIVEKIT_API_KEY, LIVEKIT_API_SECRET);
   return _egress;
+}
+
+/**
+ * How long a My Studio room stays open once everyone's connection has dropped (23 Dec 2026). LiveKit's own answer is 20
+ * seconds: then the room closes, a returning host opens a NEW room, and the recorder and the stream are left filming the
+ * old one. The empty-studio pass (myStudio.ts, every minute) is what ends a show nobody came back to, at two to three
+ * minutes, so the room has to outlast it. It costs nothing while empty.
+ */
+export const STUDIO_ROOM_KEEP_S = 5 * 60;
+/**
+ * Every token into a My Studio room (my-<id>) carries it, because LiveKit applies it when a room opens and whoever comes
+ * in first opens it (the host, a guest, the host's own stage view, a viewer).
+ */
+export function keepStudioRoom(at: AccessToken, room: string): AccessToken {
+  if (/^my-\d+$/.test(room)) at.roomConfig = new RoomConfiguration({ departureTimeout: STUDIO_ROOM_KEEP_S });
+  return at;
 }
 
 interface TokenArgs {
@@ -106,7 +123,7 @@ export async function studioToken({ room, identity, name, canPublish, admin, att
     canUpdateOwnMetadata: true,
     roomAdmin: admin === true,
   });
-  return at.toJwt();
+  return keepStudioRoom(at, room).toJwt();
 }
 
 /**

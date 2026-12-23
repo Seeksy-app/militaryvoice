@@ -15,8 +15,9 @@ import { noteMusicPlayed, toAsset } from "./roomKit.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
-import { dropCohost, studioControl, studioEmailOf } from "./studioCohost.js";
-import { isLiveKitConfigured, publicLiveKitUrl, rooms } from "./livekit.js";
+import { dropCohost, studioCohostOf, studioControl, studioEmailOf } from "./studioCohost.js";
+import { isHostIdentity, mayMove, rememberHostStage } from "./hostStage.js";
+import { isLiveKitConfigured, keepStudioRoom, publicLiveKitUrl, rooms } from "./livekit.js";
 import { personalStudios, roomAssets, type PersonalStudioRow } from "../shared/schema.js";
 import { studioTitle } from "./hostShows.js";
 import { clipOf, ROOM_CARD_SLOTS, type RoomCardSlot, type RoomLook, type RoomLive } from "../shared/roomLook.js";
@@ -152,7 +153,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
         const at = new AccessToken(process.env.LIVEKIT_API_KEY ?? "", process.env.LIVEKIT_API_SECRET ?? "", { identity: `player-${studioId}`, name: "Studio sound", ttl: "2h" });
         at.addGrant({ room: r.name, roomJoin: true, canPublish: true, canPublishSources: [TrackSource.MICROPHONE], canPublishData: false, canSubscribe: true });
         at.attributes = { role: "player", stage: "on" };
-        out.push({ studioId, room: r.name, url: publicLiveKitUrl(), token: await at.toJwt(), lookKey: kit?.roomLookKey(studioId) ?? "" });
+        out.push({ studioId, room: r.name, url: publicLiveKitUrl(), token: await keepStudioRoom(at, r.name).toJwt(), lookKey: kit?.roomLookKey(studioId) ?? "" });
       }
       res.json({ rooms: out });
     } catch (err) {
@@ -312,7 +313,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
     if (!isLiveKitConfigured()) return res.status(503).json({ message: "The studio isn't switched on yet." });
     const at = new AccessToken(process.env.LIVEKIT_API_KEY ?? "", process.env.LIVEKIT_API_SECRET ?? "", { identity: `view-${got.row.id}-${crypto.randomBytes(3).toString("hex")}`, name: "Stage view", ttl: "6h" });
     at.addGrant({ room: roomOf(got.row), roomJoin: true, canPublish: false, canPublishData: false, canSubscribe: true, hidden: true });
-    res.json({ url: publicLiveKitUrl(), token: await at.toJwt(), studioId: got.row.id, name: await studioTitle(got.row.ownerEmail, got.row.id, got.row.name), lookKey: kit?.roomLookKey(got.row.id) ?? "" });
+    res.json({ url: publicLiveKitUrl(), token: await keepStudioRoom(at, roomOf(got.row)).toJwt(), studioId: got.row.id, name: await studioTitle(got.row.ownerEmail, got.row.id, got.row.name), lookKey: kit?.roomLookKey(got.row.id) ?? "" });
   });
 
   /**
@@ -331,26 +332,34 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
     const at = new AccessToken(process.env.LIVEKIT_API_KEY ?? "", process.env.LIVEKIT_API_SECRET ?? "", { identity: `player-${got.row.id}-clip`, name: "Studio sound", ttl: "6h" });
     at.addGrant({ room: roomOf(got.row), roomJoin: true, canPublish: true, canPublishSources: [TrackSource.MICROPHONE], canPublishData: false, canSubscribe: false });
     at.attributes = { role: "player", stage: "on" };
-    res.json({ url: publicLiveKitUrl(), token: await at.toJwt() });
+    res.json({ url: publicLiveKitUrl(), token: await keepStudioRoom(at, roomOf(got.row)).toJwt() });
   });
 
-  /** Bring a guest on stage, or send them backstage. Only guests move; the host is always on stage. */
+  /**
+   * On stage or backstage: guests and extra cameras by the host or a co-host; the host by themselves only (23 Dec). A
+   * co-host's own place is a guest identity, so they move themselves here too.
+   */
   app.post("/api/host/my-studio/backstage", control, async (req, res) => {
     const got = await studioOf(req);
     if (!got) return res.status(404).json({ message: "Open your studio first." });
     const identity = String(req.body?.identity ?? "");
-    if (!/^guest-[a-z0-9]+$/i.test(identity) && !new RegExp(`^owner-${got.row.id}-cam-[a-f0-9]+$`).test(identity)) return res.status(400).json({ message: "Only guests and extra cameras can be moved." });
+    const may = mayMove(identity, got.row.id, !!studioCohostOf(req));
+    if (!may.ok) return res.status(may.status).json({ message: may.message });
     const on = req.body?.on === true;
     try {
       const people = await rooms().listParticipants(roomOf(got.row));
       const them = people.find((p) => p.identity === identity);
-      if (!them) return res.status(404).json({ message: "They've left the studio." });
+      if (!them) return res.status(404).json({ message: isHostIdentity(identity, got.row.id) ? "You're not connected to the studio. Try again in a moment." : "They've left the studio." });
+      // Remembered before the move, so a refresh right after going backstage can't put the host back on stage.
+      if (isHostIdentity(identity, got.row.id)) await rememberHostStage(got.row.id, on);
       // onStageAt: when they came on, so a scene's seats (Guest 1, Guest 2…) fill in the order people were brought on
       // (Andrew via UI/UX, 20 Dec). An empty value removes it when they go backstage.
       await rooms().updateParticipant(roomOf(got.row), identity, { attributes: { stage: on ? "on" : "off", onStageAt: on ? String(Date.now()) : "" } });
       // Separate tracks (Pro): their own recording starts on stage and stops backstage. Never throws.
       await onStageChange(got.row, { identity, name: them.name, attributes: them.attributes }, on);
     } catch {
+      // The move didn't happen, so a refresh shouldn't act as if it had.
+      if (!on && isHostIdentity(identity, got.row.id)) await rememberHostStage(got.row.id, true).catch(() => {});
       return res.status(502).json({ message: "The studio didn't answer. Try again in a moment." });
     }
     res.json({ identity, onStage: on });
@@ -443,6 +452,6 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
     const at = new AccessToken(process.env.LIVEKIT_API_KEY ?? "", process.env.LIVEKIT_API_SECRET ?? "", { identity, name, ttl: "12h" });
     at.addGrant({ room: roomOf(got.row), roomJoin: true, canPublish: true, canPublishSources: [TrackSource.CAMERA], canPublishData: false, canSubscribe: false });
     at.attributes = { role: "camera", stage: "on", who: identity };
-    res.json({ url: publicLiveKitUrl(), token: await at.toJwt(), identity });
+    res.json({ url: publicLiveKitUrl(), token: await keepStudioRoom(at, roomOf(got.row)).toJwt(), identity });
   });
 }
