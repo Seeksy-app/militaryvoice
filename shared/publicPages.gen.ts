@@ -161,7 +161,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "2 hours of Studio production a month"
+    "2 hours of Studio production a month Live time counts double."
    ],
    [
     "li",
@@ -210,7 +210,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 hours of Studio production a month"
+    "4 hours of Studio production a month Live time counts double."
    ],
    [
     "li",
@@ -258,7 +258,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "10 hours of Studio production a month"
+    "10 hours of Studio production a month Live time counts double."
    ],
    [
     "li",
@@ -1103,16 +1103,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "a",
-    "Recording with Ronald Perez",
-    "/event/recording-with-ronald-perez"
-   ],
-   [
-    "a",
-    "See the show",
-    "/warriorsvoice"
-   ],
-   [
-    "a",
     "Recording with Rodney Lawson",
     "/event/recording-with-rodney-lawson"
    ],
@@ -1144,6 +1134,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "h2",
     "Past events"
+   ],
+   [
+    "a",
+    "Tuesday, December 22 Recording with Ronald Perez See the show",
+    "/event/recording-with-ronald-perez"
    ],
    [
     "a",
@@ -1456,6 +1451,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "li",
     "Send us a Zoom recording Have the link to a Zoom, Dropbox or Google Drive recording? Send it to us, and we bring it into your Library for you. 6 steps",
     "/help/send-a-recording"
+   ],
+   [
+    "li",
+    "Studio hours: how recording and live time count",
+    "/help/account#studio-hours"
    ],
    [
     "li",
@@ -4312,7 +4312,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: Come back, paste the key and press Save."
+    "6 Step 6: Come back and paste the key. Press the eye at the end of the stream key box to check what you paste. Then press Save."
    ],
    [
     "li",
@@ -4539,6 +4539,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "To go live on YouTube, connect it once first, or paste its stream key."
+   ],
+   [
+    "li",
+    "Live time counts double: an hour live is 2 Studio hours."
    ],
    [
     "li",
@@ -5907,6 +5911,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait."
    ],
    [
+    "p",
+    "Live captions"
+   ],
+   [
+    "p",
+    "Captions are off until you turn them on. To use captions, open Captions at the top of your studio and turn on Live captions before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop."
+   ],
+   [
     "h2",
     "7 Streaming keys"
    ],
@@ -6212,7 +6224,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from."
+    "c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done."
    ],
    [
     "p",
@@ -6369,6 +6381,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "p",
     "We remember them for your next episode. The player shows the episode only; the intro and outro are in the copy you save."
+   ],
+   [
+    "p",
+    "To put your guest on the card, press Guest card, type their name, add their photo and press Show me the card. With your voiced intro and outro on, the card is made inside them and nothing is replaced: press Done. Without them, Use it as the intro and outro puts the card on both ends. Once it's saved, the button shows a green check and the guest's name. Press it again to see their name and photo and fix a spelling."
    ],
    [
     "p",
@@ -7941,7 +7957,27 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "8 Help and contact"
+    "8 Studio hours"
+   ],
+   [
+    "p",
+    "Studio hours aren't credits. They're the time your Studio records or is live each month: 2 hours on Growth, 4 on Scale and 10 on Pro."
+   ],
+   [
+    "li",
+    "Recording counts its real time: an hour is 1 hour."
+   ],
+   [
+    "li",
+    "Live time counts double: an hour live is 2 hours, whether you record it too or not."
+   ],
+   [
+    "p",
+    "A show that's running is never stopped. When they're used up, you can't press Record or Go live again until the 1st of next month, or until you upgrade. See what's left in Plan & billing."
+   ],
+   [
+    "h2",
+    "9 Help and contact"
    ],
    [
     "li",

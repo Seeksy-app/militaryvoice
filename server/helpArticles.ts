@@ -379,7 +379,7 @@ Live streaming has to be on for your channel. YouTube can take up to a day to tu
 3 Step 3: Under Add another place, press YouTube.
 4 Step 4: Press or paste a stream key.
 5 Step 5: In another tab, open YouTube Studio with the account that owns your channel. Press Create, then Go live, then the Stream tab. Copy the stream key (the default one) and turn on Auto-start.
-6 Step 6: Come back, paste the key and press Save.
+6 Step 6: Come back and paste the key. Press the eye at the end of the stream key box to check what you paste. Then press Save.
 7 Step 7: YouTube now shows in colour at the top of Studios. Your next Go live reaches your channel.
 If something goes wrong
 Your channel didn't go live In YouTube Studio, on the Stream tab, turn on Auto-start.
@@ -424,6 +424,7 @@ Go live from your studio
 Stream your show to your watch page, YouTube and anywhere else you've added, and record it to your Library at the same time.
 Before you start
 To go live on YouTube, connect it once first, or paste its stream key.
+Live time counts double: an hour live is 2 Studio hours.
 1 Step 1: In the menu, press Studios, then Open, then Enter studio.
 2 Step 2: Press Go live + record at the top right.
 3 Step 3: Check where your show goes. Each place that's on says Selected. Press it to switch that place off.
@@ -627,6 +628,8 @@ d Press End live to stop. If you're recording too, it asks: End live and stop re
 Turn on live streaming first
 YouTube has to switch on live streaming for your channel before anyone can stream to it. In YouTube Studio, press Create, then Go live. YouTube asks for a phone number, and the first time can take up to a day. Do it before your first show, not on the day.
 If it isn't on yet, your studio says so. You can still go live on a streaming key while you wait.
+Live captions
+Captions are off until you turn them on. To use captions, open Captions at the top of your studio and turn on Live captions before you record or go live. Words show on your watch page as people talk, and your recording keeps them as a caption file in your Library. Only the host can turn captions on or off, and not during a show: change it after you stop.
 7 Streaming keys
 Go live on Facebook, LinkedIn, Twitch, Kick and most others with a streaming key. Each gives you a server address and a key in its "Live" or "Stream" settings.
 a On Studios, press Connections and pick the site under Add another place. In your studio, press + beside Going to.
@@ -764,7 +767,7 @@ Pōstify makes short clips from your video and a clean episode with the ums and 
 1 Open an episode
 a Press Pōstify in the menu. Under Pick an episode, choose one.
 b Not clipped yet? Press the wand, Start Pōstify, for clips and a clean episode. Once it's done, the pencil on the card goes straight to Edit episode.
-c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from.
+c At the top, choose Edit episode or Make a clip. With a clean episode, pick Clean or Original to work from. Saving makes one copy at a time: if a copy of the other version is still being made, a line under the button says which, and you can save this one when it's done.
 You can also start from your Library: press ⋯ on an episode, then Pōstify it or Clips in Pōstify.
 2 Trim the start and end
 Trim only cuts the beginning and the end: the chat before you start, and after you sign off.
@@ -804,6 +807,7 @@ a At the left end of the timeline, press Intro. At the right end, Outro. Pick a 
 b The round button where it meets the episode sets the join: Fade, Dip to black or Cut.
 c To take one off, press the ✕ on it.
 We remember them for your next episode. The player shows the episode only; the intro and outro are in the copy you save.
+To put your guest on the card, press Guest card, type their name, add their photo and press Show me the card. With your voiced intro and outro on, the card is made inside them and nothing is replaced: press Done. Without them, Use it as the intro and outro puts the card on both ends. Once it's saved, the button shows a green check and the guest's name. Press it again to see their name and photo and fix a spelling.
 If Intro and outro is on in your Podcast settings, a new edit opens with your intro and outro already on the timeline, so there's nothing to add. An edit you started earlier with them empty gets them too, unless you took one off. Press the ✕ on one to take it off this episode only; it stays off when you come back, and your Podcast settings don't change. Changed your mind? Press Add your intro (or Add your outro) to put it back. Open the Intro and press Play to hear it: your voice reading the words over your music. It takes a few seconds to make ("Making your preview…"), then plays, and the words are written under the player so you can check them. The saved intro says exactly those words. If the guest isn't named yet, you see the words and hear the music, and the voice comes in once the guest is named. Change the words under Podcast → Settings → Intro and outro. The Length under the timeline counts them, like "Length 42:10 with intro and outro".
 8 Your clips
 Pōstify picks the best moments and makes each clip in vertical, square and wide. To make your own, choose Make a clip, press Start here and End here, name it, pick its shapes, and press Make clip.
@@ -1247,7 +1251,12 @@ Your studio: in your studio, press Invite guests at the top to copy your link, a
 Zoom: they join your Zoom meeting as usual. The recording comes into your Library from your own Zoom account.
 Can my team share one account?
 Not with their own logins yet. An account belongs to one email address, and each sign-in sends a 6-digit code to that address. If your team uses a shared show email, everyone who reads it can sign in. Separate team logins are on our list; if you need one now, write to us.
-8 Help and contact
+8 Studio hours
+Studio hours aren't credits. They're the time your Studio records or is live each month: 2 hours on Growth, 4 on Scale and 10 on Pro.
+Recording counts its real time: an hour is 1 hour.
+Live time counts double: an hour live is 2 hours, whether you record it too or not.
+A show that's running is never stopped. When they're used up, you can't press Record or Go live again until the 1st of next month, or until you upgrade. See what's left in Plan & billing.
+9 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
 Search the help, or ask Alex: militaryvoices.io/help.
 If Alex can't answer, we email you the answer. It also opens in your Ask Alex chat the next time you're on the site. Then we teach Alex the answer, so she can help the next person straight away.
