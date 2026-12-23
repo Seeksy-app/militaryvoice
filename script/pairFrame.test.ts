@@ -181,6 +181,22 @@ test("captions: nearest free place, and smaller words before covering a face", (
   assert.ok(tight.scale < 1 && tight.centre - 106 * tight.scale >= 1000 && tight.centre + 106 * tight.scale <= 1180, JSON.stringify(tight));
 });
 
+test("captions: a lean moves them over or takes up to 15% off, a dip doesn't make them tiny or send them elsewhere", () => {
+  const f = (y: number, h: number): Box => ({ x: 300, y, w: 400, h }), up = f(300, 440), down = f(1175, 490), words = 212;
+  const at = (reach: Box[]) => captionSpot([up, down], 1920, 220, words, 1070, reach), bare = at([]);
+  assert.deepEqual(at([up, down]), bare, "nobody moves: as before");
+  const over = at([f(300, 590), down]);
+  assert.equal(over.scale, 1); assert.ok(over.centre - words / 2 >= 890 + 28 && over.centre + words / 2 <= 1175 - 28, JSON.stringify(over));
+  const less = at([f(300, 625), down]);
+  assert.ok(less.scale < 1 && less.scale >= 0.85 && less.centre - (words * less.scale) / 2 >= 925 + 28, JSON.stringify(less));
+  // 734: one look down takes nearly all the room. Still full size, still between them, still off where both usually are.
+  const dip = at([f(300, 830), down]);
+  assert.equal(dip.scale, 1); assert.ok(dip.centre - words / 2 >= 740 + 24 - 0.01 && dip.centre + words / 2 <= 1175 - 24 + 0.01, JSON.stringify(dip));
+  // Side by side in a square: below both, and it stays there when one of them dips.
+  const sq = [f(380, 420), f(420, 380)], low = captionSpot(sq, 1080, 220, 170, 929, [f(380, 640), sq[1]]);
+  assert.equal(low.scale, 1); assert.ok(low.centre - 85 >= 824 - 0.01 && low.centre + 85 <= 1080, JSON.stringify(low));
+});
+
 test("just the speaker: their own picture only, and the top of the head stays in", () => {
   const tiles: [Box, Box] = [{ x: 528, y: 44, w: 864, h: 472 }, { x: 824, y: 560, w: 272, h: 476 }];
   const guest: Box = { x: 850, y: 750, w: 220, h: 270 };

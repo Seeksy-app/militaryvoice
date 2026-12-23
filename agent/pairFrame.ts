@@ -190,10 +190,13 @@ export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, 
 
 /**
  * Where captions go so they cover neither face: the middle of a block `h` tall, as near `want` as there's room for, in the space
- * above, between or below the faces, with a little space round them (faces: everywhere each goes in the clip). scale: under 1
- * when even the biggest space needs smaller words.
+ * above, between or below the faces, with a little space round them (faces: where each usually is). scale: under 1 when even the
+ * biggest space needs smaller words.
+ *
+ * reach: everywhere each face goes. The captions move over in their space, or get up to 15% smaller, to miss a lean. One that
+ * needs more than that may touch them while it lasts: a dip of a second made them tiny for a whole clip (Podcasting, 23 Dec).
  */
-export function captionSpot(faces: Box[], H: number, band: number, h: number, want: number): { centre: number; scale: number } {
+export function captionSpot(faces: Box[], H: number, band: number, h: number, want: number, reach: Box[] = []): { centre: number; scale: number } {
   const air = Math.max(H * 0.015, 24), end = H * 0.98;
   const free: [number, number][] = [];
   let at = band;
@@ -201,9 +204,14 @@ export function captionSpot(faces: Box[], H: number, band: number, h: number, wa
   free.push([at, end]);
   const room = ([a, b]: [number, number]) => b - a - 2 * air;
   const near = free.filter((s) => room(s) >= h).map(([a, b]) => Math.min(b - air - h / 2, Math.max(a + air + h / 2, want))).sort((x, y) => Math.abs(x - want) - Math.abs(y - want));
-  if (near.length) return { centre: near[0], scale: 1 };
   const big = free.reduce((x, y) => (room(y) > room(x) ? y : x));
-  return { centre: (big[0] + big[1]) / 2, scale: Math.max(0.6, room(big) / h) };
+  const { centre, scale } = near.length ? { centre: near[0], scale: 1 } : { centre: (big[0] + big[1]) / 2, scale: Math.max(0.6, room(big) / h) };
+  const [lo, hi] = free.find(([a, b]) => centre > a && centre < b) ?? big;
+  let top = lo, low = hi;
+  reach.forEach((r, i) => { if (faces[i].y + faces[i].h / 2 < centre) top = Math.max(top, r.y + r.h); else low = Math.min(low, r.y); });
+  const fits = Math.min(scale, room([top, low]) / h), s = fits >= Math.min(scale, 0.85) ? fits : scale, half = (h * s) / 2;
+  const within = (v: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, v)));
+  return { centre: within(within(centre, top + air + half, low - air - half), lo + air + half, hi - air - half), scale: s };
 }
 
 /** A tile shown whole in the middle of its panel. */
