@@ -266,7 +266,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
   const sample = creator ? FAN_SAMPLES.find((t) => body.includes(t)) : undefined;
   if (sample) problems.push(`Put your own words in place of “${sample}”`);
   if (/\{\{(?!First_Name\}\}|Slot_Time\}\}|Remind_Me_Later\}\})[^}]*\}\}/i.test(`${subject}\n${body}`)) problems.push(creator ? "Take out the {{ }}: the email can't fill that in. For a fan's name, press First name above the text box." : "There's a {{…}} the email can't fill in. Only {{First_Name}} works here.");
-  if (!preheader.trim()) hints.push("Add preview text: the grey line after the subject.");
+  if (!preheader.trim()) hints.push("Add preview text: the gray line after the subject.");
   if (subject.length > 60) hints.push("Subject is long; phones cut it at about 40 characters.");
   if (!/\{\{First_Name\}\}/i.test(body)) hints.push(creator ? "Greet each fan by name: press First name above a text box." : "Say their name: type {{First_Name}} in a text block.");
 
@@ -395,7 +395,7 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
               <Input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={creator ? "What it's about, in a few words" : "What's in it for them, in a few words"} data-testid="builder-subject" />
             </label>
             <label className="mt-3 block">
-              <span className="mb-1 block text-xs font-medium text-muted-foreground">Preview text <span className="font-normal">(the grey line after the subject)</span></span>
+              <span className="mb-1 block text-xs font-medium text-muted-foreground">Preview text <span className="font-normal">(the gray line after the subject)</span></span>
               <Input value={preheader} onChange={(e) => setPreheader(e.target.value.slice(0, 200))} placeholder={creator ? "One more line about it" : "Finish the thought the subject starts"} data-testid="builder-preheader" />
             </label>
             {creator ? <p className="mt-3 text-xs text-muted-foreground">Your SmartLink's cover picture goes at the top. No cover yet? We use one of ours.</p> : <div className="mt-3">
