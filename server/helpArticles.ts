@@ -695,14 +695,14 @@ Each studio keeps its own notes. Your saved scripts are in all your studios.
 4 Step 4: Press Save as script, name it for this show, then press Save.
 5 Step 5: To use a script you saved, press Scripts above your notes and pick it, like Episode 13. With a script open, the button shows its name.
 6 Step 6: Turn on Teleprompter to see your words over the stage.
-7 Step 7: To add a video, press Media, then Upload media.
+7 Step 7: To add a video, press Media, then Upload media. Music and sound effects work the same way, under Sounds.
 8 Step 8: Check I have the rights to use this, then press Choose a file.
 If something goes wrong
 The wrong show's notes are up. Check you opened the right studio. An older studio can start with notes from another show. Change them there, and your other studios stay as they are.
 You want to write a new script. Press Scripts, then Start a blank script. We save what's in your notes first.
 Your notes changed, or a script looks gone. Your studio may have been open in two windows. Press Scripts and look for Replaced notes.
 Your video isn't there. Videos stay with the studio you added them in. Open that studio, or add the video to this one.
-You want music or sound effects ready too. Press Sounds on the right. You add them the same way.
+Your notes changed on their own. Your studio may be open in another window. If so, your words were saved: press Scripts above your notes and pick Replaced notes, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours.
 Related
 Record in your studio
 Switch scenes in your studio

@@ -773,7 +773,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Press **Save as script**, name it for this show, then press **Save**.", shot: "get-your-studio-ready-4.webp", alt: "The script's name, with Save highlighted" },
       { text: "To use a script you saved, press **Scripts** above your notes and pick it, like **Episode 13**. With a script open, the button shows its name.", shot: "get-your-studio-ready-5.webp", alt: "The Scripts button, with its list open and Episode 13 highlighted" },
       { text: "Turn on **Teleprompter** to see your words over the stage.", shot: "get-your-studio-ready-6.webp", alt: "The Teleprompter switch, turned on, with the words over the stage" },
-      { text: "To add a video, press **Media**, then **Upload media**.", shot: "get-your-studio-ready-7.webp", alt: "The Media panel, with Upload media highlighted" },
+      { text: "To add a video, press **Media**, then **Upload media**. Music and sound effects work the same way, under **Sounds**.", shot: "get-your-studio-ready-7.webp", alt: "The Media panel, with Upload media highlighted" },
       { text: "Check **I have the rights to use this**, then press **Choose a file**.", shot: "get-your-studio-ready-8.webp", alt: "I have the rights to use this, checked, with Choose a file highlighted" },
     ],
     problems: [
@@ -781,7 +781,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["You want to write a new script.", "Press **Scripts**, then **Start a blank script**. We save what's in your notes first."],
       ["Your notes changed, or a script looks gone.", "Your studio may have been open in two windows. Press **Scripts** and look for **Replaced notes**."],
       ["Your video isn't there.", "Videos stay with the studio you added them in. Open that studio, or add the video to this one."],
-      ["You want music or sound effects ready too.", "Press **Sounds** on the right. You add them the same way."],
+      ["Your notes changed on their own.", "Your studio may be open in another window. If so, your words were saved: press **Scripts** above your notes and pick **Replaced notes**, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours."],
     ],
     related: [
       { title: "Record in your studio", href: "/help/record-in-your-studio" },

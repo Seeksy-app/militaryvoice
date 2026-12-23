@@ -5936,7 +5936,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: To add a video, press Media, then Upload media."
+    "7 Step 7: To add a video, press Media, then Upload media. Music and sound effects work the same way, under Sounds."
    ],
    [
     "li",
@@ -5980,11 +5980,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "You want music or sound effects ready too."
+    "Your notes changed on their own."
    ],
    [
     "dd",
-    "Press Sounds on the right. You add them the same way."
+    "Your studio may be open in another window. If so, your words were saved: press Scripts above your notes and pick Replaced notes, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours."
    ],
    [
     "h2",
