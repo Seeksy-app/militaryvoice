@@ -442,7 +442,7 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
   const cams = devices.filter((d) => d.kind === "videoinput" && d.deviceId);
   const mics = devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "communications");
   const enter = async () => {
-    if (!name.trim()) { setError("Your name, please. It shows under your picture."); return; }
+    if (!name.trim()) { setError("Your name, please. It shows under your picture."); document.getElementById("studio-name")?.focus(); return; }
     setBusy(true); setError("");
     stream.current?.getTracks().forEach((t) => t.stop());
     try { await onEnter({ name: name.trim(), title: title.trim(), mic, cam, micId, camId }); }
@@ -534,28 +534,32 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
             {mic && micTrack && <SoundCheck key={micTrack.id} track={micTrack} />}
           </section>
 
-          <section className="w-full lg:max-w-[420px] lg:pt-2">
+          {/* On a phone this box melts away ("contents") so the button can stay pinned to the bottom of the whole page, in reach
+              from the first look: Join sat 13px past the bottom of a 390 screen (PM, 23 Dec). */}
+          <section className="max-lg:contents w-full lg:max-w-[420px] lg:pt-2">
             <div className="hidden lg:block">
               <p className="text-sm font-semibold uppercase tracking-[0.08em] text-[#667085]">{heading.eyebrow}</p>
               <h1 className="mt-1 text-balance text-[28px] font-bold leading-tight tracking-tight">{heading.title}</h1>
               <p className="mt-2 text-[15px] leading-relaxed text-[#475467]">{heading.text}</p>
             </div>
-            <div className="mt-1 grid grid-cols-2 gap-3 lg:mt-6 lg:grid-cols-1 lg:gap-4">
+            <div className="grid grid-cols-2 gap-3 lg:mt-6 lg:grid-cols-1 lg:gap-4">
               <div className="min-w-0">
                 <label className="block text-sm font-semibold" htmlFor="studio-name">Your name on screen</label>
-                <input id="studio-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Your name" className="mt-1.5 h-11 w-full rounded-xl border border-[#d0d5dd] bg-white px-3 text-[15px] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15 lg:h-12 lg:px-4" data-testid="studio-name" />
+                <input id="studio-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Your name" className="mt-1.5 h-11 w-full scroll-mb-36 rounded-xl border border-[#d0d5dd] bg-white px-3 text-[15px] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15 lg:h-12 lg:px-4" data-testid="studio-name" />
               </div>
               <div className="min-w-0">
                 <label className="block text-sm font-semibold" htmlFor="studio-title">Your title <span className="font-normal text-[#667085]">(optional)</span></label>
                 <input id="studio-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={40} placeholder={owner ? "Host" : "e.g. Army veteran"} className="mt-1.5 h-11 w-full rounded-xl border border-[#d0d5dd] bg-white px-3 text-[15px] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15 lg:h-12 lg:px-4" />
               </div>
             </div>
-            <button type="button" onClick={() => void enter()} disabled={busy} className="mt-3 flex h-12 w-full lg:mt-6 items-center justify-center gap-2 rounded-xl text-[16px] font-bold text-white shadow-[0_4px_12px_rgba(5,56,119,0.28)] disabled:opacity-70" style={{ background: NAVY }} data-testid="studio-enter">
+            <div className="max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:border-t max-lg:border-[#e4e7ec] max-lg:bg-white max-lg:px-4 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pt-3 lg:mt-6" data-testid="studio-enter-bar">
+            <button type="button" onClick={() => void enter()} disabled={busy} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[16px] font-bold text-white shadow-[0_4px_12px_rgba(5,56,119,0.28)] disabled:opacity-70" style={{ background: NAVY }} data-testid="studio-enter">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}{owner ? "Enter studio" : "Join"}
             </button>
-            {look.status === "ok" && look.tip && <p className="mt-2 text-center text-[13px] text-[#667085]">The tip is only a suggestion. You can go in any time.</p>}
-            {error && <p className="mt-3 text-sm font-medium text-[#b42318]">{error}</p>}
-            <p className="mt-3 text-[13px] leading-relaxed text-[#667085] lg:hidden">{heading.text}</p>
+            {error && <p className="mt-2 text-sm font-medium text-[#b42318] lg:mt-3" role="alert">{error}</p>}
+            </div>
+            {look.status === "ok" && look.tip && <p className="text-center text-[13px] text-[#667085] lg:mt-2">The tip is only a suggestion. You can go in any time.</p>}
+            <p className="text-[13px] leading-relaxed text-[#667085] lg:hidden">{heading.text}</p>
           </section>
         </main>
       )}
