@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { captionSpot, findPair, halvesFor, lands, pictureIn, samePair, whichOf, wholeIn, MATCH_UP, type Box, type Head } from "../agent/pairFrame.js";
+import { captionSpot, findPair, halvesFor, headOver, lands, pictureIn, samePair, whichOf, wholeIn, MATCH_UP, type Box, type Head } from "../agent/pairFrame.js";
 import { parseClipOptions } from "../shared/schema.js";
 import { frameAround, framingFor, render, titleBand } from "../agent/clipper.js";
 
@@ -109,6 +109,29 @@ test("somebody who leans: everywhere their head goes is in, and matching never c
   // Without looking at more than one moment, the lean is cut: what the reach is for.
   const once = halvesFor(pics, 1080, 1080, BAND, [{ ...OVER[0], w: 180, x: 905 }, OVER[1]])!;
   assert.equal(wrong({ ...host.reach!, x: 890, w: 280 }, once[0], BAND), "cut at the side");
+});
+
+test("several looks: the usual place, everywhere it goes, and never somebody else's head", () => {
+  const usual: Box = { x: 905, y: 95, w: 180, h: 275 }, right: Box = { ...usual, x: 1000 }, down: Box = { ...usual, y: 150, x: 860 };
+  const h = headOver([down, usual, usual, null, usual, { x: 912, y: 745, w: 115, h: 120 }, right])!;
+  assert.deepEqual([h.x, h.y, h.w, h.h], [905, 95, 180, 275]);
+  assert.deepEqual(h.reach, { x: 860, y: 95, w: 320, h: 330 });
+  assert.equal(headOver([null, null]), null);
+  assert.deepEqual(headOver([usual])!.reach, usual);
+});
+
+test("a lean near the end and a look down near the start: both in, and the captions clear of all of it", async () => {
+  const pics = await over(), guest = headOver([OVER[1], OVER[1], OVER[1]])!, u: Box = { x: 905, y: 95, w: 180, h: 275 };
+  const looks = [{ ...u, x: 885, y: 118 }, u, u, u, { ...u, x: 958 }], host = headOver(looks)!;
+  for (const H of [1080, 1920]) {
+    const halves = halvesFor(pics, 1080, H, BAND, [host, guest])!;
+    for (const b of looks) assert.equal(wrong(b, halves[0], BAND), "", `${H}: ${JSON.stringify(b)}`);
+    const words = 170, spot = captionSpot([lands(host.reach!, halves[0]), lands(guest.reach!, halves[1])], H, BAND, words, H === 1080 ? 929 : BAND + (H - BAND) / 2), half = (words * spot.scale) / 2;
+    for (const b of [...looks.map((k) => lands(k, halves[0])), lands(OVER[1], halves[1])]) assert.ok(spot.centre - half >= b.y + b.h + 20 || spot.centre + half <= b.y - 20, `${H}: space round the words`);
+  }
+  // Up and down more than a half can hold: still each in their own half, their usual place whole.
+  const jumpy = headOver([{ ...u, y: 40 }, u, u, u, { ...u, y: 230 }])!, v = halvesFor(pics, 1080, 1920, BAND, [jumpy, guest])!;
+  assert.equal(wrong(u, v[0], BAND), "");
 });
 
 test("off to one side: followed, never past their own picture", () => {

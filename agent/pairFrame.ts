@@ -60,8 +60,24 @@ export function whichOf(tiles: [Box, Box], spot: Box): 0 | 1 {
 /** A head, hair to chin, and everywhere it goes during the clip (reach), when we looked at more than one moment. */
 export type Head = Box & { reach?: Box };
 /** How much a picture may be enlarged to match the other person's head: past this, a phone's picture looks soft. */
-export const MATCH_UP = 3.5;
+export const MATCH_UP = 3.75;
 const EYES = 0.45; // how far down a head the eyes are
+
+/**
+ * One head from several looks across a clip: where it usually is, and everywhere it goes (somebody leans in the last two
+ * seconds: Podcasting, 23 Dec). A look that landed far from the rest is somebody or something else, and doesn't count.
+ */
+export function headOver(looks: (Box | null)[]): Head | null {
+  const all = looks.filter((b): b is Box => !!b && b.w > 0 && b.h > 0);
+  if (!all.length) return null;
+  const mid = (v: number[]) => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+  const usual = (b: Box[]) => { const w = mid(b.map((k) => k.w)), h = mid(b.map((k) => k.h)); return { x: mid(b.map((k) => k.x + k.w / 2)) - w / 2, y: mid(b.map((k) => k.y + k.h / 2)) - h / 2, w, h }; };
+  const u = usual(all);
+  const near = all.filter((b) => Math.abs(b.x + b.w / 2 - u.x - u.w / 2) <= u.w * 1.5 && Math.abs(b.y + b.h / 2 - u.y - u.h / 2) <= u.h && b.h <= u.h * 1.8 && b.h >= u.h * 0.5);
+  if (!near.length) return u;
+  const head = usual(near), x = Math.min(...near.map((b) => b.x)), y = Math.min(...near.map((b) => b.y));
+  return { ...head, reach: { x, y, w: Math.max(...near.map((b) => b.x + b.w)) - x, h: Math.max(...near.map((b) => b.y + b.h)) - y } };
+}
 
 /**
  * Each person in their own half of the clip, under a title band `band` tall: beside each other in a square, one over the other in
@@ -76,17 +92,22 @@ export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, 
   const w = down ? W : (W - gap) / 2, h = down ? (H - band - gap) / 2 : H - band;
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
   const out = pics.map((whole, i) => {
-    const head = heads[i], all = head?.reach ?? head;
+    const head = heads[i];
+    let all: Box | null = head?.reach ?? head;
     // The name card sits along the bottom. A vertical's crop starts partway into it, so that strip goes, unless it's needed for the head.
     const short = { ...whole, h: whole.h * 0.88 };
     const p = down && all && (short.h * w) / h < whole.w && all.y + all.h <= short.y + short.h && all.h <= short.h * 0.75 ? short : whole;
     const full = Math.min(p.w, (p.h * w) / h);
+    // Somebody who moves up and down more than the half can hold: as much of it as fits, their usual place always in.
+    const most = ((full * h) / w) * 0.92;
+    if (head && all && all.h > most && head.h <= most) all = { ...all, y: clamp(all.y + (all.h - most) / 2, head.y + head.h - most, head.y), h: most };
     const at = (cw: number): Box | null => {
       const ch = (cw * h) / w;
       if (head ? all!.h > ch * 0.92 || head.w > cw : cw < p.w * 0.85 || ch < p.h * 0.85) return null;
       // On where their head mostly is, moved over just enough to keep all of where it goes.
       const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
-      const x = all && all.w <= cw ? clamp(mid - cw / 2, all.x + all.w - cw, all.x) : all ? all.x + all.w / 2 - cw / 2 : mid - cw / 2;
+      // More than fits: the middle of where it goes, their usual place always in.
+      const x = !all ? mid - cw / 2 : all.w <= cw ? clamp(mid - cw / 2, all.x + all.w - cw, all.x) : clamp(all.x + all.w / 2 - cw / 2, head!.x + head!.w - cw, head!.x);
       // Air above the head, less of it when the head fills the half.
       const y = all ? all.y - Math.min(ch * 0.12, (ch - all.h) / 2) : p.y;
       return { x: clamp(x, p.x, p.x + p.w - cw), y: clamp(y, p.y, p.y + p.h - ch), w: cw, h: ch };
@@ -121,10 +142,11 @@ export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, 
 
 /**
  * Where captions go so they cover neither face: the middle of a block `h` tall, as near `want` as there's room for, in the space
- * above, between or below the faces. scale: under 1 when even the biggest space needs smaller words.
+ * above, between or below the faces, with a little space round them (faces: everywhere each goes in the clip). scale: under 1
+ * when even the biggest space needs smaller words.
  */
 export function captionSpot(faces: Box[], H: number, band: number, h: number, want: number): { centre: number; scale: number } {
-  const air = H * 0.015, end = H * 0.98;
+  const air = Math.max(H * 0.015, 24), end = H * 0.98;
   const free: [number, number][] = [];
   let at = band;
   for (const f of [...faces].sort((a, b) => a.y - b.y)) { free.push([at, f.y]); at = Math.max(at, f.y + f.h); }
