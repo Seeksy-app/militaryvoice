@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { Link } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -346,15 +346,16 @@ export function BioBuilder() {
       <div className="mb-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-sm" data-testid="bio-hero">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#b36b00] dark:text-[#F0A71F]">Your Social Bio Link</p>
-          <p className="truncate text-base font-bold tracking-tight">{url.replace(/^https?:\/\/(www\.)?/, "")}</p>
+          {/* The whole address, always: a long one goes onto a second line, after the slash if it can. */}
+          <p className="text-base font-bold leading-snug tracking-tight [overflow-wrap:anywhere]">{url.replace(/^https?:\/\/(www\.)?/, "").split("/").map((part, i) => <Fragment key={i}>{i > 0 && <>/<wbr /></>}{part}</Fragment>)}</p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2">
           <Button size="sm" onClick={() => void navigator.clipboard.writeText(url).then(() => toast({ title: "Link copied", description: "Paste it in your bio, your show notes, anywhere." }))} className="h-8 gap-1.5 rounded-full bg-[#F0A71F] px-3 font-semibold text-[#1a1200] hover:bg-[#f5b94a]" data-testid="bio-copy"><Copy className="h-3.5 w-3.5" /> Copy link</Button>
           <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 rounded-full px-3"><a href={url} target="_blank" rel="noreferrer" data-testid="bio-open"><ExternalLink className="h-3.5 w-3.5" /> Open</a></Button>
           {failed && !saving ? (
-            <button type="button" onClick={() => void flush()} className="pl-1 text-[11px] font-semibold text-destructive underline" data-testid="bio-retry">Not saved. Retry</button>
+            <button type="button" onClick={() => void flush()} className="whitespace-nowrap pl-1 text-[11px] font-semibold text-destructive underline" data-testid="bio-retry">Not saved. Retry</button>
           ) : (
-            <span className="pl-1 text-[11px] text-muted-foreground" data-testid="bio-saved">{saving || unsaved ? "Saving…" : "All changes saved"}</span>
+            <span className="whitespace-nowrap pl-1 text-[11px] text-muted-foreground" data-testid="bio-saved">{saving || unsaved ? "Saving…" : "All changes saved"}</span>
           )}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-1.5" data-testid="bio-stats" title="Last 30 days">
