@@ -377,7 +377,7 @@ export const HELP_INDEX: HelpEntry[] = [
   {
     title: "Email your fans",
     summary: "Write to everyone who signed up on your SmartLink: blocks, a live preview, a test to yourself, then send or schedule.",
-    href: "/help/smartlink#fans",
+    href: "/help/email-your-fans",
     keywords: "email your fans newsletter subscribers stay in touch list mailing list campaign send email to my audience unsubscribe schedule",
     audience: "podcasters",
     category: "growing",

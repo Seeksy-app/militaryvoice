@@ -104,6 +104,7 @@ async function newPage(browser, extra = {}) {
       const a = Number(m[1]), z = m[2] ? Math.min(Number(m[2]), buf.length - 1) : buf.length - 1;
       return r.fulfill({ status: 206, contentType: "video/mp4", headers: { "accept-ranges": "bytes", "content-range": `bytes ${a}-${z}/${buf.length}` }, body: buf.subarray(a, z + 1) });
     }
+    if (v && typeof v === "object" && "__html" in v) return r.fulfill({ status: 200, contentType: "text/html", body: v.__html });
     if (v === undefined) { missing.add(key); v = req.method() === "GET" ? null : {}; }
     const [status, body] = Array.isArray(v) && typeof v[0] === "number" && v.length === 2 ? v : [200, v];
     r.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });

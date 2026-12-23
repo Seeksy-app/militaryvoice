@@ -1,6 +1,7 @@
 // How each help article's screenshots are taken: the clicks through the real screens, what to mark, and what to crop.
 // File names match the `shot` of each step in client/src/lib/helpGuides.ts. Extra /api answers for one article go in
 // its `routes` (on top of fixtures.mjs).
+import { execFileSync } from "node:child_process";
 import { AccessToken } from "livekit-server-sdk";
 import { DEMO_EMAIL, iso, studio, routes as base, hostedWithShow, demoEpisodes, bioWith } from "./fixtures.mjs";
 
@@ -1334,5 +1335,77 @@ const showOnYoutube = {
   },
 };
 
+// ---- Email your fans --------------------------------------------------------------------------------------------
+// Made-up fans on example.com, and the preview drawn by the server's own email code (render-email.mts).
+const previewCache = new Map();
+const emailPreview = (req) => {
+  const body = req.postData() || "{}";
+  if (!previewCache.has(body)) previewCache.set(body, execFileSync("npx", ["tsx", "scripts/help-shots/render-email.mts"], { input: body }).toString());
+  return { __html: previewCache.get(body) };
+};
+let fanDraft = null;
+const fanCampaign = (o) => ({ id: 77, subject: "", preheader: "", bodyText: "", status: "draft", scheduledFor: "", recipientCount: 0, sentCount: 0, sentAt: "", updatedAt: iso(0), ...o });
+const emailFans = {
+  slug: "email-your-fans",
+  routes: {
+    "GET /api/host/campaigns": () => ({ showName: "The Demo Show", pageUrl: "https://www.militaryvoices.io/thedemoshow", hasPage: true, audience: 214,
+      sample: [{ email: "sam@example.com", name: "Sam" }, { email: "alex@example.com", name: "Alex" }],
+      campaigns: [fanCampaign({ id: 70, subject: "Episode 12 is out: Coming home", status: "sent", recipientCount: 198, sentCount: 198, sentAt: iso(-6), opened: 121, clicked: 37 })] }),
+    "POST /api/host/campaigns/preview": emailPreview,
+    "POST /api/host/campaigns": (req) => { fanDraft = fanCampaign(JSON.parse(req.postData() || "{}")); return fanDraft; },
+    "PUT /api/host/campaigns/*": (req) => { fanDraft = { ...fanDraft, ...JSON.parse(req.postData() || "{}") }; return fanDraft; },
+    "POST /api/host/campaigns/*/test": { ok: true, to: "you" },
+  },
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    await go("/host/dashboard/fans");
+    await page.getByTestId("fans-new").waitFor();
+    const nav = page.locator('[data-testid^="nav-host-fans"]').first();
+    await nav.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(300);
+    const vb = await nav.boundingBox();
+    await shoot("email-your-fans-1.webp", { area: { x: 0, y: Math.max(0, Math.min(800 - 480, vb.y - 240)), width: 760, height: 480 }, marks: await mark(nav) });
+    const nb = await page.getByTestId("fans-new").boundingBox();
+    await shoot("email-your-fans-2.webp", { area: { x: Math.min(520, Math.max(0, nb.x - 360)), y: Math.max(0, nb.y - 120), width: 760, height: 300 }, marks: await mark(page.getByTestId("fans-new")) });
+    await page.getByTestId("fans-new").click();
+    await page.getByTestId("builder-start").waitFor();
+    const start = page.getByTestId("builder-start"), sb = await start.boundingBox();
+    await shoot("email-your-fans-3.webp", { area: { x: sb.x - 20, y: sb.y - 40, width: sb.width + 40, height: sb.height + 60 }, marks: await mark(...["note", "announce", "newsletter"].map((k) => page.getByTestId(`builder-starter-${k}`))) });
+    await shootPhone("email-your-fans-3.webp", { around: start, marks: ["note", "announce", "newsletter"].map((k) => page.getByTestId(`builder-starter-${k}`)) });
+
+    await page.getByTestId("builder-starter-note").click();
+    await page.getByTestId("preview-phone").click();
+    const subject = page.getByTestId("builder-subject"), words = page.getByTestId("rich-body").first();
+    await subject.fill("Episode 13 is out Friday");
+    await page.getByTestId("builder-preheader").fill("A Navy medic on her first year home");
+    await words.click();
+    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Thank you for listening this year. Episode 13 comes out Friday. A Navy medic tells us about her first year home, and what helped.");
+    await page.waitForTimeout(3000);
+    await page.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0); });
+    await page.waitForTimeout(400);
+    const first = page.getByTestId("rich-firstname").first();
+    await shoot("email-your-fans-4.webp", { area: { x: 270, y: 0, width: 1010, height: 800 }, marks: await mark(subject, first, words) });
+    await shootPhone("email-your-fans-4.webp", { around: page.getByTestId("block-text").first(), marks: [first, words] });
+
+    const test = page.getByTestId("builder-test"), review = page.getByTestId("builder-review");
+    await test.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(500);
+    const bar = { x: 520, y: 0, width: 760, height: 260 };
+    await shoot("email-your-fans-5.webp", { area: bar, marks: await mark(test) });
+    await shoot("email-your-fans-6.webp", { area: bar, marks: await mark(review) });
+    await review.click();
+    await page.getByTestId("review-send").waitFor();
+    await page.waitForTimeout(500);
+    const dlg = async () => { const d = await page.getByRole("dialog").boundingBox(); return { x: d.x - 40, y: Math.max(0, d.y - 24), width: d.width + 80, height: d.height + 48 }; };
+    await shoot("email-your-fans-7.webp", { area: await dlg(), marks: await mark(page.getByTestId("review-send")) });
+    await page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
+    const day = new Date(Date.now() + 2 * 86400_000), pad = (n) => String(n).padStart(2, "0");
+    await page.getByTestId("review-when").fill(`${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T09:00`);
+    await page.waitForTimeout(300);
+    await shoot("email-your-fans-8.webp", { area: await dlg(), marks: await mark(page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }), page.getByTestId("review-when"), page.getByTestId("review-schedule")) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube, emailFans];

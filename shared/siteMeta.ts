@@ -42,6 +42,7 @@ export const HELP_PAGES: readonly { path: string; title: string }[] = [
   { path: "/help/trim-a-clip", title: "Trim a clip or change its title" },
   { path: "/help/take-your-podcast-down", title: "Take your podcast down" },
   { path: "/help/show-on-youtube", title: "Put your podcast on YouTube" },
+  { path: "/help/email-your-fans", title: "Email your fans" },
   { path: "/help/podcast", title: "Host your podcast: publish episodes, your RSS feed, Apple and Spotify" },
   { path: "/help/studio", title: "The Studio: invite guests, scenes, record and go live" },
   { path: "/help/guests", title: "Invite podcast guests" },
