@@ -6451,6 +6451,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
+    "You moved both Vertical and Square"
+   ],
+   [
+    "dd",
+    "If that's all you changed, we make one video at a time, and the one on screen goes first. When it's ready, press Update clip again for the other one."
+   ],
+   [
+    "dt",
     "You don't like how it looks"
    ],
    [
@@ -7622,7 +7630,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Head cut off, or too far away? Drag the picture to move it, and use Zoom to get closer. Vertical and square each keep their own picture. The video and its thumbnail both change. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip."
+    "Head cut off, or too far away? Drag the picture to move it, and use Zoom to get closer. Vertical and square each keep their own picture. The video and its thumbnail both change. If you only moved the picture, on both vertical and square, we make one video at a time: when the first is ready, press Update clip again for the other. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip."
    ],
    [
     "p",

@@ -858,6 +858,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     problems: [
       ["You want to change only the thumbnail", "Uncheck **Use this for the vertical clip too** (or square). Then press **Save thumbnail**."],
       ["It says the video won't change", "The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press **Save thumbnail** to save it."],
+      ["You moved both Vertical and Square", "If that's all you changed, we make one video at a time, and the one on screen goes first. When it's ready, press **Update clip** again for the other one."],
       ["You don't like how it looks", "Press **Reset**. It goes back to the way we framed it."],
     ],
     related: [

@@ -797,6 +797,7 @@ Head cut off, or too far away? You can place the picture yourself.
 If something goes wrong
 You want to change only the thumbnail Uncheck Use this for the vertical clip too (or square). Then press Save thumbnail.
 It says the video won't change The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press Save thumbnail to save it.
+You moved both Vertical and Square If that's all you changed, we make one video at a time, and the one on screen goes first. When it's ready, press Update clip again for the other one.
 You don't like how it looks Press Reset. It goes back to the way we framed it.
 Related
 Pick a clip's thumbnail
@@ -1053,7 +1054,7 @@ Press ⋯ on the clip, then Edit clip. It has four tabs: Trim, Picture, Text and
 Trim
 Drag the gold ends: in to cut, out for more of the recording. Or play the clip and press Start here or End here at the right moment. A clip is 5 seconds to 3 minutes. Play the new cut lets you check it first.
 Picture
-Head cut off, or too far away? Drag the picture to move it, and use Zoom to get closer. Vertical and square each keep their own picture. The video and its thumbnail both change. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip.
+Head cut off, or too far away? Drag the picture to move it, and use Zoom to get closer. Vertical and square each keep their own picture. The video and its thumbnail both change. If you only moved the picture, on both vertical and square, we make one video at a time: when the first is ready, press Update clip again for the other. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip.
 Two people in the clip? Under Who's in it?, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close, and you can pick which one. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person.
 Text and captions
 Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it.
