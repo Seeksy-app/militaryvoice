@@ -66,7 +66,7 @@ function BeginCard({ icon: Icon, img, title, text, action, selected, onClick, te
       {(action || withIcon) && <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl border-2 border-foreground/80">{img ? <img src={img} alt="" className="h-6 w-6" /> : <Icon className="h-6 w-6" />}</span>}
       <span className="text-2xl font-bold tracking-tight [text-wrap:balance]">{title}</span>
       <span className="mt-1.5 text-[15px] text-muted-foreground [text-wrap:balance]">{text}</span>
-      {action && <span className="mt-auto pt-5 font-bold" style={{ color: selected ? ORANGE : NAVY }}>{action} <ArrowRight className="inline h-4 w-4" /></span>}
+      {action && <span className={`mt-auto pt-5 font-bold ${selected ? "" : "text-[#053877] dark:text-[#8fb5e8]"}`} style={{ color: selected ? ORANGE : undefined }}>{action} <ArrowRight className="inline h-4 w-4" /></span>}
     </button>
   );
 }
