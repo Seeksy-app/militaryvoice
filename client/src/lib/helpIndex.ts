@@ -272,7 +272,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Edit your episode in Pōstify",
-    summary: "Pōstify, the pencil on your episode, then Trim start & end, Split and Delete, and Save to Library.",
+    summary: "Pōstify, the pencil on your episode, then Trim start & end, Split and Delete, and Save episode.",
     href: "/help/edit-your-episode",
     keywords: "edit episode editor pencil trim split cut take out delete remove section save to library copy",
     audience: "podcasters",
@@ -295,10 +295,10 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "making",
   },
   {
-    title: "Your edits, drafts and Save to Library",
-    summary: "Your edits lists each change with undo. Drafts save as you go. Save to Library makes a new copy; nothing goes to your podcast until you add it.",
+    title: "Your edits, drafts and Save episode",
+    summary: "Your edits lists each change with undo. Your work is kept as you go. Save episode makes a new copy in your Library; nothing goes to your podcast until you add it.",
     href: "/help/postify#edits",
-    keywords: "your edits undo undo all draft saved save & close save and close save to library new copy original add to my podcast",
+    keywords: "your edits undo undo all draft saved save episode save & close save and close save to library new copy original add to my podcast",
     audience: "podcasters",
     category: "making",
   },

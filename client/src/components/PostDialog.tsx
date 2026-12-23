@@ -63,10 +63,23 @@ function YouTubeExtras({ yt, onChange }: { yt: YouTubeSettings; onChange: (y: Yo
 }
 
 /** The post's cover: what's being made, picked or uploaded. key is what's sent; preview is what they see. */
-type Thumb = { state: "busy" | "ready" | "failed"; own: boolean; /** The podcast cover, not a frame. */ cover: boolean; key: string; preview: string; frameKey: string; titled: string; note: string };
+type Thumb = { /** The video and shape it was made for. */ for?: string; state: "busy" | "ready" | "failed"; own: boolean; /** The podcast cover, not a frame. */ cover: boolean; key: string; preview: string; frameKey: string; titled: string; note: string };
 const blankThumb: Thumb = { state: "busy", own: false, cover: false, key: "", preview: "", frameKey: "", titled: "", note: "" };
 // Where a cover set with the post shows (Upload-Post: thumbnail_url, cover_url for a Reel, TikTok's custom-cover capability).
 const THUMB_PLATFORMS: SocialPlatform[] = ["youtube", "linkedin", "facebook", "x", "instagram"];
+/** Where the picture shows, among the accounts this post goes to: "YouTube and LinkedIn, and as the Reel cover on Instagram". */
+function thumbWhere(picked: SocialPlatform[]): string {
+  const on = THUMB_PLATFORMS.filter((p) => p !== "instagram" && picked.includes(p)).map(platformLabel);
+  const list = on.length > 1 ? `${on.slice(0, -1).join(", ")} and ${on[on.length - 1]}` : on.join("");
+  if (!picked.includes("instagram")) return `It shows on ${list}.`;
+  return list ? `It shows on ${list}, and as the Reel cover on Instagram.` : "It's the Reel cover on Instagram.";
+}
+/**
+ * Pictures looked at in this visit, by video and shape: close the window by accident and the pick is still there
+ * (PM, 23 Dec). Dropped once the post is sent.
+ */
+type KeptPick = { thumb: Thumb; seen: Thumb[]; step: number; frame: Pick<Thumb, "key" | "preview" | "frameKey" | "titled"> | null; hasCover: boolean | null };
+const picks = new Map<string, KeptPick>();
 const THUMB_DETAIL = "Instagram uses it as the Reel cover. TikTok uses it only where the account allows custom covers. Threads shows the video's first frame.";
 
 /**
@@ -75,51 +88,92 @@ const THUMB_DETAIL = "Instagram uses it as the Reel cover. TikTok uses it only w
  * our title band (a clip: its titled opening frame), or their own picture. A whole episode whose show has cover art
  * starts on the podcast cover, the way an audio episode's video looks (Andrew, 23 Nov), with Use a frame beside it.
  */
-function ThumbnailRow({ thumb, shape, onAnother, onUseFrame, onCover, onUpload }: { thumb: Thumb; /** A clip's shape; an episode is 16:9. */ shape?: "vertical" | "square" | "wide"; onAnother: () => void; onUseFrame: () => void; /** Only when their show has cover art. */ onCover?: () => void; onUpload: (f: File) => void }) {
+function ThumbnailRow({ thumb, seen, shape, where, onAnother, onUseFrame, onCover, onUpload, onPick, onBroken }: { thumb: Thumb; /** Every picture tried in this visit, to go back to. */ seen: Thumb[]; /** A clip's shape; an episode is 16:9. */ shape?: "vertical" | "square" | "wide"; where: string; onAnother: () => void; onUseFrame: () => void; /** Only when their show has cover art. */ onCover?: () => void; onUpload: (f: File) => void; onPick: (t: Thumb) => void; onBroken: () => void }) {
+  const [big, setBig] = useState(false);
   const box = shape === "vertical" ? "aspect-[9/16] h-[54px] sm:h-[63px]" : shape === "square" ? "aspect-square h-[54px] sm:h-[63px]" : "h-[54px] w-[96px] sm:h-[63px] sm:w-[112px]";
+  // As big as the window allows, at the shape that posts.
+  const large = shape === "vertical" ? "aspect-[9/16] h-[min(56vh,34rem)]" : shape === "square" ? "aspect-square w-[min(100%,56vh)]" : "aspect-video w-full";
+  const small = shape === "vertical" ? "aspect-[9/16] h-16" : shape === "square" ? "aspect-square h-14" : "aspect-video h-12";
   const failed = thumb.state === "failed" && !thumb.own;
+  const upload = (testid: string) => (
+    <label className={`cursor-pointer ${link}`} data-testid={testid}>
+      <input type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onUpload(f); }} />
+      Upload your own
+    </label>
+  );
   return (
     <div className="mt-3.5" data-testid="post-thumbnail">
       <p className="mb-1.5 text-[13px] font-semibold">Thumbnail</p>
-      <div className="flex items-center gap-3">
-        <div className={`${box} shrink-0 overflow-hidden rounded-lg border border-black/10 dark:border-white/10`} aria-live="polite">
+      <div className="flex items-start gap-3">
+        <button type="button" onClick={() => setBig(true)} aria-label="See the thumbnail large" className={`${box} shrink-0 cursor-zoom-in overflow-hidden rounded-sm border border-black/10 hover:border-[#053877] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F0A71F] dark:border-white/10`} aria-live="polite" data-testid="thumb-open">
           {thumb.state === "busy" ? (
-            <div className="h-full w-full animate-pulse bg-muted" aria-busy="true" aria-label="Making the thumbnail" />
+            <span className="block h-full w-full animate-pulse bg-muted" aria-busy="true" aria-label="Making the thumbnail" />
           ) : failed || !thumb.preview ? (
-            <div className="flex h-full w-full items-center justify-center bg-muted/60 text-[11px] font-medium text-muted-foreground">No frame</div>
+            <span className="flex h-full w-full items-center justify-center bg-muted/60 text-[11px] font-medium text-muted-foreground">No frame</span>
           ) : (
-            <img src={thumb.preview} alt="Thumbnail preview" className="h-full w-full object-cover" data-testid="post-thumbnail-img" />
+            <img src={thumb.preview} alt="Thumbnail preview" className="h-full w-full object-cover" onError={onBroken} data-testid="post-thumbnail-img" />
           )}
-        </div>
-        {/* w-0: the one-line note mustn't widen the dialog on a phone (its nowrap text would set the min width). */}
+        </button>
+        {/* w-0: the note mustn't widen the dialog on a phone (its text would set the min width). */}
         <div className="w-0 min-w-0 flex-1">
-          <p className="text-[13px] leading-snug">
+          <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-[13px] leading-snug">
             {!failed && (
               <>
-                <button type="button" onClick={thumb.own || thumb.cover ? onUseFrame : onAnother} className={link} data-testid={thumb.own || thumb.cover ? "thumb-use-frame" : "thumb-another"}>{thumb.own || thumb.cover ? "Use a frame" : "Another frame"}</button>{" "}
+                <button type="button" onClick={() => setBig(true)} className={link} data-testid="thumb-see">See it large</button>
+                <button type="button" onClick={thumb.own || thumb.cover ? onUseFrame : onAnother} className={link} data-testid={thumb.own || thumb.cover ? "thumb-use-frame" : "thumb-another"}>{thumb.own || thumb.cover ? "Use a frame" : "Another frame"}</button>
               </>
             )}
             {onCover && !thumb.cover && (
-              <span className="whitespace-nowrap">
-                {!failed && <span className="text-muted-foreground">·{"\u00A0"}</span>}
-                <button type="button" onClick={onCover} className={link} data-testid="thumb-cover">Podcast cover</button>{" "}
-              </span>
+              <button type="button" onClick={onCover} className={link} data-testid="thumb-cover">Podcast cover</button>
             )}
-            <span className="whitespace-nowrap">
-              {!failed && <span className="text-muted-foreground">·{"\u00A0"}</span>}
-              <label className={`cursor-pointer ${link}`} data-testid="thumb-upload">
-                <input type="file" accept="image/jpeg,image/png" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) onUpload(f); }} />
-                Upload your own
-              </label>
-            </span>
+            {upload("thumb-upload")}
           </p>
           {thumb.note ? (
             <p className="mt-0.5 text-xs font-medium text-destructive" role="alert">{thumb.note}</p>
-          ) : (
-            <p className="mt-0.5 text-pretty text-xs leading-snug text-muted-foreground sm:truncate" title={THUMB_DETAIL}>Shows on YouTube, LinkedIn, Facebook and{"\u00A0"}X.</p>
+          ) : failed ? null : (
+            <p className="mt-0.5 text-pretty text-xs leading-snug text-muted-foreground" title={THUMB_DETAIL} data-testid="thumb-where">This picture goes out with your post. {where}</p>
           )}
         </div>
       </div>
+      <Dialog open={big} onOpenChange={setBig}>
+        <DialogContent className="max-h-[94vh] max-w-2xl gap-3 overflow-y-auto" data-testid="thumb-large">
+          <DialogHeader>
+            <DialogTitle>Your thumbnail</DialogTitle>
+            <DialogDescription>This picture goes out with your post.</DialogDescription>
+          </DialogHeader>
+          <div className={`${large} mx-auto overflow-hidden rounded-sm bg-muted`} aria-live="polite">
+            {thumb.state === "busy" ? (
+              <div className="flex h-full w-full animate-pulse items-center justify-center text-sm text-muted-foreground" aria-busy="true">Getting the picture…</div>
+            ) : failed || !thumb.preview ? (
+              <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">No picture yet</div>
+            ) : (
+              <img src={thumb.preview} alt="The thumbnail, as it will post" className="h-full w-full object-cover" onError={onBroken} data-testid="thumb-large-img" />
+            )}
+          </div>
+          {thumb.note && <p className="text-xs font-medium text-destructive" role="alert">{thumb.note}</p>}
+          {seen.length > 1 && (
+            <div>
+              <p className="mb-1.5 text-xs font-semibold text-muted-foreground">Pictures you've looked at. Press one to use it.</p>
+              <div className="flex gap-2 overflow-x-auto p-0.5" data-testid="thumb-seen">
+                {seen.map((t, i) => {
+                  const on = thumb.state === "ready" && t.key === thumb.key;
+                  return (
+                    <button key={t.key} type="button" aria-pressed={on} aria-label={`Picture ${i + 1}`} onClick={() => onPick(t)} className={`${small} shrink-0 overflow-hidden rounded-sm border-2 ${on ? "border-[#F0A71F]" : "border-transparent hover:border-[#053877]/40"}`} data-testid={`thumb-seen-${i}`}>
+                      <img src={t.preview} alt="" className="h-full w-full object-cover" />
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" onClick={onAnother} className="h-9 rounded-sm border border-border px-3 text-sm font-semibold hover:bg-muted" data-testid="thumb-large-another">Another frame</button>
+            {onCover && !thumb.cover && <button type="button" onClick={onCover} className={`text-sm ${link}`} data-testid="thumb-large-cover">Podcast cover</button>}
+            <span className="text-sm">{upload("thumb-large-upload")}</span>
+            <button type="button" onClick={() => setBig(false)} disabled={thumb.state === "busy"} className="ml-auto h-9 rounded-sm bg-[#053877] px-4 text-sm font-semibold text-white hover:bg-[#0a4a99] disabled:opacity-50" data-testid="thumb-use">Use this picture</button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -261,6 +315,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   const thumbTimer = useRef<number | undefined>(undefined);
   const thumbPending = useRef<Promise<void> | null>(null);
   const lastFrame = useRef<Pick<Thumb, "key" | "preview" | "frameKey" | "titled"> | null>(null);
+  const [seen, setSeen] = useState<Thumb[]>([]);
   const videoSrc = useRef<{ for: string; url: string } | null>(null);
   // Whether their show has cover art to offer (null: not asked yet). A whole episode starts on it when it does.
   const [hasCover, setHasCover] = useState<boolean | null>(null);
@@ -290,6 +345,19 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
   useEffect(() => {
     window.clearTimeout(thumbTimer.current);
     if (!target || target.kind === "photo") return;
+    // Opened again in the same visit: the picture they'd settled on.
+    const kept = picks.get(thumbFor);
+    if (kept) {
+      thumbRun.current += 1;
+      thumbPending.current = null;
+      thumbStep.current = kept.step;
+      lastFrame.current = kept.frame;
+      setHasCover(kept.hasCover);
+      setSeen(kept.seen);
+      setThumb({ ...kept.thumb, note: "" });
+      return;
+    }
+    setSeen([]);
     thumbStep.current = 0;
     lastFrame.current = null;
     setThumb(blankThumb);
@@ -297,6 +365,46 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     else grab(0, "");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thumbFor]);
+
+  // Each finished picture joins the ones to compare, and is kept for this visit.
+  useEffect(() => {
+    if (!thumbFor || thumb.state !== "ready" || !thumb.key || thumb.for !== thumbFor) return;
+    const next = seen.some((t) => t.key === thumb.key) ? seen : [...seen, thumb].slice(-12);
+    if (next !== seen) setSeen(next);
+    picks.set(thumbFor, { thumb, seen: next, step: thumbStep.current, frame: lastFrame.current, hasCover });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [thumb, thumbFor, hasCover]);
+
+  /** One they've already looked at, picked again. Whatever's still being made is dropped. */
+  function pickSeen(t: Thumb) {
+    thumbRun.current += 1;
+    window.clearTimeout(thumbTimer.current);
+    if (!t.own && !t.cover) lastFrame.current = { key: t.key, preview: t.preview, frameKey: t.frameKey, titled: t.titled };
+    setThumb({ ...t, state: "ready", note: "" });
+  }
+
+  /** A kept picture's link ran out (they're signed for a short while): the same picture, made again once. */
+  const remade = useRef("");
+  function remake() {
+    const t = thumbRef.current;
+    if (t.state !== "ready" || t.own || remade.current === t.key) return;
+    remade.current = t.key;
+    setSeen((l) => l.filter((x) => x.key !== t.key));
+    if (t.cover) return pickCover(titleRef.current.trim());
+    if (t.frameKey) return band(t.frameKey, titleRef.current.trim());
+  }
+  function band(frameKey: string, titleNow: string) {
+    const run = ++thumbRun.current, forThis = thumbFor;
+    setThumb((x) => ({ ...x, state: "busy" }));
+    thumbPending.current = (async () => {
+      const r = await apiRequest("POST", "/api/host/thumbnails/compose", { frameKey, title: titleNow, recordingId: target?.kind === "recording" ? target.id : undefined }).then((x) => x.json() as Promise<{ key: string; url?: string }>).catch(() => null);
+      if (run !== thumbRun.current) return;
+      if (!r?.key) return void grab(thumbStep.current, titleNow);
+      const next = { key: r.key, preview: r.url || "", frameKey, titled: titleNow };
+      lastFrame.current = next;
+      setThumb((x) => ({ ...x, ...next, for: forThis, state: "ready", own: false, cover: false }));
+    })();
+  }
 
   /** A link to the video this post sends, for reading frames out of (episode: the recording; clip: the shape picked). */
   async function videoUrl(): Promise<string> {
@@ -310,7 +418,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
 
   /** The cover from the step-th good moment: the frame uploaded, then (an episode) put under the title band. */
   function grab(step: number, titleNow: string) {
-    const run = ++thumbRun.current;
+    const run = ++thumbRun.current, forThis = thumbFor;
     const clip = target?.kind === "clip";
     setThumb((t) => ({ ...t, state: "busy", own: false, note: "" }));
     thumbPending.current = (async () => {
@@ -327,7 +435,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
         }
         if (run !== thumbRun.current) return;
         lastFrame.current = next;
-        setThumb((t) => ({ ...t, ...next, state: "ready", own: false, cover: false }));
+        setThumb((t) => ({ ...t, ...next, for: forThis, state: "ready", own: false, cover: false }));
       } catch {
         if (run === thumbRun.current) setThumb((t) => ({ ...t, state: "failed", own: false, cover: false, key: "", preview: "" }));
       }
@@ -336,7 +444,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
 
   /** The podcast cover in the audio-episode look, under the title as it stands. First: falls back to a frame when their show has no art. */
   function pickCover(titleNow: string, first = false) {
-    const run = ++thumbRun.current;
+    const run = ++thumbRun.current, forThis = thumbFor;
     window.clearTimeout(thumbTimer.current);
     setThumb((t) => ({ ...t, state: "busy", own: false, note: "" }));
     thumbPending.current = (async () => {
@@ -352,7 +460,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
       if (run !== thumbRun.current) return;
       if (!r?.key) return void grab(thumbStep.current, titleNow);
       setHasCover(true);
-      setThumb((t) => ({ ...t, key: r.key, preview: r.url || "", frameKey: "", titled: titleNow, state: "ready", own: false, cover: true, note: "" }));
+      setThumb((t) => ({ ...t, key: r.key, preview: r.url || "", frameKey: "", titled: titleNow, for: forThis, state: "ready", own: false, cover: true, note: "" }));
     })();
   }
 
@@ -374,11 +482,11 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
     // Only said when a file breaks it (UI/UX, 23 Nov).
     if (!/^image\/(jpeg|png)$/.test(file.type)) return setThumb((t) => ({ ...t, note: "A JPG or PNG, 1280×720, under 2 MB" }));
     if (file.size > 2 * 1024 ** 2) return setThumb((t) => ({ ...t, note: "1280×720, under 2 MB" }));
-    const run = ++thumbRun.current;
+    const run = ++thumbRun.current, forThis = thumbFor;
     window.clearTimeout(thumbTimer.current);
-    setThumb((t) => ({ ...t, state: "busy", own: true, cover: false, key: "", preview: URL.createObjectURL(file), note: "" }));
+    setThumb((t) => ({ ...t, frameKey: "", titled: "", state: "busy", own: true, cover: false, key: "", preview: URL.createObjectURL(file), note: "" }));
     thumbPending.current = uploadToStorage(file, () => {})
-      .then((k) => { if (run === thumbRun.current) setThumb((t) => ({ ...t, key: k, state: "ready" })); })
+      .then((k) => { if (run === thumbRun.current) setThumb((t) => ({ ...t, key: k, for: forThis, state: "ready" })); })
       .catch(() => {
         if (run !== thumbRun.current) return;
         if (lastFrame.current) setThumb((t) => ({ ...t, ...lastFrame.current!, state: "ready", own: false, cover: false, note: "Couldn't upload that. Try again?" }));
@@ -456,6 +564,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
           ? { title: mode === "queue" ? "In your queue" : "Scheduled", description: `It goes out ${fmt(r.scheduledAt)}. It's on your Social calendar.` }
           : { title: "On its way", description: "Handed to your accounts. A long video can take a few minutes to appear." },
       );
+      picks.delete(thumbFor);
       if (wentWithout.current) toast({ title: "Posted without a thumbnail.", description: has("youtube") ? "You can add one on YouTube." : undefined });
       onClose();
     },
@@ -526,7 +635,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
 
               <div className="mb-1.5 flex items-baseline justify-between gap-3">
                 <p className="text-[13px] font-semibold text-foreground">Where it goes</p>
-                {platforms.length > 1 && <p className="text-xs text-muted-foreground">Untick one to skip it</p>}
+                {platforms.length > 1 && <p className="text-xs text-muted-foreground">Uncheck one to skip it</p>}
               </div>
               {/* Compact tiles, three to a row (Andrew, 30 Nov: "make the 'Where it goes' smaller… rows of three"), so When
                   sits in view without scrolling. Phone: the icon and tick on top, the name and account under them. */}
@@ -656,7 +765,7 @@ export function PostDialog({ target, onClose, at, schedule = false }: { target: 
                   )}
 
                   {target && target.kind !== "photo" && picked.some((p) => THUMB_PLATFORMS.includes(p)) && (
-                    <ThumbnailRow thumb={thumb} shape={target.kind === "clip" ? shape : undefined} onAnother={anotherFrame} onUseFrame={backToFrame} onCover={target.kind === "recording" && hasCover !== false ? () => pickCover(titleRef.current.trim()) : undefined} onUpload={uploadOwn} />
+                    <ThumbnailRow thumb={thumb} seen={seen} where={thumbWhere(picked)} onPick={pickSeen} onBroken={remake} shape={target.kind === "clip" ? shape : undefined} onAnother={anotherFrame} onUseFrame={backToFrame} onCover={target.kind === "recording" && hasCover !== false ? () => pickCover(titleRef.current.trim()) : undefined} onUpload={uploadOwn} />
                   )}
 
                   {has("youtube") && <div className="mt-3.5 pb-4"><YouTubeExtras key={key} yt={yt} onChange={setYt} /></div>}

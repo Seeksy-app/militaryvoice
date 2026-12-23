@@ -306,13 +306,13 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Drag the yellow handles to where your show should start and end, then press **Done**.", shot: "edit-your-episode-4.webp", alt: "The yellow start and end handles on the timeline, and Done" },
       { text: "To take out a part in the middle, click the timeline where it starts and press **Split**. Do the same where it ends.", shot: "edit-your-episode-5.webp", alt: "The blue playhead on the timeline, with Split highlighted" },
       { text: "Click the piece between your two splits, then press **Delete** on it.", shot: "edit-your-episode-6.webp", alt: "The picked piece outlined, with its red Delete highlighted" },
-      { text: "Your changes are listed under **Your edits**. When you're done, press **Save to Library**.", shot: "edit-your-episode-7.webp", alt: "Your edits listed, with Save to Library highlighted" },
-      { text: "Choose **Yes, focus on the speaker** or **No, keep the full picture**. A few minutes later the edited copy is in your Library, next to your original.", shot: "edit-your-episode-8.webp", alt: "The question about focusing on the speaker, with both answers highlighted" },
+      { text: "Your changes are listed under **Your edits**. When you're done, press **Save episode**.", shot: "edit-your-episode-7.webp", alt: "Your edits listed, with Save episode highlighted" },
+      { text: "To move the picture in on each speaker, check **Zoom in on whoever is talking**. Then press **Save episode**. A few minutes later the edited copy is in your Library, next to your original.", shot: "edit-your-episode-8.webp", alt: "Save your episode, with the zoom box and Save episode highlighted" },
     ],
     problems: [
       ["**Split** is gray", "Click the timeline first, away from the start, the end and your other splits."],
       ["You took out the wrong part", "Under **Your edits**, press the **×** next to it."],
-      ["**Save to Library** is gray", "Make a change first: trim, split, or add an intro or outro."],
+      ["**Save episode** is gray", "Make a change first: trim, split, or add an intro or outro."],
     ],
     related: [
       { title: "Make clips with captions", href: "/help/clips-with-captions" },
@@ -407,7 +407,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "For music, press **Music**.", shot: "music-intro-outro-4.webp", alt: "The buttons under the timeline, with Music highlighted" },
       { text: "Pick where it plays, such as **The opening**, and how loud: **Under the voices** while people talk, **Full** when nobody does.", shot: "music-intro-outro-5.webp", alt: "Music for the episode, with The opening and Under the voices highlighted" },
       { text: "Press play to hear a track, pick one, then press **Add** at the bottom.", shot: "music-intro-outro-6.webp", alt: "The track list, with a play button and the Add button highlighted" },
-      { text: "Press **Save to Library**. The intro, outro and music go in as it saves, and your original stays as it was.", shot: "music-intro-outro-7.webp", alt: "Your edits listing the music, with Save to Library highlighted" },
+      { text: "Press **Save episode**, then **Save episode** again in the box that opens. The intro, outro and music go in as it saves, and your original stays as it was.", shot: "music-intro-outro-7.webp", alt: "Your edits listing the music, with Save episode highlighted" },
     ],
     problems: [
       ["The Intro and Outro are already filled in", "That's your show's own. Press it and choose **Play** to hear it, or the small **×** to take it off this episode."],

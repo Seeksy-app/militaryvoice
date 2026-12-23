@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PLANS, QUARTERLY_ONLY, CREDIT_PACKS, OVERAGE_CAP_CHOICES, episodeCredits, cents, SHORT_VIDEO_SEC, type PlanKey } from "@shared/tokens";
 import { CLIP_FORMATS, DEFAULT_CLIP_OPTIONS, parseClipOptions, parseMusicMix, parseEditSuggest, type ClipFormat, type ClipOptions, type EpisodeEdit, type EpisodeMusic, type EditSuggestion, type EditTransition } from "@shared/schema";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -16,6 +17,7 @@ import { startPlanCheckout, openBillingPortal, startTokenCheckout } from "@/lib/
 import { PostDialog } from "@/components/PostDialog";
 import { durationOf, uploadToStorage } from "@/lib/upload";
 import { addedLength, endsToFill } from "@shared/bookendFill";
+import { keepDraft, lastEdited, newestDraft } from "@/lib/editDrafts";
 import { BookendTile, handBookend, isHand, isVoiced, voicedBookend, type Bookend, type VoicedInfo } from "@/components/BookendTile";
 import { TrimStrip, Icon, secs, type Cut } from "@/components/TrimStrip";
 import { NotifyPrompt } from "@/components/Notifications";
@@ -83,7 +85,7 @@ function CleanCard({ rec, clean, saved, onSaved }: { rec: Rec; clean: CleanResul
   };
   if (clean.status === "done" && (closed || Date.now() - Date.parse(clean.at) > 10 * 60_000)) return null;
   return (
-    <div className={`mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 ${ready ? "border-emerald-400/50 bg-emerald-500/[0.04]" : "border-border bg-card"}`} data-testid="post-clean">
+    <div className={`relative mt-4 flex flex-wrap items-center justify-between gap-4 rounded-2xl border p-4 max-sm:pr-10 ${ready ? "border-emerald-400/50 bg-emerald-500/[0.04]" : "border-border bg-card"}`} data-testid="post-clean">
       <div className="flex min-w-0 items-center gap-3">
         <IconTile icon={ready ? Check : clean.status === "running" ? Loader2 : Wand2} spin={!ready && clean.status === "running"} />
         <div className="min-w-0">
@@ -118,14 +120,14 @@ function CleanCard({ rec, clean, saved, onSaved }: { rec: Rec; clean: CleanResul
           </Button>
         ) : (
           <Button size="sm" onClick={() => void save()} disabled={saving} className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="post-clean-save">
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Disc className="h-4 w-4" />} Add to Library
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Library className="h-4 w-4" />} Save clean episode
           </Button>
         ))}
         {clean.status === "running" && !clean.videoKey && (
           <Button variant="outline" size="sm" disabled className="gap-1.5 rounded-full"><Loader2 className="h-4 w-4 animate-spin" /> {clean.audioKey ? "Video" : "Audio and video"}</Button>
         )}
         {clean.status === "done" && (
-          <button type="button" onClick={close} aria-label="Close" className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="post-clean-close"><X className="h-4 w-4" /></button>
+          <button type="button" onClick={close} aria-label="Close" className="rounded-full p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground max-sm:absolute max-sm:right-2 max-sm:top-2" data-testid="post-clean-close"><X className="h-4 w-4" /></button>
         )}
       </div>
     </div>
@@ -853,7 +855,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const layoutNow = clipLayout ?? startLayout;
   const titleRef = useRef<HTMLInputElement>(null);
   const len = mark.in !== null && mark.out !== null ? mark.out - mark.in : 0;
-  const reset = () => { setMark({ in: null, out: null }); setTitle(""); setFormats(["vertical"]); };
+  const [noName, setNoName] = useState(false);
+  const reset = () => { setNoName(false); setMark({ in: null, out: null }); setTitle(""); setFormats(["vertical"]); };
   // Where the player is, for the timeline bar; and stopping a Preview at the end mark.
   const [pos, setPos] = useState({ t: 0, d: 0 });
   // Before anything is marked, the strip suggests 30 seconds from where you are.
@@ -929,13 +932,15 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const remember = (k: string) => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as Bookend) : null; } catch { return null; } };
   // Work in progress, saved as they go (on the recording): they can close and come back to cut more.
   type Draft = { source: "clean" | "original"; trimStart: number; trimEnd: number; cuts: Cut[]; intro: Bookend | null; outro: Bookend | null; introT: EditTransition; outroT: EditTransition; music?: EpisodeMusic[]; /** An end the person took off this episode: it stays off when they come back. */ introOff?: boolean; outroOff?: boolean; at: string };
-  const draft0 = useMemo<Draft | null>(() => { try { const d = rec.editDraft ? (JSON.parse(rec.editDraft) as Draft) : null; return d && d.source === source ? d : null; } catch { return null; } }, [rec.id, source]); // eslint-disable-line react-hooks/exhaustive-deps
+  const draft0 = useMemo<Draft | null>(() => newestDraft<Draft>(rec.id, source, rec.editDraft), [rec.id, source]); // eslint-disable-line react-hooks/exhaustive-deps
   const [intro, setIntroState] = useState(() => (draft0 ? draft0.intro : remember("mv_intro")));
   const [outro, setOutroState] = useState(() => (draft0 ? draft0.outro : remember("mv_outro")));
   // Remembered for the next episode on this device: an uploaded video, never a guest card or the show's voiced one
   // (that one comes from the show itself), and never this session's own playable copy.
   const keep = (k: string, v: Bookend | null) => { try { v ? localStorage.setItem(k, JSON.stringify({ key: v.key, name: v.name, dur: v.dur })) : localStorage.removeItem(k); } catch { /* private mode */ } };
   const touched = useRef(false);
+  // They changed something in this draft (tiles that fill themselves, or opening the other version, aren't a change).
+  const changed = useRef(false);
   // Taken off this episode on purpose (22 Dec, Andrew via PM): the show's saved intro or outro fills an empty end by itself, except one removed here.
   // Also kept on this device, so a removal sticks even where a saved draft doesn't carry it.
   const offKey = (end: "intro" | "outro") => `mv_off:${rec.id}:${end}`;
@@ -943,8 +948,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const keepOff = (end: "intro" | "outro", off: boolean) => { try { off ? localStorage.setItem(offKey(end), "1") : localStorage.removeItem(offKey(end)); } catch { /* private mode */ } };
   const [introOff, setIntroOff] = useState(() => !!draft0?.introOff || wasOff("intro"));
   const [outroOff, setOutroOff] = useState(() => !!draft0?.outroOff || wasOff("outro"));
-  const setIntro = (v: Bookend | null) => { touched.current = true; setIntroOff(!v); keepOff("intro", !v); setIntroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_intro", v); };
-  const setOutro = (v: Bookend | null) => { touched.current = true; setOutroOff(!v); keepOff("outro", !v); setOutroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_outro", v); };
+  const setIntro = (v: Bookend | null) => { touched.current = true; changed.current = true; setIntroOff(!v); keepOff("intro", !v); setIntroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_intro", v); };
+  const setOutro = (v: Bookend | null) => { touched.current = true; changed.current = true; setOutroOff(!v); keepOff("outro", !v); setOutroState(v); if (!v || (!/\.png$/i.test(v.key) && !isVoiced(v) && !isHand(v))) keep("mv_outro", v); };
   // The show's voiced intro and outro (Podcast → Settings → Intro & outro): a new episode opens with both filled.
   // Before the route is live (or with no preset) it answers nothing, and the tiles work as before.
   const voicedQ = useQuery<VoicedInfo>({
@@ -994,10 +999,21 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const [musicDlg, setMusicDlg] = useState(false);
   // Another episode, or the other version: pick up its own draft.
   const loadedFor = useRef(`${rec.id}:${source}`);
+  const swapped = useRef(false);
+  const [swapTick, setSwapTick] = useState(0);
   useEffect(() => {
     const k = `${rec.id}:${source}`;
     if (loadedFor.current === k) return;
     loadedFor.current = k;
+    // A change on the other version still waiting to be sent goes now, and nothing is written for this one until it's edited.
+    flushDraft();
+    swapped.current = true;
+    setSwapTick((n) => n + 1);
+    changed.current = false;
+    setSplits([]);
+    setSel(null);
+    setDraftAt(draft0?.at ?? "");
+    setDraftFailed(false);
     setTrim({ start: draft0?.trimStart ?? 0, end: draft0?.trimEnd ?? 0 });
     setCuts(draft0?.cuts ?? []);
     setMusic(draft0?.music ?? []);
@@ -1008,36 +1024,63 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const [draftAt, setDraftAt] = useState<string>(() => draft0?.at ?? "");
   const [draftSaving, setDraftSaving] = useState(false);
   const draftBody = useMemo(() => ({ source, trimStart: trim.start, trimEnd: trim.end, cuts, intro, outro, introT, outroT, music, introOff, outroOff }), [source, trim.start, trim.end, cuts, intro, outro, introT, outroT, music, introOff, outroOff]);
-  // The change still waiting for its save, so leaving can send it on the way out.
+  const byHand = JSON.stringify([trim, cuts, music, introT, outroT, introOff, outroOff]);
+  const asOpened = useRef(byHand);
+  const byHandRef = useRef(byHand);
+  byHandRef.current = byHand;
+  // The change still on its way to the server. It's on this device already (keepDraft), and it stays here until the server
+  // has it, so a save that fails is tried again and leaving sends it on the way out.
   const unsaved = useRef<{ id: number; body: typeof draftBody } | null>(null);
+  const sending = useRef(false);
+  const again = useRef<number | undefined>(undefined);
+  const [draftFailed, setDraftFailed] = useState(false);
   const saveDraft = useCallback(async () => {
-    unsaved.current = null;
+    const u = unsaved.current;
+    if (!u || sending.current) return;
+    sending.current = true;
     setDraftSaving(true);
+    let wait = 0;
     try {
-      await apiRequest("PUT", `/api/host/recordings/${rec.id}/edit-draft`, draftBody);
+      await apiRequest("PUT", `/api/host/recordings/${u.id}/edit-draft`, u.body);
+      if (unsaved.current === u) unsaved.current = null;
+      setDraftFailed(false);
       setDraftAt(new Date().toISOString());
-    } catch { /* the next change tries again */ } finally { setDraftSaving(false); }
-  }, [rec.id, draftBody]);
+    } catch {
+      wait = 8000;
+      setDraftFailed(true);
+    } finally {
+      sending.current = false;
+      setDraftSaving(false);
+      if (unsaved.current) { window.clearTimeout(again.current); again.current = window.setTimeout(() => void saveDraft(), wait); }
+    }
+  }, []);
+  // Leaving (the tab, the page, the other version): send it anyway. keepalive lets the request finish after the page has gone.
+  const flushDraft = useCallback(() => {
+    window.clearTimeout(again.current);
+    const u = unsaved.current;
+    if (!u) return;
+    unsaved.current = null;
+    void fetch(`${API_BASE}/api/host/recordings/${u.id}/edit-draft`, { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(u.body) }).catch(() => {});
+  }, []);
   const firstDraftRun = useRef(true);
   useEffect(() => {
+    // Opened, or the other version opened: what it holds is where it starts, not a change.
     if (firstDraftRun.current) { firstDraftRun.current = false; return; }
+    if (swapped.current) return;
+    if (byHand !== asOpened.current) changed.current = true;
+    if (!changed.current) return;
+    keepDraft(rec.id, draftBody);
     unsaved.current = { id: rec.id, body: draftBody };
-    const t = window.setTimeout(() => void saveDraft(), 900);
-    return () => window.clearTimeout(t);
+    window.clearTimeout(again.current);
+    again.current = window.setTimeout(() => void saveDraft(), 900);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saveDraft]);
-  // Closing the tab, or going elsewhere in the app, inside that moment: send it
-  // anyway. keepalive lets the request finish after the page has gone.
+  }, [rec.id, draftBody]);
+  // After a swap, the values that version opened with are the ones to compare with.
+  useEffect(() => { if (swapped.current) { swapped.current = false; asOpened.current = byHandRef.current; } }, [swapTick]);
   useEffect(() => {
-    const flush = () => {
-      const u = unsaved.current;
-      if (!u) return;
-      unsaved.current = null;
-      void fetch(`${API_BASE}/api/host/recordings/${u.id}/edit-draft`, { method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(u.body) }).catch(() => {});
-    };
-    window.addEventListener("pagehide", flush);
-    return () => { window.removeEventListener("pagehide", flush); flush(); };
-  }, []);
+    window.addEventListener("pagehide", flushDraft);
+    return () => { window.removeEventListener("pagehide", flushDraft); flushDraft(); };
+  }, [flushDraft]);
   const cutTotal = cuts.reduce((a, c) => a + (c[1] - c[0]), 0);
   // The AI's recommended edits, for this version of the episode; the ones you've answered go.
   const sug = parseEditSuggest(rec.editSuggest);
@@ -1065,6 +1108,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const busy = ed?.status === "queued" || ed?.status === "running";
   // Asked once, as they save (Andrew, 24 Nov): move in on whoever's talking, or keep the full picture.
   const [askFocus, setAskFocus] = useState(false);
+  // Off every time: the picture only moves when they ask for it.
+  const [zoom, setZoom] = useState(false);
   const introWords = useRef("");
   const makeEdit = useMutation({
     mutationFn: async (focus: boolean) => (await apiRequest("POST", `/api/host/recordings/${rec.id}/episode-edit`, {
@@ -1083,7 +1128,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
     onSuccess: () => {
       setAskFocus(false);
       void qc.invalidateQueries({ queryKey: ["/api/host/recordings"] });
-      toast({ title: "Saving to your Library", description: "It takes a few minutes, and you can close this page. It lands next to your original as a new copy; to put it in your podcast, choose Add as an episode there." });
+      toast({ title: "Saving your episode", description: "It takes a few minutes, and you can close this page. It lands in your Library next to your original, as a new copy; to put it in your podcast, choose Add as an episode there." });
     },
     onError: (e: Error) => toast({ title: "Couldn't start that", description: e.message, variant: "destructive" }),
   });
@@ -1184,11 +1229,11 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
     </>
   );
   // The foot of the timeline, where the hands already are: what's being cut, music, and the one
-  // button that finishes. "Save to Library", not "Publish": it makes a copy there, and nothing
+  // button that finishes. "Save episode", not "Publish": it makes a copy there, and nothing
   // reaches the podcast until they add it.
   const nothingToSave = (!trim.start && !trim.end && !cuts.length && !intro && !outro && !music.length) || (trim.end > 0 && trim.end < trim.start + 5);
   // These exact edits are already in the Library: say so, and don't offer to make the same copy twice.
-  // Change anything and Save to Library comes back.
+  // Change anything and Save episode comes back.
   const cutSig = (cs: Cut[]) => JSON.stringify(mergeCuts(cs).map(([a, b]) => [a.toFixed(1), b.toFixed(1)]));
   const savedId = ed?.status === "done" && ed.resultId && ed.source === source
     && Math.abs((ed.trimStart ?? 0) - trim.start) < 0.05 && Math.abs((ed.trimEnd ?? 0) - trim.end) < 0.05
@@ -1209,8 +1254,6 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
   const addedLen = (() => {
     return addedLength(intro && !isHand(intro) ? shown(intro, "Intro")?.dur : undefined, outro && !isHand(outro) ? shown(outro, "Outro")?.dur : undefined);
   })();
-  const [, go] = useLocation();
-  const saveAndClose = async () => { await saveDraft(); toast({ title: "Draft saved", description: "Open this episode again to carry on where you left off." }); go("/host/dashboard/library"); };
   const musicDialog = (
     <EpisodeMusicDialog
       open={musicDlg}
@@ -1218,11 +1261,11 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
       start={trim.start}
       end={keepEnd}
       picked={sel}
-      onAdd={(m) => { setMusic((ms) => [...ms, m]); setSel(null); setMusicDlg(false); toast({ title: "Music added", description: `${m.name}, ${hms(m.from)}–${hms(m.to)}. It's mixed in when you save to your Library.` }); }}
+      onAdd={(m) => { setMusic((ms) => [...ms, m]); setSel(null); setMusicDlg(false); toast({ title: "Music added", description: `${m.name}, ${hms(m.from)}–${hms(m.to)}. It's mixed in when you save the episode.` }); }}
     />
   );
   // Pinned to the bottom of the window while the timeline above it is taller than the screen, so
-  // Save to Library / Music are always in reach (at 1180×800 they sat on the fold, under the help button).
+  // Save episode / Music are always in reach (at 1180×800 they sat on the fold, under the help button).
   // Not on a phone: there it lay over the timeline itself (23 Dec).
   const footer = (
     <div className={`mt-3 flex flex-wrap items-end gap-3 border-t border-border pt-3 ${tab === "edit" ? "bottom-0 z-10 -mx-3 -mb-3 sm:sticky rounded-b-2xl bg-card px-3 pb-3 shadow-[0_-8px_10px_-8px_rgba(0,0,0,0.12)]" : ""}`} data-testid="edit-footer">
@@ -1232,7 +1275,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
             Your edits
             {log.length > 0 && <span className="font-normal tabular-nums">· {hms(pos.d)} → {hms(Math.max(0, keepLen - cutTotal))}</span>}
             {log.length > 1 && <button type="button" onClick={() => { setTrim({ start: 0, end: 0 }); setCuts([]); setSplits([]); setSel(null); setIntro(null); setOutro(null); setMusic([]); }} className="font-normal underline underline-offset-2 hover:text-foreground" data-testid="trim-undo">Undo all</button>}
-            <span className="font-normal">{draftSaving ? "· Saving…" : draftAt ? "· Draft saved" : ""}</span>
+            <span className={draftFailed ? "text-amber-700 dark:text-amber-400" : "font-normal"}>{draftFailed ? "Not saved yet. Trying again…" : draftSaving ? "· Saving…" : draftAt ? "· Draft saved" : ""}</span>
           </p>
           {log.length ? (
             <ul className="mt-1 flex flex-wrap gap-1.5">
@@ -1243,15 +1286,12 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
                 </li>
               ))}
             </ul>
-          ) : <p className="mt-1 text-xs text-muted-foreground">Nothing yet. Trim, split, or add an intro or outro. Your work saves as you go.</p>}
+          ) : <p className="mt-1 text-xs text-muted-foreground">Nothing yet. Trim, split, or add an intro or outro. Your work is kept as you go, so you can leave and come back.</p>}
           {shortKeep && <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-400">That takes out most of the episode.</p>}
         </div>
       )}
       {/* Wraps at phone width: Save to Library ran off the edge at 390 (27 Nov). */}
       <div className="ml-auto flex flex-wrap items-center justify-end gap-2 lg:mr-12">
-        {tab === "edit" && tip("Keeps your edits so you can come back and carry on. Nothing is made yet.", (
-          <Button type="button" variant="outline" onClick={() => void saveAndClose()} className="h-10 rounded-lg" data-testid="edit-save-close">Save & close</Button>
-        ))}
         {(tab === "edit" || onMusic) && tip(tab === "edit" ? "Music under part of the episode: the opening, the close, a piece you picked, or all of it" : "Music for your clips", (
           <button type="button" onClick={() => (tab === "edit" ? setMusicDlg(true) : onMusic?.())} aria-label={tab === "edit" ? "Music for the episode" : "Music for your clips"} className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-semibold hover:bg-muted" data-testid="edit-music"><Music2 className="h-4 w-4" /> Music</button>
         ))}
@@ -1261,8 +1301,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
           </Button>
         )) : tab === "edit" && tip(nothingToSave ?"Make a change first: trim, split, or add an intro or outro" : "Saves the edited episode to your Library as a new copy. Your original stays, and nothing goes to your podcast until you add it there.", (
           <span className="inline-flex">
-            <Button type="button" onClick={() => { if (shortKeep && !window.confirm(`This keeps only ${hms(keepLen)} of ${hms(pos.d)}. Save it anyway?`)) return; setAskFocus(true); }} disabled={busy || makeEdit.isPending || nothingToSave} className="h-10 shrink-0 gap-2 rounded-lg bg-[#053877] px-5 text-white hover:bg-[#0a4a99] disabled:pointer-events-none" data-testid="edit-make">
-              {busy || makeEdit.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><Library className="h-4 w-4" /> Save to Library</>}
+            <Button type="button" onClick={() => { if (shortKeep && !window.confirm(`This keeps only ${hms(keepLen)} of ${hms(pos.d)}. Save it anyway?`)) return; setZoom(false); setAskFocus(true); }} disabled={busy || makeEdit.isPending || nothingToSave} className="h-10 shrink-0 gap-2 rounded-lg bg-[#053877] px-5 text-white hover:bg-[#0a4a99] disabled:pointer-events-none" data-testid="edit-make">
+              {busy || makeEdit.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> Saving…</> : <><Library className="h-4 w-4" /> Save episode</>}
             </Button>
           </span>
         ))}
@@ -1275,17 +1315,24 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
         )}
       </div>
       <Dialog open={askFocus} onOpenChange={(o) => { if (!makeEdit.isPending) setAskFocus(o); }}>
-        <DialogContent className="max-w-md" data-testid="focus-ask">
+        <DialogContent className="max-w-md" data-testid="save-ask">
           <DialogHeader>
-            <DialogTitle className="text-balance">Want us to find spots where we focus on the speaker?</DialogTitle>
-            <DialogDescription>
-              When someone talks for a while, the picture moves in on them, then back out to everyone for the back-and-forth. With one person on camera, it frames them a little closer.
+            <DialogTitle>Save your episode</DialogTitle>
+            <DialogDescription className="text-pretty">
+              It will be {hms(Math.max(0, keepLen - cutTotal) + addedLen.sec)} long{addedLen.note}. We make a new copy in your Library, and your original stays as it is. It takes a few minutes.
             </DialogDescription>
           </DialogHeader>
+          <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3">
+            <Checkbox checked={zoom} onCheckedChange={(v) => setZoom(v === true)} disabled={makeEdit.isPending} className="mt-0.5" data-testid="focus-box" />
+            <span className="min-w-0">
+              <span className="block text-sm font-semibold text-foreground">Zoom in on whoever is talking</span>
+              <span className="mt-0.5 block text-[13px] text-muted-foreground">And back out when everyone talks.</span>
+            </span>
+          </label>
           <DialogFooter className="gap-2 sm:gap-2">
-            <Button type="button" variant="outline" onClick={() => makeEdit.mutate(false)} disabled={makeEdit.isPending} data-testid="focus-no">No, keep the full picture</Button>
-            <Button type="button" autoFocus onClick={() => makeEdit.mutate(true)} disabled={makeEdit.isPending} className="gap-2 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="focus-yes">
-              {makeEdit.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Yes, focus on the speaker
+            <Button type="button" variant="outline" onClick={() => setAskFocus(false)} disabled={makeEdit.isPending} data-testid="save-cancel">Keep editing</Button>
+            <Button type="button" autoFocus onClick={() => makeEdit.mutate(zoom)} disabled={makeEdit.isPending} className="gap-2 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="save-confirm">
+              {makeEdit.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : null} Save episode
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1300,7 +1347,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
     </>
   );
   const make = () => {
-    if (!title.trim()) { titleRef.current?.focus(); return toast({ title: "Give the clip a name", description: "It's the headline across the top of the clip." }); }
+    if (!title.trim()) { setNoName(true); titleRef.current?.focus(); return; }
     if (!formats.length) return toast({ title: "Pick at least one shape", description: "Vertical for Reels, TikTok and Shorts; square for the feed; wide for YouTube." });
     makeClip.mutate();
   };
@@ -1312,7 +1359,8 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
       </TimelineButton>
       <span className="text-xs font-semibold tabular-nums text-violet-700 dark:text-violet-300">{hms(len)}</span>
       <span className="mx-1 hidden h-6 w-px bg-border sm:block" aria-hidden />
-      <Input ref={titleRef} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") make(); }} maxLength={90} placeholder="3. Name the clip" className={`h-9 w-56 min-w-0 ${title.trim() ? "" : "border-violet-400 ring-2 ring-violet-200 dark:ring-violet-900"}`} data-testid="mark-title" />
+      <Input ref={titleRef} autoFocus value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") make(); }} maxLength={90} placeholder="3. Name the clip" required aria-describedby={title.trim() ? undefined : "mark-name-note"} aria-invalid={noName && !title.trim()} className={`h-9 w-56 min-w-0 ${title.trim() ? "" : noName ? "border-destructive ring-2 ring-destructive/20" : "border-violet-400 ring-2 ring-violet-200 dark:ring-violet-900"}`} data-testid="mark-title" />
+      {!title.trim() && <span id="mark-name-note" role={noName ? "alert" : undefined} className={`text-xs ${noName ? "font-semibold text-destructive" : "text-muted-foreground"}`} data-testid="mark-name-note">{noName ? "Give the clip a name first." : "Required"}</span>}
       <div className="flex gap-1" role="group" aria-label="Shapes">
         {CLIP_FORMATS.map((f) => {
           const on = formats.includes(f);
@@ -1415,7 +1463,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
                   <ArrowRightToLine className="h-4 w-4" /> End here
                 </TimelineButton>
                 {mark.in !== null && mark.out !== null ? finish : (
-                  <span className="hidden text-xs text-muted-foreground sm:inline" data-testid="mark-step">
+                  <span className="text-xs text-muted-foreground max-sm:basis-full" data-testid="mark-step">
                     {mark.in === null
                       ? "1. Move the playhead to where the clip starts, then press Start here."
                       : pos.t - mark.in > 180
@@ -1481,7 +1529,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
                   <TooltipTrigger asChild>
                     <button type="button" onClick={() => { if (sel) del(); setTrimming(false); setSplits([]); setSel(null); }} className="ml-1 inline-flex h-8 items-center rounded-lg bg-[#F0A71F] px-4 text-sm font-bold text-[#1a1200] hover:bg-[#f5b94a]" data-testid="tool-done">{sel ? `Take out ${secs(sel[1] - sel[0])}` : "Done"}</button>
                   </TooltipTrigger>
-                  <TooltipContent side="top" className="max-w-[15rem] text-xs">{sel ? "Takes the picked piece out of the episode." : "Finish this edit and keep going. Save to Library when they're all done."}</TooltipContent>
+                  <TooltipContent side="top" className="max-w-[15rem] text-xs">{sel ? "Takes the picked piece out of the episode." : "Finish this edit and keep going. Save episode when they're all done."}</TooltipContent>
                 </Tooltip>
               </>
             ) : undefined}
@@ -1497,7 +1545,7 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
           {ed?.status === "failed" ? (
             /has a guest/.test(ed.error ?? "") && [intro, outro].some((b) => b?.name?.startsWith("Guest card"))
               // The guest card is already on it: don't tell them to add what they just added.
-              ? <span className="text-destructive">We couldn't read the guest card yet. Press Save to Library again.</span>
+              ? <span className="text-destructive">We couldn't read the guest card yet. Press Save episode again.</span>
               : <span className="text-destructive">The last edit didn't work: {ed.error || "try again"}. </span>
           ) : null}
           {sug?.status === "failed" ? <span className="text-destructive">The suggestions didn't work: {sug.error || "try again"}.</span> : sug?.status === "done" && !(sug.items ?? []).length ? "The SI found nothing to cut: it starts and ends cleanly." : null}
@@ -1528,11 +1576,11 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
 }
 
 /** A round icon on an episode card, its name on hover. */
-function CardIcon({ tip, onClick, testid, children }: { tip: string; onClick: () => void; testid: string; children: React.ReactNode }) {
+function CardIcon({ tip, word, onClick, testid, children }: { tip: string; /** Said beside the picture: a phone has no tooltip. */ word: string; onClick: () => void; testid: string; children: React.ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" onClick={onClick} aria-label={tip} className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-foreground transition-colors hover:border-[#053877]/40 hover:bg-[#053877]/[0.06]" data-testid={testid}>{children}</button>
+        <button type="button" onClick={onClick} className="flex h-8 items-center justify-center gap-1.5 whitespace-nowrap rounded-sm border border-border px-2.5 text-xs font-semibold text-foreground transition-colors hover:border-[#053877]/40 hover:bg-[#053877]/[0.06]" data-testid={testid}>{children} {word}</button>
       </TooltipTrigger>
       <TooltipContent side="top" className="text-xs">{tip}</TooltipContent>
     </Tooltip>
@@ -1567,7 +1615,7 @@ function EpisodeMusicDialog({ open, onOpenChange, start, end, picked, onAdd }: {
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Music for the episode</DialogTitle>
-          <DialogDescription>Our own tracks, cleared for podcasts and YouTube. It's mixed in when you save to your Library.</DialogDescription>
+          <DialogDescription>Our own tracks, cleared for podcasts and YouTube. It's mixed in when you save the episode.</DialogDescription>
         </DialogHeader>
         <p className="text-xs font-semibold text-muted-foreground">Where</p>
         <div className="grid grid-cols-2 gap-2">
@@ -2266,6 +2314,8 @@ export function PostStudio() {
     return () => { window.removeEventListener("keydown", esc); document.body.style.overflow = was; };
   }, [focus]);
   const [epSource, setEpSource] = useState<"clean" | "original">("clean");
+  // Opens on the version they were cutting last.
+  useEffect(() => { if (rec) setEpSource(lastEdited(rec.id, rec.editDraft)); }, [rec?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const epRef = useRef<HTMLVideoElement>(null);
   // What to make: remembered for next time, since a show tends to want the same.
   // Shapes start empty every time (a pre-ticked one meant ticking another to untick it);
@@ -2431,19 +2481,19 @@ export function PostStudio() {
                   <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-bold ${chip.c}`}>{chip.t}</span>
                   {r.durationSec > 0 && <span className="absolute bottom-2 right-2 rounded bg-black/70 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-white">{stamp(r.durationSec)}</span>}
                 </button>
-                <div className="flex items-start gap-2 p-3">
-                  <div className="min-w-0 flex-1">
+                <div className="flex flex-1 flex-col justify-between gap-2.5 p-3">
+                  <div className="min-w-0">
                     <p className="line-clamp-2 text-sm font-semibold leading-snug text-card-foreground" title={r.title}>{r.title || "Session"}</p>
                     <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{new Date(r.startedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}</p>
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex gap-1.5">
                     {clipped ? (
                       <>
-                        <CardIcon tip="Make a clip" onClick={() => open(r.id, "clip")} testid={`post-episode-clip-${r.id}`}><Clapperboard className="h-4 w-4" /></CardIcon>
-                        <CardIcon tip="Edit episode" onClick={() => open(r.id, "edit")} testid={`post-episode-edit-${r.id}`}><Pencil className="h-4 w-4" /></CardIcon>
+                        <CardIcon tip="Make a clip" word="Clip" onClick={() => open(r.id, "clip")} testid={`post-episode-clip-${r.id}`}><Clapperboard className="h-4 w-4" /></CardIcon>
+                        <CardIcon tip="Edit episode" word="Edit" onClick={() => open(r.id, "edit")} testid={`post-episode-edit-${r.id}`}><Pencil className="h-4 w-4" /></CardIcon>
                       </>
                     ) : (
-                      <CardIcon tip={busyR ? "See how it's going" : "Start Pōstify: clips and a clean episode"} onClick={() => open(r.id)} testid={`post-episode-start-${r.id}`}><Wand2 className="h-4 w-4" /></CardIcon>
+                      <CardIcon tip={busyR ? "See how it's going" : "Clips and a clean episode"} word={busyR ? "See progress" : "Pōstify"} onClick={() => open(r.id)} testid={`post-episode-start-${r.id}`}><Wand2 className="h-4 w-4" /></CardIcon>
                     )}
                   </div>
                 </div>
@@ -2484,6 +2534,8 @@ export function PostStudio() {
   const outCount = (clean?.fillers ?? 0) + (clean?.falseStarts ?? 0);
   const mixNow = parseMusicMix(rec.musicMix);
   const musicName = mixNow?.status === "done" ? musicList.data?.find((t) => t.key === mixNow.key)?.name ?? "" : "";
+  // Music is optional: with everything else finished, it is finished.
+  const cleanSettled = clean?.status === "done" || clean?.status === "failed";
   const pipelineDone = done && clean?.status === "done" && (mixNow?.status === "done" || mixNow?.status === "skipped");
   // The editor, once the episode itself is in the player (its timeline hooks onto that video).
   const editing = done && !intro && view === "episode";
@@ -2676,7 +2728,7 @@ export function PostStudio() {
   );
   // At the right of the editor's toolbar (Andrew, 27 Nov: "all the way to the right, we can put 'Add Music'"): what's
   // still waiting, or All done. It opens the pipeline and every number.
-  const waiting = !done ? "" : mixNow?.status !== "done" && mixNow?.status !== "skipped" ? "Add music" : clean?.status !== "done" ? "Clean episode on its way" : "";
+  const waiting = !done ? "" : mixNow?.status !== "done" && mixNow?.status !== "skipped" ? "Music for clips" : !cleanSettled ? "Clean episode on its way" : "";
   const statusEl = (
     <button type="button" onClick={() => setPipeDialog(true)} className="ml-auto flex min-w-0 shrink-0 items-center gap-2 rounded-full border border-border bg-card py-1 pl-1 pr-3 text-left hover:border-emerald-500/50" data-testid="pipeline-done">
       <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white ${waiting ? "bg-[#F0A71F]" : "bg-emerald-500"}`}>{waiting ? <Music2 className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}</span>
@@ -2703,7 +2755,7 @@ export function PostStudio() {
           <ArrowLeft className="h-4 w-4" /> Library
         </button>
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2 max-sm:flex-wrap">
             {editing ? (
               // In the editor they're already in this episode (the Library is how to open another).
               <span className="flex min-w-0 items-center gap-2 px-1" data-testid="post-episode-title">
@@ -2785,7 +2837,7 @@ export function PostStudio() {
       <Dialog open={pipeDialog} onOpenChange={(o) => { setPipeDialog(o); if (!o) setMusicOpen(false); }}>
         <DialogContent className="max-h-[92vh] max-w-4xl overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{pipelineDone ? "All done" : "Almost there"}</DialogTitle>
+            <DialogTitle>{done && cleanSettled ? "All done" : "Almost there"}</DialogTitle>
             <DialogDescription>{rec.title || "This episode"}</DialogDescription>
           </DialogHeader>
           {/* Wide: the steps on the left; the music to pick (when it's asked for) and the numbers on the right. */}

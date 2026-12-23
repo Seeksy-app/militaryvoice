@@ -168,7 +168,7 @@ function Library_({ socialAccounts }: { socialAccounts?: string | null }) {
 
       {open !== TUTORIALS && (clips?.length ?? 0) > 0 && (
         <p className="mt-6 text-center text-[13px] text-muted-foreground">
-          Your clips have moved:{" "}
+          Looking for your clips? They're in{" "}
           <a href={clipsHref()} className="font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="library-clips-moved">Pōstify → Clips</a>
         </p>
       )}

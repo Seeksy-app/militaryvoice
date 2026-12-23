@@ -20,10 +20,10 @@ export function ClipsScreen() {
   const n = clips?.length ?? 0;
   return (
     <section className="mt-4" data-testid="clips-screen">
-      <div className="mb-4 flex items-end justify-between gap-3">
+      <div className="mb-4 flex items-end justify-between gap-3 max-sm:flex-col max-sm:items-start">
         <div className="min-w-0">
           <h1 className="text-[28px] font-semibold tracking-tight" style={HEAD}>Clips</h1>
-          <p className="text-[14px] text-muted-foreground text-balance">{n ? `${n} ${n === 1 ? "clip" : "clips"} Pōstify made from your recordings. Post one, trim it or change its title.` : "The short clips Pōstify makes from your recordings show up here."}</p>
+          <p className="text-[14px] text-muted-foreground sm:text-balance">{n ? `${n} ${n === 1 ? "clip" : "clips"} Pōstify made from your recordings. Post one, trim it or change its title.` : "The short clips Pōstify makes from your recordings show up here."}</p>
         </div>
         <a href="/host/dashboard/postify" className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-[#053877] px-4 text-[14px] font-semibold text-white hover:bg-[#0a4aa0]" data-testid="clips-make"><Wand2 className="h-4 w-4" /> Make clips</a>
       </div>

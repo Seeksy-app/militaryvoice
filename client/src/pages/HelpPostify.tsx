@@ -22,7 +22,7 @@ export default function HelpPostify() {
         eyebrow="Help · Pōstify"
         title="Edit your episode and clips in Pōstify"
         lead={<>Pōstify makes short clips from your video and a clean episode with the ums and dead air taken out. You can also edit the episode yourself: trim the ends, take out a section, add music, an intro and an outro. Your original is never changed.</>}
-        toc={[["#open", "Open an episode"], ["#trim", "Trim the start and end"], ["#split", "Take out a section"], ["#edits", "Your edits and drafts"], ["#save", "Save to Library"], ["#music", "Music for the episode"], ["#intro", "Intro and outro"], ["#clips", "Your clips"], ["#post", "Posting"], ["#support", "Help and contact"]]}
+        toc={[["#open", "Open an episode"], ["#trim", "Trim the start and end"], ["#split", "Take out a section"], ["#edits", "Your edits and drafts"], ["#save", "Save your episode"], ["#music", "Music for the episode"], ["#intro", "Intro and outro"], ["#clips", "Your clips"], ["#post", "Posting"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="open" title="Open an episode">
           <HelpStep k="a">Press <strong>Pōstify</strong> in the menu. Under <strong>Pick an episode</strong>, choose one.</HelpStep>
@@ -55,13 +55,13 @@ export default function HelpPostify() {
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>Click an edit to play from there.</li>
             <li>Press its <strong>✕</strong> to undo just that one. <strong>Undo all</strong> starts over.</li>
-            <li>Your work saves as you go. You'll see <strong>Draft saved</strong>.</li>
-            <li><strong>Save &amp; close</strong> keeps your edits and takes you to your Library. Open the episode again to carry on where you left off. Nothing is made yet.</li>
+            <li>Your work is kept as you go. You'll see <strong>Draft saved</strong>. Leave whenever you like, and open the episode again to carry on where you left off. Nothing is made until you save the episode.</li>
+            <li><strong>Clean</strong> and <strong>Original</strong> each keep their own edits on the device you're using.</li>
           </ul>
         </HelpSection>
 
-        <HelpSection n={5} id="save" title="Save to Library">
-          <HelpStep k="a">When your edits are done, press <strong>Save to Library</strong>.</HelpStep>
+        <HelpSection n={5} id="save" title="Save your episode">
+          <HelpStep k="a">When your edits are done, press <strong>Save episode</strong>. To move the picture in on each speaker, check <strong>Zoom in on whoever is talking</strong>. Then press <strong>Save episode</strong>.</HelpStep>
           <HelpStep k="b">It takes a few minutes. You can close the page; it keeps going.</HelpStep>
           <HelpStep k="c">It lands in your Library as a new copy, <strong>Edited</strong>, next to your original. The original isn't touched.</HelpStep>
           <HelpNote>Nothing goes to your podcast yet. When you're happy with it, press <strong>⋯</strong> on it in your Library and choose <strong>Add as an episode</strong>.</HelpNote>
@@ -73,7 +73,7 @@ export default function HelpPostify() {
           <HelpStep k="b"><strong>Where</strong>: <em>The opening</em> (first 30 seconds), <em>The close</em> (last 30 seconds), <em>The piece I picked</em> (split, then click a piece first), or <em>The whole episode</em> (quietly, all the way through).</HelpStep>
           <HelpStep k="c"><strong>How loud</strong>: <em>Under the voices</em> (soft, while people talk), or <em>Full</em> (for a part with no talking).</HelpStep>
           <HelpStep k="d">Press play to hear a <strong>Track</strong>, pick one, then press <strong>Add</strong>.</HelpStep>
-          <p className="mt-3">It shows in Your edits, where you can undo it. It's mixed in when you save to your Library. Add more than one if you like: one for the opening, another for the close.</p>
+          <p className="mt-3">It shows in Your edits, where you can undo it. It's mixed in when you save the episode. Add more than one if you like: one for the opening, another for the close.</p>
         </HelpSection>
 
         <HelpSection n={7} id="intro" title="Intro and outro">
@@ -111,6 +111,7 @@ export default function HelpPostify() {
         <HelpSection n={9} id="post" title="Posting">
           <ul className="list-disc space-y-2 pl-5">
             <li><strong>Clips</strong> go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press <strong>Post</strong> on a clip, check the accounts, pick the shape, write what to say, and choose <strong>Next open slot</strong>, <strong>Now</strong> or <strong>Pick a time</strong>.</li>
+            <li><strong>The thumbnail</strong> is the picture that goes out with your post. Press it to see it large, press <strong>Another frame</strong> to try others, and press any you've looked at to go back to it. Then press <strong>Use this picture</strong>. On Instagram it's the Reel cover.</li>
             <li><strong>A whole episode</strong> goes to YouTube only. Instagram takes videos up to 15 minutes, and short videos do better on the other apps. So for Instagram, TikTok, Facebook, LinkedIn, X and Threads, post the episode's clips: <strong>Choose clips to post →</strong> takes you to them.</li>
             <li><strong>A picture:</strong> on <strong>Social media post</strong>, press <strong>Create</strong>, then <strong>Choose an image</strong>. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a <strong>Download</strong> link. The <strong>×</strong> takes a picture off your list; posts you already made with it stay up.</li>
             <li>Nothing goes out until you press the button. Everything you've sent or scheduled is on your <strong>Calendar</strong>.</li>
