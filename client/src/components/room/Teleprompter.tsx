@@ -239,13 +239,13 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
           </div>
         </div>
       ) : (
-        <div className="flex items-center gap-1.5">
+        <div className={`flex items-center gap-1.5 ${current ? "" : "flex-wrap"}`}>
           {list.length > 0 && (
             <DropdownMenu onOpenChange={(o) => { if (!o) setSure(""); }}>
               <DropdownMenuTrigger asChild>
-                <button type="button" className={`${ghost} min-w-0 border border-[#d0d5dd] bg-white text-[#344054] hover:bg-[#f9fafb]`} data-testid="scripts-open">
+                <button type="button" className={`${ghost} min-w-0 border border-[#d0d5dd] bg-white text-[#344054] hover:bg-[#f9fafb]`} aria-label={current ? undefined : `Saved scripts, ${list.length}`} data-testid="scripts-open">
                   <FileText className="h-4 w-4 shrink-0" />
-                  <span className="truncate">{current ? current.name : "Saved scripts"}</span>
+                  <span className="truncate">{current ? current.name : "Scripts"}</span>
                   {!current && <span className="text-[#667085]">{list.length}</span>}
                   <ChevronDown className="h-3.5 w-3.5 shrink-0" />
                 </button>
@@ -277,7 +277,7 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
             <span className="inline-flex shrink-0 items-center gap-1 px-1 text-[12px] text-[#667085]" data-testid="script-saved"><Check className="h-3.5 w-3.5" />Saved</span>
           ) : text.trim() ? (
             <button type="button" onClick={() => setNaming(firstLine(text))} className={`${ghost} shrink-0 whitespace-nowrap border border-[#d0d5dd] bg-white text-[#344054] hover:bg-[#f9fafb]`} data-testid="script-save-as">
-              <Plus className="h-3.5 w-3.5" />Save as script
+              Save as script
             </button>
           ) : null}
         </div>

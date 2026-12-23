@@ -500,7 +500,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
       {renaming && <Rename c={renaming} onClose={() => setRenaming(null)} onSaved={async () => { await q.refetch(); setRenaming(null); }} />}
       {deleting && (
         <Dialog title={`Delete ${deleting.name}?`} onClose={() => setDeleting(null)} testId="studio-delete">
-          <p className="text-sm text-muted-foreground">This studio goes from your list for good. Your recordings stay in your Library.</p>
+          <p className="text-sm text-muted-foreground">This studio goes from your list for good. Its teleprompter notes go too. Your saved scripts stay, and your recordings stay in your Library.</p>
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" onClick={() => setDeleting(null)} className="h-10 rounded-full border border-border bg-card px-4 text-sm font-semibold hover:bg-muted">Cancel</button>
             <button type="button" onClick={() => { const c = deleting; setDeleting(null); void act(() => apiRequest("DELETE", `${KEY}/${c.id}`)); }} className="h-10 rounded-full bg-[#d92d20] px-4 text-sm font-bold text-white" data-testid="setup-delete-go">Delete</button>
