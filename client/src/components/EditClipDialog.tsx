@@ -118,7 +118,7 @@ type Shapes<T> = Partial<Record<ClipShape, T>>;
 type Job = { key: string; need: string[]; draw: (got: HTMLCanvasElement[]) => void };
 
 function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; setTab: (t: EditTab) => void; held: { dirty: boolean; busy: boolean }; onDone: () => void }) {
-  const { toast } = useToast();
+  const { toast, dismiss } = useToast();
   const qc = useQueryClient();
   const poster = readPoster(c), pictures = canPick(c);
   const shapes = CLIP_SHAPES.filter((s) => shapeFile(c, s));
@@ -482,6 +482,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     /** again: the update that didn't finish, once more, with nothing new. */
     mutationFn: async (again: boolean) => {
       stopper.current();
+      dismiss(); // what an earlier try said isn't true anymore
       if (!again) for (let i = 0; i < thumbs.length; i++) { setStep(newVideo ? "Saving…" : `Saving ${i + 1} of ${thumbs.length}…`); await saveThumb(thumbs[i]); }
       if (!again && !newVideo && !newCaption) return false;
       setStep(again || newVideo ? "Starting…" : "Saving…");
