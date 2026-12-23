@@ -5936,7 +5936,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: To use a script you saved, press Scripts above your notes and pick it, like Episode 13. With a script open, the button shows its name."
+    "5 Step 5: To use a script you saved, press Scripts above your notes and pick it, like Episode 13. For a new one, press Start a blank script. We save what's in your notes first."
    ],
    [
     "li",
@@ -5964,19 +5964,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "You want to write a new script."
-   ],
-   [
-    "dd",
-    "Press Scripts, then Start a blank script. We save what's in your notes first."
-   ],
-   [
-    "dt",
     "Your notes changed, or a script looks gone."
    ],
    [
     "dd",
-    "Your studio may have been open in two windows. Press Scripts and look for Replaced notes."
+    "Your studio may be open in another window. If so, your words were saved: press Scripts and pick Replaced notes, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours."
    ],
    [
     "dt",
@@ -5985,14 +5977,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "dd",
     "Videos stay with the studio you added them in. Open that studio, or add the video to this one."
-   ],
-   [
-    "dt",
-    "Your notes changed on their own."
-   ],
-   [
-    "dd",
-    "Your studio may be open in another window. If so, your words were saved: press Scripts above your notes and pick Replaced notes, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours."
    ],
    [
     "h2",
