@@ -2641,7 +2641,7 @@ export function PostStudio() {
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-6 text-center text-white">
                 <p className="text-2xl font-extrabold leading-tight sm:text-[28px]">Ready for Pōstify</p>
                 <p className="text-balance text-sm text-white/80 sm:text-[15px]" data-testid="post-ready-gets">{oneClip ? "Your clip" : `${clipsN} clips`} with captions, in three shapes, and a clean&nbsp;episode.</p>
-                <p className="text-balance text-xs text-white/60 sm:text-sm" data-testid="post-ready-time">It takes about {minutes} minutes. We email you when it's&nbsp;done.</p>
+                <p className="text-balance text-xs text-white/60 sm:text-sm" data-testid="post-ready-time">It takes about {minutes} minutes. You can leave this&nbsp;page.</p>
                 <div className="mt-3">
                   {!affordable(rec) ? (
                     <ChoosePlan beta={beta} plan={plan} />

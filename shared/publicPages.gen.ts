@@ -2716,7 +2716,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: Wait a few minutes. You can leave this page; we email you when your clips are ready."
+    "5 Step 5: Wait a few minutes. You can leave this page. Your clips will be in Pōstify when they're ready."
    ],
    [
     "li",

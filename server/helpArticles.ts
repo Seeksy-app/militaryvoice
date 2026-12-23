@@ -59,7 +59,7 @@ Your first episode is free. After that, each one uses credits from your plan.
 2 Step 2: Drop your video into Add a recording, or pick an episode under From your podcast.
 3 Step 3: Want plain captions instead of animated ones? Press Options and pick Classic.
 4 Step 4: Press Start Pōstify.
-5 Step 5: Wait a few minutes. You can leave this page; we email you when your clips are ready.
+5 Step 5: Wait a few minutes. You can leave this page. Your clips will be in Pōstify when they're ready.
 6 Step 6: In the menu, under Pōstify, press Clips. Press a clip to play it.
 7 Step 7: To change a clip's words or captions, press ⋯ under it, then Edit text and captions.
 If something goes wrong

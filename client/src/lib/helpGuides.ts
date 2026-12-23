@@ -101,7 +101,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Drop your video into **Add a recording**, or pick an episode under **From your podcast**.", shot: "clips-with-captions-2.webp", alt: "The Add a recording box, highlighted" },
       { text: "Want plain captions instead of animated ones? Press **Options** and pick **Classic**.", shot: "clips-with-captions-3.webp", alt: "Options open, with the Captions list" },
       { text: "Press **Start Pōstify**.", shot: "clips-with-captions-4.webp", alt: "Ready for Pōstify, with Start Pōstify highlighted" },
-      { text: "Wait a few minutes. You can leave this page; we email you when your clips are ready.", shot: "clips-with-captions-5.webp", alt: "The steps Pōstify works through, with the current one turning" },
+      { text: "Wait a few minutes. You can leave this page. Your clips will be in Pōstify when they're ready.", shot: "clips-with-captions-5.webp", alt: "The steps Pōstify works through, with the current one turning" },
       { text: "In the menu, under **Pōstify**, press **Clips**. Press a clip to play it.", shot: "clips-with-captions-6.webp", alt: "Your clips, with Clips highlighted in the menu" },
       { text: "To change a clip's words or captions, press **⋯** under it, then **Edit text and captions**.", shot: "clips-with-captions-7.webp", alt: "A clip's ⋯ menu open, with Edit text and captions highlighted" },
     ],
