@@ -66,10 +66,108 @@ export function analyzeFrame(gray: Uint8Array, w: number, h: number): FrameAnaly
 // name card in its lower corner. analyzeFrame looks for two panels filling the frame with a dark divider, so it never saw
 // these, and the vertical clips cropped to one face. findTiles finds the two tiles themselves, whole, name cards included.
 export type Tile = { x: number; y: number; w: number; h: number };
-export type TileAnalysis = { ok: true; left: Tile; right: Tile } | { ok: false; why: string };
+/** edges: found by their outlines, not against one flat colour, so whoever asks should see them move too (studioTiles). */
+export type TileAnalysis = { ok: true; left: Tile; right: Tile; edges?: true } | { ok: false; why: string };
 
-/** Two framed tiles side by side on a flat background, from one RGB frame (3 bytes a pixel). Boxes are in frame pixels. */
+/** Two framed tiles side by side, from one RGB frame (3 bytes a pixel): on one flat colour, else on a fade or a picture. Boxes are in frame pixels. */
 export function findTiles(rgb: Uint8Array, w: number, h: number): TileAnalysis {
+  const flat = onFlat(rgb, w, h), lines = byEdges(rgb, w, h);
+  if (!flat.ok) return lines ?? flat;
+  // Both ways found the same two, but the flat way ended one early or late (a white name card on a light background, or a
+  // fade): the outlines have the whole of them. A pixel or two apart, nothing changes.
+  const near = (a: Tile, b: Tile) => [a.x - b.x, a.y - b.y, a.x + a.w - b.x - b.w, a.y + a.h - b.y - b.h].every((d) => Math.abs(d) <= w * 0.012);
+  const same = (a: Tile, b: Tile) => {
+    const x = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x), y = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return x > 0 && y > 0 && x * y >= 0.8 * Math.min(a.w * a.h, b.w * b.h);
+  };
+  if (lines?.ok && !(near(flat.left, lines.left) && near(flat.right, lines.right)) && same(flat.left, lines.left) && same(flat.right, lines.right)) return { ok: true, left: lines.left, right: lines.right };
+  // One much shorter than the other and off to one end of it: part of a row of four, not two people. (An upright phone is
+  // shorter too, but it sits in the middle.)
+  const [a, b] = [flat.left, flat.right], tall = Math.max(a.h, b.h);
+  if (Math.min(a.h, b.h) < tall * 0.82 && Math.abs(a.y + a.h / 2 - b.y - b.h / 2) > tall * 0.15) return { ok: false, why: "tiles don't line up" };
+  return flat;
+}
+
+/**
+ * On a fade or a picture (Andrew's bigger boxes, 23 Dec 2026) no colour says what's behind, so the tiles are found by their
+ * outlines: two boxes of one size, side by side, level with each other, with all eight sides straight and ending where the
+ * box does. A window frame, a spreadsheet or a shelf has lines that run on past the corners, so it isn't taken for two people.
+ */
+function byEdges(rgb: Uint8Array, w: number, h: number): TileAnalysis | null {
+  const step = (i: number, j: number) => Math.max(Math.abs(rgb[i] - rgb[j]), Math.abs(rgb[i + 1] - rgb[j + 1]), Math.abs(rgb[i + 2] - rgb[j + 2])) > 12;
+  // Running counts of "the picture changes here", down each column and along each row, so any side is one subtraction.
+  const down = new Uint16Array(w * (h + 1)), along = new Uint16Array((w + 1) * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 3;
+    down[(y + 1) * w + x] = down[y * w + x] + (x > 0 && x < w - 1 && step(i - 3, i + 3) ? 1 : 0);
+    along[y * (w + 1) + x + 1] = along[y * (w + 1) + x] + (y > 0 && y < h - 1 && step(i - w * 3, i + w * 3) ? 1 : 0);
+  }
+  /** How much of a side from a to b has a change across it (0 to 1), the best of the lines right beside it. */
+  const col = (x: number, a: number, b: number) => { let m = 0; for (let k = Math.max(0, x - 1); k <= Math.min(w - 1, x + 1); k++) m = Math.max(m, down[(b + 1) * w + k] - down[a * w + k]); return b >= a ? m / (b - a + 1) : 0; };
+  const row = (y: number, a: number, b: number) => { let m = 0; for (let k = Math.max(0, y - 1); k <= Math.min(h - 1, y + 1); k++) m = Math.max(m, along[k * (w + 1) + b + 1] - along[k * (w + 1) + a]); return b >= a ? m / (b - a + 1) : 0; };
+  // Upright lines across the middle of the frame: the only places a tile's side can be.
+  const y0 = Math.round(h * 0.4), y1 = Math.round(h * 0.6);
+  const at = Array.from({ length: w }, (_, x) => (down[(y1 + 1) * w + x] - down[y0 * w + x]) / (y1 - y0 + 1));
+  let lines = at.map((v, x) => ({ v, x })).filter(({ v, x }) => v >= SIDE && v >= (at[x - 1] ?? 0) && v > (at[x + 1] ?? 0));
+  if (lines.length > 60) lines = lines.sort((a, b) => b.v - a.v).slice(0, 60).sort((a, b) => a.x - b.x);
+  let best: { score: number; l: Tile; r: Tile } | null = null;
+  for (const { x: la } of lines) for (const { x: lb } of lines) {
+    const lw = lb - la;
+    if (lw < w * 0.2 || lw > w * 0.5) continue;
+    for (const { x: ra } of lines) {
+      if (ra - lb < w * 0.006 || ra - lb > w * 0.12) continue;
+      for (const { x: rb } of lines) {
+        const rw = rb - ra;
+        if (Math.abs(rw - lw) > Math.max(3, w * 0.008)) continue;
+        const inset = Math.round(lw * 0.06); // rounded corners
+        // The top and bottom both boxes share. One of the two may be faint: a dark jacket on a dark background.
+        const both = (k: number) => { const l = row(k, la + inset, lb - inset), r = row(k, ra + inset, rb - inset); return { lo: Math.min(l, r), hi: Math.max(l, r) }; };
+        // Of lines as good as each other, the one inside: never a sliver of the background in somebody's picture.
+        const level = (from: number, to: number, last: boolean) => {
+          let y = -1, v = 0;
+          for (let k = from; k <= to; k++) { const s = both(k); if (s.hi >= SIDE && s.lo + s.hi > v) { v = s.lo + s.hi; y = k; } }
+          for (const top = y; last && y >= 0 && y < Math.min(to, top + 3);) { const s = both(y + 1); if (s.lo + s.hi < v - 0.02) break; y++; }
+          return { y, v: v / 2, lo: y < 0 ? 0 : both(y).lo };
+        };
+        const t = level(1, Math.round(h * 0.42), true), b = level(Math.round(h * 0.58), h - 2, false);
+        if (t.y < 0 || b.y < 0 || b.y - t.y < h * 0.25) continue;
+        const iy = Math.round((b.y - t.y) * 0.06), sides = [la, lb, ra, rb].map((x) => col(x, t.y + iy, b.y - iy));
+        if ([...sides, t.lo, b.lo].filter((v) => v < SIDE).length > 1) continue;
+        const score = (sides.reduce((x, y) => x + y, 0) / 4 + (t.v + b.v) / 2) / 2;
+        if (score < LOOKS || (best && score <= best.score)) continue;
+        // Three or four people: another box the same gap away, or a line right across both boxes.
+        const gap = ra - lb;
+        const third = [la - gap - lw, rb + gap + rw, ...(gap >= w * 0.0125 ? [la - gap, rb + gap] : [])];
+        if (third.some((x) => x > 2 && x < w - 3 && col(x, t.y + iy, b.y - iy) >= SIDE)) continue;
+        let split = 0;
+        for (let k = t.y + 2 * iy; k <= b.y - 2 * iy && !split; k++) { const s = both(k); if (s.lo >= 0.8 || (s.hi >= 0.95 && s.lo >= 0.4)) split = k; }
+        if (split) continue;
+        // A side is where the top and the bottom end, not a stripe on somebody's shirt or the next box along.
+        const foot = b.y, runsOn = (a: number, b: number) => b - a >= 2 && row(t.y, a, b) >= 0.8 && row(foot, a, b) >= 0.8;
+        if (runsOn(Math.max(1, la - 12), la - 3) || runsOn(rb + 3, Math.min(w - 2, rb + 12)) || runsOn(lb + 2, ra - 2)) continue;
+        // Past the corners the lines stop. A photo behind can happen to have an edge or two there, a window or a table has them all round.
+        const goes = (v: number, len: number) => len >= 5 && v >= 0.6;
+        const up = [la, lb, ra, rb].flatMap((x) => [goes(col(x, 1, t.y - 3), t.y - 3), goes(col(x, b.y + 3, h - 2), h - 4 - b.y)]).filter(Boolean).length;
+        const across = [t.y, b.y].flatMap((y) => [goes(row(y, 1, la - 3), la - 3), goes(row(y, rb + 3, w - 2), w - 4 - rb)]).filter(Boolean).length;
+        if (up > 3 || across > 2 || up + across > 4) continue;
+        best = { score, l: { x: la, y: t.y, w: lw - 1, h: b.y - t.y }, r: { x: ra, y: t.y, w: rw - 1, h: b.y - t.y } };
+      }
+    }
+  }
+  if (!best || !live(rgb, w, best.l) || !live(rgb, w, best.r)) return null;
+  return { ok: true, left: best.l, right: best.r, edges: true };
+}
+/** Least of a side that must show, and of all of them together. */
+const SIDE = 0.6, LOOKS = 0.9;
+/** A live picture in the tile, not a flat card. */
+function live(rgb: Uint8Array, w: number, t: Tile): boolean {
+  const v: number[] = [];
+  for (let y = t.y; y < t.y + t.h; y += 3) for (let x = t.x; x < t.x + t.w; x += 3) { const i = (y * w + x) * 3; v.push(0.299 * rgb[i] + 0.587 * rgb[i + 1] + 0.114 * rgb[i + 2]); }
+  const m = mean(v);
+  return Math.sqrt(mean(v.map((p) => (p - m) ** 2))) > 18;
+}
+
+function onFlat(rgb: Uint8Array, w: number, h: number): TileAnalysis {
   const at = (x: number, y: number) => (y * w + x) * 3;
   // The background: the top band of the frame, which must be one flat colour.
   const top: number[][] = [[], [], []];

@@ -65,7 +65,7 @@ import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
-import { asFrame, captionSpot, findPair, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn } from "./pairFrame.js";
+import { asFrame, captionSpot, findPair, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -1807,6 +1807,12 @@ export async function studioTiles(source: string, atSec: number, endSec = atSec)
     const one = await look(atSec + 1);
     if (!one.pair) return null;
     const { pair } = one;
+    // Found by their outlines alone: only two people when both boxes move, so two cards on a shared screen never count.
+    if (pair.edges) {
+      const later = await Promise.all([2.5, 4].map((d) => look(atSec + d).catch(() => null)));
+      const same = later.filter((x) => x && samePair(pair, x.pair, one.w));
+      if (![pair.first, pair.second].every((t) => same.some((x) => movesIn(one.rgb, x!.rgb, one.w, t)))) return null;
+    }
     const steady = pair.from === "side" || endSec - atSec < 4
       || (await Promise.all([(atSec + endSec) / 2, endSec - 1.5].map((t) => look(t).then((x) => samePair(pair, x.pair, one.w)).catch(() => false)))).every(Boolean);
     const kx = fw / one.w, ky = fh / one.h;
@@ -2037,7 +2043,7 @@ async function handleLayoutProbe(job: Job): Promise<void> {
       if (!a.ok) {
         const c = await sharp(file).removeAlpha().raw().toBuffer({ resolveWithObject: true });
         const st = findTiles(new Uint8Array(c.data), c.info.width, c.info.height);
-        if (st.ok) a = { ok: true, left: st.left.x, right: st.right.x + st.right.w - 1, top: Math.min(st.left.y, st.right.y), bottom: Math.max(st.left.y + st.left.h, st.right.y + st.right.h) - 1, divider: Math.round((st.left.x + st.left.w + st.right.x) / 2) };
+        if (st.ok && !st.edges) a = { ok: true, left: st.left.x, right: st.right.x + st.right.w - 1, top: Math.min(st.left.y, st.right.y), bottom: Math.max(st.left.y + st.left.h, st.right.y + st.right.h) - 1, divider: Math.round((st.left.x + st.left.w + st.right.x) / 2) };
       }
       if (a.ok) seen.push({ t, a, data: new Uint8Array(data), width: info.width });
     }

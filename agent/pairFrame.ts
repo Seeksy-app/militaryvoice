@@ -4,25 +4,37 @@
 import { findTiles, type Tile } from "./layoutDetect.js";
 
 export type Box = { x: number; y: number; w: number; h: number };
-export type Pair = { from: "side" | "stacked"; first: Tile; second: Tile };
+/** edges: found by their outlines (a fade or a picture behind them), so nothing yet says they are people: see movesIn. */
+export type Pair = { from: "side" | "stacked"; first: Tile; second: Tile; edges?: true };
 
-/** Two framed tiles on a flat background, beside each other or one above the other. first: the left or top one. */
+/** Two framed tiles, beside each other or one above the other. first: the left or top one. */
 export function findPair(rgb: Uint8Array, w: number, h: number): Pair | null {
   const side = findTiles(rgb, w, h);
-  if (side.ok) return { from: "side", first: side.left, second: side.right };
+  if (side.ok) return { from: "side", first: side.left, second: side.right, ...(side.edges && { edges: true as const }) };
   // Turned on its side, a stack is two tiles beside each other.
   const t = new Uint8Array(rgb.length);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) t[(x * h + y) * 3 + c] = rgb[(y * w + x) * 3 + c];
   const up = findTiles(t, h, w);
   if (!up.ok) return null;
   const back = (b: Tile): Tile => ({ x: b.y, y: b.x, w: b.h, h: b.w });
-  return { from: "stacked", first: back(up.left), second: back(up.right) };
+  return { from: "stacked", first: back(up.left), second: back(up.right), ...(up.edges && { edges: true as const }) };
 }
 
 /** The same two tiles in the same places (a scene that didn't change between two frames). */
 export function samePair(a: Pair | null, b: Pair | null, w: number): boolean {
   if (!a || !b || a.from !== b.from) return false;
   return (["first", "second"] as const).every((k) => (["x", "y", "w", "h"] as const).every((d) => Math.abs(a[k][d] - b[k][d]) <= w * 0.03));
+}
+
+/** Whether something moves in this box between two frames: a person does, a slide, a web page or a photo doesn't. */
+export function movesIn(a: Uint8Array, b: Uint8Array, w: number, t: Box): boolean {
+  let n = 0, moved = 0;
+  for (let y = t.y; y < t.y + t.h; y += 2) for (let x = t.x; x < t.x + t.w; x += 2) {
+    const i = (y * w + x) * 3;
+    n++;
+    if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 36) moved++;
+  }
+  return n > 0 && moved / n > 0.004;
 }
 
 /**
