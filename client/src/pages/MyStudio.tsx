@@ -2103,7 +2103,7 @@ export function GoLiveSheet({ studio, onClose, onAdd }: { studio: Studio; onClos
             )}
             {studio.youtube && <button type="button" onClick={() => void patch({ youtubeOn: !studio.youtubeOn })} disabled={busy !== ""} aria-pressed={ytOn} className={`h-9 shrink-0 rounded-xl px-3 text-sm font-bold disabled:opacity-60 sm:px-4 ${ytOn ? "text-white" : "border border-[#d0d5dd] bg-white"}`} style={ytOn ? { background: NAVY } : undefined} data-testid="golive-youtube">{ytOn ? "Selected" : "Select"}</button>}
           </div>
-          {!studio.youtube && (!canConnect || pasting) && <div className="mt-3 pl-[60px]"><YoutubeKeyForm compact onSaved={() => { if (!studio.youtubeOn) void patch({ youtubeOn: true }); }} /></div>}
+          {!studio.youtube && (!canConnect || pasting) && <div className="mt-3 sm:pl-[60px]"><YoutubeKeyForm compact onSaved={() => { if (!studio.youtubeOn) void patch({ youtubeOn: true }); }} /></div>}
         </div>
         <GoLiveLinkedinRow />
         <div className={`rounded-2xl border p-4 ${studio.streams.some((s) => s.on) ? "border-2 border-[#053877] bg-[#f5f8fd] p-[15px]" : "border-[#e4e7ec]"}`}>

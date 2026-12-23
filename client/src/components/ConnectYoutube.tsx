@@ -138,7 +138,7 @@ export function YoutubeKeyForm({ onSaved, compact = false, autoFocus = false }: 
       {/* Too narrow for a whole key beside the button (phones): the button drops under it. */}
       <div className="flex flex-wrap gap-2">
         {/* The eye lets them check what they pasted, the same as the Facebook key box in Connections. */}
-        <span className="relative min-w-[15.5rem] flex-1">
+        <span className="relative min-w-[min(100%,15.5rem)] flex-1">
           <input value={key} onChange={(e) => setKey(e.target.value)} type={showKey ? "text" : "password"} autoComplete="off" spellCheck={false} autoFocus={autoFocus}
             placeholder={compact ? "YouTube stream key" : "Paste your YouTube stream key"} aria-label="YouTube stream key"
             className="h-10 w-full rounded-lg border border-[#d0d5dd] bg-white pl-3 pr-11 text-sm text-[#101828] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" data-testid="youtube-key-input" />
