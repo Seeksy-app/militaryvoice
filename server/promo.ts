@@ -18,9 +18,10 @@ import { db, storage } from "./storage.js";
 import { requireHostSession, getSessionEmail } from "./session.js";
 import { createPlanCheckout, hadPlanSubscription, stripeReady } from "./stripe.js";
 import { noteMarathonClick } from "./marathonFounding.js";
+import { PROMO_REMINDER_GO, promoReminderEmail, trialsToRemind } from "./foundingReminder.js";
 import { siteSettings, sponsorClicks } from "../shared/schema.js";
 import { FOUNDING, foundingOpen, planOf, type PlanKey } from "../shared/tokens.js";
-import { judgeCode, promoCohortOf, promoLine, promoOpen, PROMO_CODES, type CodeVerdict, type PromoCode } from "../shared/promoCodes.js";
+import { judgeCode, promoCohortOf, promoLine, promoMarkKey, promoOpen, PROMO_CODES, type CodeVerdict, type PromoCode } from "../shared/promoCodes.js";
 
 const PROMO_ID = 0;
 // "free": the Join free button (Free plan, to the dashboard), counted apart from the Founding Member steps.
@@ -53,14 +54,12 @@ export async function noteFoundingTrial(sub: any): Promise<void> {
   if (!email) return;
   if (m.cohort === FOUNDING.cohort) return void (await markFounding(email, "trial", String(sub.id || "")));
   const promo = promoCohortOf(m.cohort);
-  if (promo && !(await storage.getSetting(promoKey(promo, email)))) {
-    await storage.setSetting(promoKey(promo, email), JSON.stringify({ at: new Date().toISOString(), sub: String(sub.id || ""), plan: String(m.plan || "") }));
+  if (promo && !(await storage.getSetting(promoMarkKey(promo, email)))) {
+    await storage.setSetting(promoMarkKey(promo, email), JSON.stringify({ at: new Date().toISOString(), sub: String(sub.id || ""), plan: String(m.plan || "") }));
   }
 }
 
 // ---- Promo codes at checkout ("Have a code?"; shared/promoCodes.ts) ----------------------------------------
-
-const promoKey = (p: PromoCode, email: string) => `promo:${p.cohort}:${email}`;
 
 /**
  * Can this account use the code on a new plan now? plan: their plan as we keep it. One use per account: a trial
@@ -70,7 +69,7 @@ export async function codeForCheckout(email: string, raw: unknown, plan: { statu
   const first = judgeCode({ code: raw, plan: plan ?? null });
   if (!first.ok || !email) return first;
   const p = first.promo;
-  const used = Boolean(await storage.getSetting(promoKey(p, email))) || (await hadPlanSubscription(email, plan?.customerId || undefined, p.cohort).catch(() => false));
+  const used = Boolean(await storage.getSetting(promoMarkKey(p, email))) || (await hadPlanSubscription(email, plan?.customerId || undefined, p.cohort).catch(() => false));
   return judgeCode({ code: raw, plan: plan ?? null, used });
 }
 
@@ -178,6 +177,26 @@ export function registerPromo(app: Express, requireAdmin: RequestHandler): void 
       out.push({ code: p.code, open: promoOpen(p), endsAt: p.endsAt, endsLabel: p.endsLabel, uses: opened?.n ?? 0, trials: marks.length, trialing, converted });
     }
     res.json({ codes: out });
+  });
+
+  /**
+   * The reminder before a code's free days end (foundingReminder.ts): off until Andrew approves the text. GET shows
+   * whether it's on, who it would go to now, and the exact emails; POST { on: true | false } is the switch.
+   */
+  app.get("/api/admin/promo/reminder", requireAdmin, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const endsAt = new Date(Date.now() + 7 * 86_400_000).toISOString();
+    const sample = (plan: PlanKey, interval: string) => { const m = promoReminderEmail({ promo: PROMO_CODES.ALEX, first: "", plan, interval, endsAt }); return { plan, interval, subject: m.subject, preview: m.preview, text: m.text }; };
+    res.json({
+      on: (await storage.getSetting(PROMO_REMINDER_GO)) === "yes",
+      endingSoon: (await trialsToRemind()).map((t) => ({ email: t.row.email, plan: t.row.plan, interval: t.row.interval, endsAt: t.row.periodEnd })),
+      emails: [sample("creator", "month"), sample("creator", "year"), sample("pro", "quarter")],
+    });
+  });
+  app.post("/api/admin/promo/reminder", requireAdmin, async (req, res) => {
+    if (typeof req.body?.on !== "boolean") return res.status(400).json({ message: "Send { on: true } or { on: false }." });
+    await storage.setSetting(PROMO_REMINDER_GO, req.body.on ? "yes" : "");
+    res.json({ on: req.body.on });
   });
 
   /** The funnel so far, by step and channel, and how many Founding Members. */

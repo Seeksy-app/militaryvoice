@@ -12,7 +12,7 @@ import { db, storage, schemaIsReady } from "./storage.js";
 import { emailShell, EMAIL_BANNERS, sendOneOffEmail, bccFor } from "./email.js";
 import { clips, outboxMail, postifySubscriptions, recordings, scheduledGrants, scheduledTexts, smsOptOuts, surveyInvites } from "../shared/schema.js";
 import { peopleFor, sendSms, toE164 } from "./sms.js";
-import { sendFoundingReminders } from "./foundingReminder.js";
+import { sendFoundingReminders, sendPromoReminders } from "./foundingReminder.js";
 import { MARATHON_KIND, marathonSkip, senderFrom, bccForSender } from "./marathonFounding.js";
 import { SURVEY_QUESTIONS } from "../shared/survey.js";
 import { EPISODE_DAY_KIND, episodeDayMail, episodeDayRetryAt } from "./episodeDayMail.js";
@@ -536,6 +536,8 @@ export function registerSurvey(app: Express, requireAdmin: RequestHandler): void
       .returning({ id: postifySubscriptions.id });
     // Founding Members: 7 days before the free month ends (held until Andrew approves the text).
     const reminded = await sendFoundingReminders().catch((e: Error) => { console.warn("founding reminders:", e.message); return 0; });
+    // A code's free days (ALEX): the same, in its own words, behind its own switch. Never both to one person.
+    const codeReminded = await sendPromoReminders().catch((e: Error) => { console.warn("code reminders:", e.message); return 0; });
     // The Travel page's example flight search: one a day, only when today's isn't in yet (creatorTravel.ts).
     const example = await import("./creatorTravel.js").then((m) => m.travelExampleTick()).catch((e: Error) => { console.warn("travel example:", e.message); return "error"; });
     // Overdue scheduled posts nobody opened the Calendar for: ask Upload-Post what happened, 20 a run (PM, 19 Dec).
@@ -546,7 +548,7 @@ export function registerSurvey(app: Express, requireAdmin: RequestHandler): void
     const youtubeDirect = await import("./youtubeUpload.js").then((m) => m.runYoutubeUploads()).catch((e: Error) => { console.warn("youtube direct:", e.message); return null; });
     // Clips a creator ticked "Post associated clips?" for: one waiting clip a run, on their posting queue (episodeClips.ts, 22 Dec 2026).
     const episodeClips = await import("./episodeClips.js").then((m) => m.runEpisodeClips()).catch((e: Error) => { console.warn("episode clips:", e.message); return null; });
-    res.json({ sent, texted, given, ended: ended.length, reminded, example, posts, youtubeHolds, youtubeDirect, episodeClips });
+    res.json({ sent, texted, given, ended: ended.length, reminded, codeReminded, example, posts, youtubeHolds, youtubeDirect, episodeClips });
   };
   /**
    * Text everyone from the event who gave us a mobile number and hasn't answered

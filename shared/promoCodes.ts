@@ -36,6 +36,9 @@ export const promoCohortOf = (cohort: unknown): PromoCode | null => Object.value
 export const promoCheckoutExpiry = (p: PromoCode, now = Date.now()): number =>
   Math.floor(Math.max(now + 31 * 60_000, Math.min(now + 23 * 3_600_000, Date.parse(p.endsAt))) / 1000);
 
+/** Where a trial started with the code is marked (a setting: { at, sub, plan }). Written by the Stripe webhook. */
+export const promoMarkKey = (p: PromoCode, email: string): string => `promo:${p.cohort}:${email}`;
+
 /** What the code gives, in the words the page shows once it's applied. */
 export const promoLine = (p: PromoCode): string => `${p.trialDays} days free on any paid plan. Your card is charged after that, unless you cancel. Choose your plan by ${p.endsLabel}.`;
 

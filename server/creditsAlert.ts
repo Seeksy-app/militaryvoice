@@ -50,7 +50,8 @@ export function outOfCreditsEmail(first: string): { subject: string; text: strin
   };
 }
 
-async function firstName(email: string): Promise<string> {
+/** The first name to greet someone by, or "" when their profile has none we can use. */
+export async function firstName(email: string): Promise<string> {
   const p = await storage.getProfileByEmail(email).catch(() => undefined);
   const first = (p?.hostName ?? "").trim().split(/\s+/)[0] ?? "";
   return /^[A-Za-z][A-Za-z'’-]{1,}$/.test(first) ? first : "";

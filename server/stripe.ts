@@ -287,6 +287,24 @@ export async function readSubscription(subscriptionId: string): Promise<PlanStat
   return planStateFrom(sub);
 }
 
+/**
+ * A trial as Stripe has it right now, for the email that says when the card is charged: whether it's still going to be
+ * (not cancelled), when, how much and how often. cents is 0 when Stripe's lines don't say (the caller uses the plan's price).
+ */
+export async function readTrial(subscriptionId: string): Promise<{ status: string; cancelled: boolean; cohort: string; endsAt: string; cents: number; interval: PlanInterval | "" }> {
+  const sub = await stripe("GET", `/subscriptions/${encodeURIComponent(subscriptionId)}`);
+  // The plan's own lines: extra credits are metered, and $0 until they're used.
+  const lines = (sub.items?.data ?? []).filter((i: any) => i.price?.recurring?.usage_type !== "metered" && Number.isFinite(i.price?.unit_amount));
+  const every = lines[0]?.price?.recurring;
+  const end = Number(sub.trial_end ?? sub.current_period_end ?? sub.items?.data?.[0]?.current_period_end);
+  return {
+    status: String(sub.status), cancelled: Boolean(sub.cancel_at_period_end || sub.cancel_at), cohort: String(sub.metadata?.cohort ?? ""),
+    endsAt: end ? new Date(end * 1000).toISOString() : "",
+    cents: lines.reduce((n: number, i: any) => n + i.price.unit_amount * (i.quantity ?? 1), 0),
+    interval: !every ? "" : every.interval === "year" ? "year" : every.interval_count === 3 ? "quarter" : "month",
+  };
+}
+
 export function planStateFrom(sub: any): PlanState | null {
   if (!sub || sub.object !== "subscription" || sub.metadata?.kind !== "postify_plan") return null;
   const plan = planOf(String(sub.metadata.plan));
