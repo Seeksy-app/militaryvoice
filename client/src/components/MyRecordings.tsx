@@ -10,7 +10,8 @@ import { PublishDialog, PublishItems, type Asking } from "@/components/LibraryPu
 import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { type RecordingRow } from "@shared/schema";
 import { RecordingCaptionsDialog } from "@/components/captions/LiveCaptions";
-import { Captions as CaptionsIcon, Check, Download, Film, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Sparkles, Trash2, Upload, Video, Wand2, X, Send, Scissors, TextCursorInput } from "lucide-react";
+import { RecordingTracksDialog } from "@/components/tracks/SeparateTracks";
+import { AudioLines, Captions as CaptionsIcon, Check, Download, Film, Library, Link2, Loader2, Mic2, MonitorPlay, MoreHorizontal, Pencil, Play, Sparkles, Trash2, Upload, Video, Wand2, X, Send, Scissors, TextCursorInput } from "lucide-react";
 import { PodcastEpisodeGrid, usePodcastEpisodes } from "@/components/PodcastEpisodes";
 import { FolderGrip, MoveToFolder, dragToFolder, useLibraryFolders } from "@/components/LibraryFolders";
 import { Art3D } from "@/components/ui/icon-tile";
@@ -159,6 +160,9 @@ export function MyRecordings({
   const [renaming, setRenaming] = useState<{ id: number; title: string } | null>(null);
   // Live captions, kept with the recording (Engineering: hasCaptions on each row, then /api/host/recordings/:id/captions).
   const [captionsOf, setCaptionsOf] = useState<{ id: number; title: string } | null>(null);
+  // Separate tracks (22 Dec, Pro): the server marks the recordings that have them; none do until it's switched on.
+  const [tracksOf, setTracksOf] = useState<{ id: number; title: string } | null>(null);
+  const hasTracks = (r: RecordingRow) => (r as RecordingRow & { hasTracks?: boolean }).hasTracks === true;
   async function saveTitle() {
     if (!renaming) return;
     const title = renaming.title.trim();
@@ -375,6 +379,9 @@ export function MyRecordings({
                   {(main as RecordingRow & { hasCaptions?: boolean }).hasCaptions === true && (
                     <button type="button" onClick={() => setCaptionsOf({ id: main.id, title: plainTitle(main.title) })} title="Captions" aria-label="Captions: open them" className="inline-flex items-center rounded-[4px] border-[1.5px] border-current px-[3px] text-[9.5px] font-extrabold leading-[13px] tracking-[0.02em] text-[#053877] hover:bg-[#053877] hover:text-white dark:text-[#8fb5e8] dark:hover:bg-[#8fb5e8] dark:hover:text-[#04102b]" data-testid={`recording-cc-${main.id}`}>CC</button>
                   )}
+                  {hasTracks(main) && (
+                    <button type="button" onClick={() => setTracksOf({ id: main.id, title: plainTitle(main.title) })} className="font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid={`recording-tracks-${main.id}`}>Tracks →</button>
+                  )}
                 </p>
               </div>
               {/* The two things to do with a recording, on the card (Andrew, 23 Dec: "Yes, change it"). Edit opens the editor on it
@@ -406,6 +413,11 @@ export function MyRecordings({
                     <DropdownMenuItem onSelect={() => void download(r.id)} className="gap-2" data-testid={`button-download-recording-${r.id}`}>
                       <Download className="h-4 w-4" /> {versions.length > 0 ? `Download ${olderPicked ? "this edit" : versions.find((v) => v.rec.id === r.id)?.label.toLowerCase()}` : "Download"}
                     </DropdownMenuItem>
+                    {hasTracks(main) && (
+                      <DropdownMenuItem onSelect={() => setTracksOf({ id: main.id, title: plainTitle(main.title) })} className="gap-2" data-testid={`button-tracks-recording-${main.id}`}>
+                        <AudioLines className="h-4 w-4" /> Separate tracks
+                      </DropdownMenuItem>
+                    )}
                     {(main as RecordingRow & { hasCaptions?: boolean }).hasCaptions === true && (
                       <DropdownMenuItem onSelect={() => setCaptionsOf({ id: main.id, title: plainTitle(main.title) })} className="gap-2" data-testid={`button-captions-recording-${main.id}`}>
                         <CaptionsIcon className="h-4 w-4" /> Captions
@@ -510,6 +522,7 @@ export function MyRecordings({
         })}
       </ul>}
 
+      <RecordingTracksDialog recordingId={tracksOf?.id ?? null} title={tracksOf?.title ?? ""} onClose={() => setTracksOf(null)} />
       <RecordingCaptionsDialog recordingId={captionsOf?.id ?? null} title={captionsOf?.title ?? ""} onClose={() => setCaptionsOf(null)} />
       <PublishDialog asking={asking} onClose={() => setAsking(null)} />
       <ConfirmDelete

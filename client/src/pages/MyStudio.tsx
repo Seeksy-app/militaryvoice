@@ -40,6 +40,7 @@ import { PhoneStudio } from "@/components/room/PhoneStudio";
 import { LayoutEditor } from "@/components/room/LayoutEditor";
 import { MarkClip } from "@/components/room/MarkClip";
 import { SavingRecording } from "@/components/room/SavingRecording";
+import { CameraTracksBox, type StudioTracks } from "@/components/tracks/SeparateTracks";
 import { ShowPanel } from "@/components/room/ShowPanel";
 import { AddDestinationSheet, DestinationBar, manyDests, anyDestinationOn } from "@/components/room/Destinations";
 import { CopyLinkButton } from "@/components/WatchLink";
@@ -77,7 +78,9 @@ type Studio = { you?: string; studioName?: string; showTitle?: string; shows?: {
   /** Co-hosts (22 Dec): who's asking, and the host's list for Make co-host / Remove co-host. */
   role?: "host" | "cohost"; cohost?: { on: boolean; list: { identity: string; name: string }[] };
   /** Live captions (23 Dec): the host's switch; locked while it can't change (a co-host, or recording or live). */
-  captions?: { on: boolean; watch: boolean; burn: boolean; locked: boolean } };
+  captions?: { on: boolean; watch: boolean; burn: boolean; locked: boolean };
+  /** Separate tracks (22 Dec, Pro): on = this account gets a file per person; video = the camera box beside Record. */
+  tracks?: StudioTracks };
 type Conn = { url: string; token: string; name: string; cohost?: boolean };
 type Setup = { name: string; title: string; mic: boolean; cam: boolean; micId?: string; camId?: string };
 type Tab = "show" | "look" | "banners" | "media" | "style" | "sounds" | "tips" | "people" | "notes" | "chat";
@@ -140,7 +143,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
   const pick = useRef(forShow);
   // The Show card changed the show (29 Nov): stop asking for the one we opened on, or the next poll switches it back.
   const clearPick = useCallback(() => { pick.current = ""; }, []);
-  const guestInfo = useQuery<{ name: string }>({ queryKey: ["/api/my-studio/invite", invite, forShow], enabled: !owner, queryFn: async () => (await apiRequest("GET", `/api/my-studio/invite/${invite}${/^\d+$/.test(forShow) ? `?show=${forShow}` : ""}`)).json(), retry: false });
+  const guestInfo = useQuery<{ name: string; tracks?: { video: boolean } }>({ queryKey: ["/api/my-studio/invite", invite, forShow], enabled: !owner, queryFn: async () => (await apiRequest("GET", `/api/my-studio/invite/${invite}${/^\d+$/.test(forShow) ? `?show=${forShow}` : ""}`)).json(), retry: false });
   // The host's studio opened for one of their shows (?show=<id>) takes that show's name, icon and recording title.
   const studio = useQuery<Studio>({ queryKey: ["/api/host/my-studio"], enabled: owner, queryFn: async () => (await apiRequest("GET", `/api/host/my-studio${/^\d+$/.test(pick.current) ? `?show=${pick.current}` : ""}`)).json(), retry: false, refetchInterval: conn ? 8000 : false });
   const roomName = (owner ? studio.data?.name : guestInfo.data?.name) || "";
@@ -207,6 +210,7 @@ export default function MyStudio({ invite }: { invite?: string }) {
       <SetupScreen
         owner={owner}
         roomName={roomName}
+        cameraTracks={!owner && guestInfo.data?.tracks?.video === true}
         blocked={blocked}
         defaultName={readMe(meKeyOf(invite)).name || (owner ? studio.data?.you ?? "" : "")}
         onEnter={async (s) => {
@@ -358,7 +362,10 @@ function GuestRoom({ invite, conn, title, meKey }: { invite: string; conn: Conn;
 
 /* ───────────────────────── Set up ───────────────────────── */
 
-function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner: boolean; roomName: string; blocked: string; defaultName: string; onEnter: (s: Setup) => Promise<void> }) {
+/** A guest is told before they join, when the host saves each person on their own. */
+const TRACKS_NOTE = "This studio records each person's sound and camera on their own.";
+
+function SetupScreen({ owner, roomName, cameraTracks, blocked, defaultName, onEnter }: { owner: boolean; roomName: string; /** The host saves each person's sound and camera on their own: see TRACKS_NOTE. */ cameraTracks?: boolean; blocked: string; defaultName: string; onEnter: (s: Setup) => Promise<void> }) {
   const [name, setName] = useState(defaultName);
   const [title, setTitle] = useState("");
   const [mic, setMic] = useState(true);
@@ -553,10 +560,13 @@ function SetupScreen({ owner, roomName, blocked, defaultName, onEnter }: { owner
               </div>
             </div>
             <div className="max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mx-4 max-lg:border-t max-lg:border-[#e4e7ec] max-lg:bg-white max-lg:px-4 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-lg:pt-3 lg:mt-6" data-testid="studio-enter-bar">
+            {cameraTracks && <p className="mb-3 hidden text-balance text-[13px] leading-relaxed text-[#475467] lg:block" data-testid="guest-camera-note">{TRACKS_NOTE}</p>}
             <button type="button" onClick={() => void enter()} disabled={busy} className="flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[16px] font-bold text-white shadow-[0_4px_12px_rgba(5,56,119,0.28)] disabled:opacity-70" style={{ background: NAVY }} data-testid="studio-enter">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}{owner ? "Enter studio" : "Join"}
             </button>
             {error && <p className="mt-2 text-sm font-medium text-[#b42318] lg:mt-3" role="alert">{error}</p>}
+            {/* On a phone under the button, in the bar that stays in view: Join is on the first screen (PM, 23 Dec), and so is this. */}
+            {cameraTracks && <p className="mt-2 text-balance text-center text-[12px] leading-snug text-[#475467] lg:hidden" data-testid="guest-camera-note-phone">{TRACKS_NOTE}</p>}
             </div>
             {look.status === "ok" && look.tip && <p className="text-center text-[13px] text-[#667085] lg:mt-2">The tip is only a suggestion. You can go in any time.</p>}
             <p className="text-[13px] leading-relaxed text-[#667085] lg:hidden">{heading.text}</p>
@@ -976,6 +986,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {host && <div className="hidden h-7 w-px bg-[#e4e7ec] sm:block" />}
             {/* Record beside Go live + record (Andrew, 20 Dec: "why is record not located by live+record"): the two starts
                 together at the right, after where the show goes. Same buttons and states, the red Recording kept. */}
+            {studio.canRecord && !rec && !saving && <CameraTracksBox tracks={studio.tracks} cohost={!host} />}
             <div className="flex shrink-0 items-center" data-testid="my-studio-record-slot">
               {rec ? (
                 <div className="flex h-[42px] items-center overflow-hidden rounded-xl bg-[#fef3f2] ring-1 ring-inset ring-[#fecdca]" data-testid="badge-recording">
@@ -1015,6 +1026,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
       <NewVersionBar strip busy={owner ? !!(rec || live) : true} afterLine={owner ? "Reload after your show." : "It loads next time you join."} />
       {/* Studio hours: the owner's own, never a guest's. */}
       {host && <StudioHoursBar busy={!!(rec || live)} />}
+      {owner && studio?.canRecord && !rec && !saving && <CameraTracksBox tracks={studio.tracks} cohost={!host} row />}
 
       <div className="flex min-h-0 flex-1">
         {editing && <ScenesPanel kit={kit} v3={v3} onEditLayout={v3 ? setLayoutFor : undefined} menu={setupMenu} />}
