@@ -16,6 +16,7 @@ import { studioShow } from "./hostShows.js";
 import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
 import { freeName, templateById } from "../shared/studioTemplates.js";
 import { adoptNotes, copyNotes, dropNotes, saveNotes, startNotes } from "./studioNotes.js";
+import { keptShows, nameRecording } from "./recordingShows.js";
 import { deleteScript, goodId, MAX_TEXT, saveOldList, saveScript, versionsOf, type Saved } from "./studioScripts.js";
 
 // Since 28 Nov (Andrew: "Yes, build it" to exports/studios-mockup) each saved setup is a studio on the Studios page, with
@@ -88,7 +89,13 @@ async function syncActive(studioId: number, cur?: Look): Promise<Setup[]> {
 export async function markStudioStatus(studioId: number, status: Exclude<Status, "draft">, recordingId?: number, otherRunning = false): Promise<void> {
   const list = await syncActive(studioId);
   const id = await getActive(studioId);
-  if (!list.some((x) => x.id === id)) return;
+  const open = list.find((x) => x.id === id);
+  if (!open) return;
+  // Its first mark, as it starts: the recording takes the studio's name (never again after, so a rename stays).
+  if (status === "recorded" && recordingId && !open.auto && !(open.sessions ?? []).some((y) => y.recordingId === recordingId)) {
+    const [s] = await db.select().from(personalStudios).where(eq(personalStudios.id, studioId)).limit(1);
+    if (s) await nameRecording(s, recordingId, open.name).catch((e: Error) => console.error("Naming a recording after its studio failed:", e.message));
+  }
   const rec = recordingId ? { recordingId } : {};
   const at = now();
   await writeAll(studioId, list.map((x) => (x.id !== id ? x : { ...x, ...rec, ...(RANK[status] > RANK[x.status ?? "draft"] ? { status } : {}), sessions: addSession(x.sessions, status, at, recordingId, otherRunning), usedAt: at })));
@@ -451,6 +458,12 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     res.json({ ...n, active: o.active });
   });
   /** What the notes said before, newest first: the last 10, for 30 days. ?setup= for another of their studios. */
+  /** Which show each recording is for, where its name can't say (a host with two or more shows). */
+  app.get("/api/host/my-studio/recording-shows", requireHostSession, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ shows: await keptShows(me(req)) });
+  });
+
   app.get("/api/host/my-studio/notes/versions", control, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await studio(req, res);

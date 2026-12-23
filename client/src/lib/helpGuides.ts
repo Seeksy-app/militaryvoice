@@ -186,6 +186,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     problems: [
       ["No picture or sound", "Press the camera icon in your browser's address bar, allow the camera and microphone, then reload."],
+      ["You want your own name on the recording", "It takes your studio's name. Press **Show** on the right, then **Edit**, and type a **Studio name** before you press **Record**. If your studio has no name yet, it takes your show's name."],
       ["**Record** doesn't start", "The recorder needs a camera on. Turn yours on and press **Record** again."],
       ["Your guest can't get in", "Press **Invite guests** again and send them the link once more."],
     ],

@@ -14,6 +14,7 @@ import { db, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { ownerShows } from "./hostShows.js";
 import { hostedEpisodes } from "../shared/schema.js";
+import { keptShow } from "./recordingShows.js";
 import { pickRecordingShow } from "../shared/recordingShow.js";
 import { SPELLINGS_MAX, addSpelling, cleanList, cleanWord, fixesOf, keytermsOf, removeSpelling, swapAll, type NameFix, type Spelling } from "../shared/spellings.js";
 
@@ -70,7 +71,7 @@ export async function showOfRecording(rec: { id: number; email: string; title: s
   const shows = await ownerShows(norm(rec.email));
   if (!shows.length) return null;
   const eps = await db.select({ showId: hostedEpisodes.showId }).from(hostedEpisodes).where(eq(hostedEpisodes.recordingId, rec.id)).catch(() => []);
-  return pickRecordingShow(shows, eps.map((e) => e.showId), rec.title) ?? (shows.length === 1 ? shows[0] : null);
+  return pickRecordingShow(shows, [...eps.map((e) => e.showId), ...(await keptShow(rec.id))], rec.title) ?? (shows.length === 1 ? shows[0] : null);
 }
 
 // A minute's memory: the caption agent sends lines every few seconds.

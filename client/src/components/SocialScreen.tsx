@@ -117,6 +117,8 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
   // Their shows and episodes: the picture on an episode post is its own art, else its show's cover (the calendar, the lists, the post sheet).
   const hosting = useQuery<{ shows: { show: { id: number; title: string; artworkUrl: string } }[] }>({ queryKey: ["/api/host/hosting"], queryFn: async () => (await apiRequest("GET", "/api/host/hosting")).json(), staleTime: 60_000, retry: false });
   const podEps = usePodcastEpisodes();
+  // Two or more shows: a recording is named after its studio, so its show is kept beside it.
+  const recShows = useQuery<{ shows: Record<number, number> }>({ queryKey: ["/api/host/my-studio/recording-shows"], queryFn: async () => (await apiRequest("GET", "/api/host/my-studio/recording-shows")).json(), staleTime: 60_000, retry: false, enabled: (hosting.data?.shows.length ?? 0) > 1 });
   const queue = useQuery<Queue>({ queryKey: ["/api/host/social/queue"], queryFn: async () => (await apiRequest("GET", "/api/host/social/queue")).json(), retry: false });
 
   const accounts = social.data?.accounts ?? [];
@@ -132,10 +134,10 @@ export function SocialScreen({ view = "social" }: { view?: "social" | "calendar"
       const ep = (podEps.data ?? []).find((e) => e.recordingId === recordingId);
       if (ep) return { art: ep.art || shows.find((s) => s.id === ep.showId)?.art || "", show: ep.show };
       const rec = (recs.data ?? []).find((r) => r.id === recordingId);
-      const show = rec ? pickRecordingShow(shows, [], rec.title) : null;
+      const show = rec ? pickRecordingShow(shows, [recShows.data?.shows[rec.id] ?? 0], rec.title) : null;
       return { art: show?.art ?? "", show: show?.title ?? "" };
     };
-  }, [hosting.data, podEps.data, recs.data]);
+  }, [hosting.data, podEps.data, recs.data, recShows.data]);
   const posts: Post[] = useMemo(() => (postsQ.data ?? []).filter((p) => p.status !== "cancelled").map((p) => {
     const clip = p.kind === "clip" ? clipList.find((c) => c.id === p.refId) : undefined;
     let results_: PostResult[] = [];

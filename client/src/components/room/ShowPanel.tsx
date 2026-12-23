@@ -79,7 +79,7 @@ function EditCard({ studioName, showTitle, view, onDone, onShow }: { studioName:
           {pick === TYPED && <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={80} placeholder="Show name" disabled={onAir} className={`${field} mt-1.5`} aria-label="Show name" data-testid="show-panel-edit-typed" />}
         </>
       ) : <input id="sp-show" value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={80} placeholder="Show name" disabled={onAir} className={`${field} mt-1`} data-testid="show-panel-edit-typed" />}
-      <p className="mt-1.5 text-[12px] leading-snug text-[#475467] [text-wrap:pretty]" data-testid="show-panel-edit-hint">{onAir ? "You're live or recording. Change the show after the show." : "The show names your recordings and live streams."}</p>
+      <p className="mt-1.5 text-[12px] leading-snug text-[#475467] [text-wrap:pretty]" data-testid="show-panel-edit-hint">{onAir ? "You're live or recording. Change the show after the show." : "Your recordings take the studio name. Your live streams take the show name."}</p>
       {save.error && <p className="mt-1.5 text-[12px] font-medium text-[#b42318]" role="alert">{say(save.error)}</p>}
       <div className="mt-3 flex justify-end gap-2">
         <button type="button" onClick={onDone} disabled={save.isPending} className="h-8 rounded-lg border border-[#d0d5dd] px-3 text-[13px] font-bold text-[#344054] hover:bg-[#f9fafb]" data-testid="show-panel-edit-cancel">Cancel</button>

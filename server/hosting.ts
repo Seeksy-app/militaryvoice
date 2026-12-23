@@ -9,6 +9,7 @@ import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
 import { withCredits } from "./roomKit.js";
 import { recordingShow, showFor } from "./hostShows.js";
+import { keptShow } from "./recordingShows.js";
 import { scheduledFor } from "./scheduledRecordings.js";
 import { fillFooter } from "../shared/footer.js";
 import { hostedSpots, type HostedSpotRow } from "../shared/schema.js";
@@ -795,7 +796,7 @@ export async function startEpisodeFromRecording(email: string, rec: { id: number
   const e = email.trim().toLowerCase();
   const profile = await storage.getProfileByEmail(e).catch(() => undefined);
   // Their one show first, then the names (26 Nov).
-  const pick = (await recordingShow(e)) ?? (await showFor(e, null, ...names, profile?.podcastName));
+  const pick = (await recordingShow(e)) ?? (await showFor(e, (await keptShow(rec.id))[0] ?? null, ...names, profile?.podcastName));
   const [show] = pick ? await db.select().from(hostedShows).where(eq(hostedShows.id, pick.id)).limit(1) : [];
   if (!show) return "no-show";
   const eps = await episodesOf(show.id);

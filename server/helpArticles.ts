@@ -136,6 +136,7 @@ Record your show with your guests. A few minutes later it's in your Library, rea
 7 Step 7: In the menu, press Library. Your recording is there a minute or two later, and we email you.
 If something goes wrong
 No picture or sound Press the camera icon in your browser's address bar, allow the camera and microphone, then reload.
+You want your own name on the recording It takes your studio's name. Press Show on the right, then Edit, and type a Studio name before you press Record. If your studio has no name yet, it takes your show's name.
 Record doesn't start The recorder needs a camera on. Turn yours on and press Record again.
 Your guest can't get in Press Invite guests again and send them the link once more.
 Related

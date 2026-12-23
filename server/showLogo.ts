@@ -13,6 +13,7 @@ import { getSessionEmail } from "./session.js";
 import { uploadPhoto } from "./photoStorage.js";
 import { hostedEpisodes, hostedShows, recordings } from "../shared/schema.js";
 import { ownerShows, showFor } from "./hostShows.js";
+import { keptShow } from "./recordingShows.js";
 import { cornerFromShowArt, pickRecordingShow } from "../shared/recordingShow.js";
 import { prepareShowLogo as prepare, type Plate } from "./showLogoImage.js";
 
@@ -80,7 +81,7 @@ export async function recordingShowArt(email: string, recordingId: unknown): Pro
   const shows = await ownerShows(em);
   if (!shows.length) return null;
   const eps = await db.select({ showId: hostedEpisodes.showId }).from(hostedEpisodes).where(eq(hostedEpisodes.recordingId, id));
-  const show = pickRecordingShow(shows, eps.map((x) => x.showId), rec.title);
+  const show = pickRecordingShow(shows, [...eps.map((x) => x.showId), ...(await keptShow(id))], rec.title);
   if (!show) return null;
   const [hit] = await db.select({ art: hostedShows.artworkUrl }).from(hostedShows).where(eq(hostedShows.id, show.id)).limit(1);
   const art = hit?.art || "";

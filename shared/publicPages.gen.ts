@@ -3113,6 +3113,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
+    "You want your own name on the recording"
+   ],
+   [
+    "dd",
+    "It takes your studio's name. Press Show on the right, then Edit, and type a Studio name before you press Record. If your studio has no name yet, it takes your show's name."
+   ],
+   [
+    "dt",
     "Record doesn't start"
    ],
    [

@@ -2,7 +2,7 @@
 // got their other show's branding). Made-up shows; no account's data.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cornerFromShowArt, pickRecordingShow } from "../shared/recordingShow";
+import { cornerFromShowArt, pickRecordingShow, recordingTitle } from "../shared/recordingShow";
 
 const shows = [{ id: 7, title: "Morning Muster Hour" }, { id: 9, title: "The Veterans' Desk" }];
 
@@ -28,4 +28,17 @@ test("no guess when it can't tell: the caller keeps today's behavior", () => {
 test("the corner uses the show's own cover when the account has more than one show", () => {
   assert.equal(cornerFromShowArt(1), false);
   assert.equal(cornerFromShowArt(2), true);
+});
+
+test("a new recording takes its studio's name, over our own default only", () => {
+  const ours = ["Morning Muster Hour", "Host Person"];
+  assert.equal(recordingTitle("Morning Muster Hour · Dec 23, 2026", ours, "Interview with  a colonel"), "Interview with a colonel · Dec 23, 2026");
+  assert.equal(recordingTitle("Host Person", ours, "Holiday message"), "Holiday message");
+  assert.equal(recordingTitle("Morning Muster Hour · Dec 23, 2026", ours, "Part 1 · Early years"), "Part 1 · Early years · Dec 23, 2026");
+  // Named by the host already, or the same name: left alone.
+  assert.equal(recordingTitle("My best episode yet", ours, "Holiday message"), null);
+  assert.equal(recordingTitle("Morning Muster Hour (final)", ours, "Holiday message"), null);
+  assert.equal(recordingTitle("Morning Muster Hour · Dec 23, 2026", ours, "Morning Muster Hour"), null);
+  // A studio nobody named.
+  for (const n of ["", "  ", "Untitled studio", "Untitled studio 3", "My studio", "Last time", "Before Dec 23"]) assert.equal(recordingTitle("Morning Muster Hour · Dec 23, 2026", ours, n), null, n);
 });

@@ -32,3 +32,15 @@ export function pickRecordingShow<T extends ShowLite>(shows: T[], episodeShowIds
 export function cornerFromShowArt(showCount: number): boolean {
   return showCount > 1;
 }
+
+/**
+ * A new recording's name, from its studio's (Andrew, 23 Dec): "Evan Parke · Dec 23, 2026". Null to leave it as it is: the
+ * studio has no name of its own yet, or the recording's name isn't one we gave it (`ours`: the show's, the studio's row).
+ */
+export function recordingTitle(now: string, ours: string[], studioName: string): string | null {
+  const name = studioName.replace(/\s+/g, " ").trim();
+  if (!name || /^(untitled studio( \d+)?|my studio|last time|before [a-z]{3} \d{1,2})$/i.test(name)) return null;
+  const [, base, date] = /^(.*?)( · [A-Z][a-z]{2} \d{1,2}, \d{4})?$/.exec(now.trim()) ?? [];
+  if (base === undefined || !ours.some((x) => x.trim() && x.trim().toLowerCase() === base.trim().toLowerCase())) return null;
+  return base === name ? null : `${name}${date ?? ""}`;
+}
