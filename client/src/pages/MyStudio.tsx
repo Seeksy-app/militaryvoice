@@ -46,7 +46,7 @@ import { CopyLinkButton } from "@/components/WatchLink";
 import { RoomStage } from "@/components/RoomStage";
 import { YoutubeKeyForm, useYoutubeKey, useYoutubeConnectResult, youtubeConnectHref } from "@/components/ConnectYoutube";
 import { GoLiveLinkedinRow, linkedinOn, useLinkedin, useLinkedinConnectResult } from "@/components/ConnectLinkedin";
-import { NotesSwapLine, PrompterNews, PrompterOverlay, PrompterSwitch, ScriptsBar, notesStudioChanged, usePrompter, useStudioNotes, type NotesSync } from "@/components/room/Teleprompter";
+import { NotesSwapLine, PrompterNews, PrompterOverlay, PrompterSwitch, ScriptsBar, notesStudioChanged, useOpenAsScript, usePrompter, useStudioNotes, type NotesSync } from "@/components/room/Teleprompter";
 import { pdfToPictures, useDeck } from "@/components/room/slides";
 import { NewVersionBar } from "@/components/NewVersionBar";
 import { STUDIO_HOURS_KEY, StudioHoursBar } from "@/components/StudioHoursBar";
@@ -768,6 +768,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   const [picked, setPicked] = useState<Tab | null>(null);
   const noteKey = owner ? String(studio?.id ?? "mine") : roomName;
   const { text: notes, setText: setNotes, sync: notesSync, ready: notesReady, key: scriptKey, swap: notesSwap, putBack: notesPutBack, closeSwap: notesSwapClose } = useStudioNotes(noteKey, owner && !!studio?.id);
+  const openAsScript = useOpenAsScript(scriptKey, notes, setNotes);
   // One name for it (Andrew, 22 Nov: "just put teleprompter on there on the sidebar, and if it's turned on,
   // then maybe turn it green"). Guests have no prompter, so theirs stays Notes.
   const [prompterPrefs] = usePrompter(noteKey);
@@ -1069,7 +1070,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
           <HidePanelTab hidden={rail.hidden} onToggle={() => rail.setHidden(!rail.hidden)} />
           <div className={`min-w-0 flex-1 flex-col ${rail.hidden ? "hidden" : "flex"}`}>
             {tab === "look" && editing && <LookPanel kit={kit} />}
-            {tab === "show" && v3 && host && <><p className="border-b border-[#eef0f4] px-4 py-3 text-[15px] font-bold">Show</p><ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /></>}
+            {tab === "show" && v3 && host && <><p className="border-b border-[#eef0f4] px-4 py-3 text-[15px] font-bold">Show</p><ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} onPrompter={owner && !!studio?.id && notesReady ? async (name, text) => { await openAsScript(name, text); setTab("notes"); } : undefined} /></>}
             {tab === "banners" && v3 && <BannersPanel kit={kit} />}
             {tab === "media" && v3 && <MediaPanel kit={kit} fallback={logo} />}
             {tab === "style" && v3 && <StylePanel kit={kit} />}

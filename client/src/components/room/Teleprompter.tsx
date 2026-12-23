@@ -6,9 +6,10 @@
 // program, the recording or anyone else's view.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { keepsMost } from "@shared/studioText";
-import { Check, ChevronDown, FileText, GripVertical, Loader2, Maximize2, Minimize2, Minus, Pause, PictureInPicture2, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { firstName, useNextBrief } from "@/components/GuestBrief";
+import { Check, ChevronDown, FileText, GripVertical, Loader2, Maximize2, Minimize2, Minus, Pause, PictureInPicture2, Play, Plus, RotateCcw, Trash2, UserRound, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 /** rect: where the window sits, as shares of the browser window (none = over the stage); full: fills the screen. */
@@ -249,11 +250,50 @@ const SCRIPTS_URL = "/api/host/my-studio/scripts";
 const newId = () => Math.random().toString(36).slice(2, 10);
 const firstLine = (t: string) => (t.trim().split("\n")[0] ?? "").replace(/\s+/g, " ").trim().slice(0, 40).replace(/[.,;:]$/, "");
 
+/** One script at a time, by its id (23 Dec): this window's list may be old, so it's never sent. */
+async function changeScript(qc: QueryClient, method: "PUT" | "DELETE", id: string, body?: { name: string; text: string; seen?: string }): Promise<StudioScript[]> {
+  const r = await fetch(`${SCRIPTS_URL}/${id}`, { method, credentials: "include", headers: { "content-type": "application/json" }, body: body ? JSON.stringify({ ...body, tz: zone() }) : undefined });
+  const j = (await r.json().catch(() => ({}))) as { scripts?: StudioScript[]; message?: string };
+  if (!r.ok || !j.scripts) throw new Error(j.message || "That didn't save. Try again.");
+  qc.setQueryData([SCRIPTS_URL], { scripts: j.scripts });
+  return j.scripts;
+}
+const getScripts = async (): Promise<{ scripts: StudioScript[] }> => { const r = await fetch(SCRIPTS_URL, { credentials: "include", cache: "no-store" }); if (!r.ok) throw new Error("Your scripts didn't load. Try again."); return r.json(); };
+const freeName = (list: StudioScript[], name: string) => { let n = name; for (let i = 2; list.some((x) => x.name === n); i++) n = `${name} (${i})`; return n; };
+
+/**
+ * Puts words in the teleprompter as a saved script with its own name (the guest brief, Andrew's picks via PM, 23 Dec).
+ * What's there is saved first: changes in the script that's open, anything else as a script of its own. Any save that
+ * fails stops it, with the teleprompter as it was. `roomKey` is the same key ScriptsBar gets.
+ */
+export function useOpenAsScript(roomKey: string, text: string, setText: (t: string) => void): (name: string, body: string) => Promise<void> {
+  const qc = useQueryClient();
+  const now = useRef({ roomKey, text, setText });
+  now.current = { roomKey, text, setText };
+  return useCallback(async (name, body) => {
+    const was = now.current, mark = `mv-prompter-script-${was.roomKey}`;
+    let list = (await getScripts()).scripts;
+    if (was.text.trim() && !list.some((x) => x.text === was.text)) {
+      const open = list.find((x) => x.id === read(mark, ""));
+      list = open && keepsMost(open.text, was.text)
+        ? await changeScript(qc, "PUT", open.id, { name: open.name, text: was.text, seen: open.at })
+        : await changeScript(qc, "PUT", newId(), { name: freeName(list, firstLine(was.text) || "Untitled script"), text: was.text });
+    }
+    // Put in before and not changed since: that one, not a second copy.
+    const same = list.find((x) => x.text === body);
+    const id = same?.id ?? newId();
+    if (!same) await changeScript(qc, "PUT", id, { name: freeName(list, name.trim().slice(0, 50) || "Guest brief"), text: body });
+    if (now.current.text !== was.text || now.current.roomKey !== was.roomKey) throw new Error("Your script changed just now, so we left it alone. Try again.");
+    now.current.setText(body);
+    write(mark, id);
+  }, [qc]);
+}
+
 export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: string; setText: (t: string) => void }) {
   const qc = useQueryClient();
   const q = useQuery<{ scripts: StudioScript[] }>({
     queryKey: [SCRIPTS_URL],
-    queryFn: async () => { const r = await fetch(SCRIPTS_URL, { credentials: "include", cache: "no-store" }); if (!r.ok) throw new Error(String(r.status)); return r.json(); },
+    queryFn: getScripts,
   });
   const list = q.data?.scripts ?? [];
   const [currentId, setCurrentId] = useStored<string>(`mv-prompter-script-${roomKey}`, "");
@@ -276,15 +316,10 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   const [then, setThen] = useState<StudioScript | "blank" | null>(null); // put this in Notes once the new one is saved
   const [over, setOver] = useState(false); // "Replace what's in this script?": most of it would go
 
-  // One script at a time, by its id (23 Dec): this window's list may be old, so it's never sent.
   const change = async (method: "PUT" | "DELETE", id: string, body?: { name: string; text: string; seen?: string }) => {
     setBusy(true); setErr("");
     try {
-      const r = await fetch(`${SCRIPTS_URL}/${id}`, { method, credentials: "include", headers: { "content-type": "application/json" }, body: body ? JSON.stringify({ ...body, tz: zone() }) : undefined });
-      const j = (await r.json().catch(() => ({}))) as { scripts?: StudioScript[]; message?: string };
-      if (!r.ok || !j.scripts) throw new Error(j.message || "That didn't save. Try again.");
-      qc.setQueryData([SCRIPTS_URL], { scripts: j.scripts });
-      return j.scripts;
+      return await changeScript(qc, method, id, body);
     } catch (e) { setErr((e as Error).message); return null; } finally { setBusy(false); }
   };
   const saveNew = async () => {
@@ -309,8 +344,19 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   };
   const remove = async (x: StudioScript) => { if (await change("DELETE", x.id) && currentId === x.id) setCurrentId(""); setSure(""); };
 
+  // The next guest's brief, one press away.
+  const brief = useNextBrief();
+  const openAs = useOpenAsScript(roomKey, text, setText);
+  const putBrief = async () => {
+    if (!brief) return;
+    setBusy(true); setErr("");
+    try { await openAs(brief.name, brief.text); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+  };
+
   // Nothing to save in an empty box: it would only empty the script.
   const changed = !!current && !!text.trim() && text !== current.text;
+  const unsaved = changed || (!current && !!text.trim() && !list.some((x) => x.text === text));
+  const first = unsaved && <span className="block text-[12px] text-[#667085]">We'll save this script first.</span>;
   const ghost = "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold";
   return (
     <div className="mx-4 mt-3" data-testid="scripts-bar">
@@ -368,8 +414,14 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
                 {text.trim() && !current && <DropdownMenuItem onSelect={() => setNaming(firstLine(text))} className="gap-2" data-testid="script-save-as-menu"><Plus className="h-4 w-4" /> Save this as a script</DropdownMenuItem>}
                 <DropdownMenuItem onSelect={() => void blank()} className="items-start gap-2" data-testid="script-new">
                   <FileText className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>Start a blank script{(changed || (!current && text.trim() && !list.some((x) => x.text === text))) && <span className="block text-[12px] text-[#667085]">We'll save this script first.</span>}</span>
+                  <span>Start a blank script{first}</span>
                 </DropdownMenuItem>
+                {brief && brief.text !== text && (
+                  <DropdownMenuItem onSelect={() => void putBrief()} className="items-start gap-2" data-testid="script-use-brief">
+                    <UserRound className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">Use {firstName(brief.name)}'s guest brief{first}</span>
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           {changed ? (

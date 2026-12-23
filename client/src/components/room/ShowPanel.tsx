@@ -105,7 +105,7 @@ function when(iso: string, text: string): [string, string] {
   return [date, d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", timeZoneName: "short" })];
 }
 
-export function ShowPanel({ showTitle: given, onShow }: { showTitle: string; onShow?: () => void }) {
+export function ShowPanel({ showTitle: given, onShow, onPrompter }: { showTitle: string; onShow?: () => void; /** Computers only, where the teleprompter is. */ onPrompter?: (name: string, text: string) => Promise<void> }) {
   // The Studio line is the saved studio they're in, as named on the Studio page; never the room's own stored name,
   // which nobody can rename (it read "Veteran Benefits Podcast" under a studio renamed "Next Mile Podcast", 27 Nov).
   const studioName = useCurrentStudioName();
@@ -158,7 +158,7 @@ export function ShowPanel({ showTitle: given, onShow }: { showTitle: string; onS
           </div>
         )}
       </div>
-      {hasBrief && brief && g?.briefId && <BriefCard id={g.briefId} onGone={() => { setBrief(false); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites/next"] }); }} />}
+      {hasBrief && brief && g?.briefId && <BriefCard id={g.briefId} onPrompter={onPrompter} onGone={() => { setBrief(false); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites/next"] }); }} />}
     </div>
   );
 }

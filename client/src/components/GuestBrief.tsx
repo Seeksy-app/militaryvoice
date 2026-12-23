@@ -4,6 +4,7 @@ import { Loader2, Search } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { Textarea } from "@/components/ui/textarea";
 import type { Brief, BriefView } from "@shared/guestBrief";
+import { briefScript } from "@/lib/briefScript";
 
 /**
  * The guest brief (Andrew, 26 Nov: "Yes, build it", as mocked in exports/guest-brief): one dashed line on the invite form,
@@ -13,9 +14,22 @@ const say = (e: unknown) => ((e as Error).message ?? "").replace(/^\d+:\s*/, "")
 const fmt = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(/\.0$/, "")}M` : n >= 1e3 ? `${(n / 1e3).toFixed(1).replace(/\.0$/, "")}K` : String(n));
 const PLATFORM: Record<string, string> = { instagram: "Instagram", youtube: "YouTube", tiktok: "TikTok", twitter: "X", facebook: "Facebook", other: "" };
 const first = (name: string) => name.trim().split(/\s+/)[0] || name;
+export const firstName = first;
 
 export function useBriefAllowance() {
   return useQuery<{ on: boolean; left: number | null }>({ queryKey: ["/api/host/guest-brief-allowance"], staleTime: 60_000, retry: false, queryFn: async () => (await apiRequest("GET", "/api/host/guest-brief-allowance")).json() });
+}
+
+const briefKey = (id: number) => [`/api/host/guest-brief/${id}`];
+const getBrief = async (id: number): Promise<BriefView> => (await apiRequest("GET", briefKey(id)[0])).json();
+/** The next guest's brief, ready for the teleprompter: null until there's one with words in it. */
+export function useNextBrief(): { name: string; text: string } | null {
+  const on = useBriefAllowance().data?.on === true;
+  const next = useQuery<{ briefId: number | null; guestName: string } | null>({ queryKey: ["/api/host/guest-invites/next"], staleTime: 60_000, retry: false, queryFn: async () => (await apiRequest("GET", "/api/host/guest-invites/next")).json() });
+  const id = next.data?.briefId ?? 0;
+  const q = useQuery<BriefView>({ queryKey: briefKey(id), enabled: on && id > 0, retry: false, queryFn: () => getBrief(id) });
+  const text = on && id > 0 ? briefScript(q.data) : "";
+  return text ? { name: next.data?.guestName || q.data?.guestName || "your guest", text } : null;
 }
 
 /** The line on the form before anyone asks. */
@@ -33,15 +47,17 @@ export function BriefAsk({ name, left, busy, error, onLookUp }: { name: string; 
 }
 
 /** The card. Polls while the look-up runs; Edit keeps the host's own words; "Not them?" deletes it. */
-export function BriefCard({ id, onGone, onAddQuestion }: { id: number; onGone: () => void; onAddQuestion?: (q: string) => void }) {
+export function BriefCard({ id, onGone, onAddQuestion, onPrompter }: { id: number; onGone: () => void; onAddQuestion?: (q: string) => void; /** In the studio: puts these words in the teleprompter, as a script with the guest's name. */ onPrompter?: (name: string, text: string) => Promise<void> }) {
   const qc = useQueryClient();
-  const key = [`/api/host/guest-brief/${id}`];
-  const q = useQuery<BriefView>({ queryKey: key, retry: false, queryFn: async () => (await apiRequest("GET", key[0])).json(), refetchInterval: (query) => (query.state.data?.status === "running" ? 5000 : false) });
+  const key = briefKey(id);
+  const q = useQuery<BriefView>({ queryKey: key, retry: false, queryFn: () => getBrief(id), refetchInterval: (query) => (query.state.data?.status === "running" ? 5000 : false) });
   const [editing, setEditing] = useState<string | null>(null);
   const [added, setAdded] = useState<number[]>([]);
   const save = useMutation({ mutationFn: async (notes: string) => (await apiRequest("PUT", key[0], { notes })).json() as Promise<BriefView>, onSuccess: (v) => { qc.setQueryData(key, v); setEditing(null); } });
   const gone = useMutation({ mutationFn: async () => apiRequest("DELETE", key[0]), onSuccess: () => { qc.removeQueries({ queryKey: key }); void qc.invalidateQueries({ queryKey: ["/api/host/guest-invites"] }); onGone(); } });
   const v = q.data;
+  const script = onPrompter ? briefScript(v) : "";
+  const prompt = useMutation({ mutationFn: async () => { if (v && onPrompter) await onPrompter(v.guestName, script); } });
   const b: Brief | null = v?.result ?? null;
   const shell = "rounded-xl border border-[#d7e0ee] bg-[#fbfcfe] px-3.5 py-3 text-[13px] dark:border-white/15 dark:bg-white/5 sm:col-span-2";
   const head = (actions?: boolean) => (
@@ -115,6 +131,14 @@ export function BriefCard({ id, onGone, onAddQuestion }: { id: number; onGone: (
             )}
           </div>
         </>
+      )}
+      {script && (
+        <div className="mt-3">
+          <button type="button" onClick={() => prompt.mutate()} disabled={prompt.isPending} className="inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-[#053877] px-3 text-[13px] font-bold text-white hover:bg-[#042c5e] disabled:opacity-60" data-testid="brief-to-prompter">
+            {prompt.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Put in teleprompter
+          </button>
+          {prompt.isError && <p className="mt-1.5 text-xs text-[#b42318]" role="alert">{say(prompt.error)}</p>}
+        </div>
       )}
       <p className="mt-2.5 flex flex-wrap gap-x-2 border-t border-[#e9eef6] pt-2 text-xs text-muted-foreground dark:border-white/10">
         {!v.notes && b && b.sources.length > 0 && <span>Sources: {b.sources.map((s) => `${s.n} ${hostOf(s.url)}`).join(" · ")}</span>}
