@@ -1,5 +1,6 @@
 import { resolveFeed } from "./podcastIntake.js";
 import { cleanDirectories } from "./hostDirectories.js";
+import { mostlyHere, showToFill } from "./showImport.js";
 import type { Express, Request } from "express";
 import crypto from "node:crypto";
 import multer from "multer";
@@ -1442,6 +1443,68 @@ export async function keepUploadedArt(id: number): Promise<{ from: string; url: 
   return { from: e.artworkUrl, url };
 }
 
+/**
+ * Bring a podcast in from its old host's feed, as its own show (23 Dec: a second one could never be brought in). It never
+ * writes to a show that has anything of its own: which empty one it may fill is showToFill (showImport.ts). All of it is one
+ * transaction, so a failure halfway leaves nothing behind.
+ */
+export async function bringInShow(email: string, url: string, feed: ParsedFeed): Promise<{ show: HostedShowRow; episodes: number } | { status: number; message: string }> {
+  // Already hosted here (our own feed, or an old feed that forwards to it): importing would copy it under a second address and
+  // chain a redirect off our own feed. A show moves between accounts instead (Admin → contact → Move).
+  const ourSlug = url.match(/militaryvoices?\.(?:ai|io)\/feed\/([a-z0-9-]+)/i)?.[1];
+  // Its permanent ID: the one it carries, or the one its address gives (the same for http, https and a trailing slash).
+  const guids = [feed.guid, podcastGuid(url)].filter(Boolean);
+  const fields = {
+    title: feed.title.slice(0, 200), description: plainDesc(feed.description).slice(0, 4000), author: feed.author.slice(0, 200),
+    ownerName: feed.ownerName.slice(0, 200), ownerEmail: (feed.ownerEmail || email).slice(0, 200),
+    ownerEmailVerified: (feed.ownerEmail || email).toLowerCase() === email ? email : "",
+    artworkUrl: feed.artwork, category: feed.category in CATEGORIES ? feed.category : "Government",
+    subcategory: feed.category in CATEGORIES && (CATEGORIES[feed.category] ?? []).includes(feed.subcategory) ? feed.subcategory : "",
+    language: /^[a-z]{2}(-[a-z]{2})?$/i.test(feed.language) ? feed.language.toLowerCase() : "en-us",
+    explicit: feed.explicit, showType: feed.type, website: (/(^|\.)(buzzsprout|libsyn|podbean|transistor|simplecast|megaphone|captivate|rss|spreaker|anchor|spotify|acast|omny|blubrry|castos|fireside|redcircle|podomatic)\.(com|fm|co|io)\b/i.test(feed.link) ? "" : feed.link).slice(0, 300), copyright: feed.copyright.slice(0, 300),
+    guid: feed.guid || podcastGuid(url), importedFrom: url, redirectOk: false, redirectCheckedAt: "", updatedAt: now(),
+  };
+  const rows = feed.items.slice(0, 3000).map((it) => ({
+    title: it.title.slice(0, 300), description: it.notes.slice(0, 20000), notesFormat: "html",
+    audioUrl: it.url, mime: it.mime, sizeBytes: Math.min(2_000_000_000, it.length), durationSec: it.duration,
+    episodeNumber: it.episode, season: it.season, episodeType: it.episodeType, explicit: it.explicit, artworkUrl: it.image,
+    guid: it.guid, status: "published", publishedAt: it.published || now(), createdAt: now(),
+    audioJob: "copy",
+  }));
+  // Long IDs only: some hosts number their episodes 1, 2, 3, which says nothing about whose they are.
+  const sample = Array.from(new Set(feed.items.map((it) => it.guid).filter((g) => g.length >= 12))).slice(0, 500);
+  let made: { show: HostedShowRow } | { status: number; message: string };
+  try {
+    made = await inTransaction(async (tx) => {
+      // One import at a time, so pressing the button twice can't make the show twice.
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hosted-show-import'))`);
+      const mine = await tx.select().from(hostedShows).where(and(eq(hostedShows.email, email), eq(hostedShows.archivedAt, ""))).orderBy(hostedShows.id);
+      const full = mine.length ? new Set((await tx.selectDistinct({ id: hostedEpisodes.showId }).from(hostedEpisodes).where(inArray(hostedEpisodes.showId, mine.map((s) => s.id)))).map((x) => x.id)) : new Set<number>();
+      const target = showToFill(mine.filter((s) => !full.has(s.id)), { title: feed.title, url, guids });
+      const cols = { id: hostedShows.id, email: hostedShows.email, title: hostedShows.title, archivedAt: hostedShows.archivedAt };
+      const known = await tx.select(cols).from(hostedShows)
+        .where(sql`${hostedShows.slug} = ${ourSlug ?? ""} or ${hostedShows.importedFrom} = ${url} or ${inArray(hostedShows.guid, guids)}`);
+      const over = sample.length ? await tx.select({ id: hostedEpisodes.showId, n: sql<number>`count(distinct ${hostedEpisodes.guid})::int` }).from(hostedEpisodes).where(inArray(hostedEpisodes.guid, sample)).groupBy(hostedEpisodes.showId) : [];
+      const twins = over.filter((x) => mostlyHere(x.n, sample.length)).map((x) => x.id);
+      if (twins.length) known.push(...await tx.select(cols).from(hostedShows).where(inArray(hostedShows.id, twins)));
+      const others = known.filter((x) => x.id !== target?.id);
+      const already = others.find((x) => x.email.toLowerCase() === email) ?? others[0];
+      if (already) return { status: 409, message: already.email.toLowerCase() !== email ? "That show is already hosted on MilitaryVoices, on another account. Ask us and we'll move it to this one, with its feed, listings and downloads unchanged."
+        : already.archivedAt ? `You already have this show here: "${already.title}". It's in Archived shows, in your podcast's Settings. Bring it back from there.`
+        : `You already have this show here: "${already.title}". Nothing was changed.` };
+      const [show] = target
+        ? await tx.update(hostedShows).set(fields).where(eq(hostedShows.id, target.id)).returning()
+        : await tx.insert(hostedShows).values({ email, slug: await uniqueSlug(slugify(feed.title || "show")), ...fields, youtubeMode: "always", createdAt: now() }).returning();
+      for (let i = 0; i < rows.length; i += 200) await tx.insert(hostedEpisodes).values(rows.slice(i, i + 200).map((r) => ({ ...r, showId: show.id })));
+      return { show };
+    });
+  } catch (err) {
+    console.error("Show import failed, nothing kept:", ((err as { cause?: Error }).cause ?? (err as Error)).message.slice(0, 300));
+    return { status: 500, message: "We couldn't bring that show in just now. Nothing was added, and your other shows haven't changed. Try again in a minute." };
+  }
+  return "status" in made ? made : { show: made.show, episodes: rows.length };
+}
+
 export function registerHosting(app: Express, requireAgent: import("express").RequestHandler) {
   app.post("/api/agent/episode-still/:id/done", requireAgent, async (req, res) => {
     const id = Number(req.params.id);
@@ -2402,9 +2465,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     // An Apple Podcasts page link works too: we look up the feed behind it.
     const url = await resolveFeed(String(req.body?.feedUrl ?? "").trim());
     if (!safeFeedUrl(url)) return res.status(400).json({ message: "Paste your show's RSS feed address (https://…), or its Apple Podcasts link." });
-    const mine = await showsOf(email);
-    const target = mine[0];
-    if (target && (await episodesOf(target.id)).length) return res.status(409).json({ message: "You already host a show here with episodes. Moving a second show over is coming later." });
+    await schemaIsReady();
     let feed: ParsedFeed;
     try {
       feed = await readFeed(url);
@@ -2412,37 +2473,11 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       return res.status(400).json({ message: (e as Error).message });
     }
     if (!feed.items.length) return res.status(400).json({ message: "That feed has no episodes we can play." });
-    // Already hosted here (our own feed, or an old feed that forwards to it): importing would copy it under a second address and
-    // chain a redirect off our own feed. A show moves between accounts instead (Admin → contact → Move).
-    const ourSlug = url.match(/militaryvoices?\.(?:ai|io)\/feed\/([a-z0-9-]+)/i)?.[1];
-    const [already] = await db.select({ id: hostedShows.id, email: hostedShows.email }).from(hostedShows)
-      .where(sql`${hostedShows.slug} = ${ourSlug ?? ""} or ${hostedShows.importedFrom} = ${url} or (${hostedShows.guid} <> '' and ${hostedShows.guid} = ${feed.guid || "-"})`).limit(1);
-    if (already && already.id !== target?.id) return res.status(409).json({ message: already.email.toLowerCase() === email ? "That show is already hosted here, on this account." : "That show is already hosted on MilitaryVoices, on another account. Ask us and we'll move it to this one, with its feed, listings and downloads unchanged." });
-    const slug = target?.slug ?? await uniqueSlug(slugify(feed.title || "show"));
-    const fields = {
-      title: feed.title.slice(0, 200), description: plainDesc(feed.description).slice(0, 4000), author: feed.author.slice(0, 200),
-      ownerName: feed.ownerName.slice(0, 200), ownerEmail: (feed.ownerEmail || email).slice(0, 200),
-      ownerEmailVerified: (feed.ownerEmail || email).toLowerCase() === email ? email : "",
-      artworkUrl: feed.artwork, category: feed.category in CATEGORIES ? feed.category : "Government",
-      subcategory: feed.category in CATEGORIES && (CATEGORIES[feed.category] ?? []).includes(feed.subcategory) ? feed.subcategory : "",
-      language: /^[a-z]{2}(-[a-z]{2})?$/i.test(feed.language) ? feed.language.toLowerCase() : "en-us",
-      explicit: feed.explicit, showType: feed.type, website: (/(^|\.)(buzzsprout|libsyn|podbean|transistor|simplecast|megaphone|captivate|rss|spreaker|anchor|spotify|acast|omny|blubrry|castos|fireside|redcircle|podomatic)\.(com|fm|co|io)\b/i.test(feed.link) ? "" : feed.link).slice(0, 300), copyright: feed.copyright.slice(0, 300),
-      guid: feed.guid || podcastGuid(url), importedFrom: url, redirectOk: false, redirectCheckedAt: "", updatedAt: now(),
-    };
-    const [show] = target
-      ? await db.update(hostedShows).set(fields).where(eq(hostedShows.id, target.id)).returning()
-      : await db.insert(hostedShows).values({ email, slug, ...fields, youtubeMode: "always", createdAt: now() }).returning();
-    const rows = feed.items.slice(0, 3000).map((it) => ({
-      showId: show.id, title: it.title.slice(0, 300), description: it.notes.slice(0, 20000), notesFormat: "html",
-      audioUrl: it.url, mime: it.mime, sizeBytes: Math.min(2_000_000_000, it.length), durationSec: it.duration,
-      episodeNumber: it.episode, season: it.season, episodeType: it.episodeType, explicit: it.explicit, artworkUrl: it.image,
-      guid: it.guid, status: "published", publishedAt: it.published || now(), createdAt: now(),
-      audioJob: "copy",
-    }));
-    for (let i = 0; i < rows.length; i += 200) await db.insert(hostedEpisodes).values(rows.slice(i, i + 200));
+    const r = await bringInShow(email, url, feed);
+    if ("status" in r) return res.status(r.status).json({ message: r.message });
     // The cover art, kept with us (the old host's copy goes when the account does), and where it's listed already.
-    await findListings(show).catch((err) => console.warn("Listings on import:", (err as Error).message));
-    res.status(201).json({ show, episodes: rows.length });
+    const show = await findListings(r.show).catch((err) => { console.warn("Listings on import:", (err as Error).message); return r.show; });
+    res.status(201).json({ show, episodes: r.episodes });
   });
 
   // A moved show: bring its cover art over, and find where it's listed already (Apple, by its feed).

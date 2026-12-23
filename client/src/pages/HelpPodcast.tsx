@@ -137,7 +137,7 @@ export default function HelpPodcast() {
           <p>Your listeners follow your feed's address. When a show moves, the old address has to <strong>forward</strong> to the new one with a <strong>301 redirect</strong>, so every app moves over by itself and nobody has to subscribe again.</p>
 
           <p className="mt-5 font-semibold text-foreground">Moving your show here</p>
-          <Step k="a" text={<>On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice.</>} />
+          <Step k="a" text={<>On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice. Have a show here already? Press <strong>Add a show</strong>, then <strong>Bring in my podcast</strong>, then <strong>Use my RSS feed</strong>. It comes in as its own show, and your other shows don't change.</>} />
           <Step k="b" text={<>At your old host, find <strong>Redirect feed</strong> (sometimes <strong>Move to a new host</strong>), paste your new MilitaryVoices feed address and save.</>} />
           <Step k="c" text={<>Back here, press <strong>Check the redirect</strong>. When it says forwarding works, you're done: Apple and Spotify move over as each checks in, usually within a few days. Keep your old host's account until they have.</>} />
 

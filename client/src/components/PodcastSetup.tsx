@@ -77,8 +77,8 @@ export function PodcastSetup({ initialFeed, onImported, onCreating, onFinish, on
   onBack?: () => void;
   /** What the way back says: "Skip — go to my dashboard" when it goes there (27 Nov). */
   backLabel?: string;
-  /** A show came in from a feed. */
-  onImported: () => void;
+  /** A show came in from a feed: `id` is that show. */
+  onImported: (id: number | null) => void;
   /** About to create their show: keep this screen up while the list refreshes underneath. */
   onCreating: () => void;
   /** They chose what's next. `id` is the show just made. */
@@ -113,9 +113,9 @@ export function PodcastSetup({ initialFeed, onImported, onCreating, onFinish, on
   async function importFeed() {
     setBusy(true);
     try {
-      const r = (await (await apiRequest("POST", "/api/host/hosting/import", { feedUrl: feed.trim() })).json()) as { episodes: number };
-      toast({ title: "Your show is here", description: `${r.episodes} episode${r.episodes === 1 ? "" : "s"} moved over. Next: forward your old feed so your subscribers follow.` });
-      onImported();
+      const r = (await (await apiRequest("POST", "/api/host/hosting/import", { feedUrl: feed.trim() })).json()) as { episodes: number; show?: { id: number; title: string } };
+      toast({ title: r.show?.title ? `${r.show.title} is here` : "Your show is here", description: `${r.episodes} episode${r.episodes === 1 ? "" : "s"} came over. Next, forward your old feed so your listeners follow: the steps are in Settings, under Redirect.` });
+      onImported(r.show?.id ?? null);
     } catch (e) { toast({ title: "Couldn't move that show", description: say(e), variant: "destructive" }); } finally { setBusy(false); }
   }
   async function startUpload() {

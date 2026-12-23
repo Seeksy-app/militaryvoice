@@ -6677,7 +6677,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice."
+    "a On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice. Have a show here already? Press Add a show, then Bring in my podcast, then Use my RSS feed. It comes in as its own show, and your other shows don't change."
    ],
    [
     "p",

@@ -1124,7 +1124,7 @@ Deleted the wrong one? An episode, or a whole show with its episodes, waits in R
 8 Move your podcast to or from another host
 Your listeners follow your feed's address. When a show moves, the old address has to forward to the new one with a 301 redirect, so every app moves over by itself and nobody has to subscribe again.
 Moving your show here
-a On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice.
+a On your Podcast screen, paste your current feed address to import the show. Every episode comes over with its own ID, so no app plays one twice. Have a show here already? Press Add a show, then Bring in my podcast, then Use my RSS feed. It comes in as its own show, and your other shows don't change.
 b At your old host, find Redirect feed (sometimes Move to a new host), paste your new MilitaryVoices feed address and save.
 c Back here, press Check the redirect. When it says forwarding works, you're done: Apple and Spotify move over as each checks in, usually within a few days. Keep your old host's account until they have.
 Moving your show away
