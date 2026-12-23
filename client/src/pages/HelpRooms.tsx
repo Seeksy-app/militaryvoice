@@ -61,6 +61,8 @@ export default function HelpRooms() {
           <p className="mt-3">A red <strong>Muted</strong> mark shows on a guest you've muted. Only they can turn their mic back on.</p>
           <p className="mt-3">A guest who's backstage sees "You're backstage" until you bring them on. They can hear you, and to talk with you first they press <strong>Muted</strong> to turn their mic on. Only people in your studio hear them, never your live show or your recording.</p>
           <p className="mt-3">Backstage is private. People watching your live show never get the mic or camera of someone backstage, and neither does your recording. When you bring a guest on, the show picks them up in under half a second, so give them a beat before they speak.</p>
+          <p className="mt-3">You can step off too. Your own card has <strong>Mute</strong> and <strong>Backstage</strong>. Press <strong>Backstage</strong> and you leave the picture, the recording and the live show, but you stay in the studio. Your mic stays as it was, and only people in the studio can hear you. Press <strong>On stage</strong> on your card, or under the stage, to come back.</p>
+          <p className="mt-3">When nobody is on stage, your show's cover or logo, its name and "We'll be right back" fill the picture. Your recording and live show keep running. The screen goes away as soon as someone is back on stage.</p>
         </HelpSection>
 
         <HelpSection n={5} id="record" title="Record">

@@ -6872,6 +6872,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Backstage is private. People watching your live show never get the mic or camera of someone backstage, and neither does your recording. When you bring a guest on, the show picks them up in under half a second, so give them a beat before they speak."
    ],
    [
+    "p",
+    "You can step off too. Your own card has Mute and Backstage. Press Backstage and you leave the picture, the recording and the live show, but you stay in the studio. Your mic stays as it was, and only people in the studio can hear you. Press On stage on your card, or under the stage, to come back."
+   ],
+   [
+    "p",
+    "When nobody is on stage, your show's cover or logo, its name and \"We'll be right back\" fill the picture. Your recording and live show keep running. The screen goes away as soon as someone is back on stage."
+   ],
+   [
     "h2",
     "5 Record"
    ],

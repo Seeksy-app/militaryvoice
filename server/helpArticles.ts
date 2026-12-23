@@ -810,6 +810,8 @@ Guests join backstage with their mic off. Under the stage, each guest's card has
 A red Muted mark shows on a guest you've muted. Only they can turn their mic back on.
 A guest who's backstage sees "You're backstage" until you bring them on. They can hear you, and to talk with you first they press Muted to turn their mic on. Only people in your studio hear them, never your live show or your recording.
 Backstage is private. People watching your live show never get the mic or camera of someone backstage, and neither does your recording. When you bring a guest on, the show picks them up in under half a second, so give them a beat before they speak.
+You can step off too. Your own card has Mute and Backstage. Press Backstage and you leave the picture, the recording and the live show, but you stay in the studio. Your mic stays as it was, and only people in the studio can hear you. Press On stage on your card, or under the stage, to come back.
+When nobody is on stage, your show's cover or logo, its name and "We'll be right back" fill the picture. Your recording and live show keep running. The screen goes away as soon as someone is back on stage.
 5 Record
 a Press Record at the top left, beside your studio's name. A red timer shows it's running.
 b While it records, press Mark a clip at the top when something good happens. We'll have a clip of that moment waiting after the show.

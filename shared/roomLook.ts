@@ -155,7 +155,8 @@ export const AWAY_MESSAGE = "We'll be right back";
 /**
  * Whether that screen is up: nobody on stage, and nothing the host put on air fills the frame by itself (the intro or
  * outro, a ready-made card, a scene's own clip or picture, a profile card). `people` counts everyone shown or heard on
- * stage: host, guests, extra cameras and the practice guest, never the player bot.
+ * stage: host, guests and extra cameras. Never the player bot, and never the practice guest, who is on the host's page only:
+ * the host sees what viewers see.
  */
 export function awayNow(people: number, live: RoomLive, scene: RoomScene | undefined): boolean {
   if (people > 0 || live.playing) return false;
