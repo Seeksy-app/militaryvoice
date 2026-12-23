@@ -57,17 +57,29 @@ export function whichOf(tiles: [Box, Box], spot: Box): 0 | 1 {
   return off(tiles[1]) < off(tiles[0]) ? 1 : 0;
 }
 
-/** A head, hair to chin, and everywhere it goes during the clip (reach), when we looked at more than one moment. */
-export type Head = Box & { reach?: Box };
+/** A head, hair to chin. When we looked at more than one moment: everywhere it goes during the clip (reach), and each look (seen, t: seconds into the clip). */
+export type Head = Box & { reach?: Box; seen?: { t: number; b: Box }[] };
+/** One person's half: what is cut from the recording, where it goes, and, for somebody who moves more than the half can hold, where the cut is over time. */
+export type Half = { crop: Box; to: Box; pan?: { t: number; x: number; y: number }[] };
 /** How much a picture may be enlarged to match the other person's head: past this, a phone's picture looks soft. */
 export const MATCH_UP = 3.75;
 const EYES = 0.45; // how far down a head the eyes are
 
 /**
+ * When to look at a clip's two people, in seconds from its start: close in at both ends, where people settle in and wrap up
+ * (both real cut heads were there: 734 at 1.5-2 s, 735 in its last 2.5 s), and evenly in between. 5 to 9 looks.
+ */
+export function lookTimes(len: number): number[] {
+  if (len <= 4) return [0.15, 0.5, 0.85].map((k) => len * k);
+  const inner = Math.min(4, Math.max(1, Math.round((len - 5) / 9))), from = 1.8, to = len - 2.2;
+  return [0.4, from, ...Array.from({ length: inner }, (_, k) => from + ((to - from) * (k + 1)) / (inner + 1)), to, len - 1, len - 0.3].map((t) => Math.min(len - 0.1, Math.max(0, t)));
+}
+
+/**
  * One head from several looks across a clip: where it usually is, and everywhere it goes (somebody leans in the last two
  * seconds: Podcasting, 23 Dec). A look that landed far from the rest is somebody or something else, and doesn't count.
  */
-export function headOver(looks: (Box | null)[]): Head | null {
+export function headOver(looks: (Box | null)[], times?: number[]): Head | null {
   const all = looks.filter((b): b is Box => !!b && b.w > 0 && b.h > 0);
   if (!all.length) return null;
   const mid = (v: number[]) => { const s = [...v].sort((a, b) => a - b), k = s.length >> 1; return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
@@ -76,7 +88,40 @@ export function headOver(looks: (Box | null)[]): Head | null {
   const near = all.filter((b) => Math.abs(b.x + b.w / 2 - u.x - u.w / 2) <= u.w * 1.5 && Math.abs(b.y + b.h / 2 - u.y - u.h / 2) <= u.h && b.h <= u.h * 1.8 && b.h >= u.h * 0.5);
   if (!near.length) return u;
   const head = usual(near), x = Math.min(...near.map((b) => b.x)), y = Math.min(...near.map((b) => b.y));
-  return { ...head, reach: { x, y, w: Math.max(...near.map((b) => b.x + b.w)) - x, h: Math.max(...near.map((b) => b.y + b.h)) - y } };
+  const seen = times && looks.map((b, i) => ({ t: times[i], b: b! })).filter((k) => near.includes(k.b)).sort((a, b) => a.t - b.t);
+  return { ...head, reach: { x, y, w: Math.max(...near.map((b) => b.x + b.w)) - x, h: Math.max(...near.map((b) => b.y + b.h)) - y }, ...(seen ? { seen } : {}) };
+}
+
+/**
+ * When to look again, to see when a move starts and ends: halfway between two looks that found the head in different places.
+ * Only for somebody who goes further than a square's half can hold (a bit over half their picture's height); nobody else needs it.
+ */
+export function lookAgain(head: Head | null, pic: Box): number[] {
+  if (!head?.reach || !head.seen || head.reach.w <= pic.h * 0.5) return [];
+  const s = head.seen, moved = (a: Box, b: Box) => Math.abs(a.x + a.w / 2 - b.x - b.w / 2) > head.w * 0.12;
+  return s.slice(1).flatMap((k, i) => (k.t - s[i].t > 0.5 && moved(k.b, s[i].b) ? [(k.t + s[i].t) / 2] : []));
+}
+
+/** The cut's place at each look, for a head that leaves it: still while the head is inside, moved over just enough when it isn't. */
+function panFor(crop: Box, head: Head | null, pic: Box): Half["pan"] {
+  if (!head?.seen) return undefined;
+  const out = (b: Box) => Math.max(crop.x - b.x, b.x + b.w - crop.x - crop.w, crop.y - b.y, b.y + b.h - crop.y - crop.h) > 0.5;
+  if (!head.seen.some((k) => out(k.b))) return undefined;
+  // A little room to spare on the side they move to, or the head's edge touches the cut's while both are on their way.
+  const keep = (at: number, size: number, b: number, len: number, lo: number, hi: number) => {
+    const m = Math.max(0, Math.min((size - len) / 2, size * 0.07));
+    return Math.min(hi - size, Math.max(lo, Math.min(Math.max(at, b + len - size + m), b - m)));
+  };
+  const pan = head.seen.map(({ t, b }) => ({ t, x: keep(crop.x, crop.w, b.x, b.w, pic.x, pic.x + pic.w), y: keep(crop.y, crop.h, b.y, b.h, pic.y, pic.y + pic.h) }));
+  return pan;
+}
+
+/** Everywhere a head lands in the clip, the cut's own moves included. */
+export function landsOver(head: Head, half: Half): Box {
+  if (!half.pan || !head.seen) return lands(head.reach ?? head, half);
+  const all = head.seen.map(({ b }, i) => lands(b, { crop: { ...half.crop, x: half.pan![i].x, y: half.pan![i].y }, to: half.to }));
+  const x = Math.min(...all.map((b) => b.x)), y = Math.min(...all.map((b) => b.y));
+  return { x, y, w: Math.max(...all.map((b) => b.x + b.w)) - x, h: Math.max(...all.map((b) => b.y + b.h)) - y };
 }
 
 /**
@@ -87,7 +132,7 @@ export function headOver(looks: (Box | null)[]): Head | null {
  * their eyes go at one height. Null when a head would be cut, or we can't tell where one is and the cut could take it: the caller
  * then shows both tiles whole. Never past the picture's own edge, so nothing else can show.
  */
-export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, heads: [Head | null, Head | null] = [null, null], gap = 8): { crop: Box; to: Box }[] | null {
+export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, heads: [Head | null, Head | null] = [null, null], gap = 8): Half[] | null {
   const down = H > W;
   const w = down ? W : (W - gap) / 2, h = down ? (H - band - gap) / 2 : H - band;
   const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
@@ -106,8 +151,8 @@ export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, 
       if (head ? all!.h > ch * 0.92 || head.w > cw : cw < p.w * 0.85 || ch < p.h * 0.85) return null;
       // On where their head mostly is, moved over just enough to keep all of where it goes.
       const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
-      // More than fits: the middle of where it goes, their usual place always in.
-      const x = !all ? mid - cw / 2 : all.w <= cw ? clamp(mid - cw / 2, all.x + all.w - cw, all.x) : clamp(all.x + all.w / 2 - cw / 2, head!.x + head!.w - cw, head!.x);
+      // More than fits: on their usual place, and the cut follows them out and back (pan). With no times to follow by: the middle of where it goes.
+      const x = !all ? mid - cw / 2 : all.w <= cw ? clamp(mid - cw / 2, all.x + all.w - cw, all.x) : head!.seen ? mid - cw / 2 : clamp(all.x + all.w / 2 - cw / 2, head!.x + head!.w - cw, head!.x);
       // Air above the head, less of it when the head fills the half.
       const y = all ? all.y - Math.min(ch * 0.12, (ch - all.h) / 2) : p.y;
       return { x: clamp(x, p.x, p.x + p.w - cw), y: clamp(y, p.y, p.y + p.h - ch), w: cw, h: ch };
@@ -137,7 +182,10 @@ export function halvesFor(pics: [Box, Box], W: number, H: number, band: number, 
     const line = lo <= hi ? clamp((eye(two[0]) + eye(two[1])) / 2, lo, hi) : (lo + hi) / 2;
     two.forEach((s, i) => { s.crop = { ...s.crop, y: s.head!.y + s.head!.h * EYES - clamp(line, room[i][0], room[i][1]) * s.crop.h }; });
   }
-  return two.map((s, i) => ({ crop: s.crop, to: { x: down ? 0 : i * (w + gap), y: band + (down ? i * (h + gap) : 0), w, h } }));
+  return two.map((s, i) => {
+    const pan = panFor(s.crop, s.head, pics[i]);
+    return { crop: s.crop, to: { x: down ? 0 : i * (w + gap), y: band + (down ? i * (h + gap) : 0), w, h }, ...(pan ? { pan } : {}) };
+  });
 }
 
 /**

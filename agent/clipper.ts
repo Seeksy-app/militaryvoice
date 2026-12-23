@@ -63,7 +63,7 @@ import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
-import { captionSpot, findPair, halvesFor, lands, pictureIn, samePair, whichOf, wholeIn } from "./pairFrame.js";
+import { captionSpot, findPair, halvesFor, type Half, type Head, headOver, landsOver, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -636,7 +636,7 @@ export async function shotsIn(source: string, m: Moment): Promise<{ from: number
 const focusOf = (g: unknown): Box | null => ((g as { focus?: Box | null } | undefined)?.focus ?? null);
 const shotsOf = (g: unknown) => (g as { focusShots?: { from: number; to: number; focus: Box | null }[] | null } | undefined)?.focusShots ?? null;
 /** Two people on screen: each one's own picture, and where their head is in it, hair to chin (null: couldn't tell). */
-type Two = { pics: [Box, Box]; heads: [Box | null, Box | null] };
+type Two = { pics: [Box, Box]; heads: [Head | null, Head | null] };
 const twoOf = (g: unknown): Two | null => ((g as { two?: Two | null } | undefined)?.two ?? null);
 /** "Just the speaker" with two on screen: the picture of whoever is framed, so the other one never shows in the crop. */
 const roomFor = (g: unknown, focus: Box | null, all: Box): Box => {
@@ -697,6 +697,19 @@ function wholeHeight(r: Box, aspect: number): Box {
   return { x: Math.round(r.x + (r.w - w) / 2), y: r.y, w: Math.round(w), h: r.h };
 }
 
+/** One edge of a half's cut for ffmpeg: a number, or its place over time when it follows somebody. */
+function over(h: Half, k: "x" | "y"): string {
+  const p = h.pan;
+  if (!p || p.every((v) => Math.abs(v[k] - h.crop[k]) <= 0.5)) return String(Math.round(h.crop[k]));
+  let e = p[p.length - 1][k].toFixed(1);
+  for (let i = p.length - 2; i >= 0; i--) {
+    const a = p[i], b = p[i + 1], s = `((t-${a.t.toFixed(2)})/${Math.max(0.01, b.t - a.t).toFixed(2)})`;
+    // Eased, not a jerk: slow out and slow in.
+    e = `if(lt(t,${b.t.toFixed(2)}),${Math.abs(b[k] - a[k]) < 0.05 ? a[k].toFixed(1) : `${a[k].toFixed(1)}+(${(b[k] - a[k]).toFixed(1)})*${s}*${s}*(3-2*${s})`},${e})`;
+  }
+  return `'if(lt(t,${p[0].t.toFixed(2)}),${p[0][k].toFixed(1)},${e})'`;
+}
+
 /** Cut one moment into one shape. */
 export async function render(
   source: string,
@@ -750,15 +763,16 @@ export async function render(
     // vertical (Andrew and PM, 23 Dec 2026). Null when a head can't be placed: then both tiles whole, one over the other, as below.
     const two = twoOf(geo);
     const halves = two && halvesFor(two.pics, W, H, H - videoH, two.heads);
-    if (two) faces = two.heads.flatMap((b, k) => (b ? [lands(b, halves ? halves[k] : wholeIn(k ? geo.right! : geo.left!, { x: 0, y: H - videoH + k * panel, w: W, h: panel }))] : []));
+    if (two) faces = two.heads.flatMap((b, k) => (b ? [landsOver(b, halves ? halves[k] : wholeIn(k ? geo.right! : geo.left!, { x: 0, y: H - videoH + k * panel, w: W, h: panel }))] : []));
     const box =(b: { w: number; h: number; x: number; y: number }) =>
       `crop=${even(b.w)}:${even(b.h)}:${b.x}:${b.y},scale=${W}:${panel}:force_original_aspect_ratio=increase,crop=${W}:${panel},setsar=1`;
     chain.length = 0;
     if (halves) {
       const down = shape === "vertical", hw = even(halves[0].to.w), hh = even(halves[0].to.h);
       const part = (k: 0 | 1, i: string) => {
+        // Somebody small on screen is enlarged up to four times: a finer filter and a light sharpen, or they look out of focus beside the other.
         const c = halves[k].crop;
-        return `[${i}]crop=${even(c.w)}:${even(c.h)}:${Math.round(c.x)}:${Math.round(c.y)},scale=${hw}:${hh},setsar=1`;
+        return `[${i}]crop=${even(c.w)}:${even(c.h)}:${over(halves[k], "x")}:${over(halves[k], "y")},scale=${hw}:${hh}${hh / c.h > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : ""},setsar=1`;
       };
       // The thin line between them is the title band's navy.
       chain.push(`[0:v]split=2[l][rr]`, `${part(0, "l")},pad=${down ? W : W - hw}:${down ? videoH - hh : videoH}:0:0:color=#000741[top]`, `${part(1, "rr")}[bot]`, `[top][bot]${down ? "vstack" : "hstack"}=inputs=2[stage]`);
@@ -1827,11 +1841,28 @@ export async function studioTiles(source: string, atSec: number, endSec = atSec)
   }
 }
 
-/** Where each of two people's heads is in their own picture, for the halves and the captions: one small look each. */
-async function headsIn(source: string, m: Moment, pics: [Box, Box], dir: string): Promise<[Box | null, Box | null]> {
-  const at = m.startSec + (m.endSec - m.startSec) / 2;
-  const [a, b] = await Promise.all(pics.map((p, i) => speakerFocus(source, m, "", p, dir, at + i * 0.2, true)));
-  return [a, b];
+/**
+ * Where each of two people's heads usually is in their own picture, and everywhere it goes, for the halves and the captions.
+ * Several small looks across the clip, never one in the middle: people lean, most of all as they start and finish
+ * (Podcasting's check of real clips, 23 Dec 2026). A look that fails is left out.
+ */
+export async function headsIn(source: string, m: Moment, pics: [Box, Box], dir: string): Promise<[Head | null, Head | null]> {
+  const times = lookTimes(m.endSec - m.startSec);
+  // Each look's picture is named by its tenth of a second, so the two people never share one: their own folders.
+  const heads = await Promise.all(pics.map(async (p, i) => {
+    const own = path.join(dir, `heads-${i}`);
+    await fs.mkdir(own, { recursive: true });
+    const looks: (Box | null)[] = [];
+    const at: number[] = [];
+    // Three at a time each: a dozen at once is how a busy hour turns into refused looks.
+    const see = async (ts: number[]) => { for (let k = 0; k < ts.length; k += 3) { const some = ts.slice(k, k + 3); looks.push(...await Promise.all(some.map((t) => speakerFocus(source, m, "", p, own, m.startSec + t, true)))); at.push(...some); } };
+    await see(times);
+    let head = headOver(looks, at);
+    // Somebody who moves a long way: a few more looks to find when, so the picture can follow them.
+    for (let more = lookAgain(head, p); more.length && at.length < times.length + 12; more = lookAgain(head, p)) { await see(more.slice(0, times.length + 12 - at.length)); head = headOver(looks, at); }
+    return head;
+  }));
+  return [heads[0], heads[1]];
 }
 
 /** Two people on screen at this moment: the Radio program page with both tiles lit, our studio's two tiles, or exactly two equal panels side by side. */

@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { captionSpot, findPair, halvesFor, headOver, lands, pictureIn, samePair, whichOf, wholeIn, MATCH_UP, type Box, type Head } from "../agent/pairFrame.js";
+import { captionSpot, findPair, halvesFor, headOver, landsOver, lookAgain, lookTimes, lands, pictureIn, samePair, whichOf, wholeIn, MATCH_UP, type Box, type Head } from "../agent/pairFrame.js";
 import { parseClipOptions } from "../shared/schema.js";
 import { frameAround, framingFor, render, titleBand } from "../agent/clipper.js";
 
@@ -132,6 +132,33 @@ test("a lean near the end and a look down near the start: both in, and the capti
   // Up and down more than a half can hold: still each in their own half, their usual place whole.
   const jumpy = headOver([{ ...u, y: 40 }, u, u, u, { ...u, y: 230 }])!, v = halvesFor(pics, 1080, 1920, BAND, [jumpy, guest])!;
   assert.equal(wrong(u, v[0], BAND), "");
+});
+
+test("when to look: close in at both ends, inside the clip, never a dozen for a short one", () => {
+  for (const len of [2, 6, 15, 30, 62, 180]) {
+    const t = lookTimes(len);
+    assert.ok(t.length >= 3 && t.length <= 9 && t.every((v, i) => v >= 0 && v < len && (!i || v > t[i - 1])), `${len}: ${t}`);
+  }
+  const t = lookTimes(62);
+  assert.ok(t.some((v) => v >= 1.5 && v <= 2) && t.filter((v) => v > 59.5).length === 3);
+});
+
+test("a lean further than a square can hold: the cut waits, then goes with them; captions keep off all of it", async () => {
+  const pics = await over(), u: Box = { x: 905, y: 95, w: 180, h: 275 }, b = (dx: number): Box => ({ ...u, x: u.x + dx });
+  const guest = headOver([OVER[1], OVER[1]], [1, 30])!;
+  const first = headOver([u, u, u, u, b(200)], [0.4, 10, 20, 37, 39.5])!;
+  assert.deepEqual(lookAgain(first, pics[0]), [38.25], "looks again between the two that differ");
+  assert.deepEqual(lookAgain(headOver([u, u, b(20)], [1, 2, 9])!, pics[0]), [], "a small move needs no more looks");
+  const host = headOver([u, u, u, u, u, b(90), b(200)], [0.4, 10, 20, 37, 38.25, 38.9, 39.5])!;
+  const [h, g] = halvesFor(pics, 1080, 1080, BAND, [host, guest])!;
+  assert.ok(h.pan && !g.pan);
+  assert.ok(h.pan!.slice(0, 5).every((k) => Math.abs(k.x - h.pan![0].x) < 0.5), "still until they move");
+  host.seen!.forEach((k, i) => assert.equal(wrong(k.b, { ...h, crop: { ...h.crop, x: h.pan![i].x, y: h.pan![i].y } }, BAND), "", `at ${k.t} s`));
+  for (const k of h.pan!) assert.ok(k.x >= pics[0].x - 0.01 && k.x + h.crop.w <= pics[0].x + pics[0].w + 0.01, "never past their own picture");
+  const all = landsOver(host, h);
+  assert.ok(all.x >= h.to.x - 0.5 && all.x + all.w <= h.to.x + h.to.w + 0.5);
+  const v = halvesFor(pics, 1080, 1920, BAND, [host, guest])!;
+  host.seen!.forEach((k, i) => assert.equal(wrong(k.b, v[0].pan ? { ...v[0], crop: { ...v[0].crop, x: v[0].pan[i].x, y: v[0].pan[i].y } } : v[0], BAND), "", `vertical at ${k.t} s`));
 });
 
 test("off to one side: followed, never past their own picture", () => {
