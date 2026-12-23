@@ -827,7 +827,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
     queryFn: async () => (await apiRequest("GET", "/api/signups")).json(),
   });
   // Just enough to know what's still outstanding for the checklist.
-  const { data: hostEvents } = useQuery<{ show: { showName?: string; showFormat?: string; recordingUrl?: string } | null; slotIndex: number | null; event?: { startAtUtc: string; durationHours: number } }[]>({
+  const { data: hostEvents } = useQuery<{ show: { showName?: string; showFormat?: string; recordingUrl?: string } | null; slotIndex: number | null; event?: { id: number; name: string; closed?: boolean; startAtUtc: string; durationHours: number } }[]>({
     queryKey: ["/api/host/events"],
     queryFn: async () => (await apiRequest("GET", "/api/host/events")).json(),
     enabled: !!data,
@@ -1244,6 +1244,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   const discoveryLocked = Boolean(discoverMe?.locked) && !discoverMe?.free;
   const verifiedLocked = Boolean(discoverMe?.verifiedLocked);
   const eventsCountNav = (hostEvents ?? []).filter((e) => e.slotIndex != null && (!e.event || Date.now() < new Date(e.event.startAtUtc).getTime() + e.event.durationHours * 3600_000)).length;
+  // Set up for an event but with no time on it (never picked, or given up): the way back to its open times (Help via PM, 23 Dec).
+  const eventsNoTime = (hostEvents ?? []).flatMap((e) => (e.slotIndex == null && e.show?.showName && e.event && !e.event.closed && Date.now() < new Date(e.event.startAtUtc).getTime() + e.event.durationHours * 3600_000 ? [{ id: e.event.id, name: e.event.name }] : []));
   // Which path they came in on (podcaster, creator, planner): the dashboard follows it.
   const path = pathOf(profile?.interests || interests);
   const checklistState = {
@@ -1576,7 +1578,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
         ) : screen === "podcast" ? (
           <PodcastHosting />
         ) : screen === "myevents" ? (
-          <MyEvents inCount={eventsCountNav} onOpenIn={() => goTo("events")} />
+          <MyEvents inCount={eventsCountNav} onOpenIn={() => goTo("events")} noTime={eventsNoTime} onPickTime={(id) => { try { sessionStorage.setItem("mv_open_event", String(id)); } catch { /* private window */ } goTo("events"); }} />
         ) : screen === "requests" ? (
           <BrandRequests />
         ) : screen === "opportunities" ? (

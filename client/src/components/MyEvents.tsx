@@ -105,7 +105,7 @@ function EventForm({ initial, onSaved, onCancel }: { initial?: MyEvent; onSaved:
   );
 
   return (
-    <form onSubmit={(e) => void save(e)} className="grid gap-x-8 gap-y-4 rounded-2xl border border-border bg-card p-5 lg:grid-cols-2 lg:p-6" data-testid="my-event-form">
+    <form onSubmit={(e) => void save(e)} className="grid grid-cols-1 gap-x-8 gap-y-4 rounded-2xl border border-border bg-card p-5 lg:grid-cols-2 lg:p-6" data-testid="my-event-form">
       <div className="space-y-4">
         <div>
           <span className="text-[13px] font-semibold">What kind of event?</span>
@@ -143,7 +143,7 @@ function EventForm({ initial, onSaved, onCancel }: { initial?: MyEvent; onSaved:
               {zoneOptions(tz).map((z) => <option key={z.id} value={z.id}>{z.label}</option>)}
             </select>
           </div>
-          <div className={`mt-1 grid gap-3 ${kind === "lineup" ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-3"}`}>
+          <div className={`mt-1 grid gap-3 ${kind === "lineup" ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1"}`}>
             <div><Label htmlFor="ev-date" className="text-[11.5px] font-normal text-muted-foreground">Date</Label><Input id="ev-date" type="date" className="mt-0.5" value={date} onChange={(e) => setDate(e.target.value)} required data-testid="event-date" /></div>
             <div><Label htmlFor="ev-from" className="text-[11.5px] font-normal text-muted-foreground">Starts</Label><Input id="ev-from" type="time" className="mt-0.5" value={from} onChange={(e) => setFrom(e.target.value)} required data-testid="event-from" /></div>
             <div><Label htmlFor="ev-to" className="text-[11.5px] font-normal text-muted-foreground">Ends</Label><Input id="ev-to" type="time" className="mt-0.5" value={to} onChange={(e) => setTo(e.target.value)} required data-testid="event-to" /></div>
@@ -339,7 +339,7 @@ function EventDetail({ ev, onBack, onChanged }: { ev: MyEvent; onBack: () => voi
 }
 
 /** Events: the ones they run, and (when they hold a slot in one) a way into the one they are part of. */
-export function MyEvents({ inCount = 0, onOpenIn }: { inCount?: number; onOpenIn?: () => void } = {}) {
+export function MyEvents({ inCount = 0, onOpenIn, noTime = [], onPickTime }: { inCount?: number; onOpenIn?: () => void; /** Events their show is set up for with no time taken: never picked, or given up. */ noTime?: { id: number; name: string }[]; onPickTime?: (eventId: number) => void } = {}) {
   const qc = useQueryClient();
   const { data: list = [], isLoading } = useQuery<MyEvent[]>({ queryKey: ["/api/host/my-events"], queryFn: async () => (await apiRequest("GET", "/api/host/my-events")).json() });
   const [creating, setCreating] = useState(false);
@@ -366,6 +366,15 @@ export function MyEvents({ inCount = 0, onOpenIn }: { inCount?: number; onOpenIn
           <span className="shrink-0 text-sm font-semibold text-[#053877] dark:text-[#8fb5e8]">Open</span>
         </button>
       )}
+      {onPickTime && noTime.map((e) => (
+        <button key={e.id} type="button" onClick={() => onPickTime(e.id)} className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[#F0A71F]/50 bg-[#F0A71F]/[0.08] p-4 text-left transition hover:bg-[#F0A71F]/[0.14]" data-testid={`my-events-no-time-${e.id}`}>
+          <span className="min-w-0">
+            <span className="block font-semibold text-foreground [text-wrap:pretty]">You don't have a time for {e.name}</span>
+            <span className="block text-sm text-muted-foreground [text-wrap:balance]">Your show is set up. See if a time is open.</span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-[#053877] dark:text-[#8fb5e8]">See times</span>
+        </button>
+      ))}
       {showForm && <EventForm onSaved={(e) => { setCreating(false); refresh(); setOpenId(e.id); }} onCancel={list.length ? () => setCreating(false) : undefined} />}
       {list.length > 0 && (
         <ul className="grid gap-3 sm:grid-cols-2">

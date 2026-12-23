@@ -84,7 +84,7 @@ export function EventSettings({
       queryClient.invalidateQueries({ queryKey: ["/api/host/events"] });
       queryClient.invalidateQueries({ queryKey: ["/api/host/dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["/api/signups"] });
-      toast({ title: "Time released", description: "That slot is back on the open schedule." });
+      toast({ title: "Time given up", description: open?.event.closed ? "The lineup is closed, so it stays empty." : "Anyone can take it now, and so can you." });
     },
     onError: (err: Error) =>
       toast({ title: "Couldn't release that time", description: err.message, variant: "destructive" }),
@@ -117,6 +117,9 @@ export function EventSettings({
     !!open &&
     (openSignups ?? []).filter((x) => x.status !== "cancelled").length >=
       totalSlots(open.event.durationHours, open.event.slotMinutes);
+
+  /** They have a time, and every other one is taken: giving theirs up may leave them with none. */
+  const noneOpen = eventFull;
 
   // No time on this event: the doors wait for one. With the lineup full (or closed), there's none to take.
   const noTime = !!open && open.slotIndex == null;
@@ -380,7 +383,9 @@ export function EventSettings({
           /* The event's own dashboard: a dark card like the home page's —
              what it is, when you're on, how long until — with the things to
              do as doors under it, not three tabs to guess between. */
-          <div data-testid="event-dashboard">
+          // Under the credits and account buttons, not beside them: a dark card can't wrap round a float, so it came out narrower than
+          // the doors below it, and squeezed on a phone.
+          <div className="clear-both" data-testid="event-dashboard">
             {(isStudioHost || isCohost) && !over && (
               /* The one thing a studio host or co-host needs from this page: the way in. */
               <div className="mb-4 flex flex-col gap-4 rounded-2xl border-2 border-[#15834f] bg-[#15834f]/10 p-5 sm:flex-row sm:items-center" data-testid="event-role-banner">
@@ -438,12 +443,12 @@ export function EventSettings({
                 </div>
                 {/* How long until: the number that matters on this page. */}
                 {!over && (
-                  <div className="shrink-0 text-right" data-testid="event-countdown">
+                  <div className="shrink-0 sm:text-right" data-testid="event-countdown">
                     <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">{live ? (air ? "You're on air" : "It's on") : air ? "You're on in" : "Starts in"}</p>
                     {live ? (
                       <p className="mt-1 text-3xl font-bold text-[#F0A71F]">Now</p>
                     ) : (
-                      <p className="mt-1 flex items-baseline justify-end gap-3">
+                      <p className="mt-1 flex items-baseline gap-3 sm:justify-end">
                         {countdown.map(([n, u]) => (
                           <span key={u} className="flex items-baseline gap-1">
                             <span className="text-4xl font-bold tabular-nums text-white sm:text-5xl">{n}</span>
@@ -544,8 +549,12 @@ export function EventSettings({
                 <AlertDialogHeader>
                   <AlertDialogTitle>Give up this time?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    {onAirLabel} goes back on the open schedule for anyone to claim, and you can pick a different
-                    time straight after. Anyone who set a reminder for this slot won't be notified.
+                    {open.event.closed
+                      ? `The lineup is closed. If you give up ${onAirLabel}, you can't get it back or pick another time.`
+                      : noneOpen
+                        ? `Every other time is taken. If you give up ${onAirLabel}, anyone can take it, and there may be no other time for you.`
+                        : `${onAirLabel} opens up for anyone to take. Then you can pick another open time.`}{" "}
+                    Anyone who set a reminder for this time won't be told.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
