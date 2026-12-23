@@ -2,6 +2,9 @@
 // File names match the `shot` of each step in client/src/lib/helpGuides.ts. Extra /api answers for one article go in
 // its `routes` (on top of fixtures.mjs).
 import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import sharp from "sharp";
 import { AccessToken } from "livekit-server-sdk";
 import { DEMO_EMAIL, iso, studio, routes as base, hostedWithShow, demoEpisodes, bioWith } from "./fixtures.mjs";
 
@@ -1407,5 +1410,314 @@ const emailFans = {
   },
 };
 
+// ---- Put all your shows in one account ----------------------------------------------------------------------------
+let showAdded = false;
+const twoShows = () => { const h = hostedWithShow({ artworkUrl: "/__demo/cover1.png" }); const [a] = h.shows;
+  return showAdded ? { ...h, shows: [a, { ...a, show: { ...a.show, id: 78, title: "The Second Demo Show", slug: "the-second-demo-show", artworkUrl: "/__demo/cover4.png" }, feedUrl: "https://www.militaryvoices.io/feed/the-second-demo-show.xml", episodes: [], missing: ["An episode"], stats: { ...a.stats, total: 0, last30: 0 } }] } : h; };
+const addAShow = {
+  slug: "add-a-show",
+  routes: {
+    "GET /api/host/hosting": () => twoShows(),
+    "POST /api/host/hosting/setup/write": { titles: ["The Second Demo Show", "Demo Stories", "More from the Demo"], description: "A second show from the makers of The Demo Show: short conversations with military families about life between moves." },
+    "POST /api/host/hosting/setup/artwork": { options: ["/__demo/cover4.png", "/__demo/cover5.png", "/__demo/cover6.png"] },
+    "POST /api/host/hosting/shows": () => { showAdded = true; return { id: 78 }; },
+  },
+  async shots({ page, go, mark, shoot, shootPhone, settle }) {
+    showAdded = false;
+    await go("/host/dashboard/podcast");
+    await shoot("add-a-show-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
+    const add = page.getByTestId("hosting-add-show");
+    await shoot("add-a-show-2.webp", { area: { x: 270, y: 0, width: 760, height: 260 }, marks: await mark(add) });
+    await shootPhone("add-a-show-2.webp", { around: add.locator("..").locator(".."), marks: [add] });
+    await add.click();
+    await settle();
+    const start = page.getByTestId("setup-new");
+    await start.waitFor();
+    const sb = await start.boundingBox();
+    await shoot("add-a-show-3.webp", { area: { x: 290, y: Math.max(0, sb.y - 210), width: 980, height: sb.height + 240 }, marks: await mark(start) });
+    await start.click();
+    await settle();
+    for (const a of ["Short talks with military families about life between moves.", "Military spouses and families.", "I host it, with a guest each time."]) {
+      await page.getByTestId("setup-answer").fill(a);
+      await page.getByTestId("setup-next").click();
+    }
+    await page.getByRole("button", { name: "Every two weeks" }).click();
+    await page.getByTestId("setup-next").click();
+    await page.getByRole("button", { name: "Warm" }).click();
+    await page.getByTestId("setup-next").click();
+    await page.getByTestId("setup-title-option").first().waitFor();
+    await page.getByTestId("setup-title-option").first().click();
+    await settle();
+    await shoot("add-a-show-4.webp", { area: page.getByTestId("podcast-setup-wizard"), marks: await mark(page.getByTestId("setup-title-option").first(), page.getByTestId("setup-next")) });
+    await page.getByTestId("setup-next").click();
+    await page.getByTestId("setup-desc").waitFor();
+    await page.getByTestId("setup-next").click();
+    await page.getByTestId("setup-covers").waitFor();
+    await page.getByTestId("setup-covers").getByRole("radio").first().click();
+    await settle();
+    await shoot("add-a-show-5.webp", { area: page.getByTestId("podcast-setup-wizard"), marks: await mark(page.getByTestId("setup-covers").getByRole("radio").first(), page.getByTestId("setup-create")) });
+    await shootPhone("add-a-show-5.webp", { around: page.getByTestId("setup-covers"), marks: [page.getByTestId("setup-covers").getByRole("radio").first()] });
+    await page.getByTestId("setup-create").click();
+    const done = page.getByTestId("setup-go-show");
+    await done.waitFor();
+    await settle();
+    await shoot("add-a-show-6.webp", { area: page.getByTestId("podcast-setup-ready"), marks: await mark(done) });
+    await done.click();
+    const all = page.getByTestId("hosting-all-shows");
+    await all.waitFor();
+    await settle();
+    await shoot("add-a-show-7.webp", { area: { x: 270, y: 0, width: 760, height: 260 }, marks: await mark(all) });
+    await all.click();
+    const cards = page.getByTestId("hosting-shows");
+    await cards.waitFor();
+    await settle();
+    await shoot("add-a-show-8.webp", { area: { x: 270, y: 0, width: 1010, height: 480 }, marks: await mark(page.getByTestId("hosting-show-77"), page.getByTestId("hosting-show-78")) });
+    await shootPhone("add-a-show-8.webp", { around: cards, marks: [page.getByTestId("hosting-show-77"), page.getByTestId("hosting-show-78")] });
+  },
+};
+
+// ---- Change your show's cover or host names -----------------------------------------------------------------------
+let coverNow = "/__demo/cover1.png";
+const changeCover = {
+  slug: "change-cover-or-hosts",
+  routes: {
+    "GET /api/host/hosting": () => hostedWithShow({ artworkUrl: coverNow, author: "Demo Host", ownerEmail: DEMO_EMAIL }),
+    "POST /api/host/hosting/shows/*/artwork": () => { coverNow = "/__demo/cover2.png"; return { ok: true }; },
+    "PATCH /api/host/hosting/shows/*": { ok: true },
+  },
+  async shots({ page, go, mark, shoot, shootPhone, settle }) {
+    coverNow = "/__demo/cover1.png";
+    await go("/host/dashboard/podcast");
+    await shoot("change-cover-or-hosts-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
+    const settings = page.getByRole("tab", { name: /^Settings/ });
+    await shoot("change-cover-or-hosts-2.webp", { area: { x: 270, y: 0, width: 760, height: 260 }, marks: await mark(settings) });
+    await settings.click();
+    const tab = page.getByRole("tab", { name: "Show details" });
+    await tab.waitFor();
+    await settle();
+    const tb = await tab.boundingBox();
+    await shoot("change-cover-or-hosts-3.webp", { area: { x: 270, y: Math.max(0, tb.y - 82), width: 760, height: 230 }, marks: await mark(tab) });
+    await tab.click();
+    const change = page.getByTestId("hosting-change-cover");
+    await change.waitFor();
+    await change.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const cb = await page.getByTestId("hosting-details-cover").boundingBox();
+    await shoot("change-cover-or-hosts-4.webp", { area: { x: cb.x - 30, y: Math.max(0, cb.y - 70), width: 760, height: cb.height + 100 }, marks: await mark(change) });
+    // Big enough for Apple (1400 and up), drawn here from the demo cover.
+    const big = await sharp(join(tmpdir(), "mv-help-shots", "cover2.png")).resize(1600, 1600).png().toBuffer();
+    await page.locator("#hosting-art-input-77").setInputFiles({ name: "new-cover.png", mimeType: "image/png", buffer: big });
+    const use = page.getByTestId("button-crop-use");
+    await use.waitFor();
+    await page.waitForTimeout(900);
+    const d = await page.getByRole("dialog").boundingBox();
+    await shoot("change-cover-or-hosts-5.webp", { area: { x: d.x - 40, y: Math.max(0, d.y - 24), width: d.width + 80, height: Math.min(800, d.height + 48) }, marks: await mark(use) });
+    await use.click();
+    await use.waitFor({ state: "detached" });
+    await settle();
+    const names = page.getByLabel("Host or author");
+    await names.fill("Demo Host and Demo Co-host");
+    const save = page.getByTestId("hosting-details-save");
+    await names.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const nb = await names.boundingBox();
+    await shoot("change-cover-or-hosts-6.webp", { area: { x: nb.x - 40, y: nb.y - 150, width: 720, height: 290 }, marks: await mark(names.locator("..")) });
+    await shootPhone("change-cover-or-hosts-6.webp", { around: names.locator(".."), marks: [names.locator("..")] });
+    await save.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const vb = await save.boundingBox();
+    await shoot("change-cover-or-hosts-7.webp", { area: { x: Math.min(520, vb.x - 660), y: Math.max(0, vb.y - 170), width: 760, height: 250 }, marks: await mark(save) });
+  },
+};
+
+// ---- Fix a misspelled name ----------------------------------------------------------------------------------------
+// A made-up name, so no real guest is shown.
+const fixAName = {
+  slug: "fix-a-name",
+  routes: {
+    "GET /api/host/hosting": () => { const h = hostedWithShow({ artworkUrl: "/__demo/cover1.png" }); h.shows[0].episodes = h.shows[0].episodes.map((e, i) => (i ? e : { ...e, recordingId: 601, guest: "Demowitz" })); return h; },
+    "GET /api/host/spellings/on": { on: false },
+    "POST /api/host/recordings/*/fix-name": (req) => {
+      const b = JSON.parse(req.postData() || "{}");
+      if (!b.variants) return { candidates: [
+        { spelling: "Demovitz", count: 6, at: "0:42", snippet: "I'm here with Demovitz, who served as a Navy medic", likely: true },
+        { spelling: "Demowits", count: 3, at: "12:08", snippet: "and Demowits, what was that first week like", likely: true },
+        { spelling: "Demo", count: 2, at: "0:03", snippet: "welcome back to The Demo Show", likely: false }] };
+      return { published: true, counts: { transcript: 9, title: 0, notes: 2, guest: 0, captions: 3 }, changed: 14, titleBefore: "", titleAfter: "", remakeCredits: 0,
+        clips: [{ id: 701, title: "The first week home", burned: true, posts: [] }, { id: 702, title: "What helped most", burned: true, posts: [] }] };
+    },
+  },
+  async shots({ page, go, mark, shoot, shootPhone, settle }) {
+    await go("/host/dashboard/podcast");
+    await shoot("fix-a-name-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
+    const row = page.getByTestId("hosting-episode-503");
+    const title = row.getByText("Episode 12: Coming home").first();
+    const edit = row.getByText("Edit", { exact: true });
+    await row.scrollIntoViewIfNeeded();
+    const rb = await row.boundingBox();
+    await shoot("fix-a-name-2.webp", { area: { x: 270, y: Math.max(0, rb.y - 130), width: 1010, height: 320 }, marks: await mark(edit) });
+    await shootPhone("fix-a-name-2.webp", { around: row, marks: [edit] });
+    await title.click();
+    const fix = page.getByTestId("episode-fix-name");
+    await fix.waitFor();
+    await settle();
+    await fix.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const fb = await fix.boundingBox();
+    await shoot("fix-a-name-3.webp", { area: { x: Math.min(520, Math.max(0, fb.x - 440)), y: Math.max(0, fb.y - 160), width: 760, height: 320 }, marks: await mark(fix) });
+    await fix.click();
+    const dlg = page.getByTestId("fix-name-dialog");
+    await dlg.waitFor();
+    await page.waitForTimeout(500);
+    const area = async () => { const b = await dlg.boundingBox(); const y = Math.max(0, b.y - 24); return { x: b.x - 60, y, width: b.width + 120, height: Math.min(800 - y, b.height + 48) }; };
+    const find = page.getByTestId("fix-name-find");
+    await shoot("fix-a-name-4.webp", { area: await area(), marks: await mark(page.getByTestId("fix-name-to"), find) });
+    await find.click();
+    const show = page.getByTestId("fix-name-show");
+    await show.waitFor();
+    await page.waitForTimeout(400);
+    const boxes = [page.locator("#fix-name-v-Demovitz"), page.locator("#fix-name-v-Demowits")];
+    await shoot("fix-a-name-5.webp", { area: await area(), marks: await mark(...boxes, show) });
+    await shootPhone("fix-a-name-5.webp", { around: page.getByTestId("fix-name-found"), marks: boxes });
+    await show.click();
+    const apply = page.getByTestId("fix-name-apply");
+    await apply.waitFor();
+    await page.waitForTimeout(400);
+    await shoot("fix-a-name-6.webp", { area: await area(), marks: await mark(page.getByTestId("fix-name-clips")) });
+    await shootPhone("fix-a-name-6.webp", { around: page.getByTestId("fix-name-clips"), marks: [page.getByTestId("fix-name-clips")] });
+    await shoot("fix-a-name-7.webp", { area: await area(), marks: await mark(apply) });
+  },
+};
+
+// ---- Get your notes and media ready before a show -----------------------------------------------------------------
+let stNotes = "", stScripts = [], stVideos = [];
+const script = (id, name, text) => ({ id, name, text, at: iso(-1) });
+const getReady = {
+  slug: "get-your-studio-ready",
+  livekit: true,
+  routes: {
+    "GET /api/host/my-studio": () => studio,
+    "POST /api/host/my-studio/token": cohostStudio.routes["POST /api/host/my-studio/token"],
+    "GET /api/host/room/look": () => ({ look: { ...scenesLook.look, videos: stVideos } }),
+    "PUT /api/host/room/look": () => ({ look: { ...scenesLook.look, videos: stVideos } }),
+    "GET /api/host/my-studio/notes": () => ({ text: stNotes, at: iso(0) }),
+    "PUT /api/host/my-studio/notes": (req) => { stNotes = JSON.parse(req.postData() || "{}").text ?? ""; return { text: stNotes, at: iso(0) }; },
+    "GET /api/host/my-studio/scripts": () => ({ scripts: stScripts }),
+    "PUT /api/host/my-studio/scripts": (req) => { stScripts = JSON.parse(req.postData() || "{}").scripts ?? []; return { scripts: stScripts }; },
+  },
+  async shots({ page, go, mark, shoot }) {
+    stNotes = ""; stVideos = [];
+    stScripts = [script("a1", "Second Demo Show: opening", "Welcome to The Second Demo Show."), script("a2", "Sponsor read", "This episode is brought to you by our demo sponsor.")];
+    await go("/host/dashboard/studio");
+    await shoot("get-your-studio-ready-1.webp", { area: { x: 280, y: 0, width: 1000, height: 360 }, marks: await mark(page.getByTestId("saved-studio-open")) });
+    await go("/my-studio");
+    const enter = page.getByRole("button", { name: /Enter studio/ });
+    await enter.waitFor();
+    await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+    await page.waitForTimeout(800);
+    await shoot("get-your-studio-ready-2.webp", { area: { x: 70, y: 90, width: 1140, height: 470 }, marks: await mark(enter) });
+    await enter.click();
+    await page.getByTestId("my-studio-live").waitFor({ timeout: 20000 });
+    await page.waitForTimeout(3500);
+    await page.getByRole("button", { name: "Got it" }).click().catch(() => {});
+    await page.waitForTimeout(300);
+
+    const right = { x: 700, y: 40, width: 580, height: 520 };
+    await page.getByTestId("rail-notes").click();
+    const box = page.getByTestId("studio-notes");
+    await box.waitFor();
+    await box.fill("Welcome to The Demo Show.\n\nToday: a Navy medic on her first year home.\n\nFirst question: what do you remember about the day you came home?");
+    await page.waitForTimeout(1500);
+    await shoot("get-your-studio-ready-3.webp", { area: { ...right, height: 620 }, marks: await mark(page.getByTestId("rail-notes"), box) });
+
+    await page.getByTestId("script-save-as").click();
+    const name = page.getByTestId("script-name");
+    await name.fill("Episode 13");
+    await page.waitForTimeout(300);
+    await shoot("get-your-studio-ready-4.webp", { area: right, marks: await mark(name, page.getByTestId("script-save-new")) });
+    await page.getByTestId("script-save-new").click();
+    await page.getByTestId("script-saved").waitFor();
+    await page.getByTestId("scripts-open").click();
+    await page.getByTestId("scripts-menu").waitFor();
+    await page.waitForTimeout(400);
+    await shoot("get-your-studio-ready-5.webp", { area: right, marks: await mark(page.getByTestId("scripts-open"), page.getByTestId("scripts-menu").getByText("Episode 13")) });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    const sw = page.getByTestId("prompter-switch");
+    await sw.click();
+    await page.waitForTimeout(900);
+    await shoot("get-your-studio-ready-6.webp", { area: { x: 200, y: 40, width: 1080, height: 600 }, marks: await mark(sw) });
+    await sw.click();
+    await page.getByRole("navigation", { name: "Panels" }).getByRole("button", { name: "Media" }).click();
+    const up = page.getByTestId("upload-video");
+    await up.waitFor();
+    await up.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const near = async (l) => { const b = await l.boundingBox(); return { ...right, y: Math.max(0, Math.min(800 - 460, b.y - 230)), height: 460 }; };
+    await shoot("get-your-studio-ready-7.webp", { area: await near(up), marks: await mark(page.getByRole("navigation", { name: "Panels" }).getByRole("button", { name: "Media" }), up) });
+    await up.click();
+    const tick = page.getByTestId("rights-tick");
+    await tick.check();
+    const pick = page.getByTestId("upload-video-rights").getByRole("button", { name: "Choose a file" });
+    await page.waitForTimeout(300);
+    await shoot("get-your-studio-ready-8.webp", { area: await near(pick), marks: await mark(tick, pick) });
+  },
+};
+
+// ---- Save your guest questions as a template ----------------------------------------------------------------------
+let tpls = [];
+const questionTemplate = {
+  slug: "save-guest-questions",
+  routes: {
+    ...inviteAGuest.routes,
+    "GET /api/host/guest-invites": [],
+    "GET /api/host/guest-invite-templates": () => tpls,
+    "POST /api/host/guest-invite-templates": (req) => { const t = { ...JSON.parse(req.postData() || "{}"), id: 9, updatedAt: iso(0) }; tpls = [t]; return t; },
+  },
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    tpls = [];
+    await go("/host/dashboard/guests");
+    await shoot("save-guest-questions-1.webp", { area: { ...NAV, height: 500 }, marks: await mark(page.getByTestId("nav-host-booking")) });
+    const add = page.getByTestId("invite-add-questions");
+    await add.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const ab = await add.boundingBox();
+    await shoot("save-guest-questions-2.webp", { area: { x: 300, y: Math.max(0, ab.y - 160), width: 780, height: 260 }, marks: await mark(add) });
+    await add.click();
+    const qs = page.getByTestId("guest-invite-questions");
+    for (const [i, t] of ["What first drew you to serve?", "What do you wish people knew about coming home?", "Is there anything you'd rather not talk about?"].entries()) {
+      if (i) await page.getByTestId("guest-invite-add-question").click();
+      await qs.locator("textarea, input").nth(i).fill(t);
+    }
+    await page.evaluate(() => document.activeElement?.blur());
+    await qs.evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await page.waitForTimeout(400);
+    const boxes = [0, 1, 2].map((i) => qs.locator("textarea, input").nth(i));
+    await shoot("save-guest-questions-3.webp", { marks: await mark(...boxes, page.getByTestId("guest-invite-add-question")), area: qs });
+    await shootPhone("save-guest-questions-3.webp", { around: qs, marks: [...boxes, page.getByTestId("guest-invite-add-question")] });
+    const save = page.getByTestId("invite-questions-template");
+    await shoot("save-guest-questions-4.webp", { area: qs, marks: await mark(save) });
+    await save.click();
+    const nm = page.getByTestId("invite-template-name");
+    await nm.fill("My usual questions");
+    await page.waitForTimeout(400);
+    const d = await page.getByTestId("invite-template-save").boundingBox();
+    const yes = page.getByTestId("invite-template-save-yes");
+    await shoot("save-guest-questions-5.webp", { area: { x: d.x - 60, y: d.y - 24, width: d.width + 120, height: d.height + 48 }, marks: await mark(nm, yes) });
+    await yes.click();
+    await page.getByTestId("invite-questions-in-template").waitFor();
+    await go("/host/dashboard/guests");
+    await page.getByText("Start a new invite").click();
+    await page.waitForTimeout(500);
+    const menu = page.getByTestId("invite-template-menu");
+    await menu.click();
+    const item = page.getByTestId("invite-template-use-9");
+    await item.waitFor();
+    await page.waitForTimeout(400);
+    const mb = await menu.boundingBox();
+    await shoot("save-guest-questions-6.webp", { area: { x: 300, y: Math.max(0, mb.y - 110), width: 780, height: 330 }, marks: await mark(menu, item) });
+  },
+};
+
 export const ARTICLES = [hostYourPodcast, inviteAGuest, clipsWithCaptions, connectYoutube, postAClip, recordInYourStudio, changeYourPlan, findAGuest,
-  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube, emailFans];
+  listOnApple, uploadAVideo, editSmartlink, connectZoom, podcastStats, editYourEpisode, putBackDeleted, cohostStudio, youtubeStreamKey, musicIntroOutro, goLive, facebookLive, switchScenes, bookingPage, trimAClip, credits, sendARecording, takeDown, showOnYoutube, emailFans, addAShow, changeCover, fixAName, getReady, questionTemplate];

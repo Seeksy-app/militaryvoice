@@ -29,12 +29,14 @@ mkdirSync(ASSETS, { recursive: true });
 // ---- Demo pictures and video, made here so nothing real is used -------------------------------------------------
 const NAVY = "#053877", GOLD = "#F0A71F";
 async function makeAssets() {
-  const covers = [[NAVY, GOLD], ["#0f172a", "#e2e8f0"], ["#7c2d12", "#fde68a"]];
-  for (const [i, [bg, fg]] of covers.entries()) {
+  const covers = [[NAVY, GOLD], ["#0f172a", "#e2e8f0"], ["#7c2d12", "#fde68a"],
+    // The second demo show's, for "Put all your shows in one account".
+    ["#0f172a", "#e2e8f0", "SECOND DEMO"], ["#14532d", "#fde68a", "SECOND DEMO"], ["#7c2d12", "#fde68a", "SECOND DEMO"]];
+  for (const [i, [bg, fg, name = "THE DEMO"]] of covers.entries()) {
     const f = join(ASSETS, `cover${i + 1}.png`);
     if (existsSync(f)) continue;
     const bars = Array.from({ length: 13 }, (_, k) => { const h = 40 + Math.round(120 * Math.abs(Math.sin(k * 1.7 + i))); return `<rect x="${130 + k * 28}" y="${380 - h / 2}" width="14" height="${h}" rx="7" fill="${fg}"/>`; }).join("");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${bg}"/>${bars}<text x="300" y="190" font-family="Arial" font-weight="700" font-size="60" fill="${fg}" text-anchor="middle">THE DEMO</text><text x="300" y="260" font-family="Arial" font-weight="700" font-size="60" fill="${fg}" text-anchor="middle">SHOW</text></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="${bg}"/>${bars}<text x="300" y="190" font-family="Arial" font-weight="700" font-size="60" fill="${fg}" text-anchor="middle">${name}</text><text x="300" y="260" font-family="Arial" font-weight="700" font-size="60" fill="${fg}" text-anchor="middle">SHOW</text></svg>`;
     await sharp(Buffer.from(svg)).png().toFile(f);
   }
   const font = "/System/Library/Fonts/Supplemental/Arial Bold.ttf";
@@ -71,7 +73,7 @@ async function ensureLivekit() {
   for (let i = 0; i < 40 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250));
 }
 
-const FILES = { "/__demo/cover1.png": "cover1.png", "/__demo/cover2.png": "cover2.png", "/__demo/cover3.png": "cover3.png", "/__demo/episode.mp4": "episode.mp4", "/__demo/clip.mp4": "clip.mp4", "/__demo/host.png": "cam.png" };
+const FILES = { "/__demo/cover1.png": "cover1.png", "/__demo/cover2.png": "cover2.png", "/__demo/cover3.png": "cover3.png", "/__demo/cover4.png": "cover4.png", "/__demo/cover5.png": "cover5.png", "/__demo/cover6.png": "cover6.png", "/__demo/episode.mp4": "episode.mp4", "/__demo/clip.mp4": "clip.mp4", "/__demo/host.png": "cam.png" };
 
 // ---- The page ---------------------------------------------------------------------------------------------------
 const HIDE = `[data-testid="button-help-open"],[data-testid="button-checklist-open"],[data-testid="panel-checklist"],[data-testid="guide"]{display:none!important}`;

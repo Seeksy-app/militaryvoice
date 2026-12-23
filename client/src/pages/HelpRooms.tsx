@@ -94,7 +94,7 @@ export default function HelpRooms() {
 
         <HelpSection n={8} id="saves" title="What saves by itself">
           <p>There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:</p>
-          <HelpStep k="a"><strong>Notes and teleprompter:</strong> your notes save as you type, and <strong>Saved</strong> shows when they're in. Scripts you save stay with that studio.</HelpStep>
+          <HelpStep k="a"><strong>Notes and teleprompter:</strong> your notes save as you type, and <strong>Saved</strong> shows when they're in. All your studios share the same notes and saved scripts, so pick the right script before each show. See <a href="/help/get-your-studio-ready" className="font-medium text-primary hover:underline">Get your notes and videos ready before a show</a>.</HelpStep>
           <HelpStep k="b"><strong>Your look:</strong> scenes, logo, backgrounds, videos, sounds and music save a moment after each change.</HelpStep>
           <HelpStep k="c"><strong>Your files:</strong> pictures, videos and sounds you upload stay in your studio. So does your slide deck.</HelpStep>
           <HelpNote>If a change doesn't save, you'll see <strong>Couldn't save that</strong>. Check your internet, then make the change again.</HelpNote>
