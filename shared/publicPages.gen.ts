@@ -5085,14 +5085,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "You only want different words in the post"
-   ],
-   [
-    "dd",
-    "Change Caption for your posts and press Save caption. The video stays as it is."
-   ],
-   [
-    "dt",
     "Two people show and you want one"
    ],
    [

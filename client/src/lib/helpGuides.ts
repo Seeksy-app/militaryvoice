@@ -540,7 +540,6 @@ export const HELP_GUIDES: HelpGuide[] = [
     problems: [
       ["**Trim the clip** is gray", "Move the start or the end first. A clip is at least 5 seconds."],
       ["You already posted it", "Posts that went out keep the old version. Post it again to share the new one."],
-      ["You only want different words in the post", "Change **Caption for your posts** and press **Save caption**. The video stays as it is."],
       ["Two people show and you want one", "Press **⋯**, then **Edit text and captions**. Under **Who's in the picture**, press **Just the speaker**, then **Update clip**. Watch it before you post: it doesn't switch when the other person talks."],
     ],
     related: [
