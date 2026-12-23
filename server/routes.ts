@@ -184,6 +184,7 @@ import { accountsWithoutFacebookIfOff, dropFacebookIfOff, facebookOff, registerF
 import { registerSocialCleanup } from "./socialCleanup.js";
 import { postCoverUrl, registerPostCovers } from "./postCovers.js";
 import { registerSavedPosts } from "./savedPosts.js";
+import { registerClipPictures, withPictures } from "./clipPictures.js";
 import { registerPromo, noteFoundingTrial, codeForCheckout, notePromoCheckout } from "./promo.js";
 import { promoCheckoutExpiry } from "../shared/promoCodes.js";
 import { deliverClaimed } from "./broadcastDeliver.js";
@@ -4004,6 +4005,8 @@ export function registerRoutes(app: Express): void {
 
   // Save in the post window (23 Dec). Before the publish routes below: it takes hold of a saved post as it goes out.
   registerSavedPosts(app, requireHostSession);
+  // The picture a clip shows before it plays, saved and taken off (23 Dec); hostClips sends it back with the list.
+  registerClipPictures(app, requireHostSession);
 
   /** A picture uploaded just for this post, to their accounts: now, a time, or the next open slot. */
   app.post("/api/host/posts/photo", requireHostSession, async (req, res) => {
@@ -8493,6 +8496,7 @@ export function registerRoutes(app: Express): void {
   });
 
   /** A podcaster's own clips, newest first. */
+  // Each clip comes back with the picture picked for it (clipPictures.ts, 23 Dec).
   async function hostClips(email: string) {
     const rows = await storage.listClipsByEmail(email);
     // Clips made before the subtitle was stored: say what their band shows.
@@ -8502,9 +8506,9 @@ export function registerRoutes(app: Express): void {
       const rec = await storage.getRecording(c.recordingId);
       shows.set(c.recordingId, rec ? await showNameFor(rec) : "");
     }
-    return rows.map((c) => (c.subtitle ? c : { ...c, subtitle: shows.get(c.recordingId) ?? "" }));
+    return withPictures(rows.map((c) => (c.subtitle ? c : { ...c, subtitle: shows.get(c.recordingId) ?? "" })));
   }
-  app.get("/api/host/clips", requireHostSession, async (req, res) => {
+  app.get("/api/host/clips",requireHostSession, async (req, res) => {
     noStore(res);
     const all = await hostClips((req as any).hostEmail as string);
     const folder = req.query.folder !== undefined ? Number(req.query.folder) || 0 : undefined;
