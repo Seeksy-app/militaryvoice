@@ -7412,15 +7412,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b Press New email. Start from a personal note, an announcement or a newsletter, or press Or have SI write it and say what it's about."
+    "b Press New email. Start from a personal note, a new episode or a newsletter, or press Or have SI write it and say what it's about."
    ],
    [
     "p",
-    "c Add blocks (text, heading, picture, button, callout, divider) and watch the email on the right, on a phone or a computer. Press Send me a test to see it in your own inbox."
+    "c Add blocks (text, heading, picture, button, callout, divider) and watch the email take shape beside them (on a phone, below them). Press First name above a text box to greet each fan by name. Press Send me a test to see it in your own inbox."
    ],
    [
     "p",
-    "d Press Review & send, then Send now or Schedule."
+    "d Press Review & send, then Send now or Schedule. You can still change a scheduled email, and it keeps its time. To stop it, open it and press Don't send it."
    ],
    [
     "p",
