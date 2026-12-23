@@ -2744,7 +2744,7 @@ export function PostStudio() {
                     <button type="button" onClick={() => setMusicOpen(true)} className="-mt-1 mb-1 ml-10 text-xs font-medium text-primary hover:underline" data-testid="music-change">{mix?.status === "done" ? "Change the music" : "Add music"}</button>
                   )}
                   {inlineMusic && musicPicker}
-                  {!inlineMusic && askingMusic && <p className="-mt-1 mb-1 ml-10 text-xs font-medium text-[#b36b00] dark:text-[#F0A71F]">Pick one on the right →</p>}
+                  {!inlineMusic && askingMusic && <p className="-mt-1 mb-1 ml-10 text-xs font-medium text-[#b36b00] dark:text-[#F0A71F]"><span className="md:hidden">Pick one below ↓</span><span className="hidden md:inline">Pick one on the right →</span></p>}
                 </li>
               );
             })()}
