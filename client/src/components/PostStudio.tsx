@@ -1338,13 +1338,14 @@ function EpisodeTools({ rec, source, videoRef, tab, onTab, epSource, onSource, v
               It will be {hms(Math.max(0, keepLen - cutTotal) + addedLen.sec)} long{addedLen.note}. We make a new copy in your Library, and your original stays as it is. It takes a few minutes.
             </DialogDescription>
           </DialogHeader>
-          <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3">
+          {/* The zoom follows the transcript, which one that hasn't been through Pōstify doesn't have. */}
+          {!raw && <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3">
             <Checkbox checked={zoom} onCheckedChange={(v) => setZoom(v === true)} disabled={makeEdit.isPending} className="mt-0.5" data-testid="focus-box" />
             <span className="min-w-0">
               <span className="block text-sm font-semibold text-foreground">Zoom in on whoever is talking</span>
               <span className="mt-0.5 block text-[13px] text-muted-foreground">And back out when everyone talks.</span>
             </span>
-          </label>
+          </label>}
           <DialogFooter className="gap-2 sm:gap-2">
             <Button type="button" variant="outline" onClick={() => setAskFocus(false)} disabled={makeEdit.isPending} data-testid="save-cancel">Keep editing</Button>
             <Button type="button" autoFocus onClick={() => makeEdit.mutate(zoom)} disabled={makeEdit.isPending} className="gap-2 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="save-confirm">
