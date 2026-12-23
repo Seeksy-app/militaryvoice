@@ -10,6 +10,7 @@ import { IconTile } from "@/components/ui/icon-tile";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { askAlex } from "@/components/HelpSearch";
 import { CreditsInfo } from "@/components/CreditsInfo";
+import { AfterFreeDays, PromoCodeField } from "@/components/PromoCodeField";
 import { CreditsLog } from "@/components/CreditsLog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
@@ -34,6 +35,7 @@ export function PlanBilling() {
   const { toast } = useToast();
   const [busy, setBusy] = useState<string | null>(null);
   const [log, setLog] = useState(false);
+  const [code, setCode] = useState("");
   const features = useQuery<Features>({ queryKey: ["/api/host/features"] });
   const me = useQuery<DiscoverMe>({ queryKey: ["/api/discover/me"] });
   // Back from buying Production (?production=<checkout session>): confirm it with Stripe, then show it on.
@@ -86,7 +88,7 @@ export function PlanBilling() {
               {onPlan && plan!.comp
                 ? `${plan!.credits} credits a month, on us${plan!.periodEnd ? ` until ${day(plan!.periodEnd)}` : ""}.${plan!.nextCreditsAt ? ` Next ${plan!.credits} on ${short(plan!.nextCreditsAt)}.` : ""}`
                 : onPlan
-                ? `${plan!.credits} credits a month${plan!.interval === "year" ? ", paid yearly" : ""}${plan!.periodEnd ? ` · renews ${day(plan!.periodEnd)}` : ""}${plan!.status === "past_due" ? " · payment didn't go through" : ""}`
+                ? `${plan!.credits} credits a month${plan!.interval === "year" ? ", paid yearly" : ""}${plan!.periodEnd ? `${plan!.status === "trialing" ? " · free until" : " · renews"} ${day(plan!.periodEnd)}` : ""}${plan!.status === "past_due" ? " · payment didn't go through" : ""}`
                 : features.data?.beta.unlimited ? "Free, always, and a tester's unlimited credits on top." : "Free, always: your SmartLink, podcast hosting and Ask my show."}
             </p>
           </div>
@@ -96,8 +98,9 @@ export function PlanBilling() {
             </Button>
           )}
         </div>
+        {!onPlan && <div className="mt-5"><PromoCodeField onChange={setCode} wide /></div>}
         {!onPlan && (
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {Object.values(PLANS).map((p) => (
               <div key={p.key} className={`flex flex-col rounded-xl border p-4 ${"popular" in p ? "border-[#053877] ring-1 ring-[#053877]/30" : "border-border"}`} data-testid={`billing-plan-${p.key}`}>
                 <div className="flex items-baseline justify-between gap-2">
@@ -113,6 +116,7 @@ export function PlanBilling() {
                 <Button onClick={() => void go(p.key, () => startPlanCheckout(p.key))} disabled={busy !== null} className="mt-4 gap-2 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid={`billing-upgrade-${p.key}`}>
                   {spin(p.key) || <Sparkles className="h-4 w-4" />} Upgrade to {p.name}
                 </Button>
+                <AfterFreeDays code={code} plan={p.key} />
               </div>
             ))}
           </div>

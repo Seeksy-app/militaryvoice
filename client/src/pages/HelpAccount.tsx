@@ -6,6 +6,9 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { CreditCard } from "lucide-react";
 import { useRadioSwitch } from "@/lib/radioSwitch";
 import { ADDONS, CREDIT_PACKS, FREE_DISCOVERY, PLANS, STUDIO_HOURS, cents } from "@shared/tokens";
+import { PROMO_CODES, promoOpen } from "@shared/promoCodes";
+
+const alex = PROMO_CODES.ALEX;
 
 /**
  * The account menu's Plan & billing and Recently deleted. Prices and
@@ -43,6 +46,10 @@ export default function HelpAccount() {
           <HelpStep k="a">Open the account menu and press <strong>Plan &amp; billing</strong>.</HelpStep>
           <HelpStep k="b">Press <strong>Upgrade to {PLANS.creator.name}</strong> or <strong>Upgrade to {PLANS.pro.name}</strong>. Checkout is secure, by Stripe.</HelpStep>
           <p className="mt-3">{PLANS.creator.name} paid yearly gets two months free: choose <strong>Yearly</strong> in Pōstify's <strong>Pick a plan</strong> window. {PLANS.pro.name} is paid every three months ({cents(PLANS.pro.quarterCents)}). Cancel any time.</p>
+          {/* Code ALEX (shared/promoCodes.ts): the line goes on its own after January 31. */}
+          {promoOpen(alex) && (
+            <p className="mt-3">Use code <strong>{alex.code}</strong> by {alex.endsLabel} for {alex.trialDays} days free on any paid plan. On the <Link href="/pricing" className="font-medium text-primary hover:underline">Pricing</Link> page, press <strong>Have a code?</strong>, type {alex.code}, then choose your plan. You add your card, and you pay nothing for {alex.trialDays} days. It's for a new plan, once per account.</p>
+          )}
         </HelpSection>
 
         <HelpSection n={3} id="credits" title="Credits">

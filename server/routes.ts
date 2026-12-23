@@ -184,7 +184,8 @@ import { accountsWithoutFacebookIfOff, dropFacebookIfOff, facebookOff, registerF
 import { registerSocialCleanup } from "./socialCleanup.js";
 import { postCoverUrl, registerPostCovers } from "./postCovers.js";
 import { registerSavedPosts } from "./savedPosts.js";
-import { registerPromo, noteFoundingTrial } from "./promo.js";
+import { registerPromo, noteFoundingTrial, codeForCheckout, notePromoCheckout } from "./promo.js";
+import { promoCheckoutExpiry } from "../shared/promoCodes.js";
 import { deliverClaimed } from "./broadcastDeliver.js";
 import { socialTrial, socialBlocked } from "./socialTrial.js";
 import { registerMarathonFounding } from "./marathonFounding.js";
@@ -10082,6 +10083,14 @@ export function registerRoutes(app: Express): void {
   const needCredits = (a: Awaited<ReturnType<typeof postifyAllowance>>) =>
     a.sub ? "You're out of Pōstify credits. Add a credit pack or move up a plan to keep going." : NEED_CREDITS;
 
+  /**
+   * The credits a plan's invoice brings: a yearly plan's year of credits comes the day it's paid. A free trial (Founding
+   * Members, code ALEX) gets one month's, so a Pro trial starts with 90, not a quarter's 270; the full period's come with
+   * the first paid invoice. The "you're on Pro" message after checkout says this same number.
+   */
+  const planCreditsNow = (state: Pick<PlanState, "status" | "interval">, monthly: number): number =>
+    monthly * (state.status === "trialing" ? 1 : state.interval === "year" ? 12 : state.interval === "quarter" ? 3 : 1);
+
   /** Keep our copy of a subscription current, and give the credits for each paid month once. */
   async function syncPlan(state: PlanState, invoiceId?: string): Promise<void> {
     const existing = await storage.getSubscription(state.email);
@@ -10092,9 +10101,7 @@ export function registerRoutes(app: Express): void {
     const inv = invoiceId || state.latestInvoice;
     const plan = planOf(state.plan);
     if (inv && plan && ["active", "trialing"].includes(state.status)) {
-      // A yearly plan's year of credits comes the day it's paid. A free trial (Founding Members) gets one month's,
-      // so a Pro trial starts with 90, not a quarter's 270; the full period's come with the first paid invoice.
-      const credits = plan.credits * (state.status === "trialing" ? 1 : state.interval === "year" ? 12 : state.interval === "quarter" ? 3 : 1);
+      const credits = planCreditsNow(state, plan.credits);
       await storage.addTokens({ email: state.email, delta: credits, reason: `${plan.name} ${state.interval === "year" ? "yearly" : state.interval === "quarter" ? "quarterly" : "monthly"}: ${credits} credits`, ref: `plan:${inv}` });
     }
   }
@@ -10195,14 +10202,22 @@ export function registerRoutes(app: Express): void {
     const key = String(req.body?.plan ?? "");
     if (!planOf(key)) return res.status(400).json({ message: "Which plan?" });
     const sub = await storage.getSubscription(email);
+    // A code ("Have a code?", shared/promoCodes.ts): new plans only, one use per account, the plan alone, Stripe's trial.
+    // code: false in the answer tells the page to forget a code that can't be used, so the next click checks out without it.
+    const promo = String(req.body?.code ?? "").trim() ? await codeForCheckout(email, req.body.code, sub) : null;
+    if (promo && !promo.ok) return res.status(promo.status).json({ message: promo.message, code: false });
     if (sub && ["active", "trialing", "past_due"].includes(sub.status)) return res.status(409).json({ message: "You already have a plan. Change it under Manage billing." });
     try {
       const asked = (Array.isArray(req.body?.addons) ? req.body.addons : []).map(String).filter((a: string) => a in ADDONS) as AddonKey[];
+      if (promo?.ok && asked.length) return res.status(409).json({ message: `The ${promo.promo.trialDays} days free is for the plan on its own. Untick the add-on to use code ${promo.promo.code}, and add it once your plan starts.` });
       // Never twice: an add-on they already pay for stays where it is.
       const addons: AddonKey[] = [];
       for (const a of asked) { const have = await storage.getAddon(email, a); if (!(have && ["active", "trialing", "past_due", "comped"].includes(have.status))) addons.push(a); }
       const want = key === "pro" ? addons : addons.filter((x) => x !== ("production" as AddonKey));
-      res.json({ url: await createPlanCheckout({ email, plan: key as PlanKey, interval: req.body?.interval === "year" ? "year" : "month", origin: originOf(req), customerId: sub?.customerId || undefined, addons: want }) });
+      const trial = promo?.ok ? { trialDays: promo.promo.trialDays, cohort: promo.promo.cohort, expiresAt: promoCheckoutExpiry(promo.promo) } : {};
+      const url = await createPlanCheckout({ email, plan: key as PlanKey, interval: req.body?.interval === "year" ? "year" : "month", origin: originOf(req), customerId: sub?.customerId || undefined, addons: want, ...trial });
+      if (promo?.ok) notePromoCheckout(promo.promo, key, req);
+      res.json({ url });
     } catch (err: any) {
       console.error("Plan checkout failed:", err?.message);
       res.status(502).json({ message: "Checkout didn't open. Try again in a moment." });
@@ -10229,7 +10244,7 @@ export function registerRoutes(app: Express): void {
         }
       } catch (err: any) { console.error("Production subscription failed:", err?.message); }
       const plan = planOf(state.plan)!;
-      res.json({ plan: `${plan.name}${state.interval === "year" ? " (yearly)" : state.interval === "quarter" ? " (every 3 months)" : ""}`, credits: plan.credits * (state.interval === "year" ? 12 : state.interval === "quarter" ? 3 : 1), balance: await storage.tokenBalance(email) });
+      res.json({ plan: `${plan.name}${state.interval === "year" ? " (yearly)" : state.interval === "quarter" ? " (every 3 months)" : ""}`, credits: planCreditsNow(state, plan.credits), balance: await storage.tokenBalance(email) });
     } catch (err: any) {
       console.error("Plan confirm failed:", err?.message);
       res.status(502).json({ message: "We couldn't check that just now. Refresh in a moment." });

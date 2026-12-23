@@ -20,6 +20,7 @@ import { createPlanCheckout, hadPlanSubscription, stripeReady } from "./stripe.j
 import { noteMarathonClick } from "./marathonFounding.js";
 import { siteSettings, sponsorClicks } from "../shared/schema.js";
 import { FOUNDING, foundingOpen, planOf, type PlanKey } from "../shared/tokens.js";
+import { judgeCode, promoCohortOf, promoLine, promoOpen, PROMO_CODES, type CodeVerdict, type PromoCode } from "../shared/promoCodes.js";
 
 const PROMO_ID = 0;
 // "free": the Join free button (Free plan, to the dashboard), counted apart from the Founding Member steps.
@@ -40,13 +41,42 @@ async function markFounding(email: string, via: string, sub = ""): Promise<boole
   return true;
 }
 
-/** From the Stripe webhook (customer.subscription.created/updated): a Founding trial really started. */
+/**
+ * From the Stripe webhook (customer.subscription.created/updated): a Founding trial, or a trial from a code (ALEX),
+ * really started. A code's mark ("promo:<cohort>:<email>") is what makes it one use per account.
+ */
 export async function noteFoundingTrial(sub: any): Promise<void> {
   const m = sub?.metadata;
-  if (sub?.object !== "subscription" || m?.kind !== "postify_plan" || m?.cohort !== FOUNDING.cohort) return;
+  if (sub?.object !== "subscription" || m?.kind !== "postify_plan") return;
   if (!["trialing", "active"].includes(String(sub.status))) return;
   const email = String(m.email || "").trim().toLowerCase();
-  if (email) await markFounding(email, "trial", String(sub.id || ""));
+  if (!email) return;
+  if (m.cohort === FOUNDING.cohort) return void (await markFounding(email, "trial", String(sub.id || "")));
+  const promo = promoCohortOf(m.cohort);
+  if (promo && !(await storage.getSetting(promoKey(promo, email)))) {
+    await storage.setSetting(promoKey(promo, email), JSON.stringify({ at: new Date().toISOString(), sub: String(sub.id || ""), plan: String(m.plan || "") }));
+  }
+}
+
+// ---- Promo codes at checkout ("Have a code?"; shared/promoCodes.ts) ----------------------------------------
+
+const promoKey = (p: PromoCode, email: string) => `promo:${p.cohort}:${email}`;
+
+/**
+ * Can this account use the code on a new plan now? plan: their plan as we keep it. One use per account: a trial
+ * with this code that started (our mark, or a Stripe subscription with the code's cohort, in case a webhook was missed).
+ */
+export async function codeForCheckout(email: string, raw: unknown, plan: { status: string; customerId?: string | null } | null | undefined): Promise<CodeVerdict> {
+  const first = judgeCode({ code: raw, plan: plan ?? null });
+  if (!first.ok || !email) return first;
+  const p = first.promo;
+  const used = Boolean(await storage.getSetting(promoKey(p, email))) || (await hadPlanSubscription(email, plan?.customerId || undefined, p.cohort).catch(() => false));
+  return judgeCode({ code: raw, plan: plan ?? null, used });
+}
+
+/** A checkout opened with a code, for the admin count. */
+export function notePromoCheckout(p: PromoCode, plan: string, req: { get(h: string): string | undefined }): void {
+  storage.recordSponsorClick(PROMO_ID, `code:${p.cohort}:checkout:${clean(plan)}`, String(req.get("referer") ?? ""), String(req.get("user-agent") ?? "")).catch(() => {});
 }
 
 /** Where this person stands with the offer. */
@@ -118,6 +148,36 @@ export function registerPromo(app: Express, requireAdmin: RequestHandler): void 
       console.error("Founding checkout failed:", (err as Error).message);
       res.status(502).json({ message: "Checkout didn't open. Try again in a moment." });
     }
+  });
+
+  /**
+   * "Have a code?": is it a code we know, still open, and (signed in) can this account use it? Nothing is written.
+   * The checkout checks the same again, so this only decides what the page says.
+   */
+  app.post("/api/promo/code", async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const email = (getSessionEmail(req) ?? "").trim().toLowerCase();
+    const v = await codeForCheckout(email, req.body?.code, email ? await storage.getSubscription(email) : null);
+    if (!v.ok) return res.status(v.status).json({ message: v.message });
+    res.json({ code: v.promo.code, line: promoLine(v.promo), endsLabel: v.promo.endsLabel, trialDays: v.promo.trialDays });
+  });
+
+  /** Each code: checkouts opened with it, trials that started, and trials now paid (past the free days). */
+  app.get("/api/admin/promo/codes", requireAdmin, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const out = [];
+    for (const p of Object.values(PROMO_CODES)) {
+      const [opened] = await db.select({ n: sql<number>`count(*)::int` }).from(sponsorClicks).where(and(eq(sponsorClicks.sponsorId, PROMO_ID), like(sponsorClicks.source, `code:${p.cohort}:checkout:%`)));
+      const marks = await db.select({ key: siteSettings.key }).from(siteSettings).where(like(siteSettings.key, `promo:${p.cohort}:%`));
+      let converted = 0, trialing = 0;
+      for (const m of marks) {
+        const sub = await storage.getSubscription(m.key.slice(`promo:${p.cohort}:`.length)).catch(() => undefined);
+        if (sub?.status === "active") converted++;
+        else if (sub?.status === "trialing") trialing++;
+      }
+      out.push({ code: p.code, open: promoOpen(p), endsAt: p.endsAt, endsLabel: p.endsLabel, uses: opened?.n ?? 0, trials: marks.length, trialing, converted });
+    }
+    res.json({ codes: out });
   });
 
   /** The funnel so far, by step and channel, and how many Founding Members. */

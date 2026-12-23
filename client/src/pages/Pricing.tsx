@@ -15,6 +15,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AfterFreeDays, PromoCodeField } from "@/components/PromoCodeField";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 
@@ -331,6 +332,8 @@ export default function Pricing() {
   const [busy, setBusy] = useState<string | null>(null);
   const [yearly, setYearly] = useState(false);
   const [withDiscovery, setWithDiscovery] = useState<Record<string, boolean>>({});
+  // A code from "Have a code?" (ALEX): the plan alone, so the add-ons wait until the plan starts.
+  const [code, setCode] = useState("");
   // /pricing#production (Andrew via PM, 19 Dec): from "Upgrade" on Intro & outro. Production starts ticked on the Pro
   // card, and that card is brought into view, so the add-on they came for is the first thing they see.
   const [wantsProduction] = useState(() => typeof window !== "undefined" && window.location.hash === "#production");
@@ -365,13 +368,16 @@ export default function Pricing() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6">
-        <div className="mb-8 flex justify-center">
+        <div className="mb-4 flex justify-center">
           <div className="inline-flex rounded-full border border-border bg-card p-1 text-sm font-semibold" role="tablist" aria-label="Billing">
             <button type="button" role="tab" aria-selected={!yearly} onClick={() => setYearly(false)} className={`tap-44 rounded-full px-4 py-1.5 ${!yearly ? "bg-[#053877] text-white" : "text-muted-foreground hover:text-foreground"}`} data-testid="billing-monthly">Monthly</button>
             <button type="button" role="tab" aria-selected={yearly} onClick={() => setYearly(true)} className={`tap-44 rounded-full px-4 py-1.5 ${yearly ? "bg-[#053877] text-white" : "text-muted-foreground hover:text-foreground"}`} data-testid="billing-yearly">
               Yearly <span className={yearly ? "text-[#F0A71F]" : "text-emerald-700 dark:text-emerald-400"}>2 months free</span>
             </button>
           </div>
+        </div>
+        <div className="mb-8">
+          <PromoCodeField onChange={setCode} />
         </div>
 
         <div className="mx-auto grid max-w-5xl gap-5 md:grid-cols-3">
@@ -390,8 +396,8 @@ export default function Pricing() {
             const popular = "popular" in p && p.popular;
             const quarterly = QUARTERLY_ONLY.includes(p.key);
             const showYearly = yearly && !quarterly;
-            const addDisc = !quarterly && !yearly && !!withDiscovery[p.key];
-            const addProd = quarterly && withProduction;
+            const addDisc = !quarterly && !yearly && !code && !!withDiscovery[p.key];
+            const addProd = quarterly && withProduction && !code;
             return (
               <div key={p.key} className={`relative flex flex-col rounded-3xl border bg-card p-6 shadow-sm ${popular ? "border-[#053877] ring-2 ring-[#053877]/15" : "border-border"}`} data-testid={`plan-card-${p.key}`}>
                 {popular && <span className="absolute -top-3 left-6 rounded-full bg-[#053877] px-3 py-1 text-xs font-semibold text-white">Best value</span>}
@@ -412,16 +418,16 @@ export default function Pricing() {
 
                 {quarterly ? (
                   /* Production: its own subscription, so it can stop while Pro carries on. */
-                  <label id="production" className="mt-5 flex scroll-mt-24 cursor-pointer items-start gap-2.5 rounded-2xl border border-[#F0A71F]/60 bg-[#F0A71F]/[0.08] p-3 text-sm" data-testid="plan-pro-production">
-                    <Checkbox checked={withProduction} onCheckedChange={(v) => setWithProduction(v === true)} className="mt-0.5 border-[#b36b00] data-[state=checked]:bg-[#b36b00] data-[state=checked]:text-white" />
+                  <label id="production" className={`mt-5 flex scroll-mt-24 items-start gap-2.5 rounded-2xl border p-3 text-sm ${code ? "border-dashed border-border opacity-70" : "cursor-pointer border-[#F0A71F]/60 bg-[#F0A71F]/[0.08]"}`} data-testid="plan-pro-production">
+                    <Checkbox checked={addProd} disabled={!!code} onCheckedChange={(v) => setWithProduction(v === true)} className="mt-0.5 border-[#b36b00] data-[state=checked]:bg-[#b36b00] data-[state=checked]:text-white" />
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 font-semibold text-[#8a5200] dark:text-[#F0A71F]">+ {prod.name} {cents(prod.cents)}/mo</span>
-                      <span className="mt-0.5 block text-xs text-muted-foreground">Paid every 3 months ({cents(prod.quarterCents)}), on its own, so you can stop it and keep Pro. Up to 2 episodes a week, up to 60 minutes each: we add the intro, outro and music, a guest card, and four clips. Nothing posts until you've seen it.</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">{code ? "Your code covers the plan on its own. Add this later in Plan & billing." : <>Paid every 3 months ({cents(prod.quarterCents)}), on its own, so you can stop it and keep Pro. Up to 2 episodes a week, up to 60 minutes each: we add the intro, outro and music, a guest card, and four clips. Nothing posts until you've seen it.</>}</span>
                     </span>
                   </label>
                 ) : (
-                <label className={`mt-5 flex items-start gap-2.5 rounded-2xl border p-3 text-sm ${yearly ? "border-dashed border-border opacity-70" : "cursor-pointer border-[#F0A71F]/60 bg-[#F0A71F]/[0.08]"}`} data-testid={`plan-${p.key}-discovery`}>
-                  <Checkbox checked={addDisc} disabled={yearly} onCheckedChange={(v) => setWithDiscovery((w) => ({ ...w, [p.key]: v === true }))} className="mt-0.5 border-[#b36b00] data-[state=checked]:bg-[#b36b00] data-[state=checked]:text-white" />
+                <label className={`mt-5 flex items-start gap-2.5 rounded-2xl border p-3 text-sm ${yearly || code ? "border-dashed border-border opacity-70" : "cursor-pointer border-[#F0A71F]/60 bg-[#F0A71F]/[0.08]"}`} data-testid={`plan-${p.key}-discovery`}>
+                  <Checkbox checked={addDisc} disabled={yearly || !!code} onCheckedChange={(v) => setWithDiscovery((w) => ({ ...w, [p.key]: v === true }))} className="mt-0.5 border-[#b36b00] data-[state=checked]:bg-[#b36b00] data-[state=checked]:text-white" />
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 font-semibold text-[#8a5200] dark:text-[#F0A71F]">
                       <Compass className="h-3.5 w-3.5 shrink-0" /> + Discovery Pro {cents(disc.cents)}/mo
@@ -432,7 +438,7 @@ export default function Pricing() {
                         <TooltipContent className="max-w-[280px] text-xs leading-relaxed">Search 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. Filter for military and veteran creators by topic, branch and audience, see their real reach, and get their email to invite them as a guest, partner or sponsor. Verified creators is included. Discovery Pro comes with Pro.</TooltipContent>
                       </Tooltip>
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground [text-wrap:pretty]">{yearly ? "Monthly only: add it on a monthly plan, or later." : `Find guests, partners and sponsors among 800M+ creators. ${disc.searches} searches, ${disc.lookups} full profiles and ${disc.reveals} contact emails a month.`}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground [text-wrap:pretty]">{code ? "Your code covers the plan on its own. Add this later in Plan & billing." : yearly ? "Monthly only: add it on a monthly plan, or later." : `Find guests, partners and sponsors among 800M+ creators. ${disc.searches} searches, ${disc.lookups} full profiles and ${disc.reveals} contact emails a month.`}</span>
                   </span>
                 </label>
 
@@ -447,6 +453,7 @@ export default function Pricing() {
                   {busy === p.key && <Loader2 className="h-4 w-4 animate-spin" />}
                   {quarterly ? `Choose ${p.name} · ${cents("quarterCents" in p ? p.quarterCents : 0)} every 3 months` : `Choose ${p.name}${yearly ? " yearly" : ""}`}{addDisc ? ` · ${cents(p.cents + disc.cents)}/mo` : ""}{addProd ? ` + ${prod.name}` : ""}
                 </Button>
+                <AfterFreeDays code={code} plan={p.key} yearly={yearly} />
                 {addDisc && <p className="mt-2 text-center text-xs text-muted-foreground" data-testid={`plan-${p.key}-discovery-note`}>{p.name} {cents(p.cents)} + Discovery Pro {cents(disc.cents)}, on one payment.</p>}
                 {addProd && <p className="mt-2 text-center text-xs text-muted-foreground" data-testid="plan-pro-production-note">On one payment page: Pro, {cents("quarterCents" in p ? p.quarterCents : 0)}, and Production, {cents(prod.quarterCents)}, together {cents(("quarterCents" in p ? p.quarterCents : 0) + prod.quarterCents)} every 3 months. Want to stop just one? Write to us.</p>}
               </div>

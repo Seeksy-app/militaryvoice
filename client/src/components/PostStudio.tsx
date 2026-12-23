@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { startPlanCheckout, openBillingPortal, startTokenCheckout } from "@/lib/tokens";
+import { AfterFreeDays, PromoCodeField } from "@/components/PromoCodeField";
 import { PostDialog } from "@/components/PostDialog";
 import { durationOf, uploadToStorage } from "@/lib/upload";
 import { addedLength, endsToFill } from "@shared/bookendFill";
@@ -426,6 +427,7 @@ function PlanDialog({ open, onOpenChange, beta, plan, note }: { open: boolean; o
   const { toast } = useToast();
   const qc = useQueryClient();
   const [busy, setBusy] = useState<string | null>(null);
+  const [code, setCode] = useState("");
   const [yearly, setYearly] = useState(false);
   const [showLog, setShowLog] = useState(false);
   useEffect(() => { if (!open) setShowLog(false); }, [open]);
@@ -445,7 +447,7 @@ function PlanDialog({ open, onOpenChange, beta, plan, note }: { open: boolean; o
   });
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
         {plan && showLog ? (
           <>
             <DialogHeader className="flex-row items-center gap-1 space-y-0 text-left">
@@ -521,6 +523,7 @@ function PlanDialog({ open, onOpenChange, beta, plan, note }: { open: boolean; o
                 <button type="button" onClick={() => setYearly(true)} className={`rounded-full px-3 py-1 ${yearly ? "bg-[#053877] text-white" : "text-muted-foreground"}`}>Yearly · 2 months free</button>
               </div>
             </div>
+            <PromoCodeField onChange={setCode} wide />
             <div className="grid gap-3 sm:grid-cols-2">
               {Object.values(PLANS).map((p) => {
                 const popular = "popular" in p && p.popular;
@@ -538,6 +541,7 @@ function PlanDialog({ open, onOpenChange, beta, plan, note }: { open: boolean; o
                     <Button onClick={() => void go(p.key, () => startPlanCheckout(p.key, showYearly ? "year" : "month"))} disabled={busy !== null} className={`mt-3 gap-2 rounded-full ${popular ? "bg-[#053877] text-white hover:bg-[#0a4a99]" : ""}`} variant={popular ? "default" : "outline"} data-testid={`plan-${p.key}`}>
                       {busy === p.key && <Loader2 className="h-4 w-4 animate-spin" />} Choose {p.name}
                     </Button>
+                    <AfterFreeDays code={code} plan={p.key} yearly={showYearly} />
                   </div>
                 );
               })}

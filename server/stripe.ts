@@ -229,20 +229,21 @@ export async function ensureExtraItem(subscriptionId: string, planKey: PlanKey, 
 
 /**
  * Has this person ever had a MilitaryVoices plan in Stripe (any status, any customer with their email)? The account is
- * shared with other businesses, so only our own plans count (metadata kind "postify_plan").
+ * shared with other businesses, so only our own plans count (metadata kind "postify_plan"). With cohort, only a plan
+ * started under that offer or code counts (a code is one use per account).
  */
-export async function hadPlanSubscription(email: string, customerId?: string): Promise<boolean> {
+export async function hadPlanSubscription(email: string, customerId?: string, cohort?: string): Promise<boolean> {
   const ids = new Set<string>(customerId ? [customerId] : []);
   const found = await stripe("GET", `/customers?limit=10&email=${encodeURIComponent(email)}`);
   for (const c of found.data ?? []) ids.add(String(c.id));
   for (const id of Array.from(ids)) {
     const subs = await stripe("GET", `/subscriptions?limit=100&status=all&customer=${encodeURIComponent(id)}`);
-    if ((subs.data ?? []).some((s: any) => s?.metadata?.kind === "postify_plan")) return true;
+    if ((subs.data ?? []).some((s: any) => s?.metadata?.kind === "postify_plan" && (!cohort || s?.metadata?.cohort === cohort))) return true;
   }
   return false;
 }
 
-export async function createPlanCheckout(v: { email: string; plan: PlanKey; interval?: PlanInterval; origin: string; customerId?: string; addons?: AddonKey[]; trialDays?: number; cohort?: string; cancelPath?: string; activationCents?: number }): Promise<string> {
+export async function createPlanCheckout(v: { email: string; plan: PlanKey; interval?: PlanInterval; origin: string; customerId?: string; addons?: AddonKey[]; trialDays?: number; cohort?: string; expiresAt?: number; cancelPath?: string; activationCents?: number }): Promise<string> {
   const plan = planOf(v.plan);
   if (!plan) throw new Error("Which plan?");
   // Pro is paid every three months and no other way.
@@ -271,6 +272,7 @@ export async function createPlanCheckout(v: { email: string; plan: PlanKey; inte
         : [{ price: ids[`postify_${plan.key}_monthly`], quantity: 1 }, ...addonItems, ...activation],
     metadata: meta,
     subscription_data: { metadata: meta, ...trial },
+    ...(v.expiresAt ? { expires_at: String(v.expiresAt) } : {}),
     success_url: `${v.origin}/host/dashboard/postify?subscribed={CHECKOUT_SESSION_ID}`,
     cancel_url: `${v.origin}${v.cancelPath ?? "/pricing"}`,
   }));

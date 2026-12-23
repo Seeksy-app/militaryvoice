@@ -8627,6 +8627,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Scale paid yearly gets two months free: choose Yearly in Pōstify's Pick a plan window. Pro is paid every three months ($147). Cancel any time."
    ],
    [
+    "p",
+    "Use code ALEX by January 31 for 30 days free on any paid plan. On the Pricing page, press Have a code?, type ALEX, then choose your plan. You add your card, and you pay nothing for 30 days. It's for a new plan, once per account."
+   ],
+   [
     "h2",
     "3 Credits"
    ],
