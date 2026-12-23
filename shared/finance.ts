@@ -97,3 +97,16 @@ export function periodMonths(kind: "month" | "quarter" | "ytd", month: string): 
 
 /** A card or account number typed into a payment's note or name never leaves the server: "•••• 0222". */
 export const maskNumbers = (s: string) => s.replace(/\d(?:[ -]?\d){11,}/g, (m) => `•••• ${m.replace(/\D/g, "").slice(-4)}`);
+
+/**
+ * A bill line's months (PM for Finance, 23 Dec 2026): bills have no dates, so without these each one counts in every
+ * month from FIN_START to now. Optional startMonth and endMonth ("YYYY-MM", both months included). Not set: as before.
+ */
+export const billMonthOf = (v: unknown): string | undefined => {
+  const s = String(v ?? "").trim();
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(s) ? s : undefined;
+};
+export function billCountsIn(b: { startMonth?: unknown; endMonth?: unknown }, month: string): boolean {
+  const start = billMonthOf(b.startMonth), end = billMonthOf(b.endMonth);
+  return (!start || month >= start) && (!end || month <= end);
+}

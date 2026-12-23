@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { registerNewsletter } from "./newsletter.js";
+import { billMonthOf } from "../shared/finance.js";
 import { allowClean, registerCleanStop, saveCleanReport } from "./cleanStop.js";
 import express from "express";
 import type { Express, Request, Response, NextFunction, RequestHandler } from "express";
@@ -9817,7 +9818,17 @@ export function registerRoutes(app: Express): void {
   app.put("/api/admin/finance-actuals", requireAdmin, async (req, res) => {
     if ((req as any).studioHost) return res.status(403).json({ message: "Admins only." });
     const key = req.body?.scope === "platform" ? "platform" : String(Number(req.body?.eventId) || (await storage.getFeaturedEvent()).id);
-    const lines = (Array.isArray(req.body?.lines) ? req.body.lines : []).slice(0, 200).map((l: any) => ({
+    const raw = (Array.isArray(req.body?.lines) ? req.body.lines : []).slice(0, 200) as any[];
+    // A bill's months (23 Dec): optional startMonth and endMonth, "YYYY-MM", both included. Blank or missing: every month.
+    for (const l of raw) {
+      for (const k of ["startMonth", "endMonth"] as const) {
+        const v = String(l?.[k] ?? "").trim();
+        if (v && !billMonthOf(v)) return res.status(400).json({ message: `${k} is a month like 2026-11.` });
+      }
+      const a = billMonthOf(l?.startMonth), z = billMonthOf(l?.endMonth);
+      if (a && z && a > z) return res.status(400).json({ message: `"${String(l?.label ?? "")}" ends before it starts.` });
+    }
+    const lines = raw.map((l: any) => ({
       group: String(l?.group ?? "").slice(0, 60),
       label: String(l?.label ?? "").slice(0, 120),
       note: String(l?.note ?? "").slice(0, 300),
@@ -9825,6 +9836,8 @@ export function registerRoutes(app: Express): void {
       status: ["actual", "estimate", "enter"].includes(l?.status) ? l.status : "estimate",
       // The platform's bills are often shared with other work: the part that's ours, in percent.
       ...(l?.share != null && Number.isFinite(Number(l.share)) ? { share: Math.min(100, Math.max(0, Math.round(Number(l.share)))) } : {}),
+      ...(billMonthOf(l?.startMonth) ? { startMonth: billMonthOf(l.startMonth) } : {}),
+      ...(billMonthOf(l?.endMonth) ? { endMonth: billMonthOf(l.endMonth) } : {}),
     }));
     await storage.setSetting(`finance_actuals:${key}`, JSON.stringify(lines));
     res.json({ lines });

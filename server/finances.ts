@@ -12,7 +12,7 @@ import type { Express, RequestHandler } from "express";
 import { sql } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { PLANS, ADDONS } from "../shared/tokens.js";
-import { FIN_START, maskNumbers, monthOf, classifyCharge, expenseCategory, vendorKey, isOwnerText, matchHand, type Kind, type FinRow, type HandLine, type SortKind } from "../shared/finance.js";
+import { FIN_START, billCountsIn, maskNumbers, monthOf, classifyCharge, expenseCategory, vendorKey, isOwnerText, matchHand, type Kind, type FinRow, type HandLine, type SortKind } from "../shared/finance.js";
 
 const SORT_KEY = "finance_sort";
 
@@ -179,6 +179,8 @@ async function build() {
     if (!(amt > 0)) continue;
     const key = vendorKey(String(b.label));
     for (const m of months) {
+      // Only the months the bill ran (startMonth/endMonth, when set).
+      if (!billCountsIn(b, m)) continue;
       if (paidInMercury.has(`${key}|${m}`)) continue;
       out.push({ source: "bills", month: m, date: `${m}-01`, kind: "expense", category: expenseCategory(String(b.label), ""), cents: amt, refundCents: 0, who: String(b.label), note: share < 100 ? `${share}% of $${Number(b.amount).toFixed(2)} a month` : "a month", estimate: true });
     }
