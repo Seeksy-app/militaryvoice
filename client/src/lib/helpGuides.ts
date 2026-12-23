@@ -528,6 +528,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     section: "growing",
     title: "Trim a clip or change its title",
     lead: "Cut a clip's start or end, or put new words in its title band. Its captions and music stay.",
+    before: ["A clip can be 5 seconds to 3 minutes long. Changing it uses no credits."],
     steps: [
       { text: "In the menu, under **Pōstify**, press **Clips**.", shot: "trim-a-clip-1.webp", alt: "The menu, with Clips highlighted under Pōstify" },
       { text: "On the clip, press **⋯**.", shot: "trim-a-clip-2.webp", alt: "A clip card, with its ⋯ button highlighted" },
@@ -539,7 +540,6 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     problems: [
       ["**Update clip** is gray", "Change something first. A gold dot on a tab means it has a change that isn't saved yet."],
-      ["It won't get shorter or longer", "A clip is 5 seconds to 3 minutes."],
       ["You already posted it", "Posts that went out keep the old version. Post it again to share the new one."],
       ["Two people show and you want one", "In **Edit clip**, press **Picture**. Under **Who's in it?**, press **Just the speaker** and pick the person. Then press **Update clip**. It stays on that person, even when the other one talks."],
     ],
@@ -853,12 +853,12 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Two people? Press **Top** or **Bottom** to pick whose picture to move. On some shapes it says **Left** and **Right**.", shot: "adjust-a-clip-thumbnail-5.webp", alt: "The Picture tab, with Top and Bottom highlighted under Whose picture?" },
       { text: "Drag the picture to move it. The arrow keys work too.", shot: "adjust-a-clip-thumbnail-6.webp", alt: "The Picture tab, with the top person's picture highlighted and their whole head showing" },
       { text: "To get closer, drag the **Zoom** slider. It stops before the picture would look soft.", shot: "adjust-a-clip-thumbnail-7.webp", alt: "The Picture tab, with the Zoom slider highlighted" },
-      { text: "Press **Update clip**. The video and its thumbnail both change. It takes a few minutes and uses no credits.", shot: "adjust-a-clip-thumbnail-8.webp", alt: "The Picture tab, with Update clip highlighted" },
+      { text: "Press **Update clip**. The new video takes a few minutes and uses no credits. The old one stays until it's ready.", shot: "adjust-a-clip-thumbnail-8.webp", alt: "The Picture tab, with Update clip highlighted" },
     ],
     problems: [
       ["You want to change only the thumbnail", "Uncheck **Use this for the vertical clip too** (or square). Then press **Save thumbnail**."],
       ["It says the video won't change", "The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press **Save thumbnail** to save it."],
-      ["You don't like how it looks", "Press **Reset**. It goes back to the way we framed it. If the video is already being remade, the old one stays until the new one is ready."],
+      ["You don't like how it looks", "Press **Reset**. It goes back to the way we framed it."],
     ],
     related: [
       { title: "Pick a clip's thumbnail", href: "/help/pick-a-clip-thumbnail" },

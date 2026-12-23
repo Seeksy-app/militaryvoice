@@ -80,7 +80,7 @@ async function makeAssets() {
     const tall = [{ input: band, left: 0, top: 0 }, { input: await cut(166, 400, 686, 540, 1080, 850), left: 0, top: 220 }, { input: await cut(1068, 400, 686, 540, 1080, 850), left: 0, top: 1070 }];
     const sq = [{ input: band, left: 0, top: 0 }, { input: await cut(340, 400, 339, 540, 540, 860), left: 0, top: 220 }, { input: await cut(1241, 400, 339, 540, 540, 860), left: 540, top: 220 }];
     for (const [name, h, parts] of [["pair-vertical", 1920, tall], ["pair-square", 1080, sq]]) await sharp({ create: { width: 1080, height: h, channels: 3, background: NAVY } }).composite(parts).png().toFile(join(ASSETS, `${name}.png`));
-    for (const name of ["pair", "pair-vertical", "pair-square"]) execFileSync("ffmpeg", ["-loglevel", "error", "-loop", "1", "-i", join(ASSETS, `${name}.png`), "-t", "16", "-r", "10", "-g", "5", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-y", join(ASSETS, `${name}.mp4`)]);
+    for (const name of ["pair", "pair-vertical", "pair-square"]) execFileSync("ffmpeg", ["-loglevel", "error", "-loop", "1", "-i", join(ASSETS, `${name}.png`), "-t", name === "pair" ? "60" : "30", "-r", "10", "-g", "5", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-y", join(ASSETS, `${name}.mp4`)]);
   }
   if (!existsSync(join(ASSETS, "mic.wav"))) execFileSync("ffmpeg", ["-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=220:duration=5", "-y", join(ASSETS, "mic.wav")]);
 }

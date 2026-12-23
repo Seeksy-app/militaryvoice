@@ -218,7 +218,7 @@ const clipsWithCaptions = {
     await shoot("clips-with-captions-6.webp", { area: { x: 0, y: 40, width: 1090, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
 
     await page.getByTestId("clip-more-901").click();
-    const item = page.getByRole("menuitem", { name: "Edit text and captions" });
+    const item = page.getByTestId("clip-edit-901");
     await item.waitFor();
     await page.waitForTimeout(250);
     const menuBox = await page.getByRole("menu").boundingBox();
@@ -1162,65 +1162,68 @@ const bookingPage = {
   },
 };
 
+// ---- Edit clip: the window's four tabs -----------------------------------------------------------------------------
+// A clip of two people whose heads our framing cut off (run.mjs draws them): 0:12 to 0:42 of a one-minute recording.
+const both = (y, h) => ({ both: [[{ x: 0.265, y, h }], [{ x: 0.735, y, h }]] });
+const pairSource = {
+  url: "/api/__demo-pair", start: 12, end: 42, width: 1920, height: 1080, cuts: false, view: "both", framing: {}, thumbs: {},
+  people: [{ x: 0.04, y: 0.08, w: 0.45, h: 0.84 }, { x: 0.51, y: 0.08, w: 0.45, h: 0.84 }], auto: { vertical: both(0.62, 0.5), square: both(0.62, 0.5) },
+};
+// Our own pick, drawn: a card with a face on it.
+const withPicture = (c) => ({ ...c, poster: JSON.stringify({ by: "auto", vertical: { key: "demo/ours.jpg", at: [1] } }), posterUrls: { vertical: "/__demo/clip-frame.png" } });
+const pairClip = { ...clip(901, "Why I almost didn't come home", 12), endSec: 42, view: "both", subtitle: "The Demo Show", poster: JSON.stringify({ by: "auto", vertical: { key: "demo/ours.jpg", at: [1] } }), posterUrls: { vertical: "/__demo/pair-vertical.png" } };
+const editClipRoutes = {
+  "GET /api/host/recordings": allRecs.slice(2),
+  "GET /api/host/clips": [pairClip, withPicture(clip(902, "The letter that changed everything", 640)), withPicture(clip(903, "What I'd tell my younger self", 1320))],
+  "GET /api/host/clips/901/source": pairSource,
+  "GET /api/host/clips/901/band": { file: "band.png" },
+  "GET /api/host/clips/901/video?shape=vertical": { url: "/api/__demo-tall" },
+  "GET /api/host/clips/901/video?shape=square": { url: "/api/__demo-square" },
+  "GET /api/host/clips/901/video?shape=wide": { url: "/api/__demo-pair" },
+  "GET /api/__demo-pair": { file: "pair.mp4" }, "GET /api/__demo-tall": { file: "pair-vertical.mp4" }, "GET /api/__demo-square": { file: "pair-square.mp4" },
+};
+/** The clip's menu open, and the picture of it with Edit clip marked. Gives back the menu's item. */
+const editClipMenu = async ({ page, mark, shoot }, file) => {
+  await page.getByTestId("clip-more-901").click();
+  const item = page.getByTestId("clip-edit-901");
+  await item.waitFor();
+  await page.waitForTimeout(300);
+  const m = await page.getByRole("menu").boundingBox(), y0 = Math.max(0, m.y - 200);
+  if (file) await shoot(file, { area: { x: Math.max(0, m.x + m.width / 2 - 380), y: y0, width: 760, height: Math.min(800 - y0, m.height + 240) }, marks: await mark(item) });
+  return item;
+};
+
 // ---- Trim a clip or change its title ---------------------------------------------------------------------------------
 const trimAClip = {
   slug: "trim-a-clip",
-  routes: {
-    "GET /api/host/recordings": allRecs.slice(2),
-    "GET /api/host/clips": [clip(901, "Why I almost didn't come home", 210), clip(902, "The letter that changed everything", 640), clip(903, "What I'd tell my younger self", 1320)],
-    "GET /api/host/clips/*/video": { file: "clip.mp4" },
-  },
-  async shots({ page, go, mark, shoot }) {
+  routes: editClipRoutes,
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    const n = (i) => `trim-a-clip-${i}.webp`;
     await go("/host/dashboard/clips");
     await page.getByTestId("clip-post-901").waitFor();
-    await shoot("trim-a-clip-1.webp", { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
-
-    const more = page.getByTestId("clip-more-901");
+    await page.getByTestId("clip-picture-img-901").waitFor();
+    await shoot(n(1), { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
     const pb = await page.getByTestId("clip-post-901").boundingBox();
-    const cardArea = { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 };
-    await shoot("trim-a-clip-2.webp", { area: cardArea, marks: await mark(more) });
-    await more.click();
-    await page.getByTestId("clip-trim").waitFor();
-    await page.waitForTimeout(300);
-    const menuBox = async () => { const m = await page.getByRole("menu").boundingBox(); return { x: Math.max(0, m.x + m.width / 2 - 380), y: Math.max(0, m.y - 200), width: 760, height: Math.min(800 - Math.max(0, m.y - 200), m.height + 240) }; };
-    await shoot("trim-a-clip-3.webp", { area: await menuBox(), marks: await mark(page.getByTestId("clip-trim")) });
-    await page.getByTestId("clip-trim").click();
-    const dlg = page.getByRole("dialog", { name: "Trim this clip" });
-    await dlg.waitFor();
+    await shoot(n(2), { area: { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 }, marks: await mark(page.getByTestId("clip-more-901")) });
+    await (await editClipMenu({ page, mark, shoot }, n(3))).click();
+    const win = page.getByTestId("edit-clip"), strip = page.getByTestId("clip-trim-strip"), save = page.getByTestId("edit-clip-save");
+    await strip.waitFor();
+    await page.waitForTimeout(2500);
+    // Five seconds off the start: the arrow beside "Starts at" goes a second at a time.
+    for (let i = 0; i < 5; i++) await page.getByTestId("clip-trim-start-on").click();
+    await page.mouse.move(2, 2);
     await page.waitForTimeout(800);
-    // As if the host played to 0:05 and pressed Start here: the start slider moves the same thing.
-    await dlg.locator('input[type="range"]').first().fill("5");
-    await page.mouse.move(2, 2); // off "Create thumbnail from here", which underlines under the pointer
-    await page.waitForTimeout(400);
-    const db = await dlg.boundingBox();
-    const dArea = { x: db.x - 16, y: Math.max(0, db.y - 16), width: db.width + 32, height: Math.min(800 - Math.max(0, db.y - 16), db.height + 32) };
-    await shoot("trim-a-clip-4.webp", { area: dArea, marks: await mark(page.getByTestId("clip-trim-start"), page.getByTestId("clip-trim-end")), phoneFocus: [0, 1] });
-    await shoot("trim-a-clip-5.webp", { area: dArea, marks: await mark(page.getByTestId("clip-trim-save")) });
-    await page.keyboard.press("Escape");
-    await page.waitForTimeout(400);
-
-    await more.click();
-    const editItem = page.getByRole("menuitem", { name: /Edit text and captions/ });
-    await editItem.waitFor();
-    await page.waitForTimeout(300);
-    await shoot("trim-a-clip-6.webp", { area: await menuBox(), marks: await mark(editItem) });
-    await editItem.click();
-    const ed = page.getByRole("dialog", { name: "Edit text and captions" });
-    await ed.waitFor();
-    await page.waitForTimeout(600);
-    await page.getByTestId("input-clip-title").fill("The night I almost didn't come home");
-    await page.waitForTimeout(400);
-    const tb = await page.getByTestId("input-clip-title").boundingBox();
-    const eb = await ed.boundingBox();
-    const y0 = Math.max(0, tb.y - 60);
-    await shoot("trim-a-clip-7.webp", { area: { x: eb.x - 16, y: y0, width: eb.width + 32, height: 260 }, marks: await mark(page.getByTestId("input-clip-title")) });
-    const save = page.getByTestId("button-clip-text-save");
-    await save.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(400);
-    const sb = await save.boundingBox();
-    const eb2 = await ed.boundingBox();
-    const y1 = Math.max(0, sb.y + sb.height + 24 - 260);
-    await shoot("trim-a-clip-8.webp", { area: { x: eb2.x - 16, y: y1, width: eb2.width + 32, height: 260 }, marks: await mark(save) });
+    const both2 = async (i, marks, around = marks[0]) => { await shoot(n(i), { area: win, marks: await mark(...marks) }); await shootPhone(n(i), { around, marks }); };
+    await both2(4, [strip]);
+    const text = page.getByTestId("edit-clip-tab-text");
+    await both2(5, [text]);
+    await text.click();
+    const title = page.getByTestId("input-clip-title");
+    await title.fill("The night I almost didn't come home");
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.waitForTimeout(800);
+    await both2(6, [title]);
+    await both2(7, [save]);
   },
 };
 
@@ -1772,106 +1775,75 @@ const questionTemplate = {
 };
 
 // ---- Pick a clip's thumbnail ---------------------------------------------------------------------------------------
-const withPicture = (c) => ({ ...c, poster: JSON.stringify({ by: "auto", vertical: { key: "demo/ours.jpg", at: [1] } }), posterUrls: { vertical: "/__demo/clip-frame.png" } });
 const pickThumbnail = {
   slug: "pick-a-clip-thumbnail",
-  routes: { ...postAClip.routes, "GET /api/host/clips": postAClip.routes["GET /api/host/clips"].map(withPicture), "GET /api/host/clips/*/source": { url: "/api/__demo-clip", start: 0, end: 16, people: null, cuts: null, view: null, auto: null, framing: {}, thumbs: {} } },
-  async shots({ page, go, mark, shoot, shootPhone }) {
-    await go("/host/dashboard/clips");
-    const more = page.getByTestId("clip-more-901");
-    await more.waitFor();
-    await page.getByTestId("clip-picture-img-901").waitFor();
-    await shoot("pick-a-clip-thumbnail-1.webp", { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
-    const pb = await more.boundingBox();
-    await shoot("pick-a-clip-thumbnail-2.webp", { area: { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 }, marks: await mark(more) });
-    await more.click();
-    const item = page.getByTestId("clip-change-picture-901");
-    await item.waitFor();
-    await page.waitForTimeout(300);
-    const m = await page.getByRole("menu").boundingBox(), y0 = Math.max(0, m.y - 200);
-    await shoot("pick-a-clip-thumbnail-3.webp", { area: { x: Math.max(0, m.x + m.width / 2 - 380), y: y0, width: 760, height: Math.min(800 - y0, m.height + 240) }, marks: await mark(item) });
-    await item.click();
-    const win = page.getByTestId("clip-picture"), strip = page.getByTestId("clip-picture-strip"), pics = strip.locator("button");
-    await pics.nth(8).waitFor();
-    await page.waitForTimeout(500);
-    await pics.nth(3).click();
-    await page.waitForTimeout(600);
-    await shoot("pick-a-clip-thumbnail-4.webp", { area: win, marks: await mark(strip) });
-    await shootPhone("pick-a-clip-thumbnail-4.webp", { around: strip, marks: [strip] });
-    const back = page.getByTestId("clip-picture-earlier"), on = page.getByTestId("clip-picture-later");
-    await on.click();
-    await page.waitForTimeout(600);
-    await shoot("pick-a-clip-thumbnail-5.webp", { area: win, marks: await mark(back, on) });
-    await shootPhone("pick-a-clip-thumbnail-5.webp", { around: page.getByTestId("clip-picture-slider"), marks: [back, on] });
-    const use = page.getByTestId("clip-picture-save");
-    await shoot("pick-a-clip-thumbnail-6.webp", { area: win, marks: await mark(use) });
-    await shootPhone("pick-a-clip-thumbnail-6.webp", { around: use, marks: [use] });
-  },
-};
-
-// ---- Adjust the picture on a thumbnail ------------------------------------------------------------------------------
-// A clip of two people whose heads our framing cut off (run.mjs draws them), and what the server knows about it.
-const both = (y, h) => ({ both: [[{ x: 0.265, y, h }], [{ x: 0.735, y, h }]] });
-const pairSource = {
-  url: "/api/__demo-pair", start: 0, end: 16, width: 1920, height: 1080, cuts: false, view: "both", framing: {}, thumbs: {},
-  people: [{ x: 0.04, y: 0.08, w: 0.45, h: 0.84 }, { x: 0.51, y: 0.08, w: 0.45, h: 0.84 }], auto: { vertical: both(0.62, 0.5), square: both(0.62, 0.5) },
-};
-const adjustThumbnail = {
-  slug: "adjust-a-clip-thumbnail",
   routes: {
     ...postAClip.routes,
-    "GET /api/host/clips": postAClip.routes["GET /api/host/clips"].map((c, i) => (i ? withPicture(c) : { ...c, poster: JSON.stringify({ by: "auto", vertical: { key: "demo/ours.jpg", at: [1] } }), posterUrls: { vertical: "/__demo/pair-vertical.png" } })),
-    "GET /api/host/clips/901/source": pairSource,
-    "GET /api/host/clips/901/band": { file: "band.png" },
-    "GET /api/host/clips/901/video?shape=vertical": { url: "/api/__demo-tall" },
-    "GET /api/host/clips/901/video?shape=square": { url: "/api/__demo-square" },
-    "GET /api/host/clips/901/video?shape=wide": { url: "/api/__demo-pair" },
-    "GET /api/__demo-pair": { file: "pair.mp4" }, "GET /api/__demo-tall": { file: "pair-vertical.mp4" }, "GET /api/__demo-square": { file: "pair-square.mp4" },
+    "GET /api/host/clips": postAClip.routes["GET /api/host/clips"].map((c, i) => withPicture(i ? c : { ...c, startSec: 0, endSec: 16 })),
+    "GET /api/host/clips/*/source": { url: "/api/__demo-clip", start: 0, end: 16, people: null, cuts: null, view: null, auto: null, framing: {}, thumbs: {} },
   },
   async shots({ page, go, mark, shoot, shootPhone }) {
-    const n = (i) => `adjust-a-clip-thumbnail-${i}.webp`;
+    const n = (i) => `pick-a-clip-thumbnail-${i}.webp`;
     await go("/host/dashboard/clips");
     const more = page.getByTestId("clip-more-901");
     await more.waitFor();
     await page.getByTestId("clip-picture-img-901").waitFor();
     await shoot(n(1), { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
-    await more.click();
-    const item = page.getByTestId("clip-change-picture-901");
-    await item.waitFor();
-    await page.waitForTimeout(300);
-    const m = await page.getByRole("menu").boundingBox(), y0 = Math.max(0, m.y - 200);
-    await shoot(n(2), { area: { x: Math.max(0, m.x + m.width / 2 - 380), y: y0, width: 760, height: Math.min(800 - y0, m.height + 240) }, marks: await mark(item) });
-    await item.click();
-    const win = page.getByTestId("clip-picture"), adjust = page.getByTestId("clip-picture-adjust");
-    await page.getByTestId("clip-picture-strip").locator("button").nth(8).waitFor();
-    await adjust.waitFor();
-    await page.waitForTimeout(500);
+    const pb = await more.boundingBox();
+    await shoot(n(2), { area: { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 }, marks: await mark(more) });
+    await (await editClipMenu({ page, mark, shoot })).click();
+    const win = page.getByTestId("edit-clip"), tab = page.getByTestId("edit-clip-tab-thumb"), strip = page.getByTestId("clip-picture-strip"), pics = strip.locator("button");
+    await tab.click();
+    await pics.nth(8).waitFor();
+    await page.waitForTimeout(700);
     const both2 = async (i, marks, around = marks[0]) => { await shoot(n(i), { area: win, marks: await mark(...marks) }); await shootPhone(n(i), { around, marks }); };
-    await both2(3, [adjust]);
-    await adjust.click();
-    const top = page.getByTestId("clip-adjust-person-0"), zoom = page.getByTestId("clip-adjust-zoom");
-    await top.waitFor();
-    await page.waitForTimeout(800);
-    await both2(4, [win.getByRole("group", { name: "Which shape" })]);
-    await both2(5, [win.getByRole("group", { name: "Whose picture" })]);
-    // Drag the top person down until their head is in the picture.
-    const b = await top.boundingBox();
-    await page.mouse.move(b.x + b.width / 2, b.y + 30);
-    await page.mouse.down();
-    await page.mouse.move(b.x + b.width / 2, b.y + 30 + b.height * 0.42, { steps: 12 });
-    await page.mouse.up();
-    await page.waitForTimeout(400);
-    await both2(6, [top]);
-    await page.getByTestId("clip-adjust-who-1").click();
-    const c = await page.getByTestId("clip-adjust-person-1").boundingBox();
-    await page.mouse.move(c.x + c.width / 2, c.y + 30);
-    await page.mouse.down();
-    await page.mouse.move(c.x + c.width / 2, c.y + 30 + c.height * 0.42, { steps: 12 });
-    await page.mouse.up();
-    await page.waitForTimeout(400);
+    await both2(3, [tab]);
+    await pics.nth(3).click();
+    await page.waitForTimeout(600);
+    await both2(4, [strip]);
+    const back = page.getByTestId("clip-picture-earlier"), on = page.getByTestId("clip-picture-later");
+    await on.click();
+    await page.waitForTimeout(600);
+    await both2(5, [back, on], page.getByTestId("clip-picture-slider"));
+    await both2(6, [page.getByTestId("edit-clip-save")]);
+  },
+};
+
+// ---- Move or zoom the picture in a clip ------------------------------------------------------------------------------
+const adjustThumbnail = {
+  slug: "adjust-a-clip-thumbnail",
+  routes: editClipRoutes,
+  async shots({ page, go, mark, shoot, shootPhone }) {
+    const n = (i) => `adjust-a-clip-thumbnail-${i}.webp`;
+    await go("/host/dashboard/clips");
+    await page.getByTestId("clip-more-901").waitFor();
+    await page.getByTestId("clip-picture-img-901").waitFor();
+    await shoot(n(1), { area: { ...NAV, y: 120, height: 560 }, marks: await mark(page.locator('[data-testid^="nav-host-clips"]').first()) });
+    await (await editClipMenu({ page, mark, shoot }, n(2))).click();
+    const win = page.getByTestId("edit-clip"), tab = page.getByTestId("edit-clip-tab-picture"), zoom = page.getByTestId("clip-adjust-zoom");
+    await tab.click();
+    await page.getByTestId("clip-adjust-person-0").waitFor();
+    await page.waitForTimeout(1500);
+    const both2 = async (i, marks, around = marks[0]) => { await shoot(n(i), { area: win, marks: await mark(...marks) }); await shootPhone(n(i), { around, marks }); };
+    await both2(3, [tab]);
+    await both2(4, [page.getByTestId("clip-picture-shape-vertical").locator("xpath=..")]);
+    await both2(5, [page.getByTestId("clip-adjust-who-0").locator("xpath=..")]);
+    // Drag each person down until their head is in the picture.
+    const down = async (i) => {
+      await page.getByTestId(`clip-adjust-who-${i}`).click();
+      const b = await page.getByTestId(`clip-adjust-person-${i}`).boundingBox();
+      await page.mouse.move(b.x + b.width / 2, b.y + 30);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2, b.y + 30 + b.height * 0.42, { steps: 12 });
+      await page.mouse.up();
+      await page.mouse.move(2, 2);
+      await page.waitForTimeout(500);
+    };
+    await down(0);
+    await both2(6, [page.getByTestId("clip-adjust-person-0")]);
+    await down(1);
     await both2(7, [zoom.locator("xpath=..")]);
-    const use = page.getByTestId("clip-picture-save");
-    await both2(8, [use]);
+    await both2(8, [page.getByTestId("edit-clip-save")]);
   },
 };
 
