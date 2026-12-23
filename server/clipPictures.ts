@@ -9,7 +9,7 @@ import { getSessionEmail } from "./session.js";
 import { postCoverUrl } from "./postCovers.js";
 import { viewsOf } from "./clipViews.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
-import { clipPictures, type ClipRow } from "../shared/schema.js";
+import { clipPictures, clips, type ClipRow } from "../shared/schema.js";
 import type { ClipView } from "../shared/clipView.js";
 import { PICTURE_KEY, PICTURE_SHAPES, pictureFile, pictureLook, pictureMoments, picturesFor, type ClipPictures, type PictureShape } from "../shared/clipPicture.js";
 
@@ -28,8 +28,12 @@ export async function withPictures(rowsIn: ClipRow[]): Promise<(ListedClip | Pic
   try {
     await schemaIsReady();
     const rows = await db.select().from(clipPictures).where(inArray(clipPictures.clipId, list.map((c) => c.id)));
+    // The list shows the show's name for a clip with no subtitle, but a picture is saved against the clip's own: compare that,
+    // or a picture just saved on one of those reads as out of date.
+    const ids = Array.from(new Set(rows.map((r) => r.clipId)));
+    const own = new Map(ids.length ? (await db.select({ id: clips.id, subtitle: clips.subtitle }).from(clips).where(inArray(clips.id, ids))).map((x) => [x.id, x.subtitle] as const) : []);
     return await Promise.all(list.map(async (c) => {
-      const { poster, posterKeys } = picturesFor(c, rows, lookOf(c));
+      const { poster, posterKeys } = picturesFor(c, rows, lookOf({ ...c, subtitle: own.get(c.id) ?? c.subtitle }));
       const posterUrls: PicturedClip["posterUrls"] = {};
       for (const s of PICTURE_SHAPES) if (posterKeys[s]) posterUrls[s] = await postCoverUrl(posterKeys[s]!);
       return { ...c, poster, posterUrls };
