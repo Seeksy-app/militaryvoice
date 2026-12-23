@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeftToLine, ArrowRightToLine, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Image as ImageIcon, Loader2, Minus, Move, Pause, Play, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
 import type { ClipRow } from "@shared/schema";
 import type { ClipView } from "@shared/clipView";
+import type { EditPart } from "@shared/clipEdit";
 import type { Frame, Part } from "@shared/clipFraming";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,12 @@ const viewOf = (c: ClipRow): ClipView | null => { const v = (c as { view?: strin
 const sameLook = (a: CaptionLook, b: CaptionLook) => a.scale === b.scale && (a.pos ?? null) === (b.pos ?? null);
 /** The server's own sentence when it says no; nothing for a crash or a lost connection. */
 const saysWhy = (e: unknown) => { const { status, message } = e as Error & { status?: number }; return status === 409 || status === 400 ? message : null; };
-class NotRemade extends Error {}
+/** PUT /edit said no: which part, when it's one of them. */
+type Refusal = { part?: EditPart; shape?: ClipShape };
+class NotSaved extends Error { constructor(m: string, readonly no?: Refusal) { super(m); } }
+const PART_TAB: Record<EditPart, EditTab> = { trim: "trim", view: "picture", frames: "picture", title: "text", subtitle: "text", captions: "text", caption: "text" };
+const HELP: Record<EditTab, string> = { trim: "trim-a-clip", picture: "adjust-a-clip-thumbnail", text: "clips-with-captions", thumb: "pick-a-clip-thumbnail" };
+const tidy = (v: string) => v.replace(/\s+/g, " ").trim();
 
 const LINK = "flex min-h-[32px] items-center gap-1.5 text-[13px] font-semibold text-[#053877] hover:underline disabled:opacity-50 dark:text-[#8fb5e8]";
 const ROUND = "flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border hover:bg-muted disabled:opacity-40";
@@ -68,17 +74,12 @@ export function EditClipDialog({ c, open, onOpenChange, tab: first = "trim" }: {
   const [tab, setTab] = useState<EditTab>(first);
   useEffect(() => { if (open) setTab(first); }, [open, first]);
   const held = useRef({ dirty: false, busy: false });
-  /** A second shape they moved: it waits for the first one's video, and is brought up again when that's ready. */
-  const [later, setLater] = useState<Later | null>(null);
   const [ask, setAsk] = useState(false);
   const close = () => { if (held.current.busy) return; if (held.current.dirty) setAsk(true); else onOpenChange(false); };
   // A remade clip is a new file: the window starts over on it. The same file with a fresh link changes nothing.
   const files = CLIP_SHAPES.map((s) => (shapeFile(c, s) ?? "").split("?")[0]).join("|"), was = useRef(files);
   useEffect(() => {
-    if (open && was.current !== files) {
-      toast(later ? { title: "Your new video is ready", description: `Press Update clip to make the ${later.shape} one.` } : { title: "Your new video is ready" });
-      if (later) setTab("picture");
-    }
+    if (open && was.current !== files) toast({ title: "Your new video is ready" });
     was.current = files;
   }, [files, open]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -86,10 +87,13 @@ export function EditClipDialog({ c, open, onOpenChange, tab: first = "trim" }: {
       <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
         <DialogContent className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 outline-none max-sm:h-[100dvh] max-sm:max-h-none max-sm:rounded-none max-sm:border-0 sm:max-w-3xl" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} data-testid="edit-clip">
           <DialogHeader className="px-4 pt-4 text-left sm:px-6 sm:pt-5">
-            <DialogTitle>Edit clip</DialogTitle>
+            <div className="flex items-baseline justify-between gap-3 pr-8">
+              <DialogTitle>Edit clip</DialogTitle>
+              <a href={`/help/${HELP[tab]}`} target="_blank" rel="noopener" className="text-[13px] font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="edit-clip-help">How it works</a>
+            </div>
             <DialogDescription className="sr-only">Trim it, move the picture, change its text, or pick a thumbnail.</DialogDescription>
           </DialogHeader>
-          {open && <Editor key={`${c.id}|${files}`} c={c} tab={tab} setTab={setTab} held={held.current} later={later} setLater={setLater} onDone={() => onOpenChange(false)} />}
+          {open && <Editor key={`${c.id}|${files}`} c={c} tab={tab} setTab={setTab} held={held.current} onDone={() => onOpenChange(false)} />}
         </DialogContent>
       </Dialog>
       <AlertDialog open={ask} onOpenChange={setAsk}>
@@ -101,7 +105,7 @@ export function EditClipDialog({ c, open, onOpenChange, tab: first = "trim" }: {
           <AlertDialogFooter>
             {/* Keep editing has the focus, so Enter never throws their work away. */}
             <AlertDialogCancel data-testid="edit-clip-stay">Keep editing</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { setLater(null); onOpenChange(false); }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid="edit-clip-leave">Leave</AlertDialogAction>
+            <AlertDialogAction onClick={() => onOpenChange(false)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid="edit-clip-leave">Leave</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -110,18 +114,15 @@ export function EditClipDialog({ c, open, onOpenChange, tab: first = "trim" }: {
 }
 
 type Shapes<T> = Partial<Record<ClipShape, T>>;
-type Later = { shape: ClipShape; way: string; person: 0 | 1 | null; frames: Frame[] };
 /** What the picture area draws: the frames it needs, by name, and how. */
 type Job = { key: string; need: string[]; draw: (got: HTMLCanvasElement[]) => void };
 
-function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
-  c: ClipRow; tab: EditTab; setTab: (t: EditTab) => void; held: { dirty: boolean; busy: boolean }; later: Later | null; setLater: (l: Later | null) => void; onDone: () => void;
-}) {
+function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; setTab: (t: EditTab) => void; held: { dirty: boolean; busy: boolean }; onDone: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const poster = readPoster(c), pictures = canPick(c);
   const shapes = CLIP_SHAPES.filter((s) => shapeFile(c, s));
-  const [shape, setShape] = useState<ClipShape>(later?.shape ?? shapes[0]);
+  const [shape, setShape] = useState<ClipShape>(shapes[0]);
   const [W, H] = SIZE[shape];
   const updating = isUpdating(c), failed = c.editStatus === "failed";
 
@@ -184,9 +185,9 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
   const cuts = src?.cuts ?? switches;
 
   // ---- The picture: both people, or one of them, each placed in their own part of the recording.
-  const [solo, setSolo] = useState<0 | 1 | null>(later?.person ?? null);
-  const [placed, setPlaced] = useState<Record<string, Shapes<Frame[]>>>(later ? { [later.way]: { [later.shape]: later.frames } } : {});
-  const [skips, setSkips] = useState<Shapes<boolean>>(later ? { [later.shape]: false } : {});
+  const [solo, setSolo] = useState<0 | 1 | null>(null);
+  const [placed, setPlaced] = useState<Record<string, Shapes<Frame[]>>>({});
+  const [skips, setSkips] = useState<Shapes<boolean>>({});
   const apart = src?.view && orig?.pair ? orig.pair : null;
   /** Who's in each shape's video when it shows one of two people. The shapes can differ until both are made again. */
   const shownIn = (s: ClipShape): 0 | 1 => {
@@ -243,21 +244,20 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
   const shift = (i: 0 | 1, f: Frame) => place(i, follow(f, roomsIn(shape, way)[i], panels(shape, count)[i], size));
 
   // ---- What's changed, tab by tab, and what the button does about it.
-  const newBand = title !== base.title || subtitle !== base.subtitle, newLook = !sameLook(look, base.look), newCaption = caption !== base.caption;
+  const newTitle = tidy(title) !== tidy(base.title), newSub = tidy(subtitle) !== tidy(base.subtitle), newBand = newTitle || newSub, newLook = !sameLook(look, base.look), newCaption = caption.trim() !== base.caption.trim();
   const trimmed = cut[0] !== base.cut[0] || cut[1] !== base.cut[1];
   const movedShapes = shapes.filter(thumbMoved);
   const changed: Record<EditTab, boolean> = { trim: trimmed, picture: viewChanged || reframed.length > 0 || movedShapes.length > 0, text: newBand || newLook || newCaption, thumb: !!picked || !!mine };
   const dirty = Object.values(changed).some(Boolean);
+  /** An update that didn't finish: the next save makes it again too. When only the framing of some shapes was waiting, just those. */
+  const allWaiting = failed && !/^only:/.test(c.editShapes ?? "");
   /** These change every frame of the clip, so its thumbnail is drawn again after. A new framing alone doesn't. */
-  const redrawn = trimmed || newBand || newLook || viewChanged;
-  const newVideo = redrawn || reframed.length > 0;
-  /** Only the picture moved: one shape's video is made at a time, the one on screen first, so nothing else about the clip is touched.
-   *  After a change that didn't finish, that only works for the same shape again; else every shape is made. */
-  const broke = failed && /^only:/.test(c.editShapes ?? "") ? (c.editShapes!.slice(5) as ClipShape) : null;
-  const lead = broke && reframed.includes(broke) ? broke : reframed.includes(shape) ? shape : reframed[0];
-  const alone = !redrawn && lead && (!failed || broke === lead) ? lead : null, next = alone ? reframed.find((s) => s !== alone) : undefined;
+  const redrawn = trimmed || newBand || newLook || viewChanged || (allWaiting && (reframed.length > 0 || newCaption));
+  const newVideo = redrawn || reframed.length > 0 || (failed && newCaption);
+  /** A picture they uploaded isn't from the clip: moving the clip's picture leaves it alone, unless it's only the thumbnail they move. */
+  const uploaded = (s: ClipShape) => poster?.by === "host" && !!src?.thumbs?.[s]?.upload && !picked && !mine;
   // Every shape takes a new moment or a picture of theirs. A new framing goes on the thumbnails of the shapes it's on.
-  const thumbs = !pictures ? [] : mine || picked ? shapes : movedShapes.filter((s) => !redrawn || !reframed.includes(s));
+  const thumbs = !pictures ? [] : mine || picked ? shapes : movedShapes.filter((s) => !reframed.includes(s) || (!redrawn && !uploaded(s)));
   const theirs = pictures && poster?.by === "host" && shapes.some((s) => poster[s] && !poster.changed?.includes(s));
   const lo = Math.max(0, cut[0] - fin.from), hi = Math.min(long, cut[1] - fin.from);
   const inCut = (t: number) => t >= lo && t <= hi;
@@ -266,7 +266,7 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
   /** The moment they chose is trimmed off now. Ours is picked again after an update, and an uploaded picture has no moment. */
   const momentsUsed = mine || shapes.some((s) => src?.thumbs?.[s]?.upload && !picked) ? [] : picked ? shapes.flatMap((s) => (splitOf(s) ? pair : [oneOf(s)])) : theirs ? shapes.flatMap((s) => (poster!.changed?.includes(s) ? [] : poster![s]?.at ?? [])) : [];
   const lost = trimmed && !momentsUsed.every(inCut);
-  const stale = pictures && (redrawn ? thumbs.length > 0 || theirs : newVideo && !alone && (!!mine || !!picked || theirs));
+  const stale = pictures && redrawn && (thumbs.length > 0 || theirs);
 
   // ---- The picture area. One canvas for every tab, drawn from the finished clip or from the recording.
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -396,7 +396,7 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
   useEffect(() => () => stopper.current(), [tab, shape, updating]);
 
   // ---- Trim: the recording around the clip, so it can go longer.
-  const whole = orig?.el.d ? Math.floor(orig.el.d) : 0, canGrow = !!orig && !noOrig;
+  const whole = orig?.el.d ? Math.min(Math.floor(orig.el.d), src?.length ? Math.ceil(src.length) : Infinity) : 0, canGrow = !!orig && !noOrig;
   const [win, setWin] = useState<[number, number]>([fin.from, fin.to]);
   const wide = (a: number, z: number): [number, number] => (canGrow ? [Math.max(0, a - MORE), Math.min(Math.max(whole, base.cut[1]), z + MORE)] : [fin.from, fin.to]);
   useEffect(() => { if (canGrow) setWin(wide(Math.min(cut[0], base.cut[0]), Math.max(cut[1], base.cut[1]))); }, [canGrow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -468,39 +468,30 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
     const key = await uploadToStorage(new File([blob], `clip-${s}.jpg`, { type: "image/jpeg" }), () => {});
     await apiRequest("POST", `/api/host/clips/${c.id}/poster`, { shape: s, key, at: ts, ...(mine ? { upload: true } : raw ? { frames: toSend(framesNow(s)) } : {}) });
   };
-  /** The video: every change in one go, so it's made once. Swap for Engineering's single save (PUT /edit) when it's in. */
-  const saveVideo = async (again: boolean) => {
-    const words = (b: object) => apiRequest("POST", `/api/host/clips/${c.id}/text`, b);
-    const frame = (s: ClipShape, frames: Frame[] | ReturnType<typeof toSend> | null, remake: boolean) => apiRequest("PUT", `/api/host/clips/${c.id}/framing`, { shape: s, view: count === 2 ? "both" : "speaker", frames, remake });
-    const mineOrOurs = (s: ClipShape) => { const f = framesNow(s); return !viewChanged && wayFor(s) === way0For(s) && same(f, oursFor(s, wayFor(s))) ? null : toSend(f); };
-    // The same shape once more, the way it was asked for. Its framing is saved already.
-    if (again && !newVideo && broke) {
-      const now = src ?? (await readSource()), both = base.view === "both" ? "both" : "speaker";
-      await apiRequest("PUT", `/api/host/clips/${c.id}/framing`, { shape: broke, view: both, frames: (now.framing as Partial<Record<ClipShape, Partial<Record<ClipView, Frame[]>>>> | undefined)?.[broke]?.[both] ?? null, remake: true });
-      return;
-    }
-    // The other shape isn't saved here: its placement would look like it's in the video. It's on its thumbnail, and it's offered next.
-    if (alone) { if (newCaption) await words({ caption }); await frame(alone, mineOrOurs(alone), true); return; }
-    for (const s of reframed) await frame(s, mineOrOurs(s), false);
-    const ends = trimmed || again ? { startSec: cut[0], endSec: cut[1] } : {}, justTrim = trimmed && !newBand && !newLook && !viewChanged && !again;
-    await words({ ...ends, ...(justTrim ? {} : { title: title.trim(), subtitle: subtitle.trim(), captionStyle: look }), ...(newCaption ? { caption } : {}), ...(viewChanged ? { view } : {}) });
+  /** Only what they changed: the server leaves the rest as it is, and makes the video once. null for a shape: back to our framing. */
+  const changes = () => {
+    const framed = (s: ClipShape) => { const f = framesNow(s); return !viewChanged && wayFor(s) === way0For(s) && same(f, oursFor(s, wayFor(s))) ? null : toSend(f); };
+    return {
+      ...(trimmed ? { trim: { startSec: cut[0], endSec: cut[1] } } : {}), ...(newTitle ? { title: tidy(title) } : {}), ...(newSub ? { subtitle: tidy(subtitle) } : {}), ...(newLook ? { captionStyle: look } : {}),
+      ...(viewChanged ? { view } : {}), ...(reframed.length ? { frames: Object.fromEntries(reframed.map((s) => [s, framed(s)])) } : {}), ...(newCaption ? { caption: caption.trim() } : {}),
+    };
   };
   const save = useMutation({
+    /** again: the update that didn't finish, once more, with nothing new. */
     mutationFn: async (again: boolean) => {
       stopper.current();
-      for (let i = 0; i < thumbs.length; i++) { setStep(newVideo ? "Saving…" : `Saving ${i + 1} of ${thumbs.length}…`); await saveThumb(thumbs[i]); }
-      if (!newVideo && !again) { if (newCaption) await apiRequest("POST", `/api/host/clips/${c.id}/text`, { caption }); return false; }
-      setStep("Starting…");
-      try { await saveVideo(again); } catch (e) { throw new NotRemade(saysWhy(e) ?? "Your changes are still here. Try again in a minute."); }
-      return true;
+      if (!again) for (let i = 0; i < thumbs.length; i++) { setStep(newVideo ? "Saving…" : `Saving ${i + 1} of ${thumbs.length}…`); await saveThumb(thumbs[i]); }
+      if (!again && !newVideo && !newCaption) return false;
+      setStep(again || newVideo ? "Starting…" : "Saving…");
+      try { return ((await (await apiRequest("PUT", `/api/host/clips/${c.id}/edit`, again ? {} : changes())).json()) as { remaking?: boolean }).remaking === true; } catch (e) { throw new NotSaved(saysWhy(e) ?? "Your changes are still here. Try again in a minute.", (e as { body?: Refusal }).body); }
     },
-    onSuccess: async (made) => {
+    onSuccess: async (made, again) => {
       if (!made) {
-        toast(thumbs.length ? { title: newCaption ? "Thumbnail and caption saved" : "Thumbnail saved", description: "It's on the clip, and it goes out when you post it." } : { title: "Caption saved", description: "Copy the caption and new posts use it." });
+        toast(thumbs.length && !again ? { title: newCaption ? "Thumbnail and caption saved" : "Thumbnail saved", description: "It's on the clip, and it goes out when you post it." }
+          : newCaption ? { title: "Caption saved", description: "Copy the caption and new posts use it." } : { title: "Your clip already looks like this" });
         return onDone();
       }
       // The window stays and says it's updating; what they set is what's saved now.
-      if (newVideo) setLater(next ? { shape: next, way: wayFor(next), person: solo, frames: framesNow(next) } : null);
       const s = await readSource().catch(() => null);
       await qc.invalidateQueries({ queryKey: ["/api/host/clips"] });
       if (gone.current) return;
@@ -508,10 +499,15 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
       setBase({ title, subtitle, look, caption, cut, view });
       setPicked(null); setMine(null); setSkips({});
     },
-    onError: (e) => {
+    onError: (e, again) => {
       void qc.invalidateQueries({ queryKey: ["/api/host/clips"] });
-      toast(e instanceof NotRemade ? { title: thumbs.length ? "Thumbnail saved, but the clip wasn't updated" : "Couldn't update your clip", description: e.message, variant: "destructive" }
-        : { title: thumbs.length ? "Couldn't save that thumbnail" : "Couldn't save that", description: saysWhy(e) ?? "Your changes are still here. Try again in a minute.", variant: "destructive" });
+      const thumbToo = thumbs.length > 0 && !again;
+      if (!(e instanceof NotSaved)) { toast({ title: thumbToo ? "Couldn't save that thumbnail" : "Couldn't save that", description: saysWhy(e) ?? "Your changes are still here. Try again in a minute.", variant: "destructive" }); return; }
+      // The part that can't be used comes up, so they can fix it there. Nothing of the update was kept.
+      const at = e.no?.part && PART_TAB[e.no.part];
+      if (at) { setTab(at); if (e.no?.shape && shapes.includes(e.no.shape)) setShape(e.no.shape); }
+      const what = again || newVideo ? "the clip wasn't updated" : "your caption wasn't";
+      toast({ title: thumbToo ? `Thumbnail saved, but ${what}` : again || newVideo ? "Couldn't update your clip" : "Couldn't save your caption", description: e.message, variant: "destructive" });
     },
     onSettled: () => { setStep(""); if (gone.current) void qc.invalidateQueries({ queryKey: ["/api/host/clips"] }); },
   });
@@ -563,8 +559,6 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
   const failedNow = failed && !dirty;
   const button = newVideo ? "Update clip" : thumbs.length ? (newCaption ? "Save both" : "Save thumbnail") : newCaption ? "Save caption" : "Update clip";
   const says = lost ? "Your thumbnail's moment is trimmed off. Pick another first."
-    : next ? `We make one video at a time, so the ${alone} one is first.`
-    : later && alone === later.shape ? `Now the ${alone} one. It's ready in a few minutes.`
     : newVideo ? (stale ? "Your new video takes a few minutes. Save your thumbnail again after that." : "One new video with all your changes, ready in a few minutes.")
     : dirty ? "Saves right away. The video stays the same." : "";
   const canSave = dirty && !lost && !!title.trim() && !(thumbs.length > 0 && !mine && !drawn.shape);
@@ -704,7 +698,7 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
               {canMove && canVideo(shape) && !viewChanged && (
                 <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" data-testid="clip-adjust-remake">
                   <Checkbox checked={!skipping(shape)} onCheckedChange={(v) => setSkips((l) => ({ ...l, [shape]: v !== true }))} className="mt-0.5" />
-                  <span><span className="font-semibold">Use this for the {shape} clip too</span><span className="block text-pretty text-muted-foreground">{skipping(shape) ? "Only the thumbnail changes." : "The video and the thumbnail both change."}</span></span>
+                  <span><span className="font-semibold">Use this for the {shape} clip too</span><span className="block text-pretty text-muted-foreground">{skipping(shape) ? "Only the thumbnail changes." : uploaded(shape) ? "Only the video changes. Your own picture stays on." : "The video and the thumbnail both change."}</span></span>
                 </label>
               )}
               {/* Never nothing there: why the video can't take it. */}
@@ -731,7 +725,7 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
                   <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
                 </div></Row>
               </div>
-              {newLook && look.pos == null && <p className="mt-2 text-pretty text-[13px] text-muted-foreground" data-testid="caption-auto">We pick the best spot, so they may sit higher or lower.</p>}
+              {sample && look.pos == null && <p className="mt-2 text-pretty text-[13px] text-muted-foreground" data-testid="caption-auto">We pick the best spot, so they may sit higher or lower.</p>}
             </div>
             <div className="border-t border-border pt-4"><label htmlFor={`clip-caption-${c.id}`} className="mb-1.5 block text-[13px] font-semibold">Caption for your posts</label><Textarea id={`clip-caption-${c.id}`} value={caption} maxLength={2200} onChange={(e) => setCaption(e.target.value)} placeholder="What you'd write when you post this clip" className="min-h-[68px]" data-testid="input-clip-caption" /></div>
           </>}
@@ -772,7 +766,7 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
 
       <div className="flex min-h-[64px] items-center justify-between gap-4 border-t border-border bg-background px-4 py-3 sm:px-6" data-testid="edit-clip-foot">
         {updating ? <>
-          <p className="flex min-w-0 items-center gap-2.5 text-[13px]" role="status"><Loader2 className="h-4 w-4 shrink-0 animate-spin" /><span><b>Updating your clip…</b> <span className="text-muted-foreground max-sm:block">{later ? `The ${later.shape} one is next.` : "The old one stays until it's ready."}</span></span></p>
+          <p className="flex min-w-0 items-center gap-2.5 text-[13px]" role="status"><Loader2 className="h-4 w-4 shrink-0 animate-spin" /><span><b>Updating your clip…</b> <span className="text-muted-foreground max-sm:block">The old one stays until it's ready.</span></span></p>
           <Button type="button" variant="outline" className="shrink-0 rounded-md" onClick={onDone} data-testid="edit-clip-close">Close</Button>
         </> : failedNow ? <>
           <p className="min-w-0 text-[13px]"><b>Your last change didn't finish.</b> <span className="text-muted-foreground max-sm:block">Your clip is as it was.</span></p>
@@ -780,7 +774,7 @@ function Editor({ c, tab, setTab, held, later, setLater, onDone }: {
         </> : <>
           <p className="min-w-0 text-balance text-[13px] text-muted-foreground" aria-live="polite" data-testid="edit-clip-says">{says}</p>
           {lost && tab !== "thumb" ? <Button type="button" className={GO} onClick={() => setTab("thumb")} data-testid="edit-clip-pick">Pick a moment</Button>
-            : <Button type="button" className={GO} onClick={() => save.mutate(failed && newVideo)} disabled={busy || !canSave} data-testid="edit-clip-save">{save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step || "Saving…"}</> : button}</Button>}
+            : <Button type="button" className={GO} onClick={() => save.mutate(false)} disabled={busy || !canSave} data-testid="edit-clip-save">{save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step || "Saving…"}</> : button}</Button>}
         </>}
       </div>
     </>

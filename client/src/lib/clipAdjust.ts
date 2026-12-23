@@ -10,6 +10,8 @@ import type { ClipShape } from "./clipPoster";
  */
 export type Source = {
   url: string; start: number; end: number;
+  /** The recording's, in seconds. null: we don't know. */
+  length?: number | null;
   /** Each person's own picture, whether it cuts between cameras, and our framing: null on a clip made before we kept them. */
   people: Part[] | null; cuts: boolean | null; view: ClipView | null; auto: ByShape | null; framing: ByShape;
   thumbs: Partial<Record<ClipShape, { frames?: Frames; upload?: boolean }>>;
