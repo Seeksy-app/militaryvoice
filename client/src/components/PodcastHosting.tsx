@@ -26,6 +26,7 @@ import { showPatchForTick, youtubeRow, youtubeTickStart } from "@/lib/youtubeTic
 import { PodcastListens } from "@/components/PodcastStats";
 import type { HostedEpisodeRow, HostedShowRow, HostedSpotRow, PodcastStatsData, RecordingRow } from "@shared/schema";
 import { fillFooter, FOOTER_TOKENS } from "@shared/footer";
+import { scheduleOk } from "@shared/libraryPublish";
 import { AlertCircle, BarChart3, Check, ChevronLeft, Copy, Download, ExternalLink, Film, ImagePlus, Link2, Loader2, Mic2, Pause, Pencil, Play, Plus, Podcast, Radio, Send, Sparkles, Trash2, Upload } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
 import { MoreHorizontal } from "lucide-react";
@@ -1694,7 +1695,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                 <>
                   <label className={label}>Schedule it for later (optional)
                     <Input type="datetime-local" value={at} min={localNow()} onChange={(e) => setAt(e.target.value)} className="mt-1 h-9" data-testid="hosting-schedule" />
-                    <span className="mt-1 block text-[11px] font-normal">{at ? `Goes out ${new Date(at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${Intl.DateTimeFormat().resolvedOptions().timeZone}). ` : "Leave it empty to publish right away. "}{at && <button type="button" onClick={() => setAt("")} className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">Clear</button>}</span>
+                    <span className="mt-1 block text-[11px] font-normal">{at && !scheduleOk(at) ? <span className="font-medium text-[#b42318] dark:text-[#ff8a7a]" data-testid="hosting-schedule-past">Pick a time that's still ahead. </span> : at ? `Goes out ${new Date(at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (${Intl.DateTimeFormat().resolvedOptions().timeZone}). ` : "Leave it empty to publish right away. "}{at && <button type="button" onClick={() => setAt("")} className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">Clear</button>}</span>
                   </label>
                   {ep.ytLibrary && <p className="rounded-xl border border-border px-3 py-2 text-xs text-muted-foreground">Already on YouTube: you posted it from your Library on {dateOf(ep.ytLibrary)}.</p>}
                   {/* Where it goes: every podcast app always; their YouTube channel when it has video, ticked from the show's choice. */}
@@ -1736,7 +1737,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                       ))}
                     </ul>
                   </div>
-                  <Button onClick={() => void save("published")} disabled={saving || !v.title.trim() || (!!at && Date.parse(at) < Date.now() - 60_000) || (!hasAudio && !ep.audioJob && !ep.recordingId)} className="w-full gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="hosting-publish">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {saving ? (when === "later" ? "Scheduling…" : "Publishing…") : when === "later" ? "Schedule it" : "Publish now"}</Button>
+                  <Button onClick={() => void save("published")} disabled={saving || !v.title.trim() || (!!at && !scheduleOk(at)) || (!hasAudio && !ep.audioJob && !ep.recordingId)} className="w-full gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="hosting-publish">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {saving ? (when === "later" ? "Scheduling…" : "Publishing…") : when === "later" ? "Schedule it" : "Publish now"}</Button>
                   {!hasAudio && !ep.audioJob && !ep.recordingId && <p className="text-xs text-muted-foreground">Add the audio first, then you can publish.</p>}
                   <Button variant="outline" onClick={() => void save()} disabled={!dirty || saving} className="w-full">Save draft</Button>
                   {production && <button type="button" onClick={() => void setStage("post")} className="w-full text-center text-xs font-semibold text-muted-foreground hover:text-foreground" data-testid="episode-back-to-post">Send back to post-production</button>}

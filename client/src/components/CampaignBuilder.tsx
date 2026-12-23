@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { RichBody } from "@/components/RichBody";
 import { adminGet, adminSend } from "@/lib/adminApi";
 import { apiRequest } from "@/lib/queryClient";
+import { scheduleOk } from "@shared/libraryPublish";
 
 /**
  * The campaign builder: blocks on the left, the real email on the right.
@@ -548,7 +549,9 @@ export function CampaignBuilder({ eventId, initial, source, initialSegment, segm
         onSchedule={(iso) => run("schedule", async () => {
           const row = await save({ scheduledFor: iso, quiet: true });
           if (!row) return;
-          toast({ title: iso ? "Scheduled" : "Back to a draft", description: iso ? `Goes out ${new Date(iso).toLocaleString()}.` : undefined });
+          // Never "Scheduled" when it isn't: a time that passed on the way is kept as a draft by the server.
+          if (iso && !row.scheduledFor) return void toast({ title: "Not scheduled yet", description: "Pick a time that's still ahead. Your email is saved.", variant: "destructive" });
+          toast({ title: iso ? "Scheduled" : "Back to a draft", description: iso ? `Goes out ${new Date(row.scheduledFor!).toLocaleString()}.` : undefined });
           setReview(false);
           if (iso) onClose();
         })}
@@ -661,7 +664,13 @@ function ReviewDialog({ open, onOpenChange, problems, hints, count, people, segL
   const [when, setWhen] = useState<"now" | "later">(initialWhen ? "later" : "now");
   const [at, setAt] = useState(initialWhen);
   const [showPeople, setShowPeople] = useState(false);
-  useEffect(() => { if (open) { setWhen(initialWhen ? "later" : "now"); setAt(initialWhen); setShowPeople(false); } }, [open, initialWhen]);
+  // Filled in as it opens, and only then: a save while it's open mustn't take back the time they've typed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setWhen(initialWhen ? "later" : "now"); setAt(initialWhen); setShowPeople(false); } }, [open]);
+  // Looked at again as the minutes pass, so a time that was ahead when they typed it doesn't go by unnoticed.
+  const [, tick] = useState(0);
+  useEffect(() => { if (!open) return; const t = setInterval(() => tick((n) => n + 1), 15_000); return () => clearInterval(t); }, [open]);
+  const ahead = scheduleOk(at);
   const blocked = problems.length > 0;
   const n = count ?? 0;
   return (
@@ -695,12 +704,13 @@ function ReviewDialog({ open, onOpenChange, problems, hints, count, people, segL
         {when === "later" && (
           <input type="datetime-local" value={at} min={new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)} onChange={(e) => setAt(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm" data-testid="review-when" />
         )}
+        {when === "later" && at && !ahead && <p className="text-sm font-medium text-[#b42318] dark:text-[#ff8a7a]" data-testid="review-when-past">Pick a time that's still ahead.</p>}
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onTest} disabled={busy !== null} className="gap-1.5 rounded-sm">{busy === "test" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Send me a test</Button>
           {when === "now" ? (
             <Button onClick={onSendNow} disabled={blocked || busy !== null || !n} className="gap-1.5 rounded-sm bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="review-send">{busy === "send" && <Loader2 className="h-4 w-4 animate-spin" />}Send to {n} now</Button>
           ) : (
-            <Button onClick={() => onSchedule(at ? new Date(at).toISOString() : null)} disabled={blocked || busy !== null || !at} className="gap-1.5 rounded-sm bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="review-schedule">{busy === "schedule" && <Loader2 className="h-4 w-4 animate-spin" />}Schedule for {at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "…"}</Button>
+            <Button onClick={() => (scheduleOk(at) ? onSchedule(new Date(at).toISOString()) : tick((n) => n + 1))} disabled={blocked || busy !== null || !ahead} className="gap-1.5 rounded-sm bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="review-schedule">{busy === "schedule" && <Loader2 className="h-4 w-4 animate-spin" />}Schedule for {at ? new Date(at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "…"}</Button>
           )}
         </div>
       </DialogContent>

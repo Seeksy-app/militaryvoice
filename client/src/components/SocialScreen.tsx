@@ -11,6 +11,7 @@ import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { UploadRecording } from "@/components/UploadRecording";
 import { PodcastEpisodeGrid, usePodcastEpisodes } from "@/components/PodcastEpisodes";
 import { pickRecordingShow } from "@shared/recordingShow";
+import { scheduleOk } from "@shared/libraryPublish";
 import { uploadToStorage } from "@/lib/upload";
 import { PlatformIcon, platformLabel, platformBackground } from "@/components/SocialIcons";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -734,8 +735,9 @@ function PostDetail({ p, onClose, onMove, onCancel, busy }: { p: Post | null; on
                   <p className="text-xs font-semibold">Move it</p>
                   <div className="flex gap-2">
                     <Input type="datetime-local" value={when || local(p.at)} onChange={(e) => setWhen(e.target.value)} className="h-9" data-testid="social-move-when" />
-                    <Button size="sm" disabled={busy || !when} onClick={() => onMove(p, new Date(when).getTime())} className="h-9" data-testid="social-move-save">Move</Button>
+                    <Button size="sm" disabled={busy || !scheduleOk(when)} onClick={() => scheduleOk(when) && onMove(p, new Date(when).getTime())} className="h-9" data-testid="social-move-save">Move</Button>
                   </div>
+                  {when && !scheduleOk(when) && <p className="text-xs font-medium text-[#b42318] dark:text-[#ff8a7a]" data-testid="social-move-past">Pick a time that's still ahead.</p>}
                 </div>
               ) : <p className="text-xs text-muted-foreground">Scheduled before the calendar could move posts: cancel and post again to change it.</p>
             )}
