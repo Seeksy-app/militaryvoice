@@ -622,7 +622,7 @@ You have one show here already. For your first one, see Host your podcast below.
 8 Step 8: Your shows are side by side. Press one to work on it, like The Second Demo Show.
 If something goes wrong
 Your shows are in two accounts. Our team joins them for you. Ask in the Help chat (press Ask Alex), and someone will get back to you as soon as possible.
-Your other show is on another podcast host. You can't bring in a second show's feed yourself yet. Ask in the Help chat, and someone will get back to you as soon as possible.
+Your other show is on another podcast host. Press Add a show, then Bring in my podcast, then Use my RSS feed. Paste the feed and press Continue. It comes in as its own show, and your other shows don't change. Then forward your old feed: open the new show's Settings and press Redirect for the steps.
 An episode is in the wrong show. Open the episode and press Move to another show.
 Related
 Host your podcast

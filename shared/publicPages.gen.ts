@@ -5577,7 +5577,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "You can't bring in a second show's feed yourself yet. Ask in the Help chat, and someone will get back to you as soon as possible."
+    "Press Add a show, then Bring in my podcast, then Use my RSS feed. Paste the feed and press Continue. It comes in as its own show, and your other shows don't change. Then forward your old feed: open the new show's Settings and press Redirect for the steps."
    ],
    [
     "dt",

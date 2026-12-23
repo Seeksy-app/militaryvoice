@@ -394,7 +394,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "Put all your shows in one account",
     summary: "Run every podcast you make from one place. Each show gets its own feed, episodes and numbers.",
     href: "/help/add-a-show",
-    keywords: "add a show second podcast another show two podcasts multiple shows all shows one account combine merge join accounts two accounts move show new show network",
+    keywords: "add a show second podcast another show two podcasts multiple shows all shows one account combine merge join accounts two accounts move show new show network bring in my podcast rss feed import another host second feed redirect",
     audience: "podcasters",
     category: "growing",
   },
