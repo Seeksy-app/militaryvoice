@@ -28,7 +28,7 @@ export default function HelpGuests() {
         <HelpSection n={1} id="invite" title="Invite a guest">
           <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Invite a guest</strong>.</HelpStep>
           <HelpStep k="b">Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under <strong>For which show?</strong> It starts on the show your SmartLink is for.</HelpStep>
-          <HelpStep k="c">Want them to pick the time? Tick <strong>Let them pick a time from your booking page</strong>. The line above the form says if your booking page is on, with a link to its settings.</HelpStep>
+          <HelpStep k="c">Want them to pick the time? Check <strong>Let them pick a time from your booking page</strong>. The line above the form says if your booking page is on, with a link to its settings.</HelpStep>
           <HelpStep k="d">Ask the same questions each time? Press <strong>Save these questions as a template</strong> under your questions, or <strong>Save as template</strong> at the bottom, and name it. Next time, pick it from <strong>Use a template</strong> at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.</HelpStep>
           <HelpStep k="e">Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and <strong>Saved</strong> with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under <strong>Drafts</strong> at the top of the page until you press <strong>Finish and send</strong>. <strong>Save draft</strong> saves it right away.</HelpStep>
           <HelpStep k="f">When your guest answers, we email you their answers. They're also under <strong>Your invitations</strong>: press <strong>See answers</strong> next to their name.</HelpStep>
@@ -37,7 +37,7 @@ export default function HelpGuests() {
         <HelpSection n={2} id="booking" title="Your booking page and calendar">
           <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Booking page</strong>. It sits under <strong>Invite a guest</strong>, and the <strong>Settings</strong> link on Invite a guest goes straight there.</HelpStep>
           <HelpStep k="b">Press <strong>Connect</strong> beside <strong>Your calendar</strong>, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.</HelpStep>
-          <HelpStep k="c">Tick <strong>On</strong> to turn your booking page on. Press <strong>Edit</strong> beside <strong>Hours and meetings</strong> to set your hours, how long, and the gap between meetings.</HelpStep>
+          <HelpStep k="c">Check the <strong>Off</strong> box to turn your booking page on. It then reads <strong>On</strong>. Press <strong>Edit</strong> beside <strong>Hours and meetings</strong> to set your hours, how long, and the gap between meetings.</HelpStep>
         </HelpSection>
 
         <HelpSection n={3} id="find" title="Find guests">
@@ -56,7 +56,7 @@ export default function HelpGuests() {
           <ul className="mt-3 list-disc space-y-2 pl-5">
             <li>{ADDONS.discovery.reveals} a month with {ADDONS.discovery.name}, or {FREE_DISCOVERY.reveals} with {PLANS.creator.name} on its own.</li>
             <li>Used them all? Each one after that is <strong>1 credit</strong>. Once you've paid for one, it's free to see again.</li>
-            <li>No X account on file for them? The button is greyed out.</li>
+            <li>No X account on file for them? The button is grayed out.</li>
           </ul>
           <p className="mt-3">See <Link href="/help/account#credits" className="font-medium text-primary hover:underline">credits and {ADDONS.discovery.name}</Link>.</p>
         </HelpSection>

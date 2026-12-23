@@ -38,7 +38,7 @@ Have your guest's email address.
 6 Step 6: Press Send invite. We email them from you, and their answers come back to you.
 7 Step 7: When they answer, press Your invitations, then See answers next to their name.
 If something goes wrong
-Send invite is grey. Fill in both your guest's name and email.
+Send invite is gray. Fill in both your guest's name and email.
 Your guest didn't get the email. In Your invitations, press Fix email or resend next to their name, check the address, and send it again.
 You're not ready to send. Just leave. Your invite saves itself as a draft. Find it under Drafts at the top of the page.
 Related
@@ -85,7 +85,7 @@ Live streaming has to be on for your channel. YouTube can take up to a day to tu
 3 Step 3: Under Add another place, press YouTube.
 4 Step 4: Press Connect YouTube.
 5 Step 5: Sign in with the Google account that owns your channel. When Google asks, press Continue.
-6 Step 6: You're back on Studios. YouTube now shows in colour at the top, so it's ready to go.
+6 Step 6: You're back on Studios. YouTube now shows in color at the top, so it's ready to go.
 If something goes wrong
 It didn't connect Press Connect YouTube again. Or press or paste a stream key and paste the key from YouTube Studio.
 YouTube says your channel can't go live yet Turn on live streaming in YouTube Studio and wait up to a day.
@@ -106,13 +106,13 @@ Before you start
 Connect your accounts once: in the menu press Social media post, then Connect accounts.
 1 Step 1: In the menu, under Pōstify, press Clips.
 2 Step 2: Find your clip and press Post under it.
-3 Step 3: Under Where it goes, untick any account you want to skip.
+3 Step 3: Under Where it goes, uncheck any account you want to skip.
 4 Step 4: Under When, pick Next open slot, Now or Pick a time.
 5 Step 5: Check the Title and the Caption. Change any words you like.
 6 Step 6: Press the blue button at the bottom. It says what will happen, like Schedule for a day and time.
 7 Step 7: To see what's going out and when, press Calendar in the menu.
 If something goes wrong
-An account is greyed out Press it. It says why, and how to fix it, like connecting it again.
+An account is grayed out Press it. It says why, and how to fix it, like connecting it again.
 A post says Waiting on YouTube's daily limit Nothing to do. We send it again after 3 AM Eastern.
 No clips yet Make them first: see Make clips with captions.
 Related
@@ -267,7 +267,7 @@ A Zoom plan with cloud recording. It comes with Zoom's paid plans.
 3 Step 3: Zoom opens. Sign in if it asks, then press Allow.
 4 Step 4: You're back here, and the card says Connected as with your Zoom email. New cloud recordings now come in by themselves.
 5 Step 5: To bring in older ones, press Import past.
-6 Step 6: Tick the recordings you want, then press Import.
+6 Step 6: Check the recordings you want, then press Import.
 If something goes wrong
 It says Zoom wasn't connected You pressed Decline. Nothing was saved: press Connect Zoom again.
 It says That took too long The approval waited over 15 minutes. Press Connect Zoom again.
@@ -317,9 +317,9 @@ An episode Pōstify has finished: its card says Clips ready.
 7 Step 7: Your changes are listed under Your edits. When you're done, press Save to Library.
 8 Step 8: Choose Yes, focus on the speaker or No, keep the full picture. A few minutes later the edited copy is in your Library, next to your original.
 If something goes wrong
-Split is grey Click the timeline first, away from the start, the end and your other splits.
+Split is gray Click the timeline first, away from the start, the end and your other splits.
 You took out the wrong part Under Your edits, press the × next to it.
-Save to Library is grey Make a change first: trim, split, or add an intro or outro.
+Save to Library is gray Make a change first: trim, split, or add an intro or outro.
 Related
 Make clips with captions
 Upload a video
@@ -380,7 +380,7 @@ Live streaming has to be on for your channel. YouTube can take up to a day to tu
 4 Step 4: Press or paste a stream key.
 5 Step 5: In another tab, open YouTube Studio with the account that owns your channel. Press Create, then Go live, then the Stream tab. Copy the stream key (the default one) and turn on Auto-start.
 6 Step 6: Come back and paste the key. Press the eye at the end of the stream key box to check what you paste. Then press Save.
-7 Step 7: YouTube now shows in colour at the top of Studios. Your next Go live reaches your channel.
+7 Step 7: YouTube now shows in color at the top of Studios. Your next Go live reaches your channel.
 If something goes wrong
 Your channel didn't go live In YouTube Studio, on the Stream tab, turn on Auto-start.
 Someone else may have your key Anyone with it can stream to your channel. Make a new one in YouTube Studio and paste it here.
@@ -428,11 +428,11 @@ Live time counts double: an hour live is 2 Studio hours.
 1 Step 1: In the menu, press Studios, then Open, then Enter studio.
 2 Step 2: Press Go live + record at the top right.
 3 Step 3: Check where your show goes. Each place that's on says Selected. Press it to switch that place off.
-4 Step 4: Also record to my Library is ticked, so your show is recorded too. Press Go live and record.
+4 Step 4: Also record to my Library is checked, so your show is recorded too. Press Go live and record.
 5 Step 5: A red LIVE timer shows you're on. Press Watch to see what your audience sees.
 6 Step 6: To stop, press End live, then End live and stop recording, or End live, keep recording.
 If something goes wrong
-Go live and record is grey Pick at least one place: your watch page, YouTube or a stream key.
+Go live and record is gray Pick at least one place: your watch page, YouTube or a stream key.
 YouTube says your channel can't go live yet Turn on live streaming in YouTube Studio. The first time can take up to a day.
 You only want to record Press Record instead. Nothing goes live.
 Related
@@ -451,11 +451,11 @@ Add your Facebook stream key once, and every time you go live your show goes out
 2 Step 2: At the top, press Connections.
 3 Step 3: Under Add another place, press Facebook.
 4 Step 4: Press Open it. Facebook's Live Producer opens in a new tab.
-5 Step 5: In Facebook, pick your profile or Page, choose Streaming software, tick Use a persistent stream key, and copy the Stream key.
+5 Step 5: In Facebook, pick your profile or Page, choose Streaming software, check Use a persistent stream key, and copy the Stream key.
 6 Step 6: Come back and paste the key into Stream key. Press the eye at the end of the Stream key box to check what you paste. Then press Add Facebook. We've filled in the server for you.
-7 Step 7: Facebook now shows in colour at the top of Studios. Your next Go live goes there too.
+7 Step 7: Facebook now shows in color at the top of Studios. Your next Go live goes there too.
 If something goes wrong
-It worked once, then stopped The key wasn't a persistent one. Tick Use a persistent stream key in Facebook, copy it again and add it again.
+It worked once, then stopped The key wasn't a persistent one. Check Use a persistent stream key in Facebook, copy it again and add it again.
 It went to the wrong Page In Live Producer, pick the right Page before you copy the key.
 Someone else may have your key Anyone with it can go live on your Facebook. Reset it in Facebook and add the new one.
 Related
@@ -494,13 +494,13 @@ Give guests one link where they pick a time you're free. Times already busy in y
 1 Step 1: In the menu, press Guests, then Booking page.
 2 Step 2: Press Connect beside Your calendar.
 3 Step 3: Pick your calendar: Google, Outlook or Apple. Follow the steps shown to copy its address, paste it here and press Connect.
-4 Step 4: Tick Off beside your booking page, so it reads On.
+4 Step 4: Check the Off box beside your booking page, so it reads On.
 5 Step 5: Press Edit beside Hours and meetings to set your days, hours, meeting length and the gap between meetings. Press Save.
 6 Step 6: Press Copy link, the small icon beside your link, and send it to your guest. Every guest invite carries it too.
 If something goes wrong
 Your calendar won't connect Copy the address the steps name, such as Secret address in iCal format, not the public one.
 A guest booked a time you're busy Connect your calendar, so busy times come off.
-Nobody can pick a time Your booking page is off. Tick Off so it reads On.
+Nobody can pick a time Your booking page is off. Check the Off box so it reads On.
 Related
 Invite a guest
 Find a guest
@@ -522,7 +522,7 @@ Cut a clip's start or end, or put new words in its title band. Its captions and 
 7 Step 7: Type the new Title. Short reads best, about six words. Or press Suggest titles.
 8 Step 8: Press Update clip. Every size of the clip gets the new title in about a minute.
 If something goes wrong
-Trim the clip is grey Move the start or the end first. A clip is at least 5 seconds.
+Trim the clip is gray Move the start or the end first. A clip is at least 5 seconds.
 You already posted it Posts that went out keep the old version. Post it again to share the new one.
 You only want different words in the post Change Caption for your posts and press Save caption. The video stays as it is.
 Related
@@ -595,7 +595,7 @@ Fans join your list with the Stay in touch block on your SmartLink. New email sh
 7 Step 7: Check who it goes to. To send it now, press Send to … now, with your number of fans on the button.
 8 Step 8: To send it later, press Schedule, pick the day and time, then press Schedule for ….
 If something goes wrong
-The send button is grey The lines with a red mark say what's missing, like a subject, or starter words you haven't replaced yet.
+The send button is gray The lines with a red mark say what's missing, like a subject, or starter words you haven't replaced yet.
 You want to stop a scheduled email Open it and press Don't send it at the top. You can also change the words, and it keeps its time.
 It says one email a day You can send your fans one email a day. Schedule this one for tomorrow.
 Related
@@ -630,9 +630,9 @@ In your studio, open People and press New link under your invite link. The old l
 On a computer, your scenes are on the left and Your look is on the right. What you change shows on the stage straight away, and it's what your recording and your live show see.
 a Scenes are what viewers see. People are who's in the room. Click a scene card, or press its number key (1 to 9), to put it on stage. The one on stage says ON STAGE, and each card says who's on it. Press + New scene and pick its type. A Media presentation asks what it shows: a clip, a picture or a shared screen. To change a scene, press ⋯ on its card: Rename changes its name right there, and Edit opens it on the stage, where you set its name, what its Media box shows (your shared screen, or a clip or picture), its seats (Host, Guest 1, Guest 2… filled in order by whoever is on stage, so one scene works with any guest), and drag its boxes. Shared screen adds a box your screen fills when you press Share.
 b Intro and outro video: add them at the top and bottom of the scenes, then press play to show one. The stage goes back to your people when it ends.
-c Play a video: press Present or invite, then Video file. It plays once, with its sound, for everyone in your studio and in the recording, then the stage goes back to your scene. Tick Loop it to keep it going until you stop presenting.
+c Play a video: press Present or invite, then Video file. It plays once, with its sound, for everyone in your studio and in the recording, then the stage goes back to your scene. Check Loop it to keep it going until you stop presenting.
 d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks None under Logo.
-e Your look: pick your logo and its corner, a background colour or picture, and banners. Press Show on a banner to put it on screen; it goes away by itself after its time.
+e Your look: pick your logo and its corner, a background color or picture, and banners. Press Show on a banner to put it on screen; it goes away by itself after its time.
 Try it with a practice guest
 Press Add a practice guest next to Present or invite (on a phone, it's inside that menu). A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done.
 4 On stage and backstage
@@ -648,7 +648,7 @@ When the recording is saved, we email you once: Your studio recording is in your
 The recorder needs at least one camera on. If it doesn't start, turn a camera on and press Record again.
 6 Go live
 a In your studio, press Go live + record at the top right. Check where it goes and the title of your show, and go. Connect YouTube once first: on Studios, press Connections, pick YouTube and press Connect YouTube. Already in your studio? Press + beside Going to.
-b Also record to my Library is ticked, so going live records too. Untick it to stream only.
+b Also record to my Library is checked, so going live records too. Uncheck it to stream only.
 c A red LIVE timer shows you're on, with the red recording timer beside it. Press Watch to see what your audience sees.
 d Press End live to stop. If you're recording too, it asks: End live and stop recording, or End live, keep recording.
 Turn on live streaming first
@@ -855,7 +855,7 @@ Under Caption for your posts, write the words that go with the clip when you pos
 A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode (see Fixing a misspelled name). It puts the name right in the clip's words and makes the video again when the name is in it.
 The same menu has downloads for each shape, Download subtitles (.srt), Copy the caption and Delete this clip.
 9 Posting
-Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, tick the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time.
+Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time.
 A whole episode goes to YouTube only. Instagram takes videos up to 15 minutes, and short videos do better on the other apps. So for Instagram, TikTok, Facebook, LinkedIn, X and Threads, post the episode's clips: Choose clips to post → takes you to them.
 A picture: on Social media post, press Create, then Choose an image. Pick one of your saved pictures, check its caption, and post it like a clip. A picture you upload to post is saved for next time. Each picture has a Download link. The × takes a picture off your list; posts you already made with it stay up.
 Nothing goes out until you press the button. Everything you've sent or scheduled is on your Calendar.
@@ -886,7 +886,7 @@ Cover art: a square JPG or PNG, 1400 to 3000 pixels on a side. Press the cover a
 An owner email, confirmed with the 6-digit code we send it. Apple and Spotify send their own confirmation there.
 A category, in Show details.
 One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press ⋯ on a recording, then Publish now or Schedule publish…. It shows as Live or Scheduled here.
-Post its clips too. When an episode comes from a Library recording that has clips you haven't posted, the publish box has a Post associated clips? tick, next to your YouTube channel. It starts unticked. Tick it and it shows where they will go, the accounts you used on your last clip post, with a Change link to pick others. Once the episode is out (when it goes live, if you scheduled it), the clips go on your own posting queue, the first one right away and the rest one at a time. Leave it unticked and nothing is posted: you can schedule a clip or post it right away from Social, as always.
+Post its clips too. When an episode comes from a Library recording that has clips you haven't posted, the publish box has a Post associated clips? checkbox, next to your YouTube channel. It starts unchecked. Check it and it shows where they will go, the accounts you used on your last clip post, with a Change link to pick others. Once the episode is out (when it goes live, if you scheduled it), the clips go on your own posting queue, the first one right away and the rest one at a time. Leave it unchecked and nothing is posted: you can schedule a clip or post it right away from Social, as always.
 3 Listing your show
 Apple Podcasts
 a On your Podcast screen, open your show's Directory tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.
@@ -901,7 +901,7 @@ d Paste the Spotify link under Spotify in Directory and press Save link. YouTube
 4 Your episodes on YouTube
 There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directory, under YouTube. Doing both puts every episode on your channel twice.
 Post my videos
-Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social media post screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time.
+Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social media post screen. When you publish, the YouTube box is checked for you: uncheck it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time.
 Audio only
 YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directory, with a Copy button). New episodes go up on their own, and we post no videos.
 The YouTube list
@@ -917,12 +917,12 @@ Your Library and your podcast know about each other. If you already posted a rec
 A guest's name can come out spelled a few ways in one episode. Fix it once and it's put right everywhere we keep it for that episode: the transcript, the title and notes, the captions and your clips.
 a On your Podcast screen, open the episode and press Fix a misspelled name. It shows on episodes that came from a Library recording.
 b Type the right spelling, one name at a time, like a first or last name. We fill it in from the first word of the Guest box.
-c We find other spellings in the episode and show the line each one is in. Tick the ones that are the same person. Leave a word unticked if it's a different word. If we missed a spelling, press Add a spelling we missed and type it.
+c We find other spellings in the episode and show the line each one is in. Check the ones that are the same person. Leave a word unchecked if it's a different word. If we missed a spelling, press Add a spelling we missed and type it.
 d Read what will change: the transcript, the title and notes, the captions, and each clip. Nothing changes until you press the last button, which shows the count, like Fix 14 places.
-For each clip, a tick means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Untick a clip and we fix its words only, so the video keeps the old spelling on screen.
+For each clip, a check mark means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Uncheck a clip and we fix its words only, so the video keeps the old spelling on screen.
 Your podcast feed updates too, and apps can take a day to show it. Posts already out or scheduled keep their own copy of the text. A scheduled post still holds the old video. To use the new one, open the post on the Social media post screen, press Delete from queue, then post the fixed clip again.
-Your show's spelling list. Some accounts have a Spelling list at the bottom of Settings → Show details. We're starting with a few. Add a guest's name, a rank, a unit or an acronym the way your show spells it, and any wrong spellings you've seen. New transcripts, captions and clips for that show come out spelled your way. When you fix a misspelled name, tick Always spell it this way for this show to add it to the list at the same time.
-Under the list, Recent fixes shows each fix and what it changed. Undo puts back what that one fix changed. You can also undo right after a fix, in the same window. Anything you edited since stays the way you left it, and a clip video we made again keeps the new spelling. Without the spelling list there's no undo once the spellings are merged, so check the ticks before you press the button.
+Your show's spelling list. Some accounts have a Spelling list at the bottom of Settings → Show details. We're starting with a few. Add a guest's name, a rank, a unit or an acronym the way your show spells it, and any wrong spellings you've seen. New transcripts, captions and clips for that show come out spelled your way. When you fix a misspelled name, check Always spell it this way for this show to add it to the list at the same time.
+Under the list, Recent fixes shows each fix and what it changed. Undo puts back what that one fix changed. You can also undo right after a fix, in the same window. Anything you edited since stays the way you left it, and a clip video we made again keeps the new spelling. Without the spelling list there's no undo once the spellings are merged, so look over what's checked before you press the button.
 6 Recordings you have scheduled
 When you set a time for a recording, it shows at the top of your episode list, marked Scheduled, with the day, the time in your time zone, and the guest's name when we have it. You see it there so the day is never a surprise. Only you see it. It never goes in your feed, your show's website or your SmartLink.
 A recording lands here when you do any of these:
@@ -968,9 +968,9 @@ All help Help · Going out live
 Your show on your own YouTube, too
 Your studio shows and your Radio slot air on MilitaryVoices.io either way. Connect your YouTube channel once, and they go out live on your channel at the same time. It takes about two minutes.
 1 Connect your channel
-On your dashboard, open Studios. Press the grey YouTube mark at the top, or press Connections and pick YouTube. Press Connect YouTube and sign in with the Google account that owns your channel. Google asks if we can start and end your live videos. Press Continue, and you're back on Studios.
+On your dashboard, open Studios. Press the gray YouTube mark at the top, or press Connections and pick YouTube. Press Connect YouTube and sign in with the Google account that owns your channel. Google asks if we can start and end your live videos. Press Continue, and you're back on Studios.
 Already in your studio? Press + beside Going to at the top, pick YouTube, then Connect YouTube. You come straight back into your studio.
-You only do this once. After that, YouTube shows in colour on Studios and in your studio's Going to, ready to go.
+You only do this once. After that, YouTube shows in color on Studios and in your studio's Going to, ready to go.
 Open Studios
 2 Or use a stream key
 Rather not sign in with Google? Use your stream key instead. Under Connect YouTube, press the small link that says or paste a stream key. You only paste it once.
@@ -1015,7 +1015,7 @@ The switch on the Zoom card, Bring each new cloud recording into my Library on i
 Bringing in past recordings
 a On the Zoom card, press Import past.
 b You'll see your cloud recordings from the last 3 months, newest first, with the date, length and size. Need older? Press Look further back for the last year.
-c Tick the ones you want and press Import. Each comes into your Library as its own episode. Step by step, with pictures: Connect Zoom.
+c Check the ones you want and press Import. Each comes into your Library as its own episode. Step by step, with pictures: Connect Zoom.
 No video next to a recording means it has no MP4 video to bring in, such as an audio-only recording.
 What happens next
 Each recording shows in your Library as its own episode. It says "Importing from Zoom…" for a few minutes while we copy it, then it's ready to play.
@@ -1150,14 +1150,14 @@ Guests in your menu opens to four pages: Invite a guest, Booking page, Find gues
 1 Invite a guest
 a In the menu, press Guests to open it, then press Invite a guest.
 b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your SmartLink is for.
-c Want them to pick the time? Tick Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
+c Want them to pick the time? Check Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
 d Ask the same questions each time? Press Save these questions as a template under your questions, or Save as template at the bottom, and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.
 e Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and Saved with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under Drafts at the top of the page until you press Finish and send. Save draft saves it right away.
 f When your guest answers, we email you their answers. They're also under Your invitations: press See answers next to their name.
 2 Your booking page and calendar
 a In the menu, press Guests to open it, then press Booking page. It sits under Invite a guest, and the Settings link on Invite a guest goes straight there.
 b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
-c Tick On to turn your booking page on. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings.
+c Check the Off box to turn your booking page on. It then reads On. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings.
 3 Find guests
 a In the menu, press Guests to open it, then press Find guests.
 b Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.
@@ -1169,7 +1169,7 @@ Save to Guests keeps them for later.
 Find their email looks a person up by their X account. Each one uses a contact email from your month:
 50 a month with Discovery Pro, or 10 with Scale on its own.
 Used them all? Each one after that is 1 credit. Once you've paid for one, it's free to see again.
-No X account on file for them? The button is greyed out.
+No X account on file for them? The button is grayed out.
 See credits and Discovery Pro.
 5 Be a guest
 a In the menu, press Guests to open it, then press Be a guest.
@@ -1509,7 +1509,7 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   },
   {
     "q": "How do I play a video during my show?",
-    "a": "1. In your studio, press **Present or invite**.\n2. Pick **Video file**, tick that you have the rights, and choose your video.\nIt plays once, with its sound, for everyone in the studio and in the recording, then goes back to your scene.\n[[GO:studio]]"
+    "a": "1. In your studio, press **Present or invite**.\n2. Pick **Video file**, check **I have the rights to use this**, and choose your video.\nIt plays once, with its sound, for everyone in the studio and in the recording, then goes back to your scene.\n[[GO:studio]]"
   },
   {
     "q": "How do I hide or change my name on screen?",

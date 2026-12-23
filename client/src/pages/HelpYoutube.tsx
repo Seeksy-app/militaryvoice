@@ -27,7 +27,7 @@ export default function HelpYoutube() {
         <Section n={1} id="connect" title="Connect your channel">
           <span id="verified" className="block scroll-mt-24" aria-hidden />
           <p>
-            On your dashboard, open <strong>Studios</strong>. Press the grey YouTube mark at the top, or press{" "}
+            On your dashboard, open <strong>Studios</strong>. Press the gray YouTube mark at the top, or press{" "}
             <strong>Connections</strong> and pick <strong>YouTube</strong>. Press <strong>Connect YouTube</strong> and sign in
             with the Google account that owns your channel. Google asks if we can start and end your live videos. Press{" "}
             <strong>Continue</strong>, and you're back on&nbsp;Studios.
@@ -38,7 +38,7 @@ export default function HelpYoutube() {
             <strong>YouTube</strong>, then <strong>Connect YouTube</strong>. You come straight back into your&nbsp;studio.
           </p>
           <p className="mt-4">
-            You only do this once. After that, YouTube shows in colour on Studios and in your studio's Going to, ready to&nbsp;go.
+            You only do this once. After that, YouTube shows in color on Studios and in your studio's Going to, ready to&nbsp;go.
           </p>
           <div className="mt-4">
             <Button asChild className="gap-1.5 rounded-full bg-[#053877] text-white hover:bg-[#0a4a99]">

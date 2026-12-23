@@ -2582,7 +2582,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "Send invite is grey."
+    "Send invite is gray."
    ],
    [
     "dd",
@@ -2820,7 +2820,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: You're back on Studios. YouTube now shows in colour at the top, so it's ready to go."
+    "6 Step 6: You're back on Studios. YouTube now shows in color at the top, so it's ready to go."
    ],
    [
     "h2",
@@ -2929,7 +2929,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "3 Step 3: Under Where it goes, untick any account you want to skip."
+    "3 Step 3: Under Where it goes, uncheck any account you want to skip."
    ],
    [
     "li",
@@ -2953,7 +2953,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "An account is greyed out"
+    "An account is grayed out"
    ],
    [
     "dd",
@@ -3743,7 +3743,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: Tick the recordings you want, then press Import."
+    "6 Step 6: Check the recordings you want, then press Import."
    ],
    [
     "h2",
@@ -3989,7 +3989,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "Split is grey"
+    "Split is gray"
    ],
    [
     "dd",
@@ -4005,7 +4005,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "Save to Library is grey"
+    "Save to Library is gray"
    ],
    [
     "dd",
@@ -4316,7 +4316,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: YouTube now shows in colour at the top of Studios. Your next Go live reaches your channel."
+    "7 Step 7: YouTube now shows in color at the top of Studios. Your next Go live reaches your channel."
    ],
    [
     "h2",
@@ -4558,7 +4558,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 Step 4: Also record to my Library is ticked, so your show is recorded too. Press Go live and record."
+    "4 Step 4: Also record to my Library is checked, so your show is recorded too. Press Go live and record."
    ],
    [
     "li",
@@ -4574,7 +4574,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "Go live and record is grey"
+    "Go live and record is gray"
    ],
    [
     "dd",
@@ -4675,7 +4675,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: In Facebook, pick your profile or Page, choose Streaming software, tick Use a persistent stream key, and copy the Stream key."
+    "5 Step 5: In Facebook, pick your profile or Page, choose Streaming software, check Use a persistent stream key, and copy the Stream key."
    ],
    [
     "li",
@@ -4683,7 +4683,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: Facebook now shows in colour at the top of Studios. Your next Go live goes there too."
+    "7 Step 7: Facebook now shows in color at the top of Studios. Your next Go live goes there too."
    ],
    [
     "h2",
@@ -4695,7 +4695,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "The key wasn't a persistent one. Tick Use a persistent stream key in Facebook, copy it again and add it again."
+    "The key wasn't a persistent one. Check Use a persistent stream key in Facebook, copy it again and add it again."
    ],
    [
     "dt",
@@ -4897,7 +4897,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 Step 4: Tick Off beside your booking page, so it reads On."
+    "4 Step 4: Check the Off box beside your booking page, so it reads On."
    ],
    [
     "li",
@@ -4933,7 +4933,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "Your booking page is off. Tick Off so it reads On."
+    "Your booking page is off. Check the Off box so it reads On."
    ],
    [
     "h2",
@@ -5034,7 +5034,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "Trim the clip is grey"
+    "Trim the clip is gray"
    ],
    [
     "dd",
@@ -5401,7 +5401,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "The send button is grey"
+    "The send button is gray"
    ],
    [
     "dd",
@@ -5537,7 +5537,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Post its clips too. When an episode comes from a Library recording that has clips you haven't posted, the publish box has a Post associated clips? tick, next to your YouTube channel. It starts unticked. Tick it and it shows where they will go, the accounts you used on your last clip post, with a Change link to pick others. Once the episode is out (when it goes live, if you scheduled it), the clips go on your own posting queue, the first one right away and the rest one at a time. Leave it unticked and nothing is posted: you can schedule a clip or post it right away from Social, as always."
+    "Post its clips too. When an episode comes from a Library recording that has clips you haven't posted, the publish box has a Post associated clips? checkbox, next to your YouTube channel. It starts unchecked. Check it and it shows where they will go, the accounts you used on your last clip post, with a Change link to pick others. Once the episode is out (when it goes live, if you scheduled it), the clips go on your own posting queue, the first one right away and the rest one at a time. Leave it unchecked and nothing is posted: you can schedule a clip or post it right away from Social, as always."
    ],
    [
     "h2",
@@ -5597,7 +5597,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social media post screen. When you publish, the YouTube box is ticked for you: untick it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time."
+    "Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social media post screen. When you publish, the YouTube box is checked for you: uncheck it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time."
    ],
    [
     "p",
@@ -5661,7 +5661,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c We find other spellings in the episode and show the line each one is in. Tick the ones that are the same person. Leave a word unticked if it's a different word. If we missed a spelling, press Add a spelling we missed and type it."
+    "c We find other spellings in the episode and show the line each one is in. Check the ones that are the same person. Leave a word unchecked if it's a different word. If we missed a spelling, press Add a spelling we missed and type it."
    ],
    [
     "p",
@@ -5669,7 +5669,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "For each clip, a tick means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Untick a clip and we fix its words only, so the video keeps the old spelling on screen."
+    "For each clip, a check mark means we fix its words and make the video again. That takes about a minute and costs no credits. We only make the video again when the name is in it. Uncheck a clip and we fix its words only, so the video keeps the old spelling on screen."
    ],
    [
     "p",
@@ -5677,11 +5677,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Your show's spelling list. Some accounts have a Spelling list at the bottom of Settings → Show details. We're starting with a few. Add a guest's name, a rank, a unit or an acronym the way your show spells it, and any wrong spellings you've seen. New transcripts, captions and clips for that show come out spelled your way. When you fix a misspelled name, tick Always spell it this way for this show to add it to the list at the same time."
+    "Your show's spelling list. Some accounts have a Spelling list at the bottom of Settings → Show details. We're starting with a few. Add a guest's name, a rank, a unit or an acronym the way your show spells it, and any wrong spellings you've seen. New transcripts, captions and clips for that show come out spelled your way. When you fix a misspelled name, check Always spell it this way for this show to add it to the list at the same time."
    ],
    [
     "p",
-    "Under the list, Recent fixes shows each fix and what it changed. Undo puts back what that one fix changed. You can also undo right after a fix, in the same window. Anything you edited since stays the way you left it, and a clip video we made again keeps the new spelling. Without the spelling list there's no undo once the spellings are merged, so check the ticks before you press the button."
+    "Under the list, Recent fixes shows each fix and what it changed. Undo puts back what that one fix changed. You can also undo right after a fix, in the same window. Anything you edited since stays the way you left it, and a clip video we made again keeps the new spelling. Without the spelling list there's no undo once the spellings are merged, so look over what's checked before you press the button."
    ],
    [
     "h2",
@@ -5945,7 +5945,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Play a video: press Present or invite, then Video file. It plays once, with its sound, for everyone in your studio and in the recording, then the stage goes back to your scene. Tick Loop it to keep it going until you stop presenting."
+    "c Play a video: press Present or invite, then Video file. It plays once, with its sound, for everyone in your studio and in the recording, then the stage goes back to your scene. Check Loop it to keep it going until you stop presenting."
    ],
    [
     "p",
@@ -5953,7 +5953,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "e Your look: pick your logo and its corner, a background colour or picture, and banners. Press Show on a banner to put it on screen; it goes away by itself after its time."
+    "e Your look: pick your logo and its corner, a background color or picture, and banners. Press Show on a banner to put it on screen; it goes away by itself after its time."
    ],
    [
     "p",
@@ -6017,7 +6017,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b Also record to my Library is ticked, so going live records too. Untick it to stream only."
+    "b Also record to my Library is checked, so going live records too. Uncheck it to stream only."
    ],
    [
     "p",
@@ -6161,7 +6161,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Want them to pick the time? Tick Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings."
+    "c Want them to pick the time? Check Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings."
    ],
    [
     "p",
@@ -6189,7 +6189,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Tick On to turn your booking page on. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings."
+    "c Check the Off box to turn your booking page on. It then reads On. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings."
    ],
    [
     "h2",
@@ -6237,7 +6237,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "No X account on file for them? The button is greyed out."
+    "No X account on file for them? The button is grayed out."
    ],
    [
     "p",
@@ -6601,7 +6601,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, tick the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time."
+    "Clips go anywhere: YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Press Post on a clip, check the accounts, pick the shape, write what to say, and choose Next open slot, Now or Pick a time."
    ],
    [
     "li",
@@ -7095,7 +7095,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Tick the ones you want and press Import. Each comes into your Library as its own episode. Step by step, with pictures: Connect Zoom."
+    "c Check the ones you want and press Import. Each comes into your Library as its own episode. Step by step, with pictures: Connect Zoom."
    ],
    [
     "p",
@@ -7319,7 +7319,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "On your dashboard, open Studios. Press the grey YouTube mark at the top, or press Connections and pick YouTube. Press Connect YouTube and sign in with the Google account that owns your channel. Google asks if we can start and end your live videos. Press Continue, and you're back on Studios."
+    "On your dashboard, open Studios. Press the gray YouTube mark at the top, or press Connections and pick YouTube. Press Connect YouTube and sign in with the Google account that owns your channel. Google asks if we can start and end your live videos. Press Continue, and you're back on Studios."
    ],
    [
     "p",
@@ -7327,7 +7327,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "You only do this once. After that, YouTube shows in colour on Studios and in your studio's Going to, ready to go."
+    "You only do this once. After that, YouTube shows in color on Studios and in your studio's Going to, ready to go."
    ],
    [
     "a",

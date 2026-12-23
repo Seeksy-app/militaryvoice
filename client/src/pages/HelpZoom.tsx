@@ -102,7 +102,7 @@ export default function HelpZoom() {
           />
           <Step
             k="c"
-            text={<>Tick the ones you want and press <strong>Import</strong>. Each comes into your Library as its own episode. Step by step, with pictures: <Link href="/help/connect-zoom" className="font-medium text-primary hover:underline">Connect Zoom</Link>.</>}
+            text={<>Check the ones you want and press <strong>Import</strong>. Each comes into your Library as its own episode. Step by step, with pictures: <Link href="/help/connect-zoom" className="font-medium text-primary hover:underline">Connect Zoom</Link>.</>}
           />
           <p className="mt-3">
             <strong>No video</strong> next to a recording means it has no MP4 video to bring in, such as an audio-only

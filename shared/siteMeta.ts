@@ -14,7 +14,7 @@ export const PUBLIC_PATHS: readonly string[] = [
   "/", "/pricing", "/features", "/discover", "/directory", "/events", "/for-brands", "/about-us", "/platform",
   "/faq", "/help", "/policy", "/privacy", "/terms", "/military-travel-benefits", "/podcast-one-pitch", "/creator-edition",
 ];
-/** Help articles in the help centre (/help/booth is left out while Radio is off; /help/rooms redirects to /help/studio). */
+/** Help articles in the help center (/help/booth is left out while Radio is off; /help/rooms redirects to /help/studio). */
 export const HELP_PAGES: readonly { path: string; title: string }[] = [
   // One-task guides (help rebuild, 22 Dec): client/src/lib/helpGuides.ts.
   { path: "/help/host-your-podcast", title: "Host your podcast" },

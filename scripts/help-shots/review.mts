@@ -2,12 +2,13 @@
 //   npx tsx scripts/help-shots/review.mts [slug ...]
 // 1. Checks each article against the template: ≤8 steps, one action a step, a shot for every step, the shot file
 //    there and 1600px wide, ≤3 problems, 2–3 related links that resolve, ≤300 words outside the steps.
-// 2. Opens each article signed out at 1440 wide and at 390 (a phone), light mode, and saves full-page pictures to
+// 2. Checks the help's words are American (PM, 23 Dec): the articles, the search index, Alex's KB and the page text.
+// 3. Opens each article signed out at 1440 wide and at 390 (a phone), light mode, and saves full-page pictures to
 //    the folder it prints, so a person looks at both before it ships. Fails (exit 1) on any rule broken.
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 import sharp from "sharp";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HELP_GUIDES } from "../../client/src/lib/helpGuides";
@@ -23,6 +24,20 @@ const KNOWN = new Set(["/help", "/help/send-a-recording", "/help/zoom-story", "/
 
 let bad = 0;
 const fail = (slug: string, msg: string) => { bad++; console.log(`  ✗ ${slug}: ${msg}`); };
+// British words, with the American one to use. "Tick" is "check": the app's own labels are UI/UX's to change.
+const BRITISH: [RegExp, string][] = [[/\b(un)?tick(s|ed|ing)?\b/i, "check / uncheck"], [/\bcolour\w*/i, "color"], [/\bgrey\w*/i, "gray"], [/\bcentre\w*/i, "center"], [/\bfavourite\w*/i, "favorite"], [/\borganis\w+/i, "organiz-"], [/\brecognis\w+/i, "recogniz-"], [/\bprogrammes?\b/i, "program"]];
+const helpPages = readdirSync(join(root, "client/src/pages")).filter((f) => /^Help.*\.tsx$/.test(f)).map((f) => `client/src/pages/${f}`);
+for (const f of ["client/src/lib/helpGuides.ts", "client/src/lib/helpIndex.ts", ...helpPages, "server/help.ts", "server/helpArticles.ts", "shared/publicPages.gen.ts"]) {
+  let page = "/help"; // the generated files hold other pages too (Features, the FAQ); only the help ones are checked here
+  readFileSync(join(root, f), "utf8").split("\n").forEach((line, i) => {
+    if (f.endsWith("publicPages.gen.ts")) { page = /^ "(\/[^"]*)": \{/.exec(line)?.[1] ?? page; }
+    if (f.endsWith("helpArticles.ts")) page = /=== .* · \S*?(\/[^\s]*) ===/.exec(line.replace(/https?:\/\/[^/\s]+|\b[\w.]+\.io(?=\/)/, ""))?.[1] ?? page;
+    if (/^export const QUICK_ANSWERS/.test(line)) page = "/help"; // Alex's ready answers are ours too
+    if (!page.startsWith("/help")) return;
+    if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+    for (const [re, use] of BRITISH) { const m = re.exec(line); if (m) fail(`${f}:${i + 1}`, `"${m[0]}" is British, use "${use}"`); }
+  });
+}
 for (const g of guides) {
   console.log(g.slug);
   if (g.steps.length > 8) fail(g.slug, `${g.steps.length} steps (8 at most)`);
@@ -35,7 +50,7 @@ for (const g of guides) {
   // A FAQ link has to name a question the FAQ has (help search lists each one as a faq entry).
   for (const r of g.related) if (r.href.startsWith("/faq#") && !HELP_INDEX.some((e) => e.faq && e.href === r.href)) fail(g.slug, `no such FAQ question: ${r.href}`);
   for (const [i, s] of g.steps.entries()) {
-    if (/\*\*[^*]+\*\*/.test(s.text) === false && /press|pick|type|tick|open/i.test(s.text)) fail(g.slug, `step ${i + 1} names a control without bolding it`);
+    if (/\*\*[^*]+\*\*/.test(s.text) === false && /press|pick|type|uncheck|open/i.test(s.text)) fail(g.slug, `step ${i + 1} names a control without bolding it`);
     if (s.external) { if (s.shot) fail(g.slug, `step ${i + 1} is on another site but has a picture`); continue; }
     if (!s.shot) { fail(g.slug, `step ${i + 1} has no screenshot`); continue; }
     if (!s.alt) fail(g.slug, `step ${i + 1} has no alt text`);
