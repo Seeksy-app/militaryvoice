@@ -5,7 +5,8 @@
 // sweep / admin recheck (settleRecording, for a missed callback). Both call this, and it claims "libmailed:<recording id>"
 // with an insert that only one caller can win, so the two can never both send for the same recording.
 //
-// Never sent for: a recording that isn't Ready, under 60 seconds, a test, one that began more than 48 hours ago (so a
+// Never sent for: a recording that isn't Ready, under 60 seconds, one made in our own test studio (by its id, never by a word
+// in the name: a show can be called "Test Pilot Stories"), one that began more than 48 hours ago (so a
 // recheck of an old recording never mails anyone), anything that isn't the owner's own studio (a guest or crew member
 // is never the recipient; Radio, live stream-ins and Zoom imports have their own emails), a segment of a longer
 // recording that is still going, or an account on voiced production (Production accounts are quiet by design).
@@ -25,6 +26,10 @@ export interface LibraryMailDeps {
   now?: number;
 }
 
+/** Our own test studios, by id: setting studios:test, "13" until it's changed. Empty = none. */
+export const studioIds = (v: string | null | undefined): number[] => (v ?? "13").split(",").map((x) => Number(x.trim())).filter((n) => Number.isInteger(n) && n > 0);
+const testStudios = async () => studioIds(await storage.getSetting("studios:test").catch(() => null));
+
 /** Sends the email at most once for this recording. `why` says what happened, for the log and the tests. */
 async function decide(rec: RecordingRow | undefined | null, deps: LibraryMailDeps): Promise<{ sent: boolean; why: string }> {
   const no = (why: string) => ({ sent: false, why });
@@ -33,7 +38,6 @@ async function decide(rec: RecordingRow | undefined | null, deps: LibraryMailDep
   if (rec.status !== "Ready") return no("not ready");
   if (!to) return no("no owner on it (Radio and event studios)");
   if ((rec.durationSec ?? 0) < MIN_SEC) return no("under a minute");
-  if (/\btest\b/i.test(rec.title ?? "")) return no("a test");
   const started = Date.parse(rec.startedAt);
   if (!Number.isFinite(started) || (deps.now ?? Date.now()) - started > FRESH_MS) return no("not new (no backfill)");
 
@@ -41,6 +45,7 @@ async function decide(rec: RecordingRow | undefined | null, deps: LibraryMailDep
   const file = String(rec.url ?? "");
   const mine = /^personal\/(\d+)\//.exec(file);
   if (mine) {
+    if ((await testStudios()).includes(Number(mine[1]))) return no("our own test studio");
     const [studio] = await db.select().from(personalStudios).where(eq(personalStudios.id, Number(mine[1]))).limit(1);
     if (!studio || studio.ownerEmail.trim().toLowerCase() !== to) return no("not the studio owner");
     // A long recording is cut into segments; only the last one (nothing newer is recording) says "finished".
