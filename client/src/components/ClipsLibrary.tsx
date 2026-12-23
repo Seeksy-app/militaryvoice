@@ -63,7 +63,7 @@ export function ClipsLibrary({ clips, posts, recordings, episode, onEpisode, bar
           })}
         </div>
       )}
-      <ClipPreview c={playing} onClose={() => setPlaying(null)} />
+      <ClipPreview c={playing && (clips.find((c) => c.id === playing.id) ?? playing)} onClose={() => setPlaying(null)} />
     </div>
   );
 }

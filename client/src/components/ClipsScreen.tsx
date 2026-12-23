@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pollClips } from "@/lib/clipPoster";
 import { useQuery } from "@tanstack/react-query";
 import { ClipsLibrary } from "@/components/ClipsLibrary";
 import { apiRequest } from "@/lib/queryClient";
@@ -14,7 +15,7 @@ const HEAD = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
 export function ClipsScreen() {
   const q = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
   const [episode, setEpisode] = useState<number | null>(Number(q.get("ep")) || null);
-  const { data: clips, isLoading } = useQuery<ClipRow[]>({ queryKey: ["/api/host/clips"], queryFn: async () => (await apiRequest("GET", "/api/host/clips")).json() });
+  const { data: clips, isLoading } = useQuery<ClipRow[]>({ queryKey: ["/api/host/clips"], queryFn: async () => (await apiRequest("GET", "/api/host/clips")).json(), refetchInterval: pollClips });
   const { data: posts } = useQuery<HostPostRow[]>({ queryKey: ["/api/host/posts"], queryFn: async () => (await apiRequest("GET", "/api/host/posts")).json() });
   const { data: recordings } = useQuery<RecordingRow[]>({ queryKey: ["/api/host/recordings"], queryFn: async () => (await apiRequest("GET", "/api/host/recordings")).json() });
   const n = clips?.length ?? 0;

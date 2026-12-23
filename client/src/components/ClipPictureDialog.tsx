@@ -10,7 +10,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { uploadToStorage } from "@/lib/upload";
 import { useToast } from "@/hooks/use-toast";
 import { CLIP_SHAPES, captionBand, captionLook, personBox, readPoster, shapeFile, splitFor, type ClipShape, type PosterSplit } from "@/lib/clipPoster";
-import { drawPlaced, findPeople, limits, ours, panels, placedThumb, placedVideo, roomsFor, roomsOf, cutOf, same, settle as keepIn, toSend, type Source } from "@/lib/clipAdjust";
+import { drawPlaced, findPeople, follow, oneView, limits, ours, panels, placedThumb, placedVideo, roomsFor, roomsOf, cutOf, same, settle as keepIn, toSend, type Source } from "@/lib/clipAdjust";
 
 const SIZE: Record<ClipShape, [number, number]> = { vertical: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
 const NAME: Record<ClipShape, string> = { vertical: "Vertical", square: "Square", wide: "Wide" };
@@ -77,6 +77,11 @@ async function openOriginal(id: number, src: Source, tall: boolean, at: number):
   if (o.rooms.length < 2 && !src.auto) o.start = findPeople(await shotAt(o, at), await shotAt(o, at >= 1.5 ? at - 1.5 : at + 1.5), false)?.[0] ?? null;
   return o;
 }
+/** Whether an older clip stays on one view: five looks across it, in a copy of its own so it never holds up a drag. */
+async function lookOver(src: Source, two: boolean): Promise<boolean> {
+  const el = await loadUrl(src.url, "wide"), o: Original = { src, el, band: null, rooms: [], start: null }, frames: HTMLCanvasElement[] = [];
+  try { for (const k of [0.06, 0.28, 0.5, 0.72, 0.94]) frames.push(await shotAt(o, (src.end - src.start) * k)); return oneView(frames, two); } finally { drop(el); }
+}
 /** Their own picture, filling the shape: scaled up to cover it, and centered. */
 function cover(onto: HTMLCanvasElement, img: HTMLImageElement) {
   const k = Math.max(onto.width / img.naturalWidth, onto.height / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
@@ -103,6 +108,8 @@ function join(onto: HTMLCanvasElement, a: HTMLCanvasElement, b: HTMLCanvasElemen
   g.drawImage(strip, x0, y0);
 }
 
+/** The captions as they are, for a remake that leaves them alone. */
+const styleOf = (c: ClipRow): { scale: number; pos: number | null } => { try { const j = JSON.parse(c.captionStyle || "null"); return { scale: Number(j?.scale) || 1, pos: j?.pos ?? null }; } catch { return { scale: 1, pos: null }; } };
 class NotRemade extends Error {}
 /** The server's own sentence when it says no; nothing for a crash or a lost connection. */
 const saysWhy = (e: unknown) => { const { status, message } = e as Error & { status?: number }; return status === 409 || status === 400 ? message : null; };
@@ -116,23 +123,28 @@ export const thumbnailLabel = (c: ClipRow) => (readPoster(c)?.by === "host" ? "C
  */
 export function ClipPictureDialog({ c, open, onOpenChange, from }: { c: ClipRow; open: boolean; onOpenChange: (v: boolean) => void; /** Open on this moment (seconds in): where they paused in Trim this clip. */ from?: number }) {
   const [adjusting, setAdjusting] = useState(false);
-  /** The shape whose video is remade with this framing too, when they ask for it. */
-  const [remake, setRemake] = useState<ClipShape | null>(null);
-  useEffect(() => { if (!open) { setAdjusting(false); setRemake(null); } }, [open]);
+  /** The video is made again too: the line about it staying as it is comes off. */
+  const [remaking, setRemaking] = useState(false);
+  useEffect(() => { if (!open) { setAdjusting(false); setRemaking(false); } }, [open]);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[94vh] gap-3 overflow-y-auto outline-none sm:max-w-3xl" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} data-testid="clip-picture">
         <DialogHeader>
           <DialogTitle>{adjusting ? "Adjust the picture" : thumbnailLabel(c)}</DialogTitle>
-          <DialogDescription>{adjusting ? "Drag to move it. Zoom to get closer." : `What people see before the clip plays.${remake ? "" : " It saves on its own, and the video doesn't change."}`}</DialogDescription>
+          {/* On a phone the picture and the video choice need the room. */}
+          <DialogDescription className={adjusting ? "max-sm:sr-only" : ""}>{adjusting ? "Drag to move it. Zoom to get closer." : `What people see before the clip plays.${remaking ? "" : " It saves on its own, and the video doesn't change."}`}</DialogDescription>
         </DialogHeader>
-        {open && <Picker key={c.id} c={c} from={from} adjusting={adjusting} setAdjusting={setAdjusting} remake={remake} setRemake={setRemake} onDone={() => onOpenChange(false)} />}
+        {/* Two tabs that are always there: as a link, Adjust went away when it was pressed (Andrew, 23 Dec: "it disappears"). */}
+        <div className="-mt-1 flex gap-6 border-b border-border" role="group" aria-label="What to change">
+          {([[false, "Pick a moment", "clip-picture-moments"], [true, "Adjust", "clip-picture-adjust"]] as const).map(([v, n, id]) => <button key={n} type="button" aria-pressed={adjusting === v} onClick={() => setAdjusting(v)} className={`-mb-px min-h-[40px] border-b-2 text-sm font-semibold ${adjusting === v ? "border-[#053877] text-foreground dark:border-white" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={id}>{n}</button>)}
+        </div>
+        {open && <Picker key={c.id} c={c} from={from} adjusting={adjusting} tellRemaking={setRemaking} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }: { c: ClipRow; onDone: () => void; from?: number; adjusting: boolean; setAdjusting: (v: boolean) => void; remake: ClipShape | null; setRemake: (s: ClipShape | null) => void }) {
+function Picker({ c, onDone, from, adjusting: onAdjust, tellRemaking }: { c: ClipRow; onDone: () => void; from?: number; adjusting: boolean; tellRemaking: (v: boolean) => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
   const poster = readPoster(c);
@@ -162,6 +174,9 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
     img.src = url;
   };
   const now = split ? pair[who === 1 ? 1 : 0] : one;
+  /** Their own uploaded picture is as it is: the tab says so. */
+  const adjusting = onAdjust && !mine;
+  useEffect(() => { if (onAdjust) setWho((w) => (w === "both" ? 0 : w)); }, [onAdjust]);
 
   // Adjust: the picture as they place it themselves, from the recording. Only shapes they moved are drawn that way (placed).
   const [src, setSrc] = useState<Source | null>(null);
@@ -169,14 +184,18 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
   const origNow = useRef<Original | null>(null);
   origNow.current = orig;
   const [noOrig, setNoOrig] = useState(false);
+  const [tries, setTries] = useState(0);
+  /** Whether the clip switches cameras. null: made before we kept that, so we look (undefined: we couldn't). */
+  const [switches, setSwitches] = useState<boolean | null | undefined>(null);
   const [placed, setPlaced] = useState<Partial<Record<ClipShape, Frame[]>>>({});
   const [moved, setMoved] = useState<ClipShape[]>([]);
   useEffect(() => {
     let off = false;
-    // Not there (an older server) or not theirs: Adjust isn't offered, and the rest works as before.
-    apiRequest("GET", `/api/host/clips/${c.id}/source`).then((r) => r.json()).then((s: Source) => { if (!off && s?.url && typeof s.start === "number") setSrc(s); }).catch(() => {});
-    return () => { off = true; drop(origNow.current?.el); };
-  }, [c.id]);
+    // It can't be opened: Adjust says so, with another try, and the rest works as before.
+    apiRequest("GET", `/api/host/clips/${c.id}/source`).then((r) => r.json()).then((s: Source) => { if (off) return; if (s?.url && typeof s.start === "number") setSrc(s); else setNoOrig(true); }).catch(() => { if (!off) setNoOrig(true); });
+    return () => { off = true; };
+  }, [c.id, tries]);
+  useEffect(() => () => drop(origNow.current?.el), []);
   // The recording is big, so it's opened when it's needed: on Adjust, or for a thumbnail they placed before.
   const needOrig = !!src && (adjusting || Object.keys(src.thumbs ?? {}).some((s) => src.thumbs[s as ClipShape]?.frames));
   const opening = useRef(false);
@@ -190,6 +209,12 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needOrig, src, orig, noOrig]);
   const count = orig?.rooms.length ?? 1;
+  const looking = useRef(false);
+  useEffect(() => {
+    if (!orig || !onAdjust || orig.src.cuts !== null || looking.current) return;
+    looking.current = true;
+    lookOver(orig.src, orig.rooms.length === 2).then((one) => setSwitches(!one)).catch(() => setSwitches(undefined));
+  }, [orig, onAdjust]);
   const size = orig ? { w: orig.el.el.videoWidth, h: orig.el.el.videoHeight } : { w: 1920, h: 1080 };
   const rooms = (s: ClipShape) => roomsOf(s, orig?.rooms ?? []);
   const fit = (s: ClipShape, f: Frame[]) => (orig ? f.map((x, i) => keepIn(x, rooms(s)[i], panels(s, count)[i], size)) : f);
@@ -211,6 +236,8 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
     setPlaced((was) => ({ ...was, [shape]: next }));
     setMoved((l) => (l.includes(shape) ? l : [...l, shape]));
   };
+  /** Moved by hand or by keys, not zoomed: past the edge it comes a little closer, so it goes on moving. */
+  const shift = (i: 0 | 1, f: Frame) => place(i, follow(f, rooms(shape)[i], panels(shape, count)[i], size));
   const reset = () => {
     // Back to our framing. The finished clip has it, unless they placed that one themselves too: then ours is drawn afresh.
     setPlaced((was) => { const next = { ...was }; if (videoOf(shape)) next[shape] = oursOf(shape); else delete next[shape]; return next; });
@@ -218,10 +245,18 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
     const had = !!videoOf(shape) || !!src?.thumbs?.[shape]?.frames;
     setMoved((l) => [...l.filter((s) => s !== shape), ...(had ? [shape] : [])]);
   };
-  /** The clip's own video can take this framing too: one shape at a time, and never one that switches cameras. */
-  const canRemake = (s: ClipShape) => s !== "wide" && src?.cuts === false && (src.view ?? "speaker") === (count === 2 ? "both" : "speaker");
+  /** The clip's own video takes this framing too, unless they say not to (Andrew, 23 Dec: "the adjustment didn't stick with the recording"). Never on a clip that switches cameras. */
+  const cuts = src?.cuts ?? switches;
+  const sameCount = (src?.view ?? "speaker") === (count === 2 ? "both" : "speaker");
+  const canRemake = (s: ClipShape) => s !== "wide" && !!orig && cuts === false && sameCount;
+  const [skip, setSkip] = useState<ClipShape[]>([]);
+  /** Shapes they've had open in Adjust: one placed before, but only on its thumbnail, goes on the video now. */
+  const [been, setBeen] = useState<ClipShape[]>([]);
+  useEffect(() => { if (adjusting && orig) setBeen((l) => (l.includes(shape) ? l : [...l, shape])); }, [adjusting, orig, shape]);
   const newForVideo = (s: ClipShape) => !!orig && !same(framesNow(s), videoOf(s) ?? oursOf(s));
-  const remaking = remake && canRemake(remake) && newForVideo(remake) ? remake : null;
+  const remaking = mine ? [] : shapes.filter((s) => (been.includes(s) || moved.includes(s)) && !skip.includes(s) && canRemake(s) && newForVideo(s));
+  const many = remaking.length > 1;
+  useEffect(() => { tellRemaking(remaking.length > 0); }, [remaking.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const busyNow = useRef(false);
 
   const [clip, setClip] = useState<Loaded | null>(null);
@@ -367,15 +402,20 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
           await apiRequest("POST", `/api/host/clips/${c.id}/poster`, { shape: s, key, at, ...(mine ? { upload: true } : theirs ? { frames: toSend(framesNow(s)) } : {}) });
         } finally { if (l && l !== clip) drop(l); }
       }
-      if (!remaking) return;
+      if (!remaking.length) return;
       // Last: a clip that's being remade doesn't take a new thumbnail.
       setStep(saving.length + 1);
-      const frames = framesNow(remaking);
-      try { await apiRequest("PUT", `/api/host/clips/${c.id}/framing`, { shape: remaking, view: count === 2 ? "both" : "speaker", frames: same(frames, oursOf(remaking)) ? null : toSend(frames), remake: true }); }
-      catch (e) { throw new NotRemade(saysWhy(e) ?? "Try again in a minute."); }
+      try {
+        for (const s of remaking) {
+          const frames = framesNow(s);
+          await apiRequest("PUT", `/api/host/clips/${c.id}/framing`, { shape: s, view: count === 2 ? "both" : "speaker", frames: same(frames, oursOf(s)) ? null : toSend(frames), remake: !many });
+        }
+        // Two shapes: both framings are kept first, then the clip is made once with them, the way "Update clip" makes it.
+        if (many) await apiRequest("POST", `/api/host/clips/${c.id}/text`, { title: c.title, subtitle: c.subtitle, captionStyle: styleOf(c) });
+      } catch (e) { throw new NotRemade(saysWhy(e) ?? "Try again in a minute."); }
     },
     onSuccess: () => {
-      toast(remaking ? { title: "Remaking your clip", description: `The new ${remaking} video takes a few minutes. The old one stays until it's ready.` }
+      toast(remaking.length ? { title: many ? "Remaking your videos" : "Remaking your clip", description: many ? "The new vertical and square videos take a few minutes. The old ones stay until they're ready." : `The new ${remaking[0]} video takes a few minutes. The old one stays until it's ready.` }
         : { title: "Thumbnail saved", description: "It's on the clip, and it goes out when you post it." });
       onDone();
     },
@@ -401,7 +441,6 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
   const people = adjusting ? (shape === "vertical" ? (["Top", "Bottom"] as const) : (["Left", "Right"] as const)) : (split ? split.axis === "x" : shape === "wide") ? (["Left", "Right"] as const) : (["Top", "Bottom"] as const);
   const seg = (on: boolean) => `min-h-[36px] flex-1 rounded-sm px-2 text-[13px] font-semibold ${on ? "bg-[#053877] text-white dark:bg-white dark:text-[#04102b]" : "text-foreground hover:bg-background"}`;
   const drag = useRef<{ id: number; x: number; y: number; f: Frame; on: boolean } | null>(null);
-  const link = "flex min-h-[32px] items-center gap-1.5 hover:underline disabled:opacity-50";
   const round = "flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border hover:bg-muted disabled:opacity-40";
   const canAdjust = adjusting && !!orig && ready;
   const cur = canAdjust ? framesNow(shape)[p] : null;
@@ -417,7 +456,7 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
       "+": { ...f, h: f.h / 1.06 }, "=": { ...f, h: f.h / 1.06 }, "-": { ...f, h: f.h * 1.06 }, _: { ...f, h: f.h * 1.06 },
     };
     if (!to[e.key] || e.metaKey || e.ctrlKey || e.altKey) return;
-    e.preventDefault(); setWho(i); place(i, to[e.key]);
+    e.preventDefault(); setWho(i); (e.key.startsWith("Arrow") ? shift : place)(i, to[e.key]);
   };
   if (failed) return (
     <div className="rounded-md border border-border p-4 text-sm" data-testid="clip-picture-failed">
@@ -428,7 +467,7 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
   return (
     <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-[minmax(0,11fr)_minmax(0,10fr)] sm:gap-6">
       {/* One area for every shape: the picture fits inside it, whole, so nothing else moves when they switch (Andrew, 23 Dec). */}
-      <div className="flex h-[min(38vh,20rem)] items-center justify-center rounded-md bg-muted [container-type:size] sm:h-[min(60vh,28rem)]" data-testid="clip-picture-stage">
+      <div className="flex h-[min(33vh,20rem)] items-center justify-center rounded-md bg-muted [container-type:size] sm:h-[min(60vh,28rem)]" data-testid="clip-picture-stage">
       <div className="relative shrink-0 overflow-hidden rounded-md bg-black" style={{ width: `min(100cqw, calc(100cqh * ${w / h}))`, aspectRatio: `${w} / ${h}` }}>
         <canvas ref={canvas} width={w} height={h} role="img" aria-label="The clip's picture" className="block h-full w-full" data-testid="clip-picture-canvas" />
         {/* Whose moment they're choosing: a line round that person. */}
@@ -447,7 +486,7 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
                 if (!g.on && Math.hypot(x, y) < 4) return;
                 g.on = true;
                 const cut = cutOf(g.f, rooms(shape)[i], b, size), r = e.currentTarget.getBoundingClientRect();
-                place(i, { ...g.f, x: g.f.x - (x / r.width) * (cut.w / size.w), y: g.f.y - (y / r.height) * (cut.h / size.h) });
+                shift(i, { ...g.f, x: g.f.x - (x / r.width) * (cut.w / size.w), y: g.f.y - (y / r.height) * (cut.h / size.h) });
               }}
               onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
               onKeyDown={(e) => keys(i, e)}
@@ -466,10 +505,11 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
             {shapes.map((s) => <button key={s} type="button" onClick={() => setShape(s)} disabled={busy} aria-pressed={shape === s} className={seg(shape === s)} data-testid={`clip-picture-shape-${s}`}>{NAME[s]}</button>)}
           </div>
         )}
+        {onAdjust && mine && <p className="text-pretty text-[13px]" data-testid="clip-adjust-mine">Adjust works on the clip's own picture. <button type="button" onClick={() => setMine(null)} disabled={busy} className="font-semibold text-[#053877] hover:underline disabled:opacity-50 dark:text-[#8fb5e8]">Use that instead</button></p>}
         {adjusting && noOrig && (
           <div className="rounded-md border border-border p-3 text-[13px]" data-testid="clip-adjust-failed">
             <p className="text-pretty">We couldn't open the recording this clip came from.</p>
-            <button type="button" onClick={() => setNoOrig(false)} className="mt-1.5 min-h-[32px] font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]">Try again</button>
+            <button type="button" onClick={() => { setNoOrig(false); if (!src) setTries((n) => n + 1); }} className="mt-1.5 min-h-[32px] font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]">Try again</button>
           </div>
         )}
         {adjusting && !noOrig && (
@@ -495,16 +535,20 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
             </div>
             {canAdjust && canRemake(shape) && (
               <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" data-testid="clip-adjust-remake">
-                <Checkbox checked={remake === shape} onCheckedChange={(v) => setRemake(v === true ? shape : null)} disabled={busy} className="mt-0.5" />
+                <Checkbox checked={!skip.includes(shape)} onCheckedChange={(v) => setSkip((l) => (v === true ? l.filter((s) => s !== shape) : [...l, shape]))} disabled={busy} className="mt-0.5" />
                 <span><span className="font-semibold">Use this for the {shape} clip too</span>
-                  <span className="block text-pretty text-muted-foreground">{remake && remake !== shape ? `We remake one video at a time. Right now it's the ${remake} one.` : "We remake that video, which takes a few minutes. The old one stays until the new one is ready."}</span></span>
+                  <span className="block text-pretty text-muted-foreground">{skip.includes(shape) ? "Only the thumbnail changes." : "We remake that video, which takes a few minutes. The old one stays until the new one is ready."}</span></span>
               </label>
             )}
-            {canAdjust && shape !== "wide" && src?.cuts && <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-adjust-cuts">This clip switches between cameras, so this changes the thumbnail and not the video.</p>}
+            {/* Never nothing there: why the video can't take it. */}
+            {canAdjust && !canRemake(shape) && <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-adjust-cuts">{shape === "wide" ? "The wide video always shows the whole recording, so this changes its thumbnail only."
+              : src?.cuts ? "This clip switches between cameras, so this changes the thumbnail and not the video."
+              : cuts === null ? "Checking if the video can change too…"
+              : "This clip may switch between cameras, so this changes the thumbnail and not the video."}</p>}
           </>
         )}
-        {note && !mine && !adjusting && <p className="text-pretty text-[13px]" data-testid="clip-picture-note">{note}</p>}
-        {mine && (
+        {note && !mine && !onAdjust && <p className="text-pretty text-[13px]" data-testid="clip-picture-note">{note}</p>}
+        {mine && !onAdjust && (
           <div data-testid="clip-picture-mine">
             <p className="text-[13px] font-semibold">Your picture</p>
             <p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">It fills the frame, so the edges may be cut off{shapes.length > 1 ? ". Check each shape above." : "."}</p>
@@ -521,7 +565,7 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
           </div>
         )}
         {!mine && !adjusting && <div className="min-w-0">
-          <p className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px]"><span className="font-semibold">Pick a moment</span><span className="tabular-nums text-muted-foreground" data-testid="clip-picture-time">{clock(now)}</span></p>
+          <p className="mb-1.5 flex items-baseline justify-between gap-2 text-[13px]"><span className="font-semibold">Moment</span><span className="tabular-nums text-muted-foreground" data-testid="clip-picture-time">{clock(now)}</span></p>
           <div className="flex h-14 gap-0.5 overflow-hidden rounded-sm bg-muted" data-testid="clip-picture-strip">
             {Array.from({ length: STRIP }, (_, i) => strip[i]).map((f, i) => !f ? <span key={i} className="min-w-0 flex-1" /> : (
               <button key={f.t} type="button" onClick={() => move(f.t)} disabled={busy} aria-label={`Go to ${clock(f.t)}`} className="relative min-w-0 flex-1 overflow-hidden bg-black">
@@ -536,20 +580,18 @@ function Picker({ c, onDone, from, adjusting, setAdjusting, remake, setRemake }:
           </div>
           <p className="mt-2 text-pretty text-[13px] text-muted-foreground">Eyes shut? Press an arrow to move a blink's length.</p>
         </div>}
-        {!adjusting && <div className="flex flex-wrap gap-x-5 gap-y-1 max-sm:order-first max-sm:-my-1.5 max-sm:justify-center text-[13px] font-semibold text-[#053877] dark:text-[#8fb5e8]">
+        {!onAdjust && <div className="flex flex-wrap gap-x-5 gap-y-1 max-sm:order-first max-sm:-my-1.5 max-sm:justify-center text-[13px] font-semibold text-[#053877] dark:text-[#8fb5e8]">
           <label className={`relative flex min-h-[32px] cursor-pointer items-center gap-1.5 hover:underline focus-within:underline ${busy ? "pointer-events-none opacity-50" : ""}`} data-testid="clip-picture-upload">
             <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
             <Upload className="h-4 w-4" /> {mine ? "Upload another" : "Upload your own"}
           </label>
           {mine && <button type="button" onClick={() => setMine(null)} disabled={busy} className="min-h-[32px] hover:underline disabled:opacity-50" data-testid="clip-picture-moment">Pick a moment instead</button>}
-          {src && !mine && <button type="button" onClick={() => { setAdjusting(true); if (who === "both") setWho(0); }} disabled={busy} className={link} data-testid="clip-picture-adjust"><Move className="h-4 w-4" /> Adjust</button>}
         </div>}
         {/* On a phone the button stays in view, at the bottom of the window. */}
         <div className="sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-border bg-background px-6 pb-4 pt-3 sm:static sm:m-0 sm:mt-auto sm:border-0 sm:p-0" data-testid="clip-picture-actions">
-          {adjusting && <button type="button" onClick={() => setAdjusting(false)} disabled={busy} className={`${link} mr-auto text-[13px] font-semibold text-[#053877] dark:text-[#8fb5e8]`} data-testid="clip-adjust-back"><ChevronLeft className="h-4 w-4" /> Back</button>}
-          {poster?.by === "host" && !adjusting && <button type="button" onClick={() => back.mutate()} disabled={busy} className="mr-auto text-[13px] font-semibold text-[#053877] hover:underline disabled:opacity-50 dark:text-[#8fb5e8]" data-testid="clip-picture-back">Go back to our pick</button>}
-          <Button type="button" onClick={() => save.mutate()} disabled={busy || (!mine && ((!saving.length && !remaking) || (needOrig && !orig && !noOrig) || (saving.length > 0 && !clip)))} className="gap-2 rounded-md bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="clip-picture-save">
-            {save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step > saving.length ? "Starting the new video…" : `Saving ${step || 1} of ${saving.length || 1}…`}</> : remaking ? "Save and remake clip" : "Use this thumbnail"}
+          {poster?.by === "host" && !onAdjust && <button type="button" onClick={() => back.mutate()} disabled={busy} className="mr-auto text-[13px] font-semibold text-[#053877] hover:underline disabled:opacity-50 dark:text-[#8fb5e8]" data-testid="clip-picture-back">Go back to our pick</button>}
+          <Button type="button" onClick={() => save.mutate()} disabled={busy || (!mine && ((!saving.length && !remaking.length) || (needOrig && !orig && !noOrig) || (saving.length > 0 && !clip)))} className="gap-2 rounded-md bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="clip-picture-save">
+            {save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step > saving.length ? many ? "Starting the new videos…" : "Starting the new video…" : `Saving ${step || 1} of ${saving.length || 1}…`}</> : remaking.length ? "Save and remake clip" : "Use this thumbnail"}
           </Button>
         </div>
       </div>

@@ -1028,6 +1028,7 @@ The thumbnail is the picture people see before the clip plays. To make one, pres
 Press a small picture or drag the slider. The arrows move a blink at a time.
 Or press Upload your own to use a picture you have.
 Press Use this thumbnail. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change.
+Head cut off, or too far away? Press Adjust, at the top. Drag the picture to move it, and use Zoom to get closer. The vertical or square video changes too, so press Save and remake clip. It takes a few minutes and uses no credits. To change only the thumbnail, uncheck Use this for the vertical clip too. If the clip switches between cameras, only the thumbnail can change.
 To swap it later, press Change thumbnail. Go back to our pick takes yours off.
 If you trim the clip or change its words, open the thumbnail and save it again.
 Trim this clip

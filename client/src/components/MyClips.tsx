@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pollClips } from "@/lib/clipPoster";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
@@ -32,6 +33,7 @@ export function MyClips() {
   const { data: clips, isLoading } = useQuery<ClipRow[]>({
     queryKey: ["/api/host/clips"],
     queryFn: async () => (await apiRequest("GET", "/api/host/clips")).json(),
+    refetchInterval: pollClips,
   });
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Looking for your clips…</p>;

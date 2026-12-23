@@ -94,6 +94,36 @@ export function findPeople(frame: HTMLCanvasElement, other: HTMLCanvasElement, s
   return [part("first"), part("second")];
 }
 
+/** The same view in two frames: a person moves a little of the picture, another camera changes most of it. */
+export function sameView(a: Uint8Array, b: Uint8Array): boolean {
+  let n = 0, moved = 0;
+  for (let i = 0; i < a.length; i += 12) { n++; if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) moved++; }
+  return moved / n < SAME_VIEW;
+}
+const SAME_VIEW = 0.2;
+/**
+ * Whether the clip stays on one view, from frames spread over it: for a clip made before the clip maker told us if it switches cameras.
+ * Every frame has the two people in the same places as the first one that shows them, or looks the same as it. Not sure is no.
+ */
+export function oneView(frames: HTMLCanvasElement[], two: boolean): boolean {
+  const all = frames.map(pixels), pairs = all.map((f) => (two ? findPair(f.rgb, f.w, f.h) : null));
+  const at = two ? pairs.findIndex(Boolean) : 0;
+  return at >= 0 && all.every((f, i) => i === at || samePair(pairs[at], pairs[i], f.w) || sameView(all[at].rgb, f.rgb));
+}
+/** How far past the edge a drag goes on, by coming closer: down to this much of the widest they can have. */
+const FOLLOW = 0.7;
+/**
+ * A drag past the edge of the picture comes a little closer, so it goes on moving. All the way out there's no room to move at all, and
+ * that's where Adjust opens (Andrew, 23 Dec: it did nothing).
+ */
+export function follow(f: Frame, room: Part, panel: Box, src: Size): Frame {
+  const c = cutOf({ x: room.x + room.w / 2, y: room.y + room.h / 2, h: f.h }, room, panel, src), w = c.w / src.w, h = c.h / src.h, most = limits(room, panel, src)[1];
+  if (h <= most * FOLLOW) return f;
+  const near = (v: number, from: number, size: number) => 2 * Math.min(v - from, from + size - v);
+  const k = Math.min(1, near(f.x, room.x, room.w) / w, near(f.y, room.y, room.h) / h);
+  return { ...f, h: Math.max(most * FOLLOW, h * k) };
+}
+
 /** The picture as placed: each person cut from the recording at their own moment, under the title. */
 export function drawPlaced(onto: HTMLCanvasElement, s: ClipShape, frames: Frame[], rooms: Part[], shots: HTMLCanvasElement[], band: HTMLImageElement | null) {
   const g = onto.getContext("2d")!, src = { w: shots[0].width, h: shots[0].height };

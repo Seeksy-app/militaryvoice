@@ -24,6 +24,9 @@ export function readPoster(c: ClipRow): ClipPoster | null {
 export const posterUrl = (c: ClipRow, s: ClipShape) => (c as PosterClip).posterUrls?.[s] || "";
 /** The server keeps clip pictures (posterUrls comes with the list): without it there's nowhere to save one, so it isn't offered. */
 export const canPick = (c: ClipRow) => !!(c as PosterClip).posterUrls;
+/** The clip list, while a clip is being made or updated: asked for again every few seconds, so the new video shows by itself. */
+export const isUpdating = (c: ClipRow) => c.editStatus === "queued" || c.editStatus === "running";
+export const pollClips = (q: { state: { data?: unknown } }) => ((q.state.data as ClipRow[] | undefined)?.some(isUpdating) ? 5000 : false);
 export const shapeFile = (c: ClipRow, s: ClipShape) => (s === "vertical" ? c.verticalUrl : s === "square" ? c.squareUrl : c.url);
 /** The picture for the card: the shape its video shows. */
 export const cardPoster = (c: ClipRow) => { const s = CLIP_SHAPES.find((x) => shapeFile(c, x)); return s ? posterUrl(c, s) : ""; };

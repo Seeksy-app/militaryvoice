@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { pollClips } from "@/lib/clipPoster";
 import { useQuery } from "@tanstack/react-query";
 import { UploadRecording } from "@/components/UploadRecording";
 import { MyRecordings, filedAway } from "@/components/MyRecordings";
@@ -58,6 +59,7 @@ function Library_({ socialAccounts }: { socialAccounts?: string | null }) {
   const { data: clips } = useQuery<ClipRow[]>({
     queryKey: ["/api/host/clips"],
     queryFn: async () => (await apiRequest("GET", "/api/host/clips")).json(),
+    refetchInterval: pollClips,
   });
   const { data: posts } = useQuery<HostPostRow[]>({
     queryKey: ["/api/host/posts"],

@@ -7492,6 +7492,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "Head cut off, or too far away? Press Adjust, at the top. Drag the picture to move it, and use Zoom to get closer. The vertical or square video changes too, so press Save and remake clip. It takes a few minutes and uses no credits. To change only the thumbnail, uncheck Use this for the vertical clip too. If the clip switches between cameras, only the thumbnail can change."
+   ],
+   [
+    "li",
     "To swap it later, press Change thumbnail. Go back to our pick takes yours off."
    ],
    [

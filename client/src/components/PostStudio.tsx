@@ -2048,6 +2048,9 @@ export function ClipPreview({ c, onClose }: { c: ClipRow | null; onClose: () => 
   const [pick, setPick] = useState<string>("vertical");
   useEffect(() => { if (c) setPick(shapes[0]?.key ?? "vertical"); }, [c?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const cur = shapes.find((x) => x.key === pick) ?? shapes[0];
+  // A remade clip is a new file: the player goes on to it by itself. The same file with a fresh link plays on.
+  const file = (u?: string | null) => (u ?? "").split("?")[0], held = useRef("");
+  if (file(held.current) !== file(cur?.href)) held.current = cur?.href ?? "";
   return (
     <Dialog open={!!c} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="w-auto max-w-[95vw] p-4">
@@ -2067,7 +2070,7 @@ export function ClipPreview({ c, onClose }: { c: ClipRow | null; onClose: () => 
         {cur && (
           <>
             <div className="flex justify-center">
-              <video key={cur.href} src={cur.href} controls autoPlay playsInline className={`${cur.box} max-w-full rounded-xl bg-black object-contain`} />
+              <video key={file(held.current)} src={held.current} controls autoPlay playsInline className={`${cur.box} max-w-full rounded-xl bg-black object-contain`} />
             </div>
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs text-muted-foreground">Best for {cur.tip}</span>
@@ -2115,7 +2118,7 @@ export function ClipCard({ c, onPreview, menuExtra, status }: { c: ClipRow; onPr
         {updating && (
           <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#000741]/75 text-white backdrop-blur-[2px]">
             <Loader2 className="h-6 w-6 animate-spin text-[#F0A71F]" />
-            <span className="text-xs font-semibold">{making ? (() => { const n = (c.editShapes || "vertical").split(",").filter(Boolean).length; return n > 1 ? `Making your clip in ${n} sizes…` : "Making your clip…"; })() : "Updating the text…"}</span>
+            <span className="text-xs font-semibold">{making ? (() => { const n = (c.editShapes || "vertical").split(",").filter(Boolean).length; return n > 1 ? `Making your clip in ${n} sizes…` : "Making your clip…"; })() : (/^only:\w+$/.test(c.editShapes ?? "") ? `Updating the ${c.editShapes!.slice(5)} video…` : "Updating your clip…")}</span>
           </span>
         )}
       </button>
@@ -2127,7 +2130,7 @@ export function ClipCard({ c, onPreview, menuExtra, status }: { c: ClipRow; onPr
           {status && <span className={`ml-auto inline-flex items-center gap-0.5 text-[10px] font-bold ${status === "Scheduled" ? "text-[#053877] dark:text-white" : "text-emerald-600 dark:text-emerald-400"}`} data-testid={`clip-status-${c.id}`}><Check className="h-3 w-3" /> {status}</span>}</p>}
         <p className="mb-0.5 inline-flex items-center gap-1 text-[10px] font-medium tabular-nums text-muted-foreground"><Clock3 className="h-3 w-3" /> {stamp(c.startSec)}–{stamp(c.endSec)}</p>
         <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground" title={c.reason || undefined}>{updating && c.editTitle ? c.editTitle : c.title}</p>
-        {c.editStatus === "failed" && <p className="mt-1 text-xs text-destructive">Couldn't update the text. Try again.</p>}
+        {c.editStatus === "failed" && <p className="mt-1 text-xs text-destructive">Couldn't update this clip. Try again.</p>}
         {/* One clear action, Post it; the rest are small icons with hover notes. */}
         <div className={`mt-auto flex items-center gap-1 pt-2 ${making ? "hidden" : ""}`}>
           <Button size="sm" onClick={() => { setScheduling(false); setPosting(true); }} className="h-7 min-w-0 flex-1 gap-1 rounded-full bg-[#053877] px-2 text-xs text-white hover:bg-[#0a4a99]" data-testid={`clip-post-${c.id}`}>
@@ -2972,7 +2975,7 @@ export function PostStudio() {
         </DialogContent>
       </Dialog>
       {/* A clip plays here, not in the editor's player. */}
-      <ClipPreview c={clipPlay} onClose={() => setClipPlay(null)} />
+      <ClipPreview c={clipPlay && (clips.data?.find((c) => c.id === clipPlay.id) ?? clipPlay)} onClose={() => setClipPlay(null)} />
 
       {clean && (
         <CleanCard
