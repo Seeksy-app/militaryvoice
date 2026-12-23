@@ -5,10 +5,43 @@ import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { AccessToken } from "livekit-server-sdk";
+import { AccessToken, RoomServiceClient } from "livekit-server-sdk";
 import { DEMO_EMAIL, iso, event, studio, routes as base, hostedWithShow, demoEpisodes, bioWith } from "./fixtures.mjs";
 
 const NAV = { x: 0, y: 0, width: 760, height: 480 };
+
+/**
+ * What the studio's own stage view needs, so it draws the people and the scene, not "Starting soon" (23 Dec): its
+ * hidden connection, the look, and the scene on stage, kept on this machine's throwaway room as the server keeps it.
+ */
+export const ROOM = "help-shots-501";
+const rooms = () => new RoomServiceClient("http://127.0.0.1:7880", "devkey", "secret");
+const putOnStage = async (sceneId) => {
+  const metadata = JSON.stringify({ v3: true, activeScene: sceneId, lookRev: 1 });
+  await rooms().createRoom({ name: ROOM, metadata, emptyTimeout: 5 }).catch(() => {});
+  await rooms().updateRoomMetadata(ROOM, metadata);
+};
+export const stageRoutes = (look, first = "s1") => ({
+  "GET /api/host/room/look": look,
+  "PUT /api/host/room/look": look,
+  "GET /api/room/501/look": look,
+  "POST /api/host/my-studio/scene": async (req) => { await putOnStage(JSON.parse(req.postData() || "{}").sceneId); return { ok: true }; },
+  "POST /api/host/my-studio/preview-token": async () => {
+    await putOnStage(first);
+    const at = new AccessToken("devkey", "secret", { identity: `view-501-${Date.now()}`, name: "Stage view" });
+    at.addGrant({ room: ROOM, roomJoin: true, canPublish: false, canPublishData: false, canSubscribe: true, hidden: true });
+    return { url: "ws://127.0.0.1:7880", token: await at.toJwt(), studioId: 501, name: studio.name, lookKey: "demo" };
+  },
+});
+/** A real studio always has a look (the server's starter one: two scenes). */
+const starterLook = () => ({ look: {
+  rev: 1, background: { kind: "color", value: "blue" }, logo: null, logos: [], backgrounds: [], banners: [], intro: null, outro: null,
+  scenes: [
+    { id: "s1", n: 1, name: "Just us", layout: "side", stage: [], type: "two", people: 2, look: { background: { kind: "color", value: "blue" } } },
+    { id: "s2", n: 2, name: "Sharing a screen", layout: "screen", stage: [], type: "media", people: 1, look: { background: { kind: "color", value: "blue" } } },
+  ],
+  videos: [], sounds: [], music: [], soundVolume: 0.8, musicVolume: 0.25, musicLoop: true,
+} });
 
 // ---- Host your podcast -------------------------------------------------------------------------------------------
 const hostYourPodcast = {
@@ -294,9 +327,10 @@ const recordInYourStudio = {
     "POST /api/host/my-studio/token": async () => {
       const identity = "owner-501-demo";
       const at = new AccessToken("devkey", "secret", { identity, name: "Demo Host", attributes: { role: "host", stage: "on", who: identity } });
-      at.addGrant({ room: "studio-501", roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: true });
+      at.addGrant({ room: ROOM, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: true });
       return { url: "ws://127.0.0.1:7880", token: await at.toJwt(), name: "Demo Host" };
     },
+    ...stageRoutes(starterLook),
     "POST /api/host/my-studio/record": () => { recording = true; return { ...studio, recording: { since: new Date(Date.now() - 754000).toISOString() } }; },
     "GET /api/host/recordings": [rec(604, { title: "The Demo Show · Dec 22", durationSec: 2710, importSource: "", egressId: "EG_demo", startedAt: iso(0), endedAt: iso(0) }), ...allRecs.slice(2)],
   },
@@ -308,6 +342,7 @@ const recordInYourStudio = {
     await go("/my-studio");
     const enter = page.getByRole("button", { name: /Enter studio/ });
     await enter.waitFor();
+    await page.waitForTimeout(1500); // the check starts a moment after the page
     await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(800);
     await shoot("record-in-your-studio-2.webp", { area: { x: 70, y: 90, width: 1140, height: 470 }, marks: await mark(enter) });
@@ -712,18 +747,10 @@ const cohostStudio = {
     "POST /api/host/my-studio/token": async () => {
       const identity = "owner-501-demo";
       const at = new AccessToken("devkey", "secret", { identity, name: "Demo Host", attributes: { role: "host", stage: "on", who: identity } });
-      at.addGrant({ room: "studio-501", roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: true });
+      at.addGrant({ room: ROOM, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true, roomAdmin: true });
       return { url: "ws://127.0.0.1:7880", token: await at.toJwt(), name: "Demo Host" };
     },
-    // A real studio always has a look (the server's starter one: two scenes); with it the host's tiles carry On stage.
-    "GET /api/host/room/look": () => ({ look: {
-      rev: 1, background: { kind: "color", value: "blue" }, logo: null, logos: [], backgrounds: [], banners: [], intro: null, outro: null,
-      scenes: [
-        { id: "s1", n: 1, name: "Just us", layout: "side", stage: [], type: "two", people: 2, look: { background: { kind: "color", value: "blue" } } },
-        { id: "s2", n: 2, name: "Sharing a screen", layout: "screen", stage: [], type: "media", people: 1, look: { background: { kind: "color", value: "blue" } } },
-      ],
-      videos: [], sounds: [], music: [], soundVolume: 0.8, musicVolume: 0.25, musicLoop: true,
-    } }),
+    ...stageRoutes(starterLook), // with a look, the host's tiles carry On stage
     // What your co-host's browser asks when they open your link.
     "GET /api/my-studio/invite/*": () => ({ name: studio.name }),
   },
@@ -735,6 +762,7 @@ const cohostStudio = {
     await go("/my-studio/join/demo-invite");
     const join = page.getByRole("button", { name: /^Join/ });
     await join.waitFor();
+    await page.waitForTimeout(1500); // the check starts a moment after the page
     await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
     await page.locator("#studio-name").fill("Co-host");
     await page.waitForTimeout(800);
@@ -743,6 +771,7 @@ const cohostStudio = {
     await go("/my-studio");
     const enter = page.getByRole("button", { name: /Enter studio/ });
     await enter.waitFor();
+    await page.waitForTimeout(1500); // the check starts a moment after the page
     await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(800);
     await shoot("cohost-in-your-studio-2.webp", { area: { x: 70, y: 90, width: 1140, height: 470 }, marks: await mark(enter) });
@@ -763,7 +792,7 @@ const cohostStudio = {
       if (path.endsWith("/token")) {
         const identity = "guest-demo1";
         const at = new AccessToken("devkey", "secret", { identity, name: "Co-host", attributes: { role: "guest", stage: "off", who: identity } });
-        at.addGrant({ room: "studio-501", roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true });
+        at.addGrant({ room: ROOM, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: true });
         body = { url: "ws://127.0.0.1:7880", token: await at.toJwt(), name: "Co-host" };
       } else if (path.startsWith("/api/my-studio/invite/")) body = { name: studio.name };
       await r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
@@ -923,7 +952,7 @@ const goLive = {
   routes: {
     "GET /api/host/my-studio": () => goLiveStudio(),
     "POST /api/host/my-studio/token": cohostStudio.routes["POST /api/host/my-studio/token"],
-    "GET /api/host/room/look": cohostStudio.routes["GET /api/host/room/look"],
+    ...stageRoutes(starterLook),
     "POST /api/host/my-studio/live": (req) => {
       const on = !!JSON.parse(req.postData() || "{}").on;
       liveNow = on ? { since: new Date(Date.now() - 64000).toISOString(), watchUrl: "https://www.militaryvoices.io/thedemoshow/live" } : null;
@@ -939,6 +968,7 @@ const goLive = {
     await go("/my-studio");
     const enter = page.getByRole("button", { name: /Enter studio/ });
     await enter.waitFor();
+    await page.waitForTimeout(1500); // the check starts a moment after the page
     await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(500);
     await enter.click();
@@ -1030,9 +1060,7 @@ const switchScenes = {
   routes: {
     "GET /api/host/my-studio": () => studio,
     "POST /api/host/my-studio/token": cohostStudio.routes["POST /api/host/my-studio/token"],
-    "GET /api/host/room/look": () => scenesLook,
-    "PUT /api/host/room/look": () => scenesLook,
-    "POST /api/host/my-studio/scene": () => ({ ok: true }),
+    ...stageRoutes(() => scenesLook),
   },
   async shots({ page, go, mark, shoot }) {
     await go("/host/dashboard/studio");
@@ -1041,6 +1069,7 @@ const switchScenes = {
     await go("/my-studio");
     const enter = page.getByRole("button", { name: /Enter studio/ });
     await enter.waitFor();
+    await page.waitForTimeout(1500); // the check starts a moment after the page
     await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(500);
     await enter.click();
@@ -1609,13 +1638,17 @@ const getReady = {
   routes: {
     "GET /api/host/my-studio": () => studio,
     "POST /api/host/my-studio/token": cohostStudio.routes["POST /api/host/my-studio/token"],
-    "GET /api/host/room/look": () => ({ look: { ...scenesLook.look, videos: stVideos } }),
-    "PUT /api/host/room/look": () => ({ look: { ...scenesLook.look, videos: stVideos } }),
+    ...stageRoutes(() => ({ look: { ...scenesLook.look, videos: stVideos } })),
     // Each saved studio keeps its own notes: the server says which one the room is in (server/studioNotes.ts).
     "GET /api/host/my-studio/notes": () => ({ text: stNotes, at: iso(0), setup: "s1", active: "s1" }),
     "PUT /api/host/my-studio/notes": (req) => { stNotes = JSON.parse(req.postData() || "{}").text ?? ""; return { text: stNotes, at: iso(0), setup: "s1", active: "s1" }; },
     "GET /api/host/my-studio/scripts": () => ({ scripts: stScripts }),
-    "PUT /api/host/my-studio/scripts": (req) => { stScripts = JSON.parse(req.postData() || "{}").scripts ?? []; return { scripts: stScripts }; },
+    // One script at a time, by its id (23 Dec).
+    "PUT /api/host/my-studio/scripts/*": (req) => {
+      const id = new URL(req.url()).pathname.split("/").pop(), b = JSON.parse(req.postData() || "{}");
+      stScripts = [{ id, name: b.name, text: b.text, at: iso(0) }, ...stScripts.filter((x) => x.id !== id)];
+      return { scripts: stScripts };
+    },
   },
   async shots({ page, go, mark, shoot }) {
     stNotes = ""; stVideos = [];
@@ -1625,6 +1658,7 @@ const getReady = {
     await go("/my-studio");
     const enter = page.getByRole("button", { name: /Enter studio/ });
     await enter.waitFor();
+    await page.waitForTimeout(1500); // the check starts a moment after the page
     await page.getByText("Checking your picture").waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
     await page.waitForTimeout(800);
     await shoot("get-your-studio-ready-2.webp", { area: { x: 70, y: 90, width: 1140, height: 470 }, marks: await mark(enter) });

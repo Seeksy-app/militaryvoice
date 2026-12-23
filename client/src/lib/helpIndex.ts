@@ -224,7 +224,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "What your studio saves by itself",
-    summary: "Each studio's own notes, your teleprompter scripts, scenes, logo, backgrounds, videos, sounds, music, uploads and slides all save on their own and open on any computer.",
+    summary: "Each studio's own teleprompter script, your saved scripts, scenes, logo, backgrounds, videos, sounds, music, uploads and slides all save on their own and open on any computer.",
     href: "/help/studio#saves",
     keywords: "save saved autosave automatically saved teleprompter notes script media scenes logo background music sounds slides uploads lose lost any computer couldn't save that different notes each studio wrong script missing script gone disappeared two windows replaced notes put it back",
     audience: "podcasters",
@@ -415,7 +415,7 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "making",
   },
   {
-    title: "Get your notes and videos ready before a show",
+    title: "Get your script and videos ready before a show",
     summary: "Write your teleprompter script and add your videos ahead of time, so everything is there when you record.",
     href: "/help/get-your-studio-ready",
     keywords: "teleprompter notes script saved scripts prepare before show get ready media upload video clip studio wrong notes each studio own notes scripts button shared scripts prompter read my lines sounds two windows notes changed gone disappeared replaced notes get back",

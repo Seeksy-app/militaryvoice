@@ -46,7 +46,7 @@ export const HELP_PAGES: readonly { path: string; title: string }[] = [
   { path: "/help/add-a-show", title: "Put all your shows in one account" },
   { path: "/help/change-cover-or-hosts", title: "Change your show's cover or host names" },
   { path: "/help/fix-a-name", title: "Fix a misspelled name" },
-  { path: "/help/get-your-studio-ready", title: "Get your notes and videos ready before a show" },
+  { path: "/help/get-your-studio-ready", title: "Get your script and videos ready before a show" },
   { path: "/help/save-guest-questions", title: "Save your guest questions as a template" },
   { path: "/help/find-your-time-slot", title: "Find your event and your time slot" },
   { path: "/help/pick-a-clip-thumbnail", title: "Pick a clip's thumbnail" },

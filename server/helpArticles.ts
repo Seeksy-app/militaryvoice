@@ -127,6 +127,8 @@ Start free
 All help Help · Making your show
 Record in your studio
 Record your show with your guests. A few minutes later it's in your Library, ready for clips.
+Before you start
+Your recording takes your studio's name. To set it, press Show on the right in your studio, then Edit, and type a Studio name before you press Record. If your studio has no name yet, it takes your show's name.
 1 Step 1: In the menu, press Studios, then Open.
 2 Step 2: Check your picture, your sound and your name on screen. Then press Enter studio.
 3 Step 3: Press Invite guests at the top. It copies your link. Send it to your guest by text or email.
@@ -136,7 +138,6 @@ Record your show with your guests. A few minutes later it's in your Library, rea
 7 Step 7: In the menu, press Library. Your recording is there a minute or two later, and we email you.
 If something goes wrong
 No picture or sound Press the camera icon in your browser's address bar, allow the camera and microphone, then reload.
-You want your own name on the recording It takes your studio's name. Press Show on the right, then Edit, and type a Studio name before you press Record. If your studio has no name yet, it takes your show's name.
 Record doesn't start The recorder needs a camera on. Turn yours on and press Record again.
 Your guest can't get in Press Invite guests again and send them the link once more.
 Related
@@ -474,7 +475,7 @@ A scene is what viewers see: you and a guest side by side, just you, or a shared
 1 Step 1: In the menu, press Studios, then Open, then Enter studio.
 2 Step 2: Your scenes are on the left. The one viewers see says ON STAGE.
 3 Step 3: Point at another scene and click Show on stage. Typing its number, 1 to 9, does the same. On a phone, tap the scene.
-4 Step 4: To add a scene, press + New scene under your scenes, then pick a type, such as Two people. Two people, tall makes both boxes taller.
+4 Step 4: To add a scene, press + New scene under your scenes, then pick a type, such as Two people. Two people, tall makes both boxes taller and cuts off the sides of each camera, so sit near the middle.
 5 Step 5: To try your scenes before your guest comes, press Add a practice guest. Only you see it, and it's never recorded.
 If something goes wrong
 Your guest isn't in the scene They're backstage. Press On stage under their picture.
@@ -685,7 +686,7 @@ Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/get-your-studio-ready ===
 All help Help · Making your show
-Get your notes and videos ready before a show
+Get your script and videos ready before a show
 Write your teleprompter script and add your videos ahead of time, so everything is there when you record.
 Before you start
 Use a computer. The teleprompter isn't on phones.
@@ -841,7 +842,7 @@ You can add up to six. Go live needs at least one place to go: YouTube or a key.
 On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
 8 What saves by itself
 There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:
-a Teleprompter: your script saves as you type, and Saved to your studio shows when it's in. Each studio keeps its own, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, what's in its teleprompter goes too, and your saved scripts stay. If your studio is open in two windows and each has different words, nothing is lost: the other words go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your notes and videos ready before a show.
+a Teleprompter: your script saves as you type, and Saved to your studio shows when it's in. Each studio keeps its own, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, what's in its teleprompter goes too, and your saved scripts stay. If your studio is open in two windows and each has different words, nothing is lost: the other words go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your script and videos ready before a show.
 b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change.
 c Your files: pictures, videos and sounds you upload stay in your studio. So does your slide deck.
 If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again.

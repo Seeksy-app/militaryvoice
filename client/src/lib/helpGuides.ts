@@ -175,6 +175,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     section: "making",
     title: "Record in your studio",
     lead: "Record your show with your guests. A few minutes later it's in your Library, ready for clips.",
+    before: ["Your recording takes your studio's name. To set it, press **Show** on the right in your studio, then **Edit**, and type a **Studio name** before you press **Record**. If your studio has no name yet, it takes your show's name."],
     steps: [
       { text: "In the menu, press **Studios**, then **Open**.", shot: "record-in-your-studio-1.webp", alt: "Studios, with the Open button marked" },
       { text: "Check your picture, your sound and your name on screen. Then press **Enter studio**.", shot: "record-in-your-studio-2.webp", alt: "Set up your studio, with Enter studio marked" },
@@ -186,7 +187,6 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     problems: [
       ["No picture or sound", "Press the camera icon in your browser's address bar, allow the camera and microphone, then reload."],
-      ["You want your own name on the recording", "It takes your studio's name. Press **Show** on the right, then **Edit**, and type a **Studio name** before you press **Record**. If your studio has no name yet, it takes your show's name."],
       ["**Record** doesn't start", "The recorder needs a camera on. Turn yours on and press **Record** again."],
       ["Your guest can't get in", "Press **Invite guests** again and send them the link once more."],
     ],
@@ -483,7 +483,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "In the menu, press **Studios**, then **Open**, then **Enter studio**.", shot: "switch-scenes-1.webp", alt: "Studios, with the Open button highlighted" },
       { text: "Your scenes are on the left. The one viewers see says **ON STAGE**.", shot: "switch-scenes-2.webp", alt: "The scenes on the left, with ON STAGE highlighted on the first one" },
       { text: "Point at another scene and click **Show on stage**. Typing its number, 1 to 9, does the same. On a phone, tap the scene.", shot: "switch-scenes-3.webp", alt: "The second scene, now ON STAGE, highlighted" },
-      { text: "To add a scene, press **+ New scene** under your scenes, then pick a type, such as **Two people**. **Two people, tall** makes both boxes taller.", shot: "switch-scenes-4.webp", alt: "The New scene list, with Two people highlighted" },
+      { text: "To add a scene, press **+ New scene** under your scenes, then pick a type, such as **Two people**. **Two people, tall** makes both boxes taller and cuts off the sides of each camera, so sit near the middle.", shot: "switch-scenes-4.webp", alt: "The New scene list, with Two people highlighted" },
       { text: "To try your scenes before your guest comes, press **Add a practice guest**. Only you see it, and it's never recorded.", shot: "switch-scenes-5.webp", alt: "The people row, with Add a practice guest highlighted" },
     ],
     problems: [
@@ -764,13 +764,13 @@ export const HELP_GUIDES: HelpGuide[] = [
   {
     slug: "get-your-studio-ready",
     section: "making",
-    title: "Get your notes and videos ready before a show",
+    title: "Get your script and videos ready before a show",
     lead: "Write your teleprompter script and add your videos ahead of time, so everything is there when you record.",
     before: ["Use a computer. The teleprompter isn't on phones.", "Each studio keeps its own script. Your saved scripts are in all your studios."],
     steps: [
       { text: "In the menu, press **Studios**, then **Open** on the studio you'll use.", shot: "get-your-studio-ready-1.webp", alt: "Studios, with the Open button highlighted" },
       { text: "Press **Enter studio**. Nothing records until you press **Record**.", shot: "get-your-studio-ready-2.webp", alt: "Set up your studio, with Enter studio highlighted" },
-      { text: "On the right, press **Teleprompter** and type your script. Only you see it.", shot: "get-your-studio-ready-3.webp", alt: "The Teleprompter panel, with notes typed in the box" },
+      { text: "On the right, press **Teleprompter** and type your script. Only you see it.", shot: "get-your-studio-ready-3.webp", alt: "The Teleprompter panel, with a script typed in the box" },
       { text: "Press **Save as script**, name it for this show, then press **Save**.", shot: "get-your-studio-ready-4.webp", alt: "The script's name, with Save highlighted" },
       { text: "To use a script you saved, press **Scripts** above the box and pick it, like **Episode 13**. For a new one, press **Start a blank script**. We save what's there first.", shot: "get-your-studio-ready-5.webp", alt: "The Scripts button, with its list open and Episode 13 highlighted" },
       { text: "Turn on **Teleprompter** to see your words over the stage.", shot: "get-your-studio-ready-6.webp", alt: "The Teleprompter switch, turned on, with the words over the stage" },
