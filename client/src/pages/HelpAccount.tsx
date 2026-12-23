@@ -5,7 +5,7 @@ import { HelpArticle, HelpContact, HelpCta, HelpNote, HelpSection, HelpStep, Hel
 import { SiteFooter } from "@/components/SiteFooter";
 import { CreditCard } from "lucide-react";
 import { useRadioSwitch } from "@/lib/radioSwitch";
-import { ADDONS, CREDIT_PACKS, FREE_DISCOVERY, PLANS, cents } from "@shared/tokens";
+import { ADDONS, CREDIT_PACKS, FREE_DISCOVERY, PLANS, STUDIO_HOURS, cents } from "@shared/tokens";
 
 /**
  * The account menu's Plan & billing and Recently deleted. Prices and
@@ -27,7 +27,7 @@ export default function HelpAccount() {
         eyebrow="Help · Your account"
         title="Your plan, credits, and what you deleted"
         lead={<>Two things live in your account menu (press your photo, top right): <strong>Plan &amp; billing</strong> and <strong>Recently deleted</strong>.</>}
-        toc={[["#free", "Growth: what's free"], ["#plans", "Pōstify plans"], ["#credits", "Credits"], ["#discovery", "Discovery Pro"], ["#manage", "Manage billing"], ["#deleted", "Recently deleted"], ["#team", "Co-hosts and your team"], ["#support", "Help and contact"]]}
+        toc={[["#free", "Growth: what's free"], ["#plans", "Pōstify plans"], ["#credits", "Credits"], ["#discovery", "Discovery Pro"], ["#manage", "Manage billing"], ["#deleted", "Recently deleted"], ["#team", "Co-hosts and your team"], ["#studio-hours", "Studio hours"], ["#support", "Help and contact"]]}
       >
         <HelpSection n={1} id="free" title="Growth: what's free">
           <p>Growth is the free plan. Your SmartLink, podcast hosting and Ask my show are free, always, and your first Pōstify episode is free too. {pro.name} is included with {PLANS.pro.name}, and is a {cents(pro.cents)} a month add-on on {PLANS.creator.name}. For brands and event planners, Discovery is free.</p>
@@ -94,7 +94,16 @@ export default function HelpAccount() {
           <p className="mt-2">Not with their own logins yet. An account belongs to one email address, and each sign-in sends a 6-digit code to that address. If your team uses a shared show email, everyone who reads it can sign in. Separate team logins are on our list; if you need one now, write to us.</p>
         </HelpSection>
 
-        <HelpContact n={8} />
+        <HelpSection n={8} id="studio-hours" title="Studio hours">
+          <p>Studio hours aren't credits. They're the time your Studio records or is live each month: {STUDIO_HOURS.growth} hours on Growth, {STUDIO_HOURS.creator} on {PLANS.creator.name} and {STUDIO_HOURS.pro} on {PLANS.pro.name}.</p>
+          <ul className="mt-3 list-disc space-y-2 pl-5">
+            <li><strong>Recording</strong> counts its real time: an hour is 1 hour.</li>
+            <li><strong>Live time counts double:</strong> an hour live is 2 hours, whether you record it too or not.</li>
+          </ul>
+          <p className="mt-3">A show that's running is never stopped. When they're used up, you can't press Record or Go live again until the 1st of next month, or until you upgrade. See what's left in <strong>Plan &amp; billing</strong>.</p>
+        </HelpSection>
+
+        <HelpContact n={9} />
 
         <HelpCta icon={CreditCard} text="Your plan, credits and Discovery Pro are in one place." label="Open Plan & billing" href="/host/dashboard/billing" />
       </HelpArticle>

@@ -471,6 +471,14 @@ export const HELP_INDEX: HelpEntry[] = [
     category: "start",
   },
   {
+    title: "Studio hours: how recording and live time count",
+    summary: "Recording counts its real time. Live time counts double: an hour live is 2 Studio hours. See what's left in Plan & billing.",
+    href: "/help/account#studio-hours",
+    keywords: "studio hours time left month live counts double recording limit used up can't record can't go live growth scale pro reset first of month",
+    audience: "podcasters",
+    category: "start",
+  },
+  {
     title: "Discovery Pro",
     summary: "100 searches, 25 full profiles and 50 contact emails a month, instead of 10, 5 and 10. Add it in Plan & billing.",
     href: "/help/account#discovery",
