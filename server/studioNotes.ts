@@ -11,7 +11,7 @@
 // saved script, and the window is told. Older versions are kept too: the last 10, for 30 days (studioScripts.ts).
 import { storage } from "./storage.js";
 import { keepsMost } from "../shared/studioText.js";
-import { COPY, dropVersions, getIn, keepAsScript, keepVersion, later, oneAtATime, setIn, versionsOf } from "./studioScripts.js";
+import { bestEffort, COPY, dropVersions, getIn, keepAsScript, keepVersion, later, oneAtATime, setIn, versionsOf } from "./studioScripts.js";
 
 export type Notes = { text: string; at: string };
 /** `by`, `n`: the window that saved it, and its count of saves, so one that arrives late never goes over a newer one. */
@@ -70,11 +70,11 @@ export async function saveNotes(studioId: number, asked: string | undefined, act
       const most = keepsMost(cur.text, text);
       const unseen = !mine && (info.base === undefined ? !!cur.by || !most : info.base !== cur.at);
       if (info.keep || (unseen && !text.includes(cur.text))) {
-        const s = await keepAsScript(q, studioId, cur.text, COPY, info.tz);
-        replaced = { name: s.name, text: cur.text };
+        const s = await bestEffort(q, (own) => keepAsScript(own, studioId, cur.text, COPY, info.tz));
+        if (s) replaced = { name: s.name, text: cur.text };
       }
       // Not on every pause in typing: when it was somebody else's or most of it goes, else once in a while.
-      const last = (await versionsOf(studioId, "notes", to, q))[0];
+      const last = (await bestEffort(q, (own) => versionsOf(studioId, "notes", to, own)))?.[0];
       if (replaced || unseen || !most || !last || Date.now() - Date.parse(last.savedAt) > 5 * 60_000) await keepVersion(q, studioId, "notes", to, cur);
     }
     const n: Stored = { text, at: later(cur?.at), ...(info.win ? { by: info.win, n: info.n ?? 0 } : {}) };

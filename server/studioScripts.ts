@@ -6,6 +6,8 @@
 //   studio_text_versions     text that was replaced or deleted: the last 10 of each, for 30 days, so it can come back.
 import crypto from "node:crypto";
 import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/postgres-js";
+import type { Sql, TransactionSql } from "postgres";
 import { db, inTransaction, schemaIsReady } from "./storage.js";
 import { mergeOldList, keepsMost, type Script } from "../shared/studioText.js";
 
@@ -28,9 +30,36 @@ function ensure(): Promise<void> {
   })().catch((e) => { ready = null; throw e; }));
 }
 
-/** One change at a time to a studio's notes and scripts. Inside, only `q` may be used, never `storage`. */
+/** The reason only: the whole message lists what was being saved, and that's their words. */
+const warn = (e: unknown) => console.error("[studio notes] couldn't keep an older copy:", String(((e as { cause?: Error })?.cause ?? (e as Error))?.message ?? e).split("\n")[0].slice(0, 200));
+/**
+ * What was just typed matters most, live on air above all. A part that fails or is slow is undone on its own (the
+ * driver's own savepoint: an error in the outer transaction would fail all of it, even one we catch), and the save goes on.
+ */
+export async function bestEffort<T>(q: Q, fn: (q: Q) => Promise<T>): Promise<T | undefined> {
+  try {
+    const client = (q as unknown as { $client: TransactionSql & { options: unknown } }).$client;
+    return (await client.savepoint(async (part) => {
+      const own = drizzle(Object.assign(part, { options: client.options }) as unknown as Sql) as unknown as Q; // drizzle reads the settings, which a savepoint's client lacks
+      await own.execute(sql`select set_config('lock_timeout', '1500ms', true), set_config('statement_timeout', '2500ms', true)`);
+      const r = await fn(own);
+      await own.execute(sql`SET LOCAL lock_timeout TO DEFAULT`);
+      await own.execute(sql`SET LOCAL statement_timeout TO DEFAULT`);
+      return r;
+    })) as T;
+  } catch (e) {
+    warn(e);
+    return undefined;
+  }
+}
+
+/**
+ * One change at a time to a studio's notes and scripts. Inside, only `q` may be used, never `storage`. With the table of
+ * older versions missing, or slow to make, the save still goes through.
+ */
 export async function oneAtATime<T>(studioId: number, fn: (q: Q) => Promise<T>): Promise<T> {
-  await ensure();
+  await schemaIsReady();
+  await Promise.race([ensure().catch(warn), new Promise<void>((r) => { setTimeout(r, 2000).unref(); })]);
   return inTransaction(async (tx) => {
     const q = tx as unknown as Q;
     await q.execute(sql`SELECT pg_advisory_xact_lock(48233, ${studioId})`);
@@ -44,8 +73,11 @@ export const setIn = async (q: Q, key: string, value: string): Promise<void> => 
 export const later = (after = ""): string => { const n = new Date().toISOString(); return n > after ? n : new Date(Date.parse(after) + 1).toISOString(); };
 
 export type Version = { text: string; name: string; at: string; savedAt: string; gone: boolean };
-/** Keeps text that's about to be replaced or deleted. What's over 30 days old goes, for every studio. */
+/** Keeps text that's about to be replaced or deleted. What's over 30 days old goes, for every studio. Never stops the save. */
 export async function keepVersion(q: Q, studioId: number, kind: "notes" | "script", ref: string, v: { text: string; name?: string; at: string }, gone = false): Promise<void> {
+  await bestEffort(q, (own) => insertVersion(own, studioId, kind, ref, v, gone));
+}
+async function insertVersion(q: Q, studioId: number, kind: string, ref: string, v: { text: string; name?: string; at: string }, gone: boolean): Promise<void> {
   const now = new Date();
   if (v.text.trim() || gone) {
     await q.execute(sql`insert into studio_text_versions (studio_id, kind, ref, name, text, at, saved_at, gone) values (${studioId}, ${kind}, ${ref}, ${v.name ?? ""}, ${v.text}, ${v.at}, ${now.toISOString()}, ${gone})`);
@@ -54,15 +86,14 @@ export async function keepVersion(q: Q, studioId: number, kind: "notes" | "scrip
   await q.execute(sql`delete from studio_text_versions where saved_at < ${new Date(now.getTime() - KEEP_MS).toISOString()}`);
 }
 export async function versionsOf(studioId: number, kind: "notes" | "script", ref: string, q: Q = db): Promise<Version[]> {
-  await ensure();
+  if (q === db) await ensure();
   const since = new Date(Date.now() - KEEP_MS).toISOString();
   return rowsOf<{ text: string; name: string; at: string; saved_at: string; gone: boolean }>(await q.execute(sql`select text, name, at, saved_at, gone from studio_text_versions where studio_id = ${studioId} and kind = ${kind} and ref = ${ref} and saved_at >= ${since} order by id desc limit ${KEEP}`))
     .map((r) => ({ text: r.text, name: r.name, at: r.at, savedAt: r.saved_at, gone: r.gone }));
 }
 /** The host deleted that saved studio: its older notes go with it. */
 export async function dropVersions(studioId: number, ref: string): Promise<void> {
-  await ensure();
-  await db.execute(sql`delete from studio_text_versions where studio_id = ${studioId} and kind = 'notes' and ref = ${ref}`);
+  await ensure().then(() => db.execute(sql`delete from studio_text_versions where studio_id = ${studioId} and kind = 'notes' and ref = ${ref}`)).catch(warn);
 }
 
 const key = (studioId: number) => `studio-scripts:${studioId}`;
@@ -149,7 +180,8 @@ export async function saveOldList(studioId: number, raw: unknown): Promise<Saved
   return oneAtATime(studioId, async (q) => {
     const list = await listIn(q, studioId);
     const gone: Record<string, string> = {};
-    for (const r of rowsOf<{ ref: string; saved_at: string }>(await q.execute(sql`select ref, max(saved_at) saved_at from studio_text_versions where studio_id = ${studioId} and kind = 'script' and gone group by ref`))) gone[r.ref] = r.saved_at;
+    const dead = await bestEffort(q, async (own) => rowsOf<{ ref: string; saved_at: string }>(await own.execute(sql`select ref, max(saved_at) saved_at from studio_text_versions where studio_id = ${studioId} and kind = 'script' and gone group by ref`)));
+    for (const r of dead ?? []) gone[r.ref] = r.saved_at;
     const m = mergeOldList(list, sent, gone);
     if ([...m.changed.map((c) => c.after), ...m.list.slice(0, m.added)].some((x) => x.text.length > MAX_TEXT)) return { error: TOO_LONG };
     if (m.added && m.list.filter((x) => !x.id.startsWith("copy-")).length > MAX) return { error: TOO_MANY };
