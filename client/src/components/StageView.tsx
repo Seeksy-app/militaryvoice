@@ -10,6 +10,8 @@ import {
   type RemoteParticipant,
   type RemoteTrack,
   type RemoteTrackPublication,
+  ConnectionQuality,
+  type Participant,
 } from "livekit-client";
 import { fromCaptioner, readCaption, speakerLabel, type CaptionLine } from "@/components/captions/LiveCaptions";
 import { isOffStage } from "@/components/room/offStage";
@@ -120,6 +122,18 @@ export interface StageTile {
   photoFill?: boolean;
   /** A host or co-host: placed after the guests. */
   host?: boolean;
+  /** Their connection has gone: LiveKit says so, and nothing is arriving from them. LiveKit itself keeps them for ~20 seconds. */
+  lost?: boolean;
+}
+
+/** Everything arriving from someone, in bytes: whether they're really still sending. */
+async function bytesFrom(p: RemoteParticipant): Promise<number> {
+  let n = 0;
+  for (const pub of Array.from(p.trackPublications.values())) {
+    const report = await (pub.track as RemoteTrack | undefined)?.getRTCStatsReport().catch(() => undefined);
+    report?.forEach((s: { type?: string; bytesReceived?: number }) => { if (s.type === "inbound-rtp") n += s.bytesReceived ?? 0; });
+  }
+  return n;
 }
 
 /**
@@ -186,6 +200,30 @@ export function useStageRoom(
       }
     };
 
+    // A connection that has died (a closed laptop, dead Wi-Fi). LiveKit says "lost" within seconds but only takes the
+    // person out after about 20, and their last frame would stay up all that time. Its "lost" is checked against what is
+    // really arriving, so a person counts again the moment their sound or picture does.
+    const lost = new Set<string>();
+    const watching = new Map<string, number>();
+    const watchLost = (quality: ConnectionQuality, p: Participant) => {
+      if (!splitScreen || cancelled || quality !== ConnectionQuality.Lost || p === room.localParticipant || watching.has(p.identity)) return;
+      const them = p as RemoteParticipant;
+      const stop = () => { window.clearInterval(watching.get(p.identity)); watching.delete(p.identity); if (lost.delete(p.identity) && !cancelled) snapshot(); };
+      let before = -1;
+      watching.set(p.identity, window.setInterval(() => {
+        if (room.remoteParticipants.get(p.identity) !== them) { stop(); return; }
+        void bytesFrom(them).then((now) => {
+          if (cancelled || !watching.has(p.identity)) return;
+          const arriving = before >= 0 && now > before;
+          const quiet = before >= 0 && now === before;
+          before = now;
+          if (arriving && lost.has(p.identity)) { lost.delete(p.identity); snapshot(); }
+          if (them.connectionQuality !== ConnectionQuality.Lost) { stop(); return; }
+          if (quiet && !lost.has(p.identity)) { lost.add(p.identity); snapshot(); }
+        });
+      }, 500));
+    };
+
     const snapshot = () => {
       const next: StageTile[] = [];
       room.remoteParticipants.forEach((p: RemoteParticipant) => {
@@ -220,6 +258,7 @@ export function useStageRoom(
           // source meant to be composited, not a shortcoming. It gets keyed
           // here so she sits on our stage instead of a wall of green.
           keyed: p.attributes?.avatar === "1",
+          ...(lost.has(p.identity) ? { lost: true } : {}),
         });
       });
       next.sort((a, b) => a.identity.localeCompare(b.identity));
@@ -239,6 +278,7 @@ export function useStageRoom(
       .on(RoomEvent.ParticipantAttributesChanged, snapshot)
       .on(RoomEvent.ParticipantNameChanged, snapshot)
       .on(RoomEvent.ActiveSpeakersChanged, snapshot)
+      .on(RoomEvent.ConnectionQualityChanged, watchLost)
       .on(RoomEvent.RoomMetadataChanged, readMeta)
       .on(RoomEvent.DataReceived, (payload: Uint8Array, p, _k, topic?: string) => {
         // An interim line replaces the one before it until the final one; a blank one clears it. Only the room's
@@ -285,6 +325,7 @@ export function useStageRoom(
     return () => {
       cancelled = true;
       window.clearTimeout(again);
+      watching.forEach((t) => window.clearInterval(t));
       void room.disconnect();
       roomRef.current = null;
     };

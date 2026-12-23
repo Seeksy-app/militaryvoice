@@ -219,7 +219,7 @@ export function RoomPicture({
   // covers this page's own connection dropping.
   const [joined, setJoined] = useState(false);
   useEffect(() => { if (connected) setJoined(true); }, [connected]);
-  const isAway = joined && awayNow(people.length, live, sceneOf(look, live));
+  const isAway = joined && awayNow(people.filter((t) => !t.lost).length, live, sceneOf(look, live));
 
   const besideCorner = useBesideCorner(root, !!banner);
   // Who a full-frame picture draws (everyone else is still heard).
@@ -234,6 +234,8 @@ export function RoomPicture({
         <>
           <AwayScreen away={away} bg={bg} color={style?.brandColor} font={style?.font} />
           <TickerOverlay text={ticker} />
+          {/* Anyone still here lost their connection: heard again the moment it's back. */}
+          <HiddenVoices tiles={people} muted={muted} />
         </>
       ) : full ? (
         <>
