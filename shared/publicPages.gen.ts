@@ -6881,7 +6881,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "You can step off too. Your own card has Mute and Backstage. Press Backstage and you leave the picture, the recording and the live show, but you stay in the studio. Your mic stays as it was, and only people in the studio can hear you. If a guest is on stage, they fill the picture. If you're sharing your screen, it stays up without you. Wait for your card to say Backstage before you talk off the air. Press On stage on your card to come back."
+    "You can step off too. Your own card has Mute and Backstage. Press Backstage and you leave the picture, the recording and the live show, but you stay in the studio. Your mic stays as it was, and only people in the studio can hear you. If a guest is on stage, they fill the picture. If you're sharing your screen, it stays up without you. Wait for your card to say Backstage before you talk off the air. Press On stage on your card to come back. You can close the \"You're backstage\" note with its X."
    ],
    [
     "p",
@@ -6889,7 +6889,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "When nobody is on stage, your show's cover or logo, its name and \"We'll be right back\" fill the picture. Your recording and live show keep running. The screen goes away as soon as someone is back on stage."
+    "When nobody is on stage and no screen is shared, your show's cover or logo, its name and \"We'll be right back\" fill the picture. Your recording and live show keep running. The screen goes away as soon as someone is back on stage or shares a screen."
    ],
    [
     "h2",
