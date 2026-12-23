@@ -226,7 +226,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "What your studio saves by itself",
     summary: "Each studio's own notes, your teleprompter scripts, scenes, logo, backgrounds, videos, sounds, music, uploads and slides all save on their own and open on any computer.",
     href: "/help/studio#saves",
-    keywords: "save saved autosave automatically saved teleprompter notes script media scenes logo background music sounds slides uploads lose lost any computer couldn't save that different notes each studio wrong script",
+    keywords: "save saved autosave automatically saved teleprompter notes script media scenes logo background music sounds slides uploads lose lost any computer couldn't save that different notes each studio wrong script missing script gone disappeared two windows replaced notes put it back",
     audience: "podcasters",
     category: "making",
   },

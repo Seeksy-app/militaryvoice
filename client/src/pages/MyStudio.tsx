@@ -46,7 +46,7 @@ import { CopyLinkButton } from "@/components/WatchLink";
 import { RoomStage } from "@/components/RoomStage";
 import { YoutubeKeyForm, useYoutubeKey, useYoutubeConnectResult, youtubeConnectHref } from "@/components/ConnectYoutube";
 import { GoLiveLinkedinRow, linkedinOn, useLinkedin, useLinkedinConnectResult } from "@/components/ConnectLinkedin";
-import { PrompterNews, PrompterOverlay, PrompterSwitch, ScriptsBar, notesStudioChanged, usePrompter, useStudioNotes, type NotesSync } from "@/components/room/Teleprompter";
+import { NotesSwapLine, PrompterNews, PrompterOverlay, PrompterSwitch, ScriptsBar, notesStudioChanged, usePrompter, useStudioNotes, type NotesSync } from "@/components/room/Teleprompter";
 import { pdfToPictures, useDeck } from "@/components/room/slides";
 import { NewVersionBar } from "@/components/NewVersionBar";
 import { STUDIO_HOURS_KEY, StudioHoursBar } from "@/components/StudioHoursBar";
@@ -764,7 +764,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
   });
   const [picked, setPicked] = useState<Tab | null>(null);
   const noteKey = owner ? String(studio?.id ?? "mine") : roomName;
-  const { text: notes, setText: setNotes, sync: notesSync, ready: notesReady, key: scriptKey } = useStudioNotes(noteKey, owner && !!studio?.id);
+  const { text: notes, setText: setNotes, sync: notesSync, ready: notesReady, key: scriptKey, swap: notesSwap, putBack: notesPutBack, closeSwap: notesSwapClose } = useStudioNotes(noteKey, owner && !!studio?.id);
   // One name for it (Andrew, 22 Nov: "just put teleprompter on there on the sidebar, and if it's turned on,
   // then maybe turn it green"). Guests have no prompter, so theirs stays Notes.
   const [prompterPrefs] = usePrompter(noteKey);
@@ -1073,7 +1073,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {tab === "sounds" && v3 && <SoundsPanel kit={kit} />}
             {tab === "tips" && v3 && owner && <TipsPanel />}
             {tab === "people" && <PeoplePanel owner={owner} studio={studio} onCopy={copyInvite} kit={kit} meKey={meKey} showArt={!!logo} />}
-            {tab === "notes" && <NotesPanel roomKey={noteKey} text={notes} setText={setNotes} prompter={owner} sync={owner ? notesSync : undefined} ready={notesReady} scriptKey={scriptKey} />}
+            {tab === "notes" && <NotesPanel roomKey={noteKey} text={notes} setText={setNotes} prompter={owner} sync={owner ? notesSync : undefined} ready={notesReady} scriptKey={scriptKey} swapLine={<NotesSwapLine swap={notesSwap} putBack={notesPutBack} close={notesSwapClose} />} />}
             {tab === "chat" && <ChatPanel />}
           </div>
           <nav className={`flex w-[96px] shrink-0 flex-col items-center gap-1 pt-3 ${rail.hidden ? "" : "border-l border-[#eef0f4]"}`} aria-label="Panels">
@@ -2045,7 +2045,7 @@ function Switch({ on, onChange, label, testId }: { on: boolean; onChange: (on: b
   );
 }
 
-function NotesPanel({ roomKey, text, setText, prompter, sync, ready, scriptKey }: { roomKey: string; text: string; setText: (t: string) => void; prompter: boolean; sync?: NotesSync; ready: boolean; scriptKey: string }) {
+function NotesPanel({ roomKey, text, setText, prompter, sync, ready, scriptKey, swapLine }: { swapLine: ReactNode; roomKey: string; text: string; setText: (t: string) => void; prompter: boolean; sync?: NotesSync; ready: boolean; scriptKey: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <PanelHead title={prompter ? "Teleprompter" : "Notes"} line={sync === undefined ? "Only you see these. They stay on this computer." : "Only you see these. Each studio keeps its own, and they're here on any computer."} />
@@ -2054,6 +2054,7 @@ function NotesPanel({ roomKey, text, setText, prompter, sync, ready, scriptKey }
           {sync === "saving" ? "Saving…" : sync === "saved" ? "Saved to your studio" : "Couldn't save just now. It's kept on this computer, and we'll try again when you type."}
         </p>
       )}
+      {swapLine}
       {prompter && <PrompterSwitch roomKey={roomKey} text={text} />}
       {/* Saved scripts live on the studio, so only when Notes are saved there (the owner). */}
       {prompter && sync !== undefined && ready && <ScriptsBar key={scriptKey} roomKey={scriptKey} text={text} setText={setText} />}

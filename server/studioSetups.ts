@@ -15,7 +15,8 @@ import { assetsOf, clean, freshLook, getLook, saveLook, type Look } from "./room
 import { studioShow } from "./hostShows.js";
 import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
 import { freeName, templateById } from "../shared/studioTemplates.js";
-import { adoptNotes, copyNotes, dropNotes, startNotes } from "./studioNotes.js";
+import { adoptNotes, copyNotes, dropNotes, saveNotes, startNotes } from "./studioNotes.js";
+import { deleteScript, goodId, MAX_TEXT, saveOldList, saveScript, versionsOf, type Saved } from "./studioScripts.js";
 
 // Since 28 Nov (Andrew: "Yes, build it" to exports/studios-mockup) each saved setup is a studio on the Studios page, with
 // a status: a draft until it's recorded or goes live. Opening a template or a blank one makes its row straight away
@@ -433,6 +434,48 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     };
     await storage.setSetting(startersKey(s.id), JSON.stringify(next));
     res.json(next);
+  });
+
+  // Notes and saved scripts, safe with two windows open (23 Dec; studioNotes.ts, studioScripts.ts). Reading them is as before.
+  const said = (res: import("express").Response, out: Saved | null) => (!out ? res.status(400).json({ message: "Those scripts didn't come through." }) : "error" in out ? res.status(400).json({ message: out.error }) : res.json(out));
+  /** Saves the notes: { text, setup } as before, with base, win, n, tz and keep (SaveInfo). */
+  app.put("/api/host/my-studio/notes/text", control, async (req, res) => {
+    const s = await studio(req, res);
+    if (!s) return;
+    const b = req.body ?? {}, str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : undefined);
+    if (typeof b.text !== "string") return res.status(400).json({ message: "Those notes didn't come through." });
+    if (b.text.length > MAX_TEXT) return res.status(400).json({ message: "Your notes are too long to save. Make them a little shorter." });
+    const o = await openSetup(s.id);
+    const n = await saveNotes(s.id, str(b.setup, 40) ?? "", o.active, o.ids, b.text, { base: str(b.base, 40) ?? "", win: str(b.win, 40), n: Number.isFinite(b.n) ? Number(b.n) : 0, tz: str(b.tz, 60), keep: b.keep === true });
+    if (!n) return res.status(404).json({ message: "That studio isn't there any more.", gone: true });
+    res.json({ ...n, active: o.active });
+  });
+  /** What the notes said before, newest first: the last 10, for 30 days. ?setup= for another of their studios. */
+  app.get("/api/host/my-studio/notes/versions", control, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const s = await studio(req, res);
+    if (!s) return;
+    const o = await openSetup(s.id), want = typeof req.query.setup === "string" ? req.query.setup : o.active;
+    if (want && want !== o.active && !o.ids.includes(want)) return res.status(404).json({ message: "That studio isn't there any more." });
+    res.json({ setup: want, versions: (await versionsOf(s.id, "notes", want)).map(({ text, savedAt }) => ({ text, savedAt })) });
+  });
+  /** One script: { name, text, seen, tz }. A new id makes a new one. */
+  app.put("/api/host/my-studio/scripts/:id", control, async (req, res) => {
+    const s = await studio(req, res);
+    if (!s) return;
+    if (!goodId(req.params.id) || typeof req.body?.text !== "string") return said(res, null);
+    said(res, await saveScript(s.id, { id: req.params.id, name: req.body.name, text: req.body.text, seen: req.body.seen }, req.body.tz));
+  });
+  app.delete("/api/host/my-studio/scripts/:id", control, async (req, res) => {
+    const s = await studio(req, res);
+    if (!s) return;
+    said(res, goodId(req.params.id) ? await deleteScript(s.id, req.params.id) : null);
+  });
+  /** The whole list, from a window opened before this. It never deletes. */
+  app.put("/api/host/my-studio/scripts", control, async (req, res) => {
+    const s = await studio(req, res);
+    if (!s) return;
+    said(res, await saveOldList(s.id, req.body?.scripts));
   });
 
   /**

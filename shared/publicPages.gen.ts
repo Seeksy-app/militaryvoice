@@ -6993,7 +6993,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a Notes and teleprompter: your notes save as you type, and Saved to your studio shows when they're in. Each studio keeps its own notes, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, its notes go too, and your saved scripts stay. See Get your notes and videos ready before a show."
+    "a Notes and teleprompter: your notes save as you type, and Saved to your studio shows when they're in. Each studio keeps its own notes, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, its notes go too, and your saved scripts stay. If your studio is open in two windows and both have different notes, nothing is lost: the other notes go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your notes and videos ready before a show."
    ],
    [
     "p",

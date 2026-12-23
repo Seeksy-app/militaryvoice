@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepsMost } from "@shared/studioText";
 import { Check, ChevronDown, FileText, GripVertical, Loader2, Maximize2, Minimize2, Minus, Pause, PictureInPicture2, Play, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
@@ -33,12 +34,19 @@ function useStored<T>(k: string, d: T): [T, (v: T) => void] {
 
 export type NotesSync = "" | "saving" | "saved" | "error";
 const NOTES_URL = "/api/host/my-studio/notes";
+/** This window, so the studio can tell its saves from another window's. */
+const WIN = Math.random().toString(36).slice(2, 12);
+const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return ""; } };
 
 /** Said after the room was given a saved studio, or saved as a new one, so Notes know whose they are from then on. */
 export const notesStudioChanged = () => window.dispatchEvent(new Event("mv-notes-studio"));
 
-type Waiting = { text: string; setup: string };
-type FromServer = { text?: string; at?: string; setup?: string; active?: string };
+type Waiting = { text: string; setup: string; keep?: boolean };
+type FromServer = { text?: string; at?: string; setup?: string; active?: string; replaced?: { name: string; text: string } };
+/** Text that isn't in Notes any more, for Put it back. `kept`: it was another window's, and it's a script now. `script`: the one it was on. */
+export type NotesSwap = { text: string; kept: boolean; script?: string } | null;
+/** Which saved script is in Notes, per studio, on this computer (ScriptsBar). */
+const markKey = (roomKey: string, setup: string) => `mv-prompter-script-${setup ? `${roomKey}-${setup}` : roomKey}`;
 
 /**
  * The studio's notes, which are also the teleprompter's script. The old key held a plain string.
@@ -47,8 +55,10 @@ type FromServer = { text?: string; at?: string; setup?: string; active?: string 
  * and every save says which one it was typed in, so a tab left open can't write over another studio's. Nothing shows,
  * and nothing can be typed, until that's known (`ready`): the last studio's script must never flash up or be saved here.
  * This computer's copy is used only when the server can't be reached.
+ * Two windows can be open on one studio (23 Dec): each save says which text this window last had, so the server keeps
+ * whatever another window wrote as a script, and `swap` says so here, with the way to put it back.
  */
-export function useStudioNotes(roomKey: string, server = false): { text: string; setText: (t: string) => void; sync: NotesSync; ready: boolean; key: string } {
+export function useStudioNotes(roomKey: string, server = false): { text: string; setText: (t: string) => void; sync: NotesSync; ready: boolean; key: string; swap: NotesSwap; putBack: () => void; closeSwap: () => void } {
   const base = `mv-room-notes-${roomKey}`;
   const [setup, setSetup] = useState<string | null>(null);
   const open = useRef<string | null>(null);
@@ -57,25 +67,42 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
   const local = (k: string) => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
   const keep = (k: string, t: string) => { try { localStorage.setItem(k, t); } catch { /* private window */ } };
   const [v, setV] = useState(() => (server ? "" : local(base)));
+  const now = useRef(v);
+  now.current = v;
   const [sync, setSync] = useState<NotesSync>("");
+  const [swap, setSwap] = useState<NotesSwap>(null);
+  const qc = useQueryClient();
+  const seen = useRef<Record<string, string>>({}); // by studio: when the text this window last had was saved
+  const count = useRef(0);
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef<Waiting | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pullRef = useRef<(carry?: boolean) => Promise<void>>(async () => {});
 
-  const save = useCallback(async (p: Waiting, keepalive = false) => {
+  const send = useCallback(async (p: Waiting, keepalive: boolean) => {
+    if (!keepalive && pending.current !== p) return; // something newer is waiting: that one goes
     setSync("saving");
     try {
-      const r = await fetch(NOTES_URL, { method: "PUT", credentials: "include", keepalive, headers: { "content-type": "application/json" }, body: JSON.stringify(p) });
+      const r = await fetch(`${NOTES_URL}/text`, { method: "PUT", credentials: "include", keepalive, headers: { "content-type": "application/json" }, body: JSON.stringify({ ...p, base: seen.current[p.setup] ?? "", win: WIN, n: ++count.current, tz: zone() }) });
       // That studio was deleted in another window: show the one the room is in.
-      if (r.status === 404) { if (pending.current === p) pending.current = null; setSync(""); void pullRef.current(); return; }
+      if (r.status === 404 && ((await r.json().catch(() => ({}))) as { gone?: boolean }).gone) { if (pending.current === p) pending.current = null; setSync(""); void pullRef.current(); return; }
       if (!r.ok) throw new Error(String(r.status));
       const s = (await r.json()) as FromServer;
+      if (s.setup !== undefined && s.at) seen.current[s.setup] = s.at;
+      if (s.replaced) { setSwap({ text: s.replaced.text, kept: true }); void qc.invalidateQueries({ queryKey: [SCRIPTS_URL] }); }
       if (pending.current === p) pending.current = null;
       setSync(pending.current === null ? "saved" : "saving");
       // The room is in another studio by now (opened in another window): show that one's.
       if (pending.current === null && s.active !== undefined && s.active !== p.setup) void pullRef.current();
     } catch { setSync("error"); }
-  }, []);
+  }, [qc]);
+  // One at a time, in order; only the page closing doesn't wait.
+  const save = useCallback((p: Waiting, keepalive = false) => {
+    if (keepalive) return send(p, true);
+    const next = sending.current.then(() => send(p, false));
+    sending.current = next;
+    return next;
+  }, [send]);
 
   // A guest's notes stay on their computer.
   useEffect(() => { if (!server) setV(local(base)); }, [server, base]);
@@ -91,6 +118,7 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
     };
     const pull = async (carry = false) => {
       if (pending.current !== null && !carry) return;
+      const before = count.current;
       const stop = new AbortController();
       const t = setTimeout(() => stop.abort(), 8000);
       try {
@@ -98,13 +126,15 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
         if (!r.ok) throw new Error(String(r.status));
         const s = (await r.json()) as FromServer;
         if (gone) return;
+        if (!carry && open.current !== null && count.current !== before) return; // saved since we asked: this answer is old
         const id = s.setup ?? "";
         const typed = pending.current as Waiting | null;
         if (typed !== null) {
           if (!carry) return;
           // Typed before the room had its saved studio: it belongs to that one, unless that one has other notes of its own.
-          if (typed.setup !== "" || (s.text?.trim() && s.text !== shown.current)) { await save(typed); if (!gone && pending.current === null) show(id, s.text ?? ""); return; }
+          if (typed.setup !== "" || (s.text?.trim() && s.text !== shown.current)) { await save(typed); if (!gone && pending.current === null) { seen.current[id] = s.at ?? ""; show(id, s.text ?? ""); } return; }
           const p = { text: typed.text, setup: id };
+          seen.current[id] = s.at ?? "";
           pending.current = p;
           show(id, p.text);
           void save(p);
@@ -112,6 +142,14 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
         }
         // First time: this computer's notes go up.
         const old = s.at ? "" : local(keyOf(id)) || local(base);
+        // Changed in another window since this one last had it, and most of it went: say so, and offer it back.
+        const had = open.current === id ? now.current : "";
+        if (s.at && had.trim() && had !== (s.text ?? "") && !keepsMost(had, s.text ?? "")) {
+          // These words aren't that script's: "Save changes" would write them over it.
+          setSwap({ text: had, kept: false, script: read(markKey(roomKey, id), "") }); write(markKey(roomKey, id), "");
+        }
+        else if (open.current !== id) setSwap(null);
+        seen.current[id] = s.at ?? "";
         show(id, s.at ? s.text ?? "" : old);
         if (old.trim()) { const p = { text: old, setup: id }; pending.current = p; void save(p); } else if (s.at) setSync("saved");
       } catch {
@@ -121,13 +159,14 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
     };
     pullRef.current = pull;
     void pull();
-    const focus = () => { if (document.visibilityState === "visible") void pull(); };
+    // The saved scripts too: another window may have saved or deleted one.
+    const focus = () => { if (document.visibilityState !== "visible") return; void pull(); void qc.invalidateQueries({ queryKey: [SCRIPTS_URL] }); };
     const changed = () => void pull(true);
     window.addEventListener("focus", focus);
     document.addEventListener("visibilitychange", focus);
     window.addEventListener("mv-notes-studio", changed);
     return () => { gone = true; window.removeEventListener("focus", focus); document.removeEventListener("visibilitychange", focus); window.removeEventListener("mv-notes-studio", changed); };
-  }, [server, base, keyOf, save]);
+  }, [server, base, keyOf, save, qc, roomKey]);
 
   // Anything still waiting goes up when the page closes.
   useEffect(() => {
@@ -147,7 +186,19 @@ export function useStudioNotes(roomKey: string, server = false): { text: string;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { if (pending.current !== null) void save(pending.current); }, 800);
   }, [server, base, keyOf, save]);
-  return { text: v, setText, sync, ready: !server || setup !== null, key: setup ? `${roomKey}-${setup}` : roomKey };
+  const putBack = useCallback(() => {
+    const id = open.current;
+    if (!swap || id === null) return;
+    const p: Waiting = { text: swap.text, setup: id, keep: true };
+    const typed = pending.current;
+    if (timer.current) clearTimeout(timer.current);
+    setSwap(null); setV(p.text); keep(keyOf(id), p.text); write(markKey(roomKey, id), swap.script ?? "");
+    // What's typed and not saved yet goes up first, so it's kept as a script too.
+    if (typed) void save(typed);
+    void sending.current.then(() => { pending.current = p; return save(p); });
+  }, [swap, keyOf, save, roomKey]);
+  const closeSwap = useCallback(() => setSwap(null), []);
+  return { text: v, setText, sync, ready: !server || setup !== null, key: setup ? `${roomKey}-${setup}` : roomKey, swap, putBack, closeSwap };
 }
 
 export const usePrompter = (roomKey: string) => useStored<Prefs>(`mv-prompter-${roomKey}`, PREFS);
@@ -196,10 +247,11 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   const [sure, setSure] = useState<string>(""); // the script a Delete is waiting to be confirmed for
   const [then, setThen] = useState<StudioScript | null>(null); // put this in Notes once the new one is saved
 
-  const put = async (next: StudioScript[]) => {
+  // One script at a time, by its id (23 Dec): this window's list may be old, so it's never sent.
+  const change = async (method: "PUT" | "DELETE", id: string, body?: { name: string; text: string; seen?: string }) => {
     setBusy(true); setErr("");
     try {
-      const r = await fetch(SCRIPTS_URL, { method: "PUT", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ scripts: next }) });
+      const r = await fetch(`${SCRIPTS_URL}/${id}`, { method, credentials: "include", headers: { "content-type": "application/json" }, body: body ? JSON.stringify({ ...body, tz: zone() }) : undefined });
       const j = (await r.json().catch(() => ({}))) as { scripts?: StudioScript[]; message?: string };
       if (!r.ok || !j.scripts) throw new Error(j.message || "That didn't save. Try again.");
       qc.setQueryData([SCRIPTS_URL], { scripts: j.scripts });
@@ -208,16 +260,16 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   };
   const saveNew = async () => {
     const name = (naming ?? "").trim() || firstLine(text) || "Untitled script";
-    const x: StudioScript = { id: newId(), name, text, at: new Date().toISOString() };
-    if (await put([x, ...list])) { setCurrentId(x.id); setNaming(null); if (then) { use(then); setThen(null); } }
+    const id = newId();
+    if (await change("PUT", id, { name, text })) { setCurrentId(id); setNaming(null); if (then) { use(then); setThen(null); } }
   };
-  const saveChanges = async () => !!current && !!(await put(list.map((x) => (x.id === current.id ? { ...x, text, at: new Date().toISOString() } : x))));
+  const saveChanges = async () => !!current && !!(await change("PUT", current.id, { name: current.name, text, seen: current.at }));
   const use = (x: StudioScript) => { setText(x.text); setCurrentId(x.id); setAsking(null); };
   const pick = (x: StudioScript) => {
     const kept = !text.trim() || text === x.text || list.some((y) => y.text === text);
     if (kept) use(x); else setAsking(x);
   };
-  const remove = async (x: StudioScript) => { if (await put(list.filter((y) => y.id !== x.id)) && currentId === x.id) setCurrentId(""); setSure(""); };
+  const remove = async (x: StudioScript) => { if (await change("DELETE", x.id) && currentId === x.id) setCurrentId(""); setSure(""); };
 
   const changed = !!current && text !== current.text;
   const ghost = "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold";
@@ -283,6 +335,18 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
         </div>
       )}
       {err && <p className="mt-1.5 text-[12px] text-[#b42318]">{err}</p>}
+    </div>
+  );
+}
+
+/** One line, when another window changed these notes: the other text is safe, and can come back. */
+export function NotesSwapLine({ swap, putBack, close }: { swap: NotesSwap; putBack: () => void; close: () => void }) {
+  if (!swap) return null;
+  return (
+    <div className="mx-4 mt-3 flex items-center gap-1.5 text-[13px] text-[#344054]" role="status" data-testid="notes-swap">
+      <p className="min-w-0 flex-1 text-balance leading-snug">{swap.kept ? "The other window's notes are in Scripts." : "Another window changed these notes."}</p>
+      <button type="button" onClick={putBack} className="h-8 shrink-0 whitespace-nowrap rounded-lg px-2 font-semibold text-[#053877] ring-1 ring-[#d0d5dd] hover:bg-[#f9fafb]" data-testid="notes-put-back">Put it back</button>
+      <button type="button" onClick={close} aria-label="Close this note" title="Close" className="flex h-8 w-7 shrink-0 items-center justify-center rounded-lg text-[#667085] hover:bg-[#f2f4f7]" data-testid="notes-swap-close"><X className="h-4 w-4" /></button>
     </div>
   );
 }

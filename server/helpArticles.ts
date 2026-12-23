@@ -840,7 +840,7 @@ You can add up to six. Go live needs at least one place to go: YouTube or a key.
 On a Radio or live event day, your slot goes out from your Radio show or the green room, not your studio. See the podcaster guide.
 8 What saves by itself
 There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:
-a Notes and teleprompter: your notes save as you type, and Saved to your studio shows when they're in. Each studio keeps its own notes, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, its notes go too, and your saved scripts stay. See Get your notes and videos ready before a show.
+a Notes and teleprompter: your notes save as you type, and Saved to your studio shows when they're in. Each studio keeps its own notes, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, its notes go too, and your saved scripts stay. If your studio is open in two windows and both have different notes, nothing is lost: the other notes go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your notes and videos ready before a show.
 b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change.
 c Your files: pictures, videos and sounds you upload stay in your studio. So does your slide deck.
 If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again.
