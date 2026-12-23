@@ -17,7 +17,7 @@ import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../s
 import { freeName, templateById } from "../shared/studioTemplates.js";
 import { adoptNotes, copyNotes, dropNotes, saveNotes, startNotes } from "./studioNotes.js";
 import { keptShows, nameRecording } from "./recordingShows.js";
-import { deleteScript, goodId, MAX_TEXT, saveOldList, saveScript, versionsOf, type Saved } from "./studioScripts.js";
+import { deletedScripts, deleteScript, goodId, MAX_TEXT, restoreScript, saveOldList, saveScript, versionsOf, type Saved } from "./studioScripts.js";
 
 // Since 28 Nov (Andrew: "Yes, build it" to exports/studios-mockup) each saved setup is a studio on the Studios page, with
 // a status: a draft until it's recorded or goes live. Opening a template or a blank one makes its row straight away
@@ -251,6 +251,23 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
    * to the Studios page makes no row (UI/UX, 28 Nov); entering the room does, through POST /setups/enter. The kept
    * "Before <date>" copies also come on their own as `backups`, for Restore under ⋯ (POST /setups/:id/use).
    */
+  // A host deleted a script and asks for it back (PM, 23 Dec 2026). By studio id. The list never shows the whole text.
+  const team: RequestHandler = (req, res, next) => ((req as any).studioHost || (req as any).eventAdmin ? void res.status(403).json({ message: "Admins only." }) : next());
+  app.get("/api/admin/studio-scripts/:studioId/deleted", requireAdmin, team, async (req, res) => {
+    const id = Number(req.params.studioId);
+    if (!Number.isInteger(id) || id < 1) return res.status(400).json({ message: "Which studio? Send its id." });
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ deleted: await deletedScripts(id) });
+  });
+  app.post("/api/admin/studio-scripts/:studioId/restore", requireAdmin, team, async (req, res) => {
+    const id = Number(req.params.studioId), script = req.body?.id;
+    if (!Number.isInteger(id) || id < 1 || !goodId(script)) return res.status(400).json({ message: "Send the studio's id and the script's id." });
+    const back = await restoreScript(id, script);
+    if (!back) return res.status(404).json({ message: "No copy of that script is left. We keep them for 30 days." });
+    console.log(`[studio notes] studio ${id}: script ${script} ${back.already ? "was already there" : "put back by our team"}`);
+    res.json({ ok: true, ...back });
+  });
+
   app.get("/api/host/my-studio/setups", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     const s = await studio(req, res);

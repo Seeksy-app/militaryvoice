@@ -172,6 +172,29 @@ export function deleteScript(studioId: number, id: string): Promise<Saved> {
   });
 }
 
+/** What a host deleted in the last 30 days, newest first: enough to tell them apart, never the whole text. */
+export async function deletedScripts(studioId: number): Promise<{ id: string; name: string; starts: string; characters: number; deletedAt: string }[]> {
+  await ensure();
+  const since = new Date(Date.now() - KEEP_MS).toISOString(), here = new Set((await listIn(db, studioId)).map((x) => x.id));
+  const rows = rowsOf<{ ref: string; name: string; text: string; saved_at: string }>(await db.execute(sql`select distinct on (ref) ref, name, text, saved_at from studio_text_versions where studio_id = ${studioId} and kind = 'script' and gone and saved_at >= ${since} order by ref, id desc`));
+  return rows.filter((r) => !here.has(r.ref)).sort((a, b) => (a.saved_at < b.saved_at ? 1 : -1))
+    .map((r) => ({ id: r.ref, name: r.name, starts: r.text.replace(/\s+/g, " ").trim().slice(0, 80), characters: r.text.length, deletedAt: r.saved_at }));
+}
+
+/** Puts a deleted script back at the top of their list, as it was. Nothing already there changes. null: no copy of it is left. */
+export function restoreScript(studioId: number, id: string): Promise<{ name: string; already: boolean } | null> {
+  return oneAtATime(studioId, async (q) => {
+    const list = await listIn(q, studioId), there = list.find((x) => x.id === id);
+    if (there) return { name: there.name, already: true };
+    const since = new Date(Date.now() - KEEP_MS).toISOString();
+    const [v] = rowsOf<{ name: string; text: string }>(await q.execute(sql`select name, text from studio_text_versions where studio_id = ${studioId} and kind = 'script' and ref = ${id} and gone and saved_at >= ${since} order by id desc limit 1`));
+    if (!v) return null;
+    const name = freeName(list, v.name || "Untitled script");
+    await put(q, studioId, [{ id, name, text: v.text, at: later() }, ...list]); // over 50 too: they asked for it back
+    return { name, already: false };
+  });
+}
+
 /** The whole list from a window opened before this: it adds and changes, never removes (mergeOldList). null: not a list. */
 export async function saveOldList(studioId: number, raw: unknown): Promise<Saved | null> {
   if (!Array.isArray(raw) || raw.length > 500) return null;
