@@ -1,0 +1,808 @@
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowLeftToLine, ArrowRightToLine, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Image as ImageIcon, Loader2, Minus, Move, Pause, Play, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
+import type { ClipRow } from "@shared/schema";
+import type { ClipView } from "@shared/clipView";
+import type { Frame, Part } from "@shared/clipFraming";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { apiRequest } from "@/lib/queryClient";
+import { uploadToStorage } from "@/lib/upload";
+import { useToast } from "@/hooks/use-toast";
+import { CLIP_SHAPES, canPick, captionBand, captionLook, isUpdating, personBox, posterUrl, readPoster, shapeFile, splitFor, type CaptionLook, type ClipShape } from "@/lib/clipPoster";
+import { BAND, cutOf, drawPlaced, flat, follow, holds, limits, middle, ours, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, toSend, type Source } from "@/lib/clipAdjust";
+import { SIZE, cover, drawBand, drop, frameAt, join, load, loadUrl, lookOver, openOriginal, seek, shotAt, type Loaded, type Original } from "@/lib/clipFrames";
+
+/**
+ * "Edit clip": trim, picture, text and captions, and thumbnail in one window, with one save at the end (Andrew, 23 Dec: "Yes, build
+ * it"). The clip stays in view on every tab and shows the changes so far. Nothing is saved until the button, and the button says what
+ * it saves: a new video, or only the thumbnail or the caption.
+ */
+export type EditTab = "trim" | "picture" | "text" | "thumb";
+const TABS: [EditTab, string][] = [["trim", "Trim"], ["picture", "Picture"], ["text", "Text and captions"], ["thumb", "Thumbnail"]];
+const NAME: Record<ClipShape, string> = { vertical: "Vertical", square: "Square", wide: "Wide" };
+const PLACES: { label: string; pos: number | null }[] = [
+  // The clip maker picks: between two people when it finds both heads, else the lower third.
+  { label: "Automatic", pos: null }, { label: "Top", pos: 0.24 }, { label: "Middle", pos: 0.5 }, { label: "Lower third", pos: 0.82 }, { label: "Bottom", pos: 0.9 },
+];
+/** The server keeps a clip's ends in whole seconds, from 5 seconds to 3 minutes. */
+const SHORTEST = 5, LONGEST = 180, MORE = 15, STRIP = 9;
+/** Since when captions nobody moved can sit between two people (the clip maker restarted on d1351fc1). */
+const OFF_FACES = Date.parse("2026-12-23T16:52:00Z");
+const FADE = "linear-gradient(to bottom, transparent, #000 5px, #000 calc(100% - 5px), transparent)";
+
+const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, "0")}`;
+/** A time in the recording, as the clip's card shows it. */
+const at = (t: number) => { const s = Math.round(t), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+const secs = (n: number) => (n < 60 ? `${n} seconds` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`);
+const viewOf = (c: ClipRow): ClipView | null => { const v = (c as { view?: string }).view; return v === "both" || v === "speaker" ? v : null; };
+const sameLook = (a: CaptionLook, b: CaptionLook) => a.scale === b.scale && (a.pos ?? null) === (b.pos ?? null);
+/** The server's own sentence when it says no; nothing for a crash or a lost connection. */
+const saysWhy = (e: unknown) => { const { status, message } = e as Error & { status?: number }; return status === 409 || status === 400 ? message : null; };
+class NotRemade extends Error {}
+
+const LINK = "flex min-h-[32px] items-center gap-1.5 text-[13px] font-semibold text-[#053877] hover:underline disabled:opacity-50 dark:text-[#8fb5e8]";
+const ROUND = "flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border hover:bg-muted disabled:opacity-40";
+const GO = "shrink-0 gap-2 rounded-md bg-[#053877] text-white hover:bg-[#0a4a99]";
+
+function Row({ label, side, children }: { label: string; side?: ReactNode; children: ReactNode }) {
+  return <div className="min-w-0"><div className="mb-1.5 flex min-h-[20px] items-center justify-between gap-2 text-[13px]"><span className="font-semibold">{label}</span>{side}</div>{children}</div>;
+}
+function Reset({ onClick, id }: { onClick: () => void; id: string }) {
+  return <button type="button" onClick={onClick} className="flex items-center gap-1 font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid={id}><RotateCcw className="h-3.5 w-3.5" /> Reset</button>;
+}
+function Pick<T extends string | number>({ v, set, list, label, id }: { v: T | null; set: (v: T) => void; list: (readonly [T, string])[]; label: string; id: string }) {
+  return (
+    <div className="flex gap-1 rounded-md bg-muted p-1" role="group" aria-label={label}>
+      {list.map(([k, n]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => set(k)} className={`min-h-[36px] flex-1 rounded-sm px-2 text-[13px] font-semibold ${v === k ? "bg-[#053877] text-white dark:bg-white dark:text-[#04102b]" : "text-foreground hover:bg-background"}`} data-testid={`${id}-${k}`}>{n}</button>)}
+    </div>
+  );
+}
+
+export function EditClipDialog({ c, open, onOpenChange, tab: first = "trim" }: { c: ClipRow; open: boolean; onOpenChange: (v: boolean) => void; tab?: EditTab }) {
+  const { toast } = useToast();
+  const [tab, setTab] = useState<EditTab>(first);
+  useEffect(() => { if (open) setTab(first); }, [open, first]);
+  const held = useRef({ dirty: false, busy: false });
+  const [ask, setAsk] = useState(false);
+  const close = () => { if (held.current.busy) return; if (held.current.dirty) setAsk(true); else onOpenChange(false); };
+  // A remade clip is a new file: the window starts over on it. The same file with a fresh link changes nothing.
+  const files = CLIP_SHAPES.map((s) => (shapeFile(c, s) ?? "").split("?")[0]).join("|"), was = useRef(files);
+  useEffect(() => {
+    if (open && was.current !== files) toast({ title: "Your new video is ready" });
+    was.current = files;
+  }, [files, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
+        <DialogContent className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 outline-none max-sm:h-[100dvh] max-sm:max-h-none max-sm:rounded-none max-sm:border-0 sm:max-w-3xl" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} data-testid="edit-clip">
+          <DialogHeader className="px-4 pt-4 text-left sm:px-6 sm:pt-5">
+            <DialogTitle>Edit clip</DialogTitle>
+            <DialogDescription className="sr-only">Trim it, move the picture, change its text, or pick a thumbnail.</DialogDescription>
+          </DialogHeader>
+          {open && <Editor key={`${c.id}|${files}`} c={c} tab={tab} setTab={setTab} held={held.current} onDone={() => onOpenChange(false)} />}
+        </DialogContent>
+      </Dialog>
+      <AlertDialog open={ask} onOpenChange={setAsk}>
+        <AlertDialogContent data-testid="edit-clip-ask">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+            <AlertDialogDescription>Your changes to this clip aren't saved yet.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {/* Keep editing has the focus, so Enter never throws their work away. */}
+            <AlertDialogCancel data-testid="edit-clip-stay">Keep editing</AlertDialogCancel>
+            <AlertDialogAction onClick={() => onOpenChange(false)} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" data-testid="edit-clip-leave">Leave</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+type Shapes<T> = Partial<Record<ClipShape, T>>;
+/** What the picture area draws: the frames it needs, by name, and how. */
+type Job = { key: string; need: string[]; draw: (got: HTMLCanvasElement[]) => void };
+
+function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; setTab: (t: EditTab) => void; held: { dirty: boolean; busy: boolean }; onDone: () => void }) {
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const poster = readPoster(c), pictures = canPick(c);
+  const shapes = CLIP_SHAPES.filter((s) => shapeFile(c, s));
+  const [shape, setShape] = useState<ClipShape>(shapes[0]);
+  const [W, H] = SIZE[shape];
+  const updating = isUpdating(c), failed = c.editStatus === "failed";
+
+  // ---- What they've changed. base: what's saved. An update that's waiting, or didn't finish, holds its title apart from the clip's.
+  const [base, setBase] = useState(() => {
+    const waiting = updating || failed;
+    return { title: (waiting && c.editTitle) || c.title, subtitle: (waiting && c.editSubtitle) || c.subtitle, look: captionLook(c), caption: c.caption ?? "", cut: [c.startSec, c.endSec] as [number, number], view: viewOf(c) };
+  });
+  const [title, setTitle] = useState(base.title);
+  const [subtitle, setSubtitle] = useState(base.subtitle);
+  const [look, setLook] = useState<CaptionLook>(base.look);
+  const [caption, setCaption] = useState(base.caption);
+  const [cut, setCut] = useState(base.cut);
+  const [view, setView] = useState<ClipView | null>(base.view);
+  /** Where the finished video sits in the recording. An update that isn't in it may have moved the ends: then it's read from the recording. */
+  const [fin] = useState(() => ({ from: c.startSec, to: c.endSec, ok: !updating && !failed }));
+  const long = fin.to - fin.from;
+
+  // ---- The recording: who is where, and what's around the clip.
+  const [src, setSrc] = useState<Source | null>(null);
+  const [orig, setOrig] = useState<Original | null>(null);
+  const [noOrig, setNoOrig] = useState(false);
+  const [tries, setTries] = useState(0);
+  /** Whether the clip switches cameras. null: made before we kept that, so we look (undefined: we couldn't). */
+  const [switches, setSwitches] = useState<boolean | null | undefined>(null);
+  const origNow = useRef<Original | null>(null);
+  origNow.current = orig;
+  const gone = useRef(false);
+  const readSource = () => apiRequest("GET", `/api/host/clips/${c.id}/source`).then((r) => r.json()).then((s: Source) => { if (!s?.url || typeof s.start !== "number") throw new Error(""); return s; });
+
+  // ---- The thumbnail's moments: one for each person where they can be told apart, and one for a shape that shows them together.
+  const splitOf = (s: ClipShape) => splitFor(poster?.[s], captionLook(c));
+  const split = splitOf(shape), top = poster?.[shape]?.top ?? 0;
+  const first = shapes.map((s) => poster?.[s]?.at).find((a) => a && a.length > 1) ?? shapes.map((s) => poster?.[s]?.at).find((a) => a?.length) ?? [1];
+  const [picked, setPicked] = useState<{ pair: [number, number]; own: number | null } | null>(null);
+  const pair: [number, number] = picked?.pair ?? [first[0], first[1] ?? first[0]];
+  const [who, setWho] = useState<0 | 1 | "both">(0);
+  /** Their own picture, in place of a moment. */
+  const [mine, setMine] = useState<HTMLImageElement | null>(null);
+
+  useEffect(() => {
+    gone.current = false;
+    return () => { gone.current = true; };
+  }, []);
+  useEffect(() => {
+    let off = false;
+    void (async () => {
+      try {
+        const s = await readSource();
+        const o = await openOriginal(c.id, s, shapes.some((x) => x !== "wide"), first[0]);
+        if (off) return drop(o.el);
+        setSrc(s); setOrig(o);
+        if (s.cuts === null) lookOver(s, s.view === "both" && !!o.pair).then((still) => !off && setSwitches(!still)).catch(() => !off && setSwitches(undefined));
+      } catch { if (!off) setNoOrig(true); }
+    })();
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.id, tries]);
+  useEffect(() => () => drop(origNow.current?.el), []);
+  const cuts = src?.cuts ?? switches;
+
+  // ---- The picture: both people, or one of them, each placed in their own part of the recording.
+  const [solo, setSolo] = useState<0 | 1 | null>(null);
+  const [placed, setPlaced] = useState<Record<string, Shapes<Frame[]>>>({});
+  const [skips, setSkips] = useState<Shapes<boolean>>({});
+  const apart = src?.view && orig?.pair ? orig.pair : null;
+  const shownNow = useMemo<0 | 1>(() => {
+    if (!src || !apart) return 0;
+    const f = flat(src.framing?.vertical?.speaker ?? src.framing?.square?.speaker ?? src.auto?.vertical?.speaker ?? src.auto?.square?.speaker, 1)?.[0];
+    return f && holds(apart[1], f) && !holds(apart[0], f) ? 1 : 0;
+  }, [src, apart]);
+  type Way = "both" | "one0" | "one1";
+  const wayOf = (v: ClipView | null, i: 0 | 1): Way => (v === "both" && apart ? "both" : i ? "one1" : "one0");
+  const way = wayOf(view, solo ?? shownNow), way0 = wayOf(base.view, shownNow), count = way === "both" ? 2 : 1;
+  const size = orig ? { w: orig.el.el.videoWidth, h: orig.el.el.videoHeight } : { w: 1920, h: 1080 };
+  const roomsIn = (s: ClipShape, k: Way): Part[] => roomsOf(s, k === "both" ? apart! : [apart ? apart[k === "one1" ? 1 : 0] : orig!.one]);
+  const fit = (s: ClipShape, k: Way, f: Frame[]) => f.map((x, i) => keepIn(x, roomsIn(s, k)[i], panels(s, f.length)[i], size));
+  /** Kept frames for this way of showing it: a single person's only when they're in that person's part. */
+  const kept = (f: Frame[] | null, s: ClipShape, k: Way) => (f && (k === "both" || !apart || holds(apart[k === "one1" ? 1 : 0], f[0])) ? fit(s, k, f) : null);
+  const oursFor = (s: ClipShape, k: Way): Frame[] => {
+    const i = k === "one1" ? 1 : 0, own = src!.auto?.[s === "wide" ? "square" : s];
+    if (k === "both" || !apart || s === "wide") return fit(s, k, ours({ ...src!, view: k === "both" ? "both" : "speaker" }, s, roomsIn(s, k), orig!.start));
+    // One of two people: as we framed them alone, else from where their head is when both show, as far out as their picture goes.
+    const alone = flat(own?.speaker, 1), both = flat(own?.both, 2);
+    return fit(s, k, alone && holds(apart[i], alone[0]) ? alone : both ? [{ ...both[i], h: 1 }] : [middle(apart[i])]);
+  };
+  const n0 = way0 === "both" ? 2 : 1;
+  const onVideo = (s: ClipShape) => kept(placedVideo(src!, s, n0), s, way0) ?? oursFor(s, way0);
+  const thumbKept = (s: ClipShape, k: Way) => kept(placedThumb(src!, s, k === "both" ? 2 : 1), s, k);
+  const firstOf = (s: ClipShape, k: Way) => thumbKept(s, k) ?? kept(placedVideo(src!, s, k === "both" ? 2 : 1), s, k) ?? oursFor(s, k);
+  /** The frames on screen: theirs, else the thumbnail's or the video's, else ours. */
+  const framesNow = (s: ClipShape) => { const f = placed[way]?.[s]; return f ? fit(s, way, f) : firstOf(s, way); };
+  const viewChanged = view !== base.view;
+  /** The clip's own video takes the framing too, unless they say not to. Never on a clip that switches cameras: one place can't fit all of it. */
+  const canVideo = (s: ClipShape) => s !== "wide" && !!orig && cuts === false && (view ?? "speaker") === (count === 2 ? "both" : "speaker");
+  // Placed before, and only on the thumbnail: the box starts unchecked, as they left it.
+  const skipping = (s: ClipShape) => skips[s] ?? (!!orig && way === way0 && !!thumbKept(s, way0) && !same(thumbKept(s, way0), onVideo(s)));
+  const reframed = !orig || !src ? [] : shapes.filter((s) => {
+    if (!canVideo(s)) return false;
+    if (viewChanged) return way !== "both" ? !same(framesNow(s), kept(placedVideo(src, s, 1), s, way)) : !!placed.both?.[s];
+    return !skipping(s) && !same(framesNow(s), onVideo(s));
+  });
+  const thumbMoved = (s: ClipShape) => !!orig && (viewChanged ? !!placed[way]?.[s] : way !== way0 || !same(framesNow(s), firstOf(s, way0)));
+  /** What the new video will show for this shape. */
+  const willShow = (s: ClipShape): { frames: Frame[]; rooms: Part[] } => (reframed.includes(s) || viewChanged ? { frames: framesNow(s), rooms: roomsIn(s, way) } : { frames: onVideo(s), rooms: roomsIn(s, way0) });
+  const p = (who === 1 && count === 2 ? 1 : 0) as 0 | 1;
+  /** [closest, furthest] for one person. Ours may already be closer than we let them go: then that's the closest. */
+  const range = (i: 0 | 1): [number, number] => { const [lo, hi] = limits(roomsIn(shape, way)[i], panels(shape, count)[i], size); return [Math.min(lo, oursFor(shape, way)[i].h), hi]; };
+  const place = (i: 0 | 1, f: Frame) => {
+    if (!orig || held.busy || updating) return;
+    const [lo, hi] = range(i), next = framesNow(shape).map((x, k) => (k === i ? { ...f, h: Math.min(hi, Math.max(lo, f.h)) } : x));
+    setPlaced((l) => ({ ...l, [way]: { ...l[way], [shape]: fit(shape, way, next) } }));
+  };
+  /** Moved by hand or by keys, not zoomed: past the edge it comes a little closer, so it goes on moving. */
+  const shift = (i: 0 | 1, f: Frame) => place(i, follow(f, roomsIn(shape, way)[i], panels(shape, count)[i], size));
+
+  // ---- What's changed, tab by tab, and what the button does about it.
+  const newBand = title !== base.title || subtitle !== base.subtitle, newLook = !sameLook(look, base.look), newCaption = caption !== base.caption;
+  const trimmed = cut[0] !== base.cut[0] || cut[1] !== base.cut[1];
+  const movedShapes = shapes.filter(thumbMoved);
+  const changed: Record<EditTab, boolean> = { trim: trimmed, picture: viewChanged || reframed.length > 0 || movedShapes.length > 0, text: newBand || newLook || newCaption, thumb: !!picked || !!mine };
+  const dirty = Object.values(changed).some(Boolean);
+  /** These change every frame of the clip, so its thumbnail is drawn again after. A new framing alone doesn't. */
+  const redrawn = trimmed || newBand || newLook || viewChanged;
+  const newVideo = redrawn || reframed.length > 0;
+  // Every shape takes a new moment or a picture of theirs. A new framing goes on the thumbnails of the shapes it's on.
+  const thumbs = !pictures ? [] : mine || picked ? shapes : movedShapes.filter((s) => !redrawn || !reframed.includes(s));
+  const theirs = pictures && poster?.by === "host" && shapes.some((s) => poster[s] && !poster.changed?.includes(s));
+  const lo = Math.max(0, cut[0] - fin.from), hi = Math.min(long, cut[1] - fin.from);
+  const inCut = (t: number) => t >= lo && t <= hi;
+  /** A shape with one moment: the one set for it, else the first person's. One that's trimmed off gives way to what they pick. */
+  const oneOf = (s: ClipShape) => { const t = picked?.own ?? (poster?.[s]?.split ? pair[0] : poster?.[s]?.at?.[0] ?? pair[0]); return picked && !inCut(t) ? pair[0] : t; };
+  /** The moment they chose is trimmed off now. Ours is picked again after an update, and an uploaded picture has no moment. */
+  const momentsUsed = mine || shapes.some((s) => src?.thumbs?.[s]?.upload && !picked) ? [] : picked ? shapes.flatMap((s) => (splitOf(s) ? pair : [oneOf(s)])) : theirs ? shapes.flatMap((s) => (poster!.changed?.includes(s) ? [] : poster![s]?.at ?? [])) : [];
+  const lost = trimmed && !momentsUsed.every(inCut);
+  const stale = pictures && (redrawn ? thumbs.length > 0 || theirs : reframed.length > 1 && (!!mine || !!picked || theirs)); // two shapes go by way of the words, which can drop a thumbnail too
+
+  // ---- The picture area. One canvas for every tab, drawn from the finished clip or from the recording.
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [head, setHead] = useState(fin.from + Math.min(long / 4, first[0]));
+  const [playing, setPlaying] = useState(false);
+  const fins = useRef<Shapes<Promise<Loaded>>>({});
+  const openFin = (s: ClipShape) => (fins.current[s] ??= load(c.id, s).catch((e) => { delete fins.current[s]; throw e; }));
+  useEffect(() => () => { for (const l of Object.values(fins.current)) void l.then(drop, () => {}); }, []);
+  const band = useMemo(() => (newBand ? drawBand(title.trim() || "Your title", subtitle.trim()) : null), [newBand, title, subtitle]);
+  const clean = tab === "text" && !!orig && (shape === "wide" || cuts === false);
+  /** Trim plays the finished clip while it can. Outside it, or in a new framing, it's the recording: no captions there yet. */
+  const fromRaw = (t: number) => !!orig && (!fin.ok || t < fin.from || t > fin.to || (shape !== "wide" && (viewChanged ? cuts === false : reframed.includes(shape))));
+  const topOff = (g: CanvasRenderingContext2D) => { if (band && shape !== "wide") g.drawImage(band, 0, 0, W, BAND); };
+  /** The recording as the new video will have it. Wide, and a clip that switches cameras: all of the picture, whole. */
+  const drawRaw = (shot: HTMLCanvasElement) => {
+    const cv = canvas.current!, g = cv.getContext("2d")!;
+    if (shape !== "wide" && cuts === false) { const { frames, rooms } = willShow(shape); drawPlaced(cv, shape, frames, rooms, rooms.map(() => shot), band ?? orig!.band); return; }
+    const y = shape === "wide" ? 0 : BAND, k = Math.min(W / shot.width, (H - y) / shot.height), w = shot.width * k, h = shot.height * k;
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    g.drawImage(shot, (W - w) / 2, y + (H - y - h) / 2, w, h);
+    if (y && orig?.band && !band) g.drawImage(orig.band, 0, 0, W, BAND);
+    topOff(g);
+  };
+  /** A thumbnail made from the recording, not from the finished clip: they placed it, or it shows somebody else. */
+  const fromFrames = (s: ClipShape) => !!orig && (!!placed[way]?.[s] || !!thumbKept(s, way) || (way !== way0 && cuts === false));
+  const momentsOf = (s: ClipShape, mode: boolean) => (mode ? (count === 2 && splitOf(s) ? pair : [oneOf(s)]) : splitOf(s) ? pair : [oneOf(s)]);
+  const rawKey = (t: number) => `raw:${t.toFixed(1)}`, finKey = (s: ClipShape, t: number) => `${s}:${t.toFixed(1)}`;
+  const makeJob = (): Job | null => {
+    const words = `${shape}|${band ? `${title}|${subtitle}` : ""}|${updating}`;
+    if (tab === "thumb" && mine) return { key: `mine|${shape}|${mine.src}`, need: [], draw: () => cover(canvas.current!, mine) };
+    if (tab === "trim") {
+      const raw = fromRaw(head);
+      return { key: `trim|${raw}|${words}|${head.toFixed(1)}|${raw && shape !== "wide" && cuts === false ? JSON.stringify(willShow(shape).frames) : cuts}`, need: [raw ? rawKey(head) : finKey(shape, head - fin.from)], draw: ([f]) => { if (raw) drawRaw(f); else { const g = canvas.current!.getContext("2d")!; g.drawImage(f, 0, 0, W, H); topOff(g); } } };
+    }
+    if (tab === "picture" ? !orig : false) return null;
+    if (clean) { const t = fin.from + momentsOf(shape, false)[0]; return { key: `text|${words}|${t}|${shape === "wide" ? "" : JSON.stringify(willShow(shape).frames)}`, need: [rawKey(t)], draw: ([f]) => drawRaw(f) }; }
+    if (tab === "picture" || (tab === "thumb" && fromFrames(shape))) {
+      const f = framesNow(shape), ts = momentsOf(shape, true).map((t) => rawKey(fin.from + t));
+      return { key: `placed|${words}|${ts}|${JSON.stringify(f)}`, need: ts, draw: (got) => { drawPlaced(canvas.current!, shape, f, roomsIn(shape, way), f.map((_, i) => got[i] ?? got[0]), band ?? orig!.band); } };
+    }
+    const ts = momentsOf(shape, false);
+    return { key: `fin|${words}|${ts}|${split?.at}`, need: ts.map((t) => finKey(shape, t)), draw: ([a, b]) => { join(canvas.current!, a, b ?? a, split, captionBand(shape, captionLook(c))); topOff(canvas.current!.getContext("2d")!); } };
+  };
+  const job = useRef<Job | null>(null);
+  job.current = makeJob();
+  const cache = useRef(new Map<string, HTMLCanvasElement>());
+  const live = useRef(false), fetching = useRef(false);
+  const [drawn, setDrawn] = useState<{ shape: ClipShape | ""; from: string }>({ shape: "", from: "" });
+  const [broken, setBroken] = useState(false);
+  const tryDraw = () => {
+    const j = job.current, got = j?.need.map((k) => cache.current.get(k));
+    if (!j || !canvas.current || !got!.every(Boolean)) return false;
+    j.draw(got as HTMLCanvasElement[]);
+    const from = j.key.split("|")[0];
+    setDrawn((d) => (d.shape === shape && d.from === from ? d : { shape, from }));
+    return true;
+  };
+  const drawNow = useRef(tryDraw);
+  drawNow.current = tryDraw;
+  const paint = async () => {
+    if (live.current || drawNow.current() || fetching.current || !job.current) return;
+    fetching.current = true;
+    try {
+      // While they slide, only the newest moment is fetched.
+      for (;;) {
+        const need = job.current?.need ?? [];
+        for (const k of need) {
+          if (live.current || gone.current) break;
+          if (cache.current.has(k)) continue;
+          const [where, t] = k.split(":"), f = where === "raw" ? await shotAt(origNow.current!, Number(t)) : await frameAt(await openFin(where as ClipShape), Number(t));
+          if (cache.current.size > 6) cache.current.delete(cache.current.keys().next().value!);
+          cache.current.set(k, f);
+        }
+        if (live.current || gone.current || (job.current?.need ?? []).join() === need.join()) break;
+      }
+    } catch { if (!drawn.shape && !gone.current) setBroken(true); /* else a slow seek: the next move draws it */ }
+    fetching.current = false;
+    if (!gone.current && !live.current) drawNow.current();
+  };
+  const jobKey = job.current?.key ?? "";
+  useEffect(() => { void paint(); }, [jobKey, tries]); // eslint-disable-line react-hooks/exhaustive-deps
+  const waiting = drawn.shape !== shape || (tab === "picture" && drawn.from !== "placed");
+
+  // ---- Playing it, on Trim.
+  const stopper = useRef<() => void>(() => {});
+  const drawLive = useRef<(raw: boolean, el: HTMLVideoElement) => void>(() => {});
+  const scratch = useRef<HTMLCanvasElement | null>(null);
+  drawLive.current = (raw, el) => {
+    if (!canvas.current || el.readyState < 2) return;
+    if (!raw) { const g = canvas.current.getContext("2d")!; g.drawImage(el, 0, 0, W, H); topOff(g); return; }
+    const s = (scratch.current ??= document.createElement("canvas"));
+    if (s.width !== el.videoWidth) { s.width = el.videoWidth; s.height = el.videoHeight; }
+    s.getContext("2d")!.drawImage(el, 0, 0, s.width, s.height);
+    drawRaw(s);
+  };
+  const play = async (from: number, to: number) => {
+    stopper.current();
+    const raw = fromRaw(from) || fromRaw(to) || !fin.ok;
+    if (raw && !orig) return;
+    live.current = true; setPlaying(true);
+    let on = true, frame = 0, el: HTMLVideoElement | null = null, told = 0;
+    const off = raw ? 0 : fin.from;
+    stopper.current = () => {
+      if (!on) return;
+      on = false; cancelAnimationFrame(frame); live.current = false;
+      if (el) { el.pause(); el.muted = true; }
+      stopper.current = () => {};
+      if (!gone.current) setPlaying(false);
+    };
+    const stop = stopper.current;
+    try {
+      const l = raw ? orig!.el : await openFin(shape);
+      if (!on) return;
+      el = l.el; el.muted = false; el.currentTime = Math.max(0, from - off);
+      await el.play();
+      const step = () => {
+        if (!on || !el) return;
+        const t = Math.min(to, el.currentTime + off);
+        drawLive.current(raw, el);
+        if (performance.now() - told > 90) { told = performance.now(); setHead(Math.round(t * 10) / 10); }
+        if (el.ended || t >= to - 0.03) { setHead(Math.round(t * 10) / 10); return stop(); }
+        frame = requestAnimationFrame(step);
+      };
+      step();
+    } catch { stop(); }
+  };
+  useEffect(() => () => stopper.current(), [tab, shape, updating]);
+
+  // ---- Trim: the recording around the clip, so it can go longer.
+  const whole = orig?.el.d ? Math.floor(orig.el.d) : 0, canGrow = !!orig && !noOrig;
+  const [win, setWin] = useState<[number, number]>([fin.from, fin.to]);
+  const wide = (a: number, z: number): [number, number] => (canGrow ? [Math.max(0, a - MORE), Math.min(Math.max(whole, base.cut[1]), z + MORE)] : [fin.from, fin.to]);
+  useEffect(() => { if (canGrow) setWin(wide(Math.min(cut[0], base.cut[0]), Math.max(cut[1], base.cut[1]))); }, [canGrow]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pc = (t: number) => Math.max(0, Math.min(100, ((t - win[0]) / (win[1] - win[0])) * 100));
+  const most = Math.max(LONGEST, base.cut[1] - base.cut[0]);
+  const edge = canGrow ? [0, Math.max(whole, base.cut[1])] : [fin.from, fin.to];
+  const trim = (i: 0 | 1, to: number, settle = false) => {
+    stopper.current();
+    const t = Math.round(to), next: [number, number] = i
+      ? [cut[0], Math.min(edge[1], cut[0] + most, Math.max(t, cut[0] + SHORTEST))]
+      : [Math.max(edge[0], cut[1] - most, Math.min(t, cut[1] - SHORTEST)), cut[1]];
+    setCut(next); setHead(next[i]);
+    // Out at the end of the strip: more of the recording comes in, once they let go.
+    if (settle) roomFor(next);
+  };
+  const roomFor = (k: [number, number]) => { if (canGrow && ((k[0] <= win[0] && win[0] > 0) || (k[1] >= win[1] && win[1] < edge[1]))) setWin(wide(Math.min(k[0], win[0] + MORE), Math.max(k[1], win[1] - MORE))); };
+  const track = useRef<HTMLDivElement>(null);
+  const timeAt = (e: PointerEvent) => { const b = track.current!.getBoundingClientRect(); return win[0] + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (win[1] - win[0]); };
+  const scrub = (e: PointerEvent) => { stopper.current(); setHead(Math.round(timeAt(e) * 10) / 10); };
+  const trimStrip = useStrip(tab === "trim" && (!!src || noOrig), `${win}|${noOrig}`, () => (noOrig ? load(c.id, shapes[0]) : loadUrl(src!.url, "wide")), win.map((t) => t - (noOrig ? fin.from : 0)) as [number, number]);
+
+  // ---- The thumbnail's moment.
+  const now = split ? pair[who === 1 ? 1 : 0] : oneOf(shape);
+  const move = (t: number) => {
+    const v = Math.max(Math.ceil(lo * 10) / 10, Math.min(Math.round(t * 10) / 10, Math.floor((hi - 0.1) * 10) / 10));
+    setMine(null);
+    // The other person's moment stays where it is, unless it's trimmed off: then it comes along.
+    const other = (i: 0 | 1) => (inCut(pair[i]) ? pair[i] : v);
+    if (!split) return setPicked({ pair: [other(0), other(1)], own: v });
+    setPicked({ own: picked?.own ?? null, pair: who === "both" ? [v, v] : who === 0 ? [v, other(1)] : [other(0), v] });
+  };
+  const fromHere = head > fin.from && head < fin.to && fin.ok;
+  const useHead = () => { const v = Math.round((head - fin.from) * 10) / 10; stopper.current(); setMine(null); setPicked({ pair: [v, v], own: v }); setTab("thumb"); };
+  const momentStrip = useStrip(tab === "thumb" && !mine, `${shape}|${lo}|${hi}`, () => load(c.id, shape), [lo, hi]);
+  const upload = (f: File) => {
+    const url = URL.createObjectURL(f), img = new Image();
+    img.onload = () => setMine(img);
+    img.onerror = () => { URL.revokeObjectURL(url); toast({ title: "We couldn't open that picture", description: "Try a JPG or PNG.", variant: "destructive" }); };
+    img.src = url;
+  };
+  useEffect(() => () => { if (mine) URL.revokeObjectURL(mine.src); }, [mine]);
+  /** Made before the last update, so it isn't on the clip now: one press puts it back. */
+  const old = shapes.filter((s) => poster?.changed?.includes(s) && !poster.cut?.includes(s));
+  const oldUpload = old.some((s) => src?.thumbs?.[s]?.upload);
+  const saved = pictures && !picked && !mine && !(orig && thumbMoved(shape)) ? posterUrl(c, shape) : "";
+
+  // ---- Titles to choose from.
+  const [ideas, setIdeas] = useState<string[]>([]);
+  const suggest = useMutation({
+    mutationFn: async () => ((await (await apiRequest("POST", `/api/host/clips/${c.id}/suggest-title`)).json()) as { titles: string[] }).titles,
+    onSuccess: setIdeas,
+    onError: (e) => toast({ title: "No ideas just now", description: saysWhy(e) ?? "Try again in a minute.", variant: "destructive" }),
+  });
+
+  // ---- One save for everything. Thumbnails go first: a clip that's being updated doesn't take one.
+  const [step, setStep] = useState("");
+  const shotFor = async (k: string) => cache.current.get(k) ?? (k.startsWith("raw:") ? shotAt(orig!, Number(k.slice(4))) : frameAt(await openFin(k.split(":")[0] as ClipShape), Number(k.split(":")[1])));
+  const saveThumb = async (s: ClipShape) => {
+    const raw = !mine && fromFrames(s), ts = momentsOf(s, raw), [w, h] = SIZE[s], out = document.createElement("canvas"); out.width = w; out.height = h;
+    if (mine) cover(out, mine);
+    else {
+      const got: HTMLCanvasElement[] = [];
+      for (const t of ts) got.push(await shotFor(raw ? rawKey(fin.from + t) : finKey(s, t)));
+      if (raw) { const f = framesNow(s); drawPlaced(out, s, f, roomsIn(s, way), f.map((_, i) => got[i] ?? got[0]), orig!.band); }
+      else join(out, got[0], got[1] ?? got[0], splitOf(s), captionBand(s, captionLook(c)));
+    }
+    const blob = await new Promise<Blob | null>((r) => out.toBlob(r, "image/jpeg", 0.9));
+    if (!blob) throw new Error("");
+    const key = await uploadToStorage(new File([blob], `clip-${s}.jpg`, { type: "image/jpeg" }), () => {});
+    await apiRequest("POST", `/api/host/clips/${c.id}/poster`, { shape: s, key, at: ts, ...(mine ? { upload: true } : raw ? { frames: toSend(framesNow(s)) } : {}) });
+  };
+  /** The video: every change in one go, so it's made once. Swap for Engineering's single save when it's in. */
+  const saveVideo = async (again: boolean) => {
+    const words = (b: object) => apiRequest("POST", `/api/host/clips/${c.id}/text`, b);
+    // One shape's framing and nothing else: only that shape's video is made again.
+    const alone = !redrawn && !again && reframed.length === 1;
+    if (alone && newCaption) await words({ caption });
+    for (const s of reframed) {
+      const f = framesNow(s);
+      await apiRequest("PUT", `/api/host/clips/${c.id}/framing`, { shape: s, view: count === 2 ? "both" : "speaker", frames: !viewChanged && way === way0 && same(f, oursFor(s, way)) ? null : toSend(f), remake: alone });
+    }
+    if (alone) return;
+    const ends = trimmed || again ? { startSec: cut[0], endSec: cut[1] } : {}, justTrim = trimmed && !newBand && !newLook && !viewChanged && !again;
+    await words({ ...ends, ...(justTrim ? {} : { title: title.trim(), subtitle: subtitle.trim(), captionStyle: look }), ...(newCaption ? { caption } : {}), ...(viewChanged ? { view } : {}) });
+  };
+  const save = useMutation({
+    mutationFn: async (again: boolean) => {
+      stopper.current();
+      for (let i = 0; i < thumbs.length; i++) { setStep(newVideo ? "Saving…" : `Saving ${i + 1} of ${thumbs.length}…`); await saveThumb(thumbs[i]); }
+      if (!newVideo && !again) { if (newCaption) await apiRequest("POST", `/api/host/clips/${c.id}/text`, { caption }); return false; }
+      setStep("Starting…");
+      try { await saveVideo(again); } catch (e) { throw new NotRemade(saysWhy(e) ?? "Your changes are still here. Try again in a minute."); }
+      return true;
+    },
+    onSuccess: async (made) => {
+      if (!made) {
+        toast(thumbs.length ? { title: newCaption ? "Thumbnail and caption saved" : "Thumbnail saved", description: "It's on the clip, and it goes out when you post it." } : { title: "Caption saved", description: "Copy the caption and new posts use it." });
+        return onDone();
+      }
+      // The window stays and says it's updating; what they set is what's saved now.
+      const s = await readSource().catch(() => null);
+      await qc.invalidateQueries({ queryKey: ["/api/host/clips"] });
+      if (gone.current) return;
+      if (s) setSrc(s);
+      setBase({ title, subtitle, look, caption, cut, view });
+      setPicked(null); setMine(null); setSkips({});
+    },
+    onError: (e) => {
+      void qc.invalidateQueries({ queryKey: ["/api/host/clips"] });
+      toast(e instanceof NotRemade ? { title: thumbs.length ? "Thumbnail saved, but the clip wasn't updated" : "Couldn't update your clip", description: e.message, variant: "destructive" }
+        : { title: thumbs.length ? "Couldn't save that thumbnail" : "Couldn't save that", description: saysWhy(e) ?? "Your changes are still here. Try again in a minute.", variant: "destructive" });
+    },
+    onSettled: () => { setStep(""); if (gone.current) void qc.invalidateQueries({ queryKey: ["/api/host/clips"] }); },
+  });
+  const back = useMutation({
+    mutationFn: async () => { for (const s of shapes) await apiRequest("DELETE", `/api/host/clips/${c.id}/poster?shape=${s}`); setSrc(await readSource().catch(() => src)); await qc.invalidateQueries({ queryKey: ["/api/host/clips"] }); },
+    onSuccess: () => { setPicked(null); setMine(null); toast({ title: "Back to our pick" }); },
+    onError: () => toast({ title: "Couldn't change that", description: "Try again in a minute.", variant: "destructive" }),
+  });
+  const busy = save.isPending || back.isPending;
+  held.busy = save.isPending; held.dirty = dirty && !updating;
+
+  const still = updating || busy;
+  const people = way === "both" || tab === "thumb" ? ((tab === "thumb" && split ? split.axis === "x" : shape !== "vertical") ? (["Left", "Right"] as const) : (["Top", "Bottom"] as const)) : (["Left", "Right"] as const);
+  const box = personBox(split, who === 1 ? 1 : 0, top);
+  const canMove = tab === "picture" && !!orig && !waiting && !updating;
+  const cur = orig && tab === "picture" ? framesNow(shape)[p] : null, [near, far] = cur ? range(p) : [0.5, 1];
+  /** The slider goes by how much closer it looks, so every step is the same size: 0 is all the way out. */
+  const zoomed = cur ? Math.round((Math.log(far / cur.h) / Math.log(far / near)) * 100) : 0;
+  const zoom = (by: number) => { if (cur) place(p, { ...cur, h: cur.h * by }); };
+  const drag = useRef<{ id: number; x: number; y: number; f: Frame; on: boolean } | null>(null);
+  const nudge = (i: 0 | 1, e: KeyboardEvent) => {
+    const f = framesNow(shape)[i], k = cutOf(f, roomsIn(shape, way)[i], panels(shape, count)[i], size), dx = (k.w / size.w) * 0.03, dy = (k.h / size.h) * 0.03;
+    // The picture goes the way the arrow points, like a drag.
+    const to: Record<string, Frame> = { ArrowLeft: { ...f, x: f.x + dx }, ArrowRight: { ...f, x: f.x - dx }, ArrowUp: { ...f, y: f.y + dy }, ArrowDown: { ...f, y: f.y - dy }, "+": { ...f, h: f.h / 1.06 }, "=": { ...f, h: f.h / 1.06 }, "-": { ...f, h: f.h * 1.06 }, _: { ...f, h: f.h * 1.06 } };
+    if (!to[e.key] || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault(); setWho(i); (e.key.startsWith("Arrow") ? shift : place)(i, to[e.key]);
+  };
+  const resetPicture = () => {
+    setView(base.view); setSolo(null); setWho(0);
+    // Back to our framing, on this shape. Where the saved one is theirs, ours is put in its place.
+    setPlaced((l) => ({ ...l, [way0]: { ...l[way0], [shape]: oursFor(shape, way0) } }));
+  };
+  const usual = orig && (viewChanged || way !== way0 || !same(framesNow(shape), oursFor(shape, way0)));
+
+  // ---- The caption line on Text and captions: where the new video will have it. The clip's own are blurred when they're in the picture.
+  const spot = (l: CaptionLook): [number, number] => {
+    const between = shape === "vertical" && l.pos == null && (view === "both" || (!view && !!split)), [a, z] = captionBand(shape, { ...l, pos: between ? (BAND + (H - BAND) / 2) / H : l.pos });
+    const least = shape === "wide" ? 0.015 : BAND / H + 0.015, y = Math.max(least, a);
+    return [y, y + z - a];
+  };
+  const capAt = spot(look), sample = tab === "text" && !waiting && (newLook || (clean ? drawn.from === "text" : noOrig || cuts === true || cuts === undefined));
+  const veil = sample && drawn.from !== "text";
+  const saved0 = captionLook(c), oldAt = captionBand(shape, saved0), oldFrom = saved0.pos == null && viewOf(c) === "both" && Math.max(Date.parse(String(c.createdAt ?? "")) || 0, Date.parse(String(c.editAt ?? "")) || 0) >= OFF_FACES ? Math.min(oldAt[0], 0.44) : oldAt[0];
+  const capDrag = useRef<{ y: number; mid: number } | null>(null), stage = useRef<HTMLDivElement>(null);
+  const setPos = (v: number) => setLook((l) => ({ ...l, pos: Math.round(Math.max(0.15, Math.min(0.92, v)) * 100) / 100 }));
+  const mid = (capAt[0] + capAt[1]) / 2, place0 = PLACES.find((x) => (x.pos ?? null) === (look.pos ?? null));
+
+  // ---- The last line: what the button does, before they press it.
+  const failedNow = failed && !dirty;
+  const button = newVideo ? "Update clip" : thumbs.length ? (newCaption ? "Save both" : "Save thumbnail") : newCaption ? "Save caption" : "Update clip";
+  const says = lost ? "Your thumbnail's moment is trimmed off. Pick another first."
+    : newVideo ? (stale ? "Your new video takes a few minutes. Save your thumbnail again after that." : "One new video with all your changes, ready in a few minutes.")
+    : dirty ? "Saves right away. The video stays the same." : "";
+  const canSave = dirty && !lost && !!title.trim() && !(thumbs.length > 0 && !mine && !drawn.shape);
+
+  const handle = (i: 0 | 1) => (
+    <div role="slider" tabIndex={0} aria-label={i ? "Where it ends" : "Where it starts"} aria-valuemin={edge[0]} aria-valuemax={edge[1]} aria-valuenow={cut[i]} aria-valuetext={at(cut[i])}
+      onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); }}
+      onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) trim(i, timeAt(e)); }}
+      onPointerUp={() => roomFor(cut)} onPointerCancel={() => roomFor(cut)}
+      onKeyDown={(e) => { const by = e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : 0; if (by) { e.preventDefault(); trim(i, cut[i] + by, true); } }}
+      className={`absolute inset-y-0 z-10 flex w-[18px] cursor-ew-resize touch-none items-center justify-center bg-[#F0A71F] text-[#1a1200] outline-none before:absolute before:inset-y-0 before:w-9 before:content-[''] focus-visible:ring-2 focus-visible:ring-[#053877] dark:focus-visible:ring-white ${i ? "rounded-r-md before:left-0" : "rounded-l-md before:right-0"}`}
+      style={i ? { left: `${pc(cut[1])}%` } : { left: `calc(${pc(cut[0])}% - 18px)` }} data-testid={i ? "clip-trim-to" : "clip-trim-from"}><GripVertical className="h-4 w-4" /></div>
+  );
+  const noRecording = <div className="rounded-md border border-border p-3 text-[13px]" data-testid="clip-adjust-failed">
+    <p className="text-pretty">We couldn't open the recording this clip came from.</p>
+    <button type="button" onClick={() => { setNoOrig(false); setTries((n) => n + 1); }} className={LINK}>Try again</button>
+  </div>;
+
+  return (
+    <>
+      <div className="mt-2 flex gap-5 border-b border-border px-4 max-sm:justify-between max-sm:gap-2 sm:px-6" role="tablist" aria-label="Edit clip">
+        {TABS.filter(([k]) => k !== "thumb" || pictures).map(([k, n]) => (
+          <button key={k} type="button" role="tab" id={`edit-clip-${k}`} aria-selected={tab === k} aria-controls="edit-clip-panel" onClick={() => setTab(k)} className={`-mb-px flex min-h-[44px] items-center gap-1.5 whitespace-nowrap border-b-2 text-[13px] font-semibold sm:min-h-[40px] sm:text-sm ${tab === k ? "border-[#053877] text-foreground dark:border-white" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`edit-clip-tab-${k}`}>
+            {n}{changed[k] && !updating && <span className="h-1.5 w-1.5 rounded-full bg-[#F0A71F]" role="img" aria-label="changed" data-testid={`edit-clip-dot-${k}`} />}
+          </button>
+        ))}
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] sm:grid-cols-[minmax(0,10fr)_minmax(0,11fr)] sm:grid-rows-1">
+        {/* The clip: always here, whatever tab. One area for every shape, so nothing else moves when they switch. */}
+        <div className="flex min-w-0 flex-col gap-2 px-4 pt-3 sm:gap-3 sm:py-5 sm:pl-6 sm:pr-0">
+          <div className="flex h-[min(36dvh,19rem)] items-center justify-center rounded-md bg-muted [container-type:size] sm:h-[min(56vh,27rem)]" data-testid="edit-clip-stage">
+            <div ref={stage} className="relative shrink-0 overflow-hidden rounded-md bg-black" style={{ width: `min(100cqw, calc(100cqh * ${W / H}))`, aspectRatio: `${W} / ${H}`, containerType: "size" }}>
+              {waiting && posterUrl(c, shape) && <img src={posterUrl(c, shape)} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+              <canvas ref={canvas} width={W} height={H} role="img" aria-label="The clip" className={`relative block h-full w-full ${drawn.shape === shape ? "" : "opacity-0"}`} data-testid="clip-picture-canvas" />
+              {/* The thumbnail that's on the clip now, until they change it. */}
+              {tab === "thumb" && saved && <img src={saved} alt="The thumbnail now" className="absolute inset-0 h-full w-full object-cover" data-testid="edit-clip-saved" />}
+              {veil && <div aria-hidden className="absolute inset-x-0" style={{ top: `${(oldFrom - 0.015) * 100}%`, height: `${(oldAt[1] - oldFrom + 0.03) * 100}%`, maskImage: FADE, WebkitMaskImage: FADE, background: "rgba(16,24,40,0.3)", backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)" }} data-testid="edit-clip-veil" />}
+              {sample && (
+                <div role="slider" tabIndex={0} aria-orientation="vertical" aria-label="Where the captions sit" aria-valuemin={15} aria-valuemax={92} aria-valuenow={Math.round(mid * 100)} aria-disabled={still}
+                  onPointerDown={(e) => { if (still) return; e.currentTarget.setPointerCapture(e.pointerId); capDrag.current = { y: e.clientY, mid }; }}
+                  onPointerMove={(e) => { const d = capDrag.current; if (d && Math.abs(e.clientY - d.y) > 2) setPos(d.mid + (e.clientY - d.y) / stage.current!.clientHeight); }}
+                  onPointerUp={() => { capDrag.current = null; }} onPointerCancel={() => { capDrag.current = null; }}
+                  onKeyDown={(e) => { if (still || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return; e.preventDefault(); setPos(mid + (e.key === "ArrowUp" ? -0.02 : 0.02)); }}
+                  className="absolute inset-x-[3%] flex cursor-ns-resize touch-none select-none items-center justify-center whitespace-nowrap rounded border border-dashed border-white/80 text-center text-white outline-none focus-visible:border-solid focus-visible:border-[#F0A71F]"
+                  style={{ top: `${capAt[0] * 100}%`, height: `${(capAt[1] - capAt[0]) * 100}%`, fontFamily: "Montserrat, 'Arial Black', sans-serif", fontWeight: 800, fontSize: shape === "wide" ? `${5.4 * look.scale}cqh` : `${6.6 * look.scale}cqw`, lineHeight: 1.24, WebkitTextStroke: "0.12em #000", paintOrder: "stroke fill" }} data-testid="edit-clip-captions">
+                  <GripVertical aria-hidden className="absolute left-px top-1/2 h-4 w-4 -translate-y-1/2 drop-shadow" />
+                  {/* Bigger words, fewer at a time: two lines are all a caption gets. */}
+                  <span aria-hidden>{look.scale > 1.45 ? "That's" : look.scale > 1.1 ? "That's when" : "That's when I knew"}<br />{look.scale > 1.1 ? "" : "to "}<span className="rounded px-[0.12em]" style={{ background: "#F0A71F", WebkitTextStroke: "0" }}>{look.scale > 1.45 ? "when" : look.scale > 1.1 ? "I knew" : "keep"}</span>{look.scale > 1.1 ? "" : " going"}</span>
+                </div>
+              )}
+              {tab === "trim" && !updating && !waiting && (
+                <button type="button" onClick={() => { if (playing) return stopper.current(); const end = head >= fin.from && head < fin.to - 0.2 ? Math.max(fin.to, cut[1]) : head < fin.from ? cut[1] : win[1]; void (head >= end - 0.2 ? play(cut[0], cut[1]) : play(head, end)); }} aria-label={playing ? "Pause" : "Play"} className="group absolute inset-0 flex items-start justify-center pt-[45%] outline-none" style={{ paddingTop: shape === "wide" ? "18%" : shape === "square" ? "42%" : "48%" }} data-testid="edit-clip-play">
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-full bg-black/65 text-white group-focus-visible:ring-2 group-focus-visible:ring-white ${playing ? "opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" : ""}`}>{playing ? <Pause className="h-5 w-5 fill-current" /> : <Play className="ml-0.5 h-5 w-5 fill-current" />}</span>
+                </button>
+              )}
+              {/* Whose moment they're choosing: a line round that person. */}
+              {tab === "thumb" && split && !mine && !still && <>
+                {who !== "both" && <span aria-hidden className="pointer-events-none absolute border-2 border-[#F0A71F]" style={{ left: `${box[0] * 100}%`, top: `${box[1] * 100}%`, width: `${box[2] * 100}%`, height: `${box[3] * 100}%` }} />}
+                {([0, 1] as const).map((i) => { const b = personBox(split, i, top); return <button key={i} type="button" onClick={() => setWho(i)} aria-label={`Choose the ${people[i].toLowerCase()} person's moment`} className="absolute" style={{ left: `${b[0] * 100}%`, top: `${b[1] * 100}%`, width: `${b[2] * 100}%`, height: `${b[3] * 100}%` }} data-testid={`clip-picture-person-${i}`} />; })}
+              </>}
+              {canMove && panels(shape, count).map((b, k) => {
+                const i = k as 0 | 1, on = p === i;
+                return (
+                  <div key={i} role="group" tabIndex={0} aria-label={`${count === 2 ? `${people[i]} person's picture` : "The picture"}. Arrow keys move it, plus and minus zoom.`}
+                    onPointerDown={(e) => { if (busy || drag.current) return; setWho(i); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, f: framesNow(shape)[i], on: false }; }}
+                    onPointerMove={(e) => {
+                      const g = drag.current;
+                      if (!g || g.id !== e.pointerId) return;
+                      const x = e.clientX - g.x, y = e.clientY - g.y;
+                      // A tap picks the person, and a finger is never quite still.
+                      if (!g.on && Math.hypot(x, y) < 4) return;
+                      g.on = true;
+                      const cutNow = cutOf(g.f, roomsIn(shape, way)[i], b, size), r = e.currentTarget.getBoundingClientRect();
+                      shift(i, { ...g.f, x: g.f.x - (x / r.width) * (cutNow.w / size.w), y: g.f.y - (y / r.height) * (cutNow.h / size.h) });
+                    }}
+                    onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
+                    onKeyDown={(e) => nudge(i, e)}
+                    className={`absolute cursor-grab touch-none select-none outline-none active:cursor-grabbing ${on ? "border-2 border-[#F0A71F] focus-visible:border-4" : "bg-black/45 focus-visible:border-2 focus-visible:border-white"}`}
+                    style={{ left: `${(b.x / W) * 100}%`, top: `${(b.y / H) * 100}%`, width: `${(b.w / W) * 100}%`, height: `${(b.h / H) * 100}%` }} data-testid={`clip-adjust-person-${i}`}>
+                    {on && <span className="pointer-events-none absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white" aria-hidden><Move className="h-4 w-4" /></span>}
+                  </div>
+                );
+              })}
+              {waiting && !broken && !(tab === "picture" && noOrig) && !(tab === "thumb" && saved) && <span className="absolute inset-0 flex items-center justify-center text-white"><Loader2 className="h-6 w-6 animate-spin drop-shadow" /></span>}
+              {broken && !drawn.shape && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 p-4 text-center text-[13px] text-white" data-testid="clip-picture-failed"><p>We couldn't open this clip's video.</p><Button type="button" size="sm" variant="secondary" className="rounded-md" onClick={() => { setBroken(false); setNoOrig(false); setTries((n) => n + 1); }}>Try again</Button></div>}
+            </div>
+          </div>
+          {shapes.length > 1 && <Pick v={shape} set={setShape} label="Which shape" list={shapes.map((s) => [s, NAME[s]] as const)} id="clip-picture-shape" />}
+        </div>
+
+        <div id="edit-clip-panel" role="tabpanel" aria-labelledby={`edit-clip-${tab}`} {...(still ? { inert: "" } : {})} className={`flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-4 py-4 sm:max-h-[calc(56vh+7rem)] sm:px-6 sm:py-5 ${updating ? "pointer-events-none opacity-45" : ""}`} data-testid="edit-clip-panel">
+          {tab === "trim" && <>
+            <Row label={canGrow ? "Drag the ends in to cut, or out for more" : "Drag the ends in to cut"} side={trimmed && <Reset id="clip-trim-reset" onClick={() => { stopper.current(); setCut(base.cut); setHead(base.cut[0]); }} />}>
+              <div className="rounded-md bg-muted px-[18px]">
+                <div ref={track} className="relative h-14 cursor-pointer touch-none" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); scrub(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e); }} data-testid="clip-trim-strip">
+                  <div className="absolute inset-0 flex gap-px overflow-hidden">{Array.from({ length: STRIP }, (_, i) => <span key={i} className="relative min-w-0 flex-1 overflow-hidden">{trimStrip[i] && <Crop src={trimStrip[i].src} box={noOrig || !orig ? [0, 0, 1, 1] : (({ x, y, w, h }) => [x, y, w, h])(apart ? apart[i % 2] : orig.one)} ratio={trimStrip[i].ratio} />}</span>)}</div>
+                  <span className="absolute inset-y-0 left-0 bg-background/75" style={{ width: `${pc(cut[0])}%` }} /><span className="absolute inset-y-0 right-0 bg-background/75" style={{ width: `${100 - pc(cut[1])}%` }} />
+                  <span className="pointer-events-none absolute inset-y-0 border-y-[3px] border-[#F0A71F]" style={{ left: `${pc(cut[0])}%`, right: `${100 - pc(cut[1])}%` }} />
+                  <span className="pointer-events-none absolute -inset-y-1 z-20 -ml-px w-[3px] rounded-full bg-white shadow-[0_0_0_1px_rgba(0,0,0,.55)]" style={{ left: `${pc(head)}%` }} data-testid="clip-trim-head" />
+                  {handle(0)}{handle(1)}
+                </div>
+              </div>
+            </Row>
+            <div className="grid grid-cols-2 gap-5 sm:gap-6">
+              {([[0, "Starts at", "Start here", ArrowLeftToLine, "start"], [1, "Ends at", "End here", ArrowRightToLine, "end"]] as const).map(([i, n, b, I, id]) => (
+                <div key={i} className="min-w-0">
+                  <p className="mb-1.5 text-[13px] font-semibold">{n}</p>
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => trim(i, cut[i] - 1, true)} aria-label={`${n}: a second earlier`} className={ROUND} data-testid={`clip-trim-${id}-back`}><ChevronLeft className="h-4 w-4" /></button>
+                    <span className="flex-1 text-center text-sm font-semibold tabular-nums" data-testid={`clip-trim-${id}-time`}>{at(cut[i])}</span>
+                    <button type="button" onClick={() => trim(i, cut[i] + 1, true)} aria-label={`${n}: a second later`} className={ROUND} data-testid={`clip-trim-${id}-on`}><ChevronRight className="h-4 w-4" /></button>
+                  </div>
+                  <button type="button" onClick={() => trim(i, head, true)} className={`${LINK} mt-1.5`} data-testid={`clip-trim-${id}`}><I className="h-4 w-4" /> {b} ({at(head)})</button>
+                </div>
+              ))}
+            </div>
+            <div className="border-t border-border pt-3 text-[13px]">
+              <div className="flex min-h-[32px] items-center justify-between gap-3">
+                <span className="tabular-nums" data-testid="clip-trim-length"><b>{secs(cut[1] - cut[0])}</b>{cut[1] - cut[0] !== base.cut[1] - base.cut[0] && <span className="text-muted-foreground"> · was {secs(base.cut[1] - base.cut[0]).replace(" seconds", "")}</span>}</span>
+                {trimmed && <button type="button" onClick={() => void play(cut[0], cut[1])} className={LINK} data-testid="clip-trim-play"><Play className="h-4 w-4" /> Play the new cut</button>}
+              </div>
+              {pictures && fromHere && <button type="button" onClick={useHead} className={LINK} data-testid="clip-trim-thumbnail"><ImageIcon className="h-4 w-4" /> Use this moment as the thumbnail</button>}
+            </div>
+          </>}
+
+          {tab === "picture" && <>
+            {base.view && <Row label="Who's in it?"><Pick v={view} set={(v) => { setView(v); setWho(0); }} label="Who's in it" list={[["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" /></Row>}
+            {noOrig ? noRecording : <>
+              {(count === 2 || (apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count === 2 ? p : solo ?? shownNow} set={(i) => (count === 2 ? setWho(i) : setSolo(i))} label="Whose picture" list={people.map((n, i) => [i as 0 | 1, n] as const)} id="clip-adjust-who" /></Row>}
+              <Row label="Zoom" side={!waiting && usual && <Reset id="clip-adjust-reset" onClick={resetPicture} />}>
+                <div className="flex items-center gap-2">
+                  <button type="button" onClick={() => zoom(1.06)} disabled={!canMove || zoomed <= 0} aria-label="Zoom out" className={ROUND} data-testid="clip-adjust-out"><Minus className="h-4 w-4" /></button>
+                  <input type="range" min={0} max={100} value={zoomed} onChange={(e) => { if (cur) place(p, { ...cur, h: far * Math.pow(near / far, Number(e.target.value) / 100) }); }} disabled={!canMove} aria-label="Zoom" aria-valuetext={`${zoomed} percent`} className="mv-range min-w-0 flex-1 bg-muted" data-testid="clip-adjust-zoom" />
+                  <button type="button" onClick={() => zoom(1 / 1.06)} disabled={!canMove || zoomed >= 100} aria-label="Zoom in" className={ROUND} data-testid="clip-adjust-in"><Plus className="h-4 w-4" /></button>
+                </div>
+              </Row>
+              {canMove && canVideo(shape) && !viewChanged && (
+                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" data-testid="clip-adjust-remake">
+                  <Checkbox checked={!skipping(shape)} onCheckedChange={(v) => setSkips((l) => ({ ...l, [shape]: v !== true }))} className="mt-0.5" />
+                  <span><span className="font-semibold">Use this for the {shape} clip too</span><span className="block text-pretty text-muted-foreground">{skipping(shape) ? "Only the thumbnail changes." : "The video and the thumbnail both change."}</span></span>
+                </label>
+              )}
+              {/* Never nothing there: why the video can't take it. */}
+              {canMove && !canVideo(shape) && <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-adjust-cuts">{shape === "wide" ? "The wide video always shows the whole recording, so this changes its thumbnail only."
+                : cuts === null ? "Checking if the video can change too…"
+                : viewChanged && view === "speaker" ? "This clip switches between cameras, so we pick one person in each shot."
+                : `This clip ${src?.cuts ? "switches" : "may switch"} between cameras, so this changes the thumbnail and not the video.`}</p>}
+            </>}
+          </>}
+
+          {tab === "text" && <>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between text-[13px]"><label htmlFor={`clip-title-${c.id}`} className="font-semibold">Title</label>
+                <button type="button" onClick={() => suggest.mutate()} disabled={suggest.isPending} className="flex items-center gap-1 font-semibold text-[#053877] hover:underline disabled:opacity-60 dark:text-[#8fb5e8]" data-testid="clip-title-suggest">{suggest.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />} Suggest titles</button></div>
+              <Input id={`clip-title-${c.id}`} value={title} maxLength={90} onChange={(e) => setTitle(e.target.value)} className="h-10" data-testid="input-clip-title" />
+              {ideas.length > 0 && <div className="mt-2 flex flex-col gap-1.5" data-testid="clip-title-ideas">{ideas.map((t) => <button key={t} type="button" onClick={() => setTitle(t)} aria-pressed={title === t} className={`rounded-md border px-3 py-1.5 text-left text-[13px] ${title === t ? "border-[#053877] font-semibold dark:border-white" : "border-border hover:bg-muted"}`}>{t}</button>)}</div>}
+            </div>
+            <div><label htmlFor={`clip-sub-${c.id}`} className="mb-1.5 block text-[13px] font-semibold">Subtitle</label><Input id={`clip-sub-${c.id}`} value={subtitle} maxLength={70} onChange={(e) => setSubtitle(e.target.value)} placeholder="Your show · the guest" className="h-10" data-testid="input-clip-subtitle" /></div>
+            <div>
+              <div className="grid grid-cols-2 gap-4">
+                <Row label="Caption size"><div className="flex h-10 items-center gap-2"><input type="range" min={60} max={180} step={5} value={Math.round(look.scale * 100)} onChange={(e) => setLook((l) => ({ ...l, scale: Number(e.target.value) / 100 }))} aria-label="Caption size" aria-valuetext={`${Math.round(look.scale * 100)} percent`} className="mv-range min-w-0 flex-1 bg-muted" data-testid="caption-size" /><span className="w-9 text-right text-xs tabular-nums text-muted-foreground">{Math.round(look.scale * 100)}%</span></div></Row>
+                <Row label="Where they sit" side={newLook && <Reset id="caption-reset" onClick={() => setLook(base.look)} />}><div className="relative">
+                  <select value={place0?.label ?? "own"} onChange={(e) => { const x = PLACES.find((q) => q.label === e.target.value); if (x) setLook((l) => ({ ...l, pos: x.pos })); }} aria-label="Where captions sit" className="h-10 w-full appearance-none rounded-md border border-input bg-background pl-3 pr-9 text-sm" data-testid="caption-place">{PLACES.map((x) => <option key={x.label}>{x.label}</option>)}{!place0 && <option value="own">Your spot</option>}</select>
+                  <ChevronDown className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" />
+                </div></Row>
+              </div>
+              {newLook && look.pos == null && <p className="mt-2 text-pretty text-[13px] text-muted-foreground" data-testid="caption-auto">We pick the best spot, so they may sit higher or lower.</p>}
+            </div>
+            <div className="border-t border-border pt-4"><label htmlFor={`clip-caption-${c.id}`} className="mb-1.5 block text-[13px] font-semibold">Caption for your posts</label><Textarea id={`clip-caption-${c.id}`} value={caption} maxLength={2200} onChange={(e) => setCaption(e.target.value)} placeholder="What you'd write when you post this clip" className="min-h-[68px]" data-testid="input-clip-caption" /></div>
+          </>}
+
+          {tab === "thumb" && <>
+            {!picked && !mine && (old.length > 0 || !!poster?.cut?.length) && <div className="text-[13px]" data-testid="clip-picture-note">
+              <p className="text-pretty">{poster?.cut?.length ? "Your moment was trimmed off, so we went back to our pick." : "Your thumbnail came off when the clip was updated."}</p>
+              {old.length > 0 && !poster?.cut?.length && !oldUpload && <button type="button" onClick={() => setPicked({ pair, own: null })} className={LINK} data-testid="clip-picture-again"><RotateCcw className="h-3.5 w-3.5" /> Put it back on</button>}
+            </div>}
+            {mine ? <div data-testid="clip-picture-mine"><p className="text-[13px] font-semibold">Your picture</p><p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">It fills the frame, so the edges may be cut off{shapes.length > 1 ? ". Check each shape." : "."}</p></div> : <>
+              {/* Kept in place on a shape that shows both together: one moment there is both people's. */}
+              {shapes.some(splitOf) && <Row label="Whose picture?"><Pick v={split ? who : "both"} set={(i) => { if (split || i === "both") setWho(i as 0 | 1 | "both"); }} label="Whose picture" list={split ? [[0, people[0]], [1, people[1]], ["both", "Both"]] : [["both", "Both"]]} id="clip-picture-who" /></Row>}
+              <Row label="Pick a moment" side={<span className="tabular-nums text-muted-foreground" data-testid="clip-picture-time">{lost ? "" : clock(now)}</span>}>
+                <div className="flex h-14 gap-0.5 overflow-hidden rounded-md bg-muted" data-testid="clip-picture-strip">
+                  {Array.from({ length: STRIP }, (_, i) => momentStrip[i]).map((f, i) => !f ? <span key={i} className="min-w-0 flex-1" /> : (
+                    <button key={i} type="button" onClick={() => move(f.t)} aria-label={`Go to ${clock(f.t)}`} className="relative min-w-0 flex-1 overflow-hidden bg-black"><Crop src={f.src} box={split && who !== "both" ? box : [0, top, 1, 1 - top]} ratio={f.ratio} /></button>
+                  ))}
+                </div>
+                <div className="mt-3 flex items-center gap-2">
+                  <button type="button" onClick={() => move(now - 0.2)} aria-label="A little earlier" className={ROUND} data-testid="clip-picture-earlier"><ChevronLeft className="h-4 w-4" /></button>
+                  <input type="range" min={lo} max={Math.max(lo + 0.1, hi - 0.1)} step={0.1} value={now} onChange={(e) => move(Number(e.target.value))} aria-label="Moment in the clip" aria-valuetext={clock(now)} className="mv-range min-w-0 flex-1 bg-muted" data-testid="clip-picture-slider" />
+                  <button type="button" onClick={() => move(now + 0.2)} aria-label="A little later" className={ROUND} data-testid="clip-picture-later"><ChevronRight className="h-4 w-4" /></button>
+                </div>
+                <p className={`mt-2 text-pretty text-[13px] ${lost ? "font-semibold" : "text-muted-foreground"}`} data-testid="clip-picture-hint">{lost ? "That moment is trimmed off now. Pick another one." : "Eyes shut? Press an arrow to move a blink's length."}</p>
+              </Row>
+            </>}
+            <div className="flex flex-wrap items-center gap-x-5">
+              <label className={`${LINK} relative cursor-pointer focus-within:underline`} data-testid="clip-picture-upload">
+                <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
+                <Upload className="h-4 w-4" /> {mine ? "Upload another" : "Upload your own"}
+              </label>
+              {mine && <button type="button" onClick={() => setMine(null)} className={LINK} data-testid="clip-picture-moment">Pick a moment instead</button>}
+              {!mine && (picked || poster?.by === "host") && <button type="button" onClick={() => (poster?.by === "host" ? back.mutate() : setPicked(null))} className={LINK} data-testid="clip-picture-back">{back.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RotateCcw className="h-3.5 w-3.5" />} Go back to our pick</button>}
+            </div>
+          </>}
+        </div>
+      </div>
+
+      <div className="flex min-h-[64px] items-center justify-between gap-4 border-t border-border bg-background px-4 py-3 sm:px-6" data-testid="edit-clip-foot">
+        {updating ? <>
+          <p className="flex min-w-0 items-center gap-2.5 text-[13px]" role="status"><Loader2 className="h-4 w-4 shrink-0 animate-spin" /><span><b>Updating your clip…</b> <span className="text-muted-foreground max-sm:block">The old one stays until it's ready.</span></span></p>
+          <Button type="button" variant="outline" className="shrink-0 rounded-md" onClick={onDone} data-testid="edit-clip-close">Close</Button>
+        </> : failedNow ? <>
+          <p className="min-w-0 text-[13px]"><b>Your last change didn't finish.</b> <span className="text-muted-foreground max-sm:block">Your clip is as it was.</span></p>
+          <Button type="button" className={GO} onClick={() => save.mutate(true)} disabled={busy} data-testid="edit-clip-retry">{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Try again</Button>
+        </> : <>
+          <p className="min-w-0 text-balance text-[13px] text-muted-foreground" aria-live="polite" data-testid="edit-clip-says">{says}</p>
+          {lost && tab !== "thumb" ? <Button type="button" className={GO} onClick={() => setTab("thumb")} data-testid="edit-clip-pick">Pick a moment</Button>
+            : <Button type="button" className={GO} onClick={() => save.mutate(failed && newVideo)} disabled={busy || !canSave} data-testid="edit-clip-save">{save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step || "Saving…"}</> : button}</Button>}
+        </>}
+      </div>
+    </>
+  );
+}
+
+type Still = { t: number; src: string; ratio: number };
+/** Nine small frames across a stretch of a video, in a copy of its own so it never holds up the picture. Kept, so a tab they come back to is ready. */
+function useStrip(on: boolean, key: string, open: () => Promise<Loaded>, [from, to]: [number, number]): Still[] {
+  const [got, setGot] = useState<Record<string, Still[]>>({});
+  const full = (got[key]?.length ?? 0) >= STRIP;
+  useEffect(() => {
+    if (!on || full) return;
+    let off = false, l: Loaded | null = null;
+    void (async () => {
+      try {
+        l = await open();
+        const small = document.createElement("canvas"), ratio = l.el.videoWidth / l.el.videoHeight;
+        small.width = Math.round(Math.sqrt(120_000 * ratio)); small.height = Math.round(small.width / ratio);
+        const out: Still[] = [];
+        for (let i = 0; i < STRIP && !off; i++) {
+          const t = Math.round((from + ((i + 0.5) / STRIP) * (to - from)) * 10) / 10;
+          await seek(l, t);
+          small.getContext("2d")!.drawImage(l.el, 0, 0, small.width, small.height);
+          out.push({ t, src: small.toDataURL("image/jpeg", 0.8), ratio });
+          if (!off) setGot((g) => ({ ...g, [key]: [...out] }));
+        }
+      } catch { /* no strip: the slider and the arrows still work */ }
+      drop(l); l = null;
+    })();
+    return () => { off = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, key]);
+  return got[key] ?? [];
+}
+
+/** One part of a still, filling its tile: whoever they're choosing for, big enough to see their eyes. */
+function Crop({ src, box: [x, y, w, h], ratio }: { src: string; box: [number, number, number, number]; ratio: number }) {
+  const tile = useRef<HTMLSpanElement>(null);
+  const [size, setSize] = useState<[number, number]>([40, 56]);
+  useEffect(() => { const e = tile.current; if (e) setSize([e.clientWidth, e.clientHeight]); }, [w, h]);
+  const tall = Math.max(size[0] / (w * ratio), size[1] / h), across = tall * ratio; // the whole still, so the part covers the tile
+  return (
+    <span ref={tile} className="absolute inset-0 block overflow-hidden">
+      <img src={src} alt="" draggable={false} className="absolute max-w-none" style={{ height: tall, width: across, left: size[0] / 2 - (x + w / 2) * across, top: size[1] / 2 - (y + h / 2) * tall }} />
+    </span>
+  );
+}

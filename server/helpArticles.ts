@@ -61,7 +61,7 @@ Your first episode is free. After that, each one uses credits from your plan.
 4 Step 4: Press Start Pōstify.
 5 Step 5: Wait a few minutes. You can leave this page. Your clips will be in Pōstify when they're ready.
 6 Step 6: In the menu, under Pōstify, press Clips. Press a clip to play it.
-7 Step 7: To change a clip's title or how its captions look, press ⋯ under it, then Edit text and captions.
+7 Step 7: To change a clip's title or how its captions look, press ⋯ under it, then Edit clip, then Text and captions.
 If something goes wrong
 Start Pōstify isn't there. You're out of credits. Pick a plan or add credits on the same screen.
 Your video won't upload. Use an MP4, MOV or WebM file, up to 2GB.
@@ -517,16 +517,16 @@ Trim a clip or change its title
 Cut a clip's start or end, or put new words in its title band. Its captions and music stay.
 1 Step 1: In the menu, under Pōstify, press Clips.
 2 Step 2: On the clip, press ⋯.
-3 Step 3: To shorten it, press Trim this clip.
-4 Step 4: Play it. Where it should start, press Start here. Where it should end, press End here. Or drag the sliders.
-5 Step 5: Press Trim the clip. The new version is ready in about a minute.
-6 Step 6: To change its title, press ⋯ again, then Edit text and captions.
-7 Step 7: Type the new Title. Short reads best, about six words. Or press Suggest titles.
-8 Step 8: Press Update clip. Every size of the clip gets the new title in about a minute.
+3 Step 3: Press Edit clip. It opens on Trim.
+4 Step 4: Drag the gold ends: in to cut, out for more. Or play it, and press Start here or End here at the right moment.
+5 Step 5: To change its title, press Text and captions, at the top.
+6 Step 6: Type the new Title. Short reads best, about six words. Or press Suggest titles.
+7 Step 7: Press Update clip. You get one new video with all your changes in a few minutes.
 If something goes wrong
-Trim the clip is gray Move the start or the end first. A clip is at least 5 seconds.
+Update clip is gray Change something first. A gold dot on a tab means it has a change that isn't saved yet.
+It won't get shorter or longer A clip is 5 seconds to 3 minutes.
 You already posted it Posts that went out keep the old version. Post it again to share the new one.
-Two people show and you want one Press ⋯, then Edit text and captions. Under Who's in the picture, press Just the speaker, then Update clip. Watch it before you post: it doesn't switch when the other person talks.
+Two people show and you want one In Edit clip, press Picture. Under Who's in it?, press Just the speaker and pick the person. Then press Update clip. It stays on that person, even when the other one talks.
 Related
 Post a clip to social media
 Make clips with captions
@@ -760,22 +760,21 @@ Start free
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/pick-a-clip-thumbnail ===
 All help Help · Growing it
 Pick a clip's thumbnail
-We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post.
+Choose the picture people see before your clip plays. It saves on its own, and you don't have to post.
 Before you start
-Trim the clip and finish its words first. After either one, we draw yours again with the new words.
+Finish the clip's length, words and picture first. After a new video, you save the thumbnail again.
 1 Step 1: In the menu, under Pōstify, press Clips.
 2 Step 2: On the clip, press ⋯.
-3 Step 3: Press Create thumbnail. If you've made one before, it says Change thumbnail.
+3 Step 3: Press Edit clip. At the top, press Thumbnail.
 4 Step 4: Under Pick a moment, press a small picture. Or drag the slider.
 5 Step 5: Eyes shut? Press ‹ or › beside the slider to move a blink's length.
-6 Step 6: Press Use this thumbnail. It's saved for every shape, and it goes out when you post the clip.
+6 Step 6: Press Save thumbnail. It's saved for every shape, and it goes out when you post the clip.
 If something goes wrong
-Your new clip has no thumbnail yet Ours comes a minute or two after the clip. If nobody's eyes are open in the whole clip, it shows the video, and you can make your own.
-You want to use your own picture In the same window, press Upload your own and pick a JPG or PNG. Then press Use this thumbnail.
+You want to use your own picture On the same tab, press Upload your own and pick a JPG or PNG. Then press Save thumbnail.
 You want a different picture for one post Press Post on the clip, then the picture under Thumbnail. Press Another frame or Upload your own, then Use this picture.
 A post shows another picture A scheduled post keeps its old one. On the Calendar, open it, press Delete from queue, and post it again. Threads always shows the start of the video, and so do some TikTok accounts.
 Related
-Adjust the picture on a thumbnail
+Move or zoom the picture in a clip
 Post a clip to social media
 Make clips with captions
 Still have a question?
@@ -784,20 +783,20 @@ Start free
 
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/adjust-a-clip-thumbnail ===
 All help Help · Growing it
-Adjust the picture on a thumbnail
+Move or zoom the picture in a clip
 Head cut off, or too far away? You can place the picture yourself.
 1 Step 1: In the menu, under Pōstify, press Clips.
-2 Step 2: On the clip, press ⋯, then Create thumbnail. If you've made one before, it says Change thumbnail.
-3 Step 3: At the top, press Adjust.
+2 Step 2: On the clip, press ⋯, then Edit clip.
+3 Step 3: At the top, press Picture.
 4 Step 4: Pick Vertical, Square or Wide. Each keeps its own picture.
 5 Step 5: Two people? Press Top or Bottom to pick whose picture to move. On some shapes it says Left and Right.
-6 Step 6: Drag the picture to move it. The arrow keys work too. Reset goes back to the way we framed it.
+6 Step 6: Drag the picture to move it. The arrow keys work too.
 7 Step 7: To get closer, drag the Zoom slider. It stops before the picture would look soft.
-8 Step 8: Press Save and remake clip. The video changes too. It takes a few minutes and uses no credits.
+8 Step 8: Press Update clip. The video and its thumbnail both change. It takes a few minutes and uses no credits.
 If something goes wrong
-You want to change only the thumbnail Uncheck Use this for the vertical clip too (or square). Then press Use this thumbnail.
-It says the video won't change The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press Use this thumbnail to save it.
-You moved both Vertical and Square We make one video at a time, and the one on screen goes first. When it's ready, open Adjust again, pick the other one and press Save and remake clip.
+You want to change only the thumbnail Uncheck Use this for the vertical clip too (or square). Then press Save thumbnail.
+It says the video won't change The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press Save thumbnail to save it.
+You don't like how it looks Press Reset. It goes back to the way we framed it. If the video is already being remade, the old one stays until the new one is ready.
 Related
 Pick a clip's thumbnail
 Post a clip to social media
@@ -1046,22 +1045,25 @@ Audio: no clipped words or pops, and the sound stays at one level.
 Captions: they match what's said, in sync.
 Picture: steady framing, with no black or frozen frames.
 Story: it makes sense to someone who has never seen the episode, and the first seconds hook them.
-If one is off, trim the clip or fix its captions (below), or delete it and make your own.
+If one is off, edit the clip (below), or delete it and make your own.
 Press ⋯ on any clip (in Pōstify or your Library's Clips tab):
-Create a thumbnail
-The thumbnail is the picture people see before the clip plays. We pick one for each new clip, with eyes open and nobody's head cut off. To make your own, press ⋯ on the clip, then Create thumbnail. It's also in Edit text and captions, and in Trim this clip, where it opens on the moment you paused at.
+Edit a clip
+Press ⋯ on the clip, then Edit clip. It has four tabs: Trim, Picture, Text and captions and Thumbnail. Change what you like on any of them. A gold dot marks each tab with a change that isn't saved. Then press Update clip once: you get one new video with all your changes in a few minutes. The old one stays until it's ready, and it uses no credits. If only the thumbnail or your post's words changed, the button says Save thumbnail or Save caption. That saves right away, and the video stays the same.
+Trim
+Drag the gold ends: in to cut, out for more of the recording. Or play the clip and press Start here or End here at the right moment. A clip is 5 seconds to 3 minutes. Play the new cut lets you check it first.
+Picture
+Head cut off, or too far away? Drag the picture to move it, and use Zoom to get closer. Vertical and square each keep their own picture. The video and its thumbnail both change. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip.
+Two people in the clip? Under Who's in it?, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close, and you can pick which one. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person.
+Text and captions
+Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it.
+Drag Caption size to make the words bigger or smaller. Under Where they sit, pick Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom. Or drag the captions right on the picture.
+Thumbnail
+The thumbnail is the picture people see before the clip plays.
 Press a small picture or drag the slider. The arrows move a blink at a time.
 Or press Upload your own to use a picture you have.
-Press Use this thumbnail. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change.
-Head cut off, or too far away? Press Adjust, at the top. Drag the picture to move it, and use Zoom to get closer. The vertical or square video changes too, so press Save and remake clip. It takes a few minutes and uses no credits. If you move both, we make one video at a time, so open Adjust again for the other one. To change only the thumbnail, uncheck Use this for the vertical clip too. If the clip switches between cameras, only the thumbnail can change. See Adjust the picture on a thumbnail.
-To swap it later, press Change thumbnail. Go back to our pick takes yours off.
-If you trim the clip or change its words, we pick again. One you made is drawn again with the new words. If its moment was trimmed off, we show our pick.
-Trim this clip
-Play it. Press Start here and End here at the right moments, or use the sliders. It has to be at least 5 seconds. Press Play the new version to check, then Trim the clip. Every shape is remade in about a minute.
-Edit text and captions
-Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it.
-Under Captions, drag Size to make the words bigger or smaller, and pick Where they sit: Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom, or drag the slider to place them exactly. The preview beside it shows the clip as it will look. Then press Update clip; every shape is remade in about a minute.
-Two people in the clip? Under Who's in the picture, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close. It doesn't switch when the other person talks, so watch the new clip before you post it. The wide shape shows the whole picture either way. Press Update clip to remake it. You won't see this choice on a clip where we found one person.
+Press Save thumbnail. It saves right away on every shape, and it goes out when you post the clip.
+Go back to our pick takes yours off.
+If you make a new video after that, open the thumbnail and save it again.
 Your clip's music stays when it's remade after a trim, new text or new captions.
 Under Caption for your posts, write the words that go with the clip when you post it. Copy the caption, the new-post box and Fill my week all start from it. It saves at once and doesn't make the video again. Posts already out or scheduled keep their own copy of the text.
 A guest's name spelled wrong in a clip? Use Fix a misspelled name on the episode (see Fixing a misspelled name). It puts the name right in the clip's words and makes the video again when the name is in it.
@@ -1713,11 +1715,11 @@ export const QUICK_ANSWERS: { q: string; a: string }[] = [
   },
   {
     "q": "How do I pick the picture (thumbnail or frame) for a clip?",
-    "a": "1. Under **Pōstify**, open **Clips**. Press **⋯** on your clip, then **Create thumbnail**.\n2. Press a small picture, or drag the slider. Or press **Upload your own**.\n3. Press **Use this thumbnail**. It saves right away.\nAlready scheduled? That post keeps its old picture: delete it from the **Calendar** and post it again.\n[[GO:postify]]"
+    "a": "1. Under **Pōstify**, open **Clips**. Press **⋯** on your clip, then **Edit clip**.\n2. Press **Thumbnail**. Press a small picture, drag the slider, or press **Upload your own**.\n3. Press **Save thumbnail**. It saves right away.\nAlready scheduled? That post keeps its old picture: delete it from the **Calendar** and post it again.\n[[GO:postify]]"
   },
   {
     "q": "A head is cut off in my clip or its thumbnail. How do I move or zoom the picture?",
-    "a": "1. Under **Pōstify**, open **Clips**. Press **⋯** on your clip, then **Create thumbnail**.\n2. Press **Adjust**. Drag to move the picture, and **Zoom** to get closer.\n3. Press **Save and remake clip**. The new video takes a few minutes and uses no credits.\nIf your clip switches between cameras, only the thumbnail can change.\n[[GO:postify]]"
+    "a": "1. Under **Pōstify**, open **Clips**. Press **⋯** on your clip, then **Edit clip**.\n2. Press **Picture**. Drag to move the picture, and **Zoom** to get closer.\n3. Press **Update clip**. The new video takes a few minutes and uses no credits.\nIf your clip switches between cameras, only the thumbnail can change.\n[[GO:postify]]"
   },
   {
     "q": "How do I find my event and my time slot?",

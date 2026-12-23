@@ -1660,7 +1660,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Trim a clip or change its title Cut a clip's start or end, or put new words in its title band. Its captions and music stay. 8 steps",
+    "Trim a clip or change its title Cut a clip's start or end, or put new words in its title band. Its captions and music stay. 7 steps",
     "/help/trim-a-clip"
    ],
    [
@@ -1690,12 +1690,12 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Pick a clip's thumbnail We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post. 6 steps",
+    "Pick a clip's thumbnail Choose the picture people see before your clip plays. It saves on its own, and you don't have to post. 6 steps",
     "/help/pick-a-clip-thumbnail"
    ],
    [
     "li",
-    "Adjust the picture on a thumbnail Head cut off, or too far away? You can place the picture yourself. 8 steps",
+    "Move or zoom the picture in a clip Head cut off, or too far away? You can place the picture yourself. 8 steps",
     "/help/adjust-a-clip-thumbnail"
    ],
    [
@@ -2734,7 +2734,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: To change a clip's title or how its captions look, press ⋯ under it, then Edit text and captions."
+    "7 Step 7: To change a clip's title or how its captions look, press ⋯ under it, then Edit clip, then Text and captions."
    ],
    [
     "h2",
@@ -5049,27 +5049,23 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "3 Step 3: To shorten it, press Trim this clip."
+    "3 Step 3: Press Edit clip. It opens on Trim."
    ],
    [
     "li",
-    "4 Step 4: Play it. Where it should start, press Start here. Where it should end, press End here. Or drag the sliders."
+    "4 Step 4: Drag the gold ends: in to cut, out for more. Or play it, and press Start here or End here at the right moment."
    ],
    [
     "li",
-    "5 Step 5: Press Trim the clip. The new version is ready in about a minute."
+    "5 Step 5: To change its title, press Text and captions, at the top."
    ],
    [
     "li",
-    "6 Step 6: To change its title, press ⋯ again, then Edit text and captions."
+    "6 Step 6: Type the new Title. Short reads best, about six words. Or press Suggest titles."
    ],
    [
     "li",
-    "7 Step 7: Type the new Title. Short reads best, about six words. Or press Suggest titles."
-   ],
-   [
-    "li",
-    "8 Step 8: Press Update clip. Every size of the clip gets the new title in about a minute."
+    "7 Step 7: Press Update clip. You get one new video with all your changes in a few minutes."
    ],
    [
     "h2",
@@ -5077,11 +5073,19 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "Trim the clip is gray"
+    "Update clip is gray"
    ],
    [
     "dd",
-    "Move the start or the end first. A clip is at least 5 seconds."
+    "Change something first. A gold dot on a tab means it has a change that isn't saved yet."
+   ],
+   [
+    "dt",
+    "It won't get shorter or longer"
+   ],
+   [
+    "dd",
+    "A clip is 5 seconds to 3 minutes."
    ],
    [
     "dt",
@@ -5097,7 +5101,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "Press ⋯, then Edit text and captions. Under Who's in the picture, press Just the speaker, then Update clip. Watch it before you post: it doesn't switch when the other person talks."
+    "In Edit clip, press Picture. Under Who's in it?, press Just the speaker and pick the person. Then press Update clip. It stays on that person, even when the other one talks."
    ],
    [
     "h2",
@@ -6252,7 +6256,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  },
  "/help/pick-a-clip-thumbnail": {
   "title": "Pick a clip's thumbnail — MilitaryVoices.io help",
-  "description": "We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post.",
+  "description": "Choose the picture people see before your clip plays. It saves on its own, and you don't have to post.",
   "blocks": [
    [
     "a",
@@ -6270,7 +6274,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "We pick a thumbnail for each new clip: eyes open, whole head in the picture. You can choose your own any time, and you don't have to post."
+    "Choose the picture people see before your clip plays. It saves on its own, and you don't have to post."
    ],
    [
     "h2",
@@ -6278,7 +6282,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Trim the clip and finish its words first. After either one, we draw yours again with the new words."
+    "Finish the clip's length, words and picture first. After a new video, you save the thumbnail again."
    ],
    [
     "li",
@@ -6290,7 +6294,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "3 Step 3: Press Create thumbnail. If you've made one before, it says Change thumbnail."
+    "3 Step 3: Press Edit clip. At the top, press Thumbnail."
    ],
    [
     "li",
@@ -6302,7 +6306,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: Press Use this thumbnail. It's saved for every shape, and it goes out when you post the clip."
+    "6 Step 6: Press Save thumbnail. It's saved for every shape, and it goes out when you post the clip."
    ],
    [
     "h2",
@@ -6310,19 +6314,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "Your new clip has no thumbnail yet"
-   ],
-   [
-    "dd",
-    "Ours comes a minute or two after the clip. If nobody's eyes are open in the whole clip, it shows the video, and you can make your own."
-   ],
-   [
-    "dt",
     "You want to use your own picture"
    ],
    [
     "dd",
-    "In the same window, press Upload your own and pick a JPG or PNG. Then press Use this thumbnail."
+    "On the same tab, press Upload your own and pick a JPG or PNG. Then press Save thumbnail."
    ],
    [
     "dt",
@@ -6346,7 +6342,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Adjust the picture on a thumbnail",
+    "Move or zoom the picture in a clip",
     "/help/adjust-a-clip-thumbnail"
    ],
    [
@@ -6380,7 +6376,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
   ]
  },
  "/help/adjust-a-clip-thumbnail": {
-  "title": "Adjust the picture on a thumbnail — MilitaryVoices.io help",
+  "title": "Move or zoom the picture in a clip — MilitaryVoices.io help",
   "description": "Head cut off, or too far away? You can place the picture yourself.",
   "blocks": [
    [
@@ -6395,7 +6391,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h1",
-    "Adjust the picture on a thumbnail"
+    "Move or zoom the picture in a clip"
    ],
    [
     "p",
@@ -6407,11 +6403,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "2 Step 2: On the clip, press ⋯, then Create thumbnail. If you've made one before, it says Change thumbnail."
+    "2 Step 2: On the clip, press ⋯, then Edit clip."
    ],
    [
     "li",
-    "3 Step 3: At the top, press Adjust."
+    "3 Step 3: At the top, press Picture."
    ],
    [
     "li",
@@ -6423,7 +6419,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: Drag the picture to move it. The arrow keys work too. Reset goes back to the way we framed it."
+    "6 Step 6: Drag the picture to move it. The arrow keys work too."
    ],
    [
     "li",
@@ -6431,7 +6427,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "8 Step 8: Press Save and remake clip. The video changes too. It takes a few minutes and uses no credits."
+    "8 Step 8: Press Update clip. The video and its thumbnail both change. It takes a few minutes and uses no credits."
    ],
    [
     "h2",
@@ -6443,7 +6439,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "Uncheck Use this for the vertical clip too (or square). Then press Use this thumbnail."
+    "Uncheck Use this for the vertical clip too (or square). Then press Save thumbnail."
    ],
    [
     "dt",
@@ -6451,15 +6447,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press Use this thumbnail to save it."
+    "The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press Save thumbnail to save it."
    ],
    [
     "dt",
-    "You moved both Vertical and Square"
+    "You don't like how it looks"
    ],
    [
     "dd",
-    "We make one video at a time, and the one on screen goes first. When it's ready, open Adjust again, pick the other one and press Save and remake clip."
+    "Press Reset. It goes back to the way we framed it. If the video is already being remade, the old one stays until the new one is ready."
    ],
    [
     "h2",
@@ -7598,7 +7594,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "If one is off, trim the clip or fix its captions (below), or delete it and make your own."
+    "If one is off, edit the clip (below), or delete it and make your own."
    ],
    [
     "p",
@@ -7606,11 +7602,51 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Create a thumbnail"
+    "Edit a clip"
    ],
    [
     "p",
-    "The thumbnail is the picture people see before the clip plays. We pick one for each new clip, with eyes open and nobody's head cut off. To make your own, press ⋯ on the clip, then Create thumbnail. It's also in Edit text and captions, and in Trim this clip, where it opens on the moment you paused at."
+    "Press ⋯ on the clip, then Edit clip. It has four tabs: Trim, Picture, Text and captions and Thumbnail. Change what you like on any of them. A gold dot marks each tab with a change that isn't saved. Then press Update clip once: you get one new video with all your changes in a few minutes. The old one stays until it's ready, and it uses no credits. If only the thumbnail or your post's words changed, the button says Save thumbnail or Save caption. That saves right away, and the video stays the same."
+   ],
+   [
+    "p",
+    "Trim"
+   ],
+   [
+    "p",
+    "Drag the gold ends: in to cut, out for more of the recording. Or play the clip and press Start here or End here at the right moment. A clip is 5 seconds to 3 minutes. Play the new cut lets you check it first."
+   ],
+   [
+    "p",
+    "Picture"
+   ],
+   [
+    "p",
+    "Head cut off, or too far away? Drag the picture to move it, and use Zoom to get closer. Vertical and square each keep their own picture. The video and its thumbnail both change. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip."
+   ],
+   [
+    "p",
+    "Two people in the clip? Under Who's in it?, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close, and you can pick which one. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person."
+   ],
+   [
+    "p",
+    "Text and captions"
+   ],
+   [
+    "p",
+    "Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it."
+   ],
+   [
+    "p",
+    "Drag Caption size to make the words bigger or smaller. Under Where they sit, pick Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom. Or drag the captions right on the picture."
+   ],
+   [
+    "p",
+    "Thumbnail"
+   ],
+   [
+    "p",
+    "The thumbnail is the picture people see before the clip plays."
    ],
    [
     "li",
@@ -7622,43 +7658,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Press Use this thumbnail. It saves right away on every shape, and it goes out when you post the clip. The video doesn't change."
+    "Press Save thumbnail. It saves right away on every shape, and it goes out when you post the clip."
    ],
    [
     "li",
-    "Head cut off, or too far away? Press Adjust, at the top. Drag the picture to move it, and use Zoom to get closer. The vertical or square video changes too, so press Save and remake clip. It takes a few minutes and uses no credits. If you move both, we make one video at a time, so open Adjust again for the other one. To change only the thumbnail, uncheck Use this for the vertical clip too. If the clip switches between cameras, only the thumbnail can change. See Adjust the picture on a thumbnail."
+    "Go back to our pick takes yours off."
    ],
    [
     "li",
-    "To swap it later, press Change thumbnail. Go back to our pick takes yours off."
-   ],
-   [
-    "li",
-    "If you trim the clip or change its words, we pick again. One you made is drawn again with the new words. If its moment was trimmed off, we show our pick."
-   ],
-   [
-    "p",
-    "Trim this clip"
-   ],
-   [
-    "p",
-    "Play it. Press Start here and End here at the right moments, or use the sliders. It has to be at least 5 seconds. Press Play the new version to check, then Trim the clip. Every shape is remade in about a minute."
-   ],
-   [
-    "p",
-    "Edit text and captions"
-   ],
-   [
-    "p",
-    "Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it."
-   ],
-   [
-    "p",
-    "Under Captions, drag Size to make the words bigger or smaller, and pick Where they sit: Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom, or drag the slider to place them exactly. The preview beside it shows the clip as it will look. Then press Update clip; every shape is remade in about a minute."
-   ],
-   [
-    "p",
-    "Two people in the clip? Under Who's in the picture, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close. It doesn't switch when the other person talks, so watch the new clip before you post it. The wide shape shows the whole picture either way. Press Update clip to remake it. You won't see this choice on a clip where we found one person."
+    "If you make a new video after that, open the thumbnail and save it again."
    ],
    [
     "p",
@@ -9234,4 +9242,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","Before you start"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your Social Bio Link"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/edit-your-episode","Edit your episode in Pōstify"],["/help/edit-your-episode","Before you start"],["/help/edit-your-episode","If something goes wrong"],["/help/edit-your-episode","Related"],["/help/edit-your-episode","Still have a question?"],["/help/put-back-deleted","Put back something you deleted"],["/help/put-back-deleted","If something goes wrong"],["/help/put-back-deleted","Related"],["/help/put-back-deleted","Still have a question?"],["/help/cohost-in-your-studio","Bring your co-host into your studio"],["/help/cohost-in-your-studio","If something goes wrong"],["/help/cohost-in-your-studio","Related"],["/help/cohost-in-your-studio","Still have a question?"],["/help/youtube-stream-key","Go live on YouTube with a stream key"],["/help/youtube-stream-key","Before you start"],["/help/youtube-stream-key","If something goes wrong"],["/help/youtube-stream-key","Related"],["/help/youtube-stream-key","Still have a question?"],["/help/music-intro-outro","Add music, an intro or an outro"],["/help/music-intro-outro","Before you start"],["/help/music-intro-outro","If something goes wrong"],["/help/music-intro-outro","Related"],["/help/music-intro-outro","Still have a question?"],["/help/go-live-from-your-studio","Go live from your studio"],["/help/go-live-from-your-studio","Before you start"],["/help/go-live-from-your-studio","If something goes wrong"],["/help/go-live-from-your-studio","Related"],["/help/go-live-from-your-studio","Still have a question?"],["/help/go-live-on-facebook","Go live on Facebook too"],["/help/go-live-on-facebook","If something goes wrong"],["/help/go-live-on-facebook","Related"],["/help/go-live-on-facebook","Still have a question?"],["/help/switch-scenes","Switch scenes in your studio"],["/help/switch-scenes","If something goes wrong"],["/help/switch-scenes","Related"],["/help/switch-scenes","Still have a question?"],["/help/booking-page","Set up your booking page"],["/help/booking-page","If something goes wrong"],["/help/booking-page","Related"],["/help/booking-page","Still have a question?"],["/help/trim-a-clip","Trim a clip or change its title"],["/help/trim-a-clip","If something goes wrong"],["/help/trim-a-clip","Related"],["/help/trim-a-clip","Still have a question?"],["/help/take-your-podcast-down","Take your podcast down"],["/help/take-your-podcast-down","If something goes wrong"],["/help/take-your-podcast-down","Related"],["/help/take-your-podcast-down","Still have a question?"],["/help/show-on-youtube","Put your podcast on YouTube"],["/help/show-on-youtube","Before you start"],["/help/show-on-youtube","If something goes wrong"],["/help/show-on-youtube","Related"],["/help/show-on-youtube","Still have a question?"],["/help/email-your-fans","Email your fans"],["/help/email-your-fans","Before you start"],["/help/email-your-fans","If something goes wrong"],["/help/email-your-fans","Related"],["/help/email-your-fans","Still have a question?"],["/help/add-a-show","Put all your shows in one account"],["/help/add-a-show","Before you start"],["/help/add-a-show","If something goes wrong"],["/help/add-a-show","Related"],["/help/add-a-show","Still have a question?"],["/help/change-cover-or-hosts","Change your show's cover or host names"],["/help/change-cover-or-hosts","Before you start"],["/help/change-cover-or-hosts","If something goes wrong"],["/help/change-cover-or-hosts","Related"],["/help/change-cover-or-hosts","Still have a question?"],["/help/fix-a-name","Fix a misspelled name"],["/help/fix-a-name","Before you start"],["/help/fix-a-name","If something goes wrong"],["/help/fix-a-name","Related"],["/help/fix-a-name","Still have a question?"],["/help/get-your-studio-ready","Get your script and videos ready before a show"],["/help/get-your-studio-ready","Before you start"],["/help/get-your-studio-ready","If something goes wrong"],["/help/get-your-studio-ready","Related"],["/help/get-your-studio-ready","Still have a question?"],["/help/save-guest-questions","Save your guest questions as a template"],["/help/save-guest-questions","If something goes wrong"],["/help/save-guest-questions","Related"],["/help/save-guest-questions","Still have a question?"],["/help/find-your-time-slot","Find your event and your time slot"],["/help/find-your-time-slot","Before you start"],["/help/find-your-time-slot","If something goes wrong"],["/help/find-your-time-slot","Related"],["/help/find-your-time-slot","Still have a question?"],["/help/pick-a-clip-thumbnail","Pick a clip's thumbnail"],["/help/pick-a-clip-thumbnail","Before you start"],["/help/pick-a-clip-thumbnail","If something goes wrong"],["/help/pick-a-clip-thumbnail","Related"],["/help/pick-a-clip-thumbnail","Still have a question?"],["/help/adjust-a-clip-thumbnail","Adjust the picture on a thumbnail"],["/help/adjust-a-clip-thumbnail","If something goes wrong"],["/help/adjust-a-clip-thumbnail","Related"],["/help/adjust-a-clip-thumbnail","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/send-a-recording","If something goes wrong"],["/help/send-a-recording","Related"],["/help/send-a-recording","Still have a question?"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/youtube","Your show on your own YouTube, too"],["/help/smartlink","Your Social Bio Link: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","See your credits and get more"],["/help/credits","If something goes wrong"],["/help/credits","Related"],["/help/credits","Still have a question?"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","Before you start"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your Social Bio Link"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/edit-your-episode","Edit your episode in Pōstify"],["/help/edit-your-episode","Before you start"],["/help/edit-your-episode","If something goes wrong"],["/help/edit-your-episode","Related"],["/help/edit-your-episode","Still have a question?"],["/help/put-back-deleted","Put back something you deleted"],["/help/put-back-deleted","If something goes wrong"],["/help/put-back-deleted","Related"],["/help/put-back-deleted","Still have a question?"],["/help/cohost-in-your-studio","Bring your co-host into your studio"],["/help/cohost-in-your-studio","If something goes wrong"],["/help/cohost-in-your-studio","Related"],["/help/cohost-in-your-studio","Still have a question?"],["/help/youtube-stream-key","Go live on YouTube with a stream key"],["/help/youtube-stream-key","Before you start"],["/help/youtube-stream-key","If something goes wrong"],["/help/youtube-stream-key","Related"],["/help/youtube-stream-key","Still have a question?"],["/help/music-intro-outro","Add music, an intro or an outro"],["/help/music-intro-outro","Before you start"],["/help/music-intro-outro","If something goes wrong"],["/help/music-intro-outro","Related"],["/help/music-intro-outro","Still have a question?"],["/help/go-live-from-your-studio","Go live from your studio"],["/help/go-live-from-your-studio","Before you start"],["/help/go-live-from-your-studio","If something goes wrong"],["/help/go-live-from-your-studio","Related"],["/help/go-live-from-your-studio","Still have a question?"],["/help/go-live-on-facebook","Go live on Facebook too"],["/help/go-live-on-facebook","If something goes wrong"],["/help/go-live-on-facebook","Related"],["/help/go-live-on-facebook","Still have a question?"],["/help/switch-scenes","Switch scenes in your studio"],["/help/switch-scenes","If something goes wrong"],["/help/switch-scenes","Related"],["/help/switch-scenes","Still have a question?"],["/help/booking-page","Set up your booking page"],["/help/booking-page","If something goes wrong"],["/help/booking-page","Related"],["/help/booking-page","Still have a question?"],["/help/trim-a-clip","Trim a clip or change its title"],["/help/trim-a-clip","If something goes wrong"],["/help/trim-a-clip","Related"],["/help/trim-a-clip","Still have a question?"],["/help/take-your-podcast-down","Take your podcast down"],["/help/take-your-podcast-down","If something goes wrong"],["/help/take-your-podcast-down","Related"],["/help/take-your-podcast-down","Still have a question?"],["/help/show-on-youtube","Put your podcast on YouTube"],["/help/show-on-youtube","Before you start"],["/help/show-on-youtube","If something goes wrong"],["/help/show-on-youtube","Related"],["/help/show-on-youtube","Still have a question?"],["/help/email-your-fans","Email your fans"],["/help/email-your-fans","Before you start"],["/help/email-your-fans","If something goes wrong"],["/help/email-your-fans","Related"],["/help/email-your-fans","Still have a question?"],["/help/add-a-show","Put all your shows in one account"],["/help/add-a-show","Before you start"],["/help/add-a-show","If something goes wrong"],["/help/add-a-show","Related"],["/help/add-a-show","Still have a question?"],["/help/change-cover-or-hosts","Change your show's cover or host names"],["/help/change-cover-or-hosts","Before you start"],["/help/change-cover-or-hosts","If something goes wrong"],["/help/change-cover-or-hosts","Related"],["/help/change-cover-or-hosts","Still have a question?"],["/help/fix-a-name","Fix a misspelled name"],["/help/fix-a-name","Before you start"],["/help/fix-a-name","If something goes wrong"],["/help/fix-a-name","Related"],["/help/fix-a-name","Still have a question?"],["/help/get-your-studio-ready","Get your script and videos ready before a show"],["/help/get-your-studio-ready","Before you start"],["/help/get-your-studio-ready","If something goes wrong"],["/help/get-your-studio-ready","Related"],["/help/get-your-studio-ready","Still have a question?"],["/help/save-guest-questions","Save your guest questions as a template"],["/help/save-guest-questions","If something goes wrong"],["/help/save-guest-questions","Related"],["/help/save-guest-questions","Still have a question?"],["/help/find-your-time-slot","Find your event and your time slot"],["/help/find-your-time-slot","Before you start"],["/help/find-your-time-slot","If something goes wrong"],["/help/find-your-time-slot","Related"],["/help/find-your-time-slot","Still have a question?"],["/help/pick-a-clip-thumbnail","Pick a clip's thumbnail"],["/help/pick-a-clip-thumbnail","Before you start"],["/help/pick-a-clip-thumbnail","If something goes wrong"],["/help/pick-a-clip-thumbnail","Related"],["/help/pick-a-clip-thumbnail","Still have a question?"],["/help/adjust-a-clip-thumbnail","Move or zoom the picture in a clip"],["/help/adjust-a-clip-thumbnail","If something goes wrong"],["/help/adjust-a-clip-thumbnail","Related"],["/help/adjust-a-clip-thumbnail","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/send-a-recording","If something goes wrong"],["/help/send-a-recording","Related"],["/help/send-a-recording","Still have a question?"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/youtube","Your show on your own YouTube, too"],["/help/smartlink","Your Social Bio Link: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","See your credits and get more"],["/help/credits","If something goes wrong"],["/help/credits","Related"],["/help/credits","Still have a question?"],["/help/account","Your plan, credits, and what you deleted"]];

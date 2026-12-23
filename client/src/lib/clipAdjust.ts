@@ -5,7 +5,7 @@ import { findPair, movesIn, pictureIn, samePair, setCrop, setHalves, type Box } 
 import type { ClipShape } from "./clipPoster";
 
 /**
- * "Adjust" in Create thumbnail (Andrew, 23 Dec: "a reframer to allow podcaster to adjust how the image appears"): the picture is
+ * The Picture tab in Edit clip (Andrew, 23 Dec: "a reframer to allow podcaster to adjust how the image appears"): the picture is
  * drawn again from the recording, with the title on top, so a head the finished clip cut off can come back.
  */
 export type Source = {
@@ -40,10 +40,10 @@ export function settle(f: Frame, room: Part, panel: Box, src: Size): Frame {
   const c = cutOf(f, room, panel, src);
   return { x: (c.x + c.w / 2) / src.w, y: (c.y + c.h / 2) / src.h, h: c.h / src.h };
 }
-const middle = (r: Part): Frame => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h });
+export const middle = (r: Part): Frame => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h });
 /** A wide of one person starts from all of the recording, the way the clip shows it. */
 export const roomsOf = (s: ClipShape, rooms: Part[]) => (s === "wide" && rooms.length === 1 ? [WHOLE] : rooms);
-const holds = (r: Part, f: Frame) => f.x >= r.x && f.x <= r.x + r.w && f.y >= r.y && f.y <= r.y + r.h;
+export const holds = (r: Part, f: Frame) => f.x >= r.x && f.x <= r.x + r.w && f.y >= r.y && f.y <= r.y + r.h;
 
 /** How many people the picture is made of, and the part of the recording each may show. */
 export function roomsFor(src: Source, found: [Part, Part] | null): Part[] {
@@ -52,7 +52,7 @@ export function roomsFor(src: Source, found: [Part, Part] | null): Part[] {
   const one = src.auto?.vertical?.speaker?.[0]?.[0] ?? src.auto?.square?.speaker?.[0]?.[0];
   return [(one && src.people?.find((p) => holds(p, one))) || (src.people?.length === 1 ? src.people[0] : WHOLE)];
 }
-const flat = (f: Frames | undefined, count: number): Frame[] | null => (f?.length === count ? f.map((own) => own[0]) : null);
+export const flat = (f: Frames | undefined, count: number): Frame[] | null => (f?.length === count ? f.map((own) => own[0]) : null);
 /** Our own framing for a shape. A wide has none of its own: each head where the square has it, with as much round it as fits. */
 export function ours(src: Source, s: ClipShape, rooms: Part[], start: Part | null): Frame[] {
   const view: ClipView = rooms.length === 2 ? "both" : "speaker";
@@ -125,7 +125,7 @@ export function follow(f: Frame, room: Part, panel: Box, src: Size): Frame {
 }
 
 /** The picture as placed: each person cut from the recording at their own moment, under the title. */
-export function drawPlaced(onto: HTMLCanvasElement, s: ClipShape, frames: Frame[], rooms: Part[], shots: HTMLCanvasElement[], band: HTMLImageElement | null) {
+export function drawPlaced(onto: HTMLCanvasElement, s: ClipShape, frames: Frame[], rooms: Part[], shots: HTMLCanvasElement[], band: CanvasImageSource | null) {
   const g = onto.getContext("2d")!, src = { w: shots[0].width, h: shots[0].height };
   g.imageSmoothingQuality = "high";
   g.fillStyle = "#000741"; g.fillRect(0, 0, onto.width, onto.height);
