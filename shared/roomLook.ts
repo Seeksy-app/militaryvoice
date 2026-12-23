@@ -418,6 +418,11 @@ export const BOX_PRESETS: { id: string; label: string; boxes: Omit<RoomBox, "id"
     { kind: "camera", who: "host", x: 0.03, y: 0.27, w: 0.46, h: 0.46, shape: "rounded" },
     { kind: "camera", who: "next", x: 0.51, y: 0.27, w: 0.46, h: 0.46, shape: "rounded" },
   ] },
+  // Andrew, 23 Dec: "add a scene that is defaulted to this size". 4% at the sides, 8% above and below, 2% between.
+  { id: "tall", label: "Two people, tall", boxes: [
+    { kind: "camera", who: "host", x: 0.04, y: 0.08, w: 0.45, h: 0.84, shape: "rounded" },
+    { kind: "camera", who: "next", x: 0.51, y: 0.08, w: 0.45, h: 0.84, shape: "rounded" },
+  ] },
   { id: "grid", label: "Grid", boxes: [{ kind: "grid", x: 0.03, y: 0.05, w: 0.94, h: 0.9, shape: "rounded" }] },
   { id: "pip", label: "Corner camera", boxes: [
     { kind: "camera", who: "next", x: 0.03, y: 0.05, w: 0.94, h: 0.9, shape: "rounded" },

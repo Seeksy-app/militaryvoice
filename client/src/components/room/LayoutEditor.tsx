@@ -267,7 +267,7 @@ export function LayoutEditor({ kit, sceneId, onClose }: { kit: RoomKit; sceneId:
   const presets = (
     <>
       <p className="mt-4 text-[13px] font-bold">Start from a layout</p>
-      <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6" data-testid="layout-presets">
+      <div className="mt-2 grid grid-cols-4 gap-2 sm:grid-cols-7" data-testid="layout-presets">
         {BOX_PRESETS.map((p) => (
           <button key={p.id} type="button" onClick={() => preset(p.id)} className="rounded-xl border border-[#e4e7ec] bg-white p-1.5 text-center hover:border-[#98a2b3]" data-testid={`layout-preset-${p.id}`}>
             <BoxThumb boxes={p.boxes} />

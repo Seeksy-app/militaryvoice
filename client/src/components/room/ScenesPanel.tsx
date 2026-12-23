@@ -1,9 +1,9 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { useParticipants } from "@livekit/components-react";
 import { RoomEvent } from "livekit-client";
 import { Check, ChevronDown, Clapperboard, Copy, GripVertical, Image as ImageIcon, LayoutDashboard, Loader2, Lock, MonitorUp, MoreHorizontal, Pencil, Play, Plus, Square, Trash2, Users, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { awayNow, isPlayer, type RoomBoxKind, type RoomBoxShape } from "@shared/roomLook";
+import { BOX_PRESETS, awayNow, isPlayer, type RoomBoxKind, type RoomBoxShape } from "@shared/roomLook";
 import { LIMITS, PEOPLE_DEFAULT, bgCss, newId, type Asset, type Layout, type RoomKit, type Scene, type SceneType, type Slot } from "./look";
 import { isVideo, mmss, useThumb } from "./thumbs";
 import { PRACTICE_ID, PRACTICE_NAME, usePractice } from "./practiceGuest";
@@ -205,6 +205,10 @@ export const LAYOUTS: { id: Layout; label: string; icon: ReactNode }[] = [
   { id: "screen", label: "Screen share", icon: <><rect x="1" y="1" width="15" height="14" rx="1.5" /><rect x="17" y="1" width="4" height="6" rx="1" /></> },
   { id: "pip", label: "Picture in picture", icon: <><rect x="1" y="1" width="20" height="14" rx="1.5" /><rect x="13" y="8" width="7" height="6" rx="1" opacity="0.55" /></> },
 ];
+
+/** Two people, tall (Andrew, 23 Dec): its own boxes, so it's a "Two people" scene with a layout. v3 only, like Over/under. */
+const TALL = { name: "Two people, tall", line: "Side by side, nearly full height" };
+const tallBoxes = (): Scene["boxes"] => BOX_PRESETS.find((p) => p.id === "tall")!.boxes.map((b) => ({ ...b, id: newId() }));
 
 /**
  * Instant scenes (Andrew, 24 Nov: "just do a dropdown… When you click it, it adds it to the bottom of the scene rack,
@@ -456,13 +460,13 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
     if (openNext && onEditLayout && look.scenes.some((x) => x.id === openNext)) { setOpenNext(null); onEditLayout(openNext); }
   }, [openNext, look.scenes, onEditLayout]);
   const pickScene = (id: string) => { if (Date.now() - dragged.current > 400) kit.toScene(id); };
-  const add = (type?: SceneType, people?: number, media?: Asset | null, edit = true) => {
+  const add = (type?: SceneType, people?: number, media?: Asset | null, edit = true, tall = false) => {
     const n = below !== null ? below + 1 : last + 1;
     if (look.scenes.length >= LIMITS.scenes) return;
     const t = type && TYPES.find((x) => x.id === type)!;
     // v3: a new scene starts with the studio's starting background (look.background).
     const s: Scene = t
-      ? { id: newId(), n, name: t.label, layout: t.layout, stage: [], type: t.id, people: people ?? PEOPLE_DEFAULT[t.id], look: { background: look.background }, ...(t.id === "profile" ? { profile: { photo: null, name: "", title: "", line: "", links: [] } } : {}), ...(t.id === "media" && media ? { media, name: (media.name || t.label).replace(/\.[a-z0-9]{2,4}$/i, "").slice(0, LIMITS.sceneName) } : {}) }
+      ? { id: newId(), n, name: t.label, layout: t.layout, stage: [], type: t.id, people: people ?? PEOPLE_DEFAULT[t.id], look: { background: look.background }, ...(t.id === "profile" ? { profile: { photo: null, name: "", title: "", line: "", links: [] } } : {}), ...(t.id === "media" && media ? { media, name: (media.name || t.label).replace(/\.[a-z0-9]{2,4}$/i, "").slice(0, LIMITS.sceneName) } : {}), ...(tall ? { name: TALL.name, boxes: tallBoxes() } : {}) }
       : { id: newId(), n, name: `Scene ${n}`, layout: "grid", stage: [] };
     const after = below;
     kit.change((l) => place(l, s, after));
@@ -510,12 +514,12 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
             renaming={renaming === s.id} onRenamed={() => setRenaming(null)}
             onRename={() => { if (one) { setEditing(null); setRenaming(s.id); } else setEditing(editing === s.id ? null : s.id); }} onEditLayout={onEditLayout ? () => { setEditing(null); onEditLayout(s.id); } : undefined} onDuplicate={() => duplicate(s)} onAddBelow={() => addBelow(s)} onDelete={look.scenes.length > 1 ? () => remove(s) : undefined} />
           {editing === s.id && <SceneEditor s={s} kit={kit} v3={v3} onDelete={look.scenes.length > 1 ? () => remove(s) : undefined} onClose={() => setEditing(null)} />}
-          {picking && below === s.n && <div className="mt-3"><TypePicker kit={kit} onPick={add} onClose={() => { setPicking(false); setBelow(null); }} /></div>}
+          {picking && below === s.n && <div className="mt-3"><TypePicker kit={kit} v3={v3} onPick={add} onClose={() => { setPicking(false); setBelow(null); }} /></div>}
         </div>
       ))}
       {look.scenes.length < LIMITS.scenes && <InstantMenu v3={v3} onPick={addInstant} />}
       {look.scenes.length < LIMITS.scenes && (picking && below === null
-        ? <TypePicker kit={kit} onPick={add} onClose={() => setPicking(false)} />
+        ? <TypePicker kit={kit} v3={v3} onPick={add} onClose={() => setPicking(false)} />
         : <button type="button" onClick={() => { setBelow(null); setPicking(true); }} className="h-[42px] shrink-0 rounded-xl border border-dashed border-[#98a2b3] bg-white text-sm font-semibold text-[#344054] hover:bg-[#f9fafb]" data-testid="scene-add">+ New scene</button>)}
       {!v3 && <VideoSlot slot="outro" kit={kit} />}
     </aside>
@@ -525,7 +529,7 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
 }
 
 /** v3: what kind of scene, and for a group how many people. More types come with the add-on. */
-function TypePicker({ kit, onPick, onClose }: { kit: RoomKit; onPick: (t: SceneType, people?: number, media?: Asset | null, edit?: boolean) => void; onClose: () => void }) {
+function TypePicker({ kit, v3, onPick, onClose }: { kit: RoomKit; v3: boolean; onPick: (t: SceneType, people?: number, media?: Asset | null, edit?: boolean, tall?: boolean) => void; onClose: () => void }) {
   const [group, setGroup] = useState(3);
   const [mediaStep, setMediaStep] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -544,7 +548,8 @@ function TypePicker({ kit, onPick, onClose }: { kit: RoomKit; onPick: (t: SceneT
         <button type="button" onClick={() => setMediaStep(false)} className="mt-1 px-2 text-[12px] font-semibold text-[#667085] hover:text-[#101828]">Back</button>
       </>) : <>
       {TYPES.map((t) => (
-        <div key={t.id} className="rounded-lg hover:bg-[#f5f8fd]">
+        <Fragment key={t.id}>
+        <div className="rounded-lg hover:bg-[#f5f8fd]">
           <button type="button" onClick={() => { if (t.id === "media") { add.choose(); setMediaStep(true); } else onPick(t.id, t.id === "group" ? group : undefined); }} className="block w-full px-2 py-1.5 text-left" data-testid={`scene-type-${t.id}`}>
             <span className="block text-[13px] font-bold">{t.label}</span><span className="block text-[11px] leading-snug text-[#667085]">{t.line}</span>
           </button>
@@ -554,6 +559,12 @@ function TypePicker({ kit, onPick, onClose }: { kit: RoomKit; onPick: (t: SceneT
             </div>
           )}
         </div>
+        {t.id === "two" && v3 && (
+          <button type="button" onClick={() => onPick("two", 2, null, true, true)} className="block w-full rounded-lg px-2 py-1.5 text-left hover:bg-[#f5f8fd]" data-testid="scene-type-tall">
+            <span className="block text-[13px] font-bold">{TALL.name}</span><span className="block text-[11px] leading-snug text-[#667085]">{TALL.line}</span>
+          </button>
+        )}
+        </Fragment>
       ))}
       <div className="mt-1 flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[#98a2b3]" title="Screen and speaker, picture in picture and a panel with a topic bar come with an add-on">
         <Lock className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold">More scene types</span><span className="block text-[11px]">With the add-on</span></span>
