@@ -83,7 +83,8 @@ export const NOT_THREE = "We couldn't find all three people in this clip, so it 
  * again, so it never gets worse. Changed at POST /api/admin/clip-thumbs { three }.
  */
 export const THREE_SWITCH = "clip-three";
-const stateOf = async (key: string): Promise<boolean | number[]> => { const v = ((await storage.getSetting(key)) ?? "").trim(); return v === "on" || (/^\d+(,\d+)*$/.test(v) ? v.split(",").map(Number) : false); };
+/** A switch as we keep it: on, off, or on for some accounts only. */
+export const stateOf = async (key: string): Promise<boolean | number[]> => { const v = ((await storage.getSetting(key)) ?? "").trim(); return v === "on" || (/^\d+(,\d+)*$/.test(v) ? v.split(",").map(Number) : false); };
 export const threeState = () => stateOf(THREE_SWITCH);
 export const threeOn = (email: string | null | undefined) => onFor(THREE_SWITCH, email);
 /**
@@ -100,7 +101,7 @@ export async function drawnNow(set: ByShape, email: string | null | undefined): 
   if (!each.some(goesPast) || (await pastOn(email))) return set;
   return Object.fromEntries(Object.entries(set).map(([shape, v]) => [shape, Object.fromEntries(Object.entries(v ?? {}).map(([k, f]) => [k, f && keptInside(f)]))]));
 }
-async function onFor(key: string, email: string | null | undefined): Promise<boolean> {
+export async function onFor(key: string, email: string | null | undefined): Promise<boolean> {
   const v = await stateOf(key);
   if (!Array.isArray(v)) return v;
   if (!email?.trim()) return false;

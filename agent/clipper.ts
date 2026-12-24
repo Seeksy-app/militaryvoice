@@ -66,6 +66,7 @@ import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { askForThumb, thumbLane } from "./clipThumbs.js";
 import { guestStillLane } from "./guestStill.js";
+import { checkClip, checkLane, type Geo, type Kit, type Started } from "./clipCheck.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
 import { keepNames, swapAcross } from "./keptWords.js";
@@ -2249,7 +2250,25 @@ export async function wordsAgain(heard: TimedWord[], clipId: number, fix?: { to:
   } catch (err) { console.warn(`[clip ${clipId}] saved names not read: ${(err as Error).message.slice(0, 160)}`); return words; }
 }
 
-async function handleEdit(job: Job): Promise<void> {
+/** What the check needs to look at a finished clip and draw a shape of it again (agent/clipCheck.ts): this moment, these words. */
+function kitFor(source: string, m: Moment, shapes: Shape[], files: Record<Shape, string>, dir: string, geo: unknown, style: CaptionStyle | null | undefined, again: (shape: Shape, file: string, geo: Geo, style: CaptionStyle | null | undefined, dir: string) => Promise<void>): Kit {
+  const fresh = async (tag: string) => fs.mkdtemp(path.join(dir, `${tag}-`));
+  return {
+    shapes, files, len: m.endSec - m.startSec, dir, geo: geo as Geo, style, upload: (f) => uploadFile(f, "video/mp4"),
+    draw: async (shape, file, g, s) => again(shape, file, g, s, await fresh("again")),
+    headAt: async (pic, t) => speakerFocus(source, m, "", pic, await fresh("look"), m.startSec + t, true),
+    sourceAt: async (t) => {
+      const f = path.join(await fresh("bars"), "f.png"), full = await sizeOf(source);
+      if (!full) return null;
+      await ffmpeg(["-ss", String(m.startSec + t), "-i", source, "-frames:v", "1", "-vf", "scale=480:-2", f]);
+      const { data, info } = await sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      return { rgb: new Uint8Array(data), w: info.width, h: info.height, full };
+    },
+  };
+}
+
+/** tryOut: the check's own: the clip is made here to see how it does, and nothing is sent back but what was found. */
+async function handleEdit(job: Job, tryOut?: Started): Promise<void> {
   const e = job.clipEdit!;
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), `edit-${e.clipId}-`));
   const tag = `[clip ${e.clipId}]`;
@@ -2268,6 +2287,7 @@ async function handleEdit(job: Job): Promise<void> {
     // Their framing, and we can't draw it: the old video stays, rather than one framed our way.
     else if (e.framing) throw new Error("couldn't measure the picture for their framing");
     const files = { wide: path.join(dir, "wide.mp4"), vertical: path.join(dir, "vertical.mp4"), square: path.join(dir, "square.mp4") };
+    let kit: Kit | null = null;
     // A caption size or place of its own is drawn here (Creatomate's layout is fixed).
     if (usesCreatomate() && !e.style && !e.framing) {
       if ((await renderWithCreatomate({ ...job, show: e.subtitle }, m, cut, geo, files, shapes)).size < shapes.length) throw new Error("Creatomate couldn't make it just now");
@@ -2276,7 +2296,9 @@ async function handleEdit(job: Job): Promise<void> {
       await fs.writeFile(band, await titleBand(e.title, 1080, 220, e.subtitle.toUpperCase()));
       const words = await wordsAgain(await momentWords(cut, m, [], dir), e.clipId, e.fix, job.fixes);
       await Promise.all(shapes.map((x) => render(cut, files[x], m, x, x === "wide" ? undefined : { file: band, height: 220 }, geo, [], path.join(dir, "caps"), words, e.style)));
+      kit = kitFor(cut, m, shapes, files, dir, geo, e.style, (x, f, g, s, own) => render(cut, f, m, x, x === "wide" ? undefined : { file: band, height: 220 }, g as typeof geo, [], own, words, s));
     }
+    if (tryOut) { if (kit) await checkClip(api, run, { clipId: e.clipId }, kit, { started: tryOut }); return; }
     await api("POST", `/api/agent/clip-edits/${e.clipId}/done`, {
       url: shapes.includes("wide") ? await uploadFile(files.wide, "video/mp4") : "",
       verticalUrl: shapes.includes("vertical") ? await uploadFile(files.vertical, "video/mp4") : "",
@@ -2285,7 +2307,10 @@ async function handleEdit(job: Job): Promise<void> {
     console.log(`${tag} updated`);
     if (tall) await tellFraming({ clipId: e.clipId }, geo, cut, m);
     void askForThumb(api, { clipId: e.clipId });
+    // Their own change: we may look, and never touch it.
+    if (kit) await checkClip(api, run, { clipId: e.clipId }, kit, { edited: true, until: Date.now() + 60_000 });
   } catch (err) {
+    if (tryOut) { console.warn(`${tag} not tried out: ${(err as Error).message}`); await api("POST", `/api/agent/clip-checks/${e.clipId}/failed`, { claim: tryOut.claim, error: (err as Error).message.slice(0, 200) }).catch(() => {}); return; }
     console.warn(`${tag} edit failed: ${(err as Error).message}`);
     if (err instanceof NotTwo) await api("POST", "/api/agent/clip-framing", { clipId: e.clipId, notTwo: true }).catch((x) => console.warn(`${tag} not said: ${(x as Error).message.slice(0, 160)}`));
     if (err instanceof NotThree) await api("POST", "/api/agent/clip-framing", { clipId: e.clipId, notThree: true, off: err.off }).catch((x) => console.warn(`${tag} not said: ${(x as Error).message.slice(0, 160)}`));
@@ -3843,6 +3868,8 @@ async function handle(job: Job): Promise<void> {
     // Two clips at a time: most of a clip is waiting on Creatomate, not this machine.
     const out: Record<string, unknown>[] = new Array(moments.length);
     let finishedN = moments.filter(isDone).length;
+    /** The check of each clip that's in (agent/clipCheck.ts). Off for nearly everyone: then it's one question to the site. */
+    const checks: (() => Promise<void>)[] = [];
     const cutOne = async (i: number, m: Moment) => {
       const stem = `${job.recordingId}-${i + 1}`;
       const within = lines.filter((l) => l.endSec > m.startSec && l.startSec < m.endSec);
@@ -3926,6 +3953,10 @@ async function handle(job: Job): Promise<void> {
       if (tall) await tellFraming({ recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, geo, source, m);
       // Not waited for: the thumbnail comes a little after the clip.
       void askForThumb(api, { recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec });
+      if (words && todo.length === want.size) checks.push(() => checkClip(api, run, { recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, kitFor(source, m, [...want], { wide, vertical, square }, dir, geo, undefined, async (x, f, g, s, own) => {
+        await render(source, f, m, x, x === "wide" ? undefined : { file: bandFile, height: 220 }, g as typeof geo, within, own, words, s);
+        if (musicFile) await mixMusic(f, musicFile, !silent);
+      }), { until: Date.now() + 10 * 60_000 }));
       finishedN++;
       progress(job.recordingId, { stage: "render", pct: (finishedN / moments.length) * 100, finished: finishedN, detail: `${finishedN} of ${moments.length} ready` });
     };
@@ -3942,9 +3973,12 @@ async function handle(job: Job): Promise<void> {
     // The clips are out; the clean episode follows. It's no longer this
     // job's claim — a shutdown now mustn't requeue clips that are finished.
     holding.delete(job.recordingId);
+    const looking = Promise.all(checks.map((check) => check()));
     // A clean episode is cutting ums and dead air out of talk; with no talk there's nothing to cut.
     // "Generate more" is clips only: the clean episode is already made.
     if (!silent && !job.options?.more && !cleanedAlready) await cleanEpisode(job, source, dir);
+    // They read the files in this folder. The clips have been on the podcaster's screen since they were made.
+    await looking;
   } finally {
     releaseTmp();
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
@@ -4125,7 +4159,7 @@ async function main(): Promise<void> {
   // Radio's spoken clips: idle unless an admin armed a remake (server/radioVoice.ts).
   // The thumbnail we pick for a clip, after the clip is in (agent/clipThumbs.ts).
   // How silent each recording is, for the Library banner: only while no job is in hand (agent/levels.ts).
-  await Promise.all([...Array.from({ length: LANES }, (_, i) => lane(i)), quickLane(), glimpseLane(api, run), radioVoiceLane(api, run), levelLane(api, run, () => inHand), thumbLane(api, run), guestStillLane(api, run)]);
+  await Promise.all([...Array.from({ length: LANES }, (_, i) => lane(i)), quickLane(), glimpseLane(api, run), radioVoiceLane(api, run), levelLane(api, run, () => inHand), thumbLane(api, run), guestStillLane(api, run), checkLane(api, run, (job, started) => handleEdit(job as Job, started))]);
 }
 
 // Importing this file to test a piece of it must not start the loop.

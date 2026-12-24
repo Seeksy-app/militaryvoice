@@ -8,6 +8,7 @@ import type { Express, RequestHandler } from "express";
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { registerClipPeople } from "./clipPeople.js";
+import { registerClipChecks } from "./clipChecks.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { postCoverUrl } from "./postCovers.js";
 import { PAST_SWITCH, THREE_SWITCH, framingFacts, pastState, threeState } from "./clipFraming.js";
@@ -132,6 +133,7 @@ async function workFor(job: Job, showName: (rec: RecordingRow) => Promise<string
 
 export function registerClipThumbs(app: Express, requireAgent: RequestHandler, requireAdmin: RequestHandler, deps: { showName: (rec: RecordingRow) => Promise<string> }): void {
   registerClipPeople(app, requireAdmin);
+  registerClipChecks(app, requireAgent, requireAdmin, deps);
   const trouble = (what: string, e: unknown) => console.error(`[clip thumbs] ${what}:`, String((e as { cause?: Error }).cause?.message ?? (e as Error).message).slice(0, 200));
   const isOn = async () => ((await storage.getSetting(SWITCH).catch(() => null)) ?? "").trim() === "on";
   const facesOn = async () => ((await storage.getSetting(FACES).catch(() => null)) ?? "").trim() === "on";
