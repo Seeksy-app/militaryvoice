@@ -155,10 +155,14 @@ export function BoldHome({ d, qs }: { d: SitePublic; qs: string }) {
               <ul className="mt-5 border-b" style={{ borderColor: L.line }}>
                 {d.episodes.slice(0, shown).map((e, i) => (
                   <li key={e.key} className="border-t" style={{ borderColor: L.line }}>
-                    <div className="mx-auto grid max-w-6xl grid-cols-[2.6rem_1fr_auto] items-center gap-x-4 gap-y-1 px-5 py-5 sm:grid-cols-[6rem_1fr_auto_auto] sm:gap-x-6 sm:px-8 sm:py-6">
+                    <div className="mx-auto grid max-w-6xl grid-cols-[2.7rem_3.5rem_1fr_auto] items-center gap-x-3 gap-y-1 px-5 py-5 sm:grid-cols-[4.5rem_4.5rem_1fr_auto_auto] lg:grid-cols-[6rem_4.5rem_1fr_auto_auto] sm:gap-x-6 sm:px-8 sm:py-6">
                       <span className="text-3xl font-black tabular-nums sm:text-5xl" style={{ color: mix(L.bg, L.fg, 0.2) }} aria-hidden="true">{e.episodeNumber || d.episodes.length - i}</span>
+                      {/* The episode's picture, its guest when it has one. The title beside it is the link people read. */}
+                      <Link href={`/${d.handle}/show/${e.slug}${qs}`} tabIndex={-1} aria-hidden="true" className="block h-14 w-14 sm:h-[4.5rem] sm:w-[4.5rem]">
+                        {(e.artworkUrl || cover) && <FitPicture src={e.artworkUrl || cover} className="h-full w-full" />}
+                      </Link>
                       <div className="min-w-0">
-                        <Link href={`/${d.handle}/show/${e.slug}${qs}`} className="block text-balance text-lg font-extrabold leading-tight hover:underline sm:text-[1.7rem]" style={{ color: L.fg }}>{e.title}</Link>
+                        <Link href={`/${d.handle}/show/${e.slug}${qs}`} className="block text-balance text-base font-extrabold leading-tight hover:underline sm:text-[1.35rem] lg:text-[1.7rem]" style={{ color: L.fg }}>{e.title}</Link>
                         <p className={`mt-1 text-[12px] font-semibold sm:hidden ${caps}`} style={{ color: L.dim }}>{[dateOf(e.publishedAt), mins(e.durationSec)].filter(Boolean).join(" · ")}</p>
                       </div>
                       <span className={`hidden text-[12px] font-semibold sm:block ${caps}`} style={{ color: L.dim }}>{[dateOf(e.publishedAt), mins(e.durationSec)].filter(Boolean).join(" · ")}</span>
