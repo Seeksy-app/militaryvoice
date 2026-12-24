@@ -2,7 +2,7 @@ import { countOf, keyFor, type ByShape, type Frame, type Frames, type FramedShap
 import type { ClipView, Pair } from "@shared/clipView";
 // The clip maker's own sums (no imports of its own), so what they place here is what a remake cuts.
 import { findPair, findThree, movesIn, panelsFor, pictureIn, samePair, sameThree, setCrop, type Box } from "../../../agent/pairFrame";
-import { blurSmall, featherAt, footOf, labelIn, layersFor, outside, stripsOf, type Fill } from "../../../agent/fillFrame";
+import { backOf, featherAt, footOf, labelIn, layersFor, outside, smallFrom, stripsOf, type Fill } from "../../../agent/fillFrame";
 import type { ClipShape } from "./clipPoster";
 import type { Shown } from "./clipSeen";
 
@@ -20,6 +20,8 @@ export type Source = {
   pair?: Pair | null;
   /** Whether a picture may be moved past its own edge yet (Engineering's switch). Only when it says so. */
   past?: boolean;
+  /** Whether the zoom may go out past the sides of an upright phone's picture yet (Engineering's switch). Only when it says so. */
+  out?: boolean;
   /** Whether a clip may show three people yet (Engineering's switch). Only when it says so. */
   three?: boolean;
   /** Why the last change to who's in it couldn't be made. */
@@ -45,24 +47,28 @@ export function panels(s: ClipShape, count: number): Box[] {
 const px = (p: Part, src: Size): Box => ({ x: p.x * src.w, y: p.y * src.h, w: p.w * src.w, h: p.h * src.h });
 /** The part of the recording this frame shows, kept inside that person's own picture. */
 export const cutOf = (f: Frame, room: Part, panel: Box, src: Size): Box => setCrop(f, px(room, src), panel.w / panel.h, src);
-/** How far they can zoom: out to all of that person's picture, in to under half of it on any recording (Andrew, 24 Dec: on a 720p one it stopped at 85%, with space still above the head). Then the frame past which it starts to look soft: about two and a half times its real size. */
-export function limits(room: Part, panel: Box, src: Size): [closest: number, furthest: number, soft: number] {
+/** How far they can zoom: out to all of that person's picture, in to under half of it on any recording (Andrew, 24 Dec: on a 720p one it stopped at 85%, with space still above the head). Then the frame past which it starts to look soft: about two and a half times its real size. out: an upright picture, narrower than its place, zooms out until all of its height shows (24 Dec); how close it comes stays the same. */
+export function limits(room: Part, panel: Box, src: Size, out = false): [closest: number, furthest: number, soft: number] {
   const pic = px(room, src), most = Math.min(pic.h, pic.w / (panel.w / panel.h)), least = pic.h * 0.12, soft = Math.min(most * 0.85, Math.max(least, panel.h / 2.5));
-  return [Math.min(soft, Math.max(least, most * CLOSEST)) / src.h, most / src.h, soft / src.h];
+  const far = out && pic.w < pic.h && most < pic.h * NARROWER ? pic.h : most;
+  return [Math.min(soft, Math.max(least, most * CLOSEST)) / src.h, far / src.h, soft / src.h];
 }
 const CLOSEST = 0.45;
+/** Narrower than its place by a hair is only how we measured it: then the zoom stops at the sides, as ever. */
+const NARROWER = 0.97;
 /** The same frame, as it will really be cut: a drag past the edge stops at the edge, or where the clip maker stops when it may go past. */
 export function settle(f: Frame, room: Part, panel: Box, src: Size): Frame {
   const c = cutOf(f, room, panel, src), at: Frame = { x: (c.x + c.w / 2) / src.w, y: (c.y + c.h / 2) / src.h, h: c.h / src.h };
-  return f.past && outside(c, px(room, src)) ? { ...at, past: true, ...(f.foot ? { foot: f.foot } : {}) } : at;
+  const pic = px(room, src), wide = f.out && c.w > pic.w + 0.5 ? { out: true as const } : {};
+  return f.past && outside(c, pic) ? { ...at, past: true, ...(f.foot ? { foot: f.foot } : {}), ...wide } : { ...at, ...wide };
 }
 /** Moved up past the bottom, a name label there is left out: how much of the recording it takes. shot: the recording's own picture, whole. */
 export function withFoot(f: Frame, room: Part, panel: Box, shot: ImageData, seen: Map<string, Box | null>): Frame {
-  const src = { w: shot.width, h: shot.height }, pic = px(room, src), c = cutOf(f, room, panel, src), id = JSON.stringify(room);
-  if (!f.past || c.y + c.h <= pic.y + pic.h + 0.5) return { x: f.x, y: f.y, h: f.h, ...(f.past ? { past: true as const } : {}) };
+  const src = { w: shot.width, h: shot.height }, pic = px(room, src), c = cutOf(f, room, panel, src), id = JSON.stringify(room), out = f.out ? { out: true as const } : {};
+  if (!f.past || c.y + c.h <= pic.y + pic.h + 0.5) return { x: f.x, y: f.y, h: f.h, ...(f.past ? { past: true as const } : {}), ...out };
   if (!seen.has(id)) seen.set(id, labelIn(shot.data, src.w, pic, 4));
   const foot = footOf(seen.get(id)!, c, pic, src.h);
-  return { x: f.x, y: f.y, h: f.h, past: true, ...(foot ? { foot } : {}) };
+  return { x: f.x, y: f.y, h: f.h, past: true, ...(foot ? { foot } : {}), ...out };
 }
 export const middle = (r: Part): Frame => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h });
 /** A wide of one person starts from all of the recording, the way the clip shows it. */
@@ -218,15 +224,15 @@ export function follow(f: Frame, room: Part, panel: Box, src: Size): Frame {
 }
 
 const sheet = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true })!] as const; };
-/** Their picture moved past its edge: its own edge carried on behind it, soft, then the picture faded in over that. The clip maker's steps (agent/fillFrame.ts). */
+/** Their picture moved past its edge: its own edge carried on behind it, soft, then the picture faded in over that. Zoomed out past its sides: a soft, darker copy of it behind. The clip maker's steps (agent/fillFrame.ts). */
 function drawFilled(g: CanvasRenderingContext2D, shot: HTMLCanvasElement, f: Fill, p: Box) {
-  const { from, to } = f.sharp, b = f.back!, [small, s] = sheet(b.w, b.h);
-  s.imageSmoothingQuality = "high"; s.drawImage(shot, from.x, from.y, from.w, from.h, b.x.before, b.y.before, b.x.mid, b.y.mid);
+  const { from, to } = f.sharp, b = f.back!, a = smallFrom(f), [small, s] = sheet(b.w, b.h);
+  s.imageSmoothingQuality = "high"; s.drawImage(shot, a.x, a.y, a.w, a.h, b.x.before, b.y.before, b.x.mid, b.y.mid);
   for (const k of stripsOf(b)) {
     const [piece, q] = sheet(k.from.w, k.from.h), x = k.flip === "x", y = k.flip === "y"; q.drawImage(small, k.from.x, k.from.y, k.from.w, k.from.h, 0, 0, k.from.w, k.from.h);
     s.save(); s.translate(k.to.x + (x ? k.to.w : 0), k.to.y + (y ? k.to.h : 0)); s.scale(x ? -1 : 1, y ? -1 : 1); s.drawImage(piece, 0, 0, k.to.w, k.to.h); s.restore();
   }
-  const d = s.getImageData(0, 0, b.w, b.h); blurSmall(d.data, b.w, b.h); s.putImageData(d, 0, 0);
+  const d = s.getImageData(0, 0, b.w, b.h); backOf(d.data, b); s.putImageData(d, 0, 0);
   g.save(); g.beginPath(); g.rect(p.x, p.y, p.w, p.h); g.clip();
   g.imageSmoothingQuality = "low"; g.drawImage(small, p.x, p.y, p.w, p.h); g.imageSmoothingQuality = "high";
   const [top, t] = sheet(to.w, to.h); t.imageSmoothingQuality = "high"; t.drawImage(shot, from.x, from.y, from.w, from.h, 0, 0, to.w, to.h); t.globalCompositeOperation = "destination-in";
@@ -247,7 +253,7 @@ export function drawPlaced(onto: HTMLCanvasElement, s: ClipShape, frames: Frame[
   g.imageSmoothingQuality = "high";
   g.fillStyle = "#000741"; g.fillRect(0, 0, onto.width, onto.height);
   panels(s, frames.length).forEach((p, i) => {
-    const f = frames[i], shot = shots[i] ?? shots[0], c = cutOf(f, rooms[i], p, src), fill = f.past ? layersFor(c, px(rooms[i], src), p, true, (f.foot ?? 0) * src.h) : null;
+    const f = frames[i], shot = shots[i] ?? shots[0], c = cutOf(f, rooms[i], p, src), fill = f.past || f.out ? layersFor(c, px(rooms[i], src), p, true, (f.foot ?? 0) * src.h) : null;
     if (fill?.back) drawFilled(g, shot, fill, p); else g.drawImage(shot, c.x, c.y, c.w, c.h, p.x, p.y, p.w, p.h);
   });
   if (band && isFramed(s)) g.drawImage(band, 0, 0, onto.width, BAND);
