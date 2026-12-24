@@ -65,6 +65,7 @@ Your first episode is free. After that, each one uses credits from your plan.
 If something goes wrong
 Start Pōstify isn't there. You're out of credits. Pick a plan or add credits on the same screen.
 Your video won't upload. Use an MP4, MOV or WebM file, up to 2GB.
+It says we couldn't hear anyone talking. Pōstify makes clips from what people say, so it needs to hear a voice. Check that your mic is on and picked in the studio, then record again. You can still use the video you have: in your Library, press Edit on it.
 A caption word is wrong. If it's a name, use Fix a misspelled name on the episode. For any other word, press Ask Alex and tell us the clip and the word. Someone will get back to you as soon as possible.
 Related
 Post a clip to social media

@@ -2753,6 +2753,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
+    "It says we couldn't hear anyone talking."
+   ],
+   [
+    "dd",
+    "Pōstify makes clips from what people say, so it needs to hear a voice. Check that your mic is on and picked in the studio, then record again. You can still use the video you have: in your Library, press Edit on it."
+   ],
+   [
+    "dt",
     "A caption word is wrong."
    ],
    [

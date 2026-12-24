@@ -30,6 +30,7 @@ import { ConfirmDelete } from "@/components/ConfirmDelete";
 import { useToast } from "@/hooks/use-toast";
 import { API_BASE, apiRequest } from "@/lib/queryClient";
 import type { CleanResult, ClipProgress, ClipRow, RecordingRow } from "@shared/schema";
+import { plainClipError } from "@shared/clipError";
 import { Bookmark, Trash2, Pencil, Coins, X, Check, Clock3, Disc, Download, FileText, Film, Loader2, Play, Pause, Music2, Scissors, Sparkles, Wand2, AlertTriangle, Crop, Send, Upload, Headphones, Video, Copy, ChevronDown, Maximize2, Minimize2, Clapperboard, Plus, ArrowLeftToLine, ArrowRightToLine, MoreHorizontal, Blend, Brackets, Library, ArrowLeft, CalendarClock, ChevronLeft, ChevronRight } from "lucide-react";
 import { CreditsLog } from "@/components/CreditsLog";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -2410,13 +2411,13 @@ export function PostStudio() {
               <WorkingScene rec={rec} p={intro ? null : p} pct={intro ? 0 : pct} eta={intro ? undefined : eta} />
             ) : failed ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center text-white">
-                <div className="relative flex items-center justify-center">
+                <div className={`relative items-center justify-center ${failed ? "hidden sm:flex" : "flex"}`}>
                   <div className="scale-75 sm:scale-100"><Ring pct={failed ? 0 : pct} /></div>
                   <span className="absolute text-2xl font-bold tabular-nums">{failed ? "!" : `${pct}%`}</span>
                 </div>
                 <p className="text-lg font-semibold">{stageLabel(rec, p)}</p>
-                <p className="hidden max-w-sm px-4 text-sm text-white/65 sm:block">
-                  {failed ? rec.clipError || "Something went wrong." : rec.clipStatus === "queued" ? "Next in line. This screen fills in as each step finishes." : "Every word was transcribed live, so there's no upload and no wait."}
+                <p className={`max-w-sm px-4 text-white/65 ${failed ? "text-xs sm:text-sm" : "hidden text-sm sm:block"}`}>
+                  {failed ? plainClipError(rec.clipError) : rec.clipStatus === "queued" ? "Next in line. This screen fills in as each step finishes." : "Every word was transcribed live, so there's no upload and no wait."}
                 </p>
                 {failed && (
                   <Button onClick={() => begin(rec.id)} disabled={start.isPending} className="gap-2 rounded-full bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b94a]" data-testid="post-start">
