@@ -183,7 +183,9 @@ export function threeFor(pics: Box[], W: number, H: number, band: number, heads:
     const { head, go, p, cw } = s, ch = (cw * s.h) / s.w;
     const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
     const x = !go ? mid - cw / 2 : go.w <= cw ? clamp(mid - cw / 2, go.x + go.w - cw, go.x) : head!.seen ? mid - cw / 2 : clamp(go.x + go.w / 2 - cw / 2, head!.x + head!.w - cw, head!.x);
-    const y = go ? go.y - Math.min(ch * 0.12, (ch - go.h) / 2) : p.y;
+    // The words go over the third head in a vertical, so it sits as low as it can with air under the chin (PM, 24 Dec 2026: they were
+    // on the forehead).
+    const air = !go ? 0 : Math.min(ch * 0.12, (ch - go.h) / 2), y = !go ? p.y : go.y - (H > W && i === 2 ? Math.max(air, Math.min(ch * 0.36, ch * 0.92 - go.h)) : air);
     const crop = { x: clamp(x, p.x, p.x + p.w - cw), y: clamp(y, p.y, p.y + p.h - ch), w: cw, h: ch }, pan = panFor(crop, head, pics[i]);
     return { crop, to: to[i], ...(pan ? { pan } : {}) };
   });

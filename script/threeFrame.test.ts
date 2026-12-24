@@ -118,3 +118,13 @@ test("square with three: the words are clear of the head below and of the chins 
     for (const { usual: u } of f.slice(0, 2)) assert.ok(s.centre - ink >= u.y + u.h, `on a chin: ${Math.round(s.centre - ink)} ${Math.round(u.y + u.h)}`);
   }
 });
+test("vertical with three: the words are off the head below and off the chin above", () => {
+  const W = 1080, H = 1920, band = 220, tall = 212, pics = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }], to = panelsFor(3, W, H, band);
+  // The one below with the top of their head from high in their picture to low in it, and the second person's chin high and low.
+  for (const [b, c, size] of [[10, 466, 178], [48, 464, 178], [25, 452, 190], [30, 445, 200]]) {
+    const heads = [{ x: 370, y: 45, w: 130, h: 195 }, { x: 885, y: b, w: 160, h: 230 }, { x: 490, y: c, w: 120, h: size }], g = threeFor(pics, W, H, band, heads)!;
+    const f = heads.map((h, i) => landsAt(h, g[i])), s = captionSpot(f, H, band, tall, to[2].y - 2, true), ink = tall * s.scale * 0.425, low = f[2].usual, two = f[1].usual;
+    assert.ok(low.y >= s.centre + ink, `${b} ${c}: ${Math.round(s.centre + ink - low.y)} px onto the head below`); assert.ok(s.centre - ink >= two.y + two.h, `${b} ${c}: on the chin above`);
+    assert.ok(low.y + low.h <= H * 0.985, "air under the last chin"); g.forEach((h, i) => assert.ok(inside(h.crop, pics[i])));
+  }
+});

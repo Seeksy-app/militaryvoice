@@ -227,18 +227,18 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
   const air = Math.max(H * 0.0125, 24), mid = (b: Box) => b.y + b.h / 2, mids = faces.map((f) => mid(f.usual)).sort((a, b) => a - b);
   const zone = between && mids.length > 1 ? [mids[mids.length - 2], mids[mids.length - 1]] : [H * 0.72, H];
   let best = { centre: want, scale: 1 }, least = Infinity;
-  // Two over one in a square: clear of the hair below as well, and always the smaller size, so there's room on both sides (Andrew,
-  // 24 Dec 2026: 552 to 554, where the words touched it).
-  const last = faces.length > 2 && between && H <= 1080 ? faces.map((f) => f.usual).sort((x, y) => mid(y) - mid(x))[0] : null;
+  // Three people: clear of the hair below as well. In a square always the smaller size, so there's room on both sides (Andrew,
+  // 24 Dec 2026: 552 to 554, where the words touched it). In a vertical only when the full size leaves no air.
+  const square = H <= 1080, last = faces.length > 2 && between ? faces.map((f) => f.usual).sort((x, y) => mid(y) - mid(x))[0] : null;
   if (!faces.length) return best;
-  for (const scale of last ? [0.9] : [1, 0.9]) {
+  for (const scale of last && square ? [0.9] : [1, 0.9]) {
     // What's drawn is a little less tall than its block.
     const half = (h * scale) / 2, ink = half * 0.85;
     const lo = band + H * 0.015 + half, hi = H * 0.98 - half;
     const over = (c: number, a: number, b: number) => Math.max(0, Math.min(c + ink, b) - Math.max(c - ink, a));
     for (let k = 0, n = Math.max(0, Math.ceil((hi - lo) / 2)); k <= n; k++) {
       const c = n ? lo + ((hi - lo) * k) / n : lo;
-      let cost = Math.abs(c - want) * 0.05 + (scale < 1 ? (between ? 1500 : 400) : 0) + (c < zone[0] || c > zone[1] ? 1e5 : 0);
+      let cost = Math.abs(c - want) * 0.05 + (scale < 1 ? (between && !last ? 1500 : 400) : 0) + (c < zone[0] || c > zone[1] ? 1e5 : 0);
       for (const { usual, looks } of faces) {
         const face = (b: Box) => over(c, b.y + b.h * FACE[0], b.y + b.h * FACE[1]);
         if (face(usual) > 0) cost += 1e6 + face(usual) * 1e3;
@@ -253,7 +253,7 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
           cost += chin(usual) * 60 + (looks.reduce((n, b) => n + chin(b), 0) / Math.max(1, looks.length)) * 60 + over(c, foot, foot + H * (last ? 0.012 : 0.03)) * 30;
         }
       }
-      if (last) cost += over(c, last.y - H * 0.035, last.y) * 40;
+      if (last) cost += square ? over(c, last.y - H * 0.035, last.y) * 40 : over(c, last.y - H * 0.01, last.y) * 40 + over(c, last.y, last.y + last.h) * 90;
       if (cost < least) { least = cost; best = { centre: c, scale }; }
     }
   }
