@@ -261,14 +261,21 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
 }
 
 /** A frame a podcaster set: its middle and how much of the height shows, as fractions of the source (shared/clipFraming.ts). */
-export type SetFrame = { x: number; y: number; h: number };
+export type SetFrame = { x: number; y: number; h: number; past?: true };
+/** How much of what shows may lie past an edge of the person's picture, each way, when it's saved with past (agreed with UI/UX, 24 Dec). */
+export const PAST = 1 / 3;
 export type FrameSet = SetFrame[][];
 
-/** Their frame as a cut, in the shape's own proportions and never past that person's picture, so nobody else shows in it. */
+/**
+ * Their frame as a cut, in the shape's own proportions and never past that person's picture, so nobody else shows in it.
+ * past (Andrew, 24 Dec 2026: "adjust the image in all four directions, without it zooming"): it may reach past the edges, by PAST of
+ * itself at most, and what's missing is filled (agent/fillFrame.ts). Zoom has the same limits either way. Without it: as before.
+ */
 export function setCrop(f: SetFrame, pic: Box, aspect: number, src: { w: number; h: number }): Box {
   const h = Math.min(Math.max(f.h * src.h, pic.h * 0.12), pic.h, pic.w / aspect), w = h * aspect;
   const inside = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
-  return { x: inside(f.x * src.w - w / 2, pic.x, pic.x + pic.w - w), y: inside(f.y * src.h - h / 2, pic.y, pic.y + pic.h - h), w, h };
+  const px = f.past ? w * PAST : 0, py = f.past ? h * PAST : 0;
+  return { x: inside(f.x * src.w - w / 2, pic.x - px, pic.x + pic.w - w + px), y: inside(f.y * src.h - h / 2, pic.y - py, pic.y + pic.h - h + py), w, h };
 }
 
 /** Two people as the podcaster placed them, in the same two halves as ours. */

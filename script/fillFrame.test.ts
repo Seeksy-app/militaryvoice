@@ -7,8 +7,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { blurSmall, featherAt, fillFilter, fitCrop, layersFor, type Fill } from "../agent/fillFrame.js";
-import type { Box } from "../agent/pairFrame.js";
+import { blurSmall, featherAt, fillFilter, fitCrop, layersFor, stripsOf, type Fill } from "../agent/fillFrame.js";
+import { PAST, setCrop, type Box } from "../agent/pairFrame.js";
+import { framesOf } from "../shared/clipFraming.js";
 
 const SRC = { w: 1280, h: 720 }, PHONE: Box = { x: 438, y: 0, w: 404, h: 720 }, WIDE: Box = { x: 0, y: 0, w: 1280, h: 720 };
 const PARTS = [{ w: 1080, h: 848 }, { w: 1080, h: 564 }, { w: 536, h: 860 }, { w: 538, h: 344 }, { w: 1080, h: 1700 }];
@@ -26,9 +27,9 @@ test("anything they could set: the part is full, one way filled at most, nobody 
     assert.ok(Math.abs(t.w / from.w / (t.h / from.h) - 1) < 0.045, `stretched ${what}`);
     if (!f.back) { assert.deepEqual([t.x, t.y, t.w, t.h], [0, 0, to.w, to.h], what); continue; }
     filled++;
-    const all = f.back.side === "x" ? to.w : to.h, mid = f.back.side === "x" ? t.w : t.h, other = f.back.side === "x" ? t.h === to.h : t.w === to.w;
-    assert.ok(other && f.back.before + mid + f.back.after === all && mid > all * 0.2, what);
-    assert.equal(f.back.small.before + f.back.small.mid + f.back.small.after, f.back.side === "x" ? f.back.small.w : f.back.small.h);
+    const { x: bx, y: by } = f.back, gx = to.w - t.w, gy = to.h - t.h;
+    assert.ok((gx === 0 || gy === 0) && gx + gy > 0 && t.w > to.w * 0.2 && t.h > to.h * 0.2, what);
+    assert.deepEqual([bx.before + bx.mid + bx.after, by.before + by.mid + by.after], [f.back.w, f.back.h]);
   }
   assert.ok(filled > 50, String(filled));
 });
@@ -47,11 +48,13 @@ async function byClipMaker(src: string, f: Fill, to: { w: number; h: number }, n
 }
 /** What the page does with a canvas: the small copy with its edges carried on, blurred, drawn large, and the picture over it. */
 async function byPage(src: string, f: Fill, to: { w: number; h: number }) {
-  const { from, to: t } = f.sharp, cut = await sharp(src).extract({ left: from.x, top: from.y, width: from.w, height: from.h }).png().toBuffer(), s = f.back!.small, x = f.back!.side === "x";
-  const mid = await sharp(cut).resize(x ? s.mid : s.w, x ? s.h : s.mid, { fit: "fill", kernel: "linear" }).removeAlpha().png().toBuffer();
-  const strip = async (size: number, at: number) => { const one = sharp(await sharp(mid).extract(x ? { left: at, top: 0, width: s.strip, height: s.h } : { left: 0, top: at, width: s.w, height: s.strip }).png().toBuffer()); return sharp(await (x ? one.flop() : one.flip()).png().toBuffer()).resize(x ? size : s.w, x ? s.h : size, { fit: "fill", kernel: "linear" }).png().toBuffer(); };
-  const put = [{ input: mid, left: x ? s.before : 0, top: x ? 0 : s.before }, ...(s.before ? [{ input: await strip(s.before, 0), left: 0, top: 0 }] : []), ...(s.after ? [{ input: await strip(s.after, s.mid - s.strip), left: x ? s.before + s.mid : 0, top: x ? 0 : s.before + s.mid }] : [])];
-  const raw = await sharp({ create: { width: s.w, height: s.h, channels: 4, background: "#000" } }).composite(put).raw().toBuffer(), px = new Uint8ClampedArray(raw); blurSmall(px, s.w, s.h);
+  const { from, to: t } = f.sharp, cut = await sharp(src).extract({ left: from.x, top: from.y, width: from.w, height: from.h }).png().toBuffer(), s = f.back!;
+  let copy = await sharp({ create: { width: s.w, height: s.h, channels: 4, background: "#000" } }).composite([{ input: await sharp(cut).resize(s.x.mid, s.y.mid, { fit: "fill", kernel: "linear" }).png().toBuffer(), left: s.x.before, top: s.y.before }]).png().toBuffer();
+  for (const p of stripsOf(s)) {
+    const one = sharp(await sharp(copy).extract({ left: p.from.x, top: p.from.y, width: p.from.w, height: p.from.h }).png().toBuffer()), turned = await (p.flip === "x" ? one.flop() : one.flip()).png().toBuffer();
+    copy = await sharp(copy).composite([{ input: await sharp(turned).resize(p.to.w, p.to.h, { fit: "fill", kernel: "linear" }).png().toBuffer(), left: p.to.x, top: p.to.y }]).png().toBuffer();
+  }
+  const px = new Uint8ClampedArray(await sharp(copy).ensureAlpha().raw().toBuffer()); blurSmall(px, s.w, s.h);
   const back = await sharp(Buffer.from(px), { raw: { width: s.w, height: s.h, channels: 4 } }).resize(to.w, to.h, { fit: "fill", kernel: "linear" }).removeAlpha().raw().toBuffer(), top = await sharp(cut).resize(t.w, t.h, { fit: "fill" }).removeAlpha().raw().toBuffer(), out = Buffer.from(back);
   for (let y = 0; y < t.h; y++) for (let i = 0; i < t.w; i++) { const a = featherAt(f, i, y), p = ((y + t.y) * to.w + i + t.x) * 3, q = (y * t.w + i) * 3; for (let c = 0; c < 3; c++) out[p + c] = top[q + c] * a + back[p + c] * (1 - a); }
   return out;
@@ -59,12 +62,42 @@ async function byPage(src: string, f: Fill, to: { w: number; h: number }) {
 for (const busy of [false, true]) test(`a guest on an upright phone, ${busy ? "a busy" : "a plain"} wall: no bars, the wall carries on, and the page matches the clip`, async () => {
   const src = await source(busy);
   await Promise.all([{ w: 1080, h: 848 }, { w: 1080, h: 564 }].map(async (to) => {
-    const f = layersFor({ x: 0, y: 0, w: 1280, h: (1280 * to.h) / to.w }, PHONE, to), name = `${busy}-${to.h}`; assert.ok(f.back && f.back.before > 100 && f.back.after > 100);
+    const f = layersFor({ x: 0, y: 0, w: 1280, h: (1280 * to.h) / to.w }, PHONE, to), name = `${busy}-${to.h}`; assert.ok(f.back && f.sharp.to.x > 100 && to.w - f.sharp.to.w - f.sharp.to.x > 100);
     const [a, b] = await Promise.all([byClipMaker(src, f, to, name), byPage(src, f, to)]); assert.equal(a.length, b.length);
     let far = 0, sum = 0, dark = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); sum += d; if (d > 40) far++; }
     const row = Math.round(to.h * 0.12), at = (x: number) => [0, 1, 2].map((c) => a[(row * to.w + x) * 3 + c]);
     for (let y = 0; y < to.h * 0.6; y += 4) for (const x of [2, 20, to.w - 21, to.w - 3]) if ([0, 1, 2].every((c) => a[(y * to.w + x) * 3 + c] < 24)) dark++;
     assert.equal(dark, 0, "a bar"); assert.ok(sum / a.length < 5, `average difference ${sum / a.length}`); assert.ok(far / a.length < 0.02, `far apart ${far / a.length}`);
     if (!busy) for (const x of [4, f.sharp.to.x - 10, f.sharp.to.x + 5, to.w - 5]) assert.ok(at(x).every((v, c) => Math.abs(v - [230, 225, 216][c]) < 8), `plain wall at ${x}: ${at(x)}`);
+  }));
+});
+
+// "You should be able to adjust the image in all four directions, without it zooming" (Andrew, 24 Dec).
+const LEFT: Box = { x: 0, y: 91, w: 640, h: 360 };
+test("moved past an edge: the zoom never changes, a third past at most, and an older saved one comes out as it always did", () => {
+  for (const to of PARTS) for (const pic of [WIDE, LEFT]) for (const h of [0.1, 0.3, 0.5, 1]) for (const x of [0, 0.2, 0.5, 0.9, 1]) for (const y of [0, 0.3, 0.6, 1]) {
+    const old = setCrop({ x, y, h }, pic, to.w / to.h, SRC), now = setCrop({ x, y, h, past: true }, pic, to.w / to.h, SRC), what = JSON.stringify([to, pic, x, y, h, old, now]);
+    assert.ok(old.x >= pic.x - 1e-6 && old.y >= pic.y - 1e-6 && old.x + old.w <= pic.x + pic.w + 1e-6 && old.y + old.h <= pic.y + pic.h + 1e-6, what);
+    assert.deepEqual([now.w, now.h], [old.w, old.h], what);
+    assert.ok(now.x >= pic.x - now.w * PAST - 1e-6 && now.x + now.w <= pic.x + pic.w + now.w * PAST + 1e-6 && now.y >= pic.y - now.h * PAST - 1e-6 && now.y + now.h <= pic.y + pic.h + now.h * PAST + 1e-6, what);
+    const mid = [now.x + now.w / 2, now.y + now.h / 2]; assert.ok(mid[0] > pic.x && mid[0] < pic.x + pic.w && mid[1] > pic.y && mid[1] < pic.y + pic.h, `its middle is still on them ${what}`);
+    const f = layersFor(now, pic, to, true), t = f.sharp.to; assert.ok(t.w >= to.w * 0.66 && t.h >= to.h * 0.66 && t.x + t.w <= to.w && t.y + t.h <= to.h, what); assert.ok(Math.abs(t.w / f.sharp.from.w / (t.h / f.sharp.from.h) - 1) < 0.045, `stretched ${what}`);
+    assert.equal(f.sharp.from.x >= pic.x - 1 && f.sharp.from.x + f.sharp.from.w <= pic.x + pic.w + 1, true, `somebody else shows ${what}`);
+    if (now.x === old.x && now.y === old.y) assert.equal(f.back, null, what);
+  }
+});
+test("saved: only the exact mark counts, and one without it stays as it was", () => {
+  assert.deepEqual(framesOf([[{ x: 0.5, y: 0.8, h: 1, past: true }]], 1), [[{ x: 0.5, y: 0.8, h: 1, past: true }]]);
+  for (const past of [false, 1, "true", null, undefined]) assert.deepEqual(framesOf([[{ x: 0.5, y: 0.8, h: 1, past }]], 1), [[{ x: 0.5, y: 0.8, h: 1 }]]);
+});
+for (const [name, x, y] of [["up", 0.5, 0.75], ["down", 0.5, 0.25], ["left", 0.95, 0.5], ["right", 0.05, 0.5], ["a corner", 0.95, 0.75]] as const) test(`moved ${name}: no bar, no line where it meets, and the page matches the clip`, async () => {
+  const src = path.join(dir, `open-${x}-${y}.png`); writeFileSync(src, await sharp(Buffer.from(`<svg width="1280" height="720">${wall(false)}${person}</svg>`)).removeAlpha().png().toBuffer());
+  await Promise.all([{ w: 1080, h: 1700 }, { w: 1080, h: 860 }, { w: 538, h: 344 }].map(async (to) => {
+    const f = layersFor(setCrop({ x, y, h: 1, past: true }, WIDE, to.w / to.h, SRC), WIDE, to, true); if (!f.back) { assert.ok(to.w / to.h > 1.7 || x !== 0.5, "nothing filled"); return; }
+    const [a, b] = await Promise.all([byClipMaker(src, f, to, `m${x}${y}${to.h}`), byPage(src, f, to)]); let sum = 0; for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]); assert.ok(sum / a.length < 5, `average difference ${sum / a.length}`);
+    // Down a column and along a row of wall across the seam: no step anywhere.
+    const g = (px: number, py: number) => a[(py * to.w + px) * 3 + 1], t = f.sharp.to, wallX = x > 0.5 ? to.w - 6 : 6, wallY = 6;
+    if (t.h < to.h) for (let py = 1; py < to.h; py++) assert.ok(Math.abs(g(wallX, py) - g(wallX, py - 1)) < 10, `a line at ${py}`);
+    if (t.w < to.w) for (let px = 1; px < to.w; px++) assert.ok(Math.abs(g(px, wallY) - g(px - 1, wallY)) < 10, `a line at ${px}`);
   }));
 });

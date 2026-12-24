@@ -2,8 +2,9 @@
 // One frame per person for the whole clip, per shape and view; the left or top person first. Nothing saved = ours.
 import type { ClipView, Pair } from "./clipView.js";
 
-/** x, y: the middle of the frame. h: how much of the height shows, so smaller is closer. All as fractions of the source picture. The width follows from the shape, so nothing can be stretched. */
-export type Frame = { x: number; y: number; h: number };
+/** x, y: the middle of the frame. h: how much of the height shows, so smaller is closer. All as fractions of the source picture. The width follows from the shape, so nothing can be stretched.
+ * past: it may reach past the picture's edges, and the rest is filled (Andrew, 24 Dec 2026). Only on ones saved since: an older one stays inside, as it came out then. */
+export type Frame = { x: number; y: number; h: number; past?: true };
 /** Three people: [[A], [B], [C]]. Two: [[A], [B]]. One: [[A]]. Each person's own list, so a clip that cuts between cameras can have one per shot later. */
 export type Frames = Frame[][];
 export type FramedShape = "vertical" | "square";
@@ -30,7 +31,7 @@ export function framesOf(v: unknown, people: 0 | 1 | 2 | 3 = 0): Frames | null {
     if (!Array.isArray(own) || own.length !== 1 || !own[0] || typeof own[0] !== "object") return null;
     const f = own[0] as Record<string, unknown>, x = num(f.x, 0, 1), y = num(f.y, 0, 1), h = num(f.h, 0.02, 1);
     if (x === null || y === null || h === null) return null;
-    out.push([{ x, y, h }]);
+    out.push([{ x, y, h, ...(f.past === true ? { past: true as const } : {}) }]);
   }
   return out;
 }

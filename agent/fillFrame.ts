@@ -1,9 +1,10 @@
 // Fill the frame (Andrew via PM, 24 Dec 2026): a person's picture always fills its part of a clip, no bars, and nobody is ever
-// stretched. Zoomed out past the picture's sides (a guest on an upright phone), what's behind them goes on: the thin strip at the
-// picture's own edge, turned round and blurred together with the picture, so a wall or a shelf carries on where it meets it. A
-// blurred copy of the whole picture put a dark piece of the person beside a plain wall. Pure sums: the clip maker and the Edit clip
-// page both draw from these, so they match.
-import type { Box } from "./pairFrame.js";
+// stretched. Moved past the picture's edge on any side ("adjust the image in all four directions, without it zooming"), or zoomed out
+// past its sides (a guest on an upright phone), what's behind them goes on: the thin strip at the picture's own edge, turned round and
+// blurred together with the picture, so a wall or a shelf carries on where it meets it. A blurred copy of the whole picture put a dark
+// piece of the person beside a plain wall. Every frame of the video is filled from itself, so nothing jumps. Pure sums: the clip maker
+// and the Edit clip page both draw from these, so they match.
+import { PAST, type Box } from "./pairFrame.js";
 
 /** The strip carried outward, as a share of the picture that shows. Thin, so it's wall and not a shoulder. */
 const STRIP = 0.06;
@@ -12,49 +13,48 @@ export const SMALL = 16, RADIUS = 2, PASSES = 2;
 const even = (n: number) => Math.round(n / 2) * 2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
 
+/** One way across the small copy: what's filled before the picture, the picture, what's filled after, and how thick the strip is. */
+export type Way = { before: number; mid: number; after: number; strip: number };
 /** Everything is in the part's own pixels (0,0 is its top left), except `from`, which is in the source's. */
 export type Fill = {
   /** The real picture, one scale both ways. */
   sharp: { from: Box; to: Box };
-  /** Only when the picture doesn't reach. side: across (left and right are filled) or down (top and bottom). before and after: how far. */
-  back: { side: "x" | "y"; before: number; after: number; small: { w: number; h: number; before: number; mid: number; after: number; strip: number } } | null;
+  /** Only when the picture doesn't reach: the small copy, x across and y down. Filled across first, then down from that, so a corner has both. */
+  back: { w: number; h: number; x: Way; y: Way } | null;
   /** How far in from each of the picture's edges it fades into what's behind. 0 where it reaches the part's own edge. */
   feather: { left: number; top: number; right: number; bottom: number };
 };
 
 /**
- * What a podcaster may set: the part's shape, never so far out that both ways would need filling, all of the picture showing the way
- * that does, and inside the picture the other way. The page uses it while they drag; the clip maker again, so an odd one is safe.
+ * What a podcaster may set: the part's shape, never so far out that both ways would need filling just from zoom, and at most PAST of it
+ * beyond the picture. past false: inside the picture, as before. The page uses it while they drag; the clip maker again, so an odd one is safe.
  */
-export function fitCrop(crop: Box, picture: Box, to: { w: number; h: number }): Box {
+export function fitCrop(crop: Box, picture: Box, to: { w: number; h: number }, past = false): Box {
   const shape = to.w / to.h, most = Math.max(picture.w, picture.h * shape), w = Math.min(Math.max(crop.w, 2), most), h = w / shape;
   const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
-  const at = (c: number, size: number, a: number, whole: number) => (size <= whole ? clamp(c - size / 2, a, a + whole - size) : clamp(c - size / 2, a + whole - size, a));
+  const at = (c: number, size: number, a: number, whole: number) => { const more = past ? size * PAST : 0; return size <= whole ? clamp(c - size / 2, a - more, a + whole - size + more) : clamp(c - size / 2, a + whole - size, a); };
   return { x: at(cx, w, picture.x, picture.w), y: at(cy, h, picture.y, picture.h), w, h };
 }
 
 /** What to draw for one person: crop is what shows, picture is theirs without any black round it, to is the part's size. */
-export function layersFor(set: Box, picture: Box, to: { w: number; h: number }): Fill {
-  const crop = fitCrop(set, picture, to), k = to.w / crop.w, W = even(to.w), H = even(to.h), none = { left: 0, top: 0, right: 0, bottom: 0 };
+export function layersFor(set: Box, picture: Box, to: { w: number; h: number }, past = false): Fill {
+  const crop = fitCrop(set, picture, to, past), k = to.w / crop.w, W = even(to.w), H = even(to.h);
   const x0 = Math.max(crop.x, picture.x), y0 = Math.max(crop.y, picture.y), x1 = Math.min(crop.x + crop.w, picture.x + picture.w), y1 = Math.min(crop.y + crop.h, picture.y + picture.h);
   const from = { x: Math.round(x0), y: Math.round(y0), w: even(x1 - x0), h: even(y1 - y0) };
   // Less than a few pixels short isn't a gap: the picture goes to the edge.
   const gap = (n: number) => (n * k < 4 ? 0 : even(n * k));
-  const side = crop.w > picture.w ? "x" : "y", before = side === "x" ? gap(x0 - crop.x) : gap(y0 - crop.y), after = side === "x" ? gap(crop.x + crop.w - x1) : gap(crop.y + crop.h - y1);
-  if (!before && !after) return { sharp: { from, to: { x: 0, y: 0, w: W, h: H } }, back: null, feather: none };
-  const mid = (side === "x" ? W : H) - before - after, sm = (n: number) => (n ? Math.max(2, Math.round(n / SMALL)) : 0), b = sm(before), m = sm(mid), a = sm(after);
-  const soft = Math.min(48, Math.round(mid * 0.06)), f = (n: number) => (n ? soft : 0);
-  return {
-    sharp: { from, to: side === "x" ? { x: before, y: 0, w: mid, h: H } : { x: 0, y: before, w: W, h: mid } },
-    back: { side, before, after, small: { w: side === "x" ? b + m + a : sm(W), h: side === "x" ? sm(H) : b + m + a, before: b, mid: m, after: a, strip: Math.max(1, Math.round(m * STRIP)) } },
-    feather: side === "x" ? { left: f(before), top: 0, right: f(after), bottom: 0 } : { left: 0, top: f(before), right: 0, bottom: f(after) },
-  };
+  const left = gap(x0 - crop.x), right = gap(crop.x + crop.w - x1), top = gap(y0 - crop.y), bottom = gap(crop.y + crop.h - y1), w = W - left - right, h = H - top - bottom;
+  const sharp = { from, to: { x: left, y: top, w, h } };
+  if (!left && !right && !top && !bottom) return { sharp, back: null, feather: { left: 0, top: 0, right: 0, bottom: 0 } };
+  const sm = (n: number) => (n ? Math.max(2, Math.round(n / SMALL)) : 0), way = (before: number, mid: number, after: number): Way => ({ before: sm(before), mid: sm(mid), after: sm(after), strip: Math.max(1, Math.round(sm(mid) * STRIP)) });
+  const x = way(left, w, right), y = way(top, h, bottom), soft = (gapped: number, mid: number) => (gapped ? Math.min(48, Math.round(mid * 0.06)) : 0);
+  return { sharp, back: { w: x.before + x.mid + x.after, h: y.before + y.mid + y.after, x, y }, feather: { left: soft(left, w), top: soft(top, h), right: soft(right, w), bottom: soft(bottom, h) } };
 }
 
 /** How much of the real picture shows at a pixel of it, 0 to 1. */
 export function featherAt(f: Fill, x: number, y: number): number {
   const { w, h } = f.sharp.to, one = (d: number, n: number) => (n ? Math.min(1, (d + 0.5) / n) : 1);
-  return Math.min(one(x, f.feather.left), one(w - 1 - x, f.feather.right), one(y, f.feather.top), one(h - 1 - y, f.feather.bottom));
+  return Math.min(one(x, f.feather.left), one(w - 1 - x, f.feather.right)) * Math.min(one(y, f.feather.top), one(h - 1 - y, f.feather.bottom));
 }
 
 /**
@@ -72,6 +72,16 @@ export function blurSmall(px: Uint8ClampedArray, w: number, h: number, radius = 
   for (let c = 0; c < 3; c++) { for (let y = 0; y < h; y++) line(w, (x) => (y * w + x) * 4 + c); for (let x = 0; x < w; x++) line(h, (y) => (y * w + x) * 4 + c); }
 }
 
+/** The pieces of the small copy in the order they're drawn, for a canvas: take `from` out of what's there so far (the picture first, at x.before, y.before), turn it round, and draw it at `to`. */
+export function stripsOf(b: NonNullable<Fill["back"]>): { from: Box; to: Box; flip: "x" | "y" }[] {
+  const { x, y } = b, row = { y: y.before, h: y.mid }, col = { x: 0, w: b.w }, out: { from: Box; to: Box; flip: "x" | "y" }[] = [];
+  if (x.before) out.push({ from: { x: x.before, w: x.strip, ...row }, to: { x: 0, w: x.before, ...row }, flip: "x" });
+  if (x.after) out.push({ from: { x: x.before + x.mid - x.strip, w: x.strip, ...row }, to: { x: x.before + x.mid, w: x.after, ...row }, flip: "x" });
+  if (y.before) out.push({ from: { ...col, y: y.before, h: y.strip }, to: { ...col, y: 0, h: y.before }, flip: "y" });
+  if (y.after) out.push({ from: { ...col, y: y.before + y.mid - y.strip, h: y.strip }, to: { ...col, y: y.before + y.mid, h: y.after }, flip: "y" });
+  return out;
+}
+
 /**
  * The same for ffmpeg: from one stream to one of the part's size. mask is the label of a gray picture the size of sharp.to
  * (featherAt times 255), needed only when there is something behind. n keeps the labels of several parts apart.
@@ -79,17 +89,27 @@ export function blurSmall(px: Uint8ClampedArray, w: number, h: number, radius = 
 export function fillFilter(input: string, f: Fill, to: { w: number; h: number }, mask: string, out: string, n: number | string, fine = ""): string[] {
   const { from, to: t } = f.sharp, W = even(to.w), H = even(to.h), crop = `${input}crop=${from.w}:${from.h}:${from.x}:${from.y}`;
   if (!f.back) return [`${crop},scale=${W}:${H}${fine},setsar=1${out}`];
-  const { side, small: s } = f.back, x = side === "x", L = (k: string) => `[f${k}${n}]`, parts = [["b", s.before], ["m", s.mid], ["a", s.after]].filter(([, v]) => v) as [string, number][];
-  const strip = (k: string, size: number) => {
-    if (k === "m") return `${L("m")}null${L("m1")}`;
-    const at = k === "b" ? 0 : s.mid - s.strip;
-    return `${L(k)}crop=${x ? `${s.strip}:${s.h}:${at}:0,hflip` : `${s.w}:${s.strip}:0:${at},vflip`},scale=${x ? `${size}:${s.h}` : `${s.w}:${size}`}:flags=bilinear${L(`${k}1`)}`;
+  const { back } = f, L = (k: string) => `[f${k}${n}]`;
+  /** One way: the picture between its two strips. Nothing to fill that way: passed on. */
+  const grow = (inn: string, o: string, across: boolean): string[] => {
+    const v = across ? back.x : back.y, other = across ? back.y.mid : back.w, d = across ? "x" : "y", parts = [["b", v.before], ["m", v.mid], ["a", v.after]].filter(([, s]) => s) as [string, number][];
+    if (parts.length < 2) return [`${inn}null${o}`];
+    const l = (k: string) => L(d + k);
+    return [
+      `${inn}split=${parts.length}${parts.map(([k]) => l(k)).join("")}`,
+      ...parts.map(([k, size]) => {
+        if (k === "m") return `${l("m")}null${l("m1")}`;
+        const at = k === "b" ? 0 : v.mid - v.strip;
+        return `${l(k)}crop=${across ? `${v.strip}:${other}:${at}:0,hflip` : `${other}:${v.strip}:0:${at},vflip`},scale=${across ? `${size}:${other}` : `${other}:${size}`}:flags=bilinear,setsar=1${l(`${k}1`)}`;
+      }),
+      `${parts.map(([k]) => l(`${k}1`)).join("")}${across ? "hstack" : "vstack"}=inputs=${parts.length}${o}`,
+    ];
   };
   return [
     `${crop},split=2${L("s")}${L("t")}`,
-    `${L("t")}scale=${x ? `${s.mid}:${s.h}` : `${s.w}:${s.mid}`}:flags=area,format=gbrp,setsar=1,split=${parts.length}${parts.map(([k]) => L(k)).join("")}`,
-    ...parts.map(([k, v]) => strip(k, v)),
-    `${parts.map(([k]) => L(`${k}1`)).join("")}${x ? "hstack" : "vstack"}=inputs=${parts.length},boxblur=${RADIUS}:${PASSES},scale=${W}:${H}:flags=bilinear,format=yuv420p,setsar=1${L("k")}`,
+    `${L("t")}scale=${back.x.mid}:${back.y.mid}:flags=area,format=gbrp,setsar=1${L("c")}`,
+    ...grow(L("c"), L("r"), true), ...grow(L("r"), L("w"), false),
+    `${L("w")}boxblur=${RADIUS}:${PASSES},scale=${W}:${H}:flags=bilinear,format=yuv420p,setsar=1${L("k")}`,
     `${L("s")}scale=${t.w}:${t.h}${fine},setsar=1,format=yuva420p${L("p")}`, `${mask}format=gray${L("g")}`, `${L("p")}${L("g")}alphamerge${L("q")}`,
     `${L("k")}${L("q")}overlay=${t.x}:${t.y}${out}`,
   ];
