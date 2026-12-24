@@ -5,7 +5,7 @@ import sharp from "sharp";
 const DB = process.env.MV_METER_DB || "";
 for (const k of ["POSTGRES_URL", "POSTGRES_PRISMA_URL", "DATABASE_URL", "POSTGRES_URL_NON_POOLING"]) process.env[k] = DB || "postgres://nobody@127.0.0.1:1/none";
 process.env.SESSION_SECRET ||= "only-for-this-test-0123456789";
-const { ownEpisodeArt, copyOf, guestPhotoOn, squarePhoto, episodePictures, recordingPictures, registerEpisodePictures } = await import("../server/episodePicture.js");
+const { madeCard, ownEpisodeArt, copyOf, guestPhotoOn, squarePhoto, episodePictures, recordingPictures, registerEpisodePictures } = await import("../server/episodePicture.js");
 const art = "https://cdn.example.com/podcast-art/";
 
 // What the podcaster set, and never a frame of ours.
@@ -31,6 +31,18 @@ assert.equal(guestPhotoOn({ ...base, invites: [inv(1, "Guest One", "")] }), "", 
 assert.equal(guestPhotoOn({ ...base, sent: { name: "Guest One", photo: gi(1) }, invites: [inv(1, "Guest One", far)] }), "", "carried over from an invite of another day");
 assert.equal(guestPhotoOn({ ...base, sent: { name: "Guest One", photo: gi(1) }, invites: [inv(1, "Guest One", near)] }), gi(1));
 assert.equal(guestPhotoOn({ ...base, solo: true, invites: [inv(1, "Guest One", near)] }), "", "a solo episode");
+
+// Only the finished card was kept: the guest comes off it, after every photo of their own, and not when the host has named somebody else since.
+const vc = "show-assets/vc-1798-ab.png", edit = (v: unknown) => JSON.stringify({ status: "done", voiced: v });
+assert.deepEqual(madeCard(edit({ guestName: "Guest One", guestPhoto: true, cardKey: vc })), { name: "Guest One", card: vc });
+for (const v of [{ guestName: "", guestPhoto: true, cardKey: vc }, { guestName: "Guest One", cardKey: vc }, { guestName: "Guest One", guestPhoto: true, cardKey: "show-assets/gc-1-a.png" }, { guestName: "Guest One", guestPhoto: true }, null]) assert.equal(madeCard(edit(v)), undefined);
+for (const t of ["", null, "not json"]) assert.equal(madeCard(t), undefined);
+const made = { name: "Guest One", card: vc };
+assert.equal(guestPhotoOn({ ...base, made }), `card:${vc}`);
+assert.equal(guestPhotoOn({ ...base, made, card: { name: "guest one", photo: "" } }), `card:${vc}`);
+assert.equal(guestPhotoOn({ ...base, made, card: { name: "Guest Two", photo: "" } }), "");
+assert.equal(guestPhotoOn({ ...base, made, invites: [inv(1, "Guest One", near)] }), gi(1), "their own photo first");
+assert.equal(guestPhotoOn({ ...base, solo: true, made }), "");
 
 // Square, and a tall photo keeps its top (the head): red on top, blue below.
 const half = async (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: "#0000ff" } }).composite([{ input: await sharp({ create: { width: w, height: Math.round(h / 4), channels: 3, background: "#ff0000" } }).png().toBuffer(), left: 0, top: 0 }]).png().toBuffer();
@@ -61,7 +73,7 @@ if (DB) {
   const { db, schemaIsReady } = await import("../server/storage.js"), { sql } = await import("drizzle-orm"), express = (await import("express")).default;
   assert.equal(((await db.execute(sql`select current_database() as d`)) as unknown as { d: string }[])[0].d, "mv_meter_test");
   await schemaIsReady();
-  const ids = [990001, 990002, 990003, 990004, 990005, 990006, 990007, 990008];
+  const ids = [990001, 990002, 990003, 990004, 990005, 990006, 990007, 990008, 990009, 990010];
   const clear = async () => { await db.execute(sql`delete from recordings where id between 990001 and 990099`); await db.execute(sql`delete from site_settings where key ~ '^(cardguest|recguest):9900[0-9][0-9]$'`); await db.execute(sql`delete from guest_invites where owner_email = 'host@example.com'`).catch(() => {}); };
   await (await import("../server/guestInvites.js")).takeAnsweredInvite("nobody@example.com", at, 1); // makes the table
   await clear();
@@ -75,8 +87,9 @@ if (DB) {
     await rec(990005, "EG_b", "host@example.com", '{"status":"done","voiced":{"guestName":"","preset":{}}}'); await rec(990006, "CLEAN_EDIT_990005_1"); await set("recguest:990005", { name: "Guest Three", photoKey: "show-assets/s.jpg" });
     await rec(990007, "CLEAN_EDIT_990001_7"); await set("cardguest:990007", { name: "Guest Nine", photo: "" });
     await rec(990008, "EG_c"); await db.execute(sql`insert into guest_invites (token, owner_email, guest_email, guest_name, when_text, when_iso, zoom_link, note, status, photo_key, used_rec, created_at) values ('t-990008', 'host@example.com', 'g@example.com', 'Guest Four', '', ${near}, '', '', 'answered', ${gi(4)}, 990008, ${at})`);
+    await rec(990009, "EG_d", "host@example.com", edit({ guestName: "Guest Five", guestPhoto: true, cardKey: vc })); await rec(990010, "CLEAN_EDIT_990009_1");
     const got = await recordingPictures(ids.map((id) => ({ id })));
-    assert.deepEqual(ids.filter((i) => got.has(i)), [990001, 990002, 990003, 990008], "copies have their original's; another account's, a solo one and a different name have none");
+    assert.deepEqual(ids.filter((i) => got.has(i)), [990001, 990002, 990003, 990008, 990009, 990010], "copies have their original's; another account's, a solo one and a different name have none");
     assert.equal(got.get(990003)!.url, got.get(990001)!.url); assert.equal(got.get(990003)!.from, "guest");
     const eps = await episodePictures([{ id: 1, recordingId: 990003, artworkUrl: `${art}episode-1-1795.jpg` }, { id: 2, recordingId: 990003, artworkUrl: `${art}episode-2-own-1.jpg` }, { id: 3, recordingId: 990006, artworkUrl: "" }, { id: 4, recordingId: null, artworkUrl: "" }]);
     assert.deepEqual(Array.from(eps.entries()).map(([id, p]) => [id, p.from]), [[2, "own"], [1, "guest"]]);

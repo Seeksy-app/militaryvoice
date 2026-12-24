@@ -114,11 +114,24 @@ export function placeName(name: string, cx: number, edge: number, start = 0): { 
   return { size, x, right: x + width / 2 };
 }
 
+/** Where the styled card draws its two photos: the circles' centres, radius and rim. */
+const RINGS = { host: 330, guest: 950, cy: 285, r: 190, ring: 5 } as const;
+
+/**
+ * The guest off a finished styled card (renderStyledCard with a guest), in their ring on the card's own background, square and clear
+ * of the names. Null for a picture that isn't the card's size. For an episode whose card was kept but not the photo it was made from.
+ */
+export async function guestOffCard(card: Buffer): Promise<Buffer | null> {
+  const m = await sharp(card).metadata(), half = RINGS.r + RINGS.ring + 20;
+  if (m.width !== GUEST_CARD.w || m.height !== GUEST_CARD.h) return null;
+  return sharp(card).extract({ left: RINGS.guest - half, top: RINGS.cy - half, width: 2 * half, height: 2 * half }).png().toBuffer();
+}
+
 export async function renderStyledCard(i: StyledCardInput): Promise<Buffer> {
   const { w, h } = GUEST_CARD;
-  const R = 190, ring = 5, cy = 285;
+  const { r: R, ring, cy } = RINGS;
   const solo = !i.guestPhoto || !i.guestName?.trim();
-  const lx = solo ? Math.round(w / 2) : 330, rx = 950;
+  const lx = solo ? Math.round(w / 2) : RINGS.host, rx = RINGS.guest;
   const nameY = cy + R + 34 + 32;
   const ruleY = cy + R + 100;
   const lm = i.logo ? await sharp(i.logo).metadata() : null;

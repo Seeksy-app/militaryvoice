@@ -1,7 +1,8 @@
 // The one picture an episode has on every page (Andrew, 24 Dec 2026: "make sure that that guest photo is the thumbnail for all
 // thumbnails all throughout the website, the mobile, social media bio link, even in the studio"). In this order:
 //   own    what the podcaster set for the episode (an upload, or the image in a feed they moved in)
-//   guest  the guest's own photo: the one on their Guest Card, the one the recording was sent in with, or from their invite answers
+//   guest  the guest's own photo: the one on their Guest Card, the one the recording was sent in with, or from their invite answers;
+//          when only the finished card was kept, the guest cut out of that card
 //   none   not in the answer: the page shows the show's cover, as before
 // A frame we took from the video without looking at it is never used on a listener's page: half of them cut the guest off or showed
 // the host. The podcaster's own screens keep the one they show today when there's nothing better (frames).
@@ -18,6 +19,7 @@ import sharp from "sharp";
 import { db, schemaIsReady } from "./storage.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { SITE_ORIGIN } from "./origins.js";
+import { guestOffCard } from "./guestCard.js";
 import { FIT_TOLERANCE } from "../shared/pictureFit.js";
 
 export type PictureFrom = "own" | "guest" | "still";
@@ -50,7 +52,20 @@ export type Saved = {
   /** Who it was sent in with. */
   sent?: { name: string; photo: string };
   invites: Invite[];
+  /** The guest its last edit names, and the finished card that edit made with their photo on it (a storage key). */
+  made?: { name: string; card: string };
 };
+
+/** A photo that has to be cut out of a finished card first: this, then the card's storage key. */
+const OFF_CARD = "card:";
+/** The finished card in a recording's edit, when it has a guest's photo on it. */
+export function madeCard(edit: string | null | undefined): { name: string; card: string } | undefined {
+  try {
+    const v = (JSON.parse(edit || "null") as { voiced?: { guestName?: unknown; guestPhoto?: unknown; cardKey?: unknown } } | null)?.voiced;
+    if (!v || v.guestPhoto !== true || typeof v.guestName !== "string" || !v.guestName.trim()) return undefined;
+    return typeof v.cardKey === "string" && /^show-assets\/vc-[\w-]+\.png$/.test(v.cardKey) ? { name: v.guestName.trim(), card: v.cardKey } : undefined;
+  } catch { return undefined; }
+}
 
 /** The guest's photo on one recording, or "". An invite is matched to a recording by its time, so it only counts when that agrees or the host named the same guest. */
 export function guestPhotoOn(r: Saved): string {
@@ -69,7 +84,9 @@ export function guestPhotoOn(r: Saved): string {
     if (!/\/gi-\d+-/.test(r.sent.photo) || (from && agrees(from))) return r.sent.photo;
   }
   const fits = r.invites.filter((i) => i.photo && agrees(i));
-  return new Set(fits.map((i) => i.photo)).size === 1 ? fits[0].photo : "";
+  if (new Set(fits.map((i) => i.photo)).size === 1) return fits[0].photo;
+  // Last: off the card itself, unless the host has named somebody else since.
+  return r.made && (!r.card?.name || plain(r.card.name) === plain(r.made.name)) ? OFF_CARD + r.made.card : "";
 }
 
 const rowsIn = <T,>(r: unknown): T[] => ((r as { rows?: T[] }).rows ?? (r as T[]));
@@ -84,7 +101,7 @@ const read = (raw: string | undefined): { name: string; photo: string } | undefi
   } catch { return undefined; }
 };
 
-type Rec = { id: number; email: string; egress_id: string; started_at: string; solo: boolean };
+type Rec = { id: number; email: string; egress_id: string; started_at: string; solo: boolean; edit: string };
 /** Each recording with the ones it's a copy of, itself first. Never across accounts. */
 async function lines(ids: number[]): Promise<Map<number, Rec[]>> {
   const known = new Map<number, Rec>();
@@ -92,7 +109,8 @@ async function lines(ids: number[]): Promise<Map<number, Rec[]>> {
   for (let i = 0; i < 6 && want.length; i++) {
     // Solo is an edit that says so: a voiced intro with an empty guest name.
     for (const r of rowsIn<Rec>(await db.execute(sql`select id, lower(trim(email)) as email, coalesce(egress_id, '') as egress_id, coalesce(started_at, '') as started_at,
-      coalesce(episode_edit, '') ~ '"voiced":' and coalesce(episode_edit, '') ~ '"guestName":""' as solo from recordings where id in (${listOf(want)})`))) known.set(Number(r.id), { ...r, id: Number(r.id) });
+      coalesce(episode_edit, '') ~ '"voiced":' and coalesce(episode_edit, '') ~ '"guestName":""' as solo,
+      case when coalesce(episode_edit, '') ~ '"cardKey":' then episode_edit else '' end as edit from recordings where id in (${listOf(want)})`))) known.set(Number(r.id), { ...r, id: Number(r.id) });
     want = Array.from(new Set(Array.from(known.values()).map((r) => copyOf(r.egress_id)).filter((p): p is number => whole(p) && !known.has(p))));
   }
   const out = new Map<number, Rec[]>();
@@ -119,12 +137,12 @@ async function guestsOf(ids: number[]): Promise<Map<number, { on: number; photo:
   for (const [id, recs] of Array.from(line.entries())) {
     let guest = "";
     for (const r of recs) {
-      const card = read(saved.get(`cardguest:${r.id}`)), sent = read(saved.get(`recguest:${r.id}`)), name = plain(card?.name || sent?.name);
+      const card = read(saved.get(`cardguest:${r.id}`)), sent = read(saved.get(`recguest:${r.id}`)), made = madeCard(r.edit), name = plain(card?.name || made?.name || sent?.name);
       // The copy names one guest and the recording behind it another: not sure, so neither.
       if (guest && name && guest !== name) break;
       guest ||= name;
       const photo = guestPhotoOn({
-        startedAt: r.started_at, solo: r.solo, card, sent,
+        startedAt: r.started_at, solo: r.solo, card, sent, made,
         invites: asked.filter((i) => Number(i.used_rec) === r.id && i.owner === r.email).map((i) => ({ photo: i.photo_key, name: i.guest_name, when: i.when_iso })),
       });
       if (photo) out.set(id, { on: r.id, photo });
@@ -184,6 +202,7 @@ export async function squarePhoto(buf: Buffer): Promise<Buffer> {
 
 const MAX = 25 * 1024 * 1024;
 async function bytesOf(photo: string): Promise<Buffer | null> {
+  if (photo.startsWith(OFF_CARD)) { const card = await bytesOf(photo.slice(OFF_CARD.length)); return card ? guestOffCard(card) : null; }
   const inline = /^data:image\/[\w.+-]+;base64,/.exec(photo);
   if (inline) return Buffer.from(photo.slice(inline[0].length), "base64");
   // Only our own storage: an address somebody typed is never fetched from here.
