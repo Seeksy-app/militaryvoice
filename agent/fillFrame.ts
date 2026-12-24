@@ -1,8 +1,10 @@
 // Fill the frame (Andrew via PM, 24 Dec 2026): a person's picture always fills its part of a clip, no bars, and nobody is ever
-// stretched. Moved past the picture's edge on any side ("adjust the image in all four directions, without it zooming"), or zoomed out
-// past its sides (a guest on an upright phone), what's behind them goes on: the thin strip at the picture's own edge, turned round and
-// blurred together with the picture, so a wall or a shelf carries on where it meets it. A blurred copy of the whole picture put a dark
-// piece of the person beside a plain wall. Every frame of the video is filled from itself, so nothing jumps. Pure sums: the clip maker
+// stretched. Moved past the picture's edge on any side ("adjust the image in all four directions, without it zooming"), what's behind
+// them goes on: the thin strip at the picture's own edge, turned round and blurred together with the picture, so a wall or a shelf
+// carries on where it meets it. A blurred copy of the whole picture put a dark piece of the person beside a plain wall.
+// Zoomed out past both sides (a guest on an upright phone) is the other way round: their shoulders reach the edge, and carried on they
+// read as somebody stretched. So there it's a soft copy of the same picture, large enough to cover all of the part, blurred until
+// nobody sees a second face, and a little darker, as TV news does it (PM and UI/UX, 24 Dec). Every frame of the video is filled from itself, so nothing jumps. Pure sums: the clip maker
 // and the Edit clip page both draw from these, so they match.
 import { PAST, type Box } from "./pairFrame.js";
 
@@ -10,6 +12,8 @@ import { PAST, type Box } from "./pairFrame.js";
 const STRIP = 0.06;
 /** How much smaller the blurred part is made, and the blur on that small copy: a box this far each way, twice. */
 export const SMALL = 16, RADIUS = 2, PASSES = 2;
+/** The soft copy: its blur, a box this share of the small copy's longer side each way, three times; how bright it stays; and how many pixels the picture fades into it. */
+export const SOFT = { radius: 0.15, passes: 3, light: 0.72, edge: 12 };
 const even = (n: number) => Math.round(n / 2) * 2;
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
 
@@ -20,7 +24,7 @@ export type Fill = {
   /** The real picture, one scale both ways. */
   sharp: { from: Box; to: Box };
   /** Only when the picture doesn't reach: the small copy, x across and y down. Filled across first, then down from that, so a corner has both. */
-  back: { w: number; h: number; x: Way; y: Way } | null;
+  back: { w: number; h: number; x: Way; y: Way; /** Zoomed out past both sides: not carried on. The small copy is all of `from` (the source's pixels, the part's shape), blurred by this much and times `light`. */ soft?: { from: Box; radius: number; passes: number; light: number } } | null;
   /** How far in from each of the picture's edges it fades into what's behind. 0 where it reaches the part's own edge. */
   feather: { left: number; top: number; right: number; bottom: number };
 };
@@ -32,7 +36,7 @@ export type Fill = {
 export function fitCrop(crop: Box, picture: Box, to: { w: number; h: number }, past = false): Box {
   const shape = to.w / to.h, most = Math.max(picture.w, picture.h * shape), w = Math.min(Math.max(crop.w, 2), most), h = w / shape;
   const cx = crop.x + crop.w / 2, cy = crop.y + crop.h / 2;
-  const at = (c: number, size: number, a: number, whole: number) => { const more = past ? size * PAST : 0; return size <= whole ? clamp(c - size / 2, a - more, a + whole - size + more) : clamp(c - size / 2, a + whole - size, a); };
+  const at = (c: number, size: number, a: number, whole: number) => { const more = Math.max(past ? size * PAST : 0, size - whole); return clamp(c - size / 2, a - more, a + whole - size + more); };
   return { x: at(cx, w, picture.x, picture.w), y: at(cy, h, picture.y, picture.h), w, h };
 }
 
@@ -52,6 +56,11 @@ export function layersFor(set: Box, picture: Box, to: { w: number; h: number }, 
   const sharp = { from, to: { x: left, y: top, w, h } };
   if (!left && !right && !top && !bottom) return { sharp, back: null, feather: { left: 0, top: 0, right: 0, bottom: 0 } };
   const sm = (n: number) => (n ? Math.max(2, Math.round(n / SMALL)) : 0), way = (before: number, mid: number, after: number): Way => ({ before: sm(before), mid: sm(mid), after: sm(after), strip: Math.max(1, Math.round(sm(mid) * STRIP)) });
+  if (crop.w > picture.w + 0.5) {
+    const w1 = Math.min(fw, (fh * W) / H), h1 = (w1 * H) / W, sw = sm(W), sh = sm(H), all = (n: number): Way => ({ before: 0, mid: n, after: 0, strip: 1 }), edge = (n: number) => Math.min(SOFT.edge, n);
+    const soft = { from: { x: from.x + (fw - w1) / 2, y: from.y + (fh - h1) / 2, w: w1, h: h1 }, radius: Math.min(Math.round(Math.max(sw, sh) * SOFT.radius), (Math.min(sw, sh) - 1) >> 1), passes: SOFT.passes, light: SOFT.light };
+    return { sharp, back: { w: sw, h: sh, x: all(sw), y: all(sh), soft }, feather: { left: edge(left), top: edge(top), right: edge(right), bottom: edge(bottom) } };
+  }
   const x = way(left, w, right), y = way(top, h, bottom), soft = (gapped: number, mid: number) => (gapped ? Math.round(Math.min(Math.max(24, gapped), 260, mid * 0.2)) : 0);
   return { sharp, back: { w: x.before + x.mid + x.after, h: y.before + y.mid + y.after, x, y }, feather: { left: soft(left, w), top: soft(top, h), right: soft(right, w), bottom: soft(bottom, h) } };
 }
@@ -86,6 +95,14 @@ export function blurSmall(px: Uint8ClampedArray, w: number, h: number, radius = 
   for (let c = 0; c < 3; c++) { for (let y = 0; y < h; y++) line(w, (x) => (y * w + x) * 4 + c); for (let x = 0; x < w; x++) line(h, (y) => (y * w + x) * 4 + c); }
 }
 
+/** The small copy made ready to draw large behind the picture: blurred, and darker for the soft copy. The page calls this once the pieces are in. */
+export function backOf(px: Uint8ClampedArray, b: NonNullable<Fill["back"]>): void {
+  blurSmall(px, b.w, b.h, b.soft?.radius, b.soft?.passes);
+  if (b.soft) for (let i = 0; i < px.length; i++) if (i % 4 !== 3) px[i] = px[i] * b.soft.light;
+}
+/** Where in the source the small copy comes from, drawn at x.before, y.before, x.mid by y.mid. */
+export const smallFrom = (f: Fill): Box => f.back?.soft?.from ?? f.sharp.from;
+
 /** The pieces of the small copy in the order they're drawn, for a canvas: take `from` out of what's there so far (the picture first, at x.before, y.before), turn it round, and draw it at `to`. */
 export function stripsOf(b: NonNullable<Fill["back"]>): { from: Box; to: Box; flip: "x" | "y" }[] {
   const { x, y } = b, row = { y: y.before, h: y.mid }, col = { x: 0, w: b.w }, out: { from: Box; to: Box; flip: "x" | "y" }[] = [];
@@ -103,7 +120,18 @@ export function stripsOf(b: NonNullable<Fill["back"]>): { from: Box; to: Box; fl
 export function fillFilter(input: string, f: Fill, to: { w: number; h: number }, mask: string, out: string, n: number | string, fine = ""): string[] {
   const { from, to: t } = f.sharp, W = even(to.w), H = even(to.h), crop = `${input}crop=${from.w}:${from.h}:${from.x}:${from.y}`;
   if (!f.back) return [`${crop},scale=${W}:${H}${fine},setsar=1${out}`];
-  const { back } = f, L = (k: string) => `[f${k}${n}]`;
+  const { back } = f, L = (k: string) => `[f${k}${n}]`, over = [
+    `${L("s")}scale=${t.w}:${t.h}${fine},setsar=1,format=yuva420p${L("p")}`, `${mask}format=gray${L("g")}`, `${L("p")}${L("g")}alphamerge${L("q")}`,
+    `${L("k")}${L("q")}overlay=${t.x}:${t.y}${out}`,
+  ];
+  if (back.soft) {
+    const { from: a, radius, passes, light } = back.soft, px = (v: number) => Math.round(v), dim = ["r", "g", "b"].map((c) => `${c}=val*${light}`).join(":");
+    return [
+      `${crop},split=2${L("s")}${L("t")}`,
+      `${L("t")}crop=${px(a.w)}:${px(a.h)}:${px(a.x - from.x)}:${px(a.y - from.y)},scale=${back.w}:${back.h}:flags=area,format=gbrp,setsar=1,boxblur=${radius}:${passes},lutrgb=${dim},scale=${W}:${H}:flags=bicubic,format=yuv420p,setsar=1${L("k")}`,
+      ...over,
+    ];
+  }
   /** One way: the picture between its two strips. Nothing to fill that way: passed on. */
   const grow = (inn: string, o: string, across: boolean): string[] => {
     const v = across ? back.x : back.y, other = across ? back.y.mid : back.w, d = across ? "x" : "y", parts = [["b", v.before], ["m", v.mid], ["a", v.after]].filter(([, s]) => s) as [string, number][];
@@ -124,8 +152,7 @@ export function fillFilter(input: string, f: Fill, to: { w: number; h: number },
     `${L("t")}scale=${back.x.mid}:${back.y.mid}:flags=area,format=gbrp,setsar=1${L("c")}`,
     ...grow(L("c"), L("r"), true), ...grow(L("r"), L("w"), false),
     `${L("w")}boxblur=${RADIUS}:${PASSES},scale=${W}:${H}:flags=bilinear,format=yuv420p,setsar=1${L("k")}`,
-    `${L("s")}scale=${t.w}:${t.h}${fine},setsar=1,format=yuva420p${L("p")}`, `${mask}format=gray${L("g")}`, `${L("p")}${L("g")}alphamerge${L("q")}`,
-    `${L("k")}${L("q")}overlay=${t.x}:${t.y}${out}`,
+    ...over,
   ];
 }
 

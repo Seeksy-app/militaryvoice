@@ -5,12 +5,12 @@ import type { Express, Request, RequestHandler } from "express";
 import { eq, sql } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
-import { asked, byShape, drawnNow, PAST_OFF, pastOn, read, rowsOf, seenIn, THREE_OFF, threeOn } from "./clipFraming.js";
+import { asked, byShape, drawnNow, pausedFor, read, rowsOf, seenIn, THREE_OFF, threeOn } from "./clipFraming.js";
 import { viewsOf } from "./clipViews.js";
 import { clips, parseClipOptions, type RecordingRow } from "../shared/schema.js";
 import { layoutForView } from "../shared/clipView.js";
 import { changesAll, readEdit } from "../shared/clipEdit.js";
-import { goesPast, keyFor, type FramedShape, type Frames } from "../shared/clipFraming.js";
+import { keyFor, type FramedShape, type Frames } from "../shared/clipFraming.js";
 
 export function registerClipEdit(app: Express, requireHostSession: RequestHandler, deps: { showName: (rec: RecordingRow) => Promise<string> }): void {
   /** { trim, title, subtitle, captionStyle, view, pair, frames, caption }: only what changed. A refusal says which part, and nothing is kept. */
@@ -30,8 +30,7 @@ export function registerClipEdit(app: Express, requireHostSession: RequestHandle
       const got = readEdit(req.body, now);
       if ("no" in got) return res.status(400).json(got.no);
       if ((got.edit.view === "all" || got.edit.pair) && !(await threeOn(c.email))) return res.status(400).json({ part: "view", message: THREE_OFF });
-      const over = (["vertical", "square"] as const).find((s) => goesPast(got.edit.frames?.[s] as Frames | null | undefined));
-      if (over && !(await pastOn(c.email))) return res.status(400).json({ part: "frames", shape: over, message: PAST_OFF });
+      for (const s of ["vertical", "square"] as const) { const paused = await pausedFor(got.edit.frames?.[s] as Frames | null | undefined, c.email); if (paused) return res.status(400).json({ part: "frames", shape: s, message: paused }); }
       const e = got.edit, after = (s: FramedShape) => keyFor(e.view ?? each[s] ?? view ?? "speaker", e.view ? e.pair : pair);
       // The same framing again isn't a change.
       const frames = Object.entries(e.frames ?? {}).filter(([s, f]) => JSON.stringify(f) !== JSON.stringify(saved[s as FramedShape]?.[after(s as FramedShape)] ?? null)) as [FramedShape, unknown][];

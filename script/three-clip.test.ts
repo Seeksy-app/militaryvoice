@@ -125,6 +125,13 @@ for (const [shape, H] of [["vertical", 1920], ["square", 1080]] as const) test(`
   assert.ok(one.share(whole, FILL[1]) > 0.9, "one"); assert.equal(one.share(whole, FILL[2]), 0); assert.equal(one.share(whole, [0, 0, 0]), 0);
 });
 
+test("zoomed out with three people: a guest on an upright phone shows whole, softly filled, and the others stay as they were", async () => {
+  const phone = [{ x: T[1].x + 230, y: 0, w: 180, h: 360 }, T[0], T[2]].map((b, i) => (i ? b : { ...b })), pics = [T[0], phone[0], T[2]], f = (out: boolean) => pics.map((b, i) => [{ x: (b.x + b.w / 2) / 1280, y: (b.y + b.h / 2) / 720, h: i === 1 ? 0.5 : 0.3, ...(out && i === 1 ? { out: true as const } : {}) }]);
+  const g = (out: boolean) => geo({ all: { pics, heads: [null, null, null], who: [0, 1, 2] }, set: { framing: { vertical: f(out) }, src: SRC } }), [a, b] = await Promise.all([shot(g(true), "vertical", "out3"), shot(g(false), "vertical", "in3")]), at = panelsFor(3, 1080, 1920, 220);
+  for (const i of [0, 2]) assert.deepEqual(a.dot(at[i]), b.dot(at[i]), `part ${i}`);
+  const w = Math.round((at[1].h * 180) / 360), mid = { x: at[1].x + (at[1].w - w) / 2 + 14, y: at[1].y, w: w - 28, h: at[1].h }; assert.ok(a.share(mid, FILL[1]) > 0.6, "their picture in the middle"); assert.equal(a.share({ ...at[1], w: 200 }, [0, 0, 0]), 0, "no bar"); assert.equal(a.share(at[1], FILL[0]), 0); assert.equal(a.share(at[1], FILL[2]), 0);
+});
+
 test("\"Both people\" just picked and only one there: refused with words for the page. Picked before, or really two: made as it was", async () => {
   const [f, , , two] = await videos, both = (framing?: object) => pick(framing as object, "both"), one = path.join(dir, "one.mp4");
   await call("one", [{ x: 0, y: 0, w: 1280, h: 720 }]); assert.ok(f);

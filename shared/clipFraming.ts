@@ -4,8 +4,9 @@ import type { ClipView, Pair } from "./clipView.js";
 
 /** x, y: the middle of the frame. h: how much of the height shows, so smaller is closer. All as fractions of the source picture. The width follows from the shape, so nothing can be stretched.
  * past: it may reach past the picture's edges, and the rest is filled (Andrew, 24 Dec 2026). Only on ones saved since: an older one stays inside, as it came out then.
- * foot: with past, how much of the source's height at the bottom of the picture is a name label, left out when the picture is moved up past it (labelIn, agent/fillFrame.ts). */
-export type Frame = { x: number; y: number; h: number; past?: true; foot?: number };
+ * foot: with past, how much of the source's height at the bottom of the picture is a name label, left out when the picture is moved up past it (labelIn, agent/fillFrame.ts).
+ * out: zoomed out past the sides of a picture narrower than its place (an upright phone), and the sides are filled. Without it, the zoom stops at the sides. */
+export type Frame = { x: number; y: number; h: number; past?: true; foot?: number; out?: true };
 /** Three people: [[A], [B], [C]]. Two: [[A], [B]]. One: [[A]]. Each person's own list, so a clip that cuts between cameras can have one per shot later. */
 export type Frames = Frame[][];
 export type FramedShape = "vertical" | "square";
@@ -23,8 +24,10 @@ export type Seen = { width: number; height: number; people: Part[] | null; cuts:
 
 /** Some of it reaches past an edge. */
 export const goesPast = (f: Frames | null | undefined): boolean => !!f?.some((p) => p.some((x) => x.past));
-/** The same places, kept inside the picture: what's drawn while moving past the edge is switched off. */
-export const keptInside = (f: Frames): Frames => f.map((p) => p.map(({ x, y, h }) => ({ x, y, h })));
+/** Some of it is zoomed out past the sides. */
+export const goesOut = (f: Frames | null | undefined): boolean => !!f?.some((p) => p.some((x) => x.out));
+/** The same places without what's switched off for them: moving past the edge, zooming out past the sides. Those are drawn inside the picture. */
+export const keptTo = (f: Frames, may: { past: boolean; out: boolean }): Frames => f.map((p) => p.map(({ x, y, h, past, foot, out }) => ({ x, y, h, ...(past && may.past ? { past, ...(foot ? { foot } : {}) } : {}), ...(out && may.out ? { out } : {}) })));
 export const isFramedShape = (v: unknown): v is FramedShape => v === "vertical" || v === "square";
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 1e4) / 1e4 : null);
 
@@ -37,7 +40,7 @@ export function framesOf(v: unknown, people: 0 | 1 | 2 | 3 = 0): Frames | null {
     const f = own[0] as Record<string, unknown>, x = num(f.x, 0, 1), y = num(f.y, 0, 1), h = num(f.h, 0.02, 1);
     if (x === null || y === null || h === null) return null;
     const foot = f.past === true ? num(f.foot, 0.005, 0.2) : null;
-    out.push([{ x, y, h, ...(f.past === true ? { past: true as const } : {}), ...(foot ? { foot } : {}) }]);
+    out.push([{ x, y, h, ...(f.past === true ? { past: true as const } : {}), ...(foot ? { foot } : {}), ...(f.out === true ? { out: true as const } : {}) }]);
   }
   return out;
 }

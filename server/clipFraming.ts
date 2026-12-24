@@ -23,7 +23,7 @@ import { pairOf, type ClipView, type Shows } from "../shared/clipView.js";
 import { registerClipWords } from "./clipWords.js";
 import { registerCameraViews } from "./cameraViews.js";
 import { cutFromClean } from "../shared/clipSource.js";
-import { goesPast, keptInside, countOf, framesOf, isFramedShape, isViewKey, keyFor, seenOf, viewFor, type ByShape, type Frames, type Part, type Seen } from "../shared/clipFraming.js";
+import { goesOut, goesPast, keptTo, countOf, framesOf, isFramedShape, isViewKey, keyFor, seenOf, viewFor, type ByShape, type Frames, type Part, type Seen } from "../shared/clipFraming.js";
 
 let ready: Promise<void> | null = null;
 export function ensureFraming(): Promise<void> {
@@ -123,11 +123,26 @@ export const PAST_SWITCH = "clip-past";
 export const pastState = () => stateOf(PAST_SWITCH);
 export const pastOn = (email: string | null | undefined) => onFor(PAST_SWITCH, email);
 export const PAST_OFF = "Moving a picture past its edge is paused right now. Nothing was changed. Try again later.";
+/** Zoomed out past the sides of an upright phone's picture, with the sides filled (24 Dec 2026). Setting "clip-out", as above: its own switch, and off. POST /api/admin/clip-thumbs { out }. */
+export const OUT_SWITCH = "clip-out";
+export const outState = () => stateOf(OUT_SWITCH);
+export const outOn = (email: string | null | undefined) => onFor(OUT_SWITCH, email);
+/** Why these places can't be saved for this account right now, or null when they can. */
+export async function pausedFor(frames: Frames | null | undefined, email: string | null | undefined): Promise<string | null> {
+  if (goesPast(frames) && !(await pastOn(email))) return PAST_OFF;
+  return goesOut(frames) && !(await outOn(email)) ? "Zooming out past the sides is paused right now. Nothing was changed. Try again later." : null;
+}
+/** As drawn now: what's switched off for this account taken off again. */
+async function allowed(all: Frames[], email: string | null | undefined): Promise<(f: Frames) => Frames> {
+  const past = all.some(goesPast), out = all.some(goesOut);
+  if (!past && !out) return (f) => f;
+  const may = { past: past && (await pastOn(email)), out: out && (await outOn(email)) };
+  return (f) => keptTo(f, may);
+}
 /** The places a clip is drawn from now: as saved, or inside the picture while the switch is off for them. */
 export async function drawnNow(set: ByShape, email: string | null | undefined): Promise<ByShape> {
-  const each = Object.values(set).flatMap((v) => Object.values(v ?? {}));
-  if (!each.some(goesPast) || (await pastOn(email))) return set;
-  return Object.fromEntries(Object.entries(set).map(([shape, v]) => [shape, Object.fromEntries(Object.entries(v ?? {}).map(([k, f]) => [k, f && keptInside(f)]))]));
+  const each = Object.values(set).flatMap((v) => Object.values(v ?? {}).flatMap((f) => (f ? [f] : []))), as = await allowed(each, email);
+  return Object.fromEntries(Object.entries(set).map(([shape, v]) => [shape, Object.fromEntries(Object.entries(v ?? {}).map(([k, f]) => [k, f && as(f)]))]));
 }
 export async function onFor(key: string, email: string | null | undefined): Promise<boolean> {
   const v = await stateOf(key);
@@ -179,7 +194,8 @@ export async function framingForWorker(clip: ClipRow): Promise<{ vertical?: Fram
 export async function framingFacts(clip: ClipRow): Promise<{ people: Part[] | null; cuts: boolean | null; view: ClipView | null; views: Shows["views"]; pair: Shows["pair"]; auto: ByShape; set: ByShape; thumbs: Record<string, { frames: Frames | null; upload: boolean }> }> {
   const [rows, views] = await Promise.all([rowsOf(clip.id), viewsOf([clip])]), seen = seenIn(rows);
   const own = Object.fromEntries(rows.filter((r) => r.kind === "thumb").map((r) => { const v = (read(r.value) ?? {}) as { frames?: unknown; upload?: unknown }; return [r.shape, { frames: framesOf(v.frames), upload: v.upload === true }]; }));
-  if (Object.values(own).some((t) => goesPast(t.frames)) && !(await pastOn(clip.email))) for (const t of Object.values(own)) if (t.frames) t.frames = keptInside(t.frames);
+  const as = await allowed(Object.values(own).flatMap((t) => (t.frames ? [t.frames] : [])), clip.email);
+  for (const t of Object.values(own)) if (t.frames) t.frames = as(t.frames);
   return { people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(clip.id)?.view ?? null, views: views.get(clip.id)?.views ?? {}, pair: views.get(clip.id)?.pair, auto: byShape(rows, "auto"), set: await drawnNow(byShape(rows, "video"), clip.email), thumbs: own };
 }
 
@@ -219,7 +235,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       res.json({
         url, start: m.clip.startSec, end: m.clip.endSec, length: m.rec.durationSec || null, width: seen?.width ?? null, height: seen?.height ?? null,
         people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(m.clip.id)?.view ?? null, views: views.get(m.clip.id)?.views ?? {},
-        ...(seen?.people?.length === 3 || views.get(m.clip.id)?.pair ? { pair: views.get(m.clip.id)?.pair ?? null } : {}), why: whyIn(rows), three: await threeOn(m.clip.email), past: await pastOn(m.clip.email),
+        ...(seen?.people?.length === 3 || views.get(m.clip.id)?.pair ? { pair: views.get(m.clip.id)?.pair ?? null } : {}), why: whyIn(rows), three: await threeOn(m.clip.email), past: await pastOn(m.clip.email), out: await outOn(m.clip.email),
         auto: Object.keys(auto).length ? auto : null, framing: await drawnNow(byShape(rows, "video"), m.clip.email), thumbs,
       });
     } catch (e) { trouble("source", e); res.status(502).json({ message: "Couldn't open that clip's recording. Try again in a minute." }); }
@@ -236,7 +252,8 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       const frames = req.body.frames === null ? null : framesOf(req.body.frames, view === "both" ? 2 : 1);
       if (!frames && req.body.frames !== null) return res.status(400).json({ message: "That framing couldn't be read. Try again." });
       if (c.editStatus === "queued" || c.editStatus === "running") return res.status(409).json({ message: "That clip is already being updated." });
-      if (goesPast(frames) && !(await pastOn(c.email))) return res.status(409).json({ message: PAST_OFF });
+      const paused = await pausedFor(frames, c.email);
+      if (paused) return res.status(409).json({ message: paused });
       const rows = await rowsOf(c.id);
       if (frames && seenIn(rows)?.cuts) return res.status(409).json({ message: "This clip switches between cameras, so one framing can't fit all of it." });
       if (remake === true) {

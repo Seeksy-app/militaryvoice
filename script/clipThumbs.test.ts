@@ -197,6 +197,21 @@ test("the worker's box can build it: only files it fetches", () => {
   const s = readFileSync(new URL("../agent/clipThumbs.ts", import.meta.url), "utf8");
   for (const m of s.matchAll(/from "(\.[^"]+)"/g)) assert.match(m[1], /^\.\/|^\.\.\/server\/textPath\.js$/);
 });
+test("zoomed out on an upright phone: the thumbnail shows all of them over a soft copy, as the video does, and the other person is as they were", async () => {
+  const P: Box = { x: 140, y: 0, w: 404, h: 720 }, F: Box = { x: 242, y: 200, w: 200, h: 260 }, file = path.join(dir, "phone.mp4");
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=0x000000:s=${W}x${H}:r=10:d=20`, "-vf", [box(P, "0xc8c4b8"), box({ x: P.x, y: 500, w: P.w, h: 220 }, "0xb4141e"), box(B, "0x3c7896"), box(F, "yellow"), box(FACE.B, "yellow"), box(F, "0x00ff00", "between(t,3,7)"), box(FACE.B, "0x00ff00", "between(t,12,16)")].join(","), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "6", "-pix_fmt", "yuv420p", file]);
+  const mine = (out: boolean) => [[{ x: (P.x + P.w / 2) / W, y: 0.5, h: 1, ...(out ? { out: true as const } : {}) }], [{ x: 0.74, y: 0.5, h: 0.8 }]], job: ThumbJob = { ...JOB, url: file, people: [part(P), part(B)], shapes: ["vertical", "square"] };
+  // Picked by us, and drawn again after an edit.
+  const [out, inside, again] = await Promise.all([makeThumbs({ ...job, set: { vertical: mine(true), square: mine(true) } }, run, judge({ calls: [] })), makeThumbs({ ...job, set: { vertical: mine(false), square: mine(false) } }, run, judge({ calls: [] })), makeThumbs({ ...job, shapes: [], redo: [{ shape: "vertical", at: [5, 14], frames: mine(true), key: "k" }] }, run, judge({ calls: [] }), undefined, async () => null)]);
+  for (const p of [...out.pictures, again.redone[0]]) {
+    const half = HALF[p.shape][0], s = await seen(p.jpg, half); assert.ok(s.open > 2000 && Math.abs(s.ratio - 200 / 260) < 0.05, `${p.shape}: the head whole, not stretched ${JSON.stringify(s)}`);
+    const { data, info } = await sharp(p.jpg).extract(half).removeAlpha().raw().toBuffer({ resolveWithObject: true }); let dark = 0, band = 0; const side = p.shape === "vertical" ? 260 : 6;
+    for (let y = 0; y < info.height - 8; y++) for (const x0 of [0, info.width - side]) for (let x = x0; x < x0 + side; x++) { const i = (y * info.width + x) * 3; if (data[i] + data[i + 1] + data[i + 2] < 90) dark++; if (data[i] > 150 && data[i + 1] < 45) band++; }
+    assert.equal(dark, 0, `${p.shape}: no bar`); assert.equal(band, 0, `${p.shape}: the jacket isn't carried on`);
+  }
+  // The other one: the same place and size. The count may differ by a hair where the JPEG rounds.
+  for (const [k, p] of out.pictures.entries()) { const [a, b] = await Promise.all([p, inside.pictures[k]].map((x) => seen(x.jpg, HALF[p.shape][1]))); assert.deepEqual([a.top, a.ratio, a.shut], [b.top, b.ratio, b.shut]); assert.ok(Math.abs(a.open - b.open) < b.open * 0.001, `${a.open} ${b.open}`); }
+});
 test("moved past the edge by its podcaster: the thumbnail is where the video is, filled below, never black", async () => {
   const place = (past: boolean) => [[{ x: 905 / W, y: 230 / H, h: 0.5, ...(past ? { past: true as const } : {}) }]], job: ThumbJob = { ...JOB, url: src3, people: C3.map(part), view: "speaker", shapes: ["square"] };
   const [up, inside] = await Promise.all([true, false].map(async (p) => (await makeThumbs({ ...job, set: { square: place(p) } }, run, judge({ calls: [] }))).pictures[0]));

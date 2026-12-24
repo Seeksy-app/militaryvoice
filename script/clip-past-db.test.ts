@@ -51,6 +51,17 @@ test("moved past the edge, both people picked, and corrected names: there and ba
       await call("POST", "/api/admin/clip-thumbs", { past: true }); assert.deepEqual((await worker(c.id))?.square, over); assert.deepEqual((await framing.framingFacts(await row(c.id))).thumbs.square.frames, over);
     } finally { await db.delete(s.personalStudios).where(eq(s.personalStudios.id, mine.id)); await storage.setSetting("clip-past", ""); }
 
+    // Zoomed out past the sides of an upright phone: its own switch, and neither one lets the other in.
+    const o = await make(3), ot = `/api/host/clips/${o.id}`, wide = [[{ x: 0.25, y: 0.5, h: 1, out: true }], [{ x: 0.75, y: 0.5, h: 0.6 }]], plain = [[{ x: 0.25, y: 0.5, h: 1 }], [{ x: 0.75, y: 0.5, h: 0.6 }]], two = [[{ x: 0.25, y: 0.5, h: 1, past: true, out: true }], [{ x: 0.75, y: 0.5, h: 0.6 }]]; await see(o.id, P, inside);
+    try {
+      await storage.setSetting("clip-out", ""); await storage.setSetting("clip-past", "on"); assert.equal((await call("GET", `${ot}/source`)).body.out, false); assert.equal((await call("GET", "/api/admin/clip-thumbs")).body.out, false);
+      const paused = await call("PUT", `${ot}/edit`, { frames: { square: wide } }); assert.deepEqual([paused.status, paused.body.part, paused.body.shape], [400, "frames", "square"]); assert.match(paused.body.message, /^Zooming out.*Nothing was changed/); assert.equal((await call("PUT", `${ot}/framing`, { shape: "square", view: "both", frames: wide })).status, 409); assert.equal((await row(o.id)).editStatus, "");
+      assert.equal((await call("POST", "/api/admin/clip-thumbs", { out: "on" })).status, 400); assert.equal((await call("POST", "/api/admin/clip-thumbs", { out: true })).body.out, true); assert.equal((await call("GET", `${ot}/source`)).body.out, true);
+      assert.equal((await call("PUT", `${ot}/edit`, { frames: { square: wide } })).status, 200); assert.deepEqual((await worker(o.id))?.square, wide); await done(o.id);
+      await call("POST", "/api/admin/clip-thumbs", { out: false }); assert.deepEqual((await worker(o.id))?.square, plain); await call("POST", "/api/admin/clip-thumbs", { out: true }); assert.deepEqual((await worker(o.id))?.square, wide);
+      assert.equal((await call("PUT", `${ot}/edit`, { frames: { square: two } })).status, 200); await done(o.id); await storage.setSetting("clip-past", ""); assert.deepEqual((await worker(o.id))?.square, wide, "Move off alone"); assert.equal((await call("PUT", `${ot}/edit`, { frames: { vertical: two } })).status, 400);
+    } finally { await storage.setSetting("clip-out", ""); await storage.setSetting("clip-past", ""); }
+
     // "Both people" picked now: the worker is told, and when it finds one, the clip is what it was, with the reason.
     const d = await make(2), dt = `/api/host/clips/${d.id}`; await db.update(s.clips).set({ editLayout: "single" }).where(eq(s.clips.id, d.id)); await see(d.id, null, [inside[0]]);
     assert.equal((await call("PUT", `${dt}/edit`, { view: "both" })).status, 200); assert.equal((await worker(d.id))?.bothAsked, true); assert.equal((await row(d.id)).editLayout, "both");

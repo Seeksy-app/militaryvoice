@@ -7,9 +7,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { blurSmall, featherAt, fillFilter, fitCrop, footOf, labelIn, layersFor, stripsOf, type Fill } from "../agent/fillFrame.js";
+import { SOFT, backOf, featherAt, fillFilter, fitCrop, footOf, labelIn, layersFor, smallFrom, stripsOf, type Fill } from "../agent/fillFrame.js";
 import { PAST, setCrop, type Box } from "../agent/pairFrame.js";
-import { framesOf } from "../shared/clipFraming.js";
+import { framesOf, goesOut, goesPast, keptTo } from "../shared/clipFraming.js";
 
 const SRC = { w: 1280, h: 720 }, PHONE: Box = { x: 438, y: 0, w: 404, h: 720 }, WIDE: Box = { x: 0, y: 0, w: 1280, h: 720 };
 const PARTS = [{ w: 1080, h: 848 }, { w: 1080, h: 564 }, { w: 536, h: 860 }, { w: 538, h: 344 }, { w: 1080, h: 1700 }];
@@ -37,6 +37,29 @@ test("as far out as it goes: all of the picture one way", () => {
   const c = fitCrop({ x: 640 - 5000, y: 0, w: 10000, h: 10000 }, PHONE, { w: 1080, h: 848 }); assert.equal(Math.round(c.h), 720); assert.ok(c.x < PHONE.x && c.x + c.w > PHONE.x + PHONE.w);
 });
 
+test("zoomed out past the sides of an upright phone: all of its height, the sides filled, and nothing else ever changes", () => {
+  let wider = 0;
+  for (const to of PARTS) for (const pic of [PHONE, WIDE, { x: 100, y: 40, w: 300, h: 640 }]) for (const h of [0.05, 0.3, 0.45, 0.6, 0.8, 1]) for (const x of [0, 0.4, 0.5, 0.7, 1]) for (const y of [0, 0.5, 1]) for (const past of [false, true]) {
+    const f = { x, y, h, ...(past ? { past: true as const } : {}) }, a = to.w / to.h, before = setCrop(f, pic, a, SRC), now = setCrop({ ...f, out: true }, pic, a, SRC), what = JSON.stringify([to, pic, f, before, now]);
+    assert.ok(now.h <= pic.h + 1e-6 && Math.abs(now.w / now.h - a) < 1e-9, what);
+    // Not further out than the picture is wide: to the pixel what it was without it.
+    if (now.w <= pic.w) { assert.deepEqual(now, before, what); continue; }
+    wider++; assert.ok(now.h >= before.h, what); const side = Math.max(past ? now.w * PAST : 0, now.w - pic.w) + 1e-6;
+    assert.ok(pic.x - now.x <= side && now.x + now.w - pic.x - pic.w <= side, what); if (!past) assert.ok(now.x <= pic.x + 1e-6 && now.x + now.w >= pic.x + pic.w - 1e-6, `all of them in it ${what}`);
+    // The drawing shows the same place: no jump between what's set and what's drawn.
+    const again = fitCrop(now, pic, to, true); for (const k of ["x", "y", "w", "h"] as const) assert.ok(Math.abs(again[k] - now[k]) < 1e-6, what);
+    const d = layersFor(now, pic, to, true), t = d.sharp.to; assert.ok(d.back && t.w < to.w && Math.abs(t.w / d.sharp.from.w / (t.h / d.sharp.from.h) - 1) < 0.045, what);
+  }
+  assert.ok(wider > 200, String(wider));
+  // Zooming out a little at a time, the picture never jumps sideways.
+  for (const past of [false, true]) { let last: Box | null = null; for (let h = 0.2; h <= 1; h += 0.002) { const c = setCrop({ x: 0.36, y: 0.5, h, out: true, ...(past ? { past: true as const } : {}) }, PHONE, 1080 / 848, SRC); if (last) assert.ok(Math.abs(c.x + c.w / 2 - last.x - last.w / 2) < 3, `${h}`); last = c; } }
+});
+test("zoomed out: kept only when it's sent, and each of the two can be switched off alone", () => {
+  const f = { x: 0.5, y: 0.5, h: 1 }, both = [[{ ...f, past: true as const, foot: 0.03, out: true as const }]]; assert.deepEqual(framesOf([[{ ...f, out: true }]], 1), [[{ ...f, out: true }]]); for (const out of ["yes", 1, false, null]) assert.deepEqual(framesOf([[{ ...f, out }]], 1), [[f]]);
+  assert.deepEqual([goesOut(both), goesPast(both), goesOut([[f]]), goesOut(null)], [true, true, false, false]); assert.deepEqual(framesOf(both), both);
+  assert.deepEqual(keptTo(both, { past: true, out: true }), both); assert.deepEqual(keptTo(both, { past: false, out: true }), [[{ ...f, out: true }]]); assert.deepEqual(keptTo(both, { past: true, out: false }), [[{ ...f, past: true, foot: 0.03 }]]); assert.deepEqual(keptTo(both, { past: false, out: false }), [[f]]);
+});
+
 const person = `<ellipse cx="640" cy="640" rx="150" ry="210" fill="#27324a"/><ellipse cx="640" cy="300" rx="75" ry="98" fill="#a06a46"/>`;
 const wall = (busy: boolean) => (busy ? `<rect width="1280" height="720" fill="#b9a58a"/>${[0, 1, 2, 3].map((r) => `<rect y="${120 + r * 150}" width="1280" height="14" fill="#5a3f28"/>${Array.from({ length: 40 }, (_, i) => `<rect x="${i * 32}" y="${20 + r * 150}" width="24" height="100" fill="hsl(${(i * 67 + r * 90) % 360},45%,${35 + (i % 4) * 10}%)"/>`).join("")}`).join("")}` : `<rect width="1280" height="720" fill="#e6e1d8"/>`);
 const source = async (busy: boolean) => { const f = path.join(dir, `src-${busy}.png`); writeFileSync(f, await sharp(Buffer.from(`<svg width="1280" height="720">${wall(busy)}${person}<rect width="438" height="720" fill="#000"/><rect x="842" width="438" height="720" fill="#000"/></svg>`)).removeAlpha().png().toBuffer()); return f; };
@@ -48,18 +71,18 @@ async function byClipMaker(src: string, f: Fill, to: { w: number; h: number }, n
 }
 /** What the page does with a canvas: the small copy with its edges carried on, blurred, drawn large, and the picture over it. */
 async function byPage(src: string, f: Fill, to: { w: number; h: number }) {
-  const { from, to: t } = f.sharp, cut = await sharp(src).extract({ left: from.x, top: from.y, width: from.w, height: from.h }).png().toBuffer(), s = f.back!;
-  let copy = await sharp({ create: { width: s.w, height: s.h, channels: 4, background: "#000" } }).composite([{ input: await sharp(cut).resize(s.x.mid, s.y.mid, { fit: "fill", kernel: "linear" }).png().toBuffer(), left: s.x.before, top: s.y.before }]).png().toBuffer();
+  const { from, to: t } = f.sharp, cut = await sharp(src).extract({ left: from.x, top: from.y, width: from.w, height: from.h }).png().toBuffer(), s = f.back!, a = smallFrom(f), small = await sharp(src).extract({ left: Math.round(a.x), top: Math.round(a.y), width: Math.round(a.w), height: Math.round(a.h) }).png().toBuffer();
+  let copy = await sharp({ create: { width: s.w, height: s.h, channels: 4, background: "#000" } }).composite([{ input: await sharp(small).resize(s.x.mid, s.y.mid, { fit: "fill", kernel: "linear" }).png().toBuffer(), left: s.x.before, top: s.y.before }]).png().toBuffer();
   for (const p of stripsOf(s)) {
     const one = sharp(await sharp(copy).extract({ left: p.from.x, top: p.from.y, width: p.from.w, height: p.from.h }).png().toBuffer()), turned = await (p.flip === "x" ? one.flop() : one.flip()).png().toBuffer();
     copy = await sharp(copy).composite([{ input: await sharp(turned).resize(p.to.w, p.to.h, { fit: "fill", kernel: "linear" }).png().toBuffer(), left: p.to.x, top: p.to.y }]).png().toBuffer();
   }
-  const px = new Uint8ClampedArray(await sharp(copy).ensureAlpha().raw().toBuffer()); blurSmall(px, s.w, s.h);
+  const px = new Uint8ClampedArray(await sharp(copy).ensureAlpha().raw().toBuffer()); backOf(px, s);
   const back = await sharp(Buffer.from(px), { raw: { width: s.w, height: s.h, channels: 4 } }).resize(to.w, to.h, { fit: "fill", kernel: "linear" }).removeAlpha().raw().toBuffer(), top = await sharp(cut).resize(t.w, t.h, { fit: "fill" }).removeAlpha().raw().toBuffer(), out = Buffer.from(back);
   for (let y = 0; y < t.h; y++) for (let i = 0; i < t.w; i++) { const a = featherAt(f, i, y), p = ((y + t.y) * to.w + i + t.x) * 3, q = (y * t.w + i) * 3; for (let c = 0; c < 3; c++) out[p + c] = top[q + c] * a + back[p + c] * (1 - a); }
   return out;
 }
-for (const busy of [false, true]) test(`a guest on an upright phone, ${busy ? "a busy" : "a plain"} wall: no bars, the wall carries on, and the page matches the clip`, async () => {
+for (const busy of [false, true]) test(`a guest on an upright phone, ${busy ? "a busy" : "a plain"} wall: a soft, darker copy of the picture behind, no bars, and the page matches the clip`, async () => {
   const src = await source(busy);
   await Promise.all([{ w: 1080, h: 848 }, { w: 1080, h: 564 }].map(async (to) => {
     const f = layersFor({ x: 0, y: 0, w: 1280, h: (1280 * to.h) / to.w }, PHONE, to), name = `${busy}-${to.h}`; assert.ok(f.back && f.sharp.to.x > 100 && to.w - f.sharp.to.w - f.sharp.to.x > 100);
@@ -68,8 +91,23 @@ for (const busy of [false, true]) test(`a guest on an upright phone, ${busy ? "a
     const row = Math.round(to.h * 0.12), at = (x: number) => [0, 1, 2].map((c) => a[(row * to.w + x) * 3 + c]);
     for (let y = 0; y < to.h * 0.6; y += 4) for (const x of [2, 20, to.w - 21, to.w - 3]) if ([0, 1, 2].every((c) => a[(y * to.w + x) * 3 + c] < 24)) dark++;
     assert.equal(dark, 0, "a bar"); assert.ok(sum / a.length < 5, `average difference ${sum / a.length}`); assert.ok(far / a.length < 0.02, `far apart ${far / a.length}`);
-    if (!busy) for (const x of [4, f.sharp.to.x - 10, f.sharp.to.x + 5, to.w - 5]) assert.ok(at(x).every((v, c) => Math.abs(v - [230, 225, 216][c]) < 8), `plain wall at ${x}: ${at(x)}`);
+    if (!busy) { assert.ok(at(to.w >> 1).every((v, c) => Math.abs(v - [230, 225, 216][c]) < 8), "the picture itself is as it was"); for (const x of [4, to.w - 5]) assert.ok(at(x).every((v, c) => v < [230, 225, 216][c] * (SOFT.light + 0.03) && v > 60), `darker wall at ${x}: ${at(x)}`); }
+    // Nothing in the soft part has an edge: no second face, no smear.
+    const g = (x: number, y: number) => a[(y * to.w + x) * 3 + 1], side = f.sharp.to.x - 8; for (let y = 2; y < to.h - 14; y += 6) for (let x = 2; x < side - 12; x += 6) assert.ok(Math.abs(g(x + 12, y) - g(x, y)) < 14 && Math.abs(g(x, y + 12) - g(x, y)) < 14, `an edge at ${x},${y}`);
   }));
+});
+
+test("a bright jacket that reaches the edge: never carried on past it as a band", async () => {
+  const src = path.join(dir, "jacket.png"); writeFileSync(src, await sharp(Buffer.from(`<svg width="1280" height="720"><rect width="1280" height="720" fill="#c9c5ba"/><rect x="438" y="470" width="404" height="250" fill="#b3121d"/><ellipse cx="640" cy="300" rx="95" ry="130" fill="#a06a46"/></svg>`)).removeAlpha().png().toBuffer());
+  await Promise.all(PARTS.slice(0, 4).map(async (to) => {
+    const f = layersFor(setCrop({ x: 0.5, y: 0.5, h: 1, out: true }, PHONE, to.w / to.h, SRC), PHONE, to, true); if (!f.back) return; assert.ok(f.back.soft); assert.deepEqual(stripsOf(f.back), []);
+    const { from } = f.back.soft; assert.ok(Math.abs(from.w / from.h - to.w / to.h) < 0.03 && from.x >= PHONE.x - 1 && from.x + from.w <= PHONE.x + PHONE.w + 1 && from.y >= 0 && from.y + from.h <= 720, "only their own picture");
+    const a = await byClipMaker(src, f, to, `jacket-${to.w}-${to.h}`), row = Math.round(to.h * 0.9), px = (x: number) => [0, 1, 2].map((c) => a[(row * to.w + x) * 3 + c]), red = (v: number[]) => v[0] > 140 && v[1] < 50;
+    assert.ok(red(px(to.w >> 1)), "the jacket itself"); if (f.sharp.to.x > 40) for (let x = 0; x < f.sharp.to.x - 4; x += 3) assert.ok(!red(px(x)), `a red band at ${x}: ${px(x)}`);
+    assert.ok(f.feather.left <= SOFT.edge && f.feather.right <= SOFT.edge && f.feather.left > 1, "a soft edge of a few pixels");
+  }));
+  // Moved, not zoomed out: its own edge carried on, as Andrew approved it.
+  for (const to of PARTS) for (const [x, y] of [[0.05, 0.5], [0.95, 0.75], [0.5, 0.9]]) { const f = layersFor(setCrop({ x, y, h: 0.7, past: true }, WIDE, to.w / to.h, SRC), WIDE, to, true); assert.equal(f.back?.soft, undefined); }
 });
 
 // "You should be able to adjust the image in all four directions, without it zooming" (Andrew, 24 Dec).

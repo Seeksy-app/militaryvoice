@@ -41,9 +41,9 @@ async function made() {
   writeFileSync(band, await titleBand("Hold the line", 1080, 220, "MORNING MUSTER"));
 }
 const ready = made();
-async function shot(geo: unknown, shape: "square" | "vertical", name: string) {
+async function shot(geo: unknown, shape: "square" | "vertical", name: string, from = src) {
   await ready; const out = path.join(dir, `${name}-${shape}.mp4`), png = `${out}.png`;
-  await render(src, out, m, shape, { file: band, height: 220 }, geo as never, [], dir, [], null);
+  await render(from, out, m, shape, { file: band, height: 220 }, geo as never, [], dir, [], null);
   execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", "0.5", "-i", out, "-frames:v", "1", png]);
   const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   const like = (x: number, y: number, c: number[]) => { const i = (y * info.width + x) * 3; return c.every((v, k) => Math.abs(data[i + k] - v) < 24); };
@@ -71,6 +71,24 @@ for (const shape of ["square", "vertical"] as const) {
     assert.equal(s.has(FILL[0]) + s.has(BLUE), 0);
   });
 }
+// Somebody on an upright phone beside somebody on a laptop, in the clip maker itself.
+test("an upright phone zoomed out: all of them in it, the sides filled from their own picture, no black, and the other person as before", async () => {
+  await ready; const PHONE: Box = { x: 340, y: 160, w: 422, h: 750 }, LAPTOP = PICS[1], pics: [Box, Box] = [PHONE, LAPTOP], dots = [{ x: 550, y: 420 }, DOTS[1]], png = path.join(dir, "phone.png"), file = path.join(dir, "phone.mp4");
+  writeFileSync(png, await sharp(await flat(SRC.w, SRC.h, [0, 0, 0])).composite([...await Promise.all(pics.map(async (p, i) => ({ input: await flat(p.w, p.h, FILL[i]), left: p.x, top: p.y }))), ...await Promise.all(dots.map(async (d) => ({ input: await flat(40, 40, [255, 255, 255]), left: d.x - 20, top: d.y - 20 })))]).png().toBuffer());
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-loop", "1", "-t", "2", "-r", "10", "-i", png, "-c:v", "libx264", "-preset", "ultrafast", "-crf", "8", "-pix_fmt", "yuv420p", file]);
+  const all = (PHONE.y + PHONE.h / 2) / SRC.h, h = PHONE.h / SRC.h, phone = { x: 551 / SRC.w, y: all, h }, other = { x: 1480 / 1920, y: 540 / 1080, h: 0.36 }, heads = dots.map((d) => ({ x: d.x - 70, y: d.y - 90, w: 140, h: 180 })), extra = { left: PHONE, right: LAPTOP, two: { pics, heads } };
+  for (const shape of ["square", "vertical"] as const) {
+    const H = shape === "square" ? 1080 : 1920, run = async (f: object, name: string) => { const frames = [[f as typeof phone], [other]]; return { s: await shot(geoFor({ [shape]: frames }, extra), shape, name, file), at: setHalves(frames, pics, SRC, 1080, H, 220) }; };
+    const now = await run({ ...phone, out: true }, "phone-out"), before = await run(phone, "phone-in"), place = now.at[0].to, k = place.h / PHONE.h;
+    // Whole: every bit of the phone's height at one size, where it was put.
+    near(now.s.dot(place), place.x + (dots[0].x - now.at[0].crop.x) * k, place.y + (dots[0].y - now.at[0].crop.y) * k, 40 * k, `${shape} whole`); assert.equal(now.s.has([0, 0, 0]), 0, `${shape}: a bar`); assert.equal(now.s.has(BLUE), 0);
+    assert.ok(now.at[0].crop.w > PHONE.w && before.at[0].crop.w <= PHONE.w); assert.ok(now.s.dot(place)!.size < before.s.dot(place)!.size, `${shape}: further away`);
+    assert.deepEqual(now.at[1], before.at[1]); near(now.s.dot(now.at[1].to), before.s.dot(now.at[1].to)!.x, before.s.dot(now.at[1].to)!.y, before.s.dot(now.at[1].to)!.size, "the other person");
+    // One person, on the phone.
+    const one = await shot(geoFor({ [shape]: [[{ ...phone, out: true }]] }, { stack: false, left: null, right: null, two: null, solo: pics }), shape, "phone-one", file), c = setCrop({ ...phone, out: true }, PHONE, 1080 / (H - 220), SRC), z = 1080 / c.w;
+    near(one.dot({ x: 0, y: 220, w: 1080, h: H - 220 }), (dots[0].x - c.x) * z, 220 + (dots[0].y - c.y) * z, 40 * z, `${shape} one person`); assert.equal(one.has([0, 0, 0]) + one.has(FILL[1]), 0, `${shape}: nothing but their own picture`);
+  }
+});
 test("only the shape they set: the other keeps ours", async () => {
   const f = [[{ x: 410 / 1920, y: 490 / 1080, h: 0.2 }], [{ x: 1480 / 1920, y: 540 / 1080, h: 0.2 }]];
   const mine = await shot(geoFor({ square: f }), "vertical", "other"), ours = await shot({ ...geoFor({}), set: null }, "vertical", "none");
