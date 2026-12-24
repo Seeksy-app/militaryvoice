@@ -6508,6 +6508,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "Watch it, and get help with the description. Open an episode to play it. If it has a video, the video shows above the audio. If the description is empty, we try to write one from what was said and put it in the box. It isn't saved yet. Read it, change what you like, then press Save. Publishing saves it too. Don't want it? Press Clear, or type your own."
+   ],
+   [
+    "p",
     "Its picture for listeners. When you had a guest, the episode shows your guest’s photo: the one on their Guest Card, or the one they sent with their invite answers. You’ll see it on your website, your show page and your Social Bio Link. With no guest photo, it shows your cover. On your own screens, an episode with no guest photo may show a picture from its video. Your listeners still see your cover. To use a picture of your own, press the small square beside the episode and choose one."
    ],
    [

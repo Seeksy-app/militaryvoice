@@ -1399,6 +1399,39 @@ function BookendListen({ show, ep, state }: { show: HostedShowRow; ep: Ep; state
   );
 }
 
+/**
+ * The episode's video, above its audio (Andrew via PM, 24 Dec 2026). The address says whether there is one: `likely` (hasVideo)
+ * is also true for an audio-only recording, so it only holds the space while we find out. The address lasts 6 hours, so an
+ * error loads it once more, from where they were, before the video is taken away.
+ */
+function EpisodeVideo({ id, likely }: { id: number; likely: boolean }) {
+  const [state, setState] = useState<"asking" | "on" | "none">("asking");
+  const v = useRef<HTMLVideoElement>(null), retried = useRef(0), resume = useRef<{ at: number; play: boolean } | null>(null);
+  if (state === "none") return null;
+  const failed = () => {
+    const el = v.current;
+    if (!el || Date.now() - retried.current < 60_000) return setState("none");
+    retried.current = Date.now();
+    resume.current = { at: el.currentTime, play: !el.paused };
+    el.load();
+  };
+  const loaded = () => {
+    const el = v.current;
+    if (!el?.videoWidth) return setState("none"); // sound only, in a video file
+    setState("on");
+    const r = resume.current; resume.current = null;
+    if (r?.at) el.currentTime = r.at;
+    if (r?.play) void el.play().catch(() => {});
+  };
+  return (
+    <video ref={v} controls playsInline preload="metadata" src={`/api/host/hosting/episodes/${id}/video`} onLoadedMetadata={loaded} onError={failed} aria-label="The episode's video"
+      className={state === "on" || likely ? "mb-3 aspect-video max-h-[28rem] w-full rounded-xl bg-black object-contain" : "invisible h-0 w-full"} data-testid="hosting-ep-video" data-state={state} />
+  );
+}
+
+/** One plays at a time: starting the video, the audio or a listen-first clip stops the others in the same card. */
+const pauseOthers = (e: React.SyntheticEvent<HTMLElement>) => e.currentTarget.querySelectorAll<HTMLMediaElement>("audio,video").forEach((m) => { if (m !== e.target) m.pause(); });
+
 function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, production, onDirectories, onBack, onSaved, onAddSpot, onShowDetails }: { ep: Ep; show: HostedShowRow; /** All their shows, for Move to another show. */ shows: HostedShowRow[]; onMoved: (showId: number) => void; youtubeReady: boolean; clipAccounts: string[]; production: boolean; onDirectories?: () => void; onBack: () => void; onSaved: () => void; onAddSpot: (episodeId: number) => void; /** Settings → Show details, at the host details box. */ onShowDetails: () => void }) {
   const { toast } = useToast();
   const [f, setF] = useState<Record<string, unknown>>({});
@@ -1442,7 +1475,32 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
     const t = setInterval(onSaved, 20_000);
     return () => clearInterval(t);
   }, [autoPending, onSaved]);
-  const dirty = Object.keys(f).length > 0;
+  // An empty description box is filled with a suggestion (Andrew via PM, 24 Dec 2026): shown, never saved until they press
+  // Save or Publish. The server decides what counts as empty (music credits we add aren't a description), so we ask each time
+  // the page opens. It's shown only over the words it was asked for, and anything they type or bring in comes first.
+  const [tip, setTip] = useState<{ over: string; text: string } | null>(null);
+  const [tipWorking, setTipWorking] = useState(false);
+  useEffect(() => {
+    setTip(null); setTipWorking(false);
+    if (!hasAudio || autoPending) return;
+    let gone = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const until = Date.now() + 10 * 60_000, over = notesPlain;
+    const ask = async () => {
+      const r = await apiRequest("POST", `/api/host/hosting/episodes/${ep.id}/suggest-description`).then((x) => x.json() as Promise<{ state: string; description?: string }>).catch((): { state: string; description?: string } => ({ state: "failed" }));
+      if (gone) return;
+      const more = r.state === "working" && Date.now() < until;
+      setTipWorking(more);
+      if (more) timer = setTimeout(() => void ask(), 10_000);
+      else if (r.state === "done" && r.description?.trim()) setTip({ over, text: r.description.trim() });
+    };
+    void ask();
+    return () => { gone = true; clearTimeout(timer); };
+    // Once for each opening: not again when what they saved comes back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ep.id, hasAudio, autoPending]);
+  const typed = typeof f.description === "string";
+  const suggested = tip && !typed && notesPlain === tip.over ? tip.text : "";
+  const dirty = Object.keys(f).length > 0 || !!suggested;
   // The show's intro and outro: on for episodes made after they were set, unless this one says otherwise.
   const bookendsOn = (v.bookends ?? "") === "on" || ((v.bookends ?? "") !== "off" && !!show.bookendsSince && ep.createdAt >= show.bookendsSince);
   const bookendState = (ep as Ep & { bookend?: { state?: string } }).bookend?.state ?? "";
@@ -1455,6 +1513,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
     setSaving(true);
     try {
       const body: Record<string, unknown> = { ...f };
+      if (suggested && status !== "draft") { body.description = suggested; body.notesFormat = "text"; } // Unpublish isn't a Save
       if (status) body.status = status;
       if (status === "published" && when === "later" && at) body.publishedAt = new Date(at).toISOString();
       if (status === "published" && ep.status !== "published" && when === "now") body.publishedAt = new Date().toISOString();
@@ -1563,7 +1622,8 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground" data-testid="episode-back"><ChevronLeft className="h-4 w-4" /> All episodes</button>
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="episode-player">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" onPlayCapture={pauseOthers} data-testid="episode-player">
+            {(hasAudio || !!ep.recordingId) && <EpisodeVideo key={ep.id} id={ep.id} likely={!!ep.hasVideo} />}
             {hasAudio ? (
               <audio key={ep.id} controls preload="none" src={`/e/${ep.id}.mp3?preview=1`} className="w-full" data-testid="hosting-ep-player" />
             ) : ep.audioJob && ep.audioJob !== "failed" ? (
@@ -1613,7 +1673,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
               </span>
             </div>
             <div className="relative">
-              <Textarea value={typeof f.description === "string" ? f.description : notesPlain} onChange={(e) => setF((x) => ({ ...x, description: e.target.value, notesFormat: "text" }))} readOnly={writing || autoPending} rows={12} placeholder="What it's about, who's on it, and any links you mention." data-testid="hosting-ep-notes" />
+              <Textarea value={typed ? (f.description as string) : suggested || notesPlain} onChange={(e) => setF((x) => ({ ...x, description: e.target.value, notesFormat: "text" }))} readOnly={writing || autoPending} rows={12} placeholder="What it's about, who's on it, and any links you mention." data-testid="hosting-ep-notes" />
               {(writing || autoPending) && (
                 // The "listening" state sits in the box itself, so it's plain that something is happening (Andrew, 23 Nov).
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-md bg-card/90 px-6 text-center" data-testid="episode-writing">
@@ -1623,6 +1683,15 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                 </div>
               )}
             </div>
+            {suggested ? (
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid="episode-suggested">
+                <span className="text-pretty">We wrote this from your episode. It isn't saved&nbsp;yet.</span>
+                <button type="button" onClick={() => void save()} disabled={saving} className="font-semibold text-[#053877] hover:underline disabled:opacity-60 dark:text-[#8fb5e8]" data-testid="episode-suggested-save">Save</button>
+                <button type="button" onClick={() => setTip(null)} disabled={saving} className="font-semibold text-[#053877] hover:underline disabled:opacity-60 dark:text-[#8fb5e8]" data-testid="episode-suggested-clear">Clear</button>
+              </p>
+            ) : tipWorking && !typed && !writing && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="episode-suggesting"><Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> <span className="text-pretty">Listening to your episode to suggest a description. You can type your own&nbsp;now.</span></p>
+            )}
             {/* No Guest box: the notes say who is on it, written from the episode (Andrew, 23 Nov). */}
             {false && (show.introKey || show.outroKey) && hasAudio && (
               <div className="mt-3 rounded-xl border border-border px-3 py-2.5 text-sm" data-testid="hosting-ep-bookends">
@@ -1737,6 +1806,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                       ))}
                     </ul>
                   </div>
+                  {suggested && <p className="text-pretty text-xs text-muted-foreground" data-testid="episode-publish-suggested">Publishing includes the description we&nbsp;suggested.</p>}
                   <Button onClick={() => void save("published")} disabled={saving || !v.title.trim() || (!!at && !scheduleOk(at)) || (!hasAudio && !ep.audioJob && !ep.recordingId)} className="w-full gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="hosting-publish">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {saving ? (when === "later" ? "Scheduling…" : "Publishing…") : when === "later" ? "Schedule it" : "Publish now"}</Button>
                   {!hasAudio && !ep.audioJob && !ep.recordingId && <p className="text-xs text-muted-foreground">Add the audio first, then you can publish.</p>}
                   <Button variant="outline" onClick={() => void save()} disabled={!dirty || saving} className="w-full">Save draft</Button>
