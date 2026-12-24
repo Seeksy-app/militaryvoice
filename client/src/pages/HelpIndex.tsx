@@ -7,6 +7,7 @@ import { HelpClosing } from "@/components/HelpClosing";
 import { HELP_INDEX, type HelpEntry } from "@/lib/helpIndex";
 import { HELP_GUIDES } from "@/lib/helpGuides";
 import { HELP_SECTIONS, type HelpSection } from "@/lib/helpSections";
+import { helpShown, useHiddenScreens } from "@/lib/hiddenScreens";
 import { IconTile } from "@/components/ui/icon-tile";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
@@ -32,6 +33,7 @@ const ROW = "group flex items-center justify-between gap-3 px-5 py-3.5 text-[15p
  * then a link to that section of the FAQ. The FAQ's closing box at the foot. Event-day pages are found by search only.
  */
 export default function HelpIndex() {
+  const shown = helpShown(useHiddenScreens().hidden);
   return (
     <div className="min-h-screen bg-background">
       <NavBar />
@@ -58,9 +60,9 @@ export default function HelpIndex() {
 
       <main className="mx-auto flex w-full max-w-4xl flex-col gap-12 px-4 py-14 sm:px-6">
         {HELP_SECTIONS.map((s) => {
-          const guides = HELP_GUIDES.filter((g) => g.section === s.key);
+          const guides = HELP_GUIDES.filter((g) => g.section === s.key && shown(g));
           const guideHrefs = new Set(guides.map((g) => `/help/${g.slug}`));
-          const more = HELP_INDEX.filter((e) => e.category === s.key && !e.faq && !guideHrefs.has(e.href));
+          const more = HELP_INDEX.filter((e) => e.category === s.key && !e.faq && !guideHrefs.has(e.href) && shown(e));
           const faq = HELP_INDEX.filter((e) => e.category === s.key && e.faq).length;
           return (
             <section key={s.key} id={s.key} className="scroll-mt-20" data-testid={`help-section-${s.key}`}>

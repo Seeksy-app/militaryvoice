@@ -4,6 +4,7 @@
  * tend to use. Kept by hand: it is the map of the help, not the help itself.
  */
 import type { HelpSection } from "./helpSections";
+import type { HideableScreen } from "./hiddenScreens";
 
 export interface HelpEntry {
   title: string;
@@ -16,6 +17,8 @@ export interface HelpEntry {
   category: HelpCategory;
   /** A question from the FAQ: found by search, and reached from its section's FAQ link. */
   faq?: boolean;
+  /** Shown only while this dashboard screen is (hiddenScreens.ts). */
+  screen?: HideableScreen;
 }
 
 /** The help's three sections (helpSections.ts), and "events": the Radio article, found by search (while Radio is on) but on no shelf. */
@@ -394,6 +397,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "Email your fans",
     summary: "Write to everyone who signed up on your Social Bio Link: blocks, a live preview, a test to yourself, then send or schedule.",
     href: "/help/email-your-fans",
+    screen: "fans",
     keywords: "email your fans newsletter subscribers stay in touch list mailing list campaign send email to my audience unsubscribe schedule",
     audience: "podcasters",
     category: "growing",

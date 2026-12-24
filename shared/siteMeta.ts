@@ -15,7 +15,8 @@ export const PUBLIC_PATHS: readonly string[] = [
   "/faq", "/help", "/policy", "/privacy", "/terms", "/military-travel-benefits", "/podcast-one-pitch", "/creator-edition",
 ];
 /** Help articles in the help center (/help/booth is left out while Radio is off; /help/rooms redirects to /help/studio). */
-export const HELP_PAGES: readonly { path: string; title: string }[] = [
+// `aside`: its screen is hidden for most accounts for now (server/hiddenMenu.ts), so /llms.txt leaves it out.
+export const HELP_PAGES: readonly { path: string; title: string; aside?: true }[] = [
   // One-task guides (help rebuild, 22 Dec): client/src/lib/helpGuides.ts.
   { path: "/help/host-your-podcast", title: "Host your podcast" },
   { path: "/help/invite-a-guest", title: "Invite a guest" },
@@ -42,7 +43,7 @@ export const HELP_PAGES: readonly { path: string; title: string }[] = [
   { path: "/help/trim-a-clip", title: "Trim a clip or change its title" },
   { path: "/help/take-your-podcast-down", title: "Take your podcast down" },
   { path: "/help/show-on-youtube", title: "Put your podcast on YouTube" },
-  { path: "/help/email-your-fans", title: "Email your fans" },
+  { path: "/help/email-your-fans", title: "Email your fans", aside: true },
   { path: "/help/add-a-show", title: "Put all your shows in one account" },
   { path: "/help/change-cover-or-hosts", title: "Change your show's cover or host names" },
   { path: "/help/fix-a-name", title: "Fix a misspelled name" },
@@ -168,7 +169,7 @@ export function llmsTxt(): string {
     "## Help",
     "",
     `- [Help center](${SITE}/help): every how-to`,
-    ...HELP_PAGES.map((h) => `- [${h.title}](${SITE}${h.path})`),
+    ...HELP_PAGES.filter((h) => !h.aside).map((h) => `- [${h.title}](${SITE}${h.path})`),
     "",
     "## Podcasters' public pages",
     "",

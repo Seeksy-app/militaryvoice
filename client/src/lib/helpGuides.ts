@@ -9,6 +9,7 @@
  * scripts/help-shots/run.mjs from the real app with a demo show. Re-run it after a UI change.
  */
 import type { HelpSection } from "./helpSections";
+import type { HideableScreen } from "./hiddenScreens";
 
 export interface GuideStep {
   text: string;
@@ -34,6 +35,8 @@ export interface HelpGuide {
   related: { title: string; href: string }[];
   /** The app screens this article shows, so a release that changes one knows to re-take it. */
   screens: string[];
+  /** It's about a dashboard screen that can be set aside (hiddenScreens.ts): the article steps aside with it. */
+  screen?: HideableScreen;
 }
 
 export const HELP_GUIDES: HelpGuide[] = [
@@ -657,6 +660,7 @@ export const HELP_GUIDES: HelpGuide[] = [
   },
   {
     slug: "email-your-fans",
+    screen: "fans",
     section: "growing",
     title: "Email your fans",
     lead: "Write to everyone who signed up on your Social Bio Link. The email comes from your show, and replies come to you.",

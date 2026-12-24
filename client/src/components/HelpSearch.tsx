@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { searchHelp } from "@/lib/helpIndex";
 import { useRadioSwitch } from "@/lib/radioSwitch";
+import { helpShown, useHiddenScreens } from "@/lib/hiddenScreens";
 import { useGuideName } from "@/components/LoriGuide";
 import { useIsMobile } from "@/hooks/use-mobile";
 
@@ -24,7 +25,8 @@ export function HelpSearch({ compact = false, autoFocus = false }: { compact?: b
   // The long hint is cut mid-word on a phone, so phones get the short one (UI/UX, 22 Dec).
   const narrow = useIsMobile();
   const radioOn = useRadioSwitch() === "on";
-  const results = useMemo(() => (q.trim() ? searchHelp(q).filter((e) => radioOn || e.href !== "/help/booth").slice(0, compact ? 4 : 8) : []), [q, compact, radioOn]);
+  const { hidden } = useHiddenScreens();
+  const results = useMemo(() => (q.trim() ? searchHelp(q).filter(helpShown(hidden)).filter((e) => radioOn || e.href !== "/help/booth").slice(0, compact ? 4 : 8) : []), [q, compact, radioOn, hidden]);
   return (
     <div className="rounded-2xl border border-border bg-card p-4 text-left text-foreground shadow-sm" data-testid="help-search">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">

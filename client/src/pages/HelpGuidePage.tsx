@@ -1,11 +1,12 @@
 import { Fragment, useEffect, type ReactNode } from "react";
-import { Link } from "wouter";
+import { Link, Redirect } from "wouter";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { HelpClosing } from "@/components/HelpClosing";
 import { sectionTitle } from "@/lib/helpSections";
 import { guideBySlug, type HelpGuide } from "@/lib/helpGuides";
+import { helpShown, useHiddenScreens } from "@/lib/hiddenScreens";
 import NotFound from "@/pages/not-found";
 
 const HEADLINE_FONT = { fontFamily: "'General Sans', 'Inter', sans-serif" } as const;
@@ -130,7 +131,11 @@ export function HelpGuideView({ guide }: { guide: HelpGuide }) {
 
 export default function HelpGuidePage({ slug }: { slug: string }) {
   const guide = guideBySlug(slug);
+  const { hidden, ready } = useHiddenScreens();
   if (!guide) return <NotFound />;
+  // Its screen is set aside for now: an old link opens the help center, with no message.
+  if (guide.screen && !ready) return <div className="min-h-screen bg-background"><NavBar /></div>;
+  if (!helpShown(hidden)(guide)) return <Redirect to="/help" replace />;
   return (
     <div className="min-h-screen bg-background">
       <NavBar />

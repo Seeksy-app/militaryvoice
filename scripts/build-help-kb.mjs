@@ -35,9 +35,11 @@ const text = (html) => {
 
 // The pages are read through a small local relay that never answers /api/radio, which they take as Radio on. So the
 // knowledge keeps its Radio parts while Radio is switched off (RADIO_OFF_NOTE in server/help.ts overrides them until
-// it's back), and switching Radio back on needs no re-run. It only ever reads (GET).
+// it's back), and switching Radio back on needs no re-run. The same for a page about a hidden menu item: it's read as an
+// account that has them all, and server/hiddenMenu.ts tells Alex who to keep it from. It only ever reads (GET).
 const relay = createServer(async (req, res) => {
   if (req.method !== "GET" || req.url.split("?")[0] === "/api/radio") { res.writeHead(503).end(); return; }
+  if (req.url === "/api/host/hidden-menu") { res.writeHead(200, { "content-type": "application/json" }).end('{"hidden":[]}'); return; }
   try {
     // From a local client, the page's own data (/api, GET only) still comes from the live site, as it would for a visitor.
     const from = req.url.startsWith("/api/") && SHOWN !== ORIGIN.replace(/^https?:\/\//, "") ? `https://${SHOWN}` : ORIGIN;

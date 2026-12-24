@@ -9,6 +9,9 @@ import { useQuery } from "@tanstack/react-query";
 export type HideableScreen = "fans" | "discovery" | "travel";
 export const HIDEABLE: readonly HideableScreen[] = ["fans", "discovery", "travel"];
 
+/** A help article or search entry about a screen (`screen` on it) shows only to an account that has that screen. */
+export const helpShown = (hidden: ReadonlySet<string>) => (e: { screen?: HideableScreen }): boolean => !e.screen || !hidden.has(e.screen);
+
 /** `ready` is false only until the first answer is in, or has failed. */
 export function useHiddenScreens(): { hidden: ReadonlySet<string>; ready: boolean } {
   const { data, errorUpdateCount } = useQuery<{ hidden?: unknown }>({ queryKey: ["/api/host/hidden-menu"] });

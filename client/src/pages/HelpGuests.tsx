@@ -4,6 +4,7 @@ import { NavBar } from "@/components/NavBar";
 import { HelpArticle, HelpContact, HelpCta, HelpNote, HelpSection, HelpStep } from "@/components/HelpArticle";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Mic2 } from "lucide-react";
+import { useHiddenScreens } from "@/lib/hiddenScreens";
 import { ADDONS, FREE_DISCOVERY, PLANS, cents } from "@shared/tokens";
 
 /**
@@ -12,6 +13,7 @@ import { ADDONS, FREE_DISCOVERY, PLANS, cents } from "@shared/tokens";
  * Podcast screen before. The finders' labels are DiscoverPodcasts.tsx's.
  */
 export default function HelpGuests() {
+  const { hidden } = useHiddenScreens();
   useEffect(() => {
     document.title = "Guests: invite, find, or be one — MilitaryVoices.io help";
   }, []);
@@ -87,7 +89,7 @@ export default function HelpGuests() {
             <li>Open one to pick up where you left off.</li>
             <li>Press its <strong>✕</strong> to take it off the list.</li>
           </ul>
-          <p className="mt-3">Your saved guests are in <strong>Search profiles</strong> too, under Saved.</p>
+          {!hidden.has("discovery") && <p className="mt-3">Your saved guests are in <strong>Search profiles</strong> too, under Saved.</p>}
         </HelpSection>
 
         <HelpContact n={7} />
