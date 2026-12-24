@@ -699,7 +699,32 @@ Return JSON only: {"title":"","description":""}`,
   const title = String(json.title ?? "").replace(/^["']|["']$/g, "").trim().slice(0, 120);
   const description = String(json.description ?? "").replace(/<[^>]*>/g, "").trim().slice(0, 4000);
   if (!title || !description) throw new Error("empty");
+  console.log(`Episode text written: ${r.usage.input_tokens} tokens in, ${r.usage.output_tokens} out`);
   return { title, description };
+}
+
+/**
+ * The draft we write without being asked: for a new episode's empty boxes (autoWriteSweep) and as a suggestion on the
+ * episode's page. Kept once written, apart from the episode, so opening the page again doesn't pay for another. Written
+ * again only when what was said has changed (a new recording or transcript).
+ */
+const draftSetting = (id: number) => `episode-draft:${id}`;
+const drafting = new Map<string, Promise<{ title: string; description: string }>>();
+async function draftOf(e: HostedEpisodeRow, show: HostedShowRow, said: string): Promise<{ title: string; description: string }> {
+  const of = crypto.createHash("sha256").update(said).digest("hex").slice(0, 16), key = `${e.id}:${of}`;
+  try {
+    const kept = JSON.parse((await storage.getSetting(draftSetting(e.id))) || "null") as { of?: string; title?: string; description?: string } | null;
+    if (kept?.of === of && kept.title && kept.description) return { title: kept.title, description: kept.description };
+  } catch { /* not readable: write it again */ }
+  const busy = drafting.get(key);
+  if (busy) return busy;
+  const go = (async () => {
+    const w = await writeEpisodeText(show, e.title, said);
+    await storage.setSetting(draftSetting(e.id), JSON.stringify({ of, ...w, at: now() })).catch((err) => console.warn("episode draft not kept:", (err as Error).message));
+    return w;
+  })().finally(() => drafting.delete(key));
+  drafting.set(key, go);
+  return go;
 }
 
 /** New drafts from here on get their title and notes written for them; older ones only when queued by hand. */
@@ -735,7 +760,7 @@ export async function autoWriteSweep(limit = 3): Promise<number> {
     }
     if (t.state === "failed") { await db.update(hostedEpisodes).set({ autoWrite: "failed" }).where(eq(hostedEpisodes.id, e.id)); continue; }
     try {
-      const w = await writeEpisodeText(show, e.title, t.said);
+      const w = await draftOf(e, show, t.said);
       // Claim it only if nobody changed it meanwhile.
       await db.update(hostedEpisodes).set({
         autoWrite: "done",
@@ -2543,6 +2568,56 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     await toTrash({ email, kind: "episode", label: e.title || "An episode", rows: { hostedEpisodes: [e] } });
     await db.delete(hostedEpisodes).where(eq(hostedEpisodes.id, e.id));
     res.json({ ok: true });
+  });
+
+  /**
+   * The episode's video, for the person whose show it is (24 Dec 2026): the one with the intro and outro when there is one.
+   * Give this address to a <video>: it answers with the file itself, so moving along the video works. It never counts as a
+   * download. 404 when the episode is audio only.
+   */
+  app.get("/api/host/hosting/episodes/:id/video", requireHostSession, async (req, res) => {
+    res.setHeader("Cache-Control", "private, no-store");
+    const id = Number(req.params.id);
+    const [e] = Number.isSafeInteger(id) && id > 0 ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
+    const show = e ? await ownShow(emailOf(req), e.showId) : null;
+    if (!e || !show) return res.status(404).json({ message: "No such episode." });
+    try {
+      const key = await videoKeyOf(e, show.email);
+      if (!key || /\.(mp3|m4a|wav|aac|ogg|flac)(\?|$)/i.test(key)) return res.status(404).json({ message: "This episode is audio only." });
+      res.redirect(302, /^https?:\/\//i.test(key) ? key : await signedRecordingUrl(key, 6 * 3600));
+    } catch (err) {
+      console.error("Episode video:", e.id, (err as Error).message);
+      res.status(502).json({ message: "The video didn't load. Try again in a moment." });
+    }
+  });
+
+  /**
+   * An empty description box: what we'd put in it, for the page to show when the episode is opened. Nothing is saved on the
+   * episode; that's their Save. Not counted in "Write it for me"'s 30 a day; its own stop is only for a page gone wrong.
+   *   { state: "none" }                  the box has words in it, or there's no audio yet: show nothing
+   *   { state: "working" }               we're still listening: ask again in 10 seconds
+   *   { state: "done", description }     put it in the box, marked as not saved yet
+   *   { state: "failed" }                nothing to write from: leave the box empty
+   */
+  app.post("/api/host/hosting/episodes/:id/suggest-description", requireHostSession, async (req, res) => {
+    const email = emailOf(req), id = Number(req.params.id);
+    const [e] = Number.isSafeInteger(id) && id > 0 ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
+    const show = e ? await ownShow(email, e.showId) : null;
+    if (!e || !show) return res.status(404).json({ message: "No such episode." });
+    // Music credits we add ourselves aren't a description, and they stay under the one we write.
+    const credits = e.recordingId ? (await withCredits("", e.recordingId).catch(() => "")).trim() : "";
+    const has = e.description.replace(/<[^>]*>|&nbsp;/g, " ").trim();
+    if ((has && has !== credits) || !(e.audioKey || e.audioUrl)) return res.json({ state: "none" });
+    try {
+      const t = await episodeSaid(e, show.email);
+      if (t.state !== "ready") return res.json({ state: t.state });
+      if (overLimit(`s:${email}`, 150)) return res.json({ state: "failed" });
+      const { description } = await draftOf(e, show, t.said);
+      res.json({ state: "done", description: credits ? `${description}\n\n${credits}` : description });
+    } catch (err) {
+      console.error("Description suggestion failed:", e.id, (err as Error).message);
+      res.json({ state: "failed" });
+    }
   });
 
   // "Write it for me": a title and show notes drafted from what is said on the episode. The worker listens first
