@@ -176,7 +176,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   useEffect(() => {
     let off = false;
     void (async () => {
-      try {
+      // Once more, quietly, before we say it won't open: one slow moment isn't a lost recording (PM, 24 Dec: clip 758, with three tabs loading).
+      for (let again = true; ; again = false) try {
         const s = await readSource();
         const o = await openOriginal(c.id, s, shapes.some((x) => x !== "wide"), first[0]);
         const told = await guess(c.id, s, o, shapes);
@@ -184,7 +185,12 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
         setSrc(told.src); setOrig({ ...o, pair: told.pair });
         if ("still" in told) setSwitches(told.still === undefined ? undefined : !told.still);
         else if (s.cuts === null) lookOver(s, s.view === "both" && !!o.pair).then((still) => !off && setSwitches(!still)).catch(() => !off && setSwitches(undefined));
-      } catch { if (!off) setNoOrig(true); }
+        return;
+      } catch {
+        if (!off && again) await new Promise((r) => setTimeout(r, 1500));
+        if (off) return;
+        if (!again) return setNoOrig(true);
+      }
     })();
     return () => { off = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -250,6 +256,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const thumbMoved = (s: ClipShape) => !!orig && (viewChanged ? !!placed[wayFor(s)]?.[s] : wayFor(s) !== way0For(s) || !same(framesNow(s), firstOf(s, way0For(s))));
   // What we were told about a clip with two people, checked against its finished videos (PM, 24 Dec: a square drawn with two large
   // faces while its video was still the old small one). A video that won't load changes nothing.
+  /** What they pressed that was already on. It saves nothing, until we see that the finished video shows something else: then it counts (PM, 24 Dec). */
+  const pressed = useRef<{ view: ClipView; who: typeof solo } | null>(null);
   const sentOff = useRef(false), touched = useRef(false); touched.current = !!chose || solo !== null || Object.keys(placed).length > 0;
   const checking = !!orig && !updating && !sentOff.current && !!src && !src.guess && !read && !!apart && cuts === false && fin.ok && tall.length > 0 && !!was(tall[0]);
   useEffect(() => {
@@ -268,7 +276,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
         // Followed a head that moves, or framed a little differently: the same people, so it stands.
         if (!got || (got.view === "both" ? k !== "both" : k !== `one${got.who}`)) wrong[s] = got;
       }
-      if (!off && !touched.current && Object.keys(wrong).length) setSrc((x) => (x ? { ...x, shown: wrong } : x));
+      if (off || !Object.keys(wrong).length || (touched.current && !pressed.current)) return;
+      setSrc((x) => (x ? { ...x, shown: wrong } : x));
+      if (pressed.current) { setChose(pressed.current.view); setSolo(pressed.current.who); }
     })().catch(() => {});
     return () => { off = true; };
   }, [checking]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -624,6 +634,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   /** Of two people, Reset means both, each as we frame them, whatever we made or they saved (PM, 24 Dec). The wide keeps its own: only its thumbnail is framed. */
   const toBoth = !!src && !!apart && cuts === false && shape !== "wide" && !!view, wayBack: Way = toBoth ? "both" : way0;
   const resetPicture = () => {
+    pressed.current = toBoth ? { view: "both", who: null } : null;
     setChose(toBoth && tall.some((s) => was(s) !== "both") ? "both" : null); setSolo(null); setWho(0);
     // Back to our framing, on this shape. Where the saved one is theirs, ours is put in its place.
     setPlaced((l) => ({ ...l, [wayBack]: { ...l[wayBack], [shape]: oursFor(shape, wayBack) } }));
@@ -789,9 +800,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           </>}
 
           {tab === "picture" && <>
-            {(was(shape) || unset || (chose && doubt)) && <Row label="Who's in it?"><Pick v={view} set={(v) => { setChose(!doubt && v === was(shape) ? null : v); setWho(0); }} label="Who's in it" list={[["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" />{unset && <p className="text-pretty text-muted-foreground" data-testid="clip-view-choose">Choose who shows in the new video.</p>}</Row>}
+            {(was(shape) || unset || (chose && doubt)) && <Row label="Who's in it?"><Pick v={view} set={(v) => { pressed.current = v === was(shape) ? { view: v, who: v === "speaker" ? solo ?? shownIn(shape) : null } : null; setChose(!doubt && v === was(shape) ? null : v); setWho(0); }} label="Who's in it" list={[["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" />{unset && <p className="text-pretty text-muted-foreground" data-testid="clip-view-choose">Choose who shows in the new video.</p>}</Row>}
             {noOrig ? noRecording : <>
-              {(count === 2 || (view && apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count === 2 ? p : way === "one1" ? 1 : 0} set={(i) => { if (count === 2) return setWho(i); setSolo(i); forAll(i); }} label="Whose picture" list={people.map((n, i) => [i as 0 | 1, n] as const)} id="clip-adjust-who" /></Row>}
+              {(count === 2 || (view && apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count === 2 ? p : way === "one1" ? 1 : 0} set={(i) => { if (count === 2) return setWho(i); if (view === "speaker") pressed.current = { view, who: i }; setSolo(i); forAll(i); }} label="Whose picture" list={people.map((n, i) => [i as 0 | 1, n] as const)} id="clip-adjust-who" /></Row>}
               {!unset && <Row label="Zoom" side={!waiting && usual && <Reset id="clip-adjust-reset" onClick={resetPicture} />}>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => zoom(1.06)} disabled={!canMove || zoomed <= 0} aria-label="Zoom out" className={ROUND} data-testid="clip-adjust-out"><Minus className="h-4 w-4" /></button>
