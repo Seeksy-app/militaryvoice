@@ -1,7 +1,7 @@
-import type { ByShape, Frame, Frames, FramedShape, Part } from "@shared/clipFraming";
-import type { ClipView } from "@shared/clipView";
+import { countOf, keyFor, type ByShape, type Frame, type Frames, type FramedShape, type Part, type ViewKey } from "@shared/clipFraming";
+import type { ClipView, Pair } from "@shared/clipView";
 // The clip maker's own sums (no imports of its own), so what they place here is what a remake cuts.
-import { findPair, movesIn, pictureIn, samePair, setCrop, setHalves, type Box } from "../../../agent/pairFrame";
+import { findPair, findThree, movesIn, panelsFor, pictureIn, samePair, sameThree, setCrop, type Box } from "../../../agent/pairFrame";
 import type { ClipShape } from "./clipPoster";
 import type { Shown } from "./clipSeen";
 
@@ -15,6 +15,12 @@ export type Source = {
   length?: number | null;
   /** Each person's own picture, whether it cuts between cameras, and our framing: null on a clip made before we kept them. */
   people: Part[] | null; cuts: boolean | null; view: ClipView | null; /** What each shape's video shows: they can differ. */ views?: Partial<Record<FramedShape, ClipView>>;
+  /** Which two show, of three people. */
+  pair?: Pair | null;
+  /** Whether a clip may show three people yet (Engineering's switch). Only when it says so. */
+  three?: boolean;
+  /** Why the last change to who's in it couldn't be made. */
+  why?: string | null;
   /** The clip maker never looked at this clip: the two people were found in the page. */
   guess?: true;
   /** What the finished video really shows, read from the video itself (clipSeen.ts), where that's all we know or it isn't what we were told. null: we can't tell. */
@@ -30,10 +36,8 @@ const isFramed = (s: ClipShape): s is FramedShape => s !== "wide";
 
 /** Where each person goes in the finished picture, under the title (wide has none). */
 export function panels(s: ClipShape, count: number): Box[] {
-  const [W, H] = SIZES[s], band = isFramed(s) ? BAND : 0;
-  if (count < 2) return [{ x: 0, y: band, w: W, h: H - band }];
-  const any: Box = { x: 0, y: 0, w: 1, h: 1 }, mid = [[{ x: 0.5, y: 0.5, h: 1 }], [{ x: 0.5, y: 0.5, h: 1 }]];
-  return setHalves(mid, [any, any], { w: 1, h: 1 }, W, H, band).map((p) => p.to);
+  const [W, H] = SIZES[s];
+  return panelsFor(count, W, H, isFramed(s) ? BAND : 0);
 }
 const px = (p: Part, src: Size): Box => ({ x: p.x * src.w, y: p.y * src.h, w: p.w * src.w, h: p.h * src.h });
 /** The part of the recording this frame shows, kept inside that person's own picture. */
@@ -87,39 +91,54 @@ export function roomsFor(src: Source, found: [Part, Part] | null): Part[] {
   return [(one && src.people?.find((p) => holds(p, one))) || (src.people?.length === 1 ? src.people[0] : WHOLE)];
 }
 /**
- * Two people we can tell apart. Known from the clip maker even where the clip offers no choice of who's in it (view null): an older clip
- * is like that once it has been made again (PM, 24 Dec: the next zoom jumped back to the whole recording). Not when it switches cameras.
+ * Two or three people we can tell apart. Known from the clip maker even where the clip offers no choice of who's in it (view null): an
+ * older clip is like that once it has been made again (PM, 24 Dec: the next zoom jumped back to the whole recording). Not when it
+ * switches cameras.
  */
-export const twoIn = (src: Source, pair: [Part, Part] | null) => (pair && (src.view || !src.cuts) ? pair : null);
+export const apartIn = (src: Source, people: Part[] | null) => (people && people.length > 1 && (src.view || !src.cuts) ? people : null);
 /**
- * Whose picture a shape's video shows, when it shows one of two people: where their saved frame is, else ours, else the first person's.
- * The shapes can differ until both are made again. null: a frame saved between the two, which the clip maker cuts from all of the recording.
+ * Whose picture a shape's video shows, when it shows one of them: where their saved frame is, else ours, else the first person's.
+ * The shapes can differ until both are made again. null: a frame saved between them, which the clip maker cuts from all of the recording.
  */
-export function shownOf(src: Source, s: ClipShape, two: [Part, Part] | null): 0 | 1 | null {
-  if (!two) return 0;
+export function shownOf(src: Source, s: ClipShape, people: Part[] | null): number | null {
+  if (!people) return 0;
   const seen = (isFramed(s) ? src.shown?.[s] : null) ?? (src.guess ? src.shown?.vertical ?? src.shown?.square : null);
   if (seen) return seen.who ?? 0;
   const one = (by: ByShape | null, k: FramedShape) => flat(by?.[k]?.speaker, 1)?.[0], set = isFramed(s) ? one(src.framing, s) : undefined;
   const f = set ?? (isFramed(s) ? one(src.auto, s) : undefined) ?? one(src.framing, "vertical") ?? one(src.framing, "square") ?? one(src.auto, "vertical") ?? one(src.auto, "square");
-  if (!src.view && set && !two.some((r) => holds(r, set))) return null;
-  return f && holds(two[1], f) && !holds(two[0], f) ? 1 : 0;
+  if (!src.view && set && !people.some((r) => holds(r, set))) return null;
+  return f ? Math.max(0, people.findIndex((r) => holds(r, f))) : 0;
 }
-/** One of two people: as we framed them alone, else from where their head is when both show, as far out as their picture goes. */
-export function oursAlone(src: Source, s: FramedShape, room: Part, i: 0 | 1): Frame[] {
-  const alone = flat(src.auto?.[s]?.speaker, 1), both = flat(src.auto?.[s]?.both, 2);
-  return alone && holds(room, alone[0]) ? alone : both ? [{ ...both[i], h: 1 }] : [middle(room)];
+/**
+ * Some of the people: as we framed just them the last time, else each from where their head is, as far out as their picture goes.
+ */
+export function oursOf(src: Source, s: FramedShape, rooms: Part[], who: number[]): Frame[] {
+  const alone = flat(src.auto?.[s]?.[keyOf(who, 3)], who.length), both = flat(src.auto?.[s]?.both, 2);
+  return alone?.every((f, i) => holds(rooms[i], f)) ? alone : who.map((i, k) => { const at = headOf(src, i) ?? both?.[i]; return at ? { ...at, h: 1 } : middle(rooms[k]); });
+}
+/**
+ * Where the head of one of three people is, from every shape we framed when all of them show. A frame as wide as their picture sits on
+ * its middle, not on them, so across goes by the narrowest one, and up and down by the shortest (Engineering, 24 Dec: a head was cut in half).
+ */
+function headOf(src: Source, i: number): Frame | null {
+  const seen = (["vertical", "square"] as const).flatMap((s) => { const f = flat(src.auto?.[s]?.all, 3)?.[i], p = panels(s, 3)[i]; return f ? [{ f, wide: (f.h * p.w) / p.h }] : []; });
+  if (!seen.length) return null;
+  const narrow = seen.reduce((a, b) => (b.wide < a.wide ? b : a)).f, short = seen.reduce((a, b) => (b.f.h < a.f.h ? b : a)).f;
+  return { x: narrow.x, y: short.y, h: narrow.h };
 }
 export const flat = (f: Frames | undefined, count: number): Frame[] | null => (f?.length === count ? f.map((own) => own[0]) : null);
 /** Our own framing for a shape. A wide has none of its own: each head where the square has it, with as much round it as fits. */
 export function ours(src: Source, s: ClipShape, rooms: Part[], start: Part | null): Frame[] {
-  const view: ClipView = rooms.length === 2 ? "both" : "speaker";
+  const view: ClipView = rooms.length === 3 ? "all" : rooms.length === 2 ? "both" : "speaker";
   if (isFramed(s)) return flat(src.auto?.[s]?.[view], rooms.length) ?? (rooms.length === 1 && start ? [middle(start)] : rooms.map(middle));
   const sq = rooms.length === 2 ? flat(src.auto?.square?.both, 2) : null;
   return rooms.map((r, i) => (sq ? { ...sq[i], h: 1 } : middle(r)));
 }
+/** What these people's frames are kept under. of: how many people there are. */
+export const keyOf = (who: number[] | null, of: number): ViewKey => (!who || who.length < 2 ? "speaker" : who.length === 3 ? "all" : keyFor("both", of === 3 ? (who as Pair) : null));
 /** What they already placed: on the thumbnail, else on the clip's video. */
 export const placedThumb = (src: Source, s: ClipShape, count: number) => flat(src.thumbs?.[s]?.frames, count);
-export const placedVideo = (src: Source, s: ClipShape, count: number) => (isFramed(s) ? flat(src.framing?.[s]?.[count === 2 ? "both" : "speaker"], count) : null);
+export const placedVideo = (src: Source, s: ClipShape, key: ViewKey) => (isFramed(s) ? flat(src.framing?.[s]?.[key], countOf(key)) : null);
 export const same = (a: Frame[] | null, b: Frame[] | null) => !!a && !!b && a.length === b.length && a.every((f, i) => (["x", "y", "h"] as const).every((k) => Math.abs(f[k] - b[i][k]) < 0.003));
 export const toSend = (f: Frame[]): Frames => f.map((one) => [one]);
 
@@ -150,6 +169,12 @@ export function findPeople(frame: HTMLCanvasElement, other: HTMLCanvasElement, s
   };
   return [part("first"), part("second")];
 }
+/** The same for three people, in the clip maker's own way: the same three places in both frames, and all three moved. */
+export function findAll(frame: HTMLCanvasElement, other: HTMLCanvasElement): Part[] | null {
+  const { w, h, rgb } = pixels(frame), o = pixels(other).rgb, now = findThree(rgb, w, h), then = now && findThree(o, w, h);
+  if (!now || !then || !sameThree(now, then, w) || !now.people.every((t) => movesIn(rgb, o, w, t))) return null;
+  return now.people.map((t, i) => { const b = round(pictureIn(rgb, w, t), pictureIn(o, w, then.people[i])); return { x: b.x / w, y: b.y / h, w: b.w / w, h: b.h / h }; });
+}
 
 /** The same view in two frames: a person moves a little of the picture, another camera changes most of it. */
 export function sameView(a: Uint8Array, b: Uint8Array): boolean {
@@ -160,12 +185,12 @@ export function sameView(a: Uint8Array, b: Uint8Array): boolean {
 const SAME_VIEW = 0.2;
 /**
  * Whether the clip stays on one view, from frames spread over it: for a clip made before the clip maker told us if it switches cameras.
- * Every frame has the two people in the same places as the first one that shows them, or looks the same as it. Not sure is no.
+ * Every frame has the people (two or three; 0: we know of none) in the same places as the first one that shows them, or looks the same. Not sure is no.
  */
-export function oneView(frames: HTMLCanvasElement[], two: boolean): boolean {
-  const all = frames.map(pixels), pairs = all.map((f) => (two ? findPair(f.rgb, f.w, f.h) : null));
-  const at = two ? pairs.findIndex(Boolean) : 0;
-  return at >= 0 && all.every((f, i) => i === at || samePair(pairs[at], pairs[i], f.w) || sameView(all[at].rgb, f.rgb));
+export function oneView(frames: HTMLCanvasElement[], people: number): boolean {
+  const all = frames.map(pixels), pairs = all.map((f) => (people === 2 ? findPair(f.rgb, f.w, f.h) : null)), threes = all.map((f) => (people === 3 ? findThree(f.rgb, f.w, f.h) : null));
+  const at = people ? all.findIndex((_, i) => pairs[i] || threes[i]) : 0;
+  return at >= 0 && all.every((f, i) => i === at || samePair(pairs[at], pairs[i], f.w) || sameThree(threes[at], threes[i], f.w) || sameView(all[at].rgb, f.rgb));
 }
 /** How far past the edge a drag goes on, by coming closer: down to this much of the widest they can have. */
 const FOLLOW = 0.7;

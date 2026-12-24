@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftToLine, ArrowRightToLine, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Image as ImageIcon, Loader2, Minus, Move, Pause, Play, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
+import { ArrowLeftToLine, ArrowRightToLine, Check, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Image as ImageIcon, Loader2, Minus, Move, Pause, Play, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
 import type { ClipRow } from "@shared/schema";
-import type { ClipView } from "@shared/clipView";
+import { countFor, pairOf, type ClipView, type Pair } from "@shared/clipView";
 import type { EditPart } from "@shared/clipEdit";
 import type { Frame, Part } from "@shared/clipFraming";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -15,7 +15,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { uploadToStorage } from "@/lib/upload";
 import { useToast } from "@/hooks/use-toast";
 import { CLIP_SHAPES, canPick, captionBand, captionLook, isUpdating, personBox, posterUrl, readPoster, shapeFile, splitFor, type CaptionLook, type ClipShape } from "@/lib/clipPoster";
-import { BAND, cutOf, drawPlaced, flat, follow, holds, limits, middle, ours, oursAlone, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, shownOf, toSend, twoIn, type Source } from "@/lib/clipAdjust";
+import { BAND, apartIn, cutOf, drawPlaced, follow, holds, keyOf, limits, ours, oursOf, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, shownOf, toSend, type Source } from "@/lib/clipAdjust";
 import { NoPicture, sureOf, SIZE, cover, drawBand, drop, frameAt, join, load, loadUrl, lookOver, openOriginal, guess, seek, shotAt, type Loaded, type Original, grayFrom, looksOf } from "@/lib/clipFrames";
 import { sameMade, shownBy } from "@/lib/clipSeen";
 
@@ -43,7 +43,7 @@ const clock = (t: number) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padSta
 /** A time in the recording, as the clip's card shows it. */
 const at = (t: number) => { const s = Math.round(t), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
 const secs = (n: number) => (n < 60 ? `${n} seconds` : `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`);
-const viewOf = (c: ClipRow): ClipView | null => { const v = (c as { view?: string }).view; return v === "both" || v === "speaker" ? v : null; };
+const viewOf = (c: ClipRow): ClipView | null => { const v = (c as { view?: string }).view; return v === "all" || v === "both" || v === "speaker" ? v : null; };
 const viewsOf = (c: ClipRow) => (c as { views?: Source["views"] }).views ?? {};
 const sameLook = (a: CaptionLook, b: CaptionLook) => a.scale === b.scale && (a.pos ?? null) === (b.pos ?? null);
 /** The server's own sentence when it says no; nothing for a crash or a lost connection. */
@@ -65,10 +65,23 @@ function Row({ label, side, children }: { label: string; side?: ReactNode; child
 function Reset({ onClick, id }: { onClick: () => void; id: string }) {
   return <button type="button" onClick={onClick} className="flex items-center gap-1 font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid={id}><RotateCcw className="h-3.5 w-3.5" /> Reset</button>;
 }
-function Pick<T extends string | number>({ v, set, list, label, id }: { v: T | null; set: (v: T) => void; list: (readonly [T, string])[]; label: string; id: string }) {
+function Pick<T extends string | number>({ v, set, list, label, id, snug }: { v: T | null; set: (v: T) => void; list: (readonly [T, string])[]; label: string; id: string; /** As wide as their words, so a long one stays on one line. */ snug?: boolean }) {
   return (
     <div className="flex gap-1 rounded-md bg-muted p-1" role="group" aria-label={label}>
-      {list.map(([k, n]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => set(k)} className={`min-h-[36px] flex-1 rounded-sm px-2 text-[13px] font-semibold ${v === k ? "bg-[#053877] text-white dark:bg-white dark:text-[#04102b]" : "text-foreground hover:bg-background"}`} data-testid={`${id}-${k}`}>{n}</button>)}
+      {list.map(([k, n]) => <button key={k} type="button" aria-pressed={v === k} onClick={() => set(k)} className={`min-h-[36px] ${snug ? "flex-auto whitespace-nowrap" : "flex-1"} rounded-sm px-2 text-[13px] font-semibold ${v === k ? "bg-[#053877] text-white dark:bg-white dark:text-[#04102b]" : "text-foreground hover:bg-background"}`} data-testid={`${id}-${k}`}>{n}</button>)}
+    </div>
+  );
+}
+
+/** Three people, by their own pictures: nobody has to work out who "the second one" is. */
+function Faces({ faces, on, press, label }: { faces: string[]; on: number[]; press: (i: number) => void; label: string }) {
+  return (
+    <div className="grid grid-cols-3 gap-2" role="group" aria-label={label}>
+      {faces.map((f, i) => { const yes = on.includes(i); return (
+        <button key={i} type="button" aria-pressed={yes} aria-label={`Person ${i + 1}`} onClick={() => press(i)} className={`relative min-w-0 rounded-md border-2 p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-[#F0A71F] ${yes ? "border-[#053877] dark:border-white" : "border-transparent"}`} data-testid={`clip-face-${i}`}>
+          <img src={f} alt="" className={`aspect-video w-full rounded-sm object-cover ${yes ? "" : "opacity-60"}`} />
+          {yes && <span aria-hidden className="absolute bottom-1.5 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#053877] text-white"><Check className="h-3 w-3" strokeWidth={3} /></span>}
+        </button>); })}
     </div>
   );
 }
@@ -134,7 +147,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   // ---- What they've changed. base: what's saved. An update that's waiting, or didn't finish, holds its title apart from the clip's.
   const [base, setBase] = useState(() => {
     const waiting = updating || failed;
-    return { title: (waiting && c.editTitle) || c.title, subtitle: (waiting && c.editSubtitle) || c.subtitle, look: captionLook(c), caption: c.caption ?? "", cut: [c.startSec, c.endSec] as [number, number], view: viewOf(c) };
+    return { title: (waiting && c.editTitle) || c.title, subtitle: (waiting && c.editSubtitle) || c.subtitle, look: captionLook(c), caption: c.caption ?? "", cut: [c.startSec, c.endSec] as [number, number], view: viewOf(c), pair: pairOf((c as { pair?: unknown }).pair), chosen: false };
   });
   const [title, setTitle] = useState(base.title);
   const [subtitle, setSubtitle] = useState(base.subtitle);
@@ -143,6 +156,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const [cut, setCut] = useState(base.cut);
   /** Who's in it, once they press one. */
   const [chose, setChose] = useState<ClipView | null>(null);
+  /** Which two of three people, the one picked last at the end. */
+  const [two, setTwo] = useState<Pair>(base.pair ?? [0, 1]);
   /** Where the finished video sits in the recording. An update that isn't in it may have moved the ends: then it's read from the recording. */
   const [fin] = useState(() => ({ from: c.startSec, to: c.endSec, ok: !updating && !failed }));
   const long = fin.to - fin.from;
@@ -163,9 +178,10 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const splitOf = (s: ClipShape) => splitFor(poster?.[s], captionLook(c));
   const split = splitOf(shape), top = poster?.[shape]?.top ?? 0;
   const first = shapes.map((s) => poster?.[s]?.at).find((a) => a && a.length > 1) ?? shapes.map((s) => poster?.[s]?.at).find((a) => a?.length) ?? [1];
-  const [picked, setPicked] = useState<{ pair: [number, number]; own: number | null } | null>(null);
-  const pair: [number, number] = picked?.pair ?? [first[0], first[1] ?? first[0]];
-  const [who, setWho] = useState<0 | 1 | "both">(0);
+  const [picked, setPicked] = useState<{ each: number[]; own: number | null } | null>(null);
+  /** Everybody's moment, by who they are. A picture's own go by who's in it. */
+  const each = picked?.each ?? [0, 1, 2].map((i) => first[(base.pair ?? [0, 1, 2]).indexOf(i)] ?? first[0]);
+  const [who, setWho] = useState<number | "both">(0);
   /** Their own picture, in place of a moment. */
   const [mine, setMine] = useState<HTMLImageElement | null>(null);
 
@@ -173,18 +189,21 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     gone.current = false;
     return () => { gone.current = true; };
   }, []);
+  /** Clips may show three people (a switch). Known before the recording is here. */
+  const [may3, setMay3] = useState(false);
   useEffect(() => {
     let off = false;
     void (async () => {
       // Once more, quietly, before we say it won't open: one slow moment isn't a lost recording (PM, 24 Dec: clip 758, with three tabs loading).
       for (let again = true; ; again = false) try {
         const s = await readSource();
+        if (!off) setMay3(s.three === true);
         const o = await openOriginal(c.id, s, shapes.some((x) => x !== "wide"), first[0]);
         const told = await guess(c.id, s, o, shapes);
         if (off) return drop(o.el);
-        setSrc(told.src); setOrig({ ...o, pair: told.pair });
+        setSrc(told.src); setOrig({ ...o, people: told.people });
         if ("still" in told) setSwitches(told.still === undefined ? undefined : !told.still);
-        else if (s.cuts === null) lookOver(s, s.view === "both" && !!o.pair).then((still) => !off && setSwitches(!still)).catch(() => !off && setSwitches(undefined));
+        else if (s.cuts === null) lookOver(s, o.people?.length === 3 ? 3 : s.view === "both" && o.people ? 2 : 0).then((still) => !off && setSwitches(!still)).catch(() => !off && setSwitches(undefined));
         return;
       } catch {
         if (!off && again) await new Promise((r) => setTimeout(r, 1500));
@@ -198,53 +217,68 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   useEffect(() => () => drop(origNow.current?.el), []);
   const cuts = src?.cuts ?? switches;
 
-  // ---- The picture: both people, or one of them, each placed in their own part of the recording.
-  const [solo, setSolo] = useState<0 | 1 | null>(null);
+  // ---- The picture: everyone, two of them or one, each placed in their own part of the recording.
+  const [solo, setSolo] = useState<number | null>(null);
   const [placed, setPlaced] = useState<Record<string, Shapes<Frame[]>>>({});
   const [skips, setSkips] = useState<Shapes<boolean>>({});
-  const apart = src && orig ? twoIn(src, orig.pair) : null;
+  const found = src && orig ? apartIn(src, orig.people) : null, no3 = found?.length === 3 && !may3;
+  // Three people, and clips can't show three yet: one the clip maker hasn't told us of stays as it always was.
+  const apart = no3 && !src?.people ? null : found, three = apart?.length === 3;
+  /** Three people the clip maker hasn't told us of: the clip was made before it looked for them, so its picture is none of the choices yet. */
+  const old3 = three && !src?.people && !base.chosen;
+  /** Three people, even before the recording has loaded. */
+  const trio = three || base.view === "all" || !!base.pair, off3 = trio && !may3;
+  const pair = [...two].sort() as Pair;
   const shownIn = (s: ClipShape) => (src ? shownOf(src, s, apart) : 0);
   /** What a shape's video shows, and what it will. The shapes can differ: one framed on a person, the other still with both (clip 614). null: we know of one person. */
   const views = { ...(src?.views ?? viewsOf(c)) }, mixed = views.vertical && views.square && views.vertical !== views.square;
   const tall = shapes.filter((s): s is "vertical" | "square" => s !== "wide"), read = src?.shown;
   /** What we read in the finished video wins. On a clip nobody told us about it's all we know, so a wide goes with the others only when they agree. */
-  const was = (s: ClipShape): ClipView | null => (read && s !== "wide" && s in read ? read[s]?.view ?? null : src?.guess ? (agree ? was(tall[0]) : null) : told(s));
-  const told = (s: ClipShape): ClipView | null => base.view ?? (s !== "wide" && views[s] ? views[s]! : mixed ? "both" : views.vertical ?? views.square ?? null);
+  const was = (s: ClipShape): ClipView | null => (old3 ? null : read && s !== "wide" && s in read ? read[s]?.view ?? null : src?.guess ? (agree ? was(tall[0]) : null) : told(s));
+  const told = (s: ClipShape): ClipView | null => base.view ?? (s !== "wide" && views[s] ? views[s]! : mixed && !trio ? "both" : views.vertical ?? views.square ?? null);
   const agree = tall.length > 0 && !!was(tall[0]) && tall.every((s) => was(s) === was(tall[0]));
   const viewIn = (s: ClipShape) => chose ?? was(s), view = viewIn(shape);
+  /** Another two of the three. */
+  const newPair = trio && shapes.some((s) => s !== "wide" && viewIn(s) === "both") && String(pair) !== String(base.pair ?? "");
   /** We go by what we read in a finished video, not by what's saved: then nothing they press is "already so", and a save always says it all. */
   const doubt = !!read;
-  const viewChanged = !!chose && (doubt || shapes.some((s) => was(s) !== chose));
-  /** Two people, and we can't tell what this shape's video shows. Until they choose, it's the video itself they see. */
+  const viewChanged = newPair || (!!chose && (doubt || shapes.some((s) => was(s) !== chose)));
+  /** We can't tell what this shape's video shows, or it's none of the choices yet. Until they choose, it's the video itself they see. */
   const open = (s: ClipShape) => !!apart && !chose && !was(s) && (s === "wide" ? !!src?.guess : read?.[s] === null);
-  const unset = open(shape);
-  /** all: one picture, from anywhere in the recording. */
-  type Way = "both" | "one0" | "one1" | "all";
-  const wayOf = (v: ClipView | null, i: 0 | 1 | null): Way => (v === "both" && apart ? "both" : i === null ? "all" : i ? "one1" : "one0");
-  const roomOf = (k: Way): Part | null => (apart && k !== "both" && k !== "all" ? apart[k === "one1" ? 1 : 0] : null);
+  const unset = (old3 && !chose) || open(shape);
+  /** Who shows, by their places in the recording: "0,2". whole: one picture, from anywhere in it. */
+  type Way = string;
+  const whoIn = (k: Way) => (k === "whole" ? null : k.split(",").map(Number)), several = (k: Way) => k.includes(",");
+  const wayOf = (s: ClipShape, v: ClipView | null, p2: Pair, i: number | null): Way =>
+    three && s === "wide" ? "whole" : three && (v === "all" || (old3 && !v)) ? "0,1,2" : v === "both" && apart ? (three ? p2 : [0, 1]).join() : i === null ? "whole" : String(i);
+  const roomOf = (k: Way): Part | null => (apart && k !== "whole" && !several(k) ? apart[Number(k)] : null);
   /** Who shows in a shape now: whoever they picked, else who's in its video. A view that's new starts on the same person in all of them. */
-  const wayFor = (s: ClipShape) => wayOf(viewIn(s), solo ?? shownIn(viewIn(s) !== was(s) ? "vertical" : s)), way0For = (s: ClipShape) => wayOf(was(s), shownIn(s));
-  const way = wayFor(shape), way0 = way0For(shape), count = way === "both" ? 2 : 1;
+  const wayFor = (s: ClipShape) => wayOf(s, viewIn(s), pair, solo ?? shownIn(viewIn(s) !== was(s) ? "vertical" : s)), way0For = (s: ClipShape) => wayOf(s, was(s), base.pair ?? [0, 1], shownIn(s));
+  const countIn = (s: ClipShape) => whoIn(wayFor(s))?.length ?? 1;
+  const way = wayFor(shape), way0 = way0For(shape), count = countIn(shape);
   const size = orig ? { w: orig.el.el.videoWidth, h: orig.el.el.videoHeight } : { w: 1920, h: 1080 };
-  const roomsIn = (s: ClipShape, k: Way): Part[] => roomsOf(s, k === "both" ? apart! : [roomOf(k) ?? orig!.one]);
+  const roomsIn = (s: ClipShape, k: Way): Part[] => roomsOf(s, several(k) ? whoIn(k)!.map((i) => apart![i]) : [roomOf(k) ?? orig!.one]);
   const fit = (s: ClipShape, k: Way, f: Frame[]) => f.map((x, i) => keepIn(x, roomsIn(s, k)[i], panels(s, f.length)[i], size));
-  /** Kept frames for this way of showing it: a single person's only when they're in that person's part. */
-  const kept = (f: Frame[] | null, s: ClipShape, k: Way) => (f && (!roomOf(k) || holds(roomOf(k)!, f[0])) ? fit(s, k, f) : null);
+  /** Kept frames for this way of showing it. One person's, or some of three people's: only when they're in those people's parts. */
+  const kept = (f: Frame[] | null, s: ClipShape, k: Way) => {
+    const rooms = roomOf(k) ? [roomOf(k)!] : three && several(k) ? roomsIn(s, k) : null;
+    return f && (!rooms || rooms.every((r, i) => holds(r, f[i]))) ? fit(s, k, f) : null;
+  };
   /** Read in the finished video: where it's really framed. */
   const readFor = (s: ClipShape, k: Way) => (s !== "wide" && read?.[s] && k === way0For(s) ? fit(s, k, read[s]!.frames) : null);
   const oursFor = (s: ClipShape, k: Way): Frame[] => {
     // Nobody framed this clip but us, so what its video shows is ours.
     if (src!.guess && readFor(s, k)) return readFor(s, k)!;
-    const room = roomOf(k);
-    return fit(s, k, room && s !== "wide" ? oursAlone(src!, s, room, k === "one1" ? 1 : 0) : ours({ ...src!, view: k === "both" ? "both" : "speaker" }, s, roomsIn(s, k), orig!.start));
+    return fit(s, k, s !== "wide" && (roomOf(k) || (three && whoIn(k)?.length === 2)) ? oursOf(src!, s, roomsIn(s, k), whoIn(k)!) : ours(src!, s, roomsIn(s, k), orig!.start));
   };
-  const onVideo = (s: ClipShape) => readFor(s, way0For(s)) ?? kept(placedVideo(src!, s, way0For(s) === "both" ? 2 : 1), s, way0For(s)) ?? oursFor(s, way0For(s));
-  const thumbKept = (s: ClipShape, k: Way) => kept(placedThumb(src!, s, k === "both" ? 2 : 1), s, k);
-  const firstOf = (s: ClipShape, k: Way) => thumbKept(s, k) ?? readFor(s, k) ?? kept(placedVideo(src!, s, k === "both" ? 2 : 1), s, k) ?? oursFor(s, k);
+  const onTheVideo = (s: ClipShape, k: Way) => readFor(s, k) ?? kept(placedVideo(src!, s, keyOf(whoIn(k), apart?.length ?? 0)), s, k);
+  const onVideo = (s: ClipShape) => onTheVideo(s, way0For(s)) ?? oursFor(s, way0For(s));
+  const thumbKept = (s: ClipShape, k: Way) => kept(placedThumb(src!, s, whoIn(k)?.length ?? 1), s, k);
+  const firstOf = (s: ClipShape, k: Way) => thumbKept(s, k) ?? onTheVideo(s, k) ?? oursFor(s, k);
   /** The frames on screen: theirs, else the thumbnail's or the video's, else ours. */
   const framesNow = (s: ClipShape) => { const k = wayFor(s), f = placed[k]?.[s]; return f ? fit(s, k, f) : firstOf(s, k); };
   /** The clip's own video takes the framing too, unless they say not to. Never on a clip that switches cameras: one place can't fit all of it. */
-  const canVideo = (s: ClipShape) => s !== "wide" && !!orig && cuts === false && (viewIn(s) ?? "speaker") === (wayFor(s) === "both" ? "both" : "speaker");
+  const canVideo = (s: ClipShape) => s !== "wide" && !!orig && cuts === false && countFor(viewIn(s)) === countIn(s);
   // Placed before, and only on the thumbnail: the box starts unchecked, as they left it.
   const skipping = (s: ClipShape) => skips[s] ?? (!!orig && wayFor(s) === way0For(s) && !!thumbKept(s, way0For(s)) && !same(thumbKept(s, way0For(s)), onVideo(s)));
   const reframed = !orig || !src ? [] : shapes.filter((s) => {
@@ -259,7 +293,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   /** What they pressed that was already on. It saves nothing, until we see that the finished video shows something else: then it counts (PM, 24 Dec). */
   const pressed = useRef<{ view: ClipView; who: typeof solo } | null>(null);
   const sentOff = useRef(false), touched = useRef(false); touched.current = !!chose || solo !== null || Object.keys(placed).length > 0;
-  const checking = !!orig && !updating && !sentOff.current && !!src && !src.guess && !read && !!apart && cuts === false && fin.ok && tall.length > 0 && !!was(tall[0]);
+  const checking = !!orig && !updating && !sentOff.current && !!src && !src.guess && !read && apart?.length === 2 && cuts === false && fin.ok && tall.length > 0 && !!was(tall[0]);
   useEffect(() => {
     if (!checking) return;
     let off = false;
@@ -272,9 +306,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
         let like = 0;
         for (let i = 0; i < l.length; i++) { const shot = await shotAt(orig!, src!.start + (src!.end - src!.start) * t[i]); drawPlaced(cv, s, f, roomsIn(s, k), f.map(() => shot), null); if (sameMade(l[i].made, grayFrom(cv), s)) like++; }
         if (off || like > 1) continue;
-        const got = shownBy(l, s, apart!);
+        const got = shownBy(l, s, apart as [Part, Part]);
         // Followed a head that moves, or framed a little differently: the same people, so it stands.
-        if (!got || (got.view === "both" ? k !== "both" : k !== `one${got.who}`)) wrong[s] = got;
+        if (!got || (got.view === "both" ? k !== "0,1" : k !== String(got.who))) wrong[s] = got;
       }
       if (off || !Object.keys(wrong).length || (touched.current && !pressed.current)) return;
       setSrc((x) => (x ? { ...x, shown: wrong } : x));
@@ -284,19 +318,19 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   }, [checking]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What the new video will show for this shape. */
   const willShow = (s: ClipShape): { frames: Frame[]; rooms: Part[] } => (reframed.includes(s) || viewChanged ? { frames: framesNow(s), rooms: roomsIn(s, wayFor(s)) } : { frames: onVideo(s), rooms: roomsIn(s, way0For(s)) });
-  const p = (who === 1 && count === 2 ? 1 : 0) as 0 | 1;
+  const p = who !== "both" && who < count ? who : 0;
   /** [closest, furthest] for one person. Ours may already be closer than we let them go: then that's the closest. */
-  const range = (i: 0 | 1): [number, number] => { const [lo, hi] = limits(roomsIn(shape, way)[i], panels(shape, count)[i], size); return [Math.min(lo, oursFor(shape, way)[i].h), hi]; };
+  const range = (i: number): [number, number] => { const [lo, hi] = limits(roomsIn(shape, way)[i], panels(shape, count)[i], size); return [Math.min(lo, oursFor(shape, way)[i].h), hi]; };
   /** Only one answer can be saved. Where the shapes we read differ, what they change here says it for all of them. */
-  const forAll = (i: 0 | 1 | null = way === "one1" ? 1 : 0) => { if (doubt && !chose && !agree && view) { setChose(view); if (view === "speaker") setSolo(i); } };
-  const place = (i: 0 | 1, f: Frame) => {
+  const forAll = (i = Number(way) || 0) => { if (doubt && !chose && !agree && view) { setChose(view); if (view === "speaker") setSolo(i); } };
+  const place = (i: number, f: Frame) => {
     if (!orig || held.busy || updating) return;
     const [lo, hi] = range(i), next = framesNow(shape).map((x, k) => (k === i ? { ...f, h: Math.min(hi, Math.max(lo, f.h)) } : x));
     setPlaced((l) => ({ ...l, [way]: { ...l[way], [shape]: fit(shape, way, next) } }));
     forAll();
   };
   /** Moved by hand or by keys, not zoomed: past the edge it comes a little closer, so it goes on moving. */
-  const shift = (i: 0 | 1, f: Frame) => place(i, follow(f, roomsIn(shape, way)[i], panels(shape, count)[i], size));
+  const shift = (i: number, f: Frame) => place(i, follow(f, roomsIn(shape, way)[i], panels(shape, count)[i], size));
 
   // ---- What's changed, tab by tab, and what the button does about it.
   const newTitle = tidy(title) !== tidy(base.title), newSub = tidy(subtitle) !== tidy(base.subtitle), newBand = newTitle || newSub, newLook = !sameLook(look, base.look), newCaption = caption.trim() !== base.caption.trim();
@@ -314,18 +348,21 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const theirs = pictures && poster?.by === "host" && shapes.some((s) => poster[s] && !poster.changed?.includes(s));
   const lo = Math.max(0, cut[0] - fin.from), hi = Math.min(long, cut[1] - fin.from);
   const inCut = (t: number) => t >= lo && t <= hi;
+  /** Whose moments a shape has, when each person has their own. Three people's pictures come from the recording, so they always can. */
+  const slotsOf = (s: ClipShape): number[] | null => (three && !unset ? (cuts === false && several(wayFor(s)) ? whoIn(wayFor(s)) : null) : splitOf(s) ? [0, 1] : null);
   /** A shape with one moment: the one set for it, else the first person's. One that's trimmed off gives way to what they pick. */
-  const oneOf = (s: ClipShape) => { const t = picked?.own ?? (poster?.[s]?.split ? pair[0] : poster?.[s]?.at?.[0] ?? pair[0]); return picked && !inCut(t) ? pair[0] : t; };
+  const oneOf = (s: ClipShape) => { const t = picked?.own ?? (poster?.[s]?.split ? each[0] : poster?.[s]?.at?.[0] ?? each[0]); return picked && !inCut(t) ? each[0] : t; };
+  const momentsIn = (s: ClipShape) => slotsOf(s)?.map((i) => each[i]) ?? [oneOf(s)];
   /** The moment they chose is trimmed off now. Ours is picked again after an update, and an uploaded picture has no moment. */
-  const momentsUsed = mine || shapes.some((s) => src?.thumbs?.[s]?.upload && !picked) ? [] : picked ? shapes.flatMap((s) => (splitOf(s) ? pair : [oneOf(s)])) : theirs ? shapes.flatMap((s) => (poster!.changed?.includes(s) ? [] : poster![s]?.at ?? [])) : [];
+  const momentsUsed = mine || shapes.some((s) => src?.thumbs?.[s]?.upload && !picked) ? [] : picked ? shapes.flatMap(momentsIn) : theirs ? shapes.flatMap((s) => (poster!.changed?.includes(s) ? [] : poster![s]?.at ?? [])) : [];
   const lost = trimmed && !momentsUsed.every(inCut);
-  /** Two moments are one for each person: with one person showing, there's no saying whose. */
-  const pairOff = chose === "speaker" && viewChanged && theirs && !picked && !mine && shapes.some((s) => s !== "wide" && !poster!.changed?.includes(s) && poster![s]?.at?.length === 2);
+  /** Moments are one for each person: with fewer people showing, there's no saying whose. */
+  const pairOff = (chose === "speaker" || three) && viewChanged && theirs && !picked && !mine && shapes.some((s) => s !== "wide" && !poster!.changed?.includes(s) && (poster![s]?.at?.length ?? 0) > (viewIn(s) === was(s) ? 1 : countIn(s)));
   /** A picture they uploaded isn't from the clip: moving the clip's picture leaves it alone, unless it's only the thumbnail they move. */
   const uploaded = (s: ClipShape) => poster?.by === "host" && !!src?.thumbs?.[s]?.upload && !picked && !mine;
   // Every shape takes a new moment or a picture of theirs. A new framing goes on the thumbnails of the shapes it's on, and theirs is
   // drawn again from it after the new video. Ours follows the video by itself, and a moment that's trimmed off can't be drawn.
-  const thumbs = !pictures ? [] : (mine || picked ? shapes : movedShapes.filter((s) => !reframed.includes(s) || ((!redrawn || theirs) && !uploaded(s)))).filter((s) => mine || !trimmed || (splitOf(s) ? pair : [oneOf(s)]).every(inCut));
+  const thumbs = !pictures ? [] : (mine || picked ? shapes : movedShapes.filter((s) => !reframed.includes(s) || ((!redrawn || theirs) && !uploaded(s)))).filter((s) => mine || !trimmed || momentsIn(s).every(inCut));
 
   // ---- The picture area. One canvas for every tab, drawn from the finished clip or from the recording.
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -353,9 +390,10 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     topOff(g);
   };
   /** A thumbnail made from the recording, not from the finished clip: they placed it, or it shows somebody else. */
-  const fromFrames = (s: ClipShape) => !!orig && (!!placed[wayFor(s)]?.[s] || !!thumbKept(s, wayFor(s)) || (wayFor(s) !== way0For(s) && cuts === false));
-  const momentsOf = (s: ClipShape, mode: boolean) => (mode ? (count === 2 && splitOf(s) ? pair : [oneOf(s)]) : splitOf(s) ? pair : [oneOf(s)]);
+  const fromFrames = (s: ClipShape) => !!orig && (!!placed[wayFor(s)]?.[s] || !!thumbKept(s, wayFor(s)) || (wayFor(s) !== way0For(s) && cuts === false) || (three && !!slotsOf(s)));
+  const momentsOf = (s: ClipShape, mode: boolean) => (mode && !three && count !== 2 ? [oneOf(s)] : momentsIn(s));
   const rawKey = (t: number) => `raw:${t.toFixed(1)}`, finKey = (s: ClipShape, t: number) => `${s}:${t.toFixed(1)}`;
+  const looking = tab === "picture" || tab === "text";
   const makeJob = (): Job | null => {
     const words = `${shape}|${band ? `${title}|${subtitle}` : ""}|${updating}`;
     if (tab === "thumb" && mine) return { key: `mine|${shape}|${mine.src}`, need: [], draw: () => cover(canvas.current!, mine) };
@@ -369,7 +407,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
       const f = framesNow(shape), ts = tab === "picture" && peekAt !== null ? [rawKey(peekAt)] : momentsOf(shape, true).map((t) => rawKey(fin.from + t));
       return { key: `placed|${words}|${ts}|${JSON.stringify(f)}`, need: ts, draw: (got) => { drawPlaced(canvas.current!, shape, f, roomsIn(shape, way), f.map((_, i) => got[i] ?? got[0]), band ?? orig!.band); } };
     }
-    const ts = tab !== "thumb" && peekAt !== null && peekAt >= fin.from && peekAt < fin.to ? [Math.round((peekAt - fin.from) * 10) / 10] : momentsOf(shape, false);
+    const ts = looking && peekAt !== null && peekAt >= fin.from && peekAt < fin.to ? [Math.round((peekAt - fin.from) * 10) / 10] : momentsOf(shape, false);
     return { key: `fin|${words}|${ts}|${split?.at}`, need: ts.map((t) => finKey(shape, t)), draw: ([a, b]) => { join(canvas.current!, a, b ?? a, b ? split : null, captionBand(shape, captionLook(c))); topOff(canvas.current!.getContext("2d")!); } };
   };
   const job = useRef<Job | null>(null);
@@ -490,19 +528,22 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const trimStrip = useStrip(many, (tab === "trim" || (!small && tab !== "thumb")) && (!!src || noOrig), `${win}|${noOrig}|${many}`, () => (noOrig ? load(c.id, shapes[0]) : loadUrl(src!.url, "wide")), win.map((t) => t - (noOrig ? fin.from : 0)) as [number, number]);
 
   // ---- The thumbnail's moment.
-  const now = split ? pair[who === 1 ? 1 : 0] : oneOf(shape);
+  const slots = slotsOf(shape), whose = who !== "both" && who < (slots?.length ?? 1) ? who : 0;
+  const now = slots ? each[slots[whose]] : oneOf(shape);
   const move = (t: number) => {
     const v = Math.max(Math.ceil(lo * 10) / 10, Math.min(Math.round(t * 10) / 10, Math.floor((hi - 0.1) * 10) / 10));
     setMine(null);
-    // The other person's moment stays where it is, unless it's trimmed off: then it comes along.
-    const other = (i: 0 | 1) => (inCut(pair[i]) ? pair[i] : v);
-    if (!split) return setPicked({ pair: [other(0), other(1)], own: v });
-    setPicked({ own: picked?.own ?? null, pair: who === "both" ? [v, v] : who === 0 ? [v, other(1)] : [other(0), v] });
+    // Everyone else's moment stays where it is, unless it's trimmed off: then it comes along.
+    const stay = (x: number) => (inCut(x) ? x : v);
+    if (!slots) return setPicked({ each: each.map(stay), own: v });
+    setPicked({ own: picked?.own ?? null, each: each.map((x, i) => (who === "both" || i === slots[whose] ? v : stay(x))) });
   };
   const fromHere = head > fin.from && head < fin.to && fin.ok;
   const peekTo = (e: PointerEvent) => setPeek(Math.round(Math.max(cut[0], Math.min(cut[1] - 0.1, timeAt(e))) * 10) / 10);
-  const useHead = () => { const v = Math.round((head - fin.from) * 10) / 10; stopper.current(); setMine(null); setPicked({ pair: [v, v], own: v }); setTab("thumb"); };
-  const momentStrip = useStrip(many, tab === "thumb" && !(mine && small), `${shape}|${lo}|${hi}|${many}`, () => load(c.id, shape), [lo, hi]);
+  const useHead = () => { const v = Math.round((head - fin.from) * 10) / 10; stopper.current(); setMine(null); setPicked({ each: [v, v, v], own: v }); setTab("thumb"); };
+  /** Three people: the small pictures are of whoever they're choosing for, from the recording. */
+  const rawStrip = three && !unset && shape !== "wide" && cuts === false, off = rawStrip ? fin.from : 0;
+  const momentStrip = useStrip(many, tab === "thumb" && !(mine && small), `${rawStrip ? "raw" : shape}|${lo}|${hi}|${many}`, () => (rawStrip ? loadUrl(src!.url, "wide") : load(c.id, shape)), [lo + off, hi + off]);
   const upload = (f: File) => {
     const url = URL.createObjectURL(f), img = new Image();
     img.onload = () => setMine(img);
@@ -553,12 +594,15 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   };
   /** Only what they changed: the server leaves the rest as it is, and makes the video once. null for a shape: back to our framing. */
   const changes = () => {
-    // null: back to our framing. Never for one of two people: the clip maker would choose who.
-    const framed = (s: ClipShape) => { const f = framesNow(s), k = wayFor(s); return !tellView && (k === "both" || !apart) && k === way0For(s) && same(f, oursFor(s, k)) ? null : toSend(f); };
-    const sent = tellView ? tall.filter(canVideo) : reframed;
+    // null: back to our framing. Never for one of the people: the clip maker would choose who.
+    const tell = viewIn(tall[0] ?? shape), some = trio && tell !== "speaker";
+    const framed = (s: ClipShape) => { const f = framesNow(s), k = wayFor(s); return (some || (!tellView && (several(k) || !apart) && k === way0For(s))) && same(f, oursFor(s, k)) ? null : toSend(f); };
+    // Of three people, who's in it is enough: the clip maker frames everyone, or those two, better than we can guess here. So only a
+    // shape where they moved, zoomed or reset somebody goes along (Engineering, 24 Dec: two of three, and a head was cut in half).
+    const sent = !tellView ? reframed : tall.filter((s) => canVideo(s) && (!some || !!placed[wayFor(s)]?.[s]));
     return {
       ...(trimmed ? { trim: { startSec: cut[0], endSec: cut[1] } } : {}), ...(newTitle ? { title: tidy(title) } : {}), ...(newSub ? { subtitle: tidy(subtitle) } : {}), ...(newLook ? { captionStyle: look } : {}),
-      ...(tellView ? { view: viewIn(tall[0] ?? shape) } : {}), ...(sent.length ? { frames: Object.fromEntries(sent.map((s) => [s, framed(s)])) } : {}), ...(newCaption ? { caption: caption.trim() } : {}),
+      ...(tellView ? { view: tell, ...(trio && tell === "both" ? { pair } : {}) } : {}), ...(sent.length ? { frames: Object.fromEntries(sent.map((s) => [s, framed(s)])) } : {}), ...(newCaption ? { caption: caption.trim() } : {}),
     };
   };
   const save = useMutation({
@@ -589,7 +633,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
       if (gone.current) return;
       // Still not told who shows: what we read in the finished videos is all there is.
       if (s) setSrc(tellView || !src?.guess ? s : { ...s, guess: true, shown: src.shown });
-      setBase({ title, subtitle, look, caption, cut, view: tellView ? viewIn(tall[0] ?? shape) : base.view });
+      const tell = viewIn(tall[0] ?? shape);
+      setBase({ title, subtitle, look, caption, cut, view: tellView ? tell : base.view, pair: !tellView ? base.pair : trio && tell === "both" ? pair : null, chosen: base.chosen || !!chose });
       setChose(null); setPicked(null); setMine(null); setSkips({});
     },
     onError: (e, again) => {
@@ -614,8 +659,16 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   held.busy = save.isPending; held.dirty = dirty && !updating;
 
   const still = updating || busy;
-  const people = way === "both" || tab === "thumb" ? ((tab === "thumb" && split ? split.axis === "x" : shape !== "vertical") ? (["Left", "Right"] as const) : (["Top", "Bottom"] as const)) : (["Left", "Right"] as const);
-  const box = personBox(split, who === 1 ? 1 : 0, top);
+  const some = tab === "thumb" ? slots?.length ?? 2 : count, acrossIt = tab === "thumb" && split && !three ? split.axis === "x" : shape !== "vertical";
+  /** Where each person is in the finished picture. With one showing, where the two are in the recording. */
+  const people = some === 3 ? (acrossIt ? ["Left", "Right", "Bottom"] : ["Top", "Middle", "Bottom"]) : some === 2 && !acrossIt ? ["Top", "Bottom"] : ["Left", "Right"];
+  const boxes = !slots ? null : three ? panels(shape, slots.length).map((b): [number, number, number, number] => [b.x / W, b.y / H, b.w / W, b.h / H]) : [personBox(split, 0, top), personBox(split, 1, top)];
+  /** What a small picture in the strip shows of its frame. */
+  const stripBox = ((): [number, number, number, number] => {
+    if (!rawStrip) return boxes && who !== "both" ? boxes[whose] : [0, top, 1, 1 - top];
+    const r = who === "both" && slots ? null : slots ? apart![slots[whose]] : roomOf(way);
+    return r ? [r.x, r.y, r.w, r.h] : [0, 0, 1, 1];
+  })();
   const canMove = tab === "picture" && !!orig && !unset && !waiting && !updating;
   const cur = orig && tab === "picture" ? framesNow(shape)[p] : null, [near, far] = cur ? range(p) : [0.5, 1];
   /** The slider goes by how much closer it looks, so every step is the same size: 0 is all the way out. */
@@ -624,7 +677,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const soft = !!cur && cur.h < Math.min(limits(roomsIn(shape, way)[p], panels(shape, count)[p], size)[2], oursFor(shape, way)[p].h) * 0.99;
   const zoom = (by: number) => { if (cur) place(p, { ...cur, h: cur.h * by }); };
   const drag = useRef<{ id: number; x: number; y: number; f: Frame; on: boolean } | null>(null);
-  const nudge = (i: 0 | 1, e: KeyboardEvent) => {
+  const nudge = (i: number, e: KeyboardEvent) => {
     const f = framesNow(shape)[i], k = cutOf(f, roomsIn(shape, way)[i], panels(shape, count)[i], size), dx = (k.w / size.w) * 0.03, dy = (k.h / size.h) * 0.03;
     // The picture goes the way the arrow points, like a drag.
     const to: Record<string, Frame> = { ArrowLeft: { ...f, x: f.x + dx }, ArrowRight: { ...f, x: f.x - dx }, ArrowUp: { ...f, y: f.y + dy }, ArrowDown: { ...f, y: f.y - dy }, "+": { ...f, h: f.h / 1.06 }, "=": { ...f, h: f.h / 1.06 }, "-": { ...f, h: f.h * 1.06 }, _: { ...f, h: f.h * 1.06 } };
@@ -632,24 +685,28 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     e.preventDefault(); setWho(i); (e.key.startsWith("Arrow") ? shift : place)(i, to[e.key]);
   };
   /** Of two people, Reset means both, each as we frame them, whatever we made or they saved (PM, 24 Dec). The wide keeps its own: only its thumbnail is framed. */
-  const toBoth = !!src && !!apart && cuts === false && shape !== "wide" && !!view, wayBack: Way = toBoth ? "both" : way0;
+  const toBoth = !!src && apart?.length === 2 && cuts === false && shape !== "wide" && !!view, wayBack: Way = toBoth ? "0,1" : way0;
   const resetPicture = () => {
     pressed.current = toBoth ? { view: "both", who: null } : null;
-    setChose(toBoth && tall.some((s) => was(s) !== "both") ? "both" : null); setSolo(null); setWho(0);
+    setChose(toBoth && tall.some((s) => was(s) !== "both") ? "both" : null); setTwo(base.pair ?? [0, 1]); setSolo(null); setWho(0);
     // Back to our framing, on this shape. Where the saved one is theirs, ours is put in its place.
     setPlaced((l) => ({ ...l, [wayBack]: { ...l[wayBack], [shape]: oursFor(shape, wayBack) } }));
   };
   const usual = orig && !unset && ((!toBoth && viewChanged) || way !== wayBack || !same(framesNow(shape), oursFor(shape, wayBack)));
 
   // ---- The caption line on Text and captions: where the new video will have it. The clip's own are blurred when they're in the picture.
+  /** Two over one in a square: the clip maker always takes its smaller size there, clear of the head below. */
+  const sized = (l: CaptionLook) => l.scale * (l.pos == null && shape === "square" && three && countIn(shape) === 3 ? 0.9 : 1);
   const spot = (l: CaptionLook): [number, number] => {
-    const between = shape === "vertical" && l.pos == null && (view === "both" || (!view && !!split)), [a, z] = captionBand(shape, { ...l, pos: between ? (BAND + (H - BAND) / 2) / H : l.pos });
+    // Where the pictures meet: between two, and with three, above the last one. In the middle they'd be on the second person's face.
+    const meet = l.pos != null || shape === "wide" ? null : three && countIn(shape) === 3 ? panels(shape, 3)[2].y / H : shape === "vertical" && (view === "both" || (!view && !!split)) ? (BAND + (H - BAND) / 2) / H : null;
+    const [a, z] = captionBand(shape, { scale: sized(l), pos: meet ?? l.pos });
     const least = shape === "wide" ? 0.015 : BAND / H + 0.015, y = Math.max(least, a);
     return [y, y + z - a];
   };
   const capAt = spot(look), sample = tab === "text" && !waiting && (newLook || (clean ? drawn.from === "text" : noOrig || cuts === true || cuts === undefined));
   const veil = sample && drawn.from !== "text";
-  const saved0 = captionLook(c), oldAt = captionBand(shape, saved0), oldFrom = saved0.pos == null && was(shape) === "both" && Math.max(Date.parse(String(c.createdAt ?? "")) || 0, Date.parse(String(c.editAt ?? "")) || 0) >= OFF_FACES ? Math.min(oldAt[0], 0.44) : oldAt[0];
+  const saved0 = captionLook(c), oldAt = captionBand(shape, saved0), oldFrom = saved0.pos == null && was(shape) === "both" && Math.max(Date.parse(String(c.createdAt ?? "")) || 0, Date.parse(String(c.editAt ?? "")) || 0) >= OFF_FACES ? Math.min(oldAt[0], 0.44) : saved0.pos == null && was(shape) === "all" && shape !== "wide" ? Math.min(oldAt[0], panels(shape, 3)[2].y / H - 0.06) : oldAt[0];
   const capDrag = useRef<{ y: number; mid: number } | null>(null), stage = useRef<HTMLDivElement>(null);
   const setPos = (v: number) => setLook((l) => ({ ...l, pos: Math.round(Math.max(0.15, Math.min(0.92, v)) * 100) / 100 }));
   const mid = (capAt[0] + capAt[1]) / 2, place0 = PLACES.find((x) => (x.pos ?? null) === (look.pos ?? null));
@@ -658,7 +715,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const failedNow = failed && !dirty;
   const button = newVideo ? "Update clip" : thumbs.length ? (newCaption ? "Save both" : "Save thumbnail") : newCaption ? "Save caption" : "Update clip";
   const says = lost ? "Your thumbnail's moment is trimmed off, so we'll pick a new one."
-    : pairOff ? "Your thumbnail shows both people, so we'll pick a new one."
+    : pairOff ? `Your thumbnail shows ${three ? "other" : "both"} people, so we'll pick a new one.`
     : newVideo ? "One new video with all your changes, ready in a few minutes."
     : dirty ? "Saves right away. The video stays the same." : "";
   /** One person, before the recording is here: we can't say where they are yet, and the clip maker would choose who. */
@@ -680,14 +737,14 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
    * The timeline, the whole width under the clip and its controls (Andrew via PM, 24 Dec: "Let's use more of our frame to allow editing").
    * There on every tab, so the clip keeps its size and place: Trim cuts on it, Thumbnail picks a moment, Picture and Text look at another.
    */
-  const thumbTab = tab === "thumb", looking = tab === "picture" || tab === "text", from0 = fin.from + now, needle = thumbTab ? (hi > lo ? ((now - lo) / (hi - lo)) * 100 : 0) : pc(tab === "trim" ? head : peekAt ?? from0);
+  const thumbTab = tab === "thumb", from0 = fin.from + now, needle = thumbTab ? (hi > lo ? ((now - lo) / (hi - lo)) * 100 : 0) : pc(tab === "trim" ? head : peekAt ?? from0);
   const onFilm = (e: PointerEvent) => (thumbTab ? move(lo + (timeAt(e) - win[0]) / (win[1] - win[0]) * (hi - lo)) : looking ? peekTo(e) : scrub(e));
   const strip = (!small || tab === "trim" || (thumbTab && !mine)) && (
     <div {...(still ? { inert: "" } : {})} className={`shrink-0 max-sm:px-4 max-sm:pt-4 sm:col-span-2 sm:row-start-3 sm:pb-3 sm:pt-2.5 ${updating ? "pointer-events-none opacity-45" : ""}`} data-testid="edit-clip-film">
       {small && (tab === "trim" ? <div className="mb-1.5">{trimTop}</div> : momentTop)}
       <div className="rounded-md bg-muted px-[18px] sm:px-6">
         <div ref={track} className="relative h-14 cursor-pointer touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#053877] dark:focus-visible:ring-white sm:h-[clamp(2.75rem,6.6dvh,4.5rem)]" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onFilm(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onFilm(e); }} {...(looking && !still ? { role: "slider", tabIndex: 0, "aria-label": "Look at another moment", "aria-valuemin": cut[0], "aria-valuemax": cut[1], "aria-valuenow": peekAt ?? from0, "aria-valuetext": at(peekAt ?? from0), onKeyDown: (e: KeyboardEvent) => { const by = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0; if (by) { e.preventDefault(); setPeek(Math.round(Math.max(cut[0], Math.min(cut[1] - 0.1, (peekAt ?? from0) + by)) * 10) / 10); } } } : {})} data-testid={thumbTab ? "clip-picture-strip" : "clip-trim-strip"}>
-          <div className="absolute inset-0 flex gap-px overflow-hidden">{Array.from({ length: many }, (_, i) => { const f = (thumbTab ? momentStrip : trimStrip)[i]; return <span key={i} className="relative min-w-0 flex-1 overflow-hidden">{f && <Crop src={f.src} box={thumbTab ? (split && who !== "both" ? box : [0, top, 1, 1 - top]) : noOrig || !orig ? [0, 0, 1, 1] : (({ x, y, w, h }) => [x, y, w, h])(apart ? apart[i % 2] : orig.one)} ratio={f.ratio} />}</span>; })}</div>
+          <div className="absolute inset-0 flex gap-px overflow-hidden">{Array.from({ length: many }, (_, i) => { const f = (thumbTab ? momentStrip : trimStrip)[i]; return <span key={i} className="relative min-w-0 flex-1 overflow-hidden">{f && <Crop src={f.src} box={thumbTab ? stripBox : noOrig || !orig ? [0, 0, 1, 1] : (({ x, y, w, h }) => [x, y, w, h])(apart ? apart[i % apart.length] : orig.one)} ratio={f.ratio} />}</span>; })}</div>
           {!thumbTab && <><span className="absolute inset-y-0 left-0 bg-background/75" style={{ width: `${pc(cut[0])}%` }} /><span className="absolute inset-y-0 right-0 bg-background/75" style={{ width: `${100 - pc(cut[1])}%` }} /></>}
           {tab === "trim" && <span className="pointer-events-none absolute inset-y-0 border-y-[3px] border-[#F0A71F]" style={{ left: `${pc(cut[0])}%`, right: `${100 - pc(cut[1])}%` }} />}
           {!(thumbTab && (mine || lost)) && !(tab === "picture" && noOrig) && <span className="pointer-events-none absolute -inset-y-1 z-20 -ml-px w-[3px] rounded-full bg-white shadow-[0_0_0_1px_rgba(0,0,0,.55)]" style={{ left: `${needle}%` }} data-testid="clip-trim-head" />}
@@ -727,7 +784,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
                   onPointerUp={() => { capDrag.current = null; }} onPointerCancel={() => { capDrag.current = null; }}
                   onKeyDown={(e) => { if (still || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return; e.preventDefault(); setPos(mid + (e.key === "ArrowUp" ? -0.02 : 0.02)); }}
                   className="absolute inset-x-[3%] flex cursor-ns-resize touch-none select-none items-center justify-center whitespace-nowrap rounded border border-dashed border-white/80 text-center text-white outline-none focus-visible:border-solid focus-visible:border-[#F0A71F]"
-                  style={{ top: `${capAt[0] * 100}%`, height: `${(capAt[1] - capAt[0]) * 100}%`, fontFamily: "Montserrat, 'Arial Black', sans-serif", fontWeight: 800, fontSize: shape === "wide" ? `${5.4 * look.scale}cqh` : `${6.6 * look.scale}cqw`, lineHeight: 1.24, WebkitTextStroke: "0.12em #000", paintOrder: "stroke fill" }} data-testid="edit-clip-captions">
+                  style={{ top: `${capAt[0] * 100}%`, height: `${(capAt[1] - capAt[0]) * 100}%`, fontFamily: "Montserrat, 'Arial Black', sans-serif", fontWeight: 800, fontSize: shape === "wide" ? `${5.4 * sized(look)}cqh` : `${6.6 * sized(look)}cqw`, lineHeight: 1.24, WebkitTextStroke: "0.12em #000", paintOrder: "stroke fill" }} data-testid="edit-clip-captions">
                   <GripVertical aria-hidden className="absolute left-px top-1/2 h-4 w-4 -translate-y-1/2 drop-shadow" />
                   {/* Bigger words, fewer at a time: two lines are all a caption gets. */}
                   <span aria-hidden>{look.scale > 1.45 ? "That's" : look.scale > 1.1 ? "That's when" : "That's when I knew"}<br />{look.scale > 1.1 ? "" : "to "}<span className="rounded px-[0.12em]" style={{ background: "#F0A71F", WebkitTextStroke: "0" }}>{look.scale > 1.45 ? "when" : look.scale > 1.1 ? "I knew" : "keep"}</span>{look.scale > 1.1 ? "" : " going"}</span>
@@ -739,14 +796,14 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
                 </button>
               )}
               {/* Whose moment they're choosing: a line round that person. */}
-              {tab === "thumb" && split && !mine && !still && <>
-                {who !== "both" && <span aria-hidden className="pointer-events-none absolute border-2 border-[#F0A71F]" style={{ left: `${box[0] * 100}%`, top: `${box[1] * 100}%`, width: `${box[2] * 100}%`, height: `${box[3] * 100}%` }} />}
-                {([0, 1] as const).map((i) => { const b = personBox(split, i, top); return <button key={i} type="button" onClick={() => setWho(i)} aria-label={`Choose the ${people[i].toLowerCase()} person's moment`} className="absolute" style={{ left: `${b[0] * 100}%`, top: `${b[1] * 100}%`, width: `${b[2] * 100}%`, height: `${b[3] * 100}%` }} data-testid={`clip-picture-person-${i}`} />; })}
+              {tab === "thumb" && boxes && !mine && !still && <>
+                {who !== "both" && <span aria-hidden className="pointer-events-none absolute border-2 border-[#F0A71F]" style={{ left: `${boxes[whose][0] * 100}%`, top: `${boxes[whose][1] * 100}%`, width: `${boxes[whose][2] * 100}%`, height: `${boxes[whose][3] * 100}%` }} />}
+                {boxes.map((b, i) => <button key={i} type="button" onClick={() => setWho(i)} aria-label={`Choose the ${people[i].toLowerCase()} person's moment`} className="absolute" style={{ left: `${b[0] * 100}%`, top: `${b[1] * 100}%`, width: `${b[2] * 100}%`, height: `${b[3] * 100}%` }} data-testid={`clip-picture-person-${i}`} />)}
               </>}
-              {canMove && panels(shape, count).map((b, k) => {
-                const i = k as 0 | 1, on = p === i;
+              {canMove && panels(shape, count).map((b, i) => {
+                const on = p === i;
                 return (
-                  <div key={i} role="group" tabIndex={0} aria-label={`${count === 2 ? `${people[i]} person's picture` : "The picture"}. Arrow keys move it, plus and minus zoom.`}
+                  <div key={i} role="group" tabIndex={0} aria-label={`${count > 1 ? `${people[i]} person's picture` : "The picture"}. Arrow keys move it, plus and minus zoom.`}
                     onPointerDown={(e) => { if (busy || drag.current) return; setWho(i); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, f: framesNow(shape)[i], on: false }; }}
                     onPointerMove={(e) => {
                       const g = drag.current;
@@ -800,9 +857,15 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           </>}
 
           {tab === "picture" && <>
-            {(was(shape) || unset || (chose && doubt)) && <Row label="Who's in it?"><Pick v={view} set={(v) => { pressed.current = v === was(shape) ? { view: v, who: v === "speaker" ? solo ?? shownIn(shape) : null } : null; setChose(!doubt && v === was(shape) ? null : v); setWho(0); }} label="Who's in it" list={[["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" />{unset && <p className="text-pretty text-muted-foreground" data-testid="clip-view-choose">Choose who shows in the new video.</p>}</Row>}
+            {!off3 && (was(shape) || unset || three || (chose && doubt)) && <Row label="Who's in it?"><Pick v={view} set={(v) => { pressed.current = v === was(shape) ? { view: v, who: v === "speaker" ? solo ?? shownIn(shape) : null } : null; setChose(!doubt && v === was(shape) ? null : v); setWho(0); }} label="Who's in it" list={trio ? [["all", "Everyone"], ["both", "Pick two"], ["speaker", "Just the speaker"]] : [["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" snug={trio} />{unset && !three && <p className="text-pretty text-muted-foreground" data-testid="clip-view-choose">Choose who shows in the new video.</p>}</Row>}
+            {three && !off3 && view === "both" && <Row label="Which two?"><Faces faces={orig!.faces} on={pair} label="Which two" press={(i) => {
+              // Somebody who's in it steps out for the third. Somebody who isn't comes in, for the one picked first.
+              setTwo(two.includes(i) ? [two[0] === i ? two[1] : two[0], 3 - two[0] - two[1]] : [two[1], i]); setChose("both"); setWho(0);
+            }} /></Row>}
+            {three && view === "speaker" && cuts === false && <Row label="Whose picture?"><Faces faces={orig!.faces} on={[solo ?? shownIn(viewIn(shape) !== was(shape) ? "vertical" : shape) ?? 0]} label="Whose picture" press={setSolo} /></Row>}
+            {unset && three && !still && <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-view-new">This clip was made before we could show three people. Pick who's in it, and we'll make it again.</p>}
             {noOrig ? noRecording : <>
-              {(count === 2 || (view && apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count === 2 ? p : way === "one1" ? 1 : 0} set={(i) => { if (count === 2) return setWho(i); if (view === "speaker") pressed.current = { view, who: i }; setSolo(i); forAll(i); }} label="Whose picture" list={people.map((n, i) => [i as 0 | 1, n] as const)} id="clip-adjust-who" /></Row>}
+              {(three ? !unset && count > 1 : count === 2 || (view && apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count > 1 ? p : Number(way) || 0} set={(i) => { if (count > 1) return setWho(i); if (view === "speaker") pressed.current = { view, who: i }; setSolo(i); forAll(i); }} label="Whose picture" list={people.map((n, i) => [i, n] as const)} id="clip-adjust-who" /></Row>}
               {!unset && <Row label="Zoom" side={!waiting && usual && <Reset id="clip-adjust-reset" onClick={resetPicture} />}>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => zoom(1.06)} disabled={!canMove || zoomed <= 0} aria-label="Zoom out" className={ROUND} data-testid="clip-adjust-out"><Minus className="h-4 w-4" /></button>
@@ -849,11 +912,11 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           {tab === "thumb" && <>
             {!picked && !mine && (old.length > 0 || !!poster?.cut?.length) && <div className="text-[13px]" data-testid="clip-picture-note">
               <p className="text-pretty">{poster?.cut?.length ? "Your moment was trimmed off, so we went back to our pick." : "Your thumbnail is being drawn again. Still not here in a few minutes?"}</p>
-              {old.length > 0 && !poster?.cut?.length && !oldUpload && <button type="button" onClick={() => setPicked({ pair, own: null })} className={LINK} data-testid="clip-picture-again"><RotateCcw className="h-3.5 w-3.5" /> Put it back on</button>}
+              {old.length > 0 && !poster?.cut?.length && !oldUpload && <button type="button" onClick={() => setPicked({ each, own: null })} className={LINK} data-testid="clip-picture-again"><RotateCcw className="h-3.5 w-3.5" /> Put it back on</button>}
             </div>}
             {mine ? <div data-testid="clip-picture-mine"><p className="text-[13px] font-semibold">Your picture</p><p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">It fills the frame, so the edges may be cut off{shapes.length > 1 ? ". Check each shape." : "."}</p></div> : <>
               {/* Kept in place on a shape that shows both together: one moment there is both people's. */}
-              {shapes.some(splitOf) && <Row label="Whose picture?"><Pick v={split ? who : "both"} set={(i) => { if (split || i === "both") setWho(i as 0 | 1 | "both"); }} label="Whose picture" list={split ? [[0, people[0]], [1, people[1]], ["both", "Both"]] : [["both", "Both"]]} id="clip-picture-who" /></Row>}
+              {shapes.some(slotsOf) && <Row label="Whose picture?"><Pick v={slots ? (who === "both" ? who : whose) : "both"} set={(i) => { if (slots || i === "both") setWho(i as number | "both"); }} label="Whose picture" list={[...(slots ? people.map((n, i) => [i, n] as const) : []), ["both", three && view === "all" ? "All" : "Both"]] as (readonly [number | "both", string])[]} id="clip-picture-who" /></Row>}
               <div className="min-w-0">{!small && momentTop}
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => move(now - 0.2)} aria-label="A little earlier" className={ROUND} data-testid="clip-picture-earlier"><ChevronLeft className="h-4 w-4" /></button>
@@ -881,7 +944,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           <p className="flex min-w-0 items-center gap-2.5 text-[13px]" role="status"><Loader2 className="h-4 w-4 shrink-0 animate-spin" /><span><b>Updating your clip…</b> <span className="text-muted-foreground max-sm:block">The old one stays until it's ready.</span></span></p>
           <Button type="button" variant="outline" className="shrink-0 rounded-md" onClick={onDone} data-testid="edit-clip-close">Close</Button>
         </> : failedNow ? <>
-          <p className="min-w-0 text-[13px]"><b>Your last change didn't finish.</b> <span className="text-muted-foreground max-sm:block">Your clip is as it was.</span></p>
+          <p className="min-w-0 text-[13px]"><b>Your last change didn't finish.</b> <span className="text-pretty text-muted-foreground max-sm:block">{src?.why ?? "Your clip is as it was."}</span></p>
           <Button type="button" className={GO} onClick={() => save.mutate(true)} disabled={busy} data-testid="edit-clip-retry">{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Try again</Button>
         </> : <>
           <p className="min-w-0 text-balance text-[13px] text-muted-foreground" aria-live="polite" data-testid="edit-clip-says">{/* The dot again, by the words for it: what the ones on the tabs mean (Andrew, 24 Dec). */}

@@ -1,7 +1,7 @@
 import type { Part } from "@shared/clipFraming";
 import { apiRequest } from "@/lib/queryClient";
 import type { ClipShape, PosterSplit } from "@/lib/clipPoster";
-import { findPeople, insideBorders, oneView, roomsFor, SIZES, type Source } from "@/lib/clipAdjust";
+import { findAll, findPeople, insideBorders, oneView, roomsFor, SIZES, type Source } from "@/lib/clipAdjust";
 import { grayOf, shownBy, type Gray, type Look } from "@/lib/clipSeen";
 import { NoPicture, drop, openVideo, pictureAt, seek, type Video } from "@/lib/frames";
 export { NoPicture, drop, seek };
@@ -11,10 +11,10 @@ export const SIZE = SIZES;
 
 export type Loaded = Video & { shape: ClipShape };
 /**
- * The recording the clip is cut from: its video, the title as the clip has it, and who is where. pair: two people's own parts of the
- * picture, first (left or top) one first. one: the part we show when it's one person, or when we can't tell them apart.
+ * The recording the clip is cut from: its video, the title as the clip has it, and who is where. people: two or three people's own parts
+ * of the picture, the first (left or top) one first. faces: a small picture of each of three, to pick from. one: the part we show when it's one person, or when we can't tell them apart.
  */
-export type Original = { el: Loaded; band: CanvasImageSource | null; pair: [Part, Part] | null; one: Part; /** Somebody in the picture, to start on when we don't know our own framing. */ start: Part | null };
+export type Original = { el: Loaded; band: CanvasImageSource | null; people: Part[] | null; faces: string[]; one: Part; /** Somebody in the picture, to start on when we don't know our own framing. */ start: Part | null };
 export async function load(id: number, shape: ClipShape): Promise<Loaded> {
   const { url } = (await (await apiRequest("GET", `/api/host/clips/${id}/video?shape=${shape}`)).json()) as { url: string };
   return loadUrl(url, shape);
@@ -52,19 +52,32 @@ export async function openOriginal(id: number, src: Source, tall: boolean, at: n
     try { img.src = url; await img.decode(); return img; } finally { URL.revokeObjectURL(url); }
   };
   const [el, band] = await Promise.all([loadUrl(src.url, "wide"), tall ? title() : null]);
-  const o: Original = { el, band, pair: src.people?.length === 2 ? [src.people[0], src.people[1]] : null, one: roomsFor({ ...src, view: "speaker" }, null)[0], start: null };
+  const o: Original = { el, band, people: (src.people?.length ?? 0) > 1 ? src.people : null, faces: [], one: roomsFor({ ...src, view: "speaker" }, null)[0], start: null };
   const shot = (t: number) => shotAt(o, src.start + t), long = src.end - src.start;
   // A clip made before we kept where each person is: found here, in a frame of it.
-  if ((src.view || neverSeen(src)) && !o.pair && !src.cuts) o.pair = findPeople(await shot(Math.min(1, long / 3)), await shot(long * 0.7), true);
+  if (!o.people && !src.cuts && (src.view || neverSeen(src))) {
+    const early = await shot(Math.min(1, long / 3)), late = await shot(long * 0.7);
+    // The clip maker looked and wasn't sure of three: it would say so again.
+    o.people = (src.auto || src.why ? null : findAll(early, late)) ?? findPeople(early, late, true);
+  }
+  if (o.people?.length === 3) {
+    const all = await shot(at);
+    o.faces = o.people.map((p) => {
+      const c = document.createElement("canvas"); c.width = 240; c.height = 135;
+      const w = p.w * all.width, h = p.h * all.height, k = Math.min(w / 16, h / 9);
+      c.getContext("2d")!.drawImage(all, p.x * all.width + (w - k * 16) / 2, p.y * all.height + (h - k * 9) / 2, k * 16, k * 9, 0, 0, 240, 135);
+      return c.toDataURL("image/jpeg", 0.85);
+    });
+  }
   // One person, and nobody told us where: their picture is the recording without its black borders, where the clip maker looks too.
-  if (neverSeen(src) && !o.pair) {
+  if (neverSeen(src) && !o.people) {
     const w = 640, h = Math.round((w * el.el.videoHeight) / el.el.videoWidth), c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d", { willReadFrequently: true })!;
     const frames: Uint8Array[] = [];
     for (const t of [2.2, 3.5, 4.8]) { g.drawImage(await shot(t), 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; frames.push(new Uint8Array(w * h * 3).map((_, i) => d[Math.floor(i / 3) * 4 + (i % 3)])); }
     o.one = insideBorders(frames, w, h) ?? o.one;
   }
   // Between cameras, or nobody we could follow: on the first person in this moment, not on the middle, where there may be nobody.
-  if (!(o.pair && (src.view === "both" || neverSeen(src))) && !src.auto) o.start = findPeople(await shot(at), await shot(at >= 1.5 ? at - 1.5 : at + 1.5), false)?.[0] ?? null;
+  if (!(o.people && (src.view === "both" || neverSeen(src))) && o.people?.length !== 3 && !src.auto) o.start = findPeople(await shot(at), await shot(at >= 1.5 ? at - 1.5 : at + 1.5), false)?.[0] ?? null;
   return o;
 }
 /** A clip the clip maker never told us about: made before it kept where people are, and not made again since. */
@@ -89,19 +102,19 @@ async function sideBySide(id: number, src: Source, tall: Tall[], at: number[]): 
  * Two people found in a clip nobody told us about (PM, 24 Dec: "Who's in it?" was missing, and any change made it one person). What
  * each shape shows is read from its finished video, each on its own. Not sure, or it won't load: nothing is chosen for that shape.
  */
-export async function guess(id: number, src: Source, o: Original, shapes: ClipShape[]): Promise<{ src: Source; pair: Original["pair"]; still?: boolean }> {
+export async function guess(id: number, src: Source, o: Original, shapes: ClipShape[]): Promise<{ src: Source; people: Original["people"]; still?: boolean }> {
   const tall = tallOf(shapes);
-  if (!neverSeen(src) || !o.pair || !tall.length) return { src, pair: o.pair };
-  const seen = await sideBySide(id, src, tall, [0.06, 0.28, 0.5, 0.72, 0.94]).catch(() => null), still = seen ? oneView(seen.frames, true) : undefined;
-  if (!still) return { src, pair: null, still };
-  return { src: { ...src, guess: true, shown: Object.fromEntries(tall.map((s) => [s, seen!.looks[s] ? shownBy(seen!.looks[s]!, s, o.pair!) : null])) }, pair: o.pair, still };
+  if (!neverSeen(src) || o.people?.length !== 2 || !tall.length) return { src, people: o.people };
+  const two = o.people as [Part, Part], seen = await sideBySide(id, src, tall, [0.06, 0.28, 0.5, 0.72, 0.94]).catch(() => null), still = seen ? oneView(seen.frames, 2) : undefined;
+  if (!still) return { src, people: null, still };
+  return { src: { ...src, guess: true, shown: Object.fromEntries(tall.map((s) => [s, seen!.looks[s] ? shownBy(seen!.looks[s]!, s, two) : null])) }, people: two, still };
 }
 /** A clip we were told about: three looks at whether its finished videos show that. */
 export const looksOf = (id: number, src: Source, shapes: ClipShape[]) => sideBySide(id, src, tallOf(shapes), [0.15, 0.5, 0.85]).then((x) => x.looks);
 /** Whether an older clip stays on one view: five looks across it, in a copy of its own so it never holds up a drag. */
-export async function lookOver(src: Source, two: boolean): Promise<boolean> {
+export async function lookOver(src: Source, people: number): Promise<boolean> {
   const el = await loadUrl(src.url, "wide"), frames: HTMLCanvasElement[] = [];
-  try { for (const k of [0.06, 0.28, 0.5, 0.72, 0.94]) frames.push(await shotAt({ el }, src.start + (src.end - src.start) * k)); return oneView(frames, two); } finally { drop(el); }
+  try { for (const k of [0.06, 0.28, 0.5, 0.72, 0.94]) frames.push(await shotAt({ el }, src.start + (src.end - src.start) * k)); return oneView(frames, people); } finally { drop(el); }
 }
 /** Their own picture, filling the shape: scaled up to cover it, and centered. */
 export function cover(onto: HTMLCanvasElement, img: HTMLImageElement) {
