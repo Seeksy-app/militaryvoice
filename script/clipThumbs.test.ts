@@ -80,6 +80,9 @@ test("two people: each from their own moment, whole heads, in all three shapes",
     assert.equal(p.split?.axis, p.shape === "vertical" ? "y" : p.shape === "square" ? "x" : undefined); assert.equal(p.top > 0, p.shape !== "wide");
   }
 });
+test("a short recording: the clip is kept a little longer than the video is, and still gets its thumbnail", async () => {
+  const r = await makeThumbs({ ...JOB, endSec: 21 }, run, judge({ calls: [] })); assert.equal(r.pictures.length, 3); assert.ok(r.pictures.every((p) => p.at.every((t) => t < 20)));
+});
 test("a head against the edge of what we looked at: looked at again in all of their picture", async () => {
   const o = { calls: [] as string[] }, low = [{ x: 0.26, y: 0.75, h: 0.4 }];
   const r = await makeThumbs({ ...JOB, view: "speaker", shapes: ["square"], auto: { square: [low] } }, run, judge(o)), s = await seen(r.pictures[0].jpg, { left: 0, top: 224, width: 1080, height: 850 });

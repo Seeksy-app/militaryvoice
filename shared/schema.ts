@@ -1,6 +1,7 @@
 import { pgTable, text, integer, bigint, boolean, serial, uniqueIndex, index, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { fromSec, toSec } from "./clipSeconds.js";
 
 // ---------------------------------------------------------------------------
 // Events — every event lives as its own row now. One is flagged `isFeatured`
@@ -2021,8 +2022,8 @@ export const clipResultSchema = z.object({
   reason: z.string().trim().max(400).default(""),
   // Whole seconds, rounded outward (13 Oct 2026): a short video made into one clip ends where
   // the video does (72.03), and refusing that failed the whole job after it had rendered.
-  startSec: z.number().min(0).transform((n) => Math.floor(n)),
-  endSec: z.number().min(1).transform((n) => Math.ceil(n)),
+  startSec: z.number().min(0).transform(fromSec),
+  endSec: z.number().min(1).transform(toSec),
   transcript: z.string().trim().max(8000).default(""),
   url: z.string().trim().max(600).default(""),
   verticalUrl: z.string().trim().max(600).default(""),

@@ -13,6 +13,7 @@ import { getSessionEmail } from "./session.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { viewsOf } from "./clipViews.js";
 import { titleBand, BAND_H, BAND_W } from "../agent/clipBand.js";
+import { clipAt } from "../shared/clipSeconds.js";
 import { clips, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
 import type { ClipView, Shows } from "../shared/clipView.js";
 import { cutFromClean } from "../shared/clipSource.js";
@@ -184,7 +185,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
     const b = req.body ?? {}, seen = seenOf(b.seen);
     if (!seen) return res.status(400).json({ message: "Nothing to keep." });
     const clip = Number.isInteger(b.clipId) ? await storage.getClip(b.clipId)
-      : Number.isInteger(b.recordingId) ? (await storage.listClips(b.recordingId)).find((c) => c.startSec === b.startSec && c.endSec === b.endSec) : undefined;
+      : Number.isInteger(b.recordingId) ? clipAt(await storage.listClips(b.recordingId), b.startSec, b.endSec) : undefined;
     if (!clip) return res.status(404).json({ message: "No such clip." });
     // Nobody found this time (a look failed): what we knew stays.
     const known = seen.people ? null : seenIn(await rowsOf(clip.id));

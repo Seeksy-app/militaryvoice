@@ -12,6 +12,7 @@ import { postCoverUrl } from "./postCovers.js";
 import { framingFacts } from "./clipFraming.js";
 import { lookOf } from "./clipPictures.js";
 import { flatPicture } from "./flatPicture.js";
+import { clipAt } from "../shared/clipSeconds.js";
 import { clipPictures, parseClipOptions, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
 import { cutFromClean } from "../shared/clipSource.js";
 import { PICTURE_SHAPES, pictureFile, pictureMoments, type PictureShape, type PictureSplit } from "../shared/clipPicture.js";
@@ -140,7 +141,7 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
   app.post("/api/agent/clip-thumbs/ask", requireAgent, async (req, res) => {
     try {
       const b = req.body ?? {}, rid = idOf(b.recordingId);
-      const c = idOf(b.clipId) ? await storage.getClip(idOf(b.clipId)) : rid ? (await storage.listClips(rid)).find((x) => x.startSec === b.startSec && x.endSec === b.endSec) : undefined;
+      const c = idOf(b.clipId) ? await storage.getClip(idOf(b.clipId)) : rid ? clipAt(await storage.listClips(rid), b.startSec, b.endSec) : undefined;
       if (!c) return res.status(404).json({ message: "No such clip." });
       if (!(await isOn())) return res.json({ ok: true, queued: false });
       await queue(c.id, false);
