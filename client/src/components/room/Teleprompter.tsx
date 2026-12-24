@@ -463,7 +463,7 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
                     {sure === x.id ? (
                       <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); void remove(x); }} className="rounded-md bg-[#d92d20] px-2 py-0.5 text-[12px] font-bold text-white" data-testid={`script-delete-yes-${x.id}`}>Delete</button>
                     ) : (
-                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSure(x.id); }} aria-label={`Delete ${x.name}`} className="rounded-md p-1 text-[#98a2b3] dark:text-white/70 hover:bg-[#fef3f2] dark:hover:bg-white/10 hover:text-[#b42318]" data-testid={`script-delete-${x.id}`}><Trash2 className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSure(x.id); }} aria-label={`Delete ${x.name}`} className="rounded-md p-1 text-[#101828] hover:text-[#b42318] dark:text-white dark:hover:text-[#fda29b]" data-testid={`script-delete-${x.id}`}><Trash2 className="h-4 w-4" /></button>
                     )}
                   </DropdownMenuItem>
                 ))}

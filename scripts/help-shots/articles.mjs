@@ -1653,7 +1653,7 @@ const getReady = {
     "PUT /api/host/my-studio/notes": (req) => { stNotes = JSON.parse(req.postData() || "{}").text ?? ""; return { text: stNotes, at: iso(0), setup: "s1", active: "s1" }; },
     // One guest with a brief, for the list under the saved scripts.
     "GET /api/host/guest-brief-allowance": { on: true, left: 3 },
-    "GET /api/host/guest-briefs": () => ({ intro: false, guests: [{ inviteId: 1, bookingId: null, name: "Demo Guest", whenIso: iso(2), intro: "", brief: { id: 1, status: "done", guestName: "Demo Guest", notes: "Demo Guest was a Navy medic.\n\nAsk about the first year home.", error: "", left: null, result: null } }] }),
+    "GET /api/host/guest-briefs": () => ({ intro: true, guests: [{ inviteId: 1, bookingId: null, name: "Demo Guest", whenIso: iso(2), intro: "", brief: { id: 1, status: "done", guestName: "Demo Guest", notes: "Demo Guest was a Navy medic.\n\nAsk about the first year home.", error: "", left: null, result: null } }] }),
     "GET /api/host/my-studio/scripts": () => ({ scripts: stScripts }),
     // One script at a time, by its id (23 Dec).
     "PUT /api/host/my-studio/scripts/*": (req) => {
@@ -1703,7 +1703,7 @@ const getReady = {
     await page.getByTestId("scripts-open").click();
     await page.getByTestId("scripts-menu").waitFor();
     await page.waitForTimeout(400);
-    await shoot("get-your-studio-ready-5.webp", { area: { ...right, height: 620 }, marks: await mark(page.getByTestId("scripts-open"), page.getByTestId("scripts-menu").getByText("Episode 13")) });
+    await shoot("get-your-studio-ready-5.webp", { area: { ...right, height: 660 }, marks: await mark(page.getByTestId("scripts-open"), page.getByTestId("scripts-menu").getByText("Episode 13")) });
     await page.getByTestId("scripts-menu").getByText("Episode 13").click(); // and it's back in the notes
     await page.getByTestId("script-saved").waitFor();
     await page.waitForTimeout(300);
