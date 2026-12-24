@@ -6610,7 +6610,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Its picture for listeners. When you had a guest, the episode shows your guest’s photo: the one on their Guest Card, or the one they sent with their invite answers. You’ll see it on your website, your show page and your Social Bio Link. With no guest photo, it shows your cover. To use a picture of your own, press the small square beside the episode and choose one."
+    "Its picture for listeners. When you had a guest, the episode shows your guest’s photo: the one on their Guest Card, or the one they sent with their invite answers. You’ll see it on your website, your show page and your Social Bio Link. With no guest photo, it shows your cover. On your own screens, an episode with no guest photo may show a picture from its video. Your listeners still see your cover. To use a picture of your own, press the small square beside the episode and choose one."
    ],
    [
     "p",

@@ -573,7 +573,8 @@ const art = multer({ storage: multer.memoryStorage(), limits: { fileSize: 20 * 1
 export async function listHostEpisodes(email: string): Promise<Array<Record<string, unknown> & { folderId: number }>> {
   const out: Array<Record<string, unknown> & { folderId: number }> = [];
   for (const sh of await showsOf(email)) {
-    for (const e of await episodesOf(sh.id)) {
+    const eps = await episodesOf(sh.id), pics = await episodePictures(eps, true);
+    for (const e of eps) {
       if (!(e.audioKey || e.audioUrl) && !e.recordingId) continue;
       const rec = e.recordingId ? await storage.getRecording(e.recordingId) : undefined;
       const ownRec = rec && rec.status === "Ready" && !!rec.url && rec.email.trim().toLowerCase() === email ? rec : undefined;
@@ -581,7 +582,7 @@ export async function listHostEpisodes(email: string): Promise<Array<Record<stri
       const [made] = await db.select({ id: recordings.id }).from(recordings).where(and(eq(recordings.email, email), eq(recordings.egressId, `PODCAST_${e.id}`))).limit(1);
       out.push({
         id: e.id, showId: sh.id, show: sh.title, title: e.title, publishedAt: e.publishedAt, status: e.status, durationSec: e.durationSec,
-        art: e.artworkUrl || sh.artworkUrl, kind: ownRec || videoFile || made ? "video" : "audio", recordingId: ownRec?.id ?? made?.id ?? null,
+        art: pics.get(e.id)?.url || sh.artworkUrl, kind: ownRec || videoFile || made ? "video" : "audio", recordingId: ownRec?.id ?? made?.id ?? null,
         making: e.videoJob === "queued" || e.videoJob === "running", videoFailed: e.videoJob === "failed", folderId: e.folderId,
         episodeNumber: e.episodeNumber,
       });
@@ -1701,6 +1702,8 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
       const ytUrls = new Map(await Promise.all(eps.map(async (e) => [e.id, onYouTube(e) || ytLib.get(e.id) ? await youtubeUrl(e, yOf(e), false).catch(() => "") : ""] as const)));
       const refresh = eps.filter((e) => (onYouTube(e) || ytLib.get(e.id)) && !ytUrls.get(e.id)).slice(0, 3);
       if (refresh.length) { const job = Promise.all(refresh.map((e) => youtubeUrl(e, yOf(e)).catch(() => ""))); try { waitUntil(job); } catch { /* not on Vercel */ } }
+      // What the list shows for each episode; artworkUrl stays what's saved on it.
+      const pics = await episodePictures(eps, true);
       out.push({
         show: s,
         feedUrl: feedUrl(s.slug),
@@ -1711,7 +1714,7 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
         // Host only, never in the feed or the show's website. A row with no show of its own sits under each show they have.
         scheduled: scheduledAll.filter((x) => x.showId === s.id || (x.showId === null && shows.length > 1)),
         // announcedAt: when we told the apps about it (WebSub, Podcast Index, Podping), "" if not yet.
-        episodes: await Promise.all(eps.map(async (e) => ({ ...e, announcedAt: ann?.episodes[String(e.id)] ?? "", delivery: deliveryOf(e, hitRows, listedApps), downloads: st.episodes.get(e.id) ?? 0, live: live(e), hasVideo: hasVideo(e), clipPlan: clipPlans.get(e.id) ?? null, ytLibrary: ytLib.get(e.id) ?? "", ytUrl: ytUrls.get(e.id) ?? "", bookend: { wanted: planOf(s, e, spotRows).any, state: !planOf(s, e, spotRows).any ? "" : served(s, e, spotRows) ? "ready" : e.bookendJob === "failed" ? "failed" : "working" } }))),
+        episodes: await Promise.all(eps.map(async (e) => ({ ...e, picture: pics.get(e.id)?.url ?? "", announcedAt: ann?.episodes[String(e.id)] ?? "", delivery: deliveryOf(e, hitRows, listedApps), downloads: st.episodes.get(e.id) ?? 0, live: live(e), hasVideo: hasVideo(e), clipPlan: clipPlans.get(e.id) ?? null, ytLibrary: ytLib.get(e.id) ?? "", ytUrl: ytUrls.get(e.id) ?? "", bookend: { wanted: planOf(s, e, spotRows).any, state: !planOf(s, e, spotRows).any ? "" : served(s, e, spotRows) ? "ready" : e.bookendJob === "failed" ? "failed" : "working" } }))),
         stats: { total: st.total, last30: st.series.reduce((a, d) => a + d.count, 0), series: st.series, apps: st.apps },
         // Apps that read this feed in the last 14 days: after a move, the proof each one followed.
         reading: Array.from(new Set(hitRows.filter((r) => Date.now() - Date.parse(r.lastAt) < 14 * 86400000).map((r) => r.app))),
@@ -2018,12 +2021,12 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     if (!shows.length) return res.json({ episodes: [] });
     const from = new Date().toISOString();
     const to = new Date(Date.now() + 90 * 86_400_000).toISOString();
-    const eps = await db.select({ id: hostedEpisodes.id, showId: hostedEpisodes.showId, title: hostedEpisodes.title, episodeNumber: hostedEpisodes.episodeNumber, publishedAt: hostedEpisodes.publishedAt, artworkUrl: hostedEpisodes.artworkUrl })
+    const eps = await db.select({ id: hostedEpisodes.id, showId: hostedEpisodes.showId, title: hostedEpisodes.title, episodeNumber: hostedEpisodes.episodeNumber, publishedAt: hostedEpisodes.publishedAt, artworkUrl: hostedEpisodes.artworkUrl, recordingId: hostedEpisodes.recordingId })
       .from(hostedEpisodes)
       .where(and(inArray(hostedEpisodes.showId, shows.map((s) => s.id)), eq(hostedEpisodes.status, "published"), sql`${hostedEpisodes.publishedAt} > ${from}`, sql`${hostedEpisodes.publishedAt} <= ${to}`))
       .orderBy(hostedEpisodes.publishedAt).limit(200);
-    const byId = new Map(shows.map((s) => [s.id, s]));
-    res.json({ episodes: eps.map((e) => ({ id: e.id, showId: e.showId, showTitle: byId.get(e.showId)?.title ?? "", number: e.episodeNumber ?? null, title: e.title, at: Date.parse(e.publishedAt), cover: e.artworkUrl || byId.get(e.showId)?.artworkUrl || "" })) });
+    const byId = new Map(shows.map((s) => [s.id, s])), pics = await episodePictures(eps, true);
+    res.json({ episodes: eps.map((e) => ({ id: e.id, showId: e.showId, showTitle: byId.get(e.showId)?.title ?? "", number: e.episodeNumber ?? null, title: e.title, at: Date.parse(e.publishedAt), cover: pics.get(e.id)?.url || byId.get(e.showId)?.artworkUrl || "" })) });
   });
 
   /** File a podcast episode in a Library folder, or take it out (folderId 0 or null). */

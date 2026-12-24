@@ -3,7 +3,8 @@
 //   own    what the podcaster set for the episode (an upload, or the image in a feed they moved in)
 //   guest  the guest's own photo: the one on their Guest Card, the one the recording was sent in with, or from their invite answers
 //   none   not in the answer: the page shows the show's cover, as before
-// A frame we took from the video without looking at it is never used: half of them cut the guest off or showed the host.
+// A frame we took from the video without looking at it is never used on a listener's page: half of them cut the guest off or showed
+// the host. The podcaster's own screens keep the one they show today when there's nothing better (frames).
 //
 // Whose photo it is comes from the recording, never from a name in a title: an edited or cleaned copy says which recording it was
 // made from (its egress id), and the photo has to be saved on one of those. Not sure: the cover.
@@ -148,8 +149,12 @@ export async function recordingPictures(recs: { id: number }[]): Promise<Map<num
   return out;
 }
 
-/** For a list of episodes, by episode id. One that isn't in the answer shows the show's cover. */
-export async function episodePictures(eps: { id: number; recordingId: number | null; artworkUrl: string }[]): Promise<Map<number, Picture>> {
+/**
+ * For a list of episodes, by episode id. One that isn't in the answer shows the show's cover.
+ * frames: only for the podcaster's own signed-in screens (PM, 24 Dec 2026): with no picture of their own and no guest photo, the
+ * frame from the video they see there today stays, so no row turns into the cover. Never for a page a listener can open.
+ */
+export async function episodePictures(eps: { id: number; recordingId: number | null; artworkUrl: string }[], frames = false): Promise<Map<number, Picture>> {
   const out = new Map<number, Picture>(), rest: { id: number; rec: number }[] = [];
   for (const e of eps) {
     const own = ownEpisodeArt(e);
@@ -158,6 +163,7 @@ export async function episodePictures(eps: { id: number; recordingId: number | n
   }
   const got = await recordingPictures(rest.map((r) => ({ id: r.rec })));
   for (const r of rest) { const p = got.get(r.rec); if (p) out.set(r.id, p); }
+  if (frames) for (const e of eps) if (!out.has(e.id) && e.artworkUrl) out.set(e.id, { url: e.artworkUrl, from: "still" });
   return out;
 }
 

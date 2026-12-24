@@ -46,6 +46,14 @@ assert.equal((await sharp(await squarePhoto(await half(3000, 2000))).metadata())
   assert.deepEqual([await at(15), await at(590), await at(1160)], [[0, 1, 0], [0, 0, 1], [1, 1, 0]], "both ends and the middle");
 }
 
+// The two answers (PM, 24 Dec 2026): listeners never get a frame of ours, and the podcaster's own screens keep the one they show today. No database needed.
+{
+  const eps = [{ id: 1, recordingId: null, artworkUrl: `${art}episode-1-still-17.jpg` }, { id: 2, recordingId: null, artworkUrl: `${art}episode-2-1795.jpg` }, { id: 3, recordingId: null, artworkUrl: "" }, { id: 4, recordingId: null, artworkUrl: `${art}episode-4-own-1.jpg` }];
+  const say = async (frames: boolean) => Object.fromEntries(Array.from((await episodePictures(eps, frames)).entries()).map(([id, p]) => [id, `${p.from} ${p.url.split("/").pop()}`]));
+  assert.deepEqual(await say(false), { 4: "own episode-4-own-1.jpg" }, "listeners: only what the podcaster set, else the cover");
+  assert.deepEqual(await say(true), { 1: "still episode-1-still-17.jpg", 2: "still episode-2-1795.jpg", 4: "own episode-4-own-1.jpg" }, "their own screens: the frame stays; the cover only when there's none");
+}
+
 // A database that can't be reached: no picture, never an error on the page.
 if (!DB) { const err = console.error; console.error = () => {}; assert.equal((await recordingPictures([{ id: 1 }])).size, 0); assert.deepEqual(Array.from((await episodePictures([{ id: 3, recordingId: 1, artworkUrl: `${art}episode-3-own-1.jpg` }])).values()), [{ url: `${art}episode-3-own-1.jpg`, from: "own" }]); console.error = err; }
 
@@ -72,6 +80,8 @@ if (DB) {
     assert.equal(got.get(990003)!.url, got.get(990001)!.url); assert.equal(got.get(990003)!.from, "guest");
     const eps = await episodePictures([{ id: 1, recordingId: 990003, artworkUrl: `${art}episode-1-1795.jpg` }, { id: 2, recordingId: 990003, artworkUrl: `${art}episode-2-own-1.jpg` }, { id: 3, recordingId: 990006, artworkUrl: "" }, { id: 4, recordingId: null, artworkUrl: "" }]);
     assert.deepEqual(Array.from(eps.entries()).map(([id, p]) => [id, p.from]), [[2, "own"], [1, "guest"]]);
+    const mine = await episodePictures([{ id: 1, recordingId: 990003, artworkUrl: `${art}episode-1-1795.jpg` }, { id: 3, recordingId: 990006, artworkUrl: `${art}episode-3-1795.jpg` }], true);
+    assert.deepEqual([mine.get(1)?.from, mine.get(3)?.from], ["guest", "still"], "on their own screens the guest's photo still comes before the frame");
     const path = new URL(got.get(990001)!.url).pathname, r = await fetch(origin + path), m = await sharp(Buffer.from(await r.arrayBuffer())).metadata();
     assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/jpeg"); assert.equal(m.width, m.height);
     for (const p of [path.replace(/-[0-9a-f]{4}/, "-0000"), path.replace("990001", "990005"), path.replace("990001", "990002"), "/api/public/episode-art/990001.jpg"]) assert.equal((await fetch(origin + p)).status, 404, p);

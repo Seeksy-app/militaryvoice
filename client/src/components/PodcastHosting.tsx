@@ -43,7 +43,7 @@ import { SpellCheck } from "lucide-react";
  */
 
 type Delivery = { apps: { app: string; got: boolean; checked: string }[] };
-type Ep = HostedEpisodeRow & { downloads: number; live: boolean; hasVideo?: boolean; /** What the "Post associated clips?" box shows (a draft that came from a recording). */ clipPlan?: { clips: number; platforms: string[]; disabled?: "connect" | "none" | "over" } | null; ytLibrary?: string; /** The episode's video on YouTube, when there is one. */ ytUrl?: string; delivery?: Delivery | null; announcedAt?: string };
+type Ep = HostedEpisodeRow & { /** The picture this list shows for it (server/episodePicture.ts); "" is the show's cover. */ picture?: string; downloads: number; live: boolean; hasVideo?: boolean; /** What the "Post associated clips?" box shows (a draft that came from a recording). */ clipPlan?: { clips: number; platforms: string[]; disabled?: "connect" | "none" | "over" } | null; ytLibrary?: string; /** The episode's video on YouTube, when there is one. */ ytUrl?: string; delivery?: Delivery | null; announcedAt?: string };
 type Hosted = { show: HostedShowRow; feedUrl: string; missing: string[]; ownerConfirmed: boolean; production?: boolean; scheduled?: ScheduledRow[]; episodes: Ep[]; stats: { total: number; last30: number; series: { date: string; count: number }[]; apps: Record<string, number> }; reading?: string[] };
 type Archived = { id: number; title: string; artworkUrl: string; archivedAt: string };
 type Resp = { shows: Hosted[]; archived?: Archived[]; categories: Record<string, string[]>; youtubeReady?: boolean; /** The accounts they can post clips to (connected on Social). */ clipAccounts?: string[] };
@@ -1053,7 +1053,7 @@ function EpisodeArt({ ep, fallback, onDone }: { ep: Ep; fallback: string; onDone
       if (input.current) input.current.value = "";
     }
   };
-  const src = ep.artworkUrl || fallback;
+  const src = ep.picture || fallback;
   return (
     <>
       <input ref={input} type="file" accept="image/jpeg,image/png" className="hidden" onChange={(e) => e.target.files?.[0] && void go(e.target.files[0])} />
