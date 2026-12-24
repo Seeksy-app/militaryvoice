@@ -18,7 +18,7 @@ Object.assign(process.env, { R2_ACCOUNT_ID: "fake", R2_ACCESS_KEY_ID: "fake", R2
   }
 }
 
-const { makeStill, seenIn } = await import("../agent/guestStill.ts");
+const { makeStill, seenIn, eyesUp, offBars, hasBar, notLow } = await import("../agent/guestStill.ts");
 const jobOf = (o = {}) => ({ recordingId: 1, claim: "c", url: "x", durationSec: 1600, hosts: ["Alex Sample"], guest: "", ...o });
 // Our studio's two tiles on blue: the host a red head, the guest a green one, name tags in the corners.
 const T = { host: { x: 16, y: 274, w: 938, h: 528 }, guest: { x: 966, y: 274, w: 938, h: 528 } };
@@ -33,11 +33,13 @@ const tagOf = (t: typeof T.host) => f({ x: t.x + 14, y: t.y + t.h - 50, w: 150, 
 const people = (names: [string, string]) => ([["host", names[0]], ["guest", names[1]]] as const).map(([k, name]) => ({ name, tile: f(T[k]), head: f(headIn(T[k])), ...(name ? { tag: tagOf(T[k]) } : {}) }));
 const look = (names: [string, string]) => async (jpgs: Buffer[]) => ({ input: { pictures: jpgs.map((_, i) => ({ n: i + 1, people: people(names) })) }, costUsd: 0.003 });
 const verdict = (n: number, o = {}) => ({ n, eyes: "open", looking: "camera", mouth: "relaxed", look: "calm", covered: false, whole_head: true, sharp: true, x: 0.3, y: 0.2, w: 0.4, h: 0.55, ...o });
-const ask = (picks: unknown[]) => async () => ({ input: { picks }, costUsd: 0.01 });
+// The first look picks the moments; the second is only about the eyes, on the finished cuts in the order they were judged.
+const up = { pupils: "both", gaze: "camera" };
+const ask = (picks: unknown[], eyes: object[] = [up, up, up]) => async (_s: Buffer, _p: string, tool: { name: string }) => tool.name === "eyes_check" ? { input: { pictures: eyes.map((e, i) => ({ n: i + 1, ...e })) }, costUsd: 0.002 } : { input: { picks }, costUsd: 0.01 };
 
 for (const names of [["Alex Sample", "Robin Guest"], ["Alex Sample", ""]] as [string, string][]) {
   const r = await makeStill(jobOf(), run, look(names), ask([verdict(2, { eyes: "closed" }), verdict(5)]));
-  assert.equal(r.name, names[1]); assert.equal(r.asks, 2); assert.ok(Math.abs(r.costUsd - 0.013) < 1e-9); assert.ok(r.at > 60 && r.at < 1540);
+  assert.equal(r.name, names[1]); assert.equal(r.asks, 3); assert.ok(Math.abs(r.costUsd - 0.015) < 1e-9); assert.ok(r.at > 60 && r.at < 1540);
   const { data, info } = await sharp(r.jpg).removeAlpha().raw().toBuffer({ resolveWithObject: true }); assert.deepEqual([info.width, info.height], [1000, 1000]);
   let red = 0, green = 0, blue = 0; for (let i = 0; i < data.length; i += 3) { const [a, b, c] = [data[i], data[i + 1], data[i + 2]]; if (a > 200 && b < 80) red++; if (b > 200 && a < 80) green++; if (c > 110 && a < 50 && b < 90) blue++; }
   assert.equal(red, 0, "nothing of the host"); assert.ok(green > 100_000, "the guest, large"); assert.equal(blue, 0, "none of the studio's background");
@@ -48,6 +50,33 @@ await fails(/no name|own name/, true, {}, look(["", ""]));
 await fails(/own name/, true, { hosts: [] });
 await fails(/eyes open/, true, {}, undefined, ask([verdict(1, { eyes: "closed" })]));
 await fails(/eyes open/, true, {}, undefined, ask([]));
+// Looking down, never: not when the first look says so, and not when only the closer one does. One it doesn't answer about is a no.
+await fails(/eyes open and up/, true, {}, undefined, ask([verdict(1, { looking: "down" }), verdict(2, { eyes: "closed" }), verdict(3, { covered: true })]));
+for (const e of [{ pupils: "both", gaze: "down" }, { pupils: "none", gaze: "camera" }, { pupils: "one", gaze: "camera" }, {}]) await fails(/eyes open and up/, true, {}, undefined, ask([verdict(1), verdict(2)], [e, e]));
+await fails(/clear answer about their eyes/, false, {}, undefined, (async (_s: Buffer, _p: string, t: { name: string }) => ({ input: t.name === "eyes_check" ? null : { picks: [verdict(1)] }, costUsd: 0 })) as never);
+{ const at = async (eyes: object[]) => (await makeStill(jobOf(), run, look(["Alex Sample", "Robin Guest"]), ask([verdict(2), verdict(5), verdict(9)], eyes))).at, [a, b] = [await at([up, up, up]), await at([{ pupils: "both", gaze: "down" }, up, up])]; assert.ok(b > a, "the next best, when the best looks down up close"); }
+// Narrow eyes: half shut from far, but the pupils show.
+assert.ok((await makeStill(jobOf(), run, look(["Alex Sample", "Robin Guest"]), ask([verdict(1, { eyes: "half" })]))).jpg.length);
+assert.deepEqual(Array.from(eyesUp({ pictures: [{ n: 1, ...up }, { n: 1, pupils: "none", gaze: "camera" }, { n: 2, pupils: "both", gaze: "side" }, { n: 9, ...up }, null] }, 3)), [2]); assert.equal(eyesUp(null, 3).size, 0);
+// Low in the frame under a lot of ceiling: closer in, on the same bottom edge, or not at all.
+{
+  const cut = { x: 100, y: 0, w: 600, h: 600 }, ok = { x: 300, y: 100, w: 200, h: 260 }; assert.equal(notLow(cut, ok), cut);
+  const head = { x: 420, y: 280, w: 200, h: 300 }, c = notLow(cut, head)!; assert.ok(Math.abs((head.y - c.y) / c.h - 0.3) < 1e-6 && Math.abs(c.y + c.h - 600) < 1e-6 && Math.abs(c.w - c.h) < 1e-6);
+  assert.ok(c.x >= 100 && c.x + c.w <= 700.001 && c.x <= head.x && c.x + c.w >= head.x + head.w, JSON.stringify(c));
+  assert.equal(notLow(cut, { x: 150, y: 400, w: 400, h: 190 }), null, "wouldn't hold their head");
+}
+// A video padded with black: the bars are cut off before the picture is framed, and a cut with one in it is never used.
+{
+  const barred = async (n: number) => sharp(await sharp(await frame(n)).composite([{ input: { create: { width: 1920, height: 270, channels: 3, background: "#020202" } }, left: 0, top: 620 }]).png().toBuffer()).jpeg({ quality: 90 }).toBuffer();
+  let k = 0; const runBarred = async (_c: string, args: string[]) => { fs.writeFileSync(args[args.length - 1], await barred(k++)); return ""; };
+  const r = await makeStill(jobOf(), runBarred, look(["Alex Sample", "Robin Guest"]), ask([verdict(1)])), dir = fs.mkdtempSync("/tmp/still-"), file = `${dir}/a.jpg`;
+  fs.writeFileSync(file, r.jpg); assert.equal(await hasBar(file, { x: 0, y: 0, w: 1000, h: 1000 }, 1000, 1000), false, "no bar in the picture");
+  fs.writeFileSync(file, await barred(0)); const g = T.guest, room = await offBars(file, g, 1920, 1080); assert.ok(room.y + room.h <= 620 && room.y + room.h > 610 && room.w === g.w, JSON.stringify(room)); assert.equal(await hasBar(file, g, 1920, 1080), true);
+  fs.writeFileSync(file, await frame(0)); assert.deepEqual(await offBars(file, g, 1920, 1080), g, "nothing to cut off");
+  // A dark wall isn't a bar.
+  fs.writeFileSync(file, await sharp({ create: { width: 400, height: 400, channels: 3, background: "#221f1c" } }).jpeg().toBuffer()); assert.equal(await hasBar(file, { x: 0, y: 0, w: 400, h: 400 }, 400, 400), false);
+  fs.rmSync(dir, { recursive: true });
+}
 await fails(/too short/, true, { durationSec: 40 });
 await fails(/no clear answer/, false, {}, async () => ({ input: null, costUsd: 0.003 }));
 assert.equal(seenIn({ pictures: [{ n: 1, people: [] }] }, 2), null, "one left out: nothing is relied on");
