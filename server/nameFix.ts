@@ -29,25 +29,20 @@ import { recordingFamily } from "./hosting.js";
 import { putRecordingObject } from "./recordingStorage.js";
 import { uploadShowAsset } from "./photoStorage.js";
 import { siteChanged } from "./site.js";
-import { getSpellings, setSpellings, showOfRecording, spellingsOn } from "./spellings.js";
+import { NAMEFIX, getSpellings, setSpellings, showOfRecording, spellingsOn } from "./spellings.js";
 import { toSrt, toVtt } from "../shared/captions.js";
 import { captionLines, hostedEpisodes, hostPosts, showTranscripts } from "../shared/schema.js";
-import { addSpelling, cleanWord, removeSpelling, swapName, type NameFix } from "../shared/spellings.js";
+import { addSpelling, cleanWord, fixesText, removeSpelling, savedFixes, swapName, withFix, withoutFix, type NameFix } from "../shared/spellings.js";
 
 export { swapName, type NameFix };
-export const NAMEFIX = "namefix:";
+export { NAMEFIX };
 const LOG = "namefix-log:";
 const LOG_MAX = 20;
 
 /** Words for the clip worker's burned-in captions: the same swap, word by word. */
-export function cleanFix(raw: unknown): NameFix | null {
-  const v = raw as { to?: unknown; from?: unknown } | null;
-  const to = typeof v?.to === "string" ? v.to.trim().slice(0, 60) : "";
-  const from = Array.isArray(v?.from) ? v!.from.filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, 60)).filter((x) => x && x !== to).slice(0, 12) : [];
-  return to && from.length ? { to, from } : null;
-}
+export const cleanFix = (raw: unknown): NameFix | null => { const v = raw as { to?: unknown; from?: unknown } | null; return savedFixes({ to: v?.to, from: v?.from })[0] ?? null; };
 
-/** The saved fix for a recording, if one was made. */
+/** The newest fix for a recording, if one was made. The ones before it go to the worker with the show's list (fixesForRecording). */
 export async function nameFixFor(recordingId: number): Promise<NameFix | null> {
   try { return cleanFix(JSON.parse((await storage.getSetting(NAMEFIX + recordingId)) || "null")); } catch { return null; }
 }
@@ -126,7 +121,9 @@ export async function undoFix(email: string, id: string): Promise<{ ok: boolean;
   }
   for (const x of l.n) {
     if (!recs.some((r) => r.id === x.r)) continue;
-    if (((await storage.getSetting(NAMEFIX + x.r).catch(() => "")) ?? "") === x.a) await storage.setSetting(NAMEFIX + x.r, x.b);
+    const now = (await storage.getSetting(NAMEFIX + x.r).catch(() => "")) ?? "";
+    // Another name was fixed after this one: only this one comes out.
+    await storage.setSetting(NAMEFIX + x.r, now === x.a ? x.b : fixesText(withoutFix(savedFixes(now), { to: l.to, from: l.from })));
   }
   // Caption lines, then the recordings' .srt and .vtt.
   const okRecs = new Set(recs.map((r) => r.id).concat(l.recordingIds));
@@ -315,7 +312,7 @@ export function registerNameFix(app: Express, requireHostSession: RequestHandler
         const next = ls.map((l, i) => { const s = swapName(String(l[3] ?? ""), fix); if (s.n) rec.t.push({ r: r.id, i, b: String(l[3] ?? ""), a: s.text }); return [l[0], l[1], l[2], s.text] as Line; });
         if (rec.t.some((x) => x.r === r.id)) await storage.setTranscriptJson(r.id, JSON.stringify(next));
         const was = (await storage.getSetting(NAMEFIX + r.id).catch(() => "")) ?? "";
-        const now = JSON.stringify(fix);
+        const now = fixesText(withFix(savedFixes(was), fix));
         await storage.setSetting(NAMEFIX + r.id, now);
         rec.n.push({ r: r.id, b: was, a: now });
       }

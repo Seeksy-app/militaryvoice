@@ -105,3 +105,40 @@ export function fixesOf(list: Spelling[]): NameFix[] {
 export function keytermsOf(list: Spelling[]): string[] {
   return list.map((x) => x.to).slice(0, KEYTERMS_MAX);
 }
+
+/**
+ * One episode's name fixes as they're saved ("namefix:<recording id>"): the newest at the top, as it always was, with the
+ * ones before it in `earlier`, newest first. Until 24 Dec 2026 a second fix replaced the first, so a clip made again got
+ * only the last name right.
+ */
+export const FIXES_MAX = 20;
+export function savedFixes(raw: unknown): NameFix[] {
+  const one = (v: unknown): NameFix | null => {
+    const f = v as { to?: unknown; from?: unknown } | null, to = typeof f?.to === "string" ? f.to.trim().slice(0, 60) : "";
+    const from = Array.isArray(f?.from) ? f!.from.filter((x): x is string => typeof x === "string").map((x) => x.trim().slice(0, 60)).filter((x) => x && x !== to).slice(0, VARIANTS_MAX) : [];
+    return to && from.length ? { to, from } : null;
+  };
+  let v: unknown = raw;
+  if (typeof raw === "string") { try { v = JSON.parse(raw || "null"); } catch { return []; } }
+  const more = (v as { earlier?: unknown } | null)?.earlier;
+  return [v, ...(Array.isArray(more) ? more : [])].map(one).filter((x): x is NameFix => !!x).slice(0, FIXES_MAX);
+}
+const sameFix = (a: NameFix, b: NameFix) => a.to === b.to && a.from.length === b.from.length && a.from.every((x, i) => x === b.from[i]);
+/** What to save, newest first; "" for none. */
+export const fixesText = (list: NameFix[]): string => (list.length ? JSON.stringify({ ...list[0], ...(list.length > 1 ? { earlier: list.slice(1, FIXES_MAX) } : {}) }) : "");
+/** A new fix on top of the saved ones. The same one again moves to the top. */
+export const withFix = (list: NameFix[], fix: NameFix): NameFix[] => [fix, ...list.filter((x) => !sameFix(x, fix))].slice(0, FIXES_MAX);
+/** One fix taken out (it was undone), the others kept. */
+export const withoutFix = (list: NameFix[], fix: NameFix): NameFix[] => { const at = list.findIndex((x) => sameFix(x, fix)); return at < 0 ? list : list.filter((_, i) => i !== at); };
+
+/**
+ * The saved fixes, for words heard fresh: each one says what its words should be now. A name fixed twice (A to B, then B
+ * to C) comes out as the last spelling, and one put back (A to B, then B to A) stays put back.
+ */
+export function fixesNow(list: NameFix[]): NameFix[] {
+  return list.map((f, i) => {
+    let { to, from } = f;
+    for (const newer of list.slice(0, i).reverse()) { from = from.filter((x) => x.toLowerCase() !== newer.to.toLowerCase()); to = swapName(to, newer).text; }
+    return { to, from: from.filter((x) => x !== to) };
+  }).filter((f) => f.from.length);
+}

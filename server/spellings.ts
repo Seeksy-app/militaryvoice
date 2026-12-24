@@ -16,7 +16,7 @@ import { ownerShows } from "./hostShows.js";
 import { hostedEpisodes } from "../shared/schema.js";
 import { keptShow } from "./recordingShows.js";
 import { pickRecordingShow } from "../shared/recordingShow.js";
-import { SPELLINGS_MAX, addSpelling, cleanList, cleanWord, fixesOf, keytermsOf, removeSpelling, swapAll, type NameFix, type Spelling } from "../shared/spellings.js";
+import { SPELLINGS_MAX, addSpelling, cleanList, cleanWord, fixesOf, keytermsOf, removeSpelling, fixesNow, savedFixes, swapAll, type NameFix, type Spelling } from "../shared/spellings.js";
 
 /** Transcript lines ([start, end, speaker, text]) with the corrections made; `n` counts them. */
 export function fixLines<T extends [number, number, string, string]>(lines: T[], fixes: NameFix[]): { lines: T[]; n: number } {
@@ -86,8 +86,21 @@ async function remembered(key: string, make: () => Promise<NameFix[]>): Promise<
   return v;
 }
 
-/** The corrections for a recording's show; none while the account doesn't have the list. */
+/** Where an episode's own name fixes are kept (server/nameFix.ts). */
+export const NAMEFIX = "namefix:";
+
+/**
+ * The corrections for a recording's words: every name the host fixed in this episode, then the show's list. The fixes
+ * are for any account, and are read fresh each time: a clip is made again right after one is saved.
+ */
 export async function fixesForRecording(rec: { id: number; email: string; title: string } | undefined | null): Promise<NameFix[]> {
+  if (!rec) return [];
+  const own = fixesNow(savedFixes(await storage.getSetting(NAMEFIX + rec.id).catch(() => null)));
+  return [...own, ...(await showFixes(rec))];
+}
+
+/** The corrections on a recording's show's list; none while the account doesn't have the list. */
+export async function showFixes(rec: { id: number; email: string; title: string } | undefined | null): Promise<NameFix[]> {
   if (!rec) return [];
   return remembered(`r${rec.id}:${rec.title}`, async () => {
     if (!(await spellingsOn(rec.email))) return [];

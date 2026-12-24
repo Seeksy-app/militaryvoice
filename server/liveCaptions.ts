@@ -24,7 +24,7 @@ import {
   DEFAULT_CAPTION_SETTINGS, MILITARY_KEYTERMS, toSrt, toVtt, type CaptionSettings, type RecordingCaptions, type TimedCaption,
 } from "../shared/captions.js";
 import { studioTitle } from "./hostShows.js";
-import { fixesForRecording, keytermsForStudio } from "./spellings.js";
+import { showFixes, keytermsForStudio } from "./spellings.js";
 import { swapAll } from "../shared/spellings.js";
 import { mergeRoomMeta } from "./roomStage.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
@@ -397,7 +397,7 @@ export function registerLiveCaptions(app: Express, deps: { requireHostSession: R
     if (!link || link.done || Date.now() - link.seenAt > LATE_MS + 60_000) return res.json({ kept: 0 });
     // Spelled the show's way (its spelling list) as it's kept.
     const [rec] = await db.select({ id: recordings.id, email: recordings.email, title: recordings.title }).from(recordings).where(eq(recordings.id, link.recordingId)).limit(1);
-    const fixes = await fixesForRecording(rec).catch(() => []);
+    const fixes = await showFixes(rec).catch(() => []);
     const rows = list.map((l) => {
       const at = Number(l.at), end = Number(l.end);
       const said = String(l.text ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
