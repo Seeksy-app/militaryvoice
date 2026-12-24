@@ -71,7 +71,7 @@ export type TileAnalysis = { ok: true; left: Tile; right: Tile; edges?: true } |
 
 /** Two framed tiles side by side, from one RGB frame (3 bytes a pixel): on one flat colour, else on a fade or a picture. Boxes are in frame pixels. */
 export function findTiles(rgb: Uint8Array, w: number, h: number): TileAnalysis {
-  const flat = onFlat(rgb, w, h), lines = byEdges(rgb, w, h);
+  const flat = onFlat(rgb, w, h), lines = byEdges(rgb, w, h) ?? byEdges(rgb, w, h, true) ?? byEdges(rgb, w, h, true, FAINT);
   if (!flat.ok) return lines ?? flat;
   // Both ways found the same two, but the flat way ended one early or late (a white name card on a light background, or a
   // fade): the outlines have the whole of them. A pixel or two apart, nothing changes.
@@ -92,9 +92,12 @@ export function findTiles(rgb: Uint8Array, w: number, h: number): TileAnalysis {
  * On a fade or a picture (Andrew's bigger boxes, 23 Dec 2026) no colour says what's behind, so the tiles are found by their
  * outlines: two boxes of one size, side by side, level with each other, with all eight sides straight and ending where the
  * box does. A window frame, a spreadsheet or a shelf has lines that run on past the corners, so it isn't taken for two people.
+ *
+ * dark (24 Dec 2026): near-black hair, clothes or a dark room on a dark background hide part of an outline, so less of it is
+ * asked for. Only when the two boxes sit on one plain colour all the way round, as our studio draws them.
  */
-function byEdges(rgb: Uint8Array, w: number, h: number): TileAnalysis | null {
-  const step = (i: number, j: number) => Math.max(Math.abs(rgb[i] - rgb[j]), Math.abs(rgb[i + 1] - rgb[j + 1]), Math.abs(rgb[i + 2] - rgb[j + 2])) > 12;
+function byEdges(rgb: Uint8Array, w: number, h: number, dark = false, least = 12): TileAnalysis | null {
+  const step = (i: number, j: number) => Math.max(Math.abs(rgb[i] - rgb[j]), Math.abs(rgb[i + 1] - rgb[j + 1]), Math.abs(rgb[i + 2] - rgb[j + 2])) > least;
   // Running counts of "the picture changes here", down each column and along each row, so any side is one subtraction.
   const down = new Uint16Array(w * (h + 1)), along = new Uint16Array((w + 1) * h);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -108,7 +111,9 @@ function byEdges(rgb: Uint8Array, w: number, h: number): TileAnalysis | null {
   // Upright lines across the middle of the frame: the only places a tile's side can be.
   const y0 = Math.round(h * 0.4), y1 = Math.round(h * 0.6);
   const at = Array.from({ length: w }, (_, x) => (down[(y1 + 1) * w + x] - down[y0 * w + x]) / (y1 - y0 + 1));
-  let lines = at.map((v, x) => ({ v, x })).filter(({ v, x }) => v >= SIDE && v >= (at[x - 1] ?? 0) && v > (at[x + 1] ?? 0));
+  // With a thin gap the side of one box and the side of the next run together into one thick line: both its ends count.
+  const is = (x: number) => (at[x] ?? 0) >= SIDE;
+  let lines = at.map((v, x) => ({ v, x })).filter(({ v, x }) => is(x) && ((v >= (at[x - 1] ?? 0) && v > (at[x + 1] ?? 0)) || (dark && is(x - 1) !== is(x + 1) && (is(x - 1) ? is(x - 2) && is(x - 3) : is(x + 2) && is(x + 3)))));
   if (lines.length > 60) lines = lines.sort((a, b) => b.v - a.v).slice(0, 60).sort((a, b) => a.x - b.x);
   let best: { score: number; l: Tile; r: Tile } | null = null;
   for (const { x: la } of lines) for (const { x: lb } of lines) {
@@ -129,7 +134,14 @@ function byEdges(rgb: Uint8Array, w: number, h: number): TileAnalysis | null {
           for (const top = y; last && y >= 0 && y < Math.min(to, top + 3);) { const s = both(y + 1); if (s.lo + s.hi < v - 0.02) break; y++; }
           return { y, v: v / 2, lo: y < 0 ? 0 : both(y).lo };
         };
-        const t = level(1, Math.round(h * 0.42), true), b = level(Math.round(h * 0.58), h - 2, false);
+        // Both in black on a dark background: little of the bottom line shows. Then it's where all four sides stop, at the corners.
+        const corners = (from: number, to: number) => {
+          for (let k = to; k >= from; k--) if (both(k).lo >= 0.25 && [la, lb, ra, rb].every((x) => col(x, k - 14, k - 2) >= 0.8 && col(x, k + 3, Math.min(h - 2, k + 14)) <= 0.2)) return { y: k, v: SIDE, lo: SIDE };
+          return { y: -1, v: 0, lo: 0 };
+        };
+        const t = level(1, Math.round(h * 0.42), true);
+        let b = level(Math.round(h * 0.58), h - 2, false);
+        if (b.y < 0 && dark) b = corners(Math.round(h * 0.58), h - 6);
         if (t.y < 0 || b.y < 0 || b.y - t.y < h * 0.25) continue;
         const iy = Math.round((b.y - t.y) * 0.06), sides = [la, lb, ra, rb].map((x) => col(x, t.y + iy, b.y - iy));
         if ([...sides, t.lo, b.lo].filter((v) => v < SIDE).length > 1) continue;
@@ -150,21 +162,40 @@ function byEdges(rgb: Uint8Array, w: number, h: number): TileAnalysis | null {
         const up = [la, lb, ra, rb].flatMap((x) => [goes(col(x, 1, t.y - 3), t.y - 3), goes(col(x, b.y + 3, h - 2), h - 4 - b.y)]).filter(Boolean).length;
         const across = [t.y, b.y].flatMap((y) => [goes(row(y, 1, la - 3), la - 3), goes(row(y, rb + 3, w - 2), w - 4 - rb)]).filter(Boolean).length;
         if (up > 3 || across > 2 || up + across > 4) continue;
-        best = { score, l: { x: la, y: t.y, w: lw - 1, h: b.y - t.y }, r: { x: ra, y: t.y, w: rw - 1, h: b.y - t.y } };
+        const l = { x: la, y: t.y, w: lw - 1, h: b.y - t.y }, r = { x: ra, y: t.y, w: rw - 1, h: b.y - t.y };
+        if (dark && !plainRound(rgb, w, h, l, r)) continue;
+        best = { score, l, r };
       }
     }
   }
-  if (!best || !live(rgb, w, best.l) || !live(rgb, w, best.r)) return null;
+  const some = dark ? 4 : 18;
+  if (!best || !live(rgb, w, best.l, some) || !live(rgb, w, best.r, some)) return null;
   return { ok: true, left: best.l, right: best.r, edges: true };
 }
 /** Least of a side that must show, and of all of them together. */
 const SIDE = 0.6, LOOKS = 0.9;
-/** A live picture in the tile, not a flat card. */
-function live(rgb: Uint8Array, w: number, t: Tile): boolean {
+/** What counts as a change for an outline that's nearly the background's own colour. */
+const FAINT = 4;
+/** One plain colour above, below, beside and between the two boxes, and out to the edges of the frame above and below them. */
+function plainRound(rgb: Uint8Array, w: number, h: number, l: Tile, r: Tile): boolean {
+  const spots: number[] = [], x1 = r.x + r.w, foot = l.y + l.h;
+  for (let x = 1; x < w - 1; x += 3) { for (const y of [1, l.y >> 1, l.y - 4, foot + 5, (foot + h) >> 1, h - 2]) if (y > 0 && y < h && (y < l.y - 2 || y > foot + 3)) spots.push(y * w + x); }
+  const mid = Math.round((l.x + l.w + r.x) / 2);
+  for (let y = Math.max(1, l.y - 4); y < Math.min(h - 1, foot + 5); y += 2) for (const x of [l.x - 5, mid, x1 + 5]) if (x > 0 && x < w) spots.push(y * w + x);
+  const back = [0, 1, 2].map((c) => spots.map((i) => rgb[i * 3 + c]).sort((a, b) => a - b)[spots.length >> 1]);
+  // Nearly all: a logo in a corner is still a plain background.
+  return spots.filter((i) => back.every((v, c) => Math.abs(rgb[i * 3 + c] - v) <= 8)).length >= spots.length * 0.93;
+}
+/**
+ * Something in the tile, not one flat colour. least: how much contrast. On a plain background a little is enough: somebody with
+ * dark skin in dark clothes and a dark room has little of it, and was turned away where somebody with light skin wasn't. What
+ * was found by its outline has to move as well before it's taken for a person, and a card doesn't.
+ */
+function live(rgb: Uint8Array, w: number, t: Tile, least: number): boolean {
   const v: number[] = [];
   for (let y = t.y; y < t.y + t.h; y += 3) for (let x = t.x; x < t.x + t.w; x += 3) { const i = (y * w + x) * 3; v.push(0.299 * rgb[i] + 0.587 * rgb[i + 1] + 0.114 * rgb[i + 2]); }
   const m = mean(v);
-  return Math.sqrt(mean(v.map((p) => (p - m) ** 2))) > 18;
+  return Math.sqrt(mean(v.map((p) => (p - m) ** 2))) > least;
 }
 
 function onFlat(rgb: Uint8Array, w: number, h: number): TileAnalysis {
