@@ -6,7 +6,7 @@ import type { GuestRow } from "../shared/guestCalendar.js";
 import { db } from "./storage.js";
 import { copyOf, ownEpisodeArt, recordingPictures } from "./episodePicture.js";
 import { stillsOf } from "./guestStills.js";
-import { choosePhotos, sourcesOf, wholeName, type Source } from "./guestPhotoMatch.js";
+import { choosePhotos, matchRows, wholeName, type Source } from "./guestPhotoMatch.js";
 
 const rowsIn = <T,>(r: unknown): T[] => ((r as { rows?: T[] }).rows ?? (r as T[]));
 const MAX = 3000;
@@ -27,22 +27,22 @@ export async function guestPhotosFor(emailIn: string, rows: GuestRow[]): Promise
     db.execute(sql`select split_part(key, ':', 2) as id, substring(value from ${said("name")}::text) as name from site_settings
       where key in (select k || id from (${mine}) r cross join (values ('cardguest:'), ('recguest:')) as p(k))`).then((r) => rowsIn<{ id: string; name: string | null }>(r)),
   ]);
-  const known = new Map(recs.map((r) => [Number(r.id), { at: r.at, from: copyOf(r.egress), said: [unquote(r.guest)], tags: [] as string[] }]));
+  const known = new Map(recs.map((r) => [Number(r.id), { id: Number(r.id), at: r.at, from: copyOf(r.egress), said: [unquote(r.guest)], tags: [] as string[] }]));
   for (const n of names) known.get(Number(n.id))?.said.push(unquote(n.name));
   for (const r of rows) if (r.invite?.usedRec) known.get(r.invite.usedRec)?.tags.push(r.invite.guestName);
   for (const [id, s] of Array.from((await stillsOf(Array.from(known.keys()))).entries())) known.get(id)?.tags.push(s.name);
   /** A recording with the ones it's a copy of: their names count, and the first of them is when it was recorded. */
   const line = (id: number) => { const l: NonNullable<ReturnType<typeof known.get>>[] = []; for (let r = known.get(id); r && l.length < 6 && !l.includes(r); r = known.get(r.from ?? 0)) l.push(r); return l; };
   const source = (rec: number | null, title: string, guest: string, art: string, at: string): Source => {
-    const l = rec ? line(rec) : [];
-    return { rec: l.length ? rec : null, title, art, at: l[l.length - 1]?.at || at, said: [guest, ...l.flatMap((r) => r.said)].filter(Boolean), tags: l.flatMap((r) => r.tags).filter(Boolean) };
+    const l = rec ? line(rec) : [], start = l[l.length - 1];
+    return { rec: l.length ? rec : null, title, art, at: start?.at || at, first: start?.at ? start.id : 0, said: [guest, ...l.flatMap((r) => r.said)].filter(Boolean), tags: l.flatMap((r) => r.tags).filter(Boolean) };
   };
   const used = new Set(eps.map((e) => Number(e.rec)));
   const all = [
     ...eps.map((e) => source(Number(e.rec) || null, e.title, e.guest, ownEpisodeArt({ artworkUrl: e.art }), e.out || e.made)),
     ...Array.from(known.keys()).filter((id) => !used.has(id)).map((id) => source(id, "", "", "", "")).filter((s) => s.said.length),
   ];
-  const look = new Set(need.flatMap((r) => sourcesOf(wholeName(r.name), all)).flatMap((s) => (s.rec ? [s.rec] : [])));
+  const look = new Set(matchRows(rows, all).flatMap((m) => m.list).flatMap((s) => (s.rec ? [s.rec] : [])));
   const pics = await recordingPictures(Array.from(look).map((id) => ({ id })));
   const got = choosePhotos(rows, all, new Map(Array.from(pics).map(([id, p]) => [id, p.url])), shows.map((s) => s.art).filter(Boolean));
   return Object.fromEntries(need.flatMap((r) => { const url = got.get(r.key); return url ? [[r.key, url]] : []; }));

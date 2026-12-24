@@ -2,10 +2,10 @@
 // Run: npx tsx --test script/guest-photos.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { choosePhotos, wholeName, type Row, type Source } from "../server/guestPhotoMatch.js";
+import { choosePhotos, nameForms, wholeName, type Row, type Source } from "../server/guestPhotoMatch.js";
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n, 15)).toISOString();
-const ep = (o: Partial<Source> = {}): Source => ({ rec: null, title: "", said: [], tags: [], at: day(1), art: "", ...o });
+const ep = (o: Partial<Source> = {}): Source => ({ rec: null, title: "", said: [], tags: [], at: day(1), first: 0, art: "", ...o });
 const row = (name = "Sample One", at = day(1), key = "booking-1"): Row => ({ key, name, at });
 const pick = (rows: Row[], all: Source[], photos: [number, string][] = [], covers: string[] = []) => Object.fromEntries(choosePhotos(rows, all, new Map(photos), covers));
 
@@ -63,4 +63,36 @@ test("one episode with two guests on the calendar is neither's", () => {
   const s = ep({ title: "Sample One and Other Person", art: "a.jpg" });
   assert.deepEqual(pick([row(), row("Other Person", day(1), "invite-2")], [s]), {});
   assert.deepEqual(pick([row(), row("Dr. Sample One", day(3), "invite-2")], [s]), { "booking-1": "a.jpg", "invite-2": "a.jpg" }, "the same guest twice");
+});
+
+test("a short form of the first name: same family name, recorded within a day, and nobody else it could be", () => {
+  const long = row("Ronald Sample"), hour = (n: number) => new Date(Date.parse(day(1)) + n * 3600_000).toISOString();
+  const s = (o: Partial<Source> = {}) => ep({ title: "Col. Ronnie Sample on leading well", rec: 5, first: 5, at: hour(1), art: "a.jpg", ...o });
+  const a = { "booking-1": "a.jpg" };
+  assert.deepEqual(pick([long], [s()]), a);
+  assert.deepEqual(pick([row("Ronnie Sample")], [s({ title: "With Ronald Sample" })]), a, "the other way round");
+  assert.deepEqual(pick([long], [s({ said: ["Ron Sample"] })], [[5, "p.jpg"]]), { "booking-1": "p.jpg" });
+  assert.deepEqual(pick([long], [s({ said: ["Ron"] })]), a);
+  assert.deepEqual(pick([long], [s({ at: hour(24) })]), a);
+  // Too far apart, no time to go by, or only the day it came out.
+  for (const o of [{ at: hour(25) }, { at: "" }, { first: 0 }]) assert.deepEqual(pick([long], [s(o)]), {});
+  assert.deepEqual(pick([row("Ronald Sample", "")], [s()]), {});
+  // Another family name, part of one, another first name, or no family name.
+  for (const title of ["Ronnie Samples", "Ronnie Other", "Donnie Sample", "Ronnie", "Ronnie J Sample"]) assert.deepEqual(pick([long], [s({ title })]), {}, title);
+  assert.deepEqual(pick([long], [s({ said: ["Other Person"] })]), {});
+  // A second recording that fits, whatever its picture; a copy of the same one is no second.
+  assert.deepEqual(pick([long], [s(), s({ rec: 6, first: 6, art: "" })]), {});
+  assert.deepEqual(pick([long], [s(), s({ rec: 6, title: "", said: ["Ron Sample"], art: "" })]), a);
+  // Another guest it could be: they keep it when it's their very name, and nobody has it when it isn't.
+  assert.deepEqual(pick([long, row("Ronnie Sample", day(1), "invite-2")], [s()]), { "invite-2": "a.jpg" });
+  assert.deepEqual(pick([long, row("Ron Sample", day(1), "invite-2")], [s()]), {});
+  // Their very name on any episode comes first, as before.
+  assert.deepEqual(pick([long], [s(), s({ rec: 7, first: 7, title: "Ronald Sample", at: day(9), art: "b.jpg" })]), { "booking-1": "b.jpg" });
+});
+
+test("short forms go to one name, not through each other", () => {
+  assert.ok(nameForms("al sample").includes("albert sample") && nameForms("al sample").includes("alan sample"));
+  assert.ok(!nameForms("albert sample").includes("alan sample") && !nameForms("patrick sample").includes("patricia sample"));
+  assert.deepEqual(nameForms("unusual sample"), ["unusual sample"]);
+  assert.deepEqual(nameForms("sample"), []);
 });

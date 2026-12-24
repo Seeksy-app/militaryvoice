@@ -24,18 +24,23 @@ test("Guest calendar: pictures we already have", { skip: !DB && "set MV_METER_DB
   const book = async (guestName: string, ago: number) => { const start = day(ago); const [b] = await db.insert(s.bookings).values({ pageId: 1, hostEmail: ME, guestName, guestEmail: `${Math.random()}@example.com`, start, end: start, status: "booked", token: `t-${Math.random()}`, createdAt: now } as any).returning(); return `booking-${b.id}`; };
   try {
     const mine = await show(ME), theirs = await show(OTHER);
-    const one = await book("Sample One - A Book", 30), two = await book("Sample Two", 20), three = await book("Sample \"Q\" Three", 10), four = await book("Sample Four", 9), first = await book("Sample", 8), later = await book("Sample Five", -5);
+    const one = await book("Sample One - A Book", 30), two = await book("Sample Two", 20), three = await book("Sample \"Q\" Three", 10), four = await book("Sample Four", 9), first = await book("Sample", 8), later = await book("Sample Five", -5), short = await book("Ronald Sample", 15);
     await episode(mine, "A talk with Sample One", "https://cdn.example.com/podcast-art/episode-1-own-1.jpg", 29);
     // On the Guest Card of the recording this one is a copy of.
     const base2 = await rec(ME, 20), copy2 = await rec(ME, 1, `CLEAN_${base2}`); await card(base2, "Sample Two"); await episode(mine, "Episode 12", "", 2, { recordingId: copy2 });
     await card(await rec(ME, 10), "Sample \"Q\" Three");
     // Another account's guest of the same name, by episode and by recording.
     await episode(theirs, "Sample Four", "https://cdn.example.com/podcast-art/episode-4-own-1.jpg", 9); await card(await rec(OTHER, 9), "Sample Four");
+    // Booked under the long form, titled with the short one, recorded the same day.
+    await episode(mine, "Capt. Ronnie Sample", "https://cdn.example.com/podcast-art/episode-6-own-1.jpg", 3, { recordingId: await rec(ME, 15) });
     await episode(mine, "Sample Five", "https://cdn.example.com/cover.jpg", 9);
-    const count = async () => JSON.stringify(rows(await db.execute(sql`select (select count(*) from site_settings) a, (select count(*) from guest_invites) b, (select count(*) from bookings) c, (select count(*) from bio_pages) d`)));
+    // Only this test's own rows: others may be saving at the same moment.
+    const ids = recs.map((id) => sql`${`%:${id}`}`), who = [ME, OTHER];
+    const count = async () => JSON.stringify(rows(await db.execute(sql`select (select count(*) from site_settings where key like any (array[${sql.join(ids, sql`, `)}]::text[]) or key like ${`%${tag}%`}) a, (select count(*) from guest_invites where owner_email in (${who[0]}, ${who[1]})) b,
+      (select count(*) from bookings where host_email in (${who[0]}, ${who[1]})) c, (select count(*) from bio_pages where email in (${who[0]}, ${who[1]})) d`)));
     await get("/api/host/guest-calendar"); const before = await count();
     const r = await get("/api/host/guest-calendar/photos"); assert.equal(r.status, 200);
-    assert.deepEqual(Object.keys(r.body).sort(), [one, two, three].sort());
+    assert.deepEqual(Object.keys(r.body).sort(), [one, two, three, short].sort());
     assert.equal(r.body[one], "https://cdn.example.com/podcast-art/episode-1-own-1.jpg");
     assert.match(r.body[two], new RegExp(`/api/public/episode-art/${base2}-[0-9a-f]{24}\\.jpg$`));
     for (const k of [four, first, later]) assert.equal(r.body[k], undefined);
