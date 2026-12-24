@@ -65,6 +65,7 @@ import { glimpseLane } from "./glimpse.js";
 import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { askForThumb, thumbLane } from "./clipThumbs.js";
+import { guestStillLane } from "./guestStill.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
 import { keepNames, swapAcross } from "./keptWords.js";
@@ -4124,7 +4125,7 @@ async function main(): Promise<void> {
   // Radio's spoken clips: idle unless an admin armed a remake (server/radioVoice.ts).
   // The thumbnail we pick for a clip, after the clip is in (agent/clipThumbs.ts).
   // How silent each recording is, for the Library banner: only while no job is in hand (agent/levels.ts).
-  await Promise.all([...Array.from({ length: LANES }, (_, i) => lane(i)), quickLane(), glimpseLane(api, run), radioVoiceLane(api, run), levelLane(api, run, () => inHand), thumbLane(api, run)]);
+  await Promise.all([...Array.from({ length: LANES }, (_, i) => lane(i)), quickLane(), glimpseLane(api, run), radioVoiceLane(api, run), levelLane(api, run, () => inHand), thumbLane(api, run), guestStillLane(api, run)]);
 }
 
 // Importing this file to test a piece of it must not start the loop.

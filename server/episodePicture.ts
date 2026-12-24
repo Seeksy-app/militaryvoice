@@ -2,7 +2,8 @@
 // thumbnails all throughout the website, the mobile, social media bio link, even in the studio"). In this order:
 //   own    what the podcaster set for the episode (an upload, or the image in a feed they moved in)
 //   guest  the guest's own photo: the one on their Guest Card, the one the recording was sent in with, or from their invite answers;
-//          when only the finished card was kept, the guest cut out of that card
+//          when only the finished card was kept, the guest cut out of that card; and last, a picture of them we took from the video
+//          ourselves (server/guestStills.ts, behind its own switch), once the names on it said which person is the guest
 //   none   not in the answer: the page shows the show's cover, as before
 // A frame we took from the video without looking at it is never used on a listener's page: half of them cut the guest off or showed
 // the host. The podcaster's own screens keep the one they show today when there's nothing better (frames).
@@ -20,6 +21,8 @@ import { db, schemaIsReady } from "./storage.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { SITE_ORIGIN } from "./origins.js";
 import { guestOffCard } from "./guestCard.js";
+import { stillsOf } from "./guestStills.js";
+import { sameName } from "../shared/guestStill.js";
 import { FIT_TOLERANCE } from "../shared/pictureFit.js";
 
 export type PictureFrom = "own" | "guest" | "still";
@@ -122,34 +125,48 @@ async function lines(ids: number[]): Promise<Map<number, Rec[]>> {
   return out;
 }
 
+type Found = { on: number; photo: string };
 /** The guest's photo for each of these recordings, and the recording it's saved on. */
-async function guestsOf(ids: number[]): Promise<Map<number, { on: number; photo: string }>> {
-  const out = new Map<number, { on: number; photo: string }>();
+const guestsOf = async (ids: number[]): Promise<Map<number, Found>> => (await lookUp(ids)).found;
+
+/**
+ * found: as above. open: the ones with no photo of a guest anywhere, where a guest may still be on the video: base, the recording
+ * the others are copies of, and the guest's name when the podcaster gave one. Not one the host did alone, or with two names that disagree.
+ */
+export async function lookUp(ids: number[], stills = true): Promise<{ found: Map<number, Found>; open: Map<number, { base: number; name: string }> }> {
+  const out = new Map<number, Found>(), open = new Map<number, { base: number; name: string }>();
   const line = await lines(ids), all = Array.from(new Set(Array.from(line.values()).flat().map((r) => r.id)));
-  if (!all.length) return out;
-  const [settings, invites] = await Promise.all([
+  if (!all.length) return { found: out, open };
+  const [settings, invites, taken] = await Promise.all([
     db.execute(sql`select key, value from site_settings where key in (${listOf(all.flatMap((id) => [`cardguest:${id}`, `recguest:${id}`]))})`),
     // The table is made the first time somebody invites a guest.
     db.execute(sql`select used_rec, lower(trim(owner_email)) as owner, guest_name, photo_key, when_iso from guest_invites where used_rec in (${listOf(all)}) and status = 'answered' and photo_key <> ''`).catch(() => []),
+    stills ? stillsOf(all) : new Map<number, { key: string; name: string }>(),
   ]);
   const saved = new Map(rowsIn<{ key: string; value: string }>(settings).map((s) => [s.key, s.value]));
   const asked = rowsIn<{ used_rec: number; owner: string; guest_name: string; photo_key: string; when_iso: string }>(invites);
   for (const [id, recs] of Array.from(line.entries())) {
-    let guest = "";
+    let guest = "", said = "", ask = true;
     for (const r of recs) {
       const card = read(saved.get(`cardguest:${r.id}`)), sent = read(saved.get(`recguest:${r.id}`)), made = madeCard(r.edit), name = plain(card?.name || made?.name || sent?.name);
       // The copy names one guest and the recording behind it another: not sure, so neither.
-      if (guest && name && guest !== name) break;
+      if (guest && name && guest !== name) { ask = false; break; }
       guest ||= name;
+      said ||= card?.name || made?.name || sent?.name || "";
       const photo = guestPhotoOn({
         startedAt: r.started_at, solo: r.solo, card, sent, made,
         invites: asked.filter((i) => Number(i.used_rec) === r.id && i.owner === r.email).map((i) => ({ photo: i.photo_key, name: i.guest_name, when: i.when_iso })),
       });
       if (photo) out.set(id, { on: r.id, photo });
-      if (photo || r.solo) break;
+      if (photo || r.solo) { ask = false; break; }
     }
+    if (!ask) continue;
+    open.set(id, { base: recs[recs.length - 1].id, name: said });
+    // Named by the host since we looked, and it's somebody else: not them.
+    const still = recs.find((r) => { const s = taken.get(r.id); return !!s && (!said || !s.name || sameName(said, s.name)); });
+    if (still) out.set(id, { on: still.id, photo: taken.get(still.id)!.key });
   }
-  return out;
+  return { found: out, open };
 }
 
 /** The number at the front goes up when the picture is drawn differently, so an address kept for a day is never the old drawing. */

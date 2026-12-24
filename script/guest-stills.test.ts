@@ -1,0 +1,125 @@
+// The guest's picture out of the video (24 Dec 2026): the worker's half on drawn pictures, and the server's half with a database when
+// there is one. Made-up people, made-up storage, and nothing is asked of Claude. Run: npx tsx script/guest-stills.test.ts
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import sharp from "sharp";
+const DB = process.env.MV_METER_DB ?? "";
+if (DB && !/mv_meter_test/.test(DB)) throw new Error("Only a throwaway database.");
+process.env.POSTGRES_URL = process.env.DATABASE_URL = DB || "postgres://t@127.0.0.1:1/none";
+Object.assign(process.env, { R2_ACCOUNT_ID: "fake", R2_ACCESS_KEY_ID: "fake", R2_SECRET_ACCESS_KEY: "fake", R2_BUCKET: "fake" });
+
+// Everything the worker imports from outside agent/ is in its image, and asks for a new one when it changes.
+{
+  const docker = fs.readFileSync("agent/Dockerfile", "utf8"), render = fs.readFileSync("render.yaml", "utf8");
+  for (const f of fs.readdirSync("agent").filter((n) => n.endsWith(".ts"))) for (const m of Array.from(fs.readFileSync(`agent/${f}`, "utf8").matchAll(/^(?:import|export)(?! type).* from "\.\.\/((?:shared|server)\/[\w/]+)\.js"/gm))) {
+    assert.ok(docker.includes(`COPY ${m[1]}.ts ./${m[1]}.ts`), `${f} imports ${m[1]}.ts: the worker wouldn't start without it in agent/Dockerfile`);
+    assert.ok(render.includes(`- ${m[1]}.ts`), `${m[1]}.ts in render.yaml`);
+    assert.ok(!/^import (?!type).* from "\.\.?\/(?!assets\/)/m.test(fs.readFileSync(`${m[1]}.ts`, "utf8")), `${m[1]}.ts brings in nothing else`);
+  }
+}
+
+const { makeStill, seenIn } = await import("../agent/guestStill.ts");
+const jobOf = (o = {}) => ({ recordingId: 1, claim: "c", url: "x", durationSec: 1600, hosts: ["Alex Sample"], guest: "", ...o });
+// Our studio's two tiles on blue: the host a red head, the guest a green one, name tags in the corners.
+const T = { host: { x: 16, y: 274, w: 938, h: 528 }, guest: { x: 966, y: 274, w: 938, h: 528 } };
+const headIn = (t: { x: number; y: number; w: number; h: number }) => ({ x: t.x + 370, y: t.y + 90, w: 200, h: 260 });
+const frame = async (n: number) => {
+  const one = (t: typeof T.host, wall: string, skin: string) => { const h = headIn(t), dx = n % 3; return `<rect x="${t.x}" y="${t.y}" width="${t.w}" height="${t.h}" fill="${wall}"/><rect x="${t.x + 40}" y="${t.y + 30}" width="180" height="200" fill="#998"/><ellipse cx="${h.x + 100 + dx}" cy="${h.y + 130}" rx="100" ry="130" fill="${skin}"/><rect x="${h.x - 60 + dx}" y="${h.y + 262}" width="320" height="${t.h - 352}" fill="#223"/><rect x="${t.x + 14}" y="${t.y + t.h - 50}" width="150" height="36" fill="#fff"/>`; };
+  return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><rect width="1920" height="1080" fill="#0a3a8c"/>${one(T.host, "#443322", "#ff0000")}${one(T.guest, "#d8d0c4", "#00ff00")}</svg>`)).jpeg({ quality: 95 }).toBuffer();
+};
+let made = 0; const run = async (_cmd: string, args: string[]) => { fs.writeFileSync(args[args.length - 1], await frame(made++)); return ""; };
+const f = (b: { x: number; y: number; w: number; h: number }) => ({ x: b.x / 1920, y: b.y / 1080, w: b.w / 1920, h: b.h / 1080 });
+const tagOf = (t: typeof T.host) => f({ x: t.x + 14, y: t.y + t.h - 50, w: 150, h: 36 });
+const people = (names: [string, string]) => ([["host", names[0]], ["guest", names[1]]] as const).map(([k, name]) => ({ name, tile: f(T[k]), head: f(headIn(T[k])), ...(name ? { tag: tagOf(T[k]) } : {}) }));
+const look = (names: [string, string]) => async (jpgs: Buffer[]) => ({ input: { pictures: jpgs.map((_, i) => ({ n: i + 1, people: people(names) })) }, costUsd: 0.003 });
+const verdict = (n: number, o = {}) => ({ n, eyes: "open", looking: "camera", mouth: "relaxed", look: "calm", covered: false, whole_head: true, sharp: true, x: 0.3, y: 0.2, w: 0.4, h: 0.55, ...o });
+const ask = (picks: unknown[]) => async () => ({ input: { picks }, costUsd: 0.01 });
+
+for (const names of [["Alex Sample", "Robin Guest"], ["Alex Sample", ""]] as [string, string][]) {
+  const r = await makeStill(jobOf(), run, look(names), ask([verdict(2, { eyes: "closed" }), verdict(5)]));
+  assert.equal(r.name, names[1]); assert.equal(r.asks, 2); assert.ok(Math.abs(r.costUsd - 0.013) < 1e-9); assert.ok(r.at > 60 && r.at < 1540);
+  const { data, info } = await sharp(r.jpg).removeAlpha().raw().toBuffer({ resolveWithObject: true }); assert.deepEqual([info.width, info.height], [1000, 1000]);
+  let red = 0, green = 0, blue = 0; for (let i = 0; i < data.length; i += 3) { const [a, b, c] = [data[i], data[i + 1], data[i + 2]]; if (a > 200 && b < 80) red++; if (b > 200 && a < 80) green++; if (c > 110 && a < 50 && b < 90) blue++; }
+  assert.equal(red, 0, "nothing of the host"); assert.ok(green > 100_000, "the guest, large"); assert.equal(blue, 0, "none of the studio's background");
+  if (process.env.KEEP) fs.writeFileSync(process.env.KEEP, r.jpg);
+}
+const fails = async (why: RegExp, final: boolean, job: object, l = look(["Alex Sample", "Robin Guest"]), a = ask([verdict(1)])) => { const e = await makeStill(jobOf(job), run, l as never, a).then(() => null, (x) => x as Error & { final?: boolean }); assert.match(e?.message ?? "made one", why); assert.equal(e?.final === true, final); };
+await fails(/no name|own name/, true, {}, look(["", ""]));
+await fails(/own name/, true, { hosts: [] });
+await fails(/eyes open/, true, {}, undefined, ask([verdict(1, { eyes: "closed" })]));
+await fails(/eyes open/, true, {}, undefined, ask([]));
+await fails(/too short/, true, { durationSec: 40 });
+await fails(/no clear answer/, false, {}, async () => ({ input: null, costUsd: 0.003 }));
+assert.equal(seenIn({ pictures: [{ n: 1, people: [] }] }, 2), null, "one left out: nothing is relied on");
+assert.equal(seenIn({ pictures: [{ n: 1, people: [{ name: "A", tile: { x: 0, y: 0, w: 1, h: 1 }, head: { x: 5, y: 0, w: 1, h: 1 } }] }] }, 1), null);
+
+if (DB) {
+  const files = new Map<string, Buffer>(), real = globalThis.fetch;
+  globalThis.fetch = (async (u: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(String(u instanceof Request ? u.url : u));
+    if (url.hostname === "127.0.0.1") return real(u as string, init);
+    if (init?.method === "PUT") { files.set(url.pathname, Buffer.from(init.body as Uint8Array)); return new Response(""); }
+    const b = files.get(url.pathname); return b ? new Response(new Uint8Array(b)) : new Response("", { status: 404 });
+  }) as typeof fetch;
+  const { db, schemaIsReady } = await import("../server/storage.js"), { sql } = await import("drizzle-orm"), express = (await import("express")).default;
+  const { registerGuestStills, fill, SHOW_CAP, EACH } = await import("../server/guestStills.js"), { episodePictures, registerEpisodePictures } = await import("../server/episodePicture.js");
+  assert.equal(((await db.execute(sql`select current_database() as d`)) as unknown as { d: string }[])[0].d, "mv_meter_test");
+  await schemaIsReady();
+  const now = "2026-12-24T12:00:00.000Z", me = "host@example.com";
+  const insert = async (table: string, row: Record<string, unknown>) => { await db.execute(sql`insert into ${sql.identifier(table)} (${sql.join(Object.keys(row).map((k) => sql.identifier(k)), sql`, `)}) values (${sql.join(Object.values(row).map((v) => sql`${v}`), sql`, `)})`); };
+  const set = (key: string, value: string) => db.execute(sql`insert into site_settings (key, value) values (${key}, ${value}) on conflict (key) do update set value = excluded.value`);
+  const rec = (id: number, egress: string, email = me, edit = "") => insert("recordings", { id, event_id: 0, studio_id: 0, email, title: "", egress_id: egress, status: "Ready", url: "https://files.example/x.mp4", duration_sec: 1500, started_at: now, episode_edit: edit });
+  const need = async (table: string) => new Set((await db.execute(sql`select column_name as c from information_schema.columns where table_name = ${table} and is_nullable = 'NO' and column_default is null`) as unknown as { c: string }[]).map((x) => x.c));
+  const fillIn = async (table: string, row: Record<string, unknown>) => { for (const c of Array.from(await need(table))) row[c] ??= /_at$/.test(c) ? now : `x-${row.id}`; await insert(table, row); };
+  for (const [id, email] of [[13, me], [14, "other@example.com"]] as [number, string][]) { await fillIn("personal_studios", { id, owner_email: ` ${email.toUpperCase()}` }); await fillIn("hosted_shows", { id, email, slug: `s${id}`, title: "A show", author: "Alex Sample & Andy Cohost" }); }
+  const ep = (id: number, show: number, recId: number | null, art = "") => fillIn("hosted_episodes", { id, show_id: show, title: "E", recording_id: recId, artwork_url: art });
+  const art = "https://x.example/podcast-art/";
+  await rec(101, "EG_a"); await rec(102, "CLEAN_EDIT_101_1"); await ep(1, 13, 102, `${art}episode-1-still-17.jpg`); // to look at
+  await rec(103, "EG_b"); await ep(2, 13, 103, `${art}episode-2-own-1.jpg`); // their own picture
+  await rec(104, "EG_c"); await set("cardguest:104", JSON.stringify({ name: "Robin Guest", photo: "data:image/png;base64,AAAA" })); await ep(3, 13, 104); // a photo of the guest
+  await rec(105, "EG_d", me, '{"voiced":{"guestName":""}}'); await ep(4, 13, 105); // solo
+  await rec(106, "EG_e", "other@example.com"); await ep(5, 14, 106); await ep(6, 13, 106); // another account's, also in my show
+  await ep(7, 13, null);
+  const server = express(); server.use(express.json({ limit: "10mb" }));
+  const pass = (_q: unknown, _s: unknown, next: () => void) => next(); registerGuestStills(server, pass as never, pass as never); registerEpisodePictures(server);
+  const up = server.listen(0), origin = `http://127.0.0.1:${(up.address() as { port: number }).port}`;
+  const post = async (p: string, b: unknown = {}) => { const r = await fetch(origin + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() as Record<string, any> }; };
+  const rows = async () => (await db.execute(sql`select recording_id as id, status, tries from guest_stills order by 1`)) as unknown as { id: number; status: string; tries: number }[];
+  const shown = async (frames = false) => (await episodePictures([{ id: 1, recordingId: 102, artworkUrl: `${art}episode-1-still-17.jpg` }], frames)).get(1);
+  try {
+    for (const off of [null, "", "off", "13;drop", "99"]) { if (off !== null) await set("guest-stills", off); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null, `off: ${off}`); }
+    await set("guest-stills", "13");
+    const seen = await (await fetch(`${origin}/api/admin/guest-stills`)).json() as Record<string, unknown>; assert.deepEqual([seen.on, seen.notLookedAt, seen.wouldCost], [1, 1, 0.03]);
+    assert.equal(await fill([me]), 1); assert.equal(await fill([me]), 0, "only once"); assert.deepEqual((await rows()).map((r) => r.id), [101], "on the recording the copies come from, and only the episode with nothing");
+    const { job } = (await post("/api/agent/guest-stills/claim")).body; assert.deepEqual([job.recordingId, job.guest, job.durationSec, job.hosts.sort()], [101, "", 1500, ["Alex Sample", "Andy Cohost"]]);
+    assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null, "one worker has it");
+    const jpg = (await sharp({ create: { width: 1000, height: 1000, channels: 3, background: "#0f0" } }).composite([{ input: await frame(1).then((b) => sharp(b).resize(900).toBuffer()) }]).jpeg().toBuffer()).toString("base64");
+    assert.equal((await post("/api/agent/guest-stills/101/done", { claim: "old", jpg })).body.saved, false); assert.equal(await shown(), undefined);
+    assert.equal((await post("/api/agent/guest-stills/101/done", { claim: job.claim, jpg: "AAAA" })).status, 400);
+    assert.equal((await post("/api/agent/guest-stills/101/done", { claim: job.claim, jpg, name: "Robin Guest", at: 300, costUsd: 0.013 })).body.saved, true);
+    // Everywhere the old frame was, and on the listeners' pages too.
+    const pic = await shown(); assert.equal(pic?.from, "guest"); assert.equal((await shown(true))?.url, pic!.url);
+    const got = await fetch(origin + new URL(pic!.url).pathname); assert.equal(got.status, 200); assert.equal((await sharp(Buffer.from(await got.arrayBuffer())).metadata()).width, 1000);
+    // What the podcaster sets always wins, and a name that isn't this person's takes it off.
+    await set("cardguest:102", JSON.stringify({ name: "Robin", photo: "" })); assert.equal((await shown())?.url, pic!.url, "the same guest");
+    await set("cardguest:102", JSON.stringify({ name: "Somebody Else", photo: "" })); assert.equal(await shown(), undefined); assert.equal((await shown(true))?.from, "still");
+    await set("cardguest:102", JSON.stringify({ name: "Somebody Else", photo: `data:image/jpeg;base64,${jpg}` })); assert.notEqual((await shown())!.url, pic!.url);
+    await db.execute(sql`delete from site_settings where key = 'cardguest:102'`);
+    assert.equal((await episodePictures([{ id: 1, recordingId: 102, artworkUrl: `${art}episode-1-own-9.jpg` }])).get(1)?.from, "own");
+    // Off again: gone from every page. Hidden by an admin: gone, and never looked at again.
+    await set("guest-stills", ""); assert.equal(await shown(), undefined); assert.equal((await fetch(origin + new URL(pic!.url).pathname)).status, 404); await set("guest-stills", "14"); assert.equal(await shown(), undefined); await set("guest-stills", "13"); assert.ok(await shown());
+    await post("/api/admin/guest-stills/101", { do: "hide" }); assert.equal(await shown(), undefined); assert.equal(await fill([me]), 0);
+    // Tried three times, and "not sure" only once.
+    await post("/api/admin/guest-stills/101", { do: "again" });
+    for (let i = 1; i <= 3; i++) { await db.execute(sql`update guest_stills set not_before = ''`); const j = (await post("/api/agent/guest-stills/claim")).body.job; assert.ok(j, `try ${i}`); assert.equal((await post("/api/agent/guest-stills/101/failed", { claim: j.claim, error: "network", costUsd: 0.003 })).body.again, i < 3); }
+    assert.equal((await rows())[0].status, "failed");
+    await post("/api/admin/guest-stills/101", { do: "again" }); const j = (await post("/api/agent/guest-stills/claim")).body.job; await post("/api/agent/guest-stills/101/failed", { claim: j.claim, error: "more than one guest", final: true }); assert.equal((await rows())[0].status, "none"); assert.equal(await shown(), undefined);
+    // Everyone: the other account's too. Not mine with their recording in it.
+    await set("guest-stills", "everyone"); assert.equal(await fill(true), 1); assert.deepEqual((await rows()).map((r) => r.id), [101, 106]);
+    // A show stops at its limit.
+    await db.execute(sql`delete from guest_stills`); const n = Math.floor(SHOW_CAP / EACH) + 5; for (let i = 0; i < n; i++) { await rec(1000 + i, `EG_n${i}`); await ep(1000 + i, 13, 1000 + i); }
+    const warn = console.warn; console.warn = () => {}; const put = await fill([me]); console.warn = warn; assert.ok(put >= 60 && put * EACH <= SHOW_CAP + 1e-9 && put < n, `${put} of ${n}`);
+  } finally { up.close(); globalThis.fetch = real; }
+}
+console.log(`guest-stills: ok${DB ? " (with the database)" : ""}`);
+process.exit(0);

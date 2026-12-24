@@ -52,6 +52,7 @@ COPY --from=whisper /ggml-base.en.bin /models/ggml-base.en.bin
 COPY agent ./agent
 COPY server/textPath.ts ./server/textPath.ts
 COPY server/assets ./server/assets
+COPY shared/guestStill.ts ./shared/guestStill.ts
 COPY tsconfig.json ./tsconfig.json
 
 ENV NODE_ENV=production

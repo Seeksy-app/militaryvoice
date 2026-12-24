@@ -24,6 +24,7 @@ import { readSkip, skipMismatch } from "./voicedSkip.js";
 import { registerEpisodeToShow } from "./episodeToShow.js";
 import { registerEditStart } from "./editStart.js";
 import { registerShowForward } from "./showForward.js";
+import { registerGuestStills } from "./guestStills.js";
 import { registerClipBandSwap } from "./clipBandSwap.js";
 import { registerTextFix } from "./textFix.js";
 import { registerOldNameCount } from "./oldNameCount.js";
@@ -148,6 +149,7 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
   registerEditStart(app, requireAdmin);
   registerShowForward(app, requireAdmin);
   registerClipBandSwap(app, requireAdmin);
+  registerGuestStills(app, requireAgent, requireAdmin);
   registerTextFix(app, requireAdmin);
   registerOldNameCount(app, requireAdmin);
 

@@ -20,7 +20,7 @@ import { textPath } from "../server/textPath.js";
 import { faceFinder, headOf, type Face, type FaceFinder } from "./faces.js";
 
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
-type Run = (cmd: string, args: string[]) => Promise<string>;
+export type Run = (cmd: string, args: string[]) => Promise<string>;
 type Shape = "vertical" | "square" | "wide";
 type Part = { x: number; y: number; w: number; h: number };
 /** What the server sends. people, auto, set: shared/clipFraming.ts, as fractions of the recording. */
@@ -46,7 +46,7 @@ const MODEL = (tool: string) => (tool !== "thumbnail_picks" ? "claude-haiku-5-5"
 /** The model our other looks use, asked the way they ask, for when the newer one refuses. */
 const BACKUP = "claude-sonnet-5";
 /** Dollars per million tokens in and out (the pricing page, 23 Dec 2026): Sonnet, else Haiku 5.5. */
-const priceOf = (model: string) => (model.includes("haiku") ? { in: 0.1, out: 0.5 } : { in: 2, out: 10 });
+export const priceOf = (model: string) => (model.includes("haiku") ? { in: 0.1, out: 0.5 } : { in: 2, out: 10 });
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
 const mid = (b: Box) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
 
@@ -172,14 +172,14 @@ export function frameHead(head: Box, room: Box, aspect: number, src: { w: number
 // Looking and drawing
 // ---------------------------------------------------------------------------
 
-type Shot = { file: string; t: number };
+export type Shot = { file: string; t: number };
 type Person = { room: Box; /** Where they sit, from the clip's own framing. */ frame: Box | null };
 type Drawn = { shot: number; t: number };
 type Pick = Drawn & { head: Box; v: Verdict };
 const px = (p: Part, W: number, H: number): Box => ({ x: p.x * W, y: p.y * H, w: p.w * W, h: p.h * H });
-const whole = (b: Box, W: number, H: number) => { const left = clamp(Math.round(b.x), 0, W - 2), top = clamp(Math.round(b.y), 0, H - 2); return { left, top, width: clamp(Math.round(b.w), 2, W - left), height: clamp(Math.round(b.h), 2, H - top) }; };
+export const whole = (b: Box, W: number, H: number) => { const left = clamp(Math.round(b.x), 0, W - 2), top = clamp(Math.round(b.y), 0, H - 2); return { left, top, width: clamp(Math.round(b.w), 2, W - left), height: clamp(Math.round(b.h), 2, H - top) }; };
 
-const TOOL = {
+export const TOOL = {
   name: "thumbnail_picks",
   description: "The best pictures for a thumbnail, best first, and what each one shows.",
   input_schema: {
@@ -268,7 +268,7 @@ export const askClaude: Ask = async (sheet, prompt, tool) => {
 };
 
 /** Numbered squares, each a cut of one moment with nothing left out, so a box in a square can be put back into the recording. */
-async function sheetOf(shots: Shot[], cells: { shot: number; cut: Box }[], W: number, H: number, CELL = 336, COLS = 4): Promise<{ jpg: Buffer; back: (n: number, b: Part) => Box }> {
+export async function sheetOf(shots: Shot[], cells: { shot: number; cut: Box }[], W: number, H: number, CELL = 336, COLS = 4): Promise<{ jpg: Buffer; back: (n: number, b: Part) => Box }> {
   const rows = Math.ceil(cells.length / COLS), at = cells.map(({ cut }) => { const k = Math.min(CELL / cut.w, CELL / cut.h); return { k, dx: (CELL - cut.w * k) / 2, dy: (CELL - cut.h * k) / 2 }; });
   const tiles = await Promise.all(cells.map(async ({ shot, cut }, i) => ({
     input: await sharp(shots[shot].file).extract(whole(cut, W, H)).resize(Math.max(1, Math.round(cut.w * at[i].k)), Math.max(1, Math.round(cut.h * at[i].k)), { fit: "fill" }).toBuffer(),

@@ -23,6 +23,7 @@ services:
       paths:
         - agent/**
         - server/textPath.ts
+        - shared/guestStill.ts
         - server/assets/**
         - render.yaml
     envVars:
