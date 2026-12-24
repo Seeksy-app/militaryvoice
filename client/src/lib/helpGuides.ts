@@ -784,6 +784,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["The wrong show's script is up.", "Check you opened the right studio. An older studio can start with a script from another show. Change it there, and your other studios stay as they are."],
       ["Your script changed, or one looks gone.", "Your studio may be open in another window. If so, your words were saved: press **Scripts** and pick **Replaced notes**, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours."],
       ["Your video isn't there.", "Videos stay with the studio you added them in. Open that studio, or add the video to this one."],
+      ["You want to delete a video, sound or banner.", "Press the trash can beside it, under **Media**, **Sounds** or **Banners**. It comes off this studio only."],
     ],
     related: [
       { title: "Record in your studio", href: "/help/record-in-your-studio" },

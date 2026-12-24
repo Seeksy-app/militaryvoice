@@ -6003,6 +6003,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Videos stay with the studio you added them in. Open that studio, or add the video to this one."
    ],
    [
+    "dt",
+    "You want to delete a video, sound or banner."
+   ],
+   [
+    "dd",
+    "Press the trash can beside it, under Media, Sounds or Banners. It comes off this studio only."
+   ],
+   [
     "h2",
     "Related"
    ],
@@ -7026,7 +7034,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks None under Logo."
+    "d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks Off under Where it shows."
    ],
    [
     "p",

@@ -707,6 +707,7 @@ If something goes wrong
 The wrong show's script is up. Check you opened the right studio. An older studio can start with a script from another show. Change it there, and your other studios stay as they are.
 Your script changed, or one looks gone. Your studio may be open in another window. If so, your words were saved: press Scripts and pick Replaced notes, with the date and time. If someone else needs to join, invite them as a guest. Their notes stay separate from yours.
 Your video isn't there. Videos stay with the studio you added them in. Open that studio, or add the video to this one.
+You want to delete a video, sound or banner. Press the trash can beside it, under Media, Sounds or Banners. It comes off this studio only.
 Related
 Record in your studio
 Switch scenes in your studio
@@ -836,7 +837,7 @@ On a computer, your scenes are on the left and Your look is on the right. What y
 a Scenes are what viewers see. People are who's in the room. Point at a scene card and click Show on stage, or press its number key (1 to 9). On a phone, tap the card. The one on stage says ON STAGE, and the others fade. Each card is a small copy of the stage, so you can see who's where. Press + New scene and pick its type. Two people, tall puts you and a guest side by side in bigger, taller boxes, so sit near the middle of your camera. A Media presentation asks what it shows: a clip, a picture or a shared screen. To change a scene, press ⋯ on its card: Rename changes its name right there, and Edit opens it on the stage, where you set its name, what its Media box shows (your shared screen, or a clip or picture), its seats (Host, Guest 1, Guest 2… filled in order by whoever is on stage, so one scene works with any guest), and drag its boxes. Shared screen adds a box your screen fills when you press Share.
 b Intro and outro video: add them at the top and bottom of the scenes, then press play to show one. The stage goes back to your people when it ends.
 c Play a video: press Present or invite, then Video file. It plays once, with its sound, for everyone in your studio and in the recording, then the stage goes back to your scene. Check Loop it to keep it going until you stop presenting.
-d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks None under Logo.
+d Your name on screen: open People and use your own row. Change the name, or switch Show my name off. To hide the show's logo, the host opens Media and picks Off under Where it shows.
 e Your look: pick your logo and its corner, a background color or picture, and banners. Press Show on a banner to put it on screen; it goes away by itself after its time.
 Try it with a practice guest
 Press Add a practice guest next to Present or invite (on a phone, it's inside that menu). A stand-in picture takes a guest's spot so you can try your scenes and layouts. Only you see it. If you step off stage to rehearse, it stays in the picture. It doesn't talk, and it's never recorded or sent live: if you press Record or Go live + record with it in, we ask you to remove it first. Press Remove on its card when you're done.
