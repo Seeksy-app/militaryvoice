@@ -21,7 +21,7 @@ async function both(l: Drawn, r: Drawn, back: string, gap: number, what: string)
   [p!.first, p!.second].forEach((t, i) => (["x", "y", "w", "h"] as const).forEach((d) => assert.ok(Math.abs(t[d] - b[i][d] / K) <= 5, `${what}: ${d} ${t[d]} vs ${b[i][d] / K}`)));
 }
 
-for (const [back, name] of [[DARK, "a dark"], ["#05060a", "a nearly black"], [LIGHT, "a light"]] as const) test(`every hair and skin on ${name} background, left, right and both`, async () => {
+for (const [back, name] of [[DARK, "a dark"], ["#05060a", "a nearly black"], ["#1d3f73", "a blue"], [LIGHT, "a light"]] as const) test(`every hair and skin on ${name} background, left, right and both`, async () => {
   for (const [s, skin] of Object.entries(SKIN)) for (const [h, hair] of Object.entries(HAIR)) {
     const p = { ...some, skin, hair, long: s !== "brown" };
     await Promise.all([both(p, some, back, 12, `${s} skin, ${h} hair, left`), both(some, p, back, 12, `${s} skin, ${h} hair, right`), both(p, p, back, 12, `${s} skin, ${h} hair, both`)]);
@@ -34,10 +34,16 @@ test("near-black clothes, a head covering, a very dark room, and all of it at on
     await Promise.all([both(p, some, DARK, gap, `${what}, left`), both(some, p, DARK, gap, `${what}, right`), both(p, p, DARK, gap, `${what}, both`)]);
   }
 });
+test("dark hair in front of a plain wall, on a dark, blue and gray background", async () => {
+  for (const back of [DARK, "#0b1f3f", "#1d3f73", "#3a3d44"]) for (const room of [ROOM.wall, ROOM.plain, ROOM.dim]) for (const hair of [HAIR.black, HAIR.teal]) for (const skin of Object.values(SKIN)) {
+    const p = { ...some, skin, hair, room }, what = `${hair} hair, ${skin} skin, ${room} wall, ${back} behind`;
+    await Promise.all([both(p, some, back, 12, `${what}, left`), both(some, p, back, 12, `${what}, right`), both(p, p, back, 12, `${what}, both`)]);
+  }
+});
 const alone: Box[] = [{ x: 180, y: 101, w: 1560, h: 878 }, { x: 495, y: 279, w: 930, h: 523 }, { x: 24, y: 14, w: 1872, h: 1052 }, { x: 0, y: 0, w: 1920, h: 1080 }];
 test("one person alone on a dark background is one person", async () => {
-  for (const skin of Object.values(SKIN)) for (const hair of [HAIR.black, HAIR.brown, HAIR.white]) for (const room of Object.values(ROOM)) for (const box of alone)
-    assert.equal(await see([{ p: { ...some, skin, hair, room, clothes: hair === HAIR.black ? CLOTHES.black : CLOTHES.white }, box }], DARK), null, JSON.stringify({ skin, hair, room, box }));
+  for (const skin of Object.values(SKIN)) for (const hair of [HAIR.black, HAIR.teal, HAIR.brown, HAIR.white]) for (const room of Object.values(ROOM)) await Promise.all(alone.flatMap((box) => [DARK, "#1d3f73"].map(async (back) =>
+    assert.equal(await see([{ p: { ...some, skin, hair, room, clothes: hair === HAIR.black ? CLOTHES.black : CLOTHES.white }, box }], back), null, JSON.stringify({ skin, hair, room, box })))));
 });
 test("three or four people are not two", async () => {
   const black = { ...some, hair: HAIR.black, skin: SKIN.deep }, dark = { ...black, clothes: CLOTHES.black, room: ROOM.veryDark };

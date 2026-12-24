@@ -5,8 +5,8 @@ import type { Box } from "../agent/pairFrame.js";
 
 export type Drawn = { skin: string; hair: string; clothes: string; room: string; long?: boolean; covered?: boolean };
 export const SKIN = { deep: "#3b2219", brown: "#6b4330", tan: "#a8744f", light: "#d9a583", pale: "#f0cdb8" };
-export const HAIR = { black: "#0b0a0c", darkBrown: "#2a1b14", brown: "#6a4428", red: "#93401f", blond: "#c9a25e", grey: "#a5a5a8", white: "#e6e4e0" };
-export const ROOM = { plain: "#8b8578", light: "#d8d3c8", blue: "#3c5a78", dim: "#2b2a30", veryDark: "#0c0c11" };
+export const HAIR = { black: "#0b0a0c", teal: "#0f3338", darkBrown: "#2a1b14", brown: "#6a4428", red: "#93401f", blond: "#c9a25e", grey: "#a5a5a8", white: "#e6e4e0" };
+export const ROOM = { plain: "#8b8578", wall: "#cfc9bd", light: "#d8d3c8", blue: "#3c5a78", dim: "#2b2a30", veryDark: "#0c0c11" };
 export const CLOTHES = { black: "#0a0a0c", navy: "#141a30", red: "#9c2029", white: "#eeeeea", green: "#3e5a3a" };
 
 /** One person's picture, w by h. sway: how far they've moved. */
