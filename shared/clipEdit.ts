@@ -6,8 +6,8 @@ import { isClipView, type ClipView } from "./clipView.js";
 export type EditPart = "trim" | "title" | "subtitle" | "captions" | "view" | "frames" | "caption";
 export type EditRefusal = { message: string; part: EditPart; shape?: FramedShape };
 export const TITLE_MAX = 90, SUBTITLE_MAX = 70, CAPTION_MAX = 2200, CLIP_MIN_SEC = 5, CLIP_MAX_SEC = 180;
-/** The clip as it is. title and subtitle: with a change that didn't make it into the video, that one. length: the recording's, 0 when we don't know. */
-export type EditNow = { startSec: number; endSec: number; title: string; subtitle: string; captionStyle: string; caption: string; view: ClipView | null; views?: Partial<Record<FramedShape, ClipView>>; shapes: FramedShape[]; cuts: boolean; length: number };
+/** The clip as it is. title and subtitle: with a change that didn't make it into the video, that one. length: the recording's, 0 when we don't know. unknown: the worker never told us who is in it (made before 23 Dec 2026). */
+export type EditNow = { startSec: number; endSec: number; title: string; subtitle: string; captionStyle: string; caption: string; view: ClipView | null; unknown?: boolean; views?: Partial<Record<FramedShape, ClipView>>; shapes: FramedShape[]; cuts: boolean; length: number };
 /** Only what they changed. frames: null for a shape goes back to ours. */
 export type Edit = { startSec?: number; endSec?: number; title?: string; subtitle?: string; captionStyle?: string; view?: ClipView; caption?: string; frames?: Partial<Record<FramedShape, Frames | null>> };
 
@@ -59,8 +59,10 @@ export function readEdit(body: unknown, now: EditNow): { edit: Edit } | { no: Ed
     if (!isClipView(b.view)) return no("view", "Pick both people or one person.");
     // Shapes that show different people have no one view: either choice is a change then.
     const mixed = !now.view && Object.keys(now.views ?? {}).length > 0;
-    if (!now.view && !mixed && b.view === "both") return no("view", "We only found one person in this clip.");
-    if (mixed || (now.view && b.view !== now.view)) edit.view = b.view;
+    // Nobody has looked yet: the page finds the two itself, and either choice is one (clip 737, 24 Dec 2026).
+    const open = mixed || (!now.view && now.unknown === true && !now.cuts);
+    if (!now.view && !open && b.view === "both") return no("view", "We only found one person in this clip.");
+    if (open || (now.view && b.view !== now.view)) edit.view = b.view;
   }
   if (b.frames !== undefined) {
     if (!b.frames || typeof b.frames !== "object" || Array.isArray(b.frames)) return no("frames", "That framing couldn't be read. Try again.");

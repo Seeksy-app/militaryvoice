@@ -21,11 +21,11 @@ export function registerClipEdit(app: Express, requireHostSession: RequestHandle
       const rec = c && c.email.trim().toLowerCase() === me ? await storage.getRecording(c.recordingId) : undefined;
       if (!c || !rec) return res.status(404).json({ message: "That clip isn't in your Library anymore." });
       const [rows, views, show] = await Promise.all([rowsOf(c.id), viewsOf([c]), c.subtitle ? "" : deps.showName(rec)]);
-      const view = views.get(c.id)?.view ?? null, each = views.get(c.id)?.views ?? {}, saved = byShape(rows, "video"), failed = c.editStatus === "failed";
+      const view = views.get(c.id)?.view ?? null, each = views.get(c.id)?.views ?? {}, saved = byShape(rows, "video"), seen = seenIn(rows), failed = c.editStatus === "failed";
       // The last change didn't make it into the video: that's what they see in the window, and what they build on.
       const now = {
-        startSec: c.startSec, endSec: c.endSec, title: (failed && c.editTitle) || c.title, subtitle: failed && c.editTitle ? c.editSubtitle : c.subtitle || show, captionStyle: c.captionStyle, caption: c.caption, view, views: each,
-        shapes: (["vertical", "square"] as const).filter((s) => (s === "vertical" ? c.verticalUrl : c.squareUrl)), cuts: seenIn(rows)?.cuts === true, length: rec.durationSec || 0,
+        startSec: c.startSec, endSec: c.endSec, title: (failed && c.editTitle) || c.title, subtitle: failed && c.editTitle ? c.editSubtitle : c.subtitle || show, captionStyle: c.captionStyle, caption: c.caption, view, views: each, unknown: !seen,
+        shapes: (["vertical", "square"] as const).filter((s) => (s === "vertical" ? c.verticalUrl : c.squareUrl)), cuts: seen?.cuts === true, length: rec.durationSec || 0,
       };
       const got = readEdit(req.body, now);
       if ("no" in got) return res.status(400).json(got.no);

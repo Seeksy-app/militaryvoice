@@ -36,3 +36,13 @@ test("shapes that show different people: either choice is a change, and each fra
   assert.deepEqual(ok({ view: "both" }, mixed), { view: "both" }); assert.deepEqual(ok({ view: "speaker" }, mixed), { view: "speaker" });
   assert.ok(ok({ frames: { square: F2 } }, mixed).frames); assert.deepEqual(no({ frames: { vertical: F2 } }, mixed), ["frames", "vertical"]); assert.ok(ok({ view: "both", frames: { vertical: F2 } }, mixed).frames);
 });
+
+test("a clip nobody has looked at: the page finds the two, and either choice is kept", () => {
+  const old = { view: null, views: {}, unknown: true };
+  assert.deepEqual(ok({ view: "both" }, old), { view: "both" }); assert.deepEqual(ok({ view: "speaker" }, old), { view: "speaker" });
+  assert.deepEqual(ok({ view: "both", frames: { vertical: F2 } }, old), { view: "both", frames: { vertical: F2 } }); assert.deepEqual(ok({ view: "speaker", frames: { vertical: F1, square: F1 } }, old), { view: "speaker", frames: { vertical: F1, square: F1 } });
+  assert.deepEqual(no({ view: "both", frames: { vertical: F1 } }, old), ["frames", "vertical"]); assert.deepEqual(no({ view: "speaker", frames: { square: F2 } }, old), ["frames", "square"]);
+  assert.deepEqual(no({ frames: { vertical: F2 } }, old), ["frames", "vertical"], "two frames need the choice with them");
+  // Looked at, and one person found: as before.
+  assert.deepEqual(no({ view: "both" }, { ...old, unknown: false }), ["view", undefined]); assert.deepEqual(ok({ view: "speaker" }, { ...old, unknown: false }), {}); assert.deepEqual(no({ view: "both" }, { ...old, cuts: true }), ["view", undefined]);
+});

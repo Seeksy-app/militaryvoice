@@ -62,6 +62,13 @@ test("each shape says what its own video shows", { skip: !DB && "set MV_METER_DB
     const stacked = await record({ status: "done", people: 2 }); await db.update(s.recordings).set({ clipOptions: JSON.stringify({ layout: "stacked" }) }).where(eq(s.recordings.id, stacked.id));
     const back = await make(stacked.id); await tell(back, people, [A, B]); await call("PUT", `/api/host/clips/${back}/edit`, { view: "speaker", frames: { vertical: [ONE] } }); await done(back); await tell(back, people, [A]);
     await call("PUT", `/api/host/clips/${back}/edit`, { view: "both" }); assert.equal((await row(back)).editLayout, ""); got = await source(back); assert.equal(got.view, "both"); assert.equal((await framing.framingForWorker(await row(back)))?.vertical, undefined, "not the old one-person framing");
+    // Never made again since we began keeping who's in it: either choice is kept, and what the page and the worker get follows it.
+    const blank = await record(null);
+    for (const [view, f, layout] of [["both", [A, B], "both"], ["speaker", [ONE], "single"]] as const) {
+      const old = await make(blank.id); got = await source(old); assert.equal(got.view, null); assert.deepEqual(got.views, {});
+      assert.equal((await call("PUT", `/api/host/clips/${old}/edit`, { view, frames: { vertical: f } })).body.remaking, true); assert.equal((await row(old)).editLayout, layout);
+      got = await source(old); assert.equal(got.view, view); assert.deepEqual(got.views, { vertical: view, square: view }); assert.deepEqual((await framing.framingForWorker(await row(old)))?.vertical, f);
+    }
     // One person all along, and one we know nothing of: no choice, as before.
     const solo = await make(rec.id); await tell(solo, nobody, [A]); got = await source(solo); assert.equal(got.view, null); assert.deepEqual(got.views, {}); assert.equal((await listed(solo)).view, undefined); assert.equal((await listed(solo)).views, undefined);
     assert.equal((await call("PUT", `/api/host/clips/${solo}/edit`, { view: "both" })).body.part, "view");
