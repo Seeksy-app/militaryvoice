@@ -32,7 +32,9 @@ const PLACES: { label: string; pos: number | null }[] = [
   { label: "Automatic", pos: null }, { label: "Top", pos: 0.24 }, { label: "Middle", pos: 0.5 }, { label: "Lower third", pos: 0.82 }, { label: "Bottom", pos: 0.9 },
 ];
 /** The server keeps a clip's ends in whole seconds, from 5 seconds to 3 minutes. */
-const SHORTEST = 5, LONGEST = 180, MORE = 15, STRIP = 9;
+const SHORTEST = 5, LONGEST = 180, MORE = 15;
+/** Pictures in the timeline: more where it runs the whole width. */
+const FEW = 9, MANY = 16;
 /** Since when captions nobody moved can sit between two people (the clip maker restarted on d1351fc1). */
 const OFF_FACES = Date.parse("2026-12-23T16:52:00Z");
 const FADE = "linear-gradient(to bottom, transparent, #000 5px, #000 calc(100% - 5px), transparent)";
@@ -87,9 +89,10 @@ export function EditClipDialog({ c, open, onOpenChange, tab: first = "trim" }: {
   return (
     <>
       <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : close())}>
-        <DialogContent className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 outline-none max-sm:h-[100dvh] max-sm:max-h-none max-sm:rounded-none max-sm:border-0 sm:max-w-3xl" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} data-testid="edit-clip">
-          <DialogHeader className="px-4 pt-4 text-left sm:px-6 sm:pt-5">
-            <div className="flex items-baseline justify-between gap-3 pr-8">
+        <DialogContent className="flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 outline-none max-sm:h-[100dvh] max-sm:max-h-none max-sm:rounded-none max-sm:border-0 sm:h-[min(calc(100dvh-1.5rem),max(92dvh,53rem))] sm:max-h-none sm:max-w-[min(80rem,calc(100vw-3rem))]" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement | null)?.focus(); }} data-testid="edit-clip">
+          {/* One line with the tabs where there's room: the height goes to the clip. */}
+          <DialogHeader className="px-4 pt-4 text-left sm:px-6 md:pointer-events-none md:absolute md:inset-x-0 md:top-0 md:h-[52px] md:justify-center md:py-0">
+            <div className="flex items-baseline justify-between gap-3 pr-8 md:items-center md:[&>*]:pointer-events-auto">
               <DialogTitle>Edit clip</DialogTitle>
               <a href={`/help/${HELP[tab]}`} target="_blank" rel="noopener" className="text-[13px] font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="edit-clip-help">How it works</a>
             </div>
@@ -318,6 +321,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const canvas = useRef<HTMLCanvasElement>(null);
   const [head, setHead] = useState(fin.from + Math.min(long / 4, first[0]));
   const [playing, setPlaying] = useState(false);
+  /** Another moment to look at on Picture and on Text: it changes nothing. In seconds of the recording. */
+  const [peek, setPeek] = useState<number | null>(null);
+  const peekAt = peek === null || peek < cut[0] || peek >= cut[1] ? null : peek;
   const fins = useRef<Shapes<Promise<Loaded>>>({});
   const openFin = (s: ClipShape) => (fins.current[s] ??= load(c.id, s).catch((e) => { delete fins.current[s]; throw e; }));
   useEffect(() => () => { for (const l of Object.values(fins.current)) void l.then(drop, () => {}); }, []);
@@ -348,13 +354,13 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
       return { key: `trim|${raw}|${words}|${head.toFixed(1)}|${raw && shape !== "wide" && cuts === false ? JSON.stringify(willShow(shape).frames) : cuts}`, need: [raw ? rawKey(head) : finKey(shape, head - fin.from)], draw: ([f]) => { if (raw) drawRaw(f); else { const g = canvas.current!.getContext("2d")!; g.drawImage(f, 0, 0, W, H); topOff(g); } } };
     }
     if (tab === "picture" ? !orig : false) return null;
-    if (clean) { const t = fin.from + momentsOf(shape, false)[0]; return { key: `text|${words}|${t}|${shape === "wide" ? "" : JSON.stringify(willShow(shape).frames)}`, need: [rawKey(t)], draw: ([f]) => drawRaw(f) }; }
+    if (clean) { const t = peekAt ?? fin.from + momentsOf(shape, false)[0]; return { key: `text|${words}|${t}|${shape === "wide" ? "" : JSON.stringify(willShow(shape).frames)}`, need: [rawKey(t)], draw: ([f]) => drawRaw(f) }; }
     if ((tab === "picture" && !unset) || (tab === "thumb" && fromFrames(shape))) {
-      const f = framesNow(shape), ts = momentsOf(shape, true).map((t) => rawKey(fin.from + t));
+      const f = framesNow(shape), ts = tab === "picture" && peekAt !== null ? [rawKey(peekAt)] : momentsOf(shape, true).map((t) => rawKey(fin.from + t));
       return { key: `placed|${words}|${ts}|${JSON.stringify(f)}`, need: ts, draw: (got) => { drawPlaced(canvas.current!, shape, f, roomsIn(shape, way), f.map((_, i) => got[i] ?? got[0]), band ?? orig!.band); } };
     }
-    const ts = momentsOf(shape, false);
-    return { key: `fin|${words}|${ts}|${split?.at}`, need: ts.map((t) => finKey(shape, t)), draw: ([a, b]) => { join(canvas.current!, a, b ?? a, split, captionBand(shape, captionLook(c))); topOff(canvas.current!.getContext("2d")!); } };
+    const ts = tab !== "thumb" && peekAt !== null && peekAt >= fin.from && peekAt < fin.to ? [Math.round((peekAt - fin.from) * 10) / 10] : momentsOf(shape, false);
+    return { key: `fin|${words}|${ts}|${split?.at}`, need: ts.map((t) => finKey(shape, t)), draw: ([a, b]) => { join(canvas.current!, a, b ?? a, b ? split : null, captionBand(shape, captionLook(c))); topOff(canvas.current!.getContext("2d")!); } };
   };
   const job = useRef<Job | null>(null);
   job.current = makeJob();
@@ -470,7 +476,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const track = useRef<HTMLDivElement>(null);
   const timeAt = (e: PointerEvent) => { const b = track.current!.getBoundingClientRect(); return win[0] + Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)) * (win[1] - win[0]); };
   const scrub = (e: PointerEvent) => { stopper.current(); setHead(Math.round(timeAt(e) * 10) / 10); };
-  const trimStrip = useStrip(tab === "trim" && (!!src || noOrig), `${win}|${noOrig}`, () => (noOrig ? load(c.id, shapes[0]) : loadUrl(src!.url, "wide")), win.map((t) => t - (noOrig ? fin.from : 0)) as [number, number]);
+  const small = useSmall(), many = small ? FEW : MANY;
+  const trimStrip = useStrip(many, (tab === "trim" || (!small && tab !== "thumb")) && (!!src || noOrig), `${win}|${noOrig}|${many}`, () => (noOrig ? load(c.id, shapes[0]) : loadUrl(src!.url, "wide")), win.map((t) => t - (noOrig ? fin.from : 0)) as [number, number]);
 
   // ---- The thumbnail's moment.
   const now = split ? pair[who === 1 ? 1 : 0] : oneOf(shape);
@@ -483,8 +490,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     setPicked({ own: picked?.own ?? null, pair: who === "both" ? [v, v] : who === 0 ? [v, other(1)] : [other(0), v] });
   };
   const fromHere = head > fin.from && head < fin.to && fin.ok;
+  const peekTo = (e: PointerEvent) => setPeek(Math.round(Math.max(cut[0], Math.min(cut[1] - 0.1, timeAt(e))) * 10) / 10);
   const useHead = () => { const v = Math.round((head - fin.from) * 10) / 10; stopper.current(); setMine(null); setPicked({ pair: [v, v], own: v }); setTab("thumb"); };
-  const momentStrip = useStrip(tab === "thumb" && !mine, `${shape}|${lo}|${hi}`, () => load(c.id, shape), [lo, hi]);
+  const momentStrip = useStrip(many, tab === "thumb" && !(mine && small), `${shape}|${lo}|${hi}|${many}`, () => load(c.id, shape), [lo, hi]);
   const upload = (f: File) => {
     const url = URL.createObjectURL(f), img = new Image();
     img.onload = () => setMine(img);
@@ -652,8 +660,30 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
       onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) trim(i, timeAt(e)); }}
       onPointerUp={() => roomFor(cut)} onPointerCancel={() => roomFor(cut)}
       onKeyDown={(e) => { const by = e.key === "ArrowLeft" || e.key === "ArrowDown" ? -1 : e.key === "ArrowRight" || e.key === "ArrowUp" ? 1 : 0; if (by) { e.preventDefault(); trim(i, cut[i] + by, true); } }}
-      className={`absolute inset-y-0 z-10 flex w-[18px] cursor-ew-resize touch-none items-center justify-center bg-[#F0A71F] text-[#1a1200] outline-none before:absolute before:inset-y-0 before:w-9 before:content-[''] focus-visible:ring-2 focus-visible:ring-[#053877] dark:focus-visible:ring-white ${i ? "rounded-r-md before:left-0" : "rounded-l-md before:right-0"}`}
-      style={i ? { left: `${pc(cut[1])}%` } : { left: `calc(${pc(cut[0])}% - 18px)` }} data-testid={i ? "clip-trim-to" : "clip-trim-from"}><GripVertical className="h-4 w-4" /></div>
+      className={`absolute inset-y-0 z-10 flex w-[18px] sm:w-6 cursor-ew-resize touch-none items-center justify-center bg-[#F0A71F] text-[#1a1200] outline-none before:absolute before:inset-y-0 before:w-9 sm:before:w-11 before:content-[''] focus-visible:ring-2 focus-visible:ring-[#053877] dark:focus-visible:ring-white ${i ? "rounded-r-md before:left-0" : "rounded-l-md before:right-0"}`}
+      style={i ? { left: `${pc(cut[1])}%` } : { left: `calc(${pc(cut[0])}% - ${small ? 18 : 24}px)` }} data-testid={i ? "clip-trim-to" : "clip-trim-from"}><GripVertical className="h-4 w-4 sm:h-5 sm:w-5" /></div>
+  );
+  const momentTop = <div className="mb-1.5 flex min-h-[20px] items-center justify-between gap-2 text-[13px]"><span className="font-semibold">Pick a moment</span><span className="tabular-nums text-muted-foreground" data-testid="clip-picture-time">{lost ? "" : clock(now)}</span></div>;
+  const trimTop = <div className="flex min-h-[20px] items-center justify-between gap-2 text-[13px]"><span className="text-balance font-semibold">{canGrow ? "Drag the ends in to cut, or out for more" : "Drag the ends in to cut"}</span>{trimmed && <Reset id="clip-trim-reset" onClick={() => { stopper.current(); setCut(base.cut); setHead(base.cut[0]); }} />}</div>;
+  /**
+   * The timeline, the whole width under the clip and its controls (Andrew via PM, 24 Dec: "Let's use more of our frame to allow editing").
+   * There on every tab, so the clip keeps its size and place: Trim cuts on it, Thumbnail picks a moment, Picture and Text look at another.
+   */
+  const thumbTab = tab === "thumb", looking = tab === "picture" || tab === "text", from0 = fin.from + now, needle = thumbTab ? (hi > lo ? ((now - lo) / (hi - lo)) * 100 : 0) : pc(tab === "trim" ? head : peekAt ?? from0);
+  const onFilm = (e: PointerEvent) => (thumbTab ? move(lo + (timeAt(e) - win[0]) / (win[1] - win[0]) * (hi - lo)) : looking ? peekTo(e) : scrub(e));
+  const strip = (!small || tab === "trim" || (thumbTab && !mine)) && (
+    <div {...(still ? { inert: "" } : {})} className={`shrink-0 max-sm:px-4 max-sm:pt-4 sm:col-span-2 sm:row-start-3 sm:pb-3 sm:pt-2.5 ${updating ? "pointer-events-none opacity-45" : ""}`} data-testid="edit-clip-film">
+      {small && (tab === "trim" ? <div className="mb-1.5">{trimTop}</div> : momentTop)}
+      <div className="rounded-md bg-muted px-[18px] sm:px-6">
+        <div ref={track} className="relative h-14 cursor-pointer touch-none outline-none focus-visible:ring-2 focus-visible:ring-[#053877] dark:focus-visible:ring-white sm:h-[clamp(2.75rem,6.6dvh,4.5rem)]" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); onFilm(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) onFilm(e); }} {...(looking && !still ? { role: "slider", tabIndex: 0, "aria-label": "Look at another moment", "aria-valuemin": cut[0], "aria-valuemax": cut[1], "aria-valuenow": peekAt ?? from0, "aria-valuetext": at(peekAt ?? from0), onKeyDown: (e: KeyboardEvent) => { const by = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0; if (by) { e.preventDefault(); setPeek(Math.round(Math.max(cut[0], Math.min(cut[1] - 0.1, (peekAt ?? from0) + by)) * 10) / 10); } } } : {})} data-testid={thumbTab ? "clip-picture-strip" : "clip-trim-strip"}>
+          <div className="absolute inset-0 flex gap-px overflow-hidden">{Array.from({ length: many }, (_, i) => { const f = (thumbTab ? momentStrip : trimStrip)[i]; return <span key={i} className="relative min-w-0 flex-1 overflow-hidden">{f && <Crop src={f.src} box={thumbTab ? (split && who !== "both" ? box : [0, top, 1, 1 - top]) : noOrig || !orig ? [0, 0, 1, 1] : (({ x, y, w, h }) => [x, y, w, h])(apart ? apart[i % 2] : orig.one)} ratio={f.ratio} />}</span>; })}</div>
+          {!thumbTab && <><span className="absolute inset-y-0 left-0 bg-background/75" style={{ width: `${pc(cut[0])}%` }} /><span className="absolute inset-y-0 right-0 bg-background/75" style={{ width: `${100 - pc(cut[1])}%` }} /></>}
+          {tab === "trim" && <span className="pointer-events-none absolute inset-y-0 border-y-[3px] border-[#F0A71F]" style={{ left: `${pc(cut[0])}%`, right: `${100 - pc(cut[1])}%` }} />}
+          {!(thumbTab && (mine || lost)) && !(tab === "picture" && noOrig) && <span className="pointer-events-none absolute -inset-y-1 z-20 -ml-px w-[3px] rounded-full bg-white shadow-[0_0_0_1px_rgba(0,0,0,.55)]" style={{ left: `${needle}%` }} data-testid="clip-trim-head" />}
+          {tab === "trim" && <>{handle(0)}{handle(1)}</>}
+        </div>
+      </div>
+    </div>
   );
   const noRecording = <div className="rounded-md border border-border p-3 text-[13px]" data-testid="clip-adjust-failed">
     <p className="text-pretty">We couldn't open the recording this clip came from.</p>
@@ -662,17 +692,17 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
 
   return (
     <>
-      <div className="mt-2 flex gap-5 border-b border-border px-4 max-sm:justify-between max-sm:gap-2 sm:px-6" role="tablist" aria-label="Edit clip">
+      <div className="mt-2 flex shrink-0 gap-5 border-b border-border px-4 max-sm:justify-between max-sm:gap-2 sm:px-6 md:mt-0 md:pl-36" role="tablist" aria-label="Edit clip">
         {TABS.filter(([k]) => k !== "thumb" || pictures).map(([k, n]) => (
-          <button key={k} type="button" role="tab" id={`edit-clip-${k}`} aria-selected={tab === k} aria-controls="edit-clip-panel" onClick={() => setTab(k)} className={`-mb-px flex min-h-[44px] items-center gap-1.5 whitespace-nowrap border-b-2 text-[13px] font-semibold sm:min-h-[40px] sm:text-sm ${tab === k ? "border-[#053877] text-foreground dark:border-white" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`edit-clip-tab-${k}`}>
+          <button key={k} type="button" role="tab" id={`edit-clip-${k}`} aria-selected={tab === k} aria-controls="edit-clip-panel" onClick={() => setTab(k)} className={`-mb-px flex min-h-[44px] items-center gap-1.5 whitespace-nowrap border-b-2 text-[13px] font-semibold sm:min-h-[40px] sm:text-sm md:min-h-[52px] ${tab === k ? "border-[#053877] text-foreground dark:border-white" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`edit-clip-tab-${k}`}>
             {n}{changed[k] && !updating && <span className="h-1.5 w-1.5 rounded-full bg-[#F0A71F]" role="img" aria-label="not saved yet" title="Not saved yet" data-testid={`edit-clip-dot-${k}`} />}
           </button>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[auto_minmax(0,1fr)] sm:grid-cols-[minmax(0,10fr)_minmax(0,11fr)] sm:grid-rows-1">
+      <div className="flex min-h-0 flex-1 flex-col sm:grid sm:grid-cols-[minmax(0,1fr)_18rem] sm:grid-rows-[auto_minmax(0,1fr)_auto] sm:gap-x-6 sm:px-6 sm:pt-3 lg:grid-cols-[minmax(0,1fr)_24rem]">
         {/* The clip: always here, whatever tab. One area for every shape, so nothing else moves when they switch. */}
-        <div className="flex min-w-0 flex-col gap-2 px-4 pt-3 sm:gap-3 sm:py-5 sm:pl-6 sm:pr-0">
-          <div className="flex h-[min(36dvh,19rem)] items-center justify-center rounded-md bg-muted [container-type:size] sm:h-[min(56vh,27rem)]" data-testid="edit-clip-stage">
+        <div className="min-w-0 max-sm:px-4 max-sm:pt-3 sm:row-span-2">
+          <div className="flex h-[min(36dvh,19rem)] items-center justify-center rounded-md bg-muted [container-type:size] sm:h-full" data-testid="edit-clip-stage">
             <div ref={stage} className="relative shrink-0 overflow-hidden rounded-md bg-black" style={{ width: `min(100cqw, calc(100cqh * ${W / H}))`, aspectRatio: `${W} / ${H}`, containerType: "size" }}>
               {waiting && posterUrl(c, shape) && <img src={posterUrl(c, shape)} alt="" className="absolute inset-0 h-full w-full object-cover" />}
               <canvas ref={canvas} width={W} height={H} role="img" aria-label="The clip" className={`relative block h-full w-full ${drawn.shape === shape ? "" : "opacity-0"}`} data-testid="clip-picture-canvas" />
@@ -729,22 +759,13 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
               {broken === shape && drawn.shape !== shape && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 p-4 text-center text-[13px] text-white" data-testid="clip-picture-failed"><p>{shapes.length > 1 ? `We couldn't open the ${shape} video.` : "We couldn't open this clip's video."}</p><Button type="button" size="sm" variant="secondary" className="rounded-md" onClick={() => { setBroken(""); setNoOrig(false); setTries((n) => n + 1); }}>Try again</Button></div>}
             </div>
           </div>
-          {shapes.length > 1 && <Pick v={shape} set={setShape} label="Which shape" list={shapes.map((s) => [s, NAME[s]] as const)} id="clip-picture-shape" />}
         </div>
+        <div className="max-sm:px-4 max-sm:pt-2">{shapes.length > 1 && <Pick v={shape} set={setShape} label="Which shape" list={shapes.map((s) => [s, NAME[s]] as const)} id="clip-picture-shape" />}</div>
+        {strip}
 
-        <div id="edit-clip-panel" role="tabpanel" aria-labelledby={`edit-clip-${tab}`} {...(still ? { inert: "" } : {})} className={`flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-4 py-4 sm:max-h-[calc(56vh+7rem)] sm:px-6 sm:py-5 ${updating ? "pointer-events-none opacity-45" : ""}`} data-testid="edit-clip-panel">
+        <div id="edit-clip-panel" role="tabpanel" aria-labelledby={`edit-clip-${tab}`} {...(still ? { inert: "" } : {})} className={`flex min-h-0 min-w-0 flex-col gap-4 overflow-y-auto px-4 py-4 max-sm:flex-1 sm:-mx-1 sm:px-1 sm:py-4 ${updating ? "pointer-events-none opacity-45" : ""}`} data-testid="edit-clip-panel">
           {tab === "trim" && <>
-            <Row label={canGrow ? "Drag the ends in to cut, or out for more" : "Drag the ends in to cut"} side={trimmed && <Reset id="clip-trim-reset" onClick={() => { stopper.current(); setCut(base.cut); setHead(base.cut[0]); }} />}>
-              <div className="rounded-md bg-muted px-[18px]">
-                <div ref={track} className="relative h-14 cursor-pointer touch-none" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); scrub(e); }} onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) scrub(e); }} data-testid="clip-trim-strip">
-                  <div className="absolute inset-0 flex gap-px overflow-hidden">{Array.from({ length: STRIP }, (_, i) => <span key={i} className="relative min-w-0 flex-1 overflow-hidden">{trimStrip[i] && <Crop src={trimStrip[i].src} box={noOrig || !orig ? [0, 0, 1, 1] : (({ x, y, w, h }) => [x, y, w, h])(apart ? apart[i % 2] : orig.one)} ratio={trimStrip[i].ratio} />}</span>)}</div>
-                  <span className="absolute inset-y-0 left-0 bg-background/75" style={{ width: `${pc(cut[0])}%` }} /><span className="absolute inset-y-0 right-0 bg-background/75" style={{ width: `${100 - pc(cut[1])}%` }} />
-                  <span className="pointer-events-none absolute inset-y-0 border-y-[3px] border-[#F0A71F]" style={{ left: `${pc(cut[0])}%`, right: `${100 - pc(cut[1])}%` }} />
-                  <span className="pointer-events-none absolute -inset-y-1 z-20 -ml-px w-[3px] rounded-full bg-white shadow-[0_0_0_1px_rgba(0,0,0,.55)]" style={{ left: `${pc(head)}%` }} data-testid="clip-trim-head" />
-                  {handle(0)}{handle(1)}
-                </div>
-              </div>
-            </Row>
+            {!small && trimTop}
             <div className="grid grid-cols-2 gap-5 sm:gap-6">
               {([[0, "Starts at", "Start here", ArrowLeftToLine, "start"], [1, "Ends at", "End here", ArrowRightToLine, "end"]] as const).map(([i, n, b, I, id]) => (
                 <div key={i} className="min-w-0">
@@ -811,7 +832,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
               </div>
               {sample && look.pos == null && <p className="mt-2 text-pretty text-[13px] text-muted-foreground" data-testid="caption-auto">We pick the best spot, so they may sit higher or lower.</p>}
             </div>
-            <div className="border-t border-border pt-4"><label htmlFor={`clip-caption-${c.id}`} className="mb-1.5 block text-[13px] font-semibold">Caption for your posts</label><Textarea id={`clip-caption-${c.id}`} value={caption} maxLength={2200} onChange={(e) => setCaption(e.target.value)} placeholder="What you'd write when you post this clip" className="min-h-[68px]" data-testid="input-clip-caption" /></div>
+            <div className="border-t border-border pt-4"><label htmlFor={`clip-caption-${c.id}`} className="mb-1.5 block text-[13px] font-semibold">Caption for your posts</label><Textarea id={`clip-caption-${c.id}`} value={caption} maxLength={2200} onChange={(e) => setCaption(e.target.value)} placeholder="What to say when you post it" className="min-h-[68px]" data-testid="input-clip-caption" /></div>
           </>}
 
           {tab === "thumb" && <>
@@ -822,19 +843,14 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
             {mine ? <div data-testid="clip-picture-mine"><p className="text-[13px] font-semibold">Your picture</p><p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">It fills the frame, so the edges may be cut off{shapes.length > 1 ? ". Check each shape." : "."}</p></div> : <>
               {/* Kept in place on a shape that shows both together: one moment there is both people's. */}
               {shapes.some(splitOf) && <Row label="Whose picture?"><Pick v={split ? who : "both"} set={(i) => { if (split || i === "both") setWho(i as 0 | 1 | "both"); }} label="Whose picture" list={split ? [[0, people[0]], [1, people[1]], ["both", "Both"]] : [["both", "Both"]]} id="clip-picture-who" /></Row>}
-              <Row label="Pick a moment" side={<span className="tabular-nums text-muted-foreground" data-testid="clip-picture-time">{lost ? "" : clock(now)}</span>}>
-                <div className="flex h-14 gap-0.5 overflow-hidden rounded-md bg-muted" data-testid="clip-picture-strip">
-                  {Array.from({ length: STRIP }, (_, i) => momentStrip[i]).map((f, i) => !f ? <span key={i} className="min-w-0 flex-1" /> : (
-                    <button key={i} type="button" onClick={() => move(f.t)} aria-label={`Go to ${clock(f.t)}`} className="relative min-w-0 flex-1 overflow-hidden bg-black"><Crop src={f.src} box={split && who !== "both" ? box : [0, top, 1, 1 - top]} ratio={f.ratio} /></button>
-                  ))}
-                </div>
-                <div className="mt-3 flex items-center gap-2">
+              <div className="min-w-0">{!small && momentTop}
+                <div className="flex items-center gap-2">
                   <button type="button" onClick={() => move(now - 0.2)} aria-label="A little earlier" className={ROUND} data-testid="clip-picture-earlier"><ChevronLeft className="h-4 w-4" /></button>
                   <input type="range" min={lo} max={Math.max(lo + 0.1, hi - 0.1)} step={0.1} value={now} onChange={(e) => move(Number(e.target.value))} aria-label="Moment in the clip" aria-valuetext={clock(now)} className="mv-range min-w-0 flex-1 bg-muted" data-testid="clip-picture-slider" />
                   <button type="button" onClick={() => move(now + 0.2)} aria-label="A little later" className={ROUND} data-testid="clip-picture-later"><ChevronRight className="h-4 w-4" /></button>
                 </div>
                 <p className={`mt-2 text-pretty text-[13px] ${lost ? "font-semibold" : "text-muted-foreground"}`} data-testid="clip-picture-hint">{lost ? "That moment is trimmed off now. Pick another, or we'll pick one for you." : "Eyes shut? Press an arrow to move a blink's length."}</p>
-              </Row>
+              </div>
             </>}
             <div className="flex flex-wrap items-center gap-x-5">
               {!mine && <button type="button" onClick={() => setTab("picture")} className={LINK} data-testid="clip-picture-adjust"><Move className="h-4 w-4" /> Adjust the picture</button>}
@@ -849,7 +865,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
         </div>
       </div>
 
-      <div className="flex min-h-[64px] items-center justify-between gap-4 border-t border-border bg-background px-4 py-3 sm:px-6" data-testid="edit-clip-foot">
+      <div className="flex min-h-[64px] shrink-0 items-center justify-between gap-4 border-t border-border bg-background px-4 py-3 sm:min-h-[56px] sm:px-6 sm:py-2" data-testid="edit-clip-foot">
         {updating ? <>
           <p className="flex min-w-0 items-center gap-2.5 text-[13px]" role="status"><Loader2 className="h-4 w-4 shrink-0 animate-spin" /><span><b>Updating your clip…</b> <span className="text-muted-foreground max-sm:block">The old one stays until it's ready.</span></span></p>
           <Button type="button" variant="outline" className="shrink-0 rounded-md" onClick={onDone} data-testid="edit-clip-close">Close</Button>
@@ -866,11 +882,18 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   );
 }
 
+/** A phone: the timeline sits between the clip and its controls, and only where it's needed. */
+function useSmall() {
+  const [small, setSmall] = useState(() => matchMedia("(max-width: 639px)").matches);
+  useEffect(() => { const m = matchMedia("(max-width: 639px)"), f = () => setSmall(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
+  return small;
+}
+
 type Still = { t: number; src: string; ratio: number };
-/** Nine small frames across a stretch of a video, in a copy of its own so it never holds up the picture. Kept, so a tab they come back to is ready. */
-function useStrip(on: boolean, key: string, open: () => Promise<Loaded>, [from, to]: [number, number]): Still[] {
+/** Small frames across a stretch of a video, in a copy of its own so it never holds up the picture. Kept, so a tab they come back to is ready. */
+function useStrip(many: number, on: boolean, key: string, open: () => Promise<Loaded>, [from, to]: [number, number]): Still[] {
   const [got, setGot] = useState<Record<string, Still[]>>({});
-  const full = (got[key]?.length ?? 0) >= STRIP;
+  const full = (got[key]?.length ?? 0) >= many;
   useEffect(() => {
     if (!on || full) return;
     let off = false, l: Loaded | null = null;
@@ -880,8 +903,8 @@ function useStrip(on: boolean, key: string, open: () => Promise<Loaded>, [from, 
         const small = document.createElement("canvas"), ratio = l.el.videoWidth / l.el.videoHeight;
         small.width = Math.round(Math.sqrt(120_000 * ratio)); small.height = Math.round(small.width / ratio);
         const out: Still[] = [];
-        for (let i = 0; i < STRIP && !off; i++) {
-          const t = Math.round((from + ((i + 0.5) / STRIP) * (to - from)) * 10) / 10;
+        for (let i = 0; i < many && !off; i++) {
+          const t = Math.round((from + ((i + 0.5) / many) * (to - from)) * 10) / 10;
           await seek(l, t);
           small.getContext("2d")!.drawImage(l.el, 0, 0, small.width, small.height);
           out.push({ t, src: small.toDataURL("image/jpeg", 0.8), ratio });
@@ -900,7 +923,7 @@ function useStrip(on: boolean, key: string, open: () => Promise<Loaded>, [from, 
 function Crop({ src, box: [x, y, w, h], ratio }: { src: string; box: [number, number, number, number]; ratio: number }) {
   const tile = useRef<HTMLSpanElement>(null);
   const [size, setSize] = useState<[number, number]>([40, 56]);
-  useEffect(() => { const e = tile.current; if (e) setSize([e.clientWidth, e.clientHeight]); }, [w, h]);
+  useEffect(() => { const e = tile.current!, o = new ResizeObserver(() => setSize((z) => (z[0] === e.clientWidth && z[1] === e.clientHeight ? z : [e.clientWidth, e.clientHeight]))); o.observe(e); return () => o.disconnect(); }, []);
   const tall = Math.max(size[0] / (w * ratio), size[1] / h), across = tall * ratio; // the whole still, so the part covers the tile
   return (
     <span ref={tile} className="absolute inset-0 block overflow-hidden">

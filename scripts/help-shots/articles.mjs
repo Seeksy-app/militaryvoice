@@ -1798,13 +1798,13 @@ const pickThumbnail = {
     const pb = await more.boundingBox();
     await shoot(n(2), { area: { x: 270, y: Math.max(0, pb.y - 330), width: 760, height: 330 + pb.height + 50 }, marks: await mark(more) });
     await (await editClipMenu({ page, mark, shoot })).click();
-    const win = page.getByTestId("edit-clip"), tab = page.getByTestId("edit-clip-tab-thumb"), strip = page.getByTestId("clip-picture-strip"), pics = strip.locator("button");
+    const win = page.getByTestId("edit-clip"), tab = page.getByTestId("edit-clip-tab-thumb"), strip = page.getByTestId("clip-picture-strip"), pics = strip.locator("img");
     await tab.click();
     await pics.nth(8).waitFor();
     await page.waitForTimeout(700);
     const both2 = async (i, marks, around = marks[0]) => { await shoot(n(i), { area: win, marks: await mark(...marks) }); await shootPhone(n(i), { around, marks }); };
     await both2(3, [tab]);
-    await pics.nth(3).click();
+    { const b = await strip.boundingBox(); await page.mouse.click(b.x + b.width * 0.35, b.y + b.height / 2); }
     await page.waitForTimeout(600);
     await both2(4, [strip]);
     const back = page.getByTestId("clip-picture-earlier"), on = page.getByTestId("clip-picture-later");

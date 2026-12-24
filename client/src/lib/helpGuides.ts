@@ -827,7 +827,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "In the menu, under **Pōstify**, press **Clips**.", shot: "pick-a-clip-thumbnail-1.webp", alt: "The menu, with Clips highlighted under Pōstify" },
       { text: "On the clip, press **⋯**.", shot: "pick-a-clip-thumbnail-2.webp", alt: "A clip, with its ⋯ button highlighted" },
       { text: "Press **Edit clip**. At the top, press **Thumbnail**.", shot: "pick-a-clip-thumbnail-3.webp", alt: "Edit clip, with the Thumbnail tab highlighted" },
-      { text: "Under **Pick a moment**, press a small picture or drag the slider. Or press **Upload your own** to use a JPG or PNG.", shot: "pick-a-clip-thumbnail-4.webp", alt: "The Thumbnail tab, with the row of small pictures highlighted" },
+      { text: "Press one of the small pictures in the strip, or drag the slider under **Pick a moment**. Or press **Upload your own** to use a JPG or PNG.", shot: "pick-a-clip-thumbnail-4.webp", alt: "The Thumbnail tab, with the row of small pictures highlighted" },
       { text: "Eyes shut? Press **‹** or **›** beside the slider to move a blink's length.", shot: "pick-a-clip-thumbnail-5.webp", alt: "The Thumbnail tab, with the two arrows beside the slider highlighted" },
       { text: "Press **Save thumbnail**. It's saved for every shape, and it goes out when you post the clip.", shot: "pick-a-clip-thumbnail-6.webp", alt: "The Thumbnail tab, with Save thumbnail highlighted" },
     ],
@@ -864,6 +864,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["It says the video won't change", "The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press **Save thumbnail** to save it."],
       ["You don't like how it looks", "Press **Reset**. It goes back to the way we framed it. If the clip has two people, both come back."],
       ["Nobody is picked under **Who's in it?**", "We weren't sure who the finished video shows. Press **Both people** or **Just the speaker**. Then press **Update clip**."],
+      ["You want to check the rest of the clip", "On a computer, press the strip of small pictures under the clip to look at another moment. It changes nothing."],
     ],
     related: [
       { title: "Pick a clip's thumbnail", href: "/help/pick-a-clip-thumbnail" },

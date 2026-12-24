@@ -6313,7 +6313,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 Step 4: Under Pick a moment, press a small picture or drag the slider. Or press Upload your own to use a JPG or PNG."
+    "4 Step 4: Press one of the small pictures in the strip, or drag the slider under Pick a moment. Or press Upload your own to use a JPG or PNG."
    ],
    [
     "li",
@@ -6487,6 +6487,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "dd",
     "We weren't sure who the finished video shows. Press Both people or Just the speaker. Then press Update clip."
+   ],
+   [
+    "dt",
+    "You want to check the rest of the clip"
+   ],
+   [
+    "dd",
+    "On a computer, press the strip of small pictures under the clip to look at another moment. It changes nothing."
    ],
    [
     "h2",
