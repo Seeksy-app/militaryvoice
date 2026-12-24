@@ -2,99 +2,29 @@ import type { Part } from "@shared/clipFraming";
 import { apiRequest } from "@/lib/queryClient";
 import type { ClipShape, PosterSplit } from "@/lib/clipPoster";
 import { findPeople, oneView, roomsFor, type Source } from "@/lib/clipAdjust";
+import { NoPicture, drop, openVideo, pictureAt, seek, type Video } from "@/lib/frames";
+export { NoPicture, drop, seek };
 
 // Frames of a clip and of the recording it was cut from, for Edit clip: opened, moved to a moment, and drawn.
 export const SIZE: Record<ClipShape, [number, number]> = { vertical: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
 
-export type Loaded = { shape: ClipShape; el: HTMLVideoElement; d: number };
+export type Loaded = Video & { shape: ClipShape };
 /**
  * The recording the clip is cut from: its video, the title as the clip has it, and who is where. pair: two people's own parts of the
  * picture, first (left or top) one first. one: the part we show when it's one person, or when we can't tell them apart.
  */
 export type Original = { el: Loaded; band: CanvasImageSource | null; pair: [Part, Part] | null; one: Part; /** Somebody in the picture, to start on when we don't know our own framing. */ start: Part | null };
-const wait = (v: HTMLVideoElement, ev: string, ms: number) =>
-  new Promise<void>((yes, no) => {
-    const end = (f: () => void) => () => { clearTimeout(t); v.removeEventListener(ev, ok); v.removeEventListener("error", bad); f(); };
-    const ok = end(yes), bad = end(() => no(new Error("video")));
-    const t = setTimeout(bad, ms);
-    v.addEventListener(ev, ok, { once: true });
-    v.addEventListener("error", bad, { once: true });
-  });
 export async function load(id: number, shape: ClipShape): Promise<Loaded> {
   const { url } = (await (await apiRequest("GET", `/api/host/clips/${id}/video?shape=${shape}`)).json()) as { url: string };
   return loadUrl(url, shape);
 }
 export async function loadUrl(url: string, shape: ClipShape): Promise<Loaded> {
-  const el = document.createElement("video");
-  el.crossOrigin = "anonymous"; el.muted = true; el.playsInline = true; el.preload = "auto"; el.src = url;
-  await wait(el, "loadedmetadata", 20_000);
-  return { shape, el, d: Number.isFinite(el.duration) ? el.duration : 0 };
-}
-export const drop = (l: Loaded | null | undefined) => { if (l) { l.el.removeAttribute("src"); l.el.load(); } };
-/** The video wouldn't give a picture of that moment. */
-export class NoPicture extends Error { constructor() { super("no picture"); } }
-/** Something is drawn from it. A video with no frame to give leaves the canvas see-through; a black moment in it doesn't. */
-function drawn(v: HTMLVideoElement): boolean {
-  const g = Object.assign(document.createElement("canvas"), { width: 4, height: 4 }).getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(v, 0, 0, 4, 4);
-  return g.getImageData(0, 0, 4, 4).data.every((x, i) => i % 4 < 3 || x > 250);
-}
-/** The new frame is on, where the browser can tell. A page in the background isn't told, so not for long. */
-const shown = (v: HTMLVideoElement) => {
-  if (!v.requestVideoFrameCallback) return () => Promise.resolve();
-  let on = () => {};
-  const yes = new Promise<void>((r) => { on = r; }), id = v.requestVideoFrameCallback(() => on());
-  return () => { const t = setTimeout(() => { v.cancelVideoFrameCallback(id); on(); }, 300); return yes.then(() => clearTimeout(t)); };
-};
-async function jump(v: HTMLVideoElement, to: number) {
-  const there = wait(v, "seeked", 20_000), frame = shown(v);
-  v.currentTime = to;
-  await there; await frame();
-}
-/**
- * Safari says it's at a moment before it has the picture of it, when the video was only just opened: a square and a wide thumbnail saved
- * all black that way (PM, 23 Dec). The picture comes by itself in a while, and in half the time once the video plays, muted. A browser
- * that won't play it here still gets the wait.
- */
-async function bring(v: HTMLVideoElement) {
-  const until = performance.now() + 20_000;
-  v.muted = true;
-  void v.play().catch(() => {});
-  // Not muted anymore: they pressed Play on it, and it's theirs.
-  while (!drawn(v)) { if (!v.muted || v.error || performance.now() > until) { if (v.muted) v.pause(); throw new NoPicture(); } await new Promise((r) => setTimeout(r, 40)); }
-  v.pause();
-}
-export async function seek(l: Loaded, t: number) {
-  const v = l.el, to = Math.max(0, Math.min(t, l.d - 0.05)), away = () => Math.abs(v.currentTime - to) >= 0.01;
-  if (away() || v.readyState < 2) await jump(v, to);
-  for (let i = 0; !drawn(v); i++) {
-    if (i === 2) throw new NoPicture();
-    await bring(v);
-    if (away()) await jump(v, to);
-  }
-}
-/** One at a time on a video: two asking at once would get each other's moment. */
-const line = new WeakMap<HTMLVideoElement, Promise<unknown>>();
-function inLine<T>(v: HTMLVideoElement, go: () => Promise<T>): Promise<T> {
-  const next = (line.get(v) ?? Promise.resolve()).then(go, go);
-  line.set(v, next.catch(() => {}));
-  return next;
+  return { shape, ...(await openVideo(url)) };
 }
 /** One moment of the video, at the shape's full size. */
-export const frameAt = (l: Loaded, t: number): Promise<HTMLCanvasElement> => inLine(l.el, async () => {
-  await seek(l, t);
-  const [w, h] = SIZE[l.shape];
-  const c = document.createElement("canvas"); c.width = w; c.height = h;
-  c.getContext("2d")!.drawImage(l.el, 0, 0, w, h);
-  return c;
-});
+export const frameAt = (l: Loaded, t: number): Promise<HTMLCanvasElement> => pictureAt(l, t, ...SIZE[l.shape]);
 /** One moment of the recording, whole, at its own size. t: seconds into the recording. */
-export const shotAt = (o: Pick<Original, "el">, t: number): Promise<HTMLCanvasElement> => inLine(o.el.el, async () => {
-  await seek(o.el, t);
-  const v = o.el.el, c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
-  c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
-  return c;
-});
+export const shotAt = (o: Pick<Original, "el">, t: number): Promise<HTMLCanvasElement> => pictureAt(o.el, t, o.el.el.videoWidth, o.el.el.videoHeight);
 /** The color of a picture that's all one color, from `top` (a fraction of the height) down. null: there's something in it. */
 export function flatColor(c: HTMLCanvasElement, top = 0): number[] | null {
   const n = 32, g = Object.assign(document.createElement("canvas"), { width: n, height: n }).getContext("2d", { willReadFrequently: true })!, y = Math.ceil(top * c.height);

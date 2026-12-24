@@ -1,3 +1,5 @@
+import { drop, openVideo, pictureAt, type Video } from "@/lib/frames";
+
 /**
  * A still from a video, for its post's thumbnail.
  *
@@ -9,57 +11,31 @@
  * can't read the frame (an unreachable file, a storage without CORS).
  */
 export async function videoFrame(src: string, opts: { timeoutMs?: number; /** Which good moment to start from ("Another frame" steps on). */ start?: number; /** A clip: its titled opening frame first. */ clip?: boolean } = {}): Promise<Blob | null> {
-  const video = document.createElement("video");
-  video.crossOrigin = "anonymous";
-  video.muted = true;
-  video.playsInline = true;
-  video.preload = "auto";
-  const done = (b: Blob | null) => {
-    video.removeAttribute("src");
-    video.load();
-    return b;
-  };
-  const wait = (ev: string, ms: number) =>
-    new Promise<boolean>((resolve) => {
-      const t = setTimeout(() => { cleanup(); resolve(false); }, ms);
-      const ok = () => { cleanup(); resolve(true); };
-      const bad = () => { cleanup(); resolve(false); };
-      const cleanup = () => { clearTimeout(t); video.removeEventListener(ev, ok); video.removeEventListener("error", bad); };
-      video.addEventListener(ev, ok, { once: true });
-      video.addEventListener("error", bad, { once: true });
-    });
+  const deadline = Date.now() + (opts.timeoutMs ?? 30_000), left = () => deadline - Date.now();
+  let video: Video | null = null, fallback: Blob | null = null;
   try {
-    const deadline = Date.now() + (opts.timeoutMs ?? 30_000);
-    video.src = src;
-    if (!(await wait("loadedmetadata", 15_000))) return done(null);
-    const d = Number.isFinite(video.duration) ? video.duration : 0;
+    video = await openVideo(src, 15_000);
     // The good moments: about two minutes in on an episode (well past any intro), a tenth of the way in on a short
     // video, then on through it. "Another frame" starts further along the list and wraps.
-    const moments = goodMoments(d, opts.clip);
+    const moments = goodMoments(video.d, opts.clip);
     const from = ((opts.start ?? 0) % moments.length + moments.length) % moments.length;
-    const tries = [...moments.slice(from), ...moments.slice(0, from)];
-    const w = Math.min(1280, video.videoWidth || 1280);
-    const h = Math.round((w * (video.videoHeight || 720)) / (video.videoWidth || 1280));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) return done(null);
-    let fallback: Blob | null = null;
-    for (const t of tries) {
-      if (Date.now() > deadline) break;
-      video.currentTime = t;
-      if (!(await wait("seeked", Math.max(1000, deadline - Date.now())))) break;
-      ctx.drawImage(video, 0, 0, w, h);
-      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.86));
-      if (!blob) return done(null);
-      if (brightness(ctx, w, h) > 40) return done(blob);
+    const vw = video.el.videoWidth || 1280, w = Math.min(1280, vw), h = Math.round((w * (video.el.videoHeight || 720)) / vw);
+    for (const t of [...moments.slice(from), ...moments.slice(0, from)]) {
+      if (left() <= 0) break;
+      // A moment that gives no picture leaves time for the next one.
+      const c = await pictureAt(video, t, w, h, { ms: Math.min(15_000, Math.max(1000, left())) }).catch(() => null);
+      if (!c) { if (video.el.error) break; continue; }
+      const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg", 0.86));
+      if (!blob) return null;
+      if (brightness(c.getContext("2d")!, w, h) > 40) return blob;
       fallback = fallback ?? blob;
     }
-    return done(fallback);
+    return fallback;
   } catch {
     // A tainted canvas (no CORS) throws on read: no thumbnail rather than a broken post.
-    return done(null);
+    return null;
+  } finally {
+    drop(video);
   }
 }
 
