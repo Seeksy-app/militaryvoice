@@ -1382,6 +1382,7 @@ f When your guest answers, we email you their answers. They're also under Your i
 a In the menu, press Guests to open it, then press Booking page. It sits under Invite a guest, and the Settings link on Invite a guest goes straight there.
 b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
 c Check the Off box to turn your booking page on. It then reads On. Press Edit next to it to set your title and picture, your hours, how long, and the gap between meetings, then Save. The title and picture show only on your booking page.
+d Want it on your Social Bio Link? Open its Content tab, press Book a meeting, then pick My MilitaryVoices booking page, or add another link. Visitors see the block only when it has a link and, if it's your own booking page, that page is on.
 3 Find guests
 a In the menu, press Guests to open it, then press Find guests.
 b Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.

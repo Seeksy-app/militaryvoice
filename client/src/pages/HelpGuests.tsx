@@ -38,6 +38,7 @@ export default function HelpGuests() {
           <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Booking page</strong>. It sits under <strong>Invite a guest</strong>, and the <strong>Settings</strong> link on Invite a guest goes straight there.</HelpStep>
           <HelpStep k="b">Press <strong>Connect</strong> beside <strong>Your calendar</strong>, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.</HelpStep>
           <HelpStep k="c">Check the <strong>Off</strong> box to turn your booking page on. It then reads <strong>On</strong>. Press <strong>Edit</strong> next to it to set your title and picture, your hours, how long, and the gap between meetings, then <strong>Save</strong>. The title and picture show only on your booking page.</HelpStep>
+          <HelpStep k="d">Want it on your <strong>Social Bio Link</strong>? Open its <strong>Content</strong> tab, press <strong>Book a meeting</strong>, then pick <strong>My MilitaryVoices booking page</strong>, or add another link. Visitors see the block only when it has a link and, if it's your own booking page, that page is on.</HelpStep>
         </HelpSection>
 
         <HelpSection n={3} id="find" title="Find guests">

@@ -21,7 +21,7 @@ import { PlatformIcon, platformLabel, platformBackground } from "@/components/So
 import { ratesFor } from "@/components/BioBrandsView";
 import { BRANDS_SECTIONS, FAMILY_SECTIONS, arrange, type BioLayout, type BrandsSectionId, type FamilySectionId, CUTOUT_LAYOUTS, SWATCHES, TEMPLATES, TEMPLATE_ORDER, FONTS, bioPalette, musicEmbed, videoEmbed, onColor, promoCodes, type BioAlign, type BioPromoCode, type BioBackground, type BioFont, type BioTemplate, DEFAULT_PODCAST, type BioPodcastOptions, INTRO_VOICES, INTRO_SAYS, DEFAULT_POPUPS, type BioPopup, DEFAULT_BRANDS, DEFAULT_FAMILY, type BioBrands, type BioBrandsPublic, type BioFamily, type BioFamilyPublic, type BioPublic, type BioSection, type BioSectionType, type BioSocial, type BioTheme } from "@shared/bio";
 import type { ListenerQuestionRow, SocialPlatform } from "@shared/schema";
-import type { BookingSetup as BookingSetupData } from "@shared/booking";
+import { meetingBlock, type BookingSetup as BookingSetupData } from "@shared/booking";
 import { Radio as BookRadio, isOwnBooking } from "@/components/booking/bookingUi";
 import { LayoutTemplate, Contrast, Shapes, Paintbrush, Droplets, QrCode, ChevronLeft, ChevronRight, AtSign, X, Users, Heart, Lock, RefreshCw, Handshake, Droplet, Moon, Sun, Headphones, Sparkles, ArrowDown, ArrowUp, Calendar, Check, CheckCircle2, ChevronDown, Circle, Copy, ExternalLink, Eye, EyeOff, ImagePlus, Link2, Loader2, Mail, MessageCircle, Send, MessageSquare, Monitor, Palette, Play, Plus, Share2, Smartphone, Tablet, Tag, Trash2, Type, User, Video, Layers, Mic, Square, Smile, GripVertical, SeparatorHorizontal, AlignLeft, AlignCenter, AlignRight, Bold, Italic, Underline, Music, Crown } from "lucide-react";
 
@@ -1662,6 +1662,7 @@ function ContentTab({ d, change, view, knowledge, onPeek }: { d: Page; change: (
                 <button type="button" onClick={() => put(d.sections.filter((x) => x.id !== s.id), true)} className="rounded-full p-1.5 text-muted-foreground hover:bg-red-50 hover:text-destructive dark:hover:bg-red-950" aria-label="Delete"><Trash2 className="h-4 w-4" /></button>
                 <button type="button" onClick={f.toggle} className="rounded-full p-1.5 text-muted-foreground hover:bg-muted" aria-label={f.open ? "Close" : "Edit"}><ChevronDown className={`h-4 w-4 transition-transform ${f.open ? "rotate-180" : ""}`} /></button>
               </div>
+              {s.type === "meeting" && s.visible && <MeetingHidden url={s.url} handle={d.handle} />}
               {f.open && <div className="space-y-2 border-t border-border p-3">{s.type === "podcast" ? <PodcastOptions d={d} change={change} view={view} knowledge={knowledge} /> : <SectionEditor s={s} upd={(p) => upd(s.id, p)} />}</div>}
             </div>
           );
@@ -1885,6 +1886,13 @@ function PodcastOptions({ d, change, view, knowledge }: { d: Page; change: (p: P
   );
 }
 
+/** Under a Book a meeting block that visitors don't see: why, and what fixes it. Quiet until we know for sure. */
+function MeetingHidden({ url, handle }: { url: string; handle: string }) {
+  const { data: bk } = useQuery<BookingSetupData>({ queryKey: ["/api/host/booking"], retry: false, staleTime: 60_000 });
+  if (meetingBlock(url, handle, bk && !bk.on ? "off" : "open") !== "hidden") return null;
+  return <p className="px-3 pb-2.5 text-[12.5px] leading-snug text-[#8a5a00] [text-wrap:pretty] dark:text-[#F0A71F]" data-testid="meeting-hidden">Visitors can't see this yet. Add a link, or turn on your booking page.</p>;
+}
+
 /**
  * Book a meeting: their own MilitaryVoices booking page, or another link (Calendly or any scheduler). Andrew approved
  * the mockup, 29 Nov: "they all look good, A everywhere". Their own page is stored as its address, so nothing new to save.
@@ -1910,7 +1918,7 @@ export function MeetingFields({ s, upd }: { s: Extract<BioSection, { type: "meet
       <div className="space-y-2" role="radiogroup" aria-label="Where it books">
         {opt(mine, () => bk && upd({ url: bk.url }), "My MilitaryVoices booking page",
           bk ? <><span className="break-all">{pretty}</span> · <span className="whitespace-nowrap">{bk.length} min</span>{bk.calendar ? ", free times from your calendar" : ""}</> : "Guests pick a time you're free and meet you in your Studio.",
-          bk && <span className="block space-y-1 text-[12.5px]">{!bk.on && <span className="block text-[#8a5a00] dark:text-[#F0A71F]">Your booking page is off, so this block stays hidden until you turn it on.</span>}<Link href="/host/dashboard/booking-page" className="font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]">{bk.on ? "Change hours and length" : "Set it up and turn it on"}</Link></span>, "meeting-mine")}
+          bk && <span className="block text-[12.5px]"><Link href="/host/dashboard/booking-page" className="font-semibold text-[#053877] hover:underline dark:text-[#8ab4f8]">{bk.on ? "Change hours and length" : "Set it up and turn it on"}</Link></span>, "meeting-mine")}
         {opt(!mine, () => upd({ url: bk && isOwnBooking(other, bk.handle) ? "" : other }), "Another booking link", "Calendly or any other scheduler you already use.",
           <Input value={mine ? other : s.url} onChange={(e) => { setOther(e.target.value); upd({ url: e.target.value }); }} placeholder="https://calendly.com/…" />, "meeting-other")}
       </div>

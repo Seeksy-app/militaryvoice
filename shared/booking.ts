@@ -65,6 +65,22 @@ export function isOwnBooking(url: string | undefined, handle: string): boolean {
   } catch { return false; }
 }
 
+/** What we know of a creator's own booking page: still asking, it answered, it's switched off, or the ask itself failed. */
+export type BookingAnswer = "waiting" | "open" | "off" | "failed";
+
+/**
+ * What a visitor gets from a "Book a meeting" block (24 Dec 2026: a block with no link, or whose booking page is off,
+ * showed a heading that led nowhere). Only no link, or a page that says it's off, hides it for good. When the ask
+ * fails, the button still goes to the booking page.
+ *   hidden: nothing at all · link: another scheduler · days: their open days · button: just the way to their page
+ */
+export function meetingBlock(url: string | undefined, handle: string, booking: BookingAnswer): "hidden" | "link" | "days" | "button" {
+  // The same rule the server keeps a link by (httpUrl in server/bioPage.ts): anything else is saved as no link.
+  if (!/^https?:\/\/\S+$/i.test((url ?? "").trim())) return "hidden";
+  if (!isOwnBooking(url, handle)) return "link";
+  return booking === "open" ? "days" : booking === "failed" ? "button" : "hidden";
+}
+
 /** What the creator's settings screen reads (GET /api/host/booking). The calendar address itself never leaves the server. */
 export interface BookingSetup {
   handle: string;

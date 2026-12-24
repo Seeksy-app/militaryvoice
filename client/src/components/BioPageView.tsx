@@ -5,7 +5,7 @@ import { CUTOUT_LAYOUTS, DEFAULT_PODCAST, FONTS, bioPalette, musicEmbed, onColor
 import { useBioFont } from "@/lib/bioFont";
 import { topPhotoOf, useTopColor } from "@/lib/topColor";
 import type { SocialPlatform } from "@shared/schema";
-import type { OpenSlots } from "@shared/booking";
+import { meetingBlock, type BookingAnswer, type OpenSlots } from "@shared/booking";
 import { isOwnBooking } from "@/components/booking/bookingUi";
 import { SpotifyFollow } from "@/components/SpotifyFollow";
 
@@ -725,11 +725,12 @@ function Section({ s, btn, ink, sub, card, line, accent, preview, ev, handle = "
     );
   }
   if (s.type === "meeting" && isOwnBooking(s.url, handle)) return <OwnBooking s={s} handle={handle} btn={btn} sub={sub} card={card} line={line} accent={accent} preview={preview} ev={ev} />;
+  if (s.type === "meeting" && meetingBlock(s.url, handle, "waiting") === "hidden") return null;
   if (s.type === "meeting") return (
     <section className="rounded-2xl p-4 text-center" style={{ background: card, border: `1px solid ${line}` }}>
       <p className="flex items-center justify-center gap-1.5 text-sm font-semibold"><Calendar className="h-4 w-4" style={{ color: accent }} /> {s.title || "Book a time with me"}</p>
       {s.note && <p className="mt-1 text-sm" style={{ color: sub }}>{s.note}</p>}
-      {s.url && <a href={preview ? undefined : s.url} target="_blank" rel="noreferrer" onClick={() => ev("click", "Booking")} className="mt-3 block px-4 py-2.5 text-sm font-semibold" style={btn()}>Pick a time</a>}
+      <a href={preview ? undefined : s.url} target="_blank" rel="noreferrer" onClick={() => ev("click", "Booking")} className="mt-3 block px-4 py-2.5 text-sm font-semibold" style={btn()}>Pick a time</a>
     </section>
   );
   if (s.type === "text") {
@@ -746,32 +747,33 @@ function Section({ s, btn, ink, sub, card, line, accent, preview, ev, handle = "
 /**
  * Book a meeting, on their own MilitaryVoices booking page (Andrew approved the mockup, 29 Nov: "A everywhere"): the
  * next three days with a free time, each opening the booking page on that day, and See open times. Hidden while their
- * booking page is off, so a visitor never lands on "isn't on".
+ * booking page is off, so a visitor never lands on "isn't on". If the open times can't be read, See open times still shows.
  */
 function OwnBooking({ s, handle, btn, sub, card, line, accent, preview, ev }: { s: Extract<BioSection, { type: "meeting" }>; handle: string; btn: (primary?: boolean) => React.CSSProperties; sub: string; card: string; line: string; accent: string; preview: boolean; ev: Ev }) {
-  const [d, setD] = useState<OpenSlots | null | "off">(null);
+  const [d, setD] = useState<OpenSlots | null>(null);
+  const [is, setIs] = useState<BookingAnswer>("waiting");
   const [days, setDays] = useState<string[]>([]);
   useEffect(() => {
     let live = true;
     const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })();
-    const get = (month?: string) => fetch(`/api/book/${encodeURIComponent(handle)}?${new URLSearchParams({ ...(tz ? { tz } : {}), ...(month ? { month } : {}) })}`).then((r) => (r.ok ? (r.json() as Promise<OpenSlots>) : null));
+    const get = (month?: string): Promise<OpenSlots | "off" | null> => fetch(`/api/book/${encodeURIComponent(handle)}?${new URLSearchParams({ ...(tz ? { tz } : {}), ...(month ? { month } : {}) })}`).then(async (r) => (r.ok ? ((await r.json()) as OpenSlots) : r.status === 404 ? "off" : null));
     (async () => {
       const a = await get().catch(() => null);
       if (!live) return;
-      if (!a) return setD("off");
+      if (!a || a === "off") return setIs(a ?? "failed");
       let list = a.days.map((x) => x.date);
       if (list.length < 3 && !a.bookedOut) {
         const [y, m] = a.month.split("-").map(Number);
         const next = `${m === 12 ? y + 1 : y}-${String(m === 12 ? 1 : m + 1).padStart(2, "0")}`;
         const b = await get(next).catch(() => null);
-        if (b) list = list.concat(b.days.map((x) => x.date));
+        if (b && b !== "off") list = list.concat(b.days.map((x) => x.date));
       }
       if (!live) return;
-      setD(a); setDays(list.slice(0, 3));
+      setD(a); setIs("open"); setDays(list.slice(0, 3));
     })();
     return () => { live = false; };
   }, [handle]);
-  if (d === "off" || (d === null && !preview)) return null;
+  if (meetingBlock(s.url, handle, is) === "hidden" && !(preview && is === "waiting")) return null;
   const href = (day?: string) => (preview ? undefined : `/${handle}/book${day ? `?day=${day}` : ""}`);
   const wd = (x: string) => new Date(`${x}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "short" });
   return (

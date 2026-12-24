@@ -7272,6 +7272,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "c Check the Off box to turn your booking page on. It then reads On. Press Edit next to it to set your title and picture, your hours, how long, and the gap between meetings, then Save. The title and picture show only on your booking page."
    ],
    [
+    "p",
+    "d Want it on your Social Bio Link? Open its Content tab, press Book a meeting, then pick My MilitaryVoices booking page, or add another link. Visitors see the block only when it has a link and, if it's your own booking page, that page is on."
+   ],
+   [
     "h2",
     "3 Find guests"
    ],
