@@ -13,6 +13,7 @@ import { getSessionEmail } from "./session.js";
 import { studioControl, studioEmailOf } from "./studioCohost.js";
 import { assetsOf, clean, freshLook, getLook, saveLook, type Look } from "./roomKit.js";
 import { studioShow } from "./hostShows.js";
+import { studioGuestPictures } from "./studioGuestPicture.js";
 import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
 import { freeName, templateById } from "../shared/studioTemplates.js";
 import { adoptNotes, copyNotes, dropNotes, saveNotes, startNotes } from "./studioNotes.js";
@@ -285,7 +286,9 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const ids = Array.from(new Set(list.flatMap((x) => [x.recordingId ?? 0, ...(x.sessions ?? []).map((y) => y.recordingId ?? 0)]).filter(Boolean)));
     // Only their own recordings.
     const recs = ids.length ? (await db.select().from(recordings).where(and(inArray(recordings.id, ids), eq(recordings.email, s.ownerEmail.trim().toLowerCase())))).map(pastOf) : [];
-    const full = (x: Setup) => ({ ...card(x), sessions: sessionLines(x.sessions, x.recordingId, recs) });
+    // The guest it's for or was recorded with (Andrew via PM, 24 Dec); "" and the card stays as it was.
+    const guests = await studioGuestPictures(s.ownerEmail.trim().toLowerCase(), rows.map((x) => ({ id: x.id, scheduledAt: x.scheduledAt, recordingId: recs.some((y) => y.id === x.recordingId) ? x.recordingId : null })));
+    const full = (x: Setup) => ({ ...card(x), guestPicture: guests.get(x.id) ?? "", sessions: sessionLines(x.sessions, x.recordingId, recs) });
     res.json({
       // current.id: the saved studio the card names (rename it with PATCH /setups/:id); null for "Last time" (save it
       // with POST /setups).

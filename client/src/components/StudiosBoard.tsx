@@ -26,6 +26,8 @@ type Card = {
   scheduledAt?: string | null; tz?: string | null; kind?: ScheduleKind | null;
   /** Its latest recording (Engineering): the card shows a frame from it once the file is ready. */
   recordingId?: number | null;
+  /** The photo of the guest it's for, or was recorded with (server/studioGuestPicture.ts); "" when there's none. */
+  guestPicture?: string;
   /** Each time it was really used (Engineering): a Record, or a Go live (with or without its recording), newest first. */
   sessions?: Session[];
 };
@@ -126,7 +128,18 @@ function RecordingFrame({ id, radius }: { id: number; radius: number }) {
   );
 }
 
-function Thumb({ first, bg, radius, own, recordingId }: { first: Partial<Scene> | null; bg?: Background | null; radius: number; own: Own; recordingId?: number | null }) {
+/** The guest's own photo over the studio's background, whole head and all (Andrew via PM, 24 Dec). What's under it shows until it loads, or if it can't. */
+function GuestPicture({ src, bg, radius, onGone }: { src: string; bg: string; radius: number; onGone: () => void }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className={`absolute inset-0 flex justify-center overflow-hidden transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`} style={{ borderRadius: radius, background: bg }} data-testid="studio-guest-picture">
+      <img src={src} alt="" loading="lazy" onLoad={() => setShown(true)} onError={onGone} className="aspect-square h-full object-cover object-top" />
+    </span>
+  );
+}
+
+function Thumb({ first, bg, radius, own, recordingId, guest }: { first: Partial<Scene> | null; bg?: Background | null; radius: number; own: Own; recordingId?: number | null; guest?: string }) {
+  const [noGuest, setNoGuest] = useState("");
   const s = { id: "x", n: 1, name: "", layout: "side", stage: [], ...(first ?? {}) } as Scene;
   const custom = s.boxes?.filter((b) => b.kind !== "grid");
   const boxes: MiniBox[] = custom?.length
@@ -155,7 +168,8 @@ function Thumb({ first, bg, radius, own, recordingId }: { first: Partial<Scene> 
           </span>
         );
       })}
-      {recordingId ? <RecordingFrame id={recordingId} radius={radius} /> : null}
+      {guest && noGuest !== guest ? <GuestPicture key={guest} src={guest} bg={bgCss(bg ?? { kind: "color", value: "blue" })} radius={radius} onGone={() => setNoGuest(guest)} />
+        : recordingId ? <RecordingFrame id={recordingId} radius={radius} /> : null}
     </span>
   );
 }
@@ -401,7 +415,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
 
       {/* 1. Up next, or Continue */}
       <div {...rowProps(top)} className={`${box} flex cursor-pointer flex-col gap-0 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/40 sm:flex-row sm:items-center sm:gap-5 sm:p-3 ${off(top) ? "cursor-not-allowed opacity-60" : "hover:border-[#c8d0dc] dark:hover:border-white/20"}`} data-testid="studio-up-next">
-        <span className="block w-full shrink-0 sm:w-[360px]"><Thumb first={top.first ?? null} bg={top.bg} radius={12} own={own} recordingId={top.recordingId} /></span>
+        <span className="block w-full shrink-0 sm:w-[360px]"><Thumb first={top.first ?? null} bg={top.bg} radius={12} own={own} recordingId={top.recordingId} guest={top.guestPicture} /></span>
         <span className="flex min-w-0 flex-1 flex-col items-start gap-3 px-1 pb-1 pt-3 sm:gap-4 sm:p-0 sm:pr-3">
           <span className="w-full min-w-0">
             <span className="flex items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{onAir ? "In your studio" : scheduled ? "Up next" : "Continue"}{status}</span>
@@ -445,7 +459,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
             {rest.map((c) => (
               <div key={c.id} {...rowProps(c)} className={`cursor-pointer border-t border-border px-3 py-3 first:border-t-0 sm:px-4 ${off(c) ? "cursor-not-allowed opacity-60" : "hover:bg-muted/50"}`} data-testid="saved-studio">
               <div className="flex items-center gap-3 sm:gap-4">
-                <span className="w-[112px] shrink-0 sm:w-[152px]"><Thumb first={c.first ?? null} bg={c.bg} radius={8} own={own} recordingId={c.recordingId} /></span>
+                <span className="w-[112px] shrink-0 sm:w-[152px]"><Thumb first={c.first ?? null} bg={c.bg} radius={8} own={own} recordingId={c.recordingId} guest={c.guestPicture} /></span>
                 <span className="min-w-0 flex-1">
                   <Name c={c} cls="text-[15px]" />
                   <span className="mt-0.5 block truncate text-[13px] text-muted-foreground"><span className="sm:hidden">{meta(c, true)}</span><span className="hidden sm:inline">{meta(c, false)}</span></span>
