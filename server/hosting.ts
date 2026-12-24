@@ -93,7 +93,7 @@ export const introOf = (s: HostedShowRow, e: HostedEpisodeRow) => e.introKey || 
 export const wantsBookends = (s: HostedShowRow, e: HostedEpisodeRow) =>
   !!(introOf(s, e) || s.outroKey) && !!e.audioKey && e.bookends !== "off" && (e.bookends === "on" || (!!s.bookendsSince && e.createdAt >= s.bookendsSince));
 const spotLive = (sp: HostedSpotRow, day: string) => sp.active && (!sp.startsOn || sp.startsOn <= day) && (!sp.endsOn || sp.endsOn >= day);
-const spotApplies = (sp: HostedSpotRow, e: HostedEpisodeRow) =>
+export const spotApplies = (sp: HostedSpotRow, e: HostedEpisodeRow) =>
   !e.spotsOff && !!e.audioKey && (sp.episodeId ? sp.episodeId === e.id : sp.scope === "all" || (sp.scope === "full" ? e.episodeType === "full" : e.createdAt >= sp.createdAt));
 type Seg = { key: string; start?: number; end?: number };
 /** In play order: intro, the before-spot, the episode (cut where mid-roll spots go), the after-spot, outro. One before and one after at a time (the newest). */

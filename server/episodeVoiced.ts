@@ -21,6 +21,7 @@ import { readSetting, takeSetting, writeSetting, type Tx } from "./settingClaim.
 import { wantsBookends } from "./hosting.js";
 import { madeFileInPlace, wrongShow } from "./voicedShowGuard.js";
 import { readSkip, skipMismatch } from "./voicedSkip.js";
+import { registerEpisodeToShow } from "./episodeToShow.js";
 
 const swapKey = (id: number) => `voiced-swap:${id}`;
 const QUEUE = "voiced-swap-queue";
@@ -137,6 +138,8 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
     if (req.studioHost || req.eventAdmin) { res.status(403).json({ message: "Admins only." }); return false; }
     return true;
   };
+
+  registerEpisodeToShow(app, requireAdmin);
 
   // Read only: a show's episodes, and where each stands. Nothing here changes anything, and no one's address is returned.
   app.get("/api/admin/hosted-shows/:id/voiced-swaps", requireAdmin, async (req, res) => {
