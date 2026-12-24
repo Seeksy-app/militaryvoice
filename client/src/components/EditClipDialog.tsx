@@ -743,7 +743,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     {canMove && !canVideo(shape) && <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-adjust-cuts">{shape === "wide" ? "The wide video always shows the whole recording, so this changes its thumbnail only."
       : cuts === null ? "Checking if the video can change too…"
       : viewChanged && view === "speaker" ? "This clip switches between cameras, so we pick one person in each shot."
-      : viewChanged ? `You'll see ${view === "all" ? "everyone" : trio ? "the two you picked" : "both people"} after the update${src?.cuts ? ", in the shots that have them" : ""}.${placed[wayFor(shape)]?.[shape] ? " Your move or zoom changes only the thumbnail." : ""}`
+      : viewChanged ? `You'll see ${view === "all" ? "everyone" : trio ? "the two you picked" : "both people"} after the update.${placed[wayFor(shape)]?.[shape] ? " Your move or zoom changes only the thumbnail." : ""}`
       : `This clip ${src?.cuts ? "switches" : "may switch"} between cameras, so this changes the thumbnail and not the video.`}</p>}
   </>;
 
