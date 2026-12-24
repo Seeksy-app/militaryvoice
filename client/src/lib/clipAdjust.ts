@@ -2,6 +2,7 @@ import { countOf, keyFor, type ByShape, type Frame, type Frames, type FramedShap
 import type { ClipView, Pair } from "@shared/clipView";
 // The clip maker's own sums (no imports of its own), so what they place here is what a remake cuts.
 import { findPair, findThree, movesIn, panelsFor, pictureIn, samePair, sameThree, setCrop, type Box } from "../../../agent/pairFrame";
+import { blurSmall, featherAt, footOf, labelIn, layersFor, outside, stripsOf, type Fill } from "../../../agent/fillFrame";
 import type { ClipShape } from "./clipPoster";
 import type { Shown } from "./clipSeen";
 
@@ -17,6 +18,8 @@ export type Source = {
   people: Part[] | null; cuts: boolean | null; view: ClipView | null; /** What each shape's video shows: they can differ. */ views?: Partial<Record<FramedShape, ClipView>>;
   /** Which two show, of three people. */
   pair?: Pair | null;
+  /** Whether a picture may be moved past its own edge yet (Engineering's switch). Only when it says so. */
+  past?: boolean;
   /** Whether a clip may show three people yet (Engineering's switch). Only when it says so. */
   three?: boolean;
   /** Why the last change to who's in it couldn't be made. */
@@ -48,10 +51,18 @@ export function limits(room: Part, panel: Box, src: Size): [closest: number, fur
   return [Math.min(soft, Math.max(least, most * CLOSEST)) / src.h, most / src.h, soft / src.h];
 }
 const CLOSEST = 0.45;
-/** The same frame, as it will really be cut: a drag past the edge stops at the edge. */
+/** The same frame, as it will really be cut: a drag past the edge stops at the edge, or where the clip maker stops when it may go past. */
 export function settle(f: Frame, room: Part, panel: Box, src: Size): Frame {
-  const c = cutOf(f, room, panel, src);
-  return { x: (c.x + c.w / 2) / src.w, y: (c.y + c.h / 2) / src.h, h: c.h / src.h };
+  const c = cutOf(f, room, panel, src), at: Frame = { x: (c.x + c.w / 2) / src.w, y: (c.y + c.h / 2) / src.h, h: c.h / src.h };
+  return f.past && outside(c, px(room, src)) ? { ...at, past: true, ...(f.foot ? { foot: f.foot } : {}) } : at;
+}
+/** Moved up past the bottom, a name label there is left out: how much of the recording it takes. shot: the recording's own picture, whole. */
+export function withFoot(f: Frame, room: Part, panel: Box, shot: ImageData, seen: Map<string, Box | null>): Frame {
+  const src = { w: shot.width, h: shot.height }, pic = px(room, src), c = cutOf(f, room, panel, src), id = JSON.stringify(room);
+  if (!f.past || c.y + c.h <= pic.y + pic.h + 0.5) return { x: f.x, y: f.y, h: f.h, ...(f.past ? { past: true as const } : {}) };
+  if (!seen.has(id)) seen.set(id, labelIn(shot.data, src.w, pic, 4));
+  const foot = footOf(seen.get(id)!, c, pic, src.h);
+  return { x: f.x, y: f.y, h: f.h, past: true, ...(foot ? { foot } : {}) };
 }
 export const middle = (r: Part): Frame => ({ x: r.x + r.w / 2, y: r.y + r.h / 2, h: r.h });
 /** A wide of one person starts from all of the recording, the way the clip shows it. */
@@ -206,11 +217,38 @@ export function follow(f: Frame, room: Part, panel: Box, src: Size): Frame {
   return { ...f, h: Math.max(most * FOLLOW, h * k) };
 }
 
+const sheet = (w: number, h: number) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return [c, c.getContext("2d", { willReadFrequently: true })!] as const; };
+/** Their picture moved past its edge: its own edge carried on behind it, soft, then the picture faded in over that. The clip maker's steps (agent/fillFrame.ts). */
+function drawFilled(g: CanvasRenderingContext2D, shot: HTMLCanvasElement, f: Fill, p: Box) {
+  const { from, to } = f.sharp, b = f.back!, [small, s] = sheet(b.w, b.h);
+  s.imageSmoothingQuality = "high"; s.drawImage(shot, from.x, from.y, from.w, from.h, b.x.before, b.y.before, b.x.mid, b.y.mid);
+  for (const k of stripsOf(b)) {
+    const [piece, q] = sheet(k.from.w, k.from.h), x = k.flip === "x", y = k.flip === "y"; q.drawImage(small, k.from.x, k.from.y, k.from.w, k.from.h, 0, 0, k.from.w, k.from.h);
+    s.save(); s.translate(k.to.x + (x ? k.to.w : 0), k.to.y + (y ? k.to.h : 0)); s.scale(x ? -1 : 1, y ? -1 : 1); s.drawImage(piece, 0, 0, k.to.w, k.to.h); s.restore();
+  }
+  const d = s.getImageData(0, 0, b.w, b.h); blurSmall(d.data, b.w, b.h); s.putImageData(d, 0, 0);
+  g.save(); g.beginPath(); g.rect(p.x, p.y, p.w, p.h); g.clip();
+  g.imageSmoothingQuality = "low"; g.drawImage(small, p.x, p.y, p.w, p.h); g.imageSmoothingQuality = "high";
+  const [top, t] = sheet(to.w, to.h); t.imageSmoothingQuality = "high"; t.drawImage(shot, from.x, from.y, from.w, from.h, 0, 0, to.w, to.h); t.globalCompositeOperation = "destination-in";
+  // Each side's fade as a gradient, read off the clip maker's own curve.
+  const mid = { x: to.w / 2, y: to.h / 2 };
+  for (const [n, x0, y0, x1, y1] of [[f.feather.left, 0, 0, 1, 0], [f.feather.right, to.w, 0, -1, 0], [f.feather.top, 0, 0, 0, 1], [f.feather.bottom, 0, to.h, 0, -1]] as const) {
+    if (!n) continue;
+    const fade = t.createLinearGradient(x0, y0, x0 + x1 * n, y0 + y1 * n), one = { ...f, feather: { left: 0, right: 0, top: 0, bottom: 0 } };
+    for (let i = 0; i <= 24; i++) { const at = (i / 24) * n - 0.5, a = x1 ? featherAt({ ...one, feather: { ...one.feather, left: n } }, at, mid.y) : featherAt({ ...one, feather: { ...one.feather, top: n } }, mid.x, at); fade.addColorStop(i / 24, `rgba(0,0,0,${a})`); }
+    t.fillStyle = fade; t.fillRect(0, 0, to.w, to.h);
+  }
+  g.drawImage(top, p.x + to.x, p.y + to.y); g.restore();
+}
+
 /** The picture as placed: each person cut from the recording at their own moment, under the title. */
 export function drawPlaced(onto: HTMLCanvasElement, s: ClipShape, frames: Frame[], rooms: Part[], shots: HTMLCanvasElement[], band: CanvasImageSource | null) {
   const g = onto.getContext("2d")!, src = { w: shots[0].width, h: shots[0].height };
   g.imageSmoothingQuality = "high";
   g.fillStyle = "#000741"; g.fillRect(0, 0, onto.width, onto.height);
-  panels(s, frames.length).forEach((p, i) => { const c = cutOf(frames[i], rooms[i], p, src); g.drawImage(shots[i] ?? shots[0], c.x, c.y, c.w, c.h, p.x, p.y, p.w, p.h); });
+  panels(s, frames.length).forEach((p, i) => {
+    const f = frames[i], shot = shots[i] ?? shots[0], c = cutOf(f, rooms[i], p, src), fill = f.past ? layersFor(c, px(rooms[i], src), p, true, (f.foot ?? 0) * src.h) : null;
+    if (fill?.back) drawFilled(g, shot, fill, p); else g.drawImage(shot, c.x, c.y, c.w, c.h, p.x, p.y, p.w, p.h);
+  });
   if (band && isFramed(s)) g.drawImage(band, 0, 0, onto.width, BAND);
 }

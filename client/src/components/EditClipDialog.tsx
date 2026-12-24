@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeftToLine, ArrowRightToLine, Check, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Image as ImageIcon, Loader2, Minus, Move, Pause, Play, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowLeftToLine, ArrowRight, ArrowRightToLine, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Image as ImageIcon, Loader2, Minus, Move, Pause, Play, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
 import type { ClipRow } from "@shared/schema";
 import { countFor, pairOf, type ClipView, type Pair } from "@shared/clipView";
 import type { EditPart } from "@shared/clipEdit";
@@ -15,7 +15,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { uploadToStorage } from "@/lib/upload";
 import { useToast } from "@/hooks/use-toast";
 import { CLIP_SHAPES, canPick, captionBand, captionLook, isUpdating, personBox, posterUrl, readPoster, shapeFile, splitFor, type CaptionLook, type ClipShape } from "@/lib/clipPoster";
-import { BAND, apartIn, cutOf, drawPlaced, follow, holds, keyOf, limits, ours, oursOf, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, shownOf, toSend, type Source } from "@/lib/clipAdjust";
+import { BAND, apartIn, cutOf, drawPlaced, follow, holds, keyOf, limits, ours, oursOf, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, shownOf, toSend, withFoot, type Source } from "@/lib/clipAdjust";
 import { NoPicture, sureOf, SIZE, cover, drawBand, drop, frameAt, join, load, loadUrl, lookOver, openOriginal, guess, seek, shotAt, type Loaded, type Original, grayFrom, looksOf } from "@/lib/clipFrames";
 import { sameMade, shownBy } from "@/lib/clipSeen";
 
@@ -56,6 +56,7 @@ const HELP: Record<EditTab, string> = { trim: "trim-a-clip", picture: "adjust-a-
 const tidy = (v: string) => v.replace(/\s+/g, " ").trim();
 
 const LINK = "flex min-h-[32px] items-center gap-1.5 text-[13px] font-semibold text-[#053877] hover:underline disabled:opacity-50 dark:text-[#8fb5e8]";
+const ARROWS = [{ key: "ArrowLeft", dx: -1, dy: 0, name: "left", Icon: ArrowLeft }, { key: "ArrowRight", dx: 1, dy: 0, name: "right", Icon: ArrowRight }, { key: "ArrowUp", dx: 0, dy: -1, name: "up", Icon: ArrowUp }, { key: "ArrowDown", dx: 0, dy: 1, name: "down", Icon: ArrowDown }] as const;
 const ROUND = "flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-border hover:bg-muted disabled:opacity-40";
 const GO = "shrink-0 gap-2 rounded-md bg-[#053877] text-white hover:bg-[#0a4a99]";
 
@@ -191,6 +192,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   }, []);
   /** Clips may show three people (a switch). Known before the recording is here. */
   const [may3, setMay3] = useState(false);
+  const still0 = useRef<ImageData | null>(null), labels = useRef<Parameters<typeof withFoot>[4]>(new Map());
   useEffect(() => {
     let off = false;
     void (async () => {
@@ -201,6 +203,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
         const o = await openOriginal(c.id, s, shapes.some((x) => x !== "wide"), first[0]);
         const told = await guess(c.id, s, o, shapes);
         if (off) return drop(o.el);
+        // One whole picture of the recording, to find a name label in: it's left out when they move somebody up past it.
+        if (s.past) { const shot = await shotAt(o, first[0]).catch(() => null); still0.current = shot && shot.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, shot.width, shot.height); labels.current.clear(); if (off) return drop(o.el); }
         setSrc(told.src); setOrig({ ...o, people: told.people });
         if ("still" in told) setSwitches(told.still === undefined ? undefined : !told.still);
         else if (s.cuts === null) lookOver(s, o.people?.length === 3 ? 3 : s.view === "both" && o.people ? 2 : 0).then((still) => !off && setSwitches(!still)).catch(() => !off && setSwitches(undefined));
@@ -323,20 +327,27 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const range = (i: number): [number, number] => { const [lo, hi] = limits(roomsIn(shape, way)[i], panels(shape, count)[i], size); return [Math.min(lo, oursFor(shape, way)[i].h), hi]; };
   /** Only one answer can be saved. Where the shapes we read differ, what they change here says it for all of them. */
   const forAll = (i = Number(way) || 0) => { if (doubt && !chose && !agree && view) { setChose(view); if (view === "speaker") setSolo(i); } };
+  /** Where they moved or zoomed it, for the gold dots: on Thumbnail, on Picture, or on both. */
+  const [via, setVia] = useState("");
   const place = (i: number, f: Frame) => {
     if (!orig || held.busy || updating) return;
     const [lo, hi] = range(i), next = framesNow(shape).map((x, k) => (k === i ? { ...f, h: Math.min(hi, Math.max(lo, f.h)) } : x));
     setPlaced((l) => ({ ...l, [way]: { ...l[way], [shape]: fit(shape, way, next) } }));
+    setVia((l) => (l.includes(tab) ? l : l + tab));
     forAll();
   };
   /** Moved by hand or by keys, not zoomed: past the edge it comes a little closer, so it goes on moving. */
-  const shift = (i: number, f: Frame) => place(i, follow(f, roomsIn(shape, way)[i], panels(shape, count)[i], size));
+  const shift = (i: number, f: Frame) => {
+    const room = roomsIn(shape, way)[i], panel = panels(shape, count)[i], past: Frame = { ...f, past: true };
+    // Move is its own tool: it never zooms (Andrew, 24 Dec). Until the clip maker can fill past an edge, a drag there comes closer, as before.
+    place(i, !src?.past ? follow(f, room, panel, size) : still0.current ? withFoot(past, room, panel, still0.current, labels.current) : past);
+  };
 
   // ---- What's changed, tab by tab, and what the button does about it.
   const newTitle = tidy(title) !== tidy(base.title), newSub = tidy(subtitle) !== tidy(base.subtitle), newBand = newTitle || newSub, newLook = !sameLook(look, base.look), newCaption = caption.trim() !== base.caption.trim();
   const trimmed = cut[0] !== base.cut[0] || cut[1] !== base.cut[1];
   const movedShapes = shapes.filter(thumbMoved);
-  const changed: Record<EditTab, boolean> = { trim: trimmed, picture: viewChanged || reframed.length > 0 || movedShapes.length > 0, text: newBand || newLook || newCaption, thumb: !!picked || !!mine };
+  const changed: Record<EditTab, boolean> = { trim: trimmed, picture: viewChanged || reframed.length > 0 || (movedShapes.length > 0 && via !== "thumb"), text: newBand || newLook || newCaption, thumb: !!picked || !!mine || (movedShapes.length > 0 && via.includes("thumb")) };
   const dirty = Object.values(changed).some(Boolean);
   /** An update that didn't finish: the next save makes it again too. When only the framing of some shapes was waiting, just those. */
   const allWaiting = failed && !/^only:/.test(c.editShapes ?? "");
@@ -659,7 +670,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   held.busy = save.isPending; held.dirty = dirty && !updating;
 
   const still = updating || busy;
-  const some = tab === "thumb" ? slots?.length ?? 2 : count, acrossIt = tab === "thumb" && split && !three ? split.axis === "x" : shape !== "vertical";
+  const some = tab === "thumb" ? slots?.length ?? Math.max(2, count) : count, acrossIt = tab === "thumb" && split && !three ? split.axis === "x" : shape !== "vertical";
   /** Where each person is in the finished picture. With one showing, where the two are in the recording. */
   const people = some === 3 ? (acrossIt ? ["Left", "Right", "Bottom"] : ["Top", "Middle", "Bottom"]) : some === 2 && !acrossIt ? ["Top", "Bottom"] : ["Left", "Right"];
   const boxes = !slots ? null : three ? panels(shape, slots.length).map((b): [number, number, number, number] => [b.x / W, b.y / H, b.w / W, b.h / H]) : [personBox(split, 0, top), personBox(split, 1, top)];
@@ -669,21 +680,31 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     const r = who === "both" && slots ? null : slots ? apart![slots[whose]] : roomOf(way);
     return r ? [r.x, r.y, r.w, r.h] : [0, 0, 1, 1];
   })();
-  const canMove = tab === "picture" && !!orig && !unset && !waiting && !updating;
-  const cur = orig && tab === "picture" ? framesNow(shape)[p] : null, [near, far] = cur ? range(p) : [0.5, 1];
+  /** Move and Zoom are on Thumbnail too, the same ones (Andrew, 24 Dec: "there are two different spots where adjust comes into play"). Not on a picture they uploaded. */
+  const placing = tab === "picture" || (tab === "thumb" && !!src?.past && !mine && !uploaded(shape) && !noOrig && !unset), nobody = tab === "thumb" && count > 1 && !!slots && who === "both";
+  /** Both people share one moment there: whose picture is only about moving and zooming. */
+  const oneMoment = tab === "thumb" && placing && count > 1 && !slots;
+  const canMove = placing && !!orig && !unset && !waiting && !updating;
+  const cur = orig && placing && !unset ? framesNow(shape)[p] : null, [near, far] = cur ? range(p) : [0.5, 1];
   /** The slider goes by how much closer it looks, so every step is the same size: 0 is all the way out. */
   const zoomed = cur ? Math.round((Math.log(far / cur.h) / Math.log(far / near)) * 100) : 0;
   /** Closer than looks sharp, by their own zoom. We only say so. */
   const soft = !!cur && cur.h < Math.min(limits(roomsIn(shape, way)[p], panels(shape, count)[p], size)[2], oursFor(shape, way)[p].h) * 0.99;
   const zoom = (by: number) => { if (cur) place(p, { ...cur, h: cur.h * by }); };
   const drag = useRef<{ id: number; x: number; y: number; f: Frame; on: boolean } | null>(null);
+  /** A small step: the picture goes the way the arrow points, like a drag. */
+  const stepped = (i: number, dx: number, dy: number): Frame => { const f = framesNow(shape)[i], k = cutOf(f, roomsIn(shape, way)[i], panels(shape, count)[i], size); return { ...f, x: f.x - dx * (k.w / size.w) * 0.03, y: f.y - dy * (k.h / size.h) * 0.03 }; };
   const nudge = (i: number, e: KeyboardEvent) => {
-    const f = framesNow(shape)[i], k = cutOf(f, roomsIn(shape, way)[i], panels(shape, count)[i], size), dx = (k.w / size.w) * 0.03, dy = (k.h / size.h) * 0.03;
-    // The picture goes the way the arrow points, like a drag.
-    const to: Record<string, Frame> = { ArrowLeft: { ...f, x: f.x + dx }, ArrowRight: { ...f, x: f.x - dx }, ArrowUp: { ...f, y: f.y + dy }, ArrowDown: { ...f, y: f.y - dy }, "+": { ...f, h: f.h / 1.06 }, "=": { ...f, h: f.h / 1.06 }, "-": { ...f, h: f.h * 1.06 }, _: { ...f, h: f.h * 1.06 } };
-    if (!to[e.key] || e.metaKey || e.ctrlKey || e.altKey) return;
-    e.preventDefault(); setWho(i); (e.key.startsWith("Arrow") ? shift : place)(i, to[e.key]);
+    const f = framesNow(shape)[i], move = ARROWS.find((a) => a.key === e.key), by = { "+": 1 / 1.06, "=": 1 / 1.06, "-": 1.06, _: 1.06 }[e.key];
+    if ((!move && !by) || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault(); setWho(i); if (move) shift(i, stepped(i, move.dx, move.dy)); else place(i, { ...f, h: f.h * by! });
   };
+  /** Each tool's own way back to our framing: Move keeps their zoom, Zoom keeps their place. */
+  const settled = (f: Frame) => keepIn(f, roomsIn(shape, way)[p], panels(shape, count)[p], size), ours1 = cur ? oursFor(shape, way)[p] : null;
+  const home = cur && ours1 ? settled({ x: ours1.x, y: ours1.y, h: cur.h }) : null, movedBy = !!cur && !!home && !same([cur], [home]), zoomedBy = !!cur && !!ours1 && Math.abs(cur.h - ours1.h) >= 0.003;
+  /** As far as Move goes that way. */
+  const stuck = (dx: number, dy: number) => !cur || same([settled({ ...stepped(p, dx, dy), past: true })], [cur]);
+  const atEdge = movedBy && ARROWS.some(({ dx, dy }) => stuck(dx, dy));
   /** Of two people, Reset means both, each as we frame them, whatever we made or they saved (PM, 24 Dec). The wide keeps its own: only its thumbnail is framed. */
   const toBoth = !!src && apart?.length === 2 && cuts === false && shape !== "wide" && !!view, wayBack: Way = toBoth ? "0,1" : way0;
   const resetPicture = () => {
@@ -692,7 +713,39 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     // Back to our framing, on this shape. Where the saved one is theirs, ours is put in its place.
     setPlaced((l) => ({ ...l, [wayBack]: { ...l[wayBack], [shape]: oursFor(shape, wayBack) } }));
   };
+  const whoOff = !!orig && !unset && ((!toBoth && viewChanged) || way !== wayBack);
   const usual = orig && !unset && ((!toBoth && viewChanged) || way !== wayBack || !same(framesNow(shape), oursFor(shape, wayBack)));
+
+  /** The two tools, and what they change: the same on Picture and on Thumbnail. */
+  const tools = nobody ? <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-move-nobody">To move or zoom, pick one person.</p> : <>
+    {!unset && src?.past && <Row label="Move" side={canMove && movedBy && <Reset id="clip-move-reset" onClick={() => place(p, home!)} />}>
+      <div className="flex items-center gap-2" role="group" aria-label="Move the picture" onKeyDown={(e) => { if (canMove && e.key.startsWith("Arrow")) nudge(p, e); }}>
+        {ARROWS.map(({ key, dx, dy, name, Icon }) => <button key={key} type="button" onClick={() => shift(p, stepped(p, dx, dy))} aria-disabled={!canMove || stuck(dx, dy)} disabled={!canMove} aria-label={`Move ${name}`} title={`Move ${name}`} className={`${ROUND} aria-disabled:opacity-40`} data-testid={`clip-move-${name}`}><Icon className="h-4 w-4" /></button>)}
+        <span className="ml-1 text-[13px] text-muted-foreground">Or drag it.</span>
+      </div>
+      {canMove && atEdge && <p className="mt-1.5 text-pretty text-[13px] text-muted-foreground" role="status" data-testid="clip-move-edge">{stuck(0, -1) && zoomed <= 0 ? "That's as far as it goes. Zoom in to close the rest." : "That's as far as it goes."}</p>}
+    </Row>}
+    {!unset && <Row label="Zoom" side={!waiting && (src?.past ? zoomedBy : usual) && <Reset id="clip-adjust-reset" onClick={src?.past ? () => place(p, { ...cur!, h: ours1!.h }) : resetPicture} />}>
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => zoom(1.06)} disabled={!canMove || zoomed <= 0} aria-label="Zoom out" className={ROUND} data-testid="clip-adjust-out"><Minus className="h-4 w-4" /></button>
+        <input type="range" min={0} max={100} value={zoomed} onChange={(e) => { if (cur) place(p, { ...cur, h: far * Math.pow(near / far, Number(e.target.value) / 100) }); }} disabled={!canMove} aria-label="Zoom" aria-valuetext={`${zoomed} percent`} className="mv-range min-w-0 flex-1 bg-muted" data-testid="clip-adjust-zoom" />
+        <button type="button" onClick={() => zoom(1 / 1.06)} disabled={!canMove || zoomed >= 100} aria-label="Zoom in" className={ROUND} data-testid="clip-adjust-in"><Plus className="h-4 w-4" /></button>
+      </div>
+      {canMove && soft && <p className="mt-1.5 text-pretty text-[13px] text-muted-foreground" role="status" data-testid="clip-adjust-soft">This close, the picture may look a little soft.</p>}
+    </Row>}
+    {canMove && canVideo(shape) && !viewChanged && (
+      <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" data-testid="clip-adjust-remake">
+        <Checkbox checked={!skipping(shape)} onCheckedChange={(v) => setSkips((l) => ({ ...l, [shape]: v !== true }))} className="mt-0.5" />
+        <span><span className="font-semibold">Use this for the {shape} clip too</span><span className="block text-pretty text-muted-foreground">{skipping(shape) ? "Only the thumbnail changes." : uploaded(shape) ? "Only the video changes. Your own picture stays on." : "The video and the thumbnail both change."}</span></span>
+      </label>
+    )}
+    {/* Never nothing there: why the video can't take it. */}
+    {canMove && !canVideo(shape) && <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-adjust-cuts">{shape === "wide" ? "The wide video always shows the whole recording, so this changes its thumbnail only."
+      : cuts === null ? "Checking if the video can change too…"
+      : viewChanged && view === "speaker" ? "This clip switches between cameras, so we pick one person in each shot."
+      : viewChanged ? `You'll see ${view === "all" ? "everyone" : trio ? "the two you picked" : "both people"} after the update${src?.cuts ? ", in the shots that have them" : ""}.${placed[wayFor(shape)]?.[shape] ? " Your move or zoom changes only the thumbnail." : ""}`
+      : `This clip ${src?.cuts ? "switches" : "may switch"} between cameras, so this changes the thumbnail and not the video.`}</p>}
+  </>;
 
   // ---- The caption line on Text and captions: where the new video will have it. The clip's own are blurred when they're in the picture.
   /** Two over one in a square: the clip maker always takes its smaller size there, clear of the head below. */
@@ -796,12 +849,12 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
                 </button>
               )}
               {/* Whose moment they're choosing: a line round that person. */}
-              {tab === "thumb" && boxes && !mine && !still && <>
+              {tab === "thumb" && boxes && !mine && !still && !canMove && <>
                 {who !== "both" && <span aria-hidden className="pointer-events-none absolute border-2 border-[#F0A71F]" style={{ left: `${boxes[whose][0] * 100}%`, top: `${boxes[whose][1] * 100}%`, width: `${boxes[whose][2] * 100}%`, height: `${boxes[whose][3] * 100}%` }} />}
                 {boxes.map((b, i) => <button key={i} type="button" onClick={() => setWho(i)} aria-label={`Choose the ${people[i].toLowerCase()} person's moment`} className="absolute" style={{ left: `${b[0] * 100}%`, top: `${b[1] * 100}%`, width: `${b[2] * 100}%`, height: `${b[3] * 100}%` }} data-testid={`clip-picture-person-${i}`} />)}
               </>}
               {canMove && panels(shape, count).map((b, i) => {
-                const on = p === i;
+                const on = p === i && !nobody;
                 return (
                   <div key={i} role="group" tabIndex={0} aria-label={`${count > 1 ? `${people[i]} person's picture` : "The picture"}. Arrow keys move it, plus and minus zoom.`}
                     onPointerDown={(e) => { if (busy || drag.current) return; setWho(i); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, f: framesNow(shape)[i], on: false }; }}
@@ -817,7 +870,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
                     }}
                     onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}
                     onKeyDown={(e) => nudge(i, e)}
-                    className={`absolute cursor-grab touch-none select-none outline-none active:cursor-grabbing ${on ? "border-2 border-[#F0A71F] focus-visible:border-4" : "bg-black/45 focus-visible:border-2 focus-visible:border-white"}`}
+                    className={`absolute cursor-grab touch-none select-none outline-none active:cursor-grabbing ${on ? "border-2 border-[#F0A71F] focus-visible:border-4" : `focus-visible:border-2 focus-visible:border-white ${tab === "thumb" ? "" : "bg-black/45"}`}`}
                     style={{ left: `${(b.x / W) * 100}%`, top: `${(b.y / H) * 100}%`, width: `${(b.w / W) * 100}%`, height: `${(b.h / H) * 100}%` }} data-testid={`clip-adjust-person-${i}`}>
                     {on && <span className="pointer-events-none absolute bottom-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/65 text-white" aria-hidden><Move className="h-4 w-4" /></span>}
                   </div>
@@ -857,7 +910,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           </>}
 
           {tab === "picture" && <>
-            {!off3 && (was(shape) || unset || three || (chose && doubt)) && <Row label="Who's in it?"><Pick v={view} set={(v) => { pressed.current = v === was(shape) ? { view: v, who: v === "speaker" ? solo ?? shownIn(shape) : null } : null; setChose(!doubt && v === was(shape) ? null : v); setWho(0); }} label="Who's in it" list={trio ? [["all", "Everyone"], ["both", "Pick two"], ["speaker", "Just the speaker"]] : [["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" snug={trio} />{unset && !three && <p className="text-pretty text-muted-foreground" data-testid="clip-view-choose">Choose who shows in the new video.</p>}</Row>}
+            {!off3 && (was(shape) || unset || three || (chose && doubt)) && <Row label="Who's in it?" side={src?.past && !waiting && whoOff && <Reset id="clip-view-reset" onClick={resetPicture} />}><Pick v={view} set={(v) => { pressed.current = v === was(shape) ? { view: v, who: v === "speaker" ? solo ?? shownIn(shape) : null } : null; setChose(!doubt && v === was(shape) ? null : v); setWho(0); }} label="Who's in it" list={trio ? [["all", "Everyone"], ["both", "Pick two"], ["speaker", "One person"]] : [["both", "Both people"], ["speaker", "One person"]]} id="clip-view" snug={trio} />{unset && !three && <p className="text-pretty text-muted-foreground" data-testid="clip-view-choose">Choose who shows in the new video.</p>}</Row>}
             {three && !off3 && view === "both" && <Row label="Which two?"><Faces faces={orig!.faces} on={pair} label="Which two" press={(i) => {
               // Somebody who's in it steps out for the third. Somebody who isn't comes in, for the one picked first.
               setTwo(two.includes(i) ? [two[0] === i ? two[1] : two[0], 3 - two[0] - two[1]] : [two[1], i]); setChose("both"); setWho(0);
@@ -866,26 +919,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
             {unset && three && !still && <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-view-new">This clip was made before we could show three people. Pick who's in it, and we'll make it again.</p>}
             {noOrig ? noRecording : <>
               {(three ? !unset && count > 1 : count === 2 || (view && apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count > 1 ? p : Number(way) || 0} set={(i) => { if (count > 1) return setWho(i); if (view === "speaker") pressed.current = { view, who: i }; setSolo(i); forAll(i); }} label="Whose picture" list={people.map((n, i) => [i, n] as const)} id="clip-adjust-who" /></Row>}
-              {!unset && <Row label="Zoom" side={!waiting && usual && <Reset id="clip-adjust-reset" onClick={resetPicture} />}>
-                <div className="flex items-center gap-2">
-                  <button type="button" onClick={() => zoom(1.06)} disabled={!canMove || zoomed <= 0} aria-label="Zoom out" className={ROUND} data-testid="clip-adjust-out"><Minus className="h-4 w-4" /></button>
-                  <input type="range" min={0} max={100} value={zoomed} onChange={(e) => { if (cur) place(p, { ...cur, h: far * Math.pow(near / far, Number(e.target.value) / 100) }); }} disabled={!canMove} aria-label="Zoom" aria-valuetext={`${zoomed} percent`} className="mv-range min-w-0 flex-1 bg-muted" data-testid="clip-adjust-zoom" />
-                  <button type="button" onClick={() => zoom(1 / 1.06)} disabled={!canMove || zoomed >= 100} aria-label="Zoom in" className={ROUND} data-testid="clip-adjust-in"><Plus className="h-4 w-4" /></button>
-                </div>
-                {canMove && soft && <p className="mt-1.5 text-pretty text-[13px] text-muted-foreground" role="status" data-testid="clip-adjust-soft">This close, the picture may look a little soft.</p>}
-              </Row>}
-              {canMove && canVideo(shape) && !viewChanged && (
-                <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" data-testid="clip-adjust-remake">
-                  <Checkbox checked={!skipping(shape)} onCheckedChange={(v) => setSkips((l) => ({ ...l, [shape]: v !== true }))} className="mt-0.5" />
-                  <span><span className="font-semibold">Use this for the {shape} clip too</span><span className="block text-pretty text-muted-foreground">{skipping(shape) ? "Only the thumbnail changes." : uploaded(shape) ? "Only the video changes. Your own picture stays on." : "The video and the thumbnail both change."}</span></span>
-                </label>
-              )}
-              {/* Never nothing there: why the video can't take it. */}
-              {canMove && !canVideo(shape) && <p className="text-pretty text-[13px] text-muted-foreground" data-testid="clip-adjust-cuts">{shape === "wide" ? "The wide video always shows the whole recording, so this changes its thumbnail only."
-                : cuts === null ? "Checking if the video can change too…"
-                : viewChanged && view === "speaker" ? "This clip switches between cameras, so we pick one person in each shot."
-                : viewChanged ? `You'll see ${view === "all" ? "everyone" : trio ? "the two you picked" : "both people"} after the update${src?.cuts ? ", in the shots that have them" : ""}.${placed[wayFor(shape)]?.[shape] ? " Your move or zoom changes only the thumbnail." : ""}`
-                : `This clip ${src?.cuts ? "switches" : "may switch"} between cameras, so this changes the thumbnail and not the video.`}</p>}
+              {tools}
             </>}
           </>}
 
@@ -917,7 +951,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
             </div>}
             {mine ? <div data-testid="clip-picture-mine"><p className="text-[13px] font-semibold">Your picture</p><p className="mt-0.5 text-pretty text-[13px] text-muted-foreground">It fills the frame, so the edges may be cut off{shapes.length > 1 ? ". Check each shape." : "."}</p></div> : <>
               {/* Kept in place on a shape that shows both together: one moment there is both people's. */}
-              {shapes.some(slotsOf) && <Row label="Whose picture?"><Pick v={slots ? (who === "both" ? who : whose) : "both"} set={(i) => { if (slots || i === "both") setWho(i as number | "both"); }} label="Whose picture" list={[...(slots ? people.map((n, i) => [i, n] as const) : []), ["both", three && view === "all" ? "All" : "Both"]] as (readonly [number | "both", string])[]} id="clip-picture-who" /></Row>}
+              {(shapes.some(slotsOf) || oneMoment) && <Row label="Whose picture?"><Pick v={oneMoment ? p : slots ? (who === "both" ? who : whose) : "both"} set={(i) => { if (slots || oneMoment || i === "both") setWho(i as number | "both"); }} label="Whose picture" list={[...(slots || oneMoment ? people.map((n, i) => [i, n] as const) : []), ...(oneMoment ? [] : [["both", three && view === "all" ? "All" : "Both"]])] as (readonly [number | "both", string])[]} id="clip-picture-who" /></Row>}
               <div className="min-w-0">{!small && momentTop}
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => move(now - 0.2)} aria-label="A little earlier" className={ROUND} data-testid="clip-picture-earlier"><ChevronLeft className="h-4 w-4" /></button>
@@ -927,8 +961,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
                 <p className={`mt-2 text-pretty text-[13px] ${lost ? "font-semibold" : "text-muted-foreground"}`} data-testid="clip-picture-hint">{lost ? "That moment is trimmed off now. Pick another, or we'll pick one for you." : "Eyes shut? Press an arrow to move a blink's length."}</p>
               </div>
             </>}
+            {placing && tools}
             <div className="flex flex-wrap items-center gap-x-5">
-              {!mine && <button type="button" onClick={() => setTab("picture")} className={LINK} data-testid="clip-picture-adjust"><Move className="h-4 w-4" /> Adjust the picture</button>}
+              {!mine && !src?.past && <button type="button" onClick={() => setTab("picture")} className={LINK} data-testid="clip-picture-adjust"><Move className="h-4 w-4" /> Adjust the picture</button>}
               <label className={`${LINK} relative cursor-pointer focus-within:underline`} data-testid="clip-picture-upload">
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
                 <Upload className="h-4 w-4" /> {mine ? "Upload another" : "Upload your own"}

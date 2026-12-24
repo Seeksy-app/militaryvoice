@@ -1,6 +1,6 @@
 // Edit clip's Picture tab: whose picture a shape shows, and how far it zooms (client/src/lib/clipAdjust.ts). Made-up places, no pictures.
 import test from "node:test"; import assert from "node:assert/strict";
-import { apartIn, insideBorders, keyOf, limits, middle, ours, oursOf, panels, placedVideo, roomsFor, same, settle, shownOf, type Source } from "../client/src/lib/clipAdjust.js";
+import { apartIn, insideBorders, keyOf, limits, middle, ours, oursOf, panels, placedVideo, roomsFor, same, settle, shownOf, toSend, withFoot, type Source } from "../client/src/lib/clipAdjust.js";
 import { framesOf } from "../shared/clipFraming.js";
 import type { Frame, Part } from "../shared/clipFraming.js";
 
@@ -104,4 +104,29 @@ test("a recording's black borders are found the way the clip maker trims them, a
   const r = insideBorders([at(120, 0)], w, h)!; assert.deepEqual([r.x * w, r.y * h, r.w * w, r.h * h].map(Math.round), [21, 11, 118, 68]);
   assert.equal(insideBorders([at(120, 10)], w, h), null, "nearly black: can't be sure"); assert.equal(insideBorders([at(120, 60)], w, h), null, "no borders"); assert.equal(insideBorders([at(0, 0)], w, h), null, "all black");
   assert.ok(insideBorders([at(0, 0), at(120, 0)], w, h), "one dark moment doesn't hide the picture");
+});
+
+test("Move never zooms: any way, at any zoom, on any shape, and it stops a fifth past the edge", () => {
+  const src = { w: 1280, h: 720 };
+  for (const s of ["vertical", "square", "wide"] as const) for (const n of [1, 2, 3]) for (const [i, p] of panels(s, n).entries()) {
+    const room = n === 1 ? WHOLE : n === 2 ? [L, R][i] : THREE[i], [lo, hi] = limits(room, p, src), w = (h: number) => (h * src.h * p.w) / p.h / src.w;
+    for (const h of [hi, (lo + hi) / 2, lo]) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const at = settle({ x: room.x + room.w / 2, y: room.y + room.h / 2, h }, room, p, src), f = settle({ ...at, x: at.x + dx, y: at.y + dy, past: true }, room, p, src);
+      close(f.h, at.h, 1e-9); assert.equal(f.past, true, `${s} ${n} ${dx} ${dy}`); assert.ok(dx ? f.x !== at.x && Math.abs(f.y - at.y) < 1e-9 : f.y !== at.y && Math.abs(f.x - at.x) < 1e-9, "only the way it was pulled");
+      const over = Math.max(room.x - (f.x - w(f.h) / 2), f.x + w(f.h) / 2 - room.x - room.w) / w(f.h), under = Math.max(room.y - (f.y - f.h / 2), f.y + f.h / 2 - room.y - room.h) / f.h; close(dx ? over : under, 0.2, 0.002);
+      const kept = framesOf([[f]], 1); assert.ok(kept && same([kept[0][0]], [f]) && kept[0][0].past, "the server takes it as it is");
+    }
+  }
+});
+test("inside the picture nothing is marked as past it, and without past it stops at the edge as before", () => {
+  const p = panels("vertical", 1)[0], src = { w: 1280, h: 720 };
+  assert.deepEqual(toSend([settle({ x: 0.5, y: 0.5, h: 0.6, past: true }, WHOLE, p, src)]).map(([f]) => Object.keys(f)), [["x", "y", "h"]]);
+  const f = settle({ x: 0.5, y: 0.9, h: 0.6 }, WHOLE, p, src); close(f.y, 0.7); assert.equal(f.past, undefined);
+});
+test("moved up past a name label: how much to leave out goes along, only while it's needed", () => {
+  const w = 640, h = 360, data = new Uint8ClampedArray(w * h * 4).fill(200), shot = { data, width: w, height: h, colorSpace: "srgb" } as ImageData, p = panels("wide", 1)[0];
+  for (let y = 336; y < h; y++) for (let x = 0; x < 120; x++) { const ink = y > 342 && y < 354 && x > 8 && x < 110 && x % 6 < 2; data.set(ink ? [255, 255, 255, 255] : [28, 60, 120, 255], (y * w + x) * 4); }
+  const seen = new Map(), up = withFoot({ x: 0.5, y: 0.65, h: 1, past: true }, WHOLE, p, shot, seen); assert.ok(up.foot! > 0.06 && up.foot! < 0.09, String(up.foot)); assert.equal(up.past, true);
+  assert.equal(withFoot({ ...up, y: 0.45 }, WHOLE, p, shot, seen).foot, undefined, "moved down: the label is in the picture, whole");
+  assert.equal(settle({ ...up, y: 0.5 }, WHOLE, p, { w, h }).foot, undefined, "back inside");
 });
