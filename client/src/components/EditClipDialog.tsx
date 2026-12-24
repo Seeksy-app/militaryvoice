@@ -640,7 +640,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     : pairOff ? "Your thumbnail shows both people, so we'll pick a new one."
     : newVideo ? "One new video with all your changes, ready in a few minutes."
     : dirty ? "Saves right away. The video stays the same." : "";
-  const canSave = dirty && !!title.trim() && !(thumbs.length > 0 && !mine && !drawn.shape);
+  /** One person, before the recording is here: we can't say where they are yet, and the clip maker would choose who. */
+  const tooSoon = viewChanged && !orig && !noOrig && viewIn(tall[0] ?? shape) === "speaker";
+  const canSave = dirty && !!title.trim() && !tooSoon && !(thumbs.length > 0 && !mine && !drawn.shape);
 
   const handle = (i: 0 | 1) => (
     <div role="slider" tabIndex={0} aria-label={i ? "Where it ends" : "Where it starts"} aria-valuemin={edge[0]} aria-valuemax={edge[1]} aria-valuenow={cut[i]} aria-valuetext={at(cut[i])}
