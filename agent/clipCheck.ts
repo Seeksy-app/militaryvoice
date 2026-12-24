@@ -322,7 +322,9 @@ export async function lookAt(run: Run, file: string, shape: Shape, len: number, 
   const times = again?.times ?? (await timed(spent, `${tag} pick stills`, () => timesFor(run, file, len, dir, tag)));
   const shots = (await Promise.all(times.map((t) => grab(run, file, Math.min(t, Math.max(0, len - 0.15)), dir, tag)))).map((s, i) => s && { ...s, t: times[i] }).filter((s): s is Shot => !!s);
   if (shots.length < Math.min(4, times.length)) throw new Error(`only ${shots.length} stills of the ${shape}`);
-  const judge = async (of: Shot[], cols: number, close: boolean) => { if (spent.over) throw new Error("out of time"); const a = await timed(spent, `${tag} ${close ? "closer look" : "look"}`, async () => ask(await sheetOf(of, shape, cols), prompt(shape, of.length, close), of.length)); spent.asks++; spent.costUsd += a.costUsd; return stillsOf(a.input, of.length); };
+  // Checked again when the pictures are ready: making them can take a while on a busy machine, and nobody would use the answer.
+  const inTime = () => { if (spent.over) throw new Error("out of time"); };
+  const judge = async (of: Shot[], cols: number, close: boolean) => { inTime(); const a = await timed(spent, `${tag} ${close ? "closer look" : "look"}`, async () => { const sheet = await sheetOf(of, shape, cols); inTime(); return ask(sheet, prompt(shape, of.length, close), of.length); }); spent.asks++; spent.costUsd += a.costUsd; return stillsOf(a.input, of.length); };
   // A closer look at what seems wrong: each second again, with half a second either side.
   const near = new Map<number, { before: Still | null; now: Still | null; after: Still | null }>();
   const closer = async (ts: number[]) => {

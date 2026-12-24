@@ -1,7 +1,7 @@
 // The finished-clip check (agent/clipCheck.ts): what counts as wrong, what is only small, and that the better of the two stays.
 import test, { after } from "node:test"; import assert from "node:assert/strict"; import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"; import os from "node:os"; import path from "node:path";
-import { oddOnes, barsIn, betterWay, checkClip, checkKit, clearPlace, hasBars, isBetter, keptFor, keptOf, missing, needsFix, useKept, partsIn, scoreOf, shownIn, stillTimes, stillsOf, withLooks, type Ask, type Geo, type Kit, type Person, type Score, type Shape, type Still } from "../agent/clipCheck.js";
+import { oddOnes, barsIn, betterWay, checkClip, lookAt, checkKit, clearPlace, hasBars, isBetter, keptFor, keptOf, missing, needsFix, useKept, partsIn, scoreOf, shownIn, stillTimes, stillsOf, withLooks, type Ask, type Geo, type Kit, type Person, type Score, type Shape, type Still } from "../agent/clipCheck.js";
 import { headOver } from "../agent/pairFrame.js"; import { captionLayout } from "../agent/wordCaptions.js"; import { cardOf, scoresOf } from "../server/clipChecks.js";
 const dir = mkdtempSync(path.join(os.tmpdir(), "check-test-")); after(() => rmSync(dir, { recursive: true, force: true }));
 const run = async (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -167,6 +167,10 @@ test("too slow, or the site can't be reached: it gives up, says so, and never th
   const calls: string[] = [], api = (async (_m: string, p: string) => { calls.push(p); return p.endsWith("/start") ? { mode: "fix", clipId: 5, claim: "c", look: "l" } : {}; }) as Parameters<typeof checkClip>[0], slow: Ask = () => new Promise((r) => setTimeout(() => r({ input: null, costUsd: 0 }), 2500));
   await checkClip(api, run, { clipId: 5 }, kit(blue), {}, slow, 700); assert.deepEqual(calls, ["/api/agent/clip-checks/start", "/api/agent/clip-checks/5/failed"]);
   await checkClip((async () => { throw new Error("offline"); }) as Parameters<typeof checkClip>[0], run, { clipId: 5 }, kit(blue)); calls.length = 0; await checkClip(api, run, { clipId: 5 }, kit(blue), { until: Date.now() - 1 }); assert.equal(calls.length, 0);
+});
+test("time runs out while the pictures for a look are being made: it never asks", async () => {
+  let n = 0, looked = 0; const spent = { costUsd: 0, asks: 0, /* Read while the stills are picked, before the pictures are made, and after. */ get over() { return ++looked > 2; } }, k = kit(blue);
+  await assert.rejects(lookAt(run, k.files.square, "square", 6, 1, dir, "late", spent, async (...a) => { n++; return judge({})(...a); }), /out of time/); assert.equal(n, 0); assert.equal(spent.asks, 0);
 });
 test("out of time after the first look: what it found is written down, nothing half done is put in, and nothing more is asked", async () => {
   let n = 0, sent: Record<string, any> = {}; const paths: string[] = [], up: string[] = [], fast = judge({ cut: "face" }), k = kit(blue); k.upload = async (f) => { up.push(f); return "https://files.example/x.mp4"; };
