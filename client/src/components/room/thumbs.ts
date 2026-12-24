@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { drop, openVideo, pictureAt } from "@/lib/frames";
 import type { Asset } from "./look";
 
 /**
@@ -10,7 +11,9 @@ import type { Asset } from "./look";
  */
 export type Thumb = { src: string; sec?: number } | null;
 
-const KEY = (id: string) => `mv-thumb:${id}`;
+const KEY = (id: string) => `mv-thumb2:${id}`;
+/** Pictures kept before 23 Dec: in Safari some were all black. They're made again, and the old ones go. */
+const OLD = (id: string) => `mv-thumb:${id}`;
 const memory = new Map<string, Thumb>();
 const waiting = new Map<string, Promise<Thumb>>();
 let running = 0;
@@ -20,7 +23,7 @@ const done = () => { running--; queue.shift()?.(); };
 
 function stored(id: string): Thumb | undefined {
   if (memory.has(id)) return memory.get(id);
-  try { const v = window.localStorage.getItem(KEY(id)); if (v) { const t = JSON.parse(v) as Thumb; memory.set(id, t); return t; } } catch { /* no storage */ }
+  try { window.localStorage.removeItem(OLD(id)); const v = window.localStorage.getItem(KEY(id)); if (v) { const t = JSON.parse(v) as Thumb; memory.set(id, t); return t; } } catch { /* no storage */ }
   return undefined;
 }
 function keep(id: string, t: Thumb) {
@@ -28,34 +31,26 @@ function keep(id: string, t: Thumb) {
   if (t) try { window.localStorage.setItem(KEY(id), JSON.stringify(t)); } catch { /* full or private: memory only */ }
 }
 
-/** One frame of a video, 192×108, as a JPEG data URL; null when the file won't give one. */
-function grab(url: string): Promise<Thumb> {
-  return new Promise((resolve) => {
-    const v = document.createElement("video");
-    let settled = false;
-    const finish = (t: Thumb) => { if (settled) return; settled = true; window.clearTimeout(timer); v.removeAttribute("src"); v.load(); resolve(t); };
-    const timer = window.setTimeout(() => finish(null), 15_000);
-    v.crossOrigin = "anonymous";
-    v.muted = true;
-    v.playsInline = true;
-    v.preload = "auto";
-    v.addEventListener("loadedmetadata", () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); });
-    v.addEventListener("seeked", () => {
-      try {
-        const c = document.createElement("canvas");
-        c.width = 192; c.height = 108;
-        const g = c.getContext("2d")!;
-        g.fillStyle = "#000"; g.fillRect(0, 0, 192, 108);
-        // Contain: the whole frame, letterboxed, as the stage shows it.
-        const r = Math.min(192 / (v.videoWidth || 192), 108 / (v.videoHeight || 108));
-        const w = (v.videoWidth || 192) * r, h = (v.videoHeight || 108) * r;
-        g.drawImage(v, (192 - w) / 2, (108 - h) / 2, w, h);
-        finish({ src: c.toDataURL("image/jpeg", 0.72), sec: Number.isFinite(v.duration) ? Math.round(v.duration) : undefined });
-      } catch { finish(null); }
-    }, { once: true });
-    v.addEventListener("error", () => finish(null));
-    v.src = url;
-  });
+/**
+ * One frame of a video, 192×108, as a JPEG data URL; null when the file won't give one. Read without ever playing it: this can run
+ * while they're live, so it takes its time and stays away from the sound.
+ */
+async function grab(url: string): Promise<Thumb> {
+  const v = await openVideo(url, 15_000).catch(() => null);
+  if (!v) return null;
+  try {
+    const vw = v.el.videoWidth, vh = v.el.videoHeight;
+    if (!vw || !vh) return null; // only sound in it
+    // Contain: the whole frame, letterboxed, as the stage shows it.
+    const r = Math.min(192 / vw, 108 / vh), w = vw * r, h = vh * r;
+    const frame = await pictureAt(v, Math.min(1, (v.d || 2) / 2), Math.round(w), Math.round(h), { ms: 30_000, still: true });
+    const c = document.createElement("canvas");
+    c.width = 192; c.height = 108;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#000"; g.fillRect(0, 0, 192, 108);
+    g.drawImage(frame, (192 - w) / 2, (108 - h) / 2, w, h);
+    return { src: c.toDataURL("image/jpeg", 0.72), sec: v.d ? Math.round(v.d) : undefined };
+  } catch { return null; } finally { drop(v); }
 }
 
 export const isVideo = (a?: Asset | null) => !!a && ((a.mime ?? "").startsWith("video") || a.kind === "video" || a.kind === "intro" || a.kind === "outro");
