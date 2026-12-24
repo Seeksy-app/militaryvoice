@@ -31,12 +31,18 @@ function ensure(): Promise<void> {
 const rowsIn = <T,>(r: unknown): T[] => ((r as { rows?: T[] }).rows ?? (r as T[]));
 const listOf = (ids: (number | string)[]): SQL => sql.join(ids.map((i) => sql`${i}`), sql`, `);
 
-/** Whose episodes: true for everyone, or the accounts. */
-export async function accountsOn(): Promise<true | string[]> {
+/** The switch as it stands: true for everyone, the studio numbers, or false. */
+async function switchedOn(): Promise<boolean | number[]> {
   const v = ((await storage.getSetting(SWITCH).catch(() => null)) ?? "").trim().toLowerCase();
   if (v === "everyone") return true;
-  if (!/^\d{1,9}(\s*,\s*\d{1,9})*$/.test(v)) return [];
-  return rowsIn<{ email: string }>(await db.execute(sql`select lower(trim(owner_email)) as email from personal_studios where id in (${listOf(v.split(",").map(Number))})`)).map((r) => r.email).filter(Boolean);
+  return /^\d{1,9}(\s*,\s*\d{1,9})*$/.test(v) && v.split(",").map(Number);
+}
+/** Whose episodes: true for everyone, or the accounts. */
+export async function accountsOn(): Promise<true | string[]> {
+  const v = await switchedOn();
+  if (v === true) return true;
+  if (!v) return [];
+  return rowsIn<{ email: string }>(await db.execute(sql`select lower(trim(owner_email)) as email from personal_studios where id in (${listOf(v)})`)).map((r) => r.email).filter(Boolean);
 }
 
 /** The pictures we have for these recordings, where the switch is on. Never throws: without them it's the cover, as before. */
@@ -170,8 +176,23 @@ export function registerGuestStills(app: Express, requireAgent: RequestHandler, 
       await ensure();
       const rows = rowsIn<Record<string, unknown>>(await db.execute(sql`select recording_id, watch_id, show_id, status, tries, cost, result, key <> '' as picture, updated_at from guest_stills order by recording_id desc limit 500`));
       const waiting = on === true || on.length ? await wanted(on) : [];
-      res.json({ on: on === true ? "everyone" : on.length, notLookedAt: waiting.length, wouldCost: Math.round(waiting.length * EACH * 100) / 100, rows });
+      res.json({ on: await switchedOn(), notLookedAt: waiting.length, wouldCost: Math.round(waiting.length * EACH * 100) / 100, rows });
     } catch (e) { trouble("list", e); res.status(502).json({ message: "Couldn't read the list." }); }
+  });
+  /** { on: [13] | true | false }: which studios, everyone, or off. Off hides the pictures already made; they come back when it's on again. */
+  app.post("/api/admin/guest-stills", requireAdmin, async (req, res) => {
+    const on = req.body?.on as unknown, ids = Array.isArray(on) ? Array.from(new Set(on as unknown[])) : [];
+    if (typeof on !== "boolean" && !(Array.isArray(on) && ids.length <= 200 && ids.every((n) => typeof n === "number" && idOf(n) === n))) return res.status(400).json({ message: "Send on: true, false, or a list of studio numbers." });
+    try {
+      await schemaIsReady();
+      if (ids.length) {
+        const real = new Set(rowsIn<{ id: number }>(await db.execute(sql`select id from personal_studios where id in (${listOf(ids as number[])})`)).map((r) => Number(r.id))), not = ids.filter((n) => !real.has(n as number));
+        if (not.length) return res.status(400).json({ message: `No studio ${not.join(", ")}.` });
+      }
+      await storage.setSetting(SWITCH, on === true ? "everyone" : ids.join(","));
+      looked = 0;
+      res.json({ on: await switchedOn() });
+    } catch (e) { trouble("switch", e); res.status(502).json({ message: "Couldn't change the switch." }); }
   });
   /** { do: "hide" } takes a wrong one off for good; { do: "again" } looks once more. */
   app.post("/api/admin/guest-stills/:id", requireAdmin, async (req, res) => {

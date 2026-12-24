@@ -88,9 +88,21 @@ if (DB) {
   const shown = async (frames = false) => (await episodePictures([{ id: 1, recordingId: 102, artworkUrl: `${art}episode-1-still-17.jpg` }], frames)).get(1);
   try {
     for (const off of [null, "", "off", "13;drop", "99"]) { if (off !== null) await set("guest-stills", off); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null, `off: ${off}`); }
-    await set("guest-stills", "13");
-    const seen = await (await fetch(`${origin}/api/admin/guest-stills`)).json() as Record<string, unknown>; assert.deepEqual([seen.on, seen.notLookedAt, seen.wouldCost], [1, 1, 0.03]);
+    // The switch, by its route: a list, everyone or off, and nothing else.
+    const turn = async (on: unknown) => { const r = await post("/api/admin/guest-stills", { on }); return r.status === 200 ? r.body.on : r.status; }, reads = async () => ((await (await fetch(`${origin}/api/admin/guest-stills`)).json()) as { on: unknown }).on;
+    for (const [on, is] of [[true, true], [[14, 13, 14], [14, 13]], [[], false], [[13], [13]], [false, false]] as [unknown, unknown][]) { assert.deepEqual(await turn(on), is); assert.deepEqual(await reads(), is); }
+    await turn([13]); for (const bad of ["13", 13, ["13"], [0], [1.5], [-1], [99], [13, 99], null, undefined, { a: 1 }]) assert.equal(await turn(bad), 400, JSON.stringify(bad)); assert.deepEqual(await reads(), [13], "a wrong one changes nothing");
+    const seen = await (await fetch(`${origin}/api/admin/guest-stills`)).json() as Record<string, unknown>; assert.deepEqual([seen.on, seen.notLookedAt, seen.wouldCost], [[13], 1, 0.03]);
     assert.equal(await fill([me]), 1); assert.equal(await fill([me]), 0, "only once"); assert.deepEqual((await rows()).map((r) => r.id), [101], "on the recording the copies come from, and only the episode with nothing");
+    // A photo the podcaster saved is never looked at and never replaced, whatever it looks like (Andrew, 24 Dec: "Riccoh likes the thumbnail of
+    // Scott Mann he already has"): not put on the list, not handed out even if it's on it, and shown before a still that's already there.
+    const saved = async () => (await episodePictures([{ id: 3, recordingId: 104, artworkUrl: "" }])).get(3)?.url, theirs = await saved(); assert.ok(theirs);
+    for (const status of ["queued", "done"]) {
+      await db.execute(sql`insert into guest_stills (recording_id, watch_id, show_id, status, key, guest, updated_at) values (104, 104, 13, ${status}, ${status === "done" ? "show-assets/a.jpg" : ""}, 'Robin Guest', ${now}) on conflict (recording_id) do update set status = excluded.status, key = excluded.key`);
+      if (status === "queued") { await db.execute(sql`update guest_stills set status = 'hidden' where recording_id = 101`); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null); assert.equal((await rows()).find((r) => r.id === 104)?.status, "none"); await db.execute(sql`update guest_stills set status = 'queued' where recording_id = 101`); }
+      assert.equal(await saved(), theirs);
+    }
+    await db.execute(sql`delete from guest_stills where recording_id = 104`); assert.equal(await saved(), theirs);
     const { job } = (await post("/api/agent/guest-stills/claim")).body; assert.deepEqual([job.recordingId, job.guest, job.durationSec, job.hosts.sort()], [101, "", 1500, ["Alex Sample", "Andy Cohost"]]);
     assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null, "one worker has it");
     const jpg = (await sharp({ create: { width: 1000, height: 1000, channels: 3, background: "#0f0" } }).composite([{ input: await frame(1).then((b) => sharp(b).resize(900).toBuffer()) }]).jpeg().toBuffer()).toString("base64");
