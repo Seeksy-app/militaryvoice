@@ -25,7 +25,7 @@ type Part = { x: number; y: number; w: number; h: number };
 /** What the server sends. people, auto, set: shared/clipFraming.ts, as fractions of the recording. */
 export type ThumbJob = {
   clipId: number; /** Ours until somebody asks again: sent back with the result. */ claim: string; look: string; url: string; startSec: number; endSec: number; shapes: Shape[]; title: string; subtitle: string;
-  view: "both" | "speaker" | null; /** The whole picture on purpose ("side by side"): nobody is framed. */ whole?: boolean;
+  view: "both" | "speaker" | null; /** Only when the vertical and the square don't show the same people. */ views?: { vertical?: "both" | "speaker"; square?: "both" | "speaker" }; /** The whole picture on purpose ("side by side"): nobody is framed. */ whole?: boolean;
   people: Part[] | null; cuts: boolean | null;
   /** Measure faces (agent/faces.ts). Never without this. */ faces?: boolean;
   auto: { vertical?: FrameSet; square?: FrameSet }; set: { vertical?: FrameSet; square?: FrameSet };
@@ -303,8 +303,30 @@ async function scoresFor(small: { data: Uint8Array; w: number; h: number }[], cu
   return small.map((s) => { const p = patch(s), r = patchScore(p.a, was, p.w, p.h); was = p.a; return r; });
 }
 
-/** The pictures for one clip. Throws when nothing better than the video's own frame was found: then the clip stays as it is. */
+/**
+ * The pictures for one clip. Throws when nothing better than the video's own frame was found: then the clip stays as it is.
+ * A vertical with one person and a square with both are two pieces of work: each as its own video has it.
+ */
 export async function makeThumbs(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (name: string, jpg: Buffer) => void, finder: () => Promise<FaceFinder | null> = faceFinder): Promise<ThumbResult> {
+  const { views, ...rest } = job;
+  if (!views) return makeSame(rest, run, ask, keep, finder);
+  const out: ThumbResult = { pictures: [], redone: [], costUsd: 0, asks: 0, note: "" }, notes: string[] = [];
+  let err: unknown = null;
+  // The wide shows everyone, so it goes with both.
+  for (const view of ["both", "speaker"] as const) {
+    const mine = (s: Shape) => (s === "wide" ? "both" : views[s] ?? job.view) === view, only = (b: ThumbJob["auto"]) => ({ ...(b.vertical && mine("vertical") ? { vertical: b.vertical } : {}), ...(b.square && mine("square") ? { square: b.square } : {}) });
+    const part = { ...rest, view, shapes: job.shapes.filter(mine), redo: job.redo?.filter((r) => mine(r.shape)), auto: only(job.auto), set: only(job.set) };
+    if (!part.shapes.length && !part.redo?.length) continue;
+    try {
+      const r = await makeSame(part, run, ask, keep && ((name, jpg) => keep(`${view}-${name}`, jpg)), finder);
+      out.pictures.push(...r.pictures); out.redone.push(...r.redone); out.costUsd += r.costUsd; out.asks += r.asks; notes.push(r.note);
+    } catch (e) { err ??= e; const x = e as { costUsd?: number; asks?: number }; out.costUsd += x.costUsd ?? 0; out.asks += x.asks ?? 0; notes.push(`${view}: ${(e as Error).message.slice(0, 120)}`); }
+  }
+  // One of the two is still worth having: the other keeps the video's own frame.
+  if (!out.pictures.length && !out.redone.length) throw Object.assign((err ?? new Error("nothing to draw")) as Error, { costUsd: out.costUsd, asks: out.asks });
+  return { ...out, note: notes.filter(Boolean).join(" | ") };
+}
+async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (name: string, jpg: Buffer) => void, finder: () => Promise<FaceFinder | null> = faceFinder): Promise<ThumbResult> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), `thumbs-${job.clipId}-`));
   let costUsd = 0, asks = 0;
   try {
@@ -323,7 +345,8 @@ export async function makeThumbs(job: ThumbJob, run: Run, ask: Ask = askClaude, 
     const two = known ?? (job.cuts ? null : await findTwo(shots, W, H)), both = !!two && job.view !== "speaker";
     const frameOf = (i: number, n: number): Box | null => {
       if (job.cuts) return null;
-      for (const s of ["vertical", "square"] as const) { const f = job.auto[s] ?? null; if (f?.length === n) return px({ x: f[i][0].x - f[i][0].h * H / W / 2, y: f[i][0].y - f[i][0].h / 2, w: f[i][0].h * H / W, h: f[i][0].h }, W, H); }
+      // One person: the one they framed themselves, before ours.
+      for (const from of n === 1 ? [job.set, job.auto] : [job.auto]) for (const s of ["vertical", "square"] as const) { const f = from[s] ?? null; if (f?.length === n) return px({ x: f[i][0].x - f[i][0].h * H / W / 2, y: f[i][0].y - f[i][0].h / 2, w: f[i][0].h * H / W, h: f[i][0].h }, W, H); }
       return null;
     };
     const one = !both ? frameOf(0, 1) : null, theirs = two && one ? two.findIndex((r) => mid(one).x >= r.x && mid(one).x <= r.x + r.w && mid(one).y >= r.y && mid(one).y <= r.y + r.h) : -1;

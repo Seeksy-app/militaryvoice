@@ -92,6 +92,11 @@ test("an older clip we know nothing about, one person, and one that switches cam
     const s = await seen(p.jpg, { left: 0, top: 224, width: 1080, height: p.shape === "vertical" ? 1690 : 850 }); assert.ok(s.open > 2000, `${what} ${JSON.stringify(s)}`);
   }
 });
+test("one person in the vertical and both in the square: each thumbnail as its own video has it", async () => {
+  const o = { calls: [] as string[] }, r = await makeThumbs({ ...JOB, views: { vertical: "speaker", square: "both" }, set: { vertical: [[{ x: 0.74, y: 0.6, h: 0.7 }]] }, auto: { square: [[{ x: 0.26, y: 0.5, h: 0.8 }], [{ x: 0.74, y: 0.5, h: 0.8 }]] } }, run, judge(o)), of = (s: string) => r.pictures.find((p) => p.shape === s)!;
+  assert.equal(r.pictures.length, 3); assert.equal(of("vertical").at.length, 1); assert.ok(of("vertical").at[0] >= 12 && of("vertical").at[0] <= 16.1, "the one they framed it on"); assert.equal(of("vertical").split, null); assert.equal(of("square").at.length, 2); assert.equal(of("square").split?.axis, "x"); assert.equal(of("wide").at.length, 2);
+  assert.ok((await seen(of("vertical").jpg, { left: 0, top: 224, width: 1080, height: 1690 })).open > 2000);
+});
 test("nobody with their eyes open: no thumbnail, and it says what was spent", async () => {
   await assert.rejects(makeThumbs(JOB, run, judge({ calls: [], none: true })), (e: Error & { costUsd?: number }) => /good enough/.test(e.message) && (e.costUsd ?? 0) > 0);
   await assert.rejects(makeThumbs({ ...JOB, url: path.join(dir, "gone.mp4") }, run, judge({ calls: [] })), (e: Error) => !/good enough/.test(e.message));

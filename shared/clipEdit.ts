@@ -7,7 +7,7 @@ export type EditPart = "trim" | "title" | "subtitle" | "captions" | "view" | "fr
 export type EditRefusal = { message: string; part: EditPart; shape?: FramedShape };
 export const TITLE_MAX = 90, SUBTITLE_MAX = 70, CAPTION_MAX = 2200, CLIP_MIN_SEC = 5, CLIP_MAX_SEC = 180;
 /** The clip as it is. title and subtitle: with a change that didn't make it into the video, that one. length: the recording's, 0 when we don't know. */
-export type EditNow = { startSec: number; endSec: number; title: string; subtitle: string; captionStyle: string; caption: string; view: ClipView | null; shapes: FramedShape[]; cuts: boolean; length: number };
+export type EditNow = { startSec: number; endSec: number; title: string; subtitle: string; captionStyle: string; caption: string; view: ClipView | null; views?: Partial<Record<FramedShape, ClipView>>; shapes: FramedShape[]; cuts: boolean; length: number };
 /** Only what they changed. frames: null for a shape goes back to ours. */
 export type Edit = { startSec?: number; endSec?: number; title?: string; subtitle?: string; captionStyle?: string; view?: ClipView; caption?: string; frames?: Partial<Record<FramedShape, Frames | null>> };
 
@@ -57,17 +57,19 @@ export function readEdit(body: unknown, now: EditNow): { edit: Edit } | { no: Ed
   }
   if (b.view !== undefined) {
     if (!isClipView(b.view)) return no("view", "Pick both people or one person.");
-    if (!now.view && b.view === "both") return no("view", "We only found one person in this clip.");
-    if (now.view && b.view !== now.view) edit.view = b.view;
+    // Shapes that show different people have no one view: either choice is a change then.
+    const mixed = !now.view && Object.keys(now.views ?? {}).length > 0;
+    if (!now.view && !mixed && b.view === "both") return no("view", "We only found one person in this clip.");
+    if (mixed || (now.view && b.view !== now.view)) edit.view = b.view;
   }
   if (b.frames !== undefined) {
     if (!b.frames || typeof b.frames !== "object" || Array.isArray(b.frames)) return no("frames", "That framing couldn't be read. Try again.");
-    const view = edit.view ?? now.view ?? "speaker", f = b.frames as Record<string, unknown>;
+    const f = b.frames as Record<string, unknown>;
     for (const shape of Object.keys(f)) if (shape !== "vertical" && shape !== "square") return no("frames", "Only the vertical and square videos can be framed.");
     for (const shape of ["vertical", "square"] as const) {
       if (f[shape] === undefined) continue;
       if (!now.shapes.includes(shape)) return no("frames", `This clip doesn't have a ${shape} video.`, shape);
-      const v = f[shape] === null ? null : framesOf(f[shape], view === "both" ? 2 : 1);
+      const v = f[shape] === null ? null : framesOf(f[shape], (edit.view ?? now.views?.[shape] ?? now.view ?? "speaker") === "both" ? 2 : 1);
       if (v === null && f[shape] !== null) return no("frames", "That framing couldn't be read. Try again.", shape);
       if (v && now.cuts) return no("frames", "This clip switches between cameras, so one framing can't fit all of it.", shape);
       (edit.frames ??= {})[shape] = v;

@@ -14,12 +14,12 @@ import { signedRecordingUrl } from "./recordingStorage.js";
 import { viewsOf } from "./clipViews.js";
 import { titleBand, BAND_H, BAND_W } from "../agent/clipBand.js";
 import { clips, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
-import type { ClipView } from "../shared/clipView.js";
+import type { ClipView, Shows } from "../shared/clipView.js";
 import { cutFromClean } from "../shared/clipSource.js";
 import { framesOf, isFramedShape, seenOf, viewFor, type ByShape, type Frames, type Part, type Seen } from "../shared/clipFraming.js";
 
 let ready: Promise<void> | null = null;
-function ensure(): Promise<void> {
+export function ensureFraming(): Promise<void> {
   return (ready ??= (async () => {
     await schemaIsReady();
     await db.execute(sql`CREATE TABLE IF NOT EXISTS clip_framing (
@@ -33,14 +33,15 @@ function ensure(): Promise<void> {
 export const asked = (c: ClipRow, title: string, subtitle: string) => JSON.stringify([title, subtitle, c.startSec, c.endSec, c.captionStyle, c.editLayout]);
 
 type Kind = "video" | "thumb" | "auto" | "seen" | "redo";
-type Row = { kind: Kind; shape: string; view: string; value: string };
+export type FramingRow = { kind: Kind; shape: string; view: string; value: string; updated_at: string };
+type Row = FramingRow;
 export async function rowsOf(clipId: number): Promise<Row[]> {
-  await ensure();
-  const r = await db.execute(sql`select kind, shape, view, value from clip_framing where clip_id = ${clipId}`);
+  await ensureFraming();
+  const r = await db.execute(sql`select kind, shape, view, value, updated_at from clip_framing where clip_id = ${clipId}`);
   return ((r as { rows?: unknown[] }).rows ?? (r as unknown as unknown[])) as Row[];
 }
 async function put(clipId: number, kind: Kind, shape: string, view: string, value: unknown): Promise<void> {
-  await ensure();
+  await ensureFraming();
   if (value === null) { await db.execute(sql`delete from clip_framing where clip_id = ${clipId} and kind = ${kind} and shape = ${shape} and view = ${view}`); return; }
   const v = JSON.stringify(value), at = new Date().toISOString();
   await db.execute(sql`insert into clip_framing (clip_id, kind, shape, view, value, updated_at) values (${clipId}, ${kind}, ${shape}, ${view}, ${v}, ${at})
@@ -57,23 +58,31 @@ export function byShape(rows: Row[], kind: Kind): ByShape {
 }
 export const seenIn = (rows: Row[]): Seen | null => { const r = rows.find((x) => x.kind === "seen"); return r ? seenOf(read(r.value)) : null; };
 
+/** How the worker framed each shape the last time it made the clip. Nothing for a shape it didn't say. */
+export function madeOf(rows: Row[]): Partial<Record<"vertical" | "square", ClipView>> {
+  const seen = rows.find((r) => r.kind === "seen"), out: Partial<Record<"vertical" | "square", ClipView>> = {};
+  // A framing from an earlier time stays kept, for the other view: only what came with the last look counts.
+  for (const r of rows) if (seen && r.kind === "auto" && isFramedShape(r.shape) && r.updated_at >= seen.updated_at && (r.view === "both" || r.view === "speaker")) out[r.shape] = r.view;
+  return out;
+}
+
 /** What they set for each clip's video, for the clip list: by clip id, only clips that have any. */
 export async function framingOf(clipIds: number[]): Promise<Map<number, ByShape>> {
   const out = new Map<number, ByShape>();
   if (!clipIds.length) return out;
-  await ensure();
-  const r = await db.execute(sql`select clip_id, kind, shape, view, value from clip_framing where kind = 'video' and clip_id in (${sql.join(clipIds.map((id) => sql`${id}`), sql`, `)})`);
+  await ensureFraming();
+  const r = await db.execute(sql`select clip_id, kind, shape, view, value, updated_at from clip_framing where kind = 'video' and clip_id in (${sql.join(clipIds.map((id) => sql`${id}`), sql`, `)})`);
   const rows = ((r as { rows?: unknown[] }).rows ?? (r as unknown as unknown[])) as (Row & { clip_id: number })[];
   for (const id of Array.from(new Set(rows.map((x) => Number(x.clip_id))))) out.set(id, byShape(rows.filter((x) => Number(x.clip_id) === id), "video"));
   return out;
 }
 
-/** For the worker's remake: the frames they set, for the view the clip has now. Nothing saved: undefined, and ours is used. */
+/** For the worker's remake: the frames they set, for what each shape shows now. Nothing saved: undefined, and ours is used. */
 export async function framingForWorker(clip: ClipRow): Promise<{ vertical?: Frames; square?: Frames; people: Part[] | null } | undefined> {
   try {
     const rows = await rowsOf(clip.id), video = byShape(rows, "video");
     if (!video.vertical && !video.square) return undefined;
-    const view = (await viewsOf([clip])).get(clip.id) ?? "speaker", v = video.vertical?.[view], s = video.square?.[view];
+    const now = (await viewsOf([clip])).get(clip.id), v = video.vertical?.[now?.views.vertical ?? "speaker"], s = video.square?.[now?.views.square ?? "speaker"];
     return v || s ? { ...(v ? { vertical: v } : {}), ...(s ? { square: s } : {}), people: seenIn(rows)?.people ?? null } : undefined;
   } catch (e) {
     // Their own framing left out without a word would look like it was lost: the remake fails instead, and the old video stays.
@@ -82,9 +91,9 @@ export async function framingForWorker(clip: ClipRow): Promise<{ vertical?: Fram
 }
 
 /** For the thumbnail we pick (server/clipThumbs.ts): where the people are, how we framed them, and how the podcaster did. */
-export async function framingFacts(clip: ClipRow): Promise<{ people: Part[] | null; cuts: boolean | null; view: ClipView | null; auto: ByShape; set: ByShape; thumbs: Record<string, { frames: Frames | null; upload: boolean }> }> {
+export async function framingFacts(clip: ClipRow): Promise<{ people: Part[] | null; cuts: boolean | null; view: ClipView | null; views: Shows["views"]; auto: ByShape; set: ByShape; thumbs: Record<string, { frames: Frames | null; upload: boolean }> }> {
   const [rows, views] = await Promise.all([rowsOf(clip.id), viewsOf([clip])]), seen = seenIn(rows);
-  return { people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(clip.id) ?? null, auto: byShape(rows, "auto"), set: byShape(rows, "video"), thumbs: Object.fromEntries(rows.filter((r) => r.kind === "thumb").map((r) => { const v = (read(r.value) ?? {}) as { frames?: unknown; upload?: unknown }; return [r.shape, { frames: framesOf(v.frames), upload: v.upload === true }]; })) };
+  return { people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(clip.id)?.view ?? null, views: views.get(clip.id)?.views ?? {}, auto: byShape(rows, "auto"), set: byShape(rows, "video"), thumbs: Object.fromEntries(rows.filter((r) => r.kind === "thumb").map((r) => { const v = (read(r.value) ?? {}) as { frames?: unknown; upload?: unknown }; return [r.shape, { frames: framesOf(v.frames), upload: v.upload === true }]; })) };
 }
 
 /** The thumbnail's own framing, saved with it. Saved without any: the old one goes. */
@@ -122,7 +131,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       for (const r of rows) if (r.kind === "thumb") thumbs[r.shape] = read(r.value);
       res.json({
         url, start: m.clip.startSec, end: m.clip.endSec, length: m.rec.durationSec || null, width: seen?.width ?? null, height: seen?.height ?? null,
-        people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(m.clip.id) ?? null,
+        people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(m.clip.id)?.view ?? null, views: views.get(m.clip.id)?.views ?? {},
         auto: Object.keys(auto).length ? auto : null, framing: byShape(rows, "video"), thumbs,
       });
     } catch (e) { trouble("source", e); res.status(502).json({ message: "Couldn't open that clip's recording. Try again in a minute." }); }
@@ -144,7 +153,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       if (remake === true) {
         // Their last change isn't in the video yet: remaking one shape would leave it in some shapes and not in others. Not when that change was this one.
         if (c.editStatus === "failed" && !rows.some((r) => r.kind === "redo" && r.shape === shape && read(r.value) === asked(c, c.editTitle, c.editSubtitle))) return res.status(409).json({ message: "Your last change to this clip didn't finish. Press Update clip first." });
-        const now = (await viewsOf([c])).get(c.id) ?? "speaker";
+        const now = (await viewsOf([c])).get(c.id)?.views[shape] ?? "speaker";
         if (now !== view) return res.status(409).json({ message: now === "both" ? "This clip shows both people right now." : "This clip shows one person right now." });
       }
       const before = byShape(rows, "video")[shape]?.[view as ClipView] ?? null;

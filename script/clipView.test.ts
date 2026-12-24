@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clipView, isClipView, layoutForView } from "../shared/clipView.js";
+import { showsNow, clipView, isClipView, layoutForView } from "../shared/clipView.js";
 
 const two = JSON.stringify({ status: "done", people: 2 });
 const v = (x: Partial<Parameters<typeof clipView>[0]>) => clipView({ editLayout: "", suggestion: two, ...x });
@@ -34,3 +34,15 @@ test("picking a view and reading it back gives that view, on every kind of recor
 });
 
 test("only the two words are a view", () => { for (const x of ["both", "speaker"]) assert.ok(isClipView(x)); for (const x of ["single", "", null, 1, {}]) assert.ok(!isClipView(x)); });
+
+test("what each shape shows: their choice first, then what was really made", () => {
+  const both = ["vertical", "square"] as const, f = [[1]], w = (o: Partial<Parameters<typeof showsNow>[0]>) => showsNow({ picked: false, choice: null, two: true, made: { vertical: "both", square: "both" }, set: {}, shapes: both, ...o });
+  assert.deepEqual(w({}), { view: "both", views: { vertical: "both", square: "both" } });
+  assert.deepEqual(w({ set: { vertical: { speaker: f } } }), { view: null, views: { vertical: "speaker", square: "both" } });
+  assert.deepEqual(w({ set: { vertical: { speaker: f } }, shapes: ["vertical"] }), { view: "speaker", views: { vertical: "speaker" } });
+  assert.deepEqual(w({ picked: true, choice: "speaker" }), { view: "speaker", views: { vertical: "speaker", square: "speaker" } });
+  assert.deepEqual(w({ choice: "both", made: {} }), { view: "both", views: { vertical: "both", square: "both" } });
+  assert.deepEqual(w({ choice: "both", two: false, made: { vertical: "speaker", square: "speaker" } }), { view: "speaker", views: { vertical: "speaker", square: "speaker" } });
+  assert.deepEqual(w({ choice: "both", two: false, made: { vertical: "speaker" }, set: { vertical: { both: f } }, shapes: ["vertical"] }).view, "both", "theirs was drawn");
+  assert.deepEqual(w({ two: false, made: { vertical: "speaker", square: "speaker" } }), { view: null, views: {} });
+});

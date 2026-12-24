@@ -30,3 +30,9 @@ test("framing: for the view it will have, and only shapes the clip has", () => {
   assert.deepEqual(no({ frames: { square: F2 } }, { shapes: ["vertical"] }), ["frames", "square"]); assert.deepEqual(no({ frames: { wide: F2 } }), ["frames", undefined]); assert.deepEqual(no({ frames: [] }), ["frames", undefined]);
   assert.deepEqual(no({ frames: { square: F1 } }, { view: null, cuts: true }), ["frames", "square"]); assert.deepEqual(ok({ frames: { square: null } }, { cuts: true }), { frames: { square: null } });
 });
+
+test("shapes that show different people: either choice is a change, and each framing is read for its own shape", () => {
+  const mixed = { view: null, views: { vertical: "speaker", square: "both" } as const };
+  assert.deepEqual(ok({ view: "both" }, mixed), { view: "both" }); assert.deepEqual(ok({ view: "speaker" }, mixed), { view: "speaker" });
+  assert.ok(ok({ frames: { square: F2 } }, mixed).frames); assert.deepEqual(no({ frames: { vertical: F2 } }, mixed), ["frames", "vertical"]); assert.ok(ok({ view: "both", frames: { vertical: F2 } }, mixed).frames);
+});

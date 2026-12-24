@@ -29,6 +29,25 @@ export function clipView({ editLayout, recLayout, suggestion, accountDefault }: 
   return (editLayout || rec || accountDefault) === "single" ? "speaker" : "both";
 }
 
+type Shape = "vertical" | "square";
+export type ByView<T> = Partial<Record<Shape, Partial<Record<ClipView, T>>>>;
+/** view: what the clip shows, or null when its shapes don't all show the same (or we don't know of two people). views: what each shape shows. */
+export type Shows = { view: ClipView | null; views: Partial<Record<Shape, ClipView>> };
+/**
+ * What each shape's video really shows (24 Dec 2026, clip 614: the vertical had one person, the square both, and we knew of
+ * neither). picked: they chose who's in it for this clip, so that's what every shape shows. choice: clipView's answer. two: the
+ * worker saw two people in this clip. made: how it last framed each shape by itself. set: the framings they saved themselves.
+ */
+export function showsNow({ picked, choice, two, made, set, shapes }: { picked: boolean; choice: ClipView | null; two: boolean; made: Partial<Record<Shape, ClipView>>; set: ByView<unknown>; shapes: readonly Shape[] }): Shows {
+  if (picked && choice) return { view: choice, views: Object.fromEntries(shapes.map((s) => [s, choice])) };
+  if (!choice && !two) return { view: null, views: {} };
+  const views: Shows["views"] = {};
+  // Their own framing was drawn for the view we took the clip to have; everywhere else it's as the worker framed it.
+  for (const s of shapes) { const k = choice ?? "speaker", v = set[s]?.[k] ? k : made[s] ?? choice; if (v) views[s] = v; }
+  const all = Array.from(new Set(Object.values(views)));
+  return { view: all.length === 1 ? all[0] : all.length ? null : choice, views };
+}
+
 /** What to keep on the clip for a view. Back to both on a recording that already shows both: its own look again (a Radio stack stays one). */
 export const layoutForView = (view: ClipView, recLayout?: string): string =>
   view === "speaker" ? "single" : ["radio", "stacked", "side", "both"].includes(recLayout ?? "") ? "" : "both";

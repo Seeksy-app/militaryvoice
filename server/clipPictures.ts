@@ -12,7 +12,7 @@ import { signedRecordingUrl } from "./recordingStorage.js";
 import { badThumbFrames, framingOf, saveThumbFraming } from "./clipFraming.js";
 import type { ByShape } from "../shared/clipFraming.js";
 import { clipPictures, clips, type ClipRow } from "../shared/schema.js";
-import type { ClipView } from "../shared/clipView.js";
+import type { ClipView, Shows } from "../shared/clipView.js";
 import { PICTURE_KEY, PICTURE_SHAPES, pictureFile, pictureLook, pictureMoments, picturesFor, type ClipPictures, type PictureShape } from "../shared/clipPicture.js";
 
 /** What a saved picture is compared with: the clip as its own row has it, never the list's copy. */
@@ -20,15 +20,15 @@ export const lookOf = (c: ClipRow) => crypto.createHash("sha256").update(picture
 const shapeOf = (v: unknown) => PICTURE_SHAPES.find((s) => s === v);
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 
-/** view: a two-person clip's choice now; missing on every other clip, and the page offers no choice there. framing: only when they set it themselves. */
-export type ListedClip = ClipRow & { view?: ClipView; framing?: ByShape };
+/** view: what a two-person clip shows now; missing on every other clip. views: what each shape shows, only when they aren't the same (then there's no view). framing: only when they set it themselves. */
+export type ListedClip = ClipRow & { view?: ClipView; views?: Shows["views"]; framing?: ByShape };
 export type PicturedClip = ListedClip & { poster: ClipPictures["poster"]; posterUrls: Partial<Record<PictureShape, string>> };
 /** The clip list as the page wants it. A problem reading pictures never costs them the list: those clips come back plain. */
 export async function withPictures(rowsIn: ClipRow[]): Promise<(ListedClip | PicturedClip)[]> {
   if (!rowsIn.length) return rowsIn;
   const views = await viewsOf(rowsIn);
   const framed = await framingOf(rowsIn.map((c) => c.id)).catch((e) => { console.error("[clip framing] list:", (e as Error).message); return new Map<number, ByShape>(); });
-  const list: ListedClip[] = rowsIn.map((c) => { const view = views.get(c.id), framing = framed.get(c.id); return { ...c, ...(view ? { view } : {}), ...(framing ? { framing } : {}) }; });
+  const list: ListedClip[] = rowsIn.map((c) => { const s = views.get(c.id), framing = framed.get(c.id); return { ...c, ...(s?.view ? { view: s.view } : s ? { views: s.views } : {}), ...(framing ? { framing } : {}) }; });
   try {
     await schemaIsReady();
     const rows = await db.select().from(clipPictures).where(inArray(clipPictures.clipId, list.map((c) => c.id)));
