@@ -10,7 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IconType } from "react-icons";
 import { SiApplepodcasts, SiAudible, SiCastbox, SiDeezer, SiIheartradio, SiOvercast, SiPatreon, SiPocketcasts, SiPodcastaddict, SiRss, SiSpotify, SiSubstack, SiYoutube, SiYoutubemusic } from "react-icons/si";
-import { ArrowLeft, Check, Copy, Eye, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Plus, RotateCcw, Smartphone, Trash2, Wand2, X } from "lucide-react";
+import { ArrowLeft, Check, Copy, Eye, ExternalLink, Globe, ImageUp, Loader2, Lock, Monitor, Move, Plus, RotateCcw, Smartphone, Trash2, Wand2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,6 +19,8 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest, apiUpload } from "@/lib/queryClient";
 import { SITE_EDITOR_KEY, fetchSiteEditor, useSiteEditor } from "@/lib/siteEditor";
 import { SITE_PALETTES, colorWarnings, normalizeHex, sameColors } from "@/lib/sitePalettes";
+import { HeroPlacer } from "@/components/HeroPlacer";
+import { heroBox, heroPlace } from "@shared/pictureFit";
 import { SITE_LIMITS, type ListenLink, type SiteConfig, type SiteEditorState, type SiteSections, type SiteTemplate } from "@shared/siteConfig";
 import type { SiteVersionItem, SiteVersionsList, VersionBy } from "@shared/siteVersions";
 
@@ -284,6 +286,8 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
   const [phonePreview, setPhonePreview] = useState(false);
   const [busy, setBusy] = useState<"" | "publish" | "revert" | "write" | "logoUrl" | "heroUrl" | "on" | "off" | "restore" | "restore-publish">("");
   const [suggestion, setSuggestion] = useState("");
+  /** Main picture: its Move and Zoom are open. */
+  const [placing, setPlacing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [tab, setTabState] = useState<WebTab>(tabFromHash);
   /** The episode the preview shows on its Episode page (Pages & Content's Preview); the newest one otherwise. */
@@ -468,7 +472,9 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
       const fd = new FormData();
       fd.append("file", f);
       const r = await (await apiUpload("POST", "/api/host/bio/image/family", fd)).json() as { url: string };
-      change({ [k]: r.url }, 0);
+      // A new picture starts on our own framing, with Move and Zoom open to change it.
+      change(k === "heroUrl" ? { heroUrl: r.url, heroFit: null } : { [k]: r.url }, 0);
+      if (k === "heroUrl") setPlacing(true);
     } catch (e) {
       toast({ title: "Couldn't use that picture", description: said(e, "Try a JPG or PNG."), variant: "destructive" });
     } finally { setBusy(""); if (fileInput.current) fileInput.current.value = ""; }
@@ -484,6 +490,12 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
     </section>
   );
 
+  // The main picture on the look they're on: which one it draws, and the shape it draws it in. A placement of a picture that isn't
+  // their upload (their cover) says which picture it's for, so a new cover starts fresh.
+  const look = trying ?? draft.template, spot = heroBox(look, device === "mobile" ? "phone" : "computer"), artwork = st.show?.artworkUrl ?? "";
+  const heroSrc = draft.heroUrl || (look === 3 && artwork) || st.fallbackHeroUrl, placed = heroPlace(draft, heroSrc);
+  // Screen draws the newest episode's picture until they add one, and Spotlight blurs a plain cover: nothing to place there yet.
+  const blurs = look === 8 && !draft.heroUrl && heroSrc === artwork, canPlace = !!spot && !!heroSrc && (!!draft.heroUrl || (look !== 7 && (!blurs || !!placed)));
   const tmplName = (id: SiteTemplate) => st.templates.find((t) => t.id === id)?.name ?? `Template ${id}`;
   const address = st.url.replace(/^https?:\/\/(www\.)?/, "");
   const base = viewing ? viewing.url : trying ? `${st.previewUrlFor}${trying}` : st.previewUrl;
@@ -685,14 +697,17 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
           </Field>
 
           {(["logoUrl", "heroUrl"] as const).map((k) => (
-            <Field key={k} label={k === "logoUrl" ? "Logo" : "Main picture"} hint={k === "logoUrl" ? "Without one, your cover art shows." : "Without one, your Social Bio Link cover photo shows."}>
+            <Field key={k} label={k === "logoUrl" ? "Logo" : "Main picture"} hint={k === "heroUrl" && placing && canPlace ? undefined : k === "logoUrl" || look === 3 ? "Without one, your cover art shows." : look === 7 ? "Without one, your newest episode's picture shows." : spot ? "Without one, your Social Bio Link cover photo shows." : undefined}>
               <div className="flex items-center gap-3">
-                <span className={`block shrink-0 overflow-hidden rounded-[6px] border border-border bg-muted bg-cover bg-center ${k === "logoUrl" ? "h-12 w-12" : "h-12 w-20"}`} style={{ backgroundImage: `url(${draft[k] || (k === "logoUrl" ? st.show?.artworkUrl ?? "" : st.fallbackHeroUrl)})` }} data-testid={`website-${k}-thumb`} />
+                <span className={`block shrink-0 overflow-hidden rounded-[6px] border border-border bg-muted bg-cover bg-center ${k === "logoUrl" ? "h-12 w-12" : "h-12 w-20"}`} style={{ backgroundImage: `url(${k === "heroUrl" ? heroSrc : draft.logoUrl || (st.show?.artworkUrl ?? "")})` }} data-testid={`website-${k}-thumb`} />
                 <Button type="button" size="sm" variant="outline" onClick={() => pickImage(k)} disabled={!!busy} data-testid={`website-${k}-upload`}>
                   {busy === k ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImageUp className="h-3.5 w-3.5" />}{draft[k] ? "Replace" : "Upload"}
                 </Button>
-                {draft[k] && <Button type="button" size="sm" variant="ghost" onClick={() => change({ [k]: "" }, 0)} data-testid={`website-${k}-remove`}>Remove</Button>}
+                {k === "heroUrl" && canPlace && <Button type="button" size="sm" variant="outline" aria-expanded={placing} onClick={() => setPlacing((v) => !v)} data-testid="website-heroUrl-adjust">{!placing && <Move className="h-3.5 w-3.5" aria-hidden />}{placing ? "Done" : "Adjust"}</Button>}
+                {draft[k] && <Button type="button" size="sm" variant="ghost" onClick={() => change(k === "heroUrl" ? { heroUrl: "", heroFit: null } : { [k]: "" }, 0)} data-testid={`website-${k}-remove`}>Remove</Button>}
               </div>
+              {k === "heroUrl" && placing && canPlace && <HeroPlacer key={`${look}-${device}`} src={heroSrc} template={look} box={spot!} value={placed} keep={blurs} onChange={(fit) => change({ heroFit: fit && !draft.heroUrl ? { ...fit, src: heroSrc } : fit })} />}
+              {k === "heroUrl" && !spot && <p className="mt-2 text-xs text-muted-foreground" data-testid="website-heroUrl-unused">{tmplName(look)} doesn't show this picture.</p>}
             </Field>
           ))}
 
