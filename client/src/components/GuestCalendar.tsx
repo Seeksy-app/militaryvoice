@@ -17,7 +17,7 @@ import { AskDialog, SQ, WHERE, say, type Asking } from "@/components/InviteTempl
 import { RowIcon, useOpenStudio } from "@/components/ScheduledActions";
 import { AddToEventsButton } from "@/components/AddToEvents";
 import { INVITE_KEY } from "@/components/DiscoverPodcasts";
-import { BOOKING_SETUP_HREF, GUEST_CALENDAR, GUESTS_KEY, initials, typoFix, useGuestCalendar, type Draft } from "@/lib/guests";
+import { BOOKING_SETUP_HREF, GUEST_CALENDAR, GUESTS_KEY, initials, typoFix, useGuestCalendar, useGuestPhoto, type Draft } from "@/lib/guests";
 import { canLookUp } from "@shared/guestBrief";
 import { deleteGuestLines, findGuest, isNewAnswer, type GuestCalendar as Data, type GuestRow, type GuestTab } from "@shared/guestCalendar";
 import type { ScheduledRow } from "@shared/scheduledActions";
@@ -44,8 +44,10 @@ function Status({ r }: { r: GuestRow }) {
   return <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] ${s.strong ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-medium text-foreground/80"}`} data-testid={`guest-status-${r.key}`}><span className={`h-2 w-2 shrink-0 rounded-full ${s.dot}`} aria-hidden />{s.words}</span>;
 }
 function Face({ r, size = "h-11 w-11 text-sm" }: { r: GuestRow; size?: string }) {
-  return r.invite?.hasPhoto
-    ? <img src={`/api/host/guest-invites/${r.invite.id}/photo`} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
+  // The name is right beside it, so it has no alt text of its own. One that doesn't load is initials, never a broken picture.
+  const url = useGuestPhoto(r), [bad, setBad] = useState("");
+  return url && url !== bad
+    ? <img src={url} alt="" onError={() => setBad(url)} className={`${size} shrink-0 rounded-full object-cover`} data-testid={`guest-photo-${r.key}`} />
     : <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-[#053877]/10 font-bold text-[#053877] dark:bg-white/10 dark:text-white`} aria-hidden>{initials(r.name)}</span>;
 }
 /** "Wed, Dec 30 · 11:00 am CT", in their booking page's zone. */

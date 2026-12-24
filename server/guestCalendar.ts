@@ -11,6 +11,7 @@ import { getSessionEmail } from "./session.js";
 import { ensure as ensureInvites, inviteView } from "./guestInvites.js";
 import { scheduledFor } from "./scheduledRecordings.js";
 import { liveHandleOf } from "./livePage.js";
+import { guestPhotosFor } from "./guestPhotos.js";
 
 const rows = (r: unknown) => ((r as { rows?: Record<string, unknown>[] }).rows ?? (r as Record<string, unknown>[]));
 /** Plenty for years of guests; the newest win. */
@@ -45,5 +46,14 @@ export function registerGuestCalendar(app: Express, requireHostSession: RequestH
   app.get("/api/host/guest-calendar", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.json(await guestCalendarOf(getSessionEmail(req) ?? ""));
+  });
+  /** The pictures we have for guests with no photo on their invitation, by row. After the list, so nothing waits on it. */
+  app.get("/api/host/guest-calendar/photos", requireHostSession, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    const email = getSessionEmail(req) ?? "";
+    try { res.json(await guestPhotosFor(email, (await guestCalendarOf(email)).rows)); } catch (e) {
+      console.error("[guest photos] not looked up:", String((e as { cause?: Error }).cause?.message ?? (e as Error).message).slice(0, 200));
+      res.json({});
+    }
   });
 }

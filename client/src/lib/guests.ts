@@ -1,12 +1,20 @@
 // What Invite a guest and Guest calendar share.
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import type { GuestCalendar as Data } from "@shared/guestCalendar";
+import type { GuestCalendar as Data, GuestRow } from "@shared/guestCalendar";
 
 export const GUEST_CALENDAR = "/host/dashboard/guest-calendar";
 export const GUESTS_KEY = ["/api/host/guest-calendar"];
+export const PHOTOS_KEY = ["/api/host/guest-calendar/photos"];
 export function useGuestCalendar() {
   return useQuery<Data>({ queryKey: GUESTS_KEY, queryFn: async () => (await apiRequest("GET", GUESTS_KEY[0])).json() });
+}
+
+/** A guest's picture: the one on their invitation, else one we already have of them, from their recording or episode. "" for initials. */
+export function useGuestPhoto(r: GuestRow): string {
+  const own = !!r.invite?.hasPhoto;
+  const { data } = useQuery<Record<string, string>>({ queryKey: PHOTOS_KEY, queryFn: async () => (await apiRequest("GET", PHOTOS_KEY[0])).json(), enabled: !own, retry: false, staleTime: 5 * 60_000 });
+  return own ? `/api/host/guest-invites/${r.invite!.id}/photo` : data?.[r.key] ?? "";
 }
 
 /** Where the booking page and calendar are set up: Guests → Booking page (22 Dec; Integrations from 18 Dec). */
