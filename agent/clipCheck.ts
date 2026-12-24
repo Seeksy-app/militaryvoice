@@ -308,27 +308,39 @@ async function timesFor(run: Run, file: string, len: number, dir: string, tag: s
 }
 const small = async (s: Shot): Promise<Pic> => { const { data, info } = await sharp(s.file).resize(360).removeAlpha().raw().toBuffer({ resolveWithObject: true }); return { rgb: new Uint8Array(data), w: info.width, h: info.height }; };
 
-export type Spent = { costUsd: number; asks: number };
+export type Spent = { costUsd: number; asks: number; /** Out of time: nothing more is asked. */ over?: boolean; /** What took how long, for whoever looks after this. */ steps?: string[]; /** Begun and not finished yet, and when. */ open?: Map<string, number> };
+async function timed<T>(spent: Spent, what: string, work: () => Promise<T>): Promise<T> {
+  const t = Date.now(), open = (spent.open ??= new Map());
+  open.set(what, t);
+  try { return await work(); } finally { open.delete(what); if (!spent.over) (spent.steps ??= []).push(`${what} ${took(t)}`); }
+}
+const took = (t: number) => `${Math.round((Date.now() - t) / 100) / 10}s`;
+const spentOn = (s: Spent) => ({ costUsd: s.costUsd, asks: s.asks, steps: (s.steps ?? []).join(", ") });
 export type Look = { score: Score; seen: Seen[] };
 /** One finished shape. Throws when it can't be judged: then nothing is changed. */
-export async function lookAt(run: Run, file: string, shape: Shape, len: number, people: number, dir: string, tag: string, spent: Spent, ask: Ask, again?: { times: number[]; /** Went wrong before: looked at closely whatever we see now. */ close: number[] }): Promise<Look> {
-  const times = again?.times ?? (await timesFor(run, file, len, dir, tag));
+export async function lookAt(run: Run, file: string, shape: Shape, len: number, people: number, dir: string, tag: string, spent: Spent, ask: Ask, again?: { times: number[]; /** Went wrong before, the worst first: looked at closely whatever we see now. */ close: number[] }): Promise<Look> {
+  const times = again?.times ?? (await timed(spent, `${tag} pick stills`, () => timesFor(run, file, len, dir, tag)));
   const shots = (await Promise.all(times.map((t) => grab(run, file, Math.min(t, Math.max(0, len - 0.15)), dir, tag)))).map((s, i) => s && { ...s, t: times[i] }).filter((s): s is Shot => !!s);
   if (shots.length < Math.min(4, times.length)) throw new Error(`only ${shots.length} stills of the ${shape}`);
-  const judge = async (of: Shot[], cols: number, close: boolean) => { const a = await ask(await sheetOf(of, shape, cols), prompt(shape, of.length, close), of.length); spent.asks++; spent.costUsd += a.costUsd; return stillsOf(a.input, of.length); };
-  const said = await judge(shots, shape === "wide" ? 2 : 4, false);
-  if (said.length < shots.length * 0.75) throw new Error(`only ${said.length} of ${shots.length} stills of the ${shape} were read`);
-  const seen: Seen[] = said.map((still) => ({ t: shots[still.n - 1].t, still }));
-  // A closer look at what seems wrong, the worst first: each second again, with half a second either side.
-  const wrong = seen.filter(({ t, still }) => again?.close.includes(t) || worst(still, "cut") || worst(still, "words") === 2).sort((a, b) => worst(b.still, "cut") + worst(b.still, "words") - worst(a.still, "cut") - worst(a.still, "words")).slice(0, CLOSE);
+  const judge = async (of: Shot[], cols: number, close: boolean) => { if (spent.over) throw new Error("out of time"); const a = await timed(spent, `${tag} ${close ? "closer look" : "look"}`, async () => ask(await sheetOf(of, shape, cols), prompt(shape, of.length, close), of.length)); spent.asks++; spent.costUsd += a.costUsd; return stillsOf(a.input, of.length); };
+  // A closer look at what seems wrong: each second again, with half a second either side.
   const near = new Map<number, { before: Still | null; now: Still | null; after: Still | null }>();
-  if (wrong.length) {
-    const at = wrong.flatMap(({ t }) => [t - 0.5, t, t + 0.5]), more = await Promise.all(at.map((t) => (t >= 0 && t <= len - 0.1 ? grab(run, file, t, dir, `${tag}-near`) : null))), have = more.filter((s): s is Shot => !!s);
+  const closer = async (ts: number[]) => {
+    const at = ts.flatMap((t) => [t - 0.5, t, t + 0.5]), more = await Promise.all(at.map((t) => (t >= 0 && t <= len - 0.1 ? grab(run, file, t, dir, `${tag}-near`) : null))), have = more.filter((s): s is Shot => !!s);
+    if (!have.length) return;
     const close = await judge(have, 3, true), of = (k: number) => { const s = more[k]; const c = s ? close.find((x) => x.n === have.indexOf(s) + 1) : null; /* Nobody found where we just saw somebody: not looked at, rather than fine. */ return c?.people.length ? c : null; };
     // Past the clip's own start or end there's nothing to be cut: a lean that runs into it is as short as what we can see.
     const edge: Still = { n: 0, people: [], shown: "cant_tell" };
-    wrong.forEach(({ t }, k) => near.set(t, { before: at[k * 3] < 0 ? edge : of(k * 3), now: of(k * 3 + 1), after: at[k * 3 + 2] > len - 0.1 ? edge : of(k * 3 + 2) }));
-  }
+    ts.forEach((t, k) => near.set(t, { before: at[k * 3] < 0 ? edge : of(k * 3), now: of(k * 3 + 1), after: at[k * 3 + 2] > len - 0.1 ? edge : of(k * 3 + 2) }));
+  };
+  // The second time we know where to look closely: both questions at once, since each takes Claude a while.
+  const known = (again?.close ?? []).filter((t) => shots.some((s) => s.t === t)).slice(0, CLOSE), first = judge(shots, shape === "wide" ? 2 : 4, false);
+  const [said] = await Promise.all([first, known.length ? closer(known) : null]);
+  if (said.length < shots.length * 0.75) throw new Error(`only ${said.length} of ${shots.length} stills of the ${shape} were read`);
+  const seen: Seen[] = said.map((still) => ({ t: shots[still.n - 1].t, still }));
+  // The worst first. Something new the second time: a closer look at that as well.
+  const wrong = seen.filter(({ t, still }) => !near.has(t) && !again?.close.includes(t) && (worst(still, "cut") || worst(still, "words") === 2)).sort((a, b) => worst(b.still, "cut") + worst(b.still, "words") - worst(a.still, "cut") - worst(a.still, "words")).slice(0, CLOSE);
+  if (wrong.length) await closer(wrong.map(({ t }) => t));
   return { score: scoreOf(seen, near, hasBars(await Promise.all(shots.map(small)), shape, people)), seen: seen.map((s) => ({ t: s.t, still: near.get(s.t)?.now ?? s.still })) };
 }
 
@@ -387,9 +399,10 @@ export async function betterWay(kit: Kit, shape: Shape, look: Look): Promise<{ g
 }
 
 export type Report = { before: Partial<Record<Shape, Score>>; after: Partial<Record<Shape, Score>>; better: Shape[]; files: Partial<Record<Shape, string>>; notes: string[]; stop?: string; ways: Partial<Record<Shape, Way>> };
+const blank = (): Report => ({ before: {}, after: {}, better: [], files: {}, notes: [], ways: {} });
 /** The whole of it: look, one try, look again. Never throws: what went wrong is in the notes, and the clip stays as it is. */
-export async function checkKit(kit: Kit, run: Run, spent: Spent, ask: Ask = askClaude): Promise<Report> {
-  const out: Report = { before: {}, after: {}, better: [], files: {}, notes: [], ways: {} }, dir = path.join(kit.dir, `check-${Math.random().toString(36).slice(2, 8)}`);
+export async function checkKit(kit: Kit, run: Run, spent: Spent, ask: Ask = askClaude, /** Filled in as we go: what there is when time runs out. */ out: Report = blank()): Promise<Report> {
+  const dir = path.join(kit.dir, `check-${Math.random().toString(36).slice(2, 8)}`);
   await fs.mkdir(dir, { recursive: true });
   await Promise.all(kit.shapes.map(async (shape) => {
     const mine = kit.own?.[shape] ? { ...kit, ...kit.own[shape] } : kit;
@@ -398,12 +411,14 @@ export async function checkKit(kit: Kit, run: Run, spent: Spent, ask: Ask = askC
       out.before[shape] = was.score;
       if (was.score.person) out.notes.push(`${shape}: may show the wrong person`);
       if (!needsFix(was.score)) return;
-      const way = await betterWay(mine, shape, was);
+      const way = await timed(spent, `${shape} find heads`, () => betterWay(mine, shape, was));
       if (typeof way === "string") { out.notes.push(`${shape}: ${way}`); return; }
       const file = path.join(dir, `${shape}-again.mp4`);
-      await kit.draw(shape, file, way.geo, way.style);
+      if (spent.over) return;
+      await timed(spent, `${shape} draw`, () => kit.draw(shape, file, way.geo, way.style));
       // The same seconds as before, so the two can be compared.
-      const now = await lookAt(run, file, shape, kit.len, people, dir, `${shape}-2`, spent, ask, { times: was.seen.map((k) => k.t), close: was.score.at });
+      const bad = (t: number) => { const s = was.seen.find((k) => k.t === t)?.still; return s ? worst(s, "cut") + worst(s, "words") : 0; };
+      const now = await lookAt(run, file, shape, kit.len, people, dir, `${shape}-2`, spent, ask, { times: was.seen.map((k) => k.t), close: [...was.score.at].sort((a, b) => bad(b) - bad(a)) });
       out.after[shape] = now.score;
       if (isBetter(now.score, was.score)) { out.better.push(shape); out.files[shape] = file; out.ways[shape] = way; }
       out.notes.push(`${shape}: ${way.did.join(", ")}, ${out.better.includes(shape) ? "better" : "no better, first one kept"}`);
@@ -431,20 +446,25 @@ export function checkClip(api: Api, run: Run, which: Which, kit: Kit, opts: { ed
       if (!s?.clipId || (s.mode !== "watch" && s.mode !== "fix")) return;
       const t0 = Date.now();
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const r = await Promise.race([checkKit(kit, run, spent, ask), new Promise<null>((ok) => { timer = setTimeout(() => ok(null), maxMs); })]).finally(() => clearTimeout(timer));
-      if (!r) throw new Error(`took more than ${Math.round(maxMs / 1000)} seconds; the clip stays as it is`);
+      const far = blank(), whole = await Promise.race([checkKit(kit, run, spent, ask, far), new Promise<null>((ok) => { timer = setTimeout(() => ok(null), maxMs); })]).finally(() => clearTimeout(timer));
+      // Out of time: nothing more is asked, and what we have by now is still written down.
+      spent.over = !whole;
+      if (!whole) for (const [what, t] of spent.open ?? []) (spent.steps ??= []).push(`${what} NOT DONE after ${took(t)}`);
+      const late = `took more than ${Math.round(maxMs / 1000)} seconds`;
+      if (!whole && !Object.keys(far.before).length) throw new Error(`${late}; the clip stays as it is`);
+      const r: Report = whole ?? { ...far, before: { ...far.before }, after: { ...far.after }, better: [...far.better], files: { ...far.files }, ways: { ...far.ways }, notes: [...far.notes, `${late}, so not all of it was done`], stop: `${late}; what was done by then is kept` };
       const urls: Partial<Record<Shape, string>> = {}, kept: Partial<Record<Shape, Kept & { auto?: unknown; pair?: number[] }>> = {};
       if (s.mode === "fix") for (const shape of r.better) {
         urls[shape] = await kit.upload(r.files[shape]!);
         const way = r.ways[shape], more = way && (await kit.keep?.(shape, way.geo).catch(() => null));
         if (way && more) kept[shape] = { ...keptOf(way, kit.style, more.src), ...(more.auto ? { auto: more.auto } : {}), ...(more.pair ? { pair: more.pair } : {}) };
       }
-      const ms = Date.now() - t0, got = await api<{ put?: string[] }>("POST", `/api/agent/clip-checks/${s.clipId}/done`, { claim: s.claim, look: s.look, ms, ...spent, before: r.before, after: r.after, better: r.better, note: r.notes.join("; "), ...(r.stop ? { error: r.stop } : {}), urls, kept });
+      const ms = Date.now() - t0, got = await api<{ put?: string[] }>("POST", `/api/agent/clip-checks/${s.clipId}/done`, { claim: s.claim, look: s.look, ms, ...spentOn(spent), before: r.before, after: r.after, better: r.better, note: r.notes.join("; "), ...(r.stop ? { error: r.stop } : {}), urls, kept });
       console.log(`[check ${s.clipId}] ${s.mode}, ${(ms / 1000).toFixed(1)}s, $${spent.costUsd.toFixed(4)}: ${r.notes.join("; ") || "all clear"}${got?.put?.length ? `; put in: ${got.put.join(", ")}` : ""}`);
     } catch (err) {
       const why = (err as Error).message.slice(0, 200);
       console.warn(`[check${s?.clipId ? ` ${s.clipId}` : ""}] ${why}`);
-      if (s?.clipId && s.claim) await api("POST", `/api/agent/clip-checks/${s.clipId}/failed`, { claim: s.claim, error: why, ...spent }).catch(() => {});
+      if (s?.clipId && s.claim) await api("POST", `/api/agent/clip-checks/${s.clipId}/failed`, { claim: s.claim, error: why, ...spentOn(spent) }).catch(() => {});
     }
   });
   line = mine;
@@ -462,8 +482,8 @@ async function lookOnly(api: Api, run: Run, job: LookJob, ask: Ask): Promise<voi
       catch (err) { stop ||= (err as Error).message.slice(0, 200); notes.push(`${shape}: ${(err as Error).message.slice(0, 160)}`); }
     }
     for (const shape of missing(before)) { before[shape]!.person = true; notes.push(`${shape}: shows nobody, and another shape does`); }
-    await api("POST", `/api/agent/clip-checks/${job.clipId}/done`, { claim: job.claim, look: job.look, ms: Date.now() - t0, ...spent, before, after: {}, better: [], note: notes.join("; "), ...(stop ? { error: stop } : {}), urls: {} });
-  } catch (err) { await api("POST", `/api/agent/clip-checks/${job.clipId}/failed`, { claim: job.claim, error: (err as Error).message.slice(0, 200), ...spent }).catch(() => {}); }
+    await api("POST", `/api/agent/clip-checks/${job.clipId}/done`, { claim: job.claim, look: job.look, ms: Date.now() - t0, ...spentOn(spent), before, after: {}, better: [], note: notes.join("; "), ...(stop ? { error: stop } : {}), urls: {} });
+  } catch (err) { await api("POST", `/api/agent/clip-checks/${job.clipId}/failed`, { claim: job.claim, error: (err as Error).message.slice(0, 200), ...spentOn(spent) }).catch(() => {}); }
   finally { await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }
 }
 

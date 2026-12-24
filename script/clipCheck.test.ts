@@ -168,6 +168,21 @@ test("too slow, or the site can't be reached: it gives up, says so, and never th
   await checkClip(api, run, { clipId: 5 }, kit(blue), {}, slow, 700); assert.deepEqual(calls, ["/api/agent/clip-checks/start", "/api/agent/clip-checks/5/failed"]);
   await checkClip((async () => { throw new Error("offline"); }) as Parameters<typeof checkClip>[0], run, { clipId: 5 }, kit(blue)); calls.length = 0; await checkClip(api, run, { clipId: 5 }, kit(blue), { until: Date.now() - 1 }); assert.equal(calls.length, 0);
 });
+test("out of time after the first look: what it found is written down, nothing half done is put in, and nothing more is asked", async () => {
+  let n = 0, sent: Record<string, any> = {}; const paths: string[] = [], up: string[] = [], fast = judge({ cut: "face" }), k = kit(blue); k.upload = async (f) => { up.push(f); return "https://files.example/x.mp4"; };
+  // The first two answers come at once (the look, and the closer look). The ones after the redraw don't come in time.
+  const ask: Ask = async (...a) => { n++; const got = await fast(...a); if (n > 2) await new Promise((r) => setTimeout(r, 6000)); return got; };
+  const api = (async (_m: string, p: string, body: Record<string, unknown>) => { paths.push(p); if (p.endsWith("/done")) sent = body; return p.endsWith("/start") ? { mode: "fix", clipId: 5, claim: "c", look: "l" } : { ok: true, put: [] }; }) as Parameters<typeof checkClip>[0];
+  await checkClip(api, run, { clipId: 5 }, k, {}, ask, 4500);
+  assert.deepEqual(paths, ["/api/agent/clip-checks/start", "/api/agent/clip-checks/5/done"]); assert.ok(sent.before.square.head > 0); assert.deepEqual([sent.after, sent.better, sent.urls, up], [{}, [], {}, []]);
+  assert.match(sent.error, /what was done by then is kept/); assert.match(sent.steps, /square-1 look [\d.]+s/); assert.match(sent.steps, /square draw/); assert.match(sent.steps, /square-2 look NOT DONE after/);
+  const asked = n; await new Promise((r) => setTimeout(r, 4500)); assert.equal(n, asked, "nothing more is asked");
+});
+test("the second time, both questions go at once", async () => {
+  const at: [number, number][] = [], fast = judge({ cut: "face" });
+  const r = await checkKit(kit(blue), run, { costUsd: 0, asks: 0 }, async (...a) => { const mine: [number, number] = [Date.now(), Infinity]; at.push(mine); await new Promise((ok) => setTimeout(ok, 400)); const got = await fast(...a); mine[1] = Date.now(); return got; });
+  assert.deepEqual(r.better, ["square"]); assert.equal(at.length, 4); assert.ok(at[1][0] >= at[0][1], "what to look at closely isn't known until the first look is back"); assert.ok(at[3][0] < at[2][1], "after that it is");
+});
 test("no still is left behind when the job's folder goes", async () => { const own = mkdtempSync(path.join(dir, "own-")), k = { ...kit(blue), dir: own }; await checkKit(k, run, { costUsd: 0, asks: 0 }, judge({})); assert.ok(readdirSync(own).every((f) => f.startsWith("check-"))); writeFileSync(path.join(own, "x"), ""); });
 
 test("the scorecard: each problem before and after, false alarms, time and cents", () => {

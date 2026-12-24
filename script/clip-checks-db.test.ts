@@ -57,6 +57,10 @@ test("the finished-clip check, through the real calls", { skip: !DB && "set MV_M
     // Looked at only: nothing to remember.
     const seen = await make(), ss = (await start({ clipId: seen.id, edited: true })).body; await done(seen.id, ss, { kept: { square: how } }); assert.deepEqual(await kept(seen.id), {});
 
+    // Out of time after the first look: what it saw and how long each step took are kept, and it isn't a failure.
+    const part = await make(), ps = (await start({ clipId: part.id, edited: true })).body; await done(part.id, ps, { after: {}, better: [], urls: {}, error: "took more than 90 seconds; what was done by then is kept", steps: "square-1 look 21s, square draw NOT DONE after 40s" });
+    const pl = (await list(part.id)).clips[0]; assert.deepEqual([pl.status, pl.before.square.head, pl.steps, /90 seconds/.test(pl.error)], ["done", bad.head, "square-1 look 21s, square draw NOT DONE after 40s", true]);
+
     // Never on a clip its podcaster has touched, in any way; and an edit is only ever looked at.
     assert.equal((await start({ clipId: (await make()).id, edited: true })).body.mode, "watch");
     for (const over of [{ editAt: "2026-12-24T00:00:00Z" }, { captionStyle: '{"scale":1,"pos":0.5}' }, { editLayout: "single" }, { editStatus: "queued" }]) assert.equal((await start({ clipId: (await make(over)).id })).body.mode, "watch", JSON.stringify(over));

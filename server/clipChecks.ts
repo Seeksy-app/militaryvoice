@@ -53,7 +53,7 @@ const beside = (was: string, now: unknown): now is string => typeof now === "str
 
 export type Score = { head: number; words: number; small: number; bars: boolean; person: boolean; at: number[]; seen: number };
 type Scores = Partial<Record<PictureShape, Score>>;
-type Result = { ms?: number; costUsd?: number; asks?: number; before?: Scores; after?: Scores; better?: PictureShape[]; put?: PictureShape[]; was?: Partial<Record<PictureShape, string>>; now?: Partial<Record<PictureShape, string>>; note?: string; error?: string; changed?: boolean };
+type Result = { ms?: number; costUsd?: number; asks?: number; before?: Scores; after?: Scores; better?: PictureShape[]; put?: PictureShape[]; was?: Partial<Record<PictureShape, string>>; now?: Partial<Record<PictureShape, string>>; note?: string; steps?: string; error?: string; changed?: boolean };
 type Marks = { wrong?: PictureShape[]; missed?: PictureShape[] };
 const num = (v: unknown, hi: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(v, hi) : 0);
 const shapesIn = (v: unknown): PictureShape[] => (Array.isArray(v) ? PICTURE_SHAPES.filter((s) => v.includes(s)) : []);
@@ -159,7 +159,7 @@ export function registerClipChecks(app: Express, requireAgent: RequestHandler, r
       await ensure();
       const row = rowsIn<Row>(await db.execute(sql`select * from clip_checks where clip_id = ${id} and claim = ${String(b.claim ?? "")} and status = 'running'`))[0], c = id ? await storage.getClip(id) : undefined;
       if (!row || !c) return res.status(404).json({ message: "No such check." });
-      const r: Result = { ms: num(b.ms, 1e7), costUsd: num(b.costUsd, 100), asks: num(b.asks, 100), before: scoresOf(b.before), after: scoresOf(b.after), better: shapesIn(b.better), put: [], note: String(b.note ?? "").slice(0, 600), ...(b.error ? { error: String(b.error).slice(0, 200) } : {}) };
+      const r: Result = { ms: num(b.ms, 1e7), costUsd: num(b.costUsd, 100), asks: num(b.asks, 100), before: scoresOf(b.before), after: scoresOf(b.after), better: shapesIn(b.better), put: [], note: String(b.note ?? "").slice(0, 600), steps: String(b.steps ?? "").slice(0, 700), ...(b.error ? { error: String(b.error).slice(0, 200) } : {}) };
       const same = b.look === lookOf(c);
       if (!same) r.changed = true;
       if (row.mode === "fix" && same && r.better!.length && (await onFor(FIX, c.email)) && (await untouched(c))) {
@@ -182,7 +182,7 @@ export function registerClipChecks(app: Express, requireAgent: RequestHandler, r
     const id = idOf(req.params.id), b = req.body ?? {};
     try {
       await ensure();
-      await db.execute(sql`update clip_checks set status = 'failed', result = ${JSON.stringify({ error: String(b.error ?? "").slice(0, 300), costUsd: num(b.costUsd, 100), asks: num(b.asks, 100) })}, updated_at = ${new Date().toISOString()} where clip_id = ${id} and claim = ${String(b.claim ?? "")} and status = 'running'`);
+      await db.execute(sql`update clip_checks set status = 'failed', result = ${JSON.stringify({ error: String(b.error ?? "").slice(0, 300), costUsd: num(b.costUsd, 100), asks: num(b.asks, 100), steps: String(b.steps ?? "").slice(0, 700) })}, updated_at = ${new Date().toISOString()} where clip_id = ${id} and claim = ${String(b.claim ?? "")} and status = 'running'`);
       res.json({ ok: true });
     } catch (e) { trouble(`failed ${id}`, e); res.status(502).json({ message: "Couldn't keep that." }); }
   });
