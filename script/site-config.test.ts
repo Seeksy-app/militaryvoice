@@ -131,6 +131,8 @@ test("the main picture's placement is kept with its picture, and goes when the p
   assert.deepEqual([onCover.heroUrl, onCover.heroFit], ["", { ...fit, src: a }], "their cover, placed, without saving it as their picture");
   assert.deepEqual(cleanSite({ about: "New words." }, onCover).heroFit, onCover.heroFit);
   assert.equal(cleanSite({ heroFit: { ...fit, src: "javascript:x" } }, DEFAULT_SITE).heroFit, null);
+  for (const src of [`https://example.com/${"a".repeat(900)}.jpg`, "http://example.com/cover.jpg"]) assert.equal(cleanSite({ heroFit: { ...fit, src } }, DEFAULT_SITE).heroFit?.src, src, "a feed's cover, whole");
+  assert.equal(cleanSite({ heroFit: { ...fit, src: `https://example.com/${"a".repeat(2000)}` } }, DEFAULT_SITE).heroFit, null);
   assert.equal(cleanSite({ heroUrl: b }, onCover).heroFit, null, "their own picture after that starts fresh");
   assert.deepEqual(cleanSite({ heroUrl: a, heroFit: { ...fit, src: b } }, DEFAULT_SITE).heroFit, fit, "src is only for a picture that isn't theirs");
   const old = { ...DEFAULT_SITE, heroUrl: a } as Record<string, unknown>; delete old.heroFit;

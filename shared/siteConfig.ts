@@ -122,11 +122,13 @@ export function cleanSite(patch: unknown, base: SiteConfig): SiteConfig {
   const t = Number(p.template);
   const secIn = (p.sections && typeof p.sections === "object" ? p.sections : {}) as Record<string, unknown>;
   const colIn = (p.colors && typeof p.colors === "object" ? p.colors : {}) as Record<string, unknown>;
+  // Only ever compared with the picture the page draws, never drawn: a feed's cover can be a long address, or a plain http one.
+  const address = (v: unknown) => (typeof v === "string" && v.length <= 2000 && /^(https?:\/\/|\/)/.test(v) ? v : "");
   const image = (v: unknown) => (typeof v === "string" && /^(https:\/\/|\/)/.test(v.trim()) ? v.trim().slice(0, 500) : "");
   // A placement belongs to one picture: a new picture without one starts on the automatic rule.
   const heroUrl = "heroUrl" in p ? image(p.heroUrl) : base.heroUrl;
   const sent = "heroFit" in p ? p.heroFit : heroUrl === base.heroUrl ? base.heroFit ?? null : null, fit = cleanHeroFit(sent);
-  const src = !heroUrl && fit ? image((sent as { src?: unknown }).src) : "";
+  const src = !heroUrl && fit ? address((sent as { src?: unknown }).src) : "";
   const heroFit = !fit || (!heroUrl && !src) ? null : src ? { ...fit, src } : fit;
   let listen = base.listen;
   if (Array.isArray(p.listen)) {
