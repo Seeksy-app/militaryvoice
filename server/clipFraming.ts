@@ -251,9 +251,10 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
     for (const shape of ["vertical", "square"] as const) {
       const f = framesOf(b.auto?.[shape]);
       if (f) await put(clip.id, "auto", shape, keyFor(viewFor(f), seen.people?.length === 3 ? pairOf(b.pair) : null), f);
-      // Three people: where each one's head is, whoever shows, so the page can start any choice from it.
-      const all = seen.people?.length === 3 ? framesOf(b.all?.[shape], 3) : null;
-      if (all && f?.length !== 3) await put(clip.id, "auto", shape, "all", all);
+      // Three people: where each one's head is, whoever shows, so the page can start any choice from it. The clip maker looks only
+      // for the heads that show; for anybody else it sends the middle of their picture, which never goes over a place we found before.
+      const all = seen.people?.length === 3 ? framesOf(b.all?.[shape], 3) : null, before = all && f?.length !== 3 ? byShape(await rowsOf(clip.id), "auto")[shape]?.all : null;
+      if (all && f?.length !== 3) await put(clip.id, "auto", shape, "all", before?.length === 3 ? all.map((x, i) => (pairOf(b.pair)?.includes(i) ? x : before[i])) : all);
     }
     res.json({ ok: true });
   });

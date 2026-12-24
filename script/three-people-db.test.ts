@@ -63,6 +63,11 @@ test("three people, there and back", { skip: !DB && "set MV_METER_DB to a throwa
     let w = await framing.framingForWorker(r); assert.deepEqual(w, { square: [F[0], F[2]], people: P, who: [0, 2], asked: true });
     await done(c.id); await wait();
     await call("POST", "/api/agent/clip-framing", { clipId: c.id, seen: seen(P), auto: { square: [F[0], F[2]], vertical: [F[0], F[2]] }, pair: [0, 2], all: { square: F, vertical: F } });
+    // Two of them show: the one nobody looked at keeps the place we found before, and the two who show get their new one.
+    { const rough = P.map((p) => [{ x: p.x + 0.25, y: p.y + 0.25, h: 0.5 }]), moved = F.map(([f]) => [{ ...f, h: 0.35 }]), k = await make(12), tell = (body: object) => call("POST", "/api/agent/clip-framing", { clipId: k.id, seen: seen(P), ...body }), ours = async () => (await call("GET", `/api/host/clips/${k.id}/source`)).body.auto.square.all;
+      await tell({ auto: { square: F }, all: { square: F } }); await tell({ auto: { square: [moved[0], moved[2]] }, pair: [0, 2], all: { square: [moved[0], rough[1], moved[2]] } }); assert.deepEqual(await ours(), [moved[0], F[1], moved[2]]);
+      await tell({ auto: { square: [moved[1]] }, all: { square: rough } }); assert.deepEqual(await ours(), [moved[0], F[1], moved[2]], "one shows: all three stay");
+      await tell({ auto: { square: rough }, all: { square: rough } }); assert.deepEqual(await ours(), rough, "everyone shows: what was just seen"); await db.delete(s.clips).where(eq(s.clips.id, k.id)); }
     got = (await call("GET", `${at}/source`)).body;
     assert.deepEqual([got.view, got.pair], ["both", [0, 2]]); assert.deepEqual(got.framing.square, { "both:0,2": [F[0], F[2]] }); assert.deepEqual(Object.keys(got.auto.square).sort(), ["all", "both:0,2"]);
     assert.deepEqual((await call("PUT", `${at}/edit`, two)).body, { ok: true, remaking: false }, "the same again is no change");
