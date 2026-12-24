@@ -106,3 +106,15 @@ test("captions with three people: always between the last two, off every face", 
     assert.ok(s.centre > two + 330 * 0.86 && s.centre < three + 330 * 0.34, JSON.stringify(s)); assert.equal(s.scale, 1);
   }
 });
+test("square with three: the words are clear of the head below and of the chins above", () => {
+  const W = 1080, H = 1080, band = 220, tall = 195, pics = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }];
+  const to = panelsFor(3, W, H, band); assert.ok(to[2].h > to[0].h * 1.4, "the wide one below is the taller");
+  // Heads of the sizes a call has: the two on top, and one below with its top a third of the way down.
+  for (const [a, b, c] of [[45, 25, 465], [50, 10, 466], [48, 60, 464]]) {
+    const heads = [{ x: 370, y: a, w: 130, h: 195 }, { x: 885, y: b, w: 160, h: 230 }, { x: 490, y: c, w: 120, h: 178 }], g = threeFor(pics, W, H, band, heads)!;
+    const f = heads.map((h, i) => landsAt(h, g[i])), s = captionSpot(f, H, band, tall, to[2].y - 2, true), ink = tall * s.scale * 0.425, low = f[2].usual;
+    assert.equal(s.scale, 0.9, "one size in every square of three");
+    assert.ok(low.y - (s.centre + ink) >= 24, `${Math.round(low.y - s.centre - ink)} px over the head below`);
+    for (const { usual: u } of f.slice(0, 2)) assert.ok(s.centre - ink >= u.y + u.h, `on a chin: ${Math.round(s.centre - ink)} ${Math.round(u.y + u.h)}`);
+  }
+});

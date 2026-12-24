@@ -150,7 +150,7 @@ export function panelsFor(count: number, W: number, H: number, band: number): Bo
   if (count === 2) { const any: Box = { x: 0, y: 0, w: 1, h: 1 }, f = [{ x: 0.5, y: 0.5, h: 1 }]; return setHalves([f, f], [any, any], { w: 1, h: 1 }, W, H, band).map((p) => p.to); }
   const room = H - band, even = (n: number) => Math.round(n / 2) * 2;
   if (H > W) { const h = even((room - 2 * GAP) / 3); return [0, 1, 2].map((i) => ({ x: 0, y: band + i * (h + GAP), w: W, h: i < 2 ? h : room - 2 * (h + GAP) })); }
-  const top = even((room - GAP) * 0.468), half = (W - GAP) / 2;
+  const top = even((room - GAP) * 0.4), half = (W - GAP) / 2;
   return [{ x: 0, y: band, w: half, h: top }, { x: half + GAP, y: band, w: half, h: top }, { x: 0, y: band + top + GAP, w: W, h: room - top - GAP }];
 }
 

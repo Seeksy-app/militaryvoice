@@ -227,8 +227,11 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
   const air = Math.max(H * 0.0125, 24), mid = (b: Box) => b.y + b.h / 2, mids = faces.map((f) => mid(f.usual)).sort((a, b) => a - b);
   const zone = between && mids.length > 1 ? [mids[mids.length - 2], mids[mids.length - 1]] : [H * 0.72, H];
   let best = { centre: want, scale: 1 }, least = Infinity;
+  // Two over one in a square: clear of the hair below as well, and always the smaller size, so there's room on both sides (Andrew,
+  // 24 Dec 2026: 552 to 554, where the words touched it).
+  const last = faces.length > 2 && between && H <= 1080 ? faces.map((f) => f.usual).sort((x, y) => mid(y) - mid(x))[0] : null;
   if (!faces.length) return best;
-  for (const scale of [1, 0.9]) {
+  for (const scale of last ? [0.9] : [1, 0.9]) {
     // What's drawn is a little less tall than its block.
     const half = (h * scale) / 2, ink = half * 0.85;
     const lo = band + H * 0.015 + half, hi = H * 0.98 - half;
@@ -247,9 +250,10 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
         // 2026: clip 746, and 759). Clear of it where there's room, and rather over the other one's hair than on it.
         if (between && mids.length > 1 && mid(usual) < mids[mids.length - 1]) {
           const chin = (b: Box) => over(c, b.y + b.h * FACE[1], b.y + b.h), foot = usual.y + usual.h;
-          cost += chin(usual) * 60 + (looks.reduce((n, b) => n + chin(b), 0) / Math.max(1, looks.length)) * 60 + over(c, foot, foot + H * 0.03) * 30;
+          cost += chin(usual) * 60 + (looks.reduce((n, b) => n + chin(b), 0) / Math.max(1, looks.length)) * 60 + over(c, foot, foot + H * (last ? 0.012 : 0.03)) * 30;
         }
       }
+      if (last) cost += over(c, last.y - H * 0.035, last.y) * 40;
       if (cost < least) { least = cost; best = { centre: c, scale }; }
     }
   }
