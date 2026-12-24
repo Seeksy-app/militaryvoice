@@ -1,6 +1,6 @@
 // The guest's picture out of the video, on the server's side (Andrew via PM, 24 Dec 2026): which episodes still have no photo of their
 // guest, the waiting list, and the picture that came back. The worker's half is agent/guestStill.ts, and who counts as the guest is
-// shared/guestStill.ts. Nothing here writes on an episode or a recording: the picture is a row of its own, and server/episodePicture.ts
+// agent/guestNames.ts. Nothing here writes on an episode or a recording: the picture is a row of its own, and server/episodePicture.ts
 // shows it only after the podcaster's own picture and every photo of the guest. Pressing the episode's picture puts theirs first.
 //   status: queued | running | done | none (not sure who the guest is, or no good moment) | failed | hidden (an admin took it off)
 import crypto from "node:crypto";
@@ -9,7 +9,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { lookUp, ownEpisodeArt } from "./episodePicture.js";
-import { eachName } from "../shared/guestStill.js";
+import { eachName } from "../agent/guestNames.js";
 
 /** "everyone", or the studio numbers it's on for ("13, 27"). Anything else: off, nothing is looked at, and the pictures already taken aren't shown. */
 const SWITCH = "guest-stills";

@@ -22,7 +22,7 @@ import { signedRecordingUrl } from "./recordingStorage.js";
 import { SITE_ORIGIN } from "./origins.js";
 import { guestOffCard } from "./guestCard.js";
 import { stillsOf } from "./guestStills.js";
-import { sameName } from "../shared/guestStill.js";
+import { sameName } from "../agent/guestNames.js";
 import { FIT_TOLERANCE } from "../shared/pictureFit.js";
 
 export type PictureFrom = "own" | "guest" | "still";

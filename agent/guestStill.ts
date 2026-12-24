@@ -1,6 +1,6 @@
 // The guest's picture out of an episode's own video, for an episode with no photo of its guest (Andrew via PM, 24 Dec 2026). A lane of
 // its own, like the clip thumbnails: nothing waits for it. Who the guest is comes from the names drawn on the video and never from a
-// face (shared/guestStill.ts); then the best of their moments is cut out square. Not sure, or no good moment: nothing, and the
+// face (agent/guestNames.ts); then the best of their moments is cut out square. Not sure, or no good moment: nothing, and the
 // episode keeps the show's cover. The server's half is server/guestStills.ts.
 import Anthropic from "@anthropic-ai/sdk";
 import fs from "node:fs/promises";
@@ -10,7 +10,7 @@ import sharp from "sharp";
 import { ASK_PICK, TOOL, askClaude, bestOf, frameHead, isBad, keepHead, priceOf, sheetOf, verdictsOf, whole, withAir, type Ask, type Run, type Shot } from "./clipThumbs.js";
 import { clearOfTag, cutsTag } from "./nameTag.js";
 import { findPair, findThree, pictureIn, type Box } from "./pairFrame.js";
-import { guestIn, type Part, type Seen } from "../shared/guestStill.js";
+import { guestIn, type Part, type Seen } from "./guestNames.js";
 
 type Api = <T>(method: string, path: string, body?: unknown) => Promise<T>;
 export type StillJob = { recordingId: number; claim: string; url: string; durationSec: number; /** The host's names, co-hosts too. */ hosts: string[]; /** Who the podcaster told us the guest is, or "". */ guest: string };

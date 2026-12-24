@@ -1,6 +1,6 @@
 // Who the guest is, from the names on the video (24 Dec 2026). Made-up names. Run: npx tsx script/guest-still.test.ts
 import assert from "node:assert/strict";
-import { eachName, guestIn, sameName, type Seen } from "../shared/guestStill.ts";
+import { eachName, guestIn, sameName, type Seen } from "../agent/guestNames.ts";
 
 for (const [a, b] of [["Alex Sample", "alex sample"], ["Alex", "Alex Sample"], ["Alex S.", "Alex Sample"], ["Lt. Col. Alex Sample (Ret.)", "Alex Sample"], ["Sample", "Alex Sample"], ["Alex J. Sample", "Alex Sample"], ["José Muestra", "Jose Muestra"], ["Alex Sample Founder, Sample.io", "Alex Sample"]]) assert.ok(sameName(a, b) && sameName(b, a), `${a} = ${b}`);
 for (const [a, b] of [["Alex Sample", "Alex Other"], ["Alex Sample", "Robin Sample"], ["", "Alex"], ["Dr.", "Dr. Alex"], ["A", "Alex Sample"], ["A S", "Alex Sample"], ["Jordan", "Alex Jordan Sample"]]) assert.ok(!sameName(a, b), `${a} is not ${b}`);
