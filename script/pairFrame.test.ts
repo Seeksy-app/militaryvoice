@@ -182,6 +182,13 @@ test("captions: PM's order, one size, lower half or between the two, never on ey
   assert.equal(calm.scale, 1);
   const lean = f(300, 660), dip = f(430, 440), v = captionSpot([at(up, up, lean, dip), at(down)], 1920, 220, 212, 1070, true);
   assert.equal(v.scale, 1); assert.ok(v.centre > 520 && v.centre < 1420); for (const b of [up, dip, down]) assert.ok(clear(v, 212, b), JSON.stringify(v));
+  // Clip 746 as it was measured (24 Dec 2026): the words sat right under the upper chin and touched it with every word they said.
+  // Now clear of it through an ordinary lean, at full size, over a little of the lower one's hair and never near their brows.
+  for (const h of [180, 212]) {
+    const host = f(325, 605), guest = f(1088, 592), move = (b: Box, ...by: number[]) => by.map((y) => ({ ...b, y: b.y + y }));
+    const w = captionSpot([at(host, ...move(host, 0, 0, 0, -20, 40)), at(guest, ...move(guest, 0, 0, 0, -20, 20))], 1920, 220, h, 1070, true), top = w.centre - h * 0.425, foot = w.centre + h * 0.425;
+    assert.equal(w.scale, 1); assert.ok(top >= 930 + 50, `${h}: ${930 - top} px over the chin`); assert.ok(foot <= 1088 + 592 * 0.25, `${h}: down to ${foot}`);
+  }
   // A square: under both chins, at full size, and still there when one dips low.
   const l = f(330, 415), r = f(400, 400), low = f(410, 440), q = captionSpot([at(l, l, low), at(r)], 1080, 220, 212, 929);
   assert.equal(q.scale, 1); assert.ok(q.centre > 650 && q.centre + 106 <= 1080 * 0.98 + 0.01); assert.ok(clear(q, 212, l) && clear(q, 212, r) && clear(q, 212, low, 0.34, 0.86));

@@ -217,6 +217,7 @@ const FACE: [number, number] = [0.34, 0.86];
  *   2. in the lower half, or between two people one over the other (between: true). Elsewhere only when nothing else keeps 1, or
  *      when they're over a face in five looks or more. A short dip doesn't move them (PM accepted 734's);
  *   3. off the whole head where it usually is;
+ *      Between two people, the chin of the one on top counts for more than the hair of the one below;
  *   4. a lean may brush them with hair or a chin, as little as there's room for;
  *   5. as near `want` as the rest allows.
  */
@@ -232,7 +233,7 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
     const over = (c: number, a: number, b: number) => Math.max(0, Math.min(c + ink, b) - Math.max(c - ink, a));
     for (let k = 0, n = Math.max(0, Math.ceil((hi - lo) / 2)); k <= n; k++) {
       const c = n ? lo + ((hi - lo) * k) / n : lo;
-      let cost = Math.abs(c - want) * 0.05 + (scale < 1 ? 400 : 0) + (c < zone[0] || c > zone[1] ? 1e5 : 0);
+      let cost = Math.abs(c - want) * 0.05 + (scale < 1 ? (between ? 1500 : 400) : 0) + (c < zone[0] || c > zone[1] ? 1e5 : 0);
       for (const { usual, looks } of faces) {
         const face = (b: Box) => over(c, b.y + b.h * FACE[0], b.y + b.h * FACE[1]);
         if (face(usual) > 0) cost += 1e6 + face(usual) * 1e3;
@@ -240,6 +241,12 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
         const on = over(c, usual.y, usual.y + usual.h);
         cost += on > 0 ? 300 + on * 20 : 0;
         cost += Math.max(...looks.map((b) => over(c, b.y, b.y + b.h)), 0) * 2 + (over(c, usual.y - air, usual.y + usual.h + air) - on) * 1;
+        // Between two people, whoever is on top: their chin moves with every word, so words right under it touch it (Andrew, 24 Dec
+        // 2026: clip 746, and 759). Clear of it where there's room, and rather over the other one's hair than on it.
+        if (between && mids.length > 1 && mid(usual) < mids[mids.length - 1]) {
+          const chin = (b: Box) => over(c, b.y + b.h * FACE[1], b.y + b.h), foot = usual.y + usual.h;
+          cost += chin(usual) * 60 + (looks.reduce((n, b) => n + chin(b), 0) / Math.max(1, looks.length)) * 60 + over(c, foot, foot + H * 0.03) * 30;
+        }
       }
       if (cost < least) { least = cost; best = { centre: c, scale }; }
     }
