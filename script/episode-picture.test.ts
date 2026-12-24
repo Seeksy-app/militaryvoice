@@ -69,12 +69,28 @@ assert.equal((await sharp(await squarePhoto(await half(3000, 2000))).metadata())
 // A database that can't be reached: no picture, never an error on the page.
 if (!DB) { const err = console.error; console.error = () => {}; assert.equal((await recordingPictures([{ id: 1 }])).size, 0); assert.deepEqual(Array.from((await episodePictures([{ id: 3, recordingId: 1, artworkUrl: `${art}episode-3-own-1.jpg` }])).values()), [{ url: `${art}episode-3-own-1.jpg`, from: "own" }]); console.error = err; }
 
+// The host's pick on Guest calendar.
+{
+  const { pickedFor } = await import("../server/episodePicture.js"), T = "2026-12-30T15:00:00.000Z", at = (h: number) => new Date(Date.parse(T) + h * 3600_000).toISOString();
+  const pk = (name: string, h: number, photo = name) => ({ name, when: h === 999 ? "" : at(h), photo }), go = (name: string, picks: ReturnType<typeof pk>[], due: { name: string; when: string }[] = []) => pickedFor({ name, startedAt: T, picks, due });
+  assert.equal(go("Alex Sample", [pk("Alex Sample", 0), pk("Pat Other", 0)]), "Alex Sample", "named: theirs, never the other guest that day");
+  assert.equal(go("Alex Sample", [pk("Pat Other", 0)]), "", "the same day is not enough when the recording names somebody else");
+  assert.equal(go("Alex Sample", [pk("Alex Sample", 999)]), "Alex Sample", "no time yet: the name is enough");
+  assert.equal(go("Alex Sample", [pk("Alex Sample", 900, "old"), pk("Alex Sample", 1, "new")]), "new", "a guest who came back: that day's");
+  assert.equal(go("Alex Sample", [pk("Alex Sample", 900, "a"), pk("Alex Sample", 800, "b")]), "", "two photos, neither from that day");
+  assert.equal(go("Alex", [pk("Alex Sample", 1)]), "Alex Sample"); assert.equal(go("Alex", [pk("Alex Sample", 300)]), "", "a first name alone needs the day");
+  assert.equal(go("", [pk("Alex Sample", 1)], [{ name: "Alex Sample", when: at(1) }]), "Alex Sample", "nobody named, on time");
+  assert.equal(go("", [pk("Alex Sample", 5)]), "", "nobody named, hours away"); assert.equal(go("", [pk("Alex Sample", 999)]), "");
+  assert.equal(go("", [pk("Alex Sample", 0)], [{ name: "Pat Other", when: at(3) }]), "", "nobody named, and somebody else was due that day");
+  assert.equal(go("", [pk("Alex Sample", 0), pk("Pat Other", 1)]), "", "two that fit: neither");
+}
+
 if (DB) {
   const { db, schemaIsReady } = await import("../server/storage.js"), { sql } = await import("drizzle-orm"), express = (await import("express")).default;
   assert.equal(((await db.execute(sql`select current_database() as d`)) as unknown as { d: string }[])[0].d, "mv_meter_test");
   await schemaIsReady();
   const ids = [990001, 990002, 990003, 990004, 990005, 990006, 990007, 990008, 990009, 990010];
-  const clear = async () => { await db.execute(sql`delete from recordings where id between 990001 and 990099`); await db.execute(sql`delete from site_settings where key ~ '^(cardguest|recguest):9900[0-9][0-9]$'`); await db.execute(sql`delete from guest_invites where owner_email = 'host@example.com'`).catch(() => {}); };
+  const clear = async () => { await db.execute(sql`delete from recordings where id between 990001 and 990099`); await db.execute(sql`delete from guest_photos where owner_email in ('host@example.com', 'other@example.com')`).catch(() => undefined); await db.execute(sql`delete from site_settings where key ~ '^(cardguest|recguest):9900[0-9][0-9]$'`); await db.execute(sql`delete from guest_invites where owner_email = 'host@example.com'`).catch(() => {}); };
   await (await import("../server/guestInvites.js")).takeAnsweredInvite("nobody@example.com", at, 1); // makes the table
   await clear();
   const rec = (id: number, egress: string, email = "host@example.com", edit = "") => db.execute(sql`insert into recordings (id, event_id, studio_id, email, title, egress_id, status, url, started_at, episode_edit) values (${id}, 0, 0, ${email}, 't', ${egress}, 'Ready', 'x', ${at}, ${edit})`);
@@ -95,6 +111,20 @@ if (DB) {
     assert.deepEqual(Array.from(eps.entries()).map(([id, p]) => [id, p.from]), [[2, "own"], [1, "guest"]]);
     const mine = await episodePictures([{ id: 1, recordingId: 990003, artworkUrl: `${art}episode-1-1795.jpg` }, { id: 3, recordingId: 990006, artworkUrl: `${art}episode-3-1795.jpg` }], true);
     assert.deepEqual([mine.get(1)?.from, mine.get(3)?.from], ["guest", "still"], "on their own screens the guest's photo still comes before the frame");
+    // Picked on Guest calendar: after the Guest Card, before the photo it was sent in with and the invitation's; never on a solo one or another account's.
+    const { pickedGuestPhotos } = await import("../server/guestPhotoPicks.js"); await pickedGuestPhotos(["host@example.com"]); // makes the table
+    const { lookUp } = await import("../server/episodePicture.js"), startOf = async (id: number) => String(((await db.execute(sql`select started_at from recordings where id = ${id}`)) as unknown as { started_at: string }[])[0].started_at);
+    const invite = async (n: number, name: string, when: string, owner = "host@example.com") => Number(((await db.execute(sql`insert into guest_invites (token, owner_email, guest_email, guest_name, when_iso, created_at) values (${`t-99000${n}`}, ${owner}, 'g@example.com', ${name}, ${when}, ${at}) returning id`)) as unknown as { id: number }[])[0].id);
+    const pick = (who: number, key: string, owner = "host@example.com") => db.execute(sql`insert into guest_photos (owner_email, who, photo_key, updated_at) values (${owner}, ${`i:${who}`}, ${key}, ${at})`);
+    const eight = await startOf(990008), seen = async (id: number) => (await lookUp([id])).found.get(id)?.photo, before8 = await seen(990008);
+    await rec(990011, "EG_e"); await set("recguest:990011", { name: "Guest Eleven", photoKey: "show-assets/sent-11.jpg" }); await rec(990012, "CLEAN_990011"); await rec(990013, "EG_f", "other@example.com"); await set("cardguest:990013", { name: "Guest Eleven", photo: "" });
+    assert.equal(await seen(990011), "show-assets/sent-11.jpg");
+    const eleven = await invite(91, "Guest Eleven", ""), one = await invite(92, "Guest One", eight), three = await invite(93, "Guest Three", eight);
+    await pick(eleven, "show-assets/gp-11.jpg"); await pick(one, "show-assets/gp-1.jpg"); await pick(three, "show-assets/gp-3.jpg");
+    assert.equal(await seen(990011), "show-assets/gp-11.jpg", "before the one it was sent in with"); assert.equal(await seen(990012), "show-assets/gp-11.jpg", "on the clean copy too");
+    assert.equal(await seen(990013), undefined, "another account's"); assert.equal(await seen(990001), photo, "a Guest Card's photo stays"); assert.equal(await seen(990005), undefined, "done alone"); assert.equal(await seen(990008), before8, "an invitation's own guest, not the others due that day");
+    const p11 = new URL((await recordingPictures([{ id: 990011 }])).get(990011)!.url).pathname; assert.ok(p11.includes("/990011-"));
+    await db.execute(sql`delete from guest_photos where who = ${`i:${eleven}`}`); assert.equal(await seen(990011), "show-assets/sent-11.jpg", "taken off: the next one shows"); assert.equal((await fetch(origin + p11)).status, 404);
     const path = new URL(got.get(990001)!.url).pathname, r = await fetch(origin + path), m = await sharp(Buffer.from(await r.arrayBuffer())).metadata();
     assert.equal(r.status, 200); assert.equal(r.headers.get("content-type"), "image/jpeg"); assert.equal(m.width, m.height);
     for (const p of [path.replace(/-[0-9a-f]{4}/, "-0000"), path.replace("990001", "990005"), path.replace("990001", "990002"), "/api/public/episode-art/990001.jpg"]) assert.equal((await fetch(origin + p)).status, 404, p);

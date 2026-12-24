@@ -1,7 +1,8 @@
 // The one picture an episode has on every page (Andrew, 24 Dec 2026: "make sure that that guest photo is the thumbnail for all
 // thumbnails all throughout the website, the mobile, social media bio link, even in the studio"). In this order:
 //   own    what the podcaster set for the episode (an upload, or the image in a feed they moved in)
-//   guest  the guest's own photo: the one on their Guest Card, the one the recording was sent in with, or from their invite answers;
+//   guest  the guest's own photo: the one on their Guest Card, the one the host picked for them on Guest calendar
+//          (server/guestPhotoPicks.ts), the one the recording was sent in with, or from their invite answers;
 //          when only the finished card was kept, the guest cut out of that card; and last, a picture of them we took from the video
 //          ourselves (server/guestStills.ts, behind its own switch), once the names on it said which person is the guest
 //   none   not in the answer: the page shows the show's cover, as before
@@ -22,6 +23,7 @@ import { signedRecordingUrl } from "./recordingStorage.js";
 import { SITE_ORIGIN } from "./origins.js";
 import { guestOffCard } from "./guestCard.js";
 import { stillsOf } from "./guestStills.js";
+import { pickedGuestPhotos } from "./guestPhotoPicks.js";
 import { sameName } from "../agent/guestNames.js";
 import { FIT_TOLERANCE } from "../shared/pictureFit.js";
 
@@ -92,6 +94,26 @@ export function guestPhotoOn(r: Saved): string {
   return r.made && (!r.card?.name || plain(r.card.name) === plain(r.made.name)) ? OFF_CARD + r.made.card : "";
 }
 
+/** Begun this close to the time a guest was due, with nobody else due that day: that guest, though nothing on the recording names them. */
+const ON_TIME_MS = 2 * 3600_000;
+type Due = { name: string; when: string };
+/**
+ * The photo the host picked for this recording's guest, or "". A pick belongs to a guest and a time, not to a recording, so:
+ * a guest the recording names: a pick under that name, the same day's first; a name written another way only counts on the same day.
+ * Nobody named: only on time, and only when nobody else was due that day. Two different photos that fit: neither.
+ */
+export function pickedFor(o: { name: string; startedAt: string; picks: (Due & { photo: string })[]; due: Due[] }): string {
+  const start = Date.parse(o.startedAt), within = (when: string, ms: number) => Math.abs(Date.parse(when) - start) <= ms;
+  const one = (l: { photo: string }[]) => { const all = new Set(l.map((p) => p.photo)); return all.size === 1 ? l[0].photo : ""; };
+  if (plain(o.name)) {
+    const same = o.picks.filter((p) => plain(p.name) === plain(o.name) || (sameName(p.name, o.name) && within(p.when, SAME_DAY_MS))), day = same.filter((p) => within(p.when, SAME_DAY_MS));
+    return one(day.length ? day : same);
+  }
+  const photo = one(o.picks.filter((p) => within(p.when, ON_TIME_MS)));
+  const them = o.picks.find((p) => p.photo === photo && within(p.when, ON_TIME_MS));
+  return them && !o.due.some((d) => within(d.when, SAME_DAY_MS) && plain(d.name) !== plain(them.name)) ? photo : "";
+}
+
 const rowsIn = <T,>(r: unknown): T[] => ((r as { rows?: T[] }).rows ?? (r as T[]));
 const listOf = (ids: (number | string)[]): SQL => sql.join(ids.map((i) => sql`${i}`), sql`, `);
 const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n < 2 ** 31;
@@ -125,6 +147,19 @@ async function lines(ids: number[]): Promise<Map<number, Rec[]>> {
   return out;
 }
 
+/** What the hosts of these recordings picked on Guest calendar, and everyone due with them, by account. Not read: as if there were none. */
+async function picksOf(owners: string[]): Promise<Map<string, { picks: (Due & { photo: string })[]; due: Due[] }>> {
+  const out = new Map<string, { picks: (Due & { photo: string })[]; due: Due[] }>();
+  try {
+    for (const p of await pickedGuestPhotos(owners)) { if (!out.has(p.owner)) out.set(p.owner, { picks: [], due: [] }); out.get(p.owner)!.picks.push(p); }
+    if (!out.size) return out;
+    const own = listOf(Array.from(out.keys()));
+    for (const d of rowsIn<{ owner: string; name: string; at: string }>(await db.execute(sql`select lower(trim(owner_email)) as owner, guest_name as name, when_iso as at from guest_invites where lower(trim(owner_email)) in (${own}) and when_iso <> ''
+      union all select lower(trim(host_email)), guest_name, start from bookings where lower(trim(host_email)) in (${own}) and status = 'booked'`))) out.get(d.owner)?.due.push({ name: d.name, when: d.at });
+    return out;
+  } catch (e) { console.error("[episode picture] picked photos not read:", String((e as { cause?: Error }).cause?.message ?? (e as Error).message).slice(0, 200)); return new Map(); }
+}
+
 type Found = { on: number; photo: string };
 /** The guest's photo for each of these recordings, and the recording it's saved on. */
 const guestsOf = async (ids: number[]): Promise<Map<number, Found>> => (await lookUp(ids)).found;
@@ -137,20 +172,21 @@ export async function lookUp(ids: number[], stills = true): Promise<{ found: Map
   const out = new Map<number, Found>(), open = new Map<number, { base: number; name: string }>();
   const line = await lines(ids), all = Array.from(new Set(Array.from(line.values()).flat().map((r) => r.id)));
   if (!all.length) return { found: out, open };
-  const [settings, invites, taken] = await Promise.all([
+  const [settings, invites, taken, picked] = await Promise.all([
     db.execute(sql`select key, value from site_settings where key in (${listOf(all.flatMap((id) => [`cardguest:${id}`, `recguest:${id}`]))})`),
     // The table is made the first time somebody invites a guest.
-    db.execute(sql`select used_rec, lower(trim(owner_email)) as owner, guest_name, photo_key, when_iso from guest_invites where used_rec in (${listOf(all)}) and status = 'answered' and photo_key <> ''`).catch(() => []),
+    db.execute(sql`select used_rec, lower(trim(owner_email)) as owner, guest_name, case when status = 'answered' then photo_key else '' end as photo_key, when_iso from guest_invites where used_rec in (${listOf(all)})`).catch(() => []),
     stills ? stillsOf(all) : new Map<number, { key: string; name: string }>(),
+    picksOf(Array.from(new Set(Array.from(line.values()).map((r) => r[0].email)))),
   ]);
   const saved = new Map(rowsIn<{ key: string; value: string }>(settings).map((s) => [s.key, s.value]));
   const asked = rowsIn<{ used_rec: number; owner: string; guest_name: string; photo_key: string; when_iso: string }>(invites);
   for (const [id, recs] of Array.from(line.entries())) {
-    let guest = "", said = "", ask = true;
+    let guest = "", said = "", ask = true, unsure = false, alone = false;
     for (const r of recs) {
       const card = read(saved.get(`cardguest:${r.id}`)), sent = read(saved.get(`recguest:${r.id}`)), made = madeCard(r.edit), name = plain(card?.name || made?.name || sent?.name);
       // The copy names one guest and the recording behind it another: not sure, so neither.
-      if (guest && name && guest !== name) { ask = false; break; }
+      if (guest && name && guest !== name) { ask = false; unsure = true; break; }
       guest ||= name;
       said ||= card?.name || made?.name || sent?.name || "";
       const photo = guestPhotoOn({
@@ -158,7 +194,15 @@ export async function lookUp(ids: number[], stills = true): Promise<{ found: Map
         invites: asked.filter((i) => Number(i.used_rec) === r.id && i.owner === r.email).map((i) => ({ photo: i.photo_key, name: i.guest_name, when: i.when_iso })),
       });
       if (photo) out.set(id, { on: r.id, photo });
-      if (photo || r.solo) { ask = false; break; }
+      if (photo || r.solo) { ask = false; alone = !photo; break; }
+    }
+    // The host's pick from Guest calendar comes next after a photo on the Guest Card, so it goes before anything else found above.
+    const base = recs[recs.length - 1], theirs = picked.get(base.email);
+    if (theirs && !unsure && !alone && !recs.some((r) => read(saved.get(`cardguest:${r.id}`))?.photo)) {
+      const from = asked.filter((i) => Number(i.used_rec) === base.id && i.owner === base.email && plain(i.guest_name) && Math.abs(Date.parse(i.when_iso) - Date.parse(base.started_at)) <= SAME_DAY_MS);
+      const invited = new Set(from.map((i) => plain(i.guest_name))).size === 1 ? from[0].guest_name : "";
+      const photo = pickedFor({ name: said || invited, startedAt: base.started_at, ...theirs });
+      if (photo) { out.set(id, { on: id, photo }); ask = false; }
     }
     if (!ask) continue;
     open.set(id, { base: recs[recs.length - 1].id, name: said });
