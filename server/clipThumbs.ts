@@ -12,6 +12,7 @@ import { registerClipChecks } from "./clipChecks.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { postCoverUrl } from "./postCovers.js";
 import { PAST_SWITCH, THREE_SWITCH, framingFacts, pastState, threeState } from "./clipFraming.js";
+import { VIEWS_SWITCH, viewsState } from "./cameraViews.js";
 import { lookOf } from "./clipPictures.js";
 import { flatPicture } from "./flatPicture.js";
 import { clipAt } from "../shared/clipSeconds.js";
@@ -231,7 +232,7 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
       try { await storage.setSetting(FACES, req.body.faces ? "on" : "off"); return res.json({ faces: await facesOn() }); }
       catch (e) { trouble("switch", e); return res.status(502).json({ message: "Couldn't change that." }); }
     }
-    for (const [k, key, state] of [["three", THREE_SWITCH, threeState], ["past", PAST_SWITCH, pastState]] as const) {
+    for (const [k, key, state] of [["three", THREE_SWITCH, threeState], ["past", PAST_SWITCH, pastState], ["views", VIEWS_SWITCH, viewsState]] as const) {
       const v = req.body?.[k];
       if (v === undefined) continue;
       if (typeof v !== "boolean" && !(Array.isArray(v) && v.length > 0 && v.length <= 50 && v.every((n) => Number.isInteger(n) && n > 0))) return res.status(400).json({ message: `Send ${k}: true, false, or a list of account numbers.` });
@@ -308,7 +309,7 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
         try { result = JSON.parse(j.result); } catch { /* shown empty */ }
         return { clipId: Number(j.clip_id), status: j.status, tries: j.tries, updatedAt: j.updated_at, ...result, pictures };
       }));
-      res.json({ on: await isOn(), faces: await facesOn(), three: await threeState(), past: await pastState(), clips: clipsOut });
+      res.json({ on: await isOn(), faces: await facesOn(), three: await threeState(), past: await pastState(), views: await viewsState(), clips: clipsOut });
     } catch (e) { trouble("admin list", e); res.status(502).json({ message: "Couldn't read those." }); }
   });
 }

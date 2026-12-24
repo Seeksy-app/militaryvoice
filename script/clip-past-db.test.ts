@@ -78,5 +78,8 @@ test("moved past the edge, both people picked, and corrected names: there and ba
     assert.deepEqual((await said(c.id)).words, w1, "a refused one changes nothing"); assert.deepEqual((await framing.rowsOf(c.id)).filter((r) => r.kind === "words").length, 1);
     await db.update(s.recordings).set({ url: "https://example.com/new.mp4" }).where(eq(s.recordings.id, rec.id)); assert.equal((await said(c.id)).words, undefined, "another file"); await db.update(s.recordings).set({ url: "https://example.com/r.mp4" }).where(eq(s.recordings.id, rec.id)); assert.deepEqual((await said(c.id)).words, w1);
     await db.delete(s.clips).where(eq(s.clips.id, d.id)); await keep({ clipId: c.id, words: w1 }); assert.deepEqual((await framing.rowsOf(d.id)).filter((r) => r.kind === "words"), []); assert.deepEqual((await said(c.id)).words, w1); await db.execute(sql`delete from clip_framing where clip_id = ${d.id}`);
+    // One camera's place past the edge (server/cameraViews.ts): drawn inside it while that's paused.
+    const { placesNow } = await import("../server/cameraViews.js"), cam = [{ kind: "cam", shape: "square", view: "c2", value: JSON.stringify({ x: 0.1, y: 0.5, h: 0.6, past: true }), updated_at: "" }] as never;
+    await storage.setSetting("clip-past", ""); assert.equal((await placesNow(cam, "somebody@example.com")).square!.c2.past, undefined); await storage.setSetting("clip-past", "on"); assert.equal((await placesNow(cam, "somebody@example.com")).square!.c2.past, true);
   } finally { await wipe(); await storage.setSetting("clip-past", ""); server.close(); }
 });

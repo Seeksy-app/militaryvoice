@@ -26,6 +26,7 @@ export const SIZE: Record<Shape, [number, number]> = { vertical: [1080, 1920], s
 export type Geo = {
   whole?: Box | null; left?: Box | null; right?: Box | null; solo?: Box[] | null; keepWhole?: boolean; focus?: Box | null;
   focusShots?: { from: number; to: number; focus: Box | null }[] | null; low?: (Head | null)[]; set?: { framing: Partial<Record<string, unknown[]>> };
+  /** Each camera framed once (agent/cameraCut.ts). */ cams?: Record<Shape, { theirs?: unknown }>[] | null;
   two?: { pics: Box[]; heads: (Head | null)[] } | null; all?: { pics: Box[]; heads: (Head | null)[]; who: number[] } | null;
 };
 /** The clip as it was just made, and how to make a shape of it again: the same moment, the same words. */
@@ -53,10 +54,10 @@ export function keptOf(way: Way, was: CaptionStyle | null | undefined, src: { w:
 /** How to draw this shape with the fix we remember, or null: as if there were none. */
 export function useKept(kept: unknown, shape: Shape, geo: Geo, style: CaptionStyle | null | undefined, src: { w: number; h: number } | null): Way | null {
   const k = kept as Kept | null | undefined;
-  if (!k || typeof k !== "object" || !k.geo || typeof k.geo !== "object" || !src || k.src?.w !== src.w || k.src?.h !== src.h || k.kind !== kindOf(geo) || kindOf(k.geo) !== k.kind || geo.set?.framing[shape]) return null;
+  if (!k || typeof k !== "object" || !k.geo || typeof k.geo !== "object" || !src || k.src?.w !== src.w || k.src?.h !== src.h || k.kind !== kindOf(geo) || kindOf(k.geo) !== k.kind || geo.set?.framing[shape] || geo.cams?.some((c) => c[shape]?.theirs)) return null;
   // The heads for the wide captions were looked for just now; the people's own choices are from now too.
   const { set: _old, ...was } = k.geo, w = k.words, move = !!w && w.pos > 0 && w.pos < 1 && w.by > 0.3 && w.by <= 1.01 && style?.pos == null;
-  return { geo: { ...geo, ...was, ...(geo.low ? { low: geo.low } : {}) }, style: move ? { scale: (style?.scale || 1) * w.by, pos: w.pos, ...(w.line ? { line: true } : {}) } : style };
+  return { geo: { ...geo, ...was, cams: was.cams ?? null, ...(geo.low ? { low: geo.low } : {}) }, style: move ? { scale: (style?.scale || 1) * w.by, pos: w.pos, ...(w.line ? { line: true } : {}) } : style };
 }
 /** The fixes to draw this clip with. The site can't say: none, and the clip is made as it would have been. */
 export async function keptFor(api: Api, clipId: number, shapes: Shape[], geo: Geo, style: CaptionStyle | null | undefined, src: { w: number; h: number } | null): Promise<Partial<Record<Shape, Way>>> {
@@ -353,7 +354,7 @@ export async function lookAt(run: Run, file: string, shape: Shape, len: number, 
 /** What to draw with this time, or why there's nothing we can do. Everything that isn't about the problem stays as it was. */
 export async function betterWay(kit: Kit, shape: Shape, look: Look): Promise<{ geo: Geo; style: CaptionStyle | null | undefined; did: string[] } | string> {
   const { geo, style } = kit, { score, seen } = look, did: string[] = [];
-  if (geo.set?.framing[shape]) return "they placed the picture themselves";
+  if (geo.set?.framing[shape] || geo.cams?.some((c) => c[shape]?.theirs)) return "they placed the picture themselves";
   let next: Geo = { ...geo }, own = style;
   if (score.bars) {
     const pics = (await Promise.all(stillTimes(kit.len, 5).map((t) => kit.sourceAt(t).catch(() => null)))).filter((p): p is NonNullable<typeof p> => !!p);
@@ -382,6 +383,8 @@ export async function betterWay(kit: Kit, shape: Shape, look: Look): Promise<{ g
         did.push(`${pics.length} heads looked for again`);
       }
     } else if (score.head && next.whole) {
+      // Each camera framed closer, and a head was cut: back to the way it was, and that looked at again.
+      if (next.cams) { next.cams = null; did.push("each camera framed the usual way"); }
       const roomOf = (f: Box) => next.solo?.find((p) => f.x + f.w / 2 >= p.x && f.x + f.w / 2 <= p.x + p.w && f.y + f.h / 2 >= p.y && f.y + f.h / 2 <= p.y + p.h) ?? next.whole!;
       // Somebody else's head, across the room, isn't theirs.
       const grow = async (f: Box, ts: number[]) => { const l = await Promise.all(ts.map((t) => kit.headAt(roomOf(f), t).catch(() => null))); return l.reduce<Box>((a, b) => (b && b.w < f.w * 2 && b.h < f.h * 2 && Math.abs(b.x + b.w / 2 - f.x - f.w / 2) < f.w && Math.abs(b.y + b.h / 2 - f.y - f.h / 2) < f.h ? around(a, b) : a), f); };

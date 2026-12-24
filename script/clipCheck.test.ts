@@ -182,6 +182,12 @@ test("out of time after the first look: what it found is written down, nothing h
   assert.match(sent.error, /what was done by then is kept/); assert.match(sent.steps, /square-1 look [\d.]+s/); assert.match(sent.steps, /square draw/); assert.match(sent.steps, /square-2 look NOT DONE after/);
   const asked = n; await new Promise((r) => setTimeout(r, 4500)); assert.equal(n, asked, "nothing more is asked");
 });
+test("one shape is slow to draw: the other's fix still goes in, and both first looks are kept", async () => {
+  let sent: Record<string, any> = {}; const up: string[] = [], k = kit(blue), quick = k.draw; k.shapes = ["square", "wide"]; k.files.wide = path.join(dir, "wide.mp4"); copyFileSync(red, k.files.wide);
+  k.draw = async (shape, f, g, st) => { if (shape === "wide") await new Promise((r) => setTimeout(r, 9000)); return quick(shape, f, g, st); }; k.upload = async (f) => { up.push(path.basename(f)); return "https://files.example/x.mp4"; };
+  await checkClip((async (_m: string, p: string, body: Record<string, unknown>) => { if (p.endsWith("/done")) sent = body; return p.endsWith("/start") ? { mode: "fix", clipId: 5, claim: "c", look: "l" } : { ok: true, put: [] }; }) as Parameters<typeof checkClip>[0], run, { clipId: 5 }, k, {}, judge({ cut: "face", side: "left", words: "face" }), 7000);
+  assert.deepEqual([Object.keys(sent.before).sort(), Object.keys(sent.after), sent.better, Object.keys(sent.urls), up], [["square", "wide"], ["square"], ["square"], ["square"], ["square-again.mp4"]]); assert.match(sent.steps, /wide draw NOT DONE after/);
+});
 test("the second time, both questions go at once", async () => {
   const at: [number, number][] = [], fast = judge({ cut: "face" });
   const r = await checkKit(kit(blue), run, { costUsd: 0, asks: 0 }, async (...a) => { const mine: [number, number] = [Date.now(), Infinity]; at.push(mine); await new Promise((ok) => setTimeout(ok, 400)); const got = await fast(...a); mine[1] = Date.now(); return got; });

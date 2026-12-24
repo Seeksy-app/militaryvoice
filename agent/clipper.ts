@@ -70,6 +70,7 @@ import { checkClip, checkLane, keptFor, type Geo, type Kit, type Started } from 
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
 import { keepNames, swapAcross } from "./keptWords.js";
+import { camerasIn, FPS, whenOn, type Cam, type Known } from "./cameraCut.js";
 import { joinWords, savedOf, toSave, wordsIn, type Saved } from "./savedWords.js";
 import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, wideClear, wideSpot, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
@@ -606,6 +607,8 @@ const twoOf = (g: unknown): Two | null => ((g as { two?: Two | null } | undefine
 /** Three people on screen (24 Dec 2026): each one's picture, and which of them show in this clip. With two of them, `two` has those. */
 type All = { pics: Box[]; heads: (Head | null)[]; who: number[] };
 const allOf = (g: unknown): All | null => ((g as { all?: All | null } | undefined)?.all ?? null);
+/** A clip that switches between cameras, each framed once (agent/cameraCut.ts). Only with its switch on. */
+const camsOf = (g: unknown): Cam[] | null => ((g as { cams?: Cam[] | null } | undefined)?.cams ?? null);
 /** The framing the podcaster set, and the size of the picture it's a fraction of. */
 const setFor = (g: unknown) => ((g as { set?: { framing: Framing; src: { w: number; h: number } } } | undefined)?.set ?? null);
 /** "Just the speaker" with two on screen: the picture of whoever is framed, so the other one never shows in the crop. */
@@ -831,6 +834,18 @@ export async function render(
       `[rr]${box(geo.right)}[bot]`,
       `[top][bot]vstack=inputs=2[stage]`,
     );
+  } else if (words && camsOf(geo) && r) {
+    // Each camera framed once, for the whole clip, and shown on its own frames exactly (Andrew's yes, 24 Dec 2026). All of them come out
+    // of one stream in step, so a cut can't land a frame early or late.
+    const cams = camsOf(geo)!, tail = ",format=yuv420p";
+    chain.push(`[0:v]fps=${FPS},split=${cams.length}${cams.map((_, k) => `[v${k}]`).join("")}`);
+    for (const [k, c] of cams.entries()) {
+      const { crop, usual, theirs } = c[shape], fine = videoH / crop.h > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : "", past = theirs && (await filled(`[v${k}]`, `[f${k}]`, crop, r, { w: W, h: videoH }, theirs.foot, fine));
+      if (past) chain.push(...past, `[f${k}]null${tail}[s${k}]`);
+      else if (usual) chain.push(...framedChain(`v${k}`, crop, c.focus, r, W, videoH, `s${k}`, tail));
+      else chain.push(`[v${k}]crop=${even(crop.w)}:${even(crop.h)}:${Math.round(crop.x)}:${Math.round(crop.y)},scale=${W}:${videoH}${fine},setsar=1${tail}[s${k}]`);
+    }
+    cams.slice(1).forEach((c, k) => chain.push(`[${k ? `o${k}` : "s0"}][s${k + 1}]overlay=0:0:enable='${whenOn(c.on)}'[${k === cams.length - 2 ? "stage" : `o${k + 1}`}]`));
   } else if (words && shotsOf(geo)?.length && r) {
     // A show that cuts between cameras: reframe on the speaker at every cut.
     // Each shot is its own input (a seek into the same file), cropped and
@@ -2146,6 +2161,34 @@ export function framingSeen(geo: unknown, src: { w: number; h: number }) {
   return { seen: { width: src.w, height: src.h, people, cuts: !!g.cuts }, auto, ...(all?.who.length === 2 ? { pair: all.who } : {}), ...(pics?.length === 3 ? { all: every } : {}) };
 }
 
+/**
+ * One person at a time, and the camera changes: each camera framed once (agent/cameraCut.ts). Only where the site has it on; anything
+ * uncertain or that goes wrong, and geo is left as it was, so the clip is made the way it is today. Gives back what to tell the site.
+ */
+export async function cameras(geo: unknown, source: string, m: Moment, dir: string, which: { clipId: number } | { recordingId: number }, offset: number, said: string): Promise<{ cameras: unknown[]; closer: boolean } | null> {
+  const g = geo as { whole?: Box | null; solo?: Box[] | null; stack?: boolean; keepWhole?: boolean; cuts?: boolean; cams?: Cam[] };
+  if (g.cuts !== true || !g.whole || g.stack || g.keepWhole || g.solo || twoOf(geo) || allOf(geo)) return null;
+  try {
+    const first = "recordingId" in which, site = await api<Known>("GET", `/api/agent/clip-cameras?${first ? `recordingId=${which.recordingId}` : `clipId=${which.clipId}`}`), src = site.on === true ? await sizeOf(source) : null;
+    if (!src) return null;
+    const whole = g.whole, len = m.endSec - m.startSec, closer = first || site.closer === true, own = path.join(dir, `cameras-${Math.round(m.startSec * 10)}`), one = focusOf(geo);
+    const look = async (t: number, head: boolean) => { const d = path.join(own, `${head ? "h" : "s"}${Math.round(t * 100)}`); await fs.mkdir(d, { recursive: true }); return speakerFocus(source, m, said, whole, d, m.startSec + t, head); };
+    await fs.mkdir(own, { recursive: true });
+    const t0 = Date.now(), got = await camerasIn({
+      run, source, from: m.startSec, len, whole, src, dir: own, framed: shotsOf(geo) ?? (one ? [{ from: 0, to: len, focus: one }] : []), speaker: (t) => look(t, false), headAt: (t) => look(t, true),
+      usual: (f, aspect) => { const crop = f ? frameAround(f, whole, aspect) : wholeHeight(whole, aspect); return { crop, room: !!f && !!headroomFor(crop, f, whole) }; },
+      aspects: { vertical: 1080 / 1700, square: 1080 / 860 }, site, offset, closer,
+    });
+    if (got.draw) g.cams = got.draw;
+    console.log(`  cameras: ${got.save?.length ? `${got.save.length} found` : got.why ?? "none"}${got.draw ? ", each framed once" : ", made as before"} (${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+    return got.save ? { cameras: got.save, closer } : null;
+  } catch (err) { console.warn(`cameras not looked for; made as before: ${(err as Error).message.slice(0, 200)}`); return null; }
+}
+/** After the clip is in, like the rest of what we tell the site. */
+async function tellCameras(which: { clipId: number } | { recordingId: number; startSec: number; endSec: number }, found: Awaited<ReturnType<typeof cameras>>): Promise<void> {
+  if (found) await api("POST", "/api/agent/clip-cameras", { ...which, ...found }).catch((err) => console.warn(`cameras not kept: ${(err as Error).message.slice(0, 160)}`));
+}
+
 /** Sent after the clip is safely in: a problem here never costs them the clip. */
 async function tellFraming(which: { clipId: number } | { recordingId: number; startSec: number; endSec: number }, geo: unknown, source: string, m: Moment, own: Kit["own"] = {}): Promise<void> {
   const g = geo as { cuts?: boolean };
@@ -2337,6 +2380,7 @@ async function handleEdit(job: Job, tryOut?: Started): Promise<void> {
     const tall = shapes.includes("vertical") || shapes.includes("square");
     const geo = await framingFor(job, cut, m, [], dir, tall ? "shots" : "none");
     if (shapes.includes("wide") && e.style?.pos == null) await wideHeads(geo, cut, m, dir, tall);
+    const seen = tall ? await cameras(geo, cut, m, dir, { clipId: e.clipId }, e.startSec, "") : null;
     const src = await sizeOf(cut);
     if (e.framing && src) (geo as { set?: unknown }).set = { framing: e.framing, src };
     // Their framing, and we can't draw it: the old video stays, rather than one framed our way.
@@ -2366,6 +2410,7 @@ async function handleEdit(job: Job, tryOut?: Started): Promise<void> {
     });
     console.log(`${tag} updated`);
     if (tall) await tellFraming({ clipId: e.clipId }, geo, cut, m, own);
+    await tellCameras({ clipId: e.clipId }, seen);
     await keepHeard({ clipId: e.clipId }, heard);
     void askForThumb(api, { clipId: e.clipId });
     // Their own change: we may look, and never touch it.
@@ -3957,6 +4002,7 @@ async function handle(job: Job): Promise<void> {
       // No talking: no one to follow, so the frame holds still.
       const geo = await framingFor(job, source, m, within, dir, !tall || silent ? "none" : opts.captions === "animated" ? "shots" : "one");
       if (want.has("wide") && !silent) await wideHeads(geo, source, m, dir, tall);
+      const seen = tall && !silent && opts.captions === "animated" ? await cameras(geo, source, m, dir, { recordingId: job.recordingId }, 0, within.map((l) => l.text).join(" ")) : null;
 
       // The same words go into all three, drawn per shape because the type is
       // sized against the canvas it lands on.
@@ -4012,6 +4058,7 @@ async function handle(job: Job): Promise<void> {
       // On the podcaster's screen now, not when the last clip is done.
       await api("POST", `/api/agent/clip-jobs/${job.recordingId}/clip`, { clip: out[i] }).catch((err) => console.warn(`[${job.recordingId}] couldn't send clip ${i + 1} early (${(err as Error).message}); it goes with the rest`));
       if (tall) await tellFraming({ recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, geo, source, m);
+      await tellCameras({ recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, seen);
       if (heard && !guessed.has(heard)) await keepHeard({ recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, toSave(heard, m.startSec, m.endSec));
       // Not waited for: the thumbnail comes a little after the clip.
       void askForThumb(api, { recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec });

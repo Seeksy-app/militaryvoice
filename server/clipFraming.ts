@@ -6,6 +6,7 @@
 //   who                    which of three people show: [0,1,2], or two of them (24 Dec 2026). Missing: everyone
 //   was                    the clip's layout before three (or both people) were asked for, to go back to when the worker can't find them
 //   why                    why the last change to who's in it couldn't be made, in words for the page. Gone when the clip is made
+//   cams, cam              the cameras of a clip that switches between them, and their places (server/cameraViews.ts)
 //   redo  | shape          a remake asked for here, and what the clip said then: if only this failed, it may be asked for again
 //   seen                   what the worker saw: the picture's size, each person's part of it, and whether it cuts between cameras
 // A remake asked for here goes the way of "Edit text and captions", so it uses no credits.
@@ -20,6 +21,7 @@ import { clipAt } from "../shared/clipSeconds.js";
 import { clips, personalStudios, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
 import { pairOf, type ClipView, type Shows } from "../shared/clipView.js";
 import { registerClipWords } from "./clipWords.js";
+import { registerCameraViews } from "./cameraViews.js";
 import { cutFromClean } from "../shared/clipSource.js";
 import { goesPast, keptInside, countOf, framesOf, isFramedShape, isViewKey, keyFor, seenOf, viewFor, type ByShape, type Frames, type Part, type Seen } from "../shared/clipFraming.js";
 
@@ -37,7 +39,7 @@ export function ensureFraming(): Promise<void> {
 /** Everything a remake draws from, apart from the framing. Different after a failure: something else is waiting too. */
 export const asked = (c: ClipRow, title: string, subtitle: string) => JSON.stringify([title, subtitle, c.startSec, c.endSec, c.captionStyle, c.editLayout]);
 
-type Kind = "video" | "thumb" | "auto" | "seen" | "who" | "was" | "why" | "redo" | "fixed" | "words";
+type Kind = "video" | "thumb" | "auto" | "seen" | "who" | "was" | "why" | "redo" | "fixed" | "words" | "cams" | "cam";
 export type FramingRow = { kind: Kind; shape: string; view: string; value: string; updated_at: string };
 type Row = FramingRow;
 export async function rowsOf(clipId: number): Promise<Row[]> {
@@ -268,6 +270,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
   });
 
   registerClipWords(app, requireAgent);
+  registerCameraViews(app, requireAgent);
 
   /** The worker, when it finds three people in a clip: may it show them? */
   app.get("/api/agent/clip-three", requireAgent, async (req, res) => {
