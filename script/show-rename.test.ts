@@ -32,6 +32,9 @@ for (const w of [1080, 720]) {
 assert.equal(await swapBand(await sharp(photo).jpeg().toBuffer(), "A title", OLD, NEW), null, "their own picture, without a band");
 assert.equal(await swapBand(await withBand("Another Name Here"), "A title", OLD, NEW), null, "a band with another name on it");
 assert.equal(await swapBand(await withBand(NEW), "A title", OLD, NEW), null, "already done");
+// Drawn a pixel higher and to the left, as the clip maker's own computer can: still ours to change.
+const nudged = await sharp(await sharp(photo).composite([{ input: await sharp(await titleBand("A title", 1080, 220, OLD.toUpperCase())).extract({ left: 1, top: 1, width: 1079, height: 219 }).png().toBuffer(), left: 0, top: 0 }]).png().toBuffer()).jpeg({ quality: 86 }).toBuffer();
+assert.ok(await swapBand(nudged, "A title", OLD, NEW), "a pixel off");
 assert.equal(await swapBand(await sharp({ create: { width: 1000, height: 150, channels: 3, background: "#000" } }).jpeg().toBuffer(), "A title", OLD, NEW), null);
 
 if (DB) {

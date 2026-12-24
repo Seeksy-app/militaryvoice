@@ -53,7 +53,8 @@ export async function swapBand(jpg: Buffer, title: string, was: string, now: str
     off += d;
     if (Math.abs(old[i] - fresh[i]) > 40) { spot += d; n++; }
   }
-  if (off / old.length > 6 || !n || spot / n > 25) return null;
+  // The clip maker can draw it a pixel off from here (clip 544, 24 Dec: 10 and 27). Another name there: 80 or more.
+  if (off / old.length > 14 || !n || spot / n > 45) return null;
   return sharp(jpg).composite([{ input: next, left: 0, top: 0 }]).jpeg({ quality: 90 }).toBuffer();
 }
 
