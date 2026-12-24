@@ -227,6 +227,24 @@ export function wideSpot(faces: { usual: Box; looks: Box[] }[], H: number, h: nu
 }
 
 /**
+ * Captions on a wide clip of one or two people (Andrew's yes, 24 Dec 2026). Null: the usual place is clear of every chin, or we can't do
+ * better, so they stay exactly as they are. Otherwise only ever lower, on somebody's shirt, never up over a face we may not have seen:
+ * two lines there if they fit, or one. heads: each head as it lands in the clip. two, one: how tall a caption of two lines and of one is.
+ * In the way or not goes by the chin as it was measured: long hair makes a head look wide, and a chin guessed from that is far too low.
+ * Once they move, they clear that lower guess too when there's room, in case the head was measured short.
+ */
+export function wideClear(heads: Box[], H: number, two: number, one: number, want: number): { centre: number; line: boolean } | null {
+  const seen = heads.map((b) => ({ top: b.y, chin: b.y + b.h * 1.04 })), safe = heads.map((b) => ({ top: b.y, chin: chinOf(b) }));
+  const clear = (at: typeof seen, c: number, h: number) => at.every((b) => Math.min(c + h * 0.425, b.chin) - Math.max(c - h * 0.425, b.top) <= h * 0.1);
+  if (clear(seen, want, two)) return null;
+  const lowest = (h: number) => Math.floor(H * 0.98 - h / 2);
+  for (const at of [safe, seen]) for (const [h, line] of [[two, false], [one, true]] as const) for (let c = Math.ceil(want); c <= lowest(h); c += 2) if (clear(at, c, h)) return { centre: c, line };
+  // A face that fills the picture: at the very bottom when that's off every mouth. A mouth is a fifth of the way up from the chin.
+  const c = lowest(one);
+  return c > want && heads.every((b) => c - one * 0.425 >= b.y + b.h * 0.82 || c + one * 0.425 <= b.y) ? { centre: c, line: true } : null;
+}
+
+/**
  * Captions in a square of three: all of them on the wall between the seam and the hair of the person below, where nobody's chin is, however
  * far they lean (PM's look at clip 761, 24 Dec 2026). One size, so a podcaster's clips look alike: the wide clip's. Null: no room there.
  * kept: we framed that picture ourselves and left room for them, so they go there whatever the head was measured as. On 761 it was

@@ -3,7 +3,7 @@
 // other. Pure sums, so they can be tested without a video. The rule: a head that is in the recording is in the clip, clear of the band.
 import { findTiles, type Tile } from "./layoutDetect.js";
 import { wallSpot } from "./threeFrame.js";
-export { findThree, sameThree, panelsFor, threeFor, setThree, wideSpot, type Three } from "./threeFrame.js";
+export { findThree, sameThree, panelsFor, threeFor, setThree, wideClear, wideSpot, type Three } from "./threeFrame.js";
 
 export type Box = { x: number; y: number; w: number; h: number };
 /** edges: found by their outlines (a fade or a picture behind them), so nothing yet says they are people: see movesIn. */

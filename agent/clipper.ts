@@ -71,7 +71,7 @@ import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
 import { keepNames, swapAcross } from "./keptWords.js";
 import { joinWords, savedOf, toSave, wordsIn, type Saved } from "./savedWords.js";
-import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, wideSpot, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
+import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, wideClear, wideSpot, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -724,6 +724,7 @@ export async function render(
   };
   /** Both faces as they land in the clip: the captions keep off them, unless the person chose the captions' place. */
   let faces: { usual: Box; looks: Box[] }[] = [];
+  let few: Box[] = [];
   const spot = (h: number, want: number) => (faces.length && style?.pos == null ? shape === "wide" ? wideSpot(faces, H, h, want) : captionSpot(faces, H, H - videoH, h, seam ?? (faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want), shape === "vertical" || seam !== null, movedPast) : null);
   // Three people: the captions belong where the last one's picture begins, between two heads.
   const three = shape === "wide" ? null : allOf(geo), everyone = three?.who.length === 3 && setFor(geo)?.framing[shape]?.length !== 1 && setFor(geo)?.framing[shape]?.length !== 2;
@@ -732,6 +733,9 @@ export async function render(
     // Three people: the whole picture as it is, and the captions off the third one's mouth (wideHeads).
     const low = (geo as { low?: (Head | null)[] } | undefined)?.low;
     if (r && low) faces = low.flatMap((b) => (b ? [landsAt(b, wholeIn(r, { x: 0, y: 0, w: W, h: videoH }))] : []));
+    // One or two people: only if the usual place is on somebody's face (wideClear).
+    const near = (geo as { near?: Head[] } | undefined)?.near;
+    if (r && near && !low) few = near.map((b) => landsAt(b, wholeIn(r, { x: 0, y: 0, w: W, h: videoH })).usual);
     // A wide shot in a wide frame keeps its letterbox — cropping a two-shot to
     // 16:9 is how one of the two people disappears. The blur is of real
     // picture now rather than of the black bar it used to be given.
@@ -875,7 +879,8 @@ export async function render(
 
   const line = shape === "wide" && faces.length > 0 && style?.pos == null;
   const usual = captionLayout(shape, W, H, line ? { scale: style?.scale || 1, pos: null, line } : style, band?.height ?? 0), free = spot(usual.h, usual.y + usual.h / 2);
-  const look = free ? { scale: (style?.scale || 1) * free.scale, pos: free.centre / H, line } : style;
+  const under = few.length && style?.pos == null ? wideClear(few, H, usual.h, captionLayout(shape, W, H, { scale: style?.scale || 1, pos: null, line: true }).h, usual.y + usual.h / 2) : null;
+  const look = free ? { scale: (style?.scale || 1) * free.scale, pos: free.centre / H, line } : under ? { scale: style?.scale || 1, pos: under.centre / H, line: under.line } : style;
   const track = words && dir ? await captionTrack(words, shape, W, H, m.endSec - m.startSec, path.join(dir, `words-${shape}`), look, band?.height ?? 0) : null;
   if (words) {
     if (track) {
@@ -908,7 +913,7 @@ export async function render(
       const idx = inputs() - 1;
       const from = Math.max(0, c.startSec - m.startSec).toFixed(2);
       const to = Math.max(0, c.endSec - m.startSec).toFixed(2);
-      const low = H - Math.round(H * 0.055) - ch, clear = spot(ch, low + ch / 2);
+      const low = H - Math.round(H * 0.055) - ch, clear = spot(ch, low + ch / 2) ?? (few.length && style?.pos == null ? wideClear(few, H, ch, ch, low + ch / 2) : null);
       const y = clear ? Math.round(clear.centre - ch / 2) : low;
       const label = i === caps.length - 1 ? "[v]" : `[c${i}]`;
       chain.push(`${prev}[${idx}:v]overlay=(W-w)/2:${y}:enable='between(t,${from},${to})'${label}`);
@@ -2252,12 +2257,33 @@ async function handleLayoutProbe(job: Job): Promise<void> {
 }
 
 /**
+ * One or two people in a wide clip: where their heads are, so the captions keep off them (Andrew's yes, 24 Dec 2026; wideClear). Two whose
+ * heads we've found for the other shapes cost nothing. Otherwise three small looks at each, or one in each shot, about a cent or two. Not
+ * sure where a head is, or everyone in a picture kept whole: nothing, and the captions stay in their usual place.
+ */
+export async function nearHeads(geo: unknown, source: string, m: Moment, dir: string, looked: boolean): Promise<Head[]> {
+  const g = geo as { whole?: Box | null; solo?: Box[] | null; keepWhole?: boolean; cuts?: boolean }, two = twoOf(geo), len = m.endSec - m.startSec;
+  if (!g.whole || g.keepWhole) return [];
+  if (two && looked) return two.heads.filter((b): b is Head => !!b);
+  const pics = two?.pics ?? (g.solo?.length === 2 ? g.solo : [g.whole]), shots = pics.length === 1 ? shotsOf(geo) : null;
+  const times = shots && shots.length > 1 ? shots.slice(0, 6).map((s) => (s.from + s.to) / 2) : [0.2, 0.5, 0.8].map((k) => k * len);
+  const seen = await Promise.all(pics.map(async (p, i) => { const own = path.join(dir, `near-${i}`); await fs.mkdir(own, { recursive: true }); return Promise.all(times.map((t) => speakerFocus(source, m, "", p, own, m.startSec + t, true))); }));
+  return seen.flatMap((looks) => {
+    const got = looks.filter((b): b is Box => !!b);
+    if (got.length < 2) return [];
+    // A head in each shot of its own; in one steady picture, where it usually is.
+    if (shots && shots.length > 1) return got;
+    const head = headOver(looks);
+    return head ? [head] : [];
+  });
+}
+/**
  * A wide clip of a call with three people shows all three, whoever the podcaster picked for the other shapes, so its captions need to
- * know where everybody's head is. Looks only for the ones we haven't looked for. Nobody else's clip: nothing happens.
+ * know where everybody's head is. Looks only for the ones we haven't looked for. One or two people: nearHeads.
  */
 async function wideHeads(geo: unknown, source: string, m: Moment, dir: string, looked: boolean): Promise<void> {
   const all = allOf(geo), solo = (geo as { solo?: Box[] | null } | undefined)?.solo, pics = all?.pics ?? (solo?.length === 3 ? solo : null);
-  if (!pics) return;
+  if (!pics) { try { const near = await nearHeads(geo, source, m, dir, looked); if (near.length) (geo as { near?: Head[] }).near = near; } catch (err) { console.warn(`heads not looked for; wide captions in their usual place: ${(err as Error).message.slice(0, 160)}`); } return; }
   const heads = pics.map((_, k) => all?.heads[k] ?? null), more = pics.flatMap((_, k) => (looked && all?.who.includes(k) ? [] : [k]));
   try {
     if (more.length) { const own = path.join(dir, "wide-heads"); await fs.mkdir(own, { recursive: true }); (await headsIn(source, m, more.map((k) => pics[k]), own)).forEach((b, i) => { heads[more[i]] = b; }); }
