@@ -83,6 +83,7 @@ import { BrandHome, BrandSetup } from "@/components/BrandHome";
 import { BrandRequests } from "@/components/requests/BrandRequests";
 import { Opportunities } from "@/components/requests/Opportunities";
 import { buildSteps, goToStep } from "@/components/NextSteps";
+import { HIDEABLE, useHiddenScreens } from "@/lib/hiddenScreens";
 import { GuideLayer, HomeTour, homeTour, showGuide } from "@/components/Guide";
 import { useGuide, useGuideName } from "@/components/LoriGuide";
 import { GuideStep, guideOffered } from "@/components/GuidePicker";
@@ -723,7 +724,18 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
   // be linked, bookmarked and reached with the browser's back button.
   // The guest tabs on Podcast (?tab=invite|guests|pitch) are Guests pages since 18 Dec 2026: old links land there.
   const oldGuestTab = tab?.toLowerCase() === "podcast" ? LEGACY_PODCAST_TAB[new URLSearchParams(search).get("tab") ?? ""] : undefined;
-  const screen: Screen = oldGuestTab || (tab && SLUG_SCREEN.get(tab.toLowerCase())) || "dashboard";
+  const asked: Screen = oldGuestTab || (tab && SLUG_SCREEN.get(tab.toLowerCase())) || "dashboard";
+  const { data, isLoading: dashLoading, isError } = useQuery<HostDashboardData>({
+    queryKey: ["/api/host/dashboard"],
+    retry: false,
+  });
+  // A screen set aside for now: its old links and bookmarks open the Dashboard, with no message (Andrew via PM, 24 Dec).
+  const { hidden, ready: hiddenReady } = useHiddenScreens();
+  const mayHide = (HIDEABLE as readonly string[]).includes(asked);
+  const isLoading = dashLoading || (mayHide && !hiddenReady);
+  const setAside = !!data && hiddenReady && hidden.has(asked);
+  const screen: Screen = setAside ? "dashboard" : asked;
+  useEffect(() => { if (setAside) navigate("/host/dashboard", { replace: true }); }, [setAside, navigate]);
   // Podcast stats were /podcast-analytics: open the Podcast screen on its Analytics tab (set before it first renders).
   useState(() => { if (tab?.toLowerCase() === "podcast-analytics") { try { sessionStorage.setItem(OPEN_TAB_KEY, "analytics"); } catch { /* fine */ } } return 0; });
   // An old slug (/rooms, /recordings) shows the right screen; put its real address in the bar so the old name never shows.
@@ -811,11 +823,6 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
 
   const guideName = useGuideName();
   const guide = useGuide();
-  const { data, isLoading, isError } = useQuery<HostDashboardData>({
-    queryKey: ["/api/host/dashboard"],
-    retry: false,
-  });
-
   const { data: profile, isLoading: profileLoading } = useQuery<ProfileRow | null>({
     queryKey: ["/api/host/profile"],
     retry: false,
@@ -1269,6 +1276,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
     hasOwnEvent: (myEventsList?.length ?? 0) > 0,
     openToBrands: Boolean(profile?.openToBrands),
     discoveryLocked,
+    discoveryHidden: hidden.has("discovery"),
   };
   const checklistNav = {
     onGoEvents: () => goTo("events"),
@@ -1358,6 +1366,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
             opportunities={newOpps}
             discoveryLocked={discoveryLocked}
             verifiedLocked={verifiedLocked}
+            hidden={hidden}
             collapsed={navTucked}
             onToggle={toggleNav}
             screen={screen === "claim" ? "dashboard" : screen}
@@ -1740,7 +1749,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
         ) : (
           <>
             {path === "brand" ? (
-              <BrandHome firstName={(profile?.hostName || "").trim().split(/\s+/)[0] || "there"} goTo={(sc) => goTo(sc)} />
+              <BrandHome firstName={(profile?.hostName || "").trim().split(/\s+/)[0] || "there"} goTo={(sc) => goTo(sc)} search={!hidden.has("discovery")} />
             ) : (() => {
               const mySlot = data.mySignups.length > 0
                 ? {
@@ -1829,8 +1838,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                       { key: "social", art: "megaphone", title: "Social", hint: "Post everywhere", go: () => goTo("social") },
                       { key: "calendar", art: "calendar", title: "Calendar", hint: "Your week of posts", go: () => goTo("calendar") },
                       { key: "social-stats", art: "trend", title: "Rate card", hint: "What sponsors see", go: () => goTo("analytics") },
-                      { key: "email", art: "mail", title: "Audience", hint: "Email your subscribers", go: () => goTo("fans") },
-                      { key: "discovery", art: "compass", title: "Search profiles", hint: "Creators, sponsors", go: () => goTo("discovery") },
+                      ...(hidden.has("fans") ? [] : [{ key: "email", art: "mail" as const, title: "Audience", hint: "Email your subscribers", go: () => goTo("fans") }]),
+                      ...(hidden.has("discovery") ? [] : [{ key: "discovery", art: "compass" as const, title: "Search profiles", hint: "Creators, sponsors", go: () => goTo("discovery") }]),
                       // Brands (Andrew, 4 Dec: "Add Brands to shortcuts"): Podcast Settings → Sponsors, at "Brands that fit your show".
                       ...(podcasting && brandsFit?.on ? [{ key: "brands", art: "handshake" as const, title: "Brands", hint: "Sponsors that fit your show", phoneHint: "Sponsors that fit", go: () => {
                         const first = main?.id;
@@ -1848,7 +1857,7 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                       <>
                       <WebsiteReadyCard onOpen={() => goTo("website")} />
                       <Shortcuts catalog={catalog} offer={["brands"]} defaults={[...(planner ? ["myevents"] : []), ...(podcasting ? ["podcast", "episode"] : []), "live", "clips", "page", ...(podcasting && brandsFit?.on ? ["brands"] : [])]} next={next} pinned={yourDiscovery} />
-                      <YourDiscoverySheet open={myDiscOpen} onOpenChange={setMyDiscOpen} free={discoverMe?.free} onFind={() => { setMyDiscOpen(false); goTo("discovery"); }} onConnect={() => { setMyDiscOpen(false); goTo("integrations"); }} />
+                      <YourDiscoverySheet open={myDiscOpen} onOpenChange={setMyDiscOpen} free={discoverMe?.free} onFind={hidden.has("discovery") ? undefined : () => { setMyDiscOpen(false); goTo("discovery"); }} onConnect={() => { setMyDiscOpen(false); goTo("integrations"); }} />
                       {/* Go live: our room, or their own software with our stream key. Both land in the Library. */}
                       {liveOpen && (
                         <div className="mt-3 rounded-[20px] border border-border bg-card px-5 py-5 shadow-[0_18px_44px_rgba(16,24,40,0.16)] sm:px-8 sm:pb-6 sm:pt-6" data-testid="go-live-panel">

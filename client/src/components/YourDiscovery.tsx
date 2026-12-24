@@ -40,7 +40,7 @@ export function useYourDiscoveryCard({ enabled, onOpen, onConnect }: { enabled: 
 }
 
 /** Their own nine-section profile, in a sheet over the dashboard. */
-export function YourDiscoverySheet({ open, onOpenChange, free, onFind, onConnect }: { open: boolean; onOpenChange: (o: boolean) => void; free: FreeState | null | undefined; onFind: () => void; onConnect: () => void }) {
+export function YourDiscoverySheet({ open, onOpenChange, free, onFind, onConnect }: { open: boolean; onOpenChange: (o: boolean) => void; free: FreeState | null | undefined; /** Not there while Search profiles is set aside. */ onFind?: () => void; onConnect: () => void }) {
   const qc = useQueryClient();
   return (
     <Sheet open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) void qc.invalidateQueries({ queryKey: PEEK_KEY, exact: true }); }}>
@@ -58,10 +58,10 @@ export function YourDiscoverySheet({ open, onOpenChange, free, onFind, onConnect
           {/* Room on both sides, so the photo's ring, the cards and Share with a brand never touch the edges (Andrew, 30 Nov). */}
           {open && <div className="px-5 pb-6 pt-5 sm:px-8"><MyAnalytics onConnect={onConnect} navLeft /></div>}
         </div>
-        <div className="flex flex-wrap items-center gap-3 border-t border-border bg-background px-5 py-3 sm:px-6">
+        {onFind && <div className="flex flex-wrap items-center gap-3 border-t border-border bg-background px-5 py-3 sm:px-6">
           {free && <FreeCounter free={free} />}
           <Button onClick={onFind} className="ml-auto w-full rounded-full bg-[#053877] text-white hover:bg-[#0a4a99] sm:w-auto" data-testid="your-discovery-find">Find creators like you</Button>
-        </div>
+        </div>}
       </SheetContent>
     </Sheet>
   );

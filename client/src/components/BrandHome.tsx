@@ -115,7 +115,7 @@ type Org = OrganizationRow & { role: string; team: { id: number; email: string; 
 type List = { id: number; name: string; items: unknown[] };
 
 /** The brand's home: their account, their lists, and what comes next. */
-export function BrandHome({ firstName, goTo }: { firstName: string; goTo: (s: "discovery" | "verified" | "organization" | "requests") => void }) {
+export function BrandHome({ firstName, goTo, search = true }: { firstName: string; goTo: (s: "discovery" | "verified" | "organization" | "requests") => void; /** Whether their menu has Find creators; without it nothing here leads there. */ search?: boolean }) {
   const requests = useQuery<{ requests: { recipients: { status: string }[] }[] }>({ queryKey: ["/api/brand/requests"], queryFn: () => call("GET", "/api/brand/requests") });
   const sentCount = requests.data?.requests.length ?? 0;
   const interestedCount = (requests.data?.requests ?? []).reduce((n, r) => n + r.recipients.filter((x) => x.status === "interested" || x.status === "connected").length, 0);
@@ -128,8 +128,8 @@ export function BrandHome({ firstName, goTo }: { firstName: string; goTo: (s: "d
   const reveals = me.data?.reveals;
 
   const steps = [
-    { key: "search", label: "Search for creators", done: saved > 0, go: () => goTo("discovery"), cta: "Open Discovery" },
-    { key: "save", label: "Save the ones you like to a list", done: saved > 0, go: () => goTo("discovery"), cta: "Find creators" },
+    ...(!search ? [] : [{ key: "search", label: "Search for creators", done: saved > 0, go: () => goTo("discovery"), cta: "Open Discovery" },
+    { key: "save", label: "Save the ones you like to a list", done: saved > 0, go: () => goTo("discovery"), cta: "Find creators" }]),
     { key: "team", label: "Bring your team in", done: team > 1, go: () => goTo("organization"), cta: "Invite them" },
     { key: "logo", label: "Add your logo", done: !!org?.logoUrl, go: () => goTo("organization"), cta: "Add it" },
   ];
@@ -147,15 +147,15 @@ export function BrandHome({ firstName, goTo }: { firstName: string; goTo: (s: "d
           <p className="mt-4 inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-sm"><BadgeCheck className="h-4 w-4 text-emerald-300" /> Approved</p>
         )}
         <div className="mt-6 flex flex-wrap gap-3">
-          <Button onClick={() => goTo("discovery")} className="gap-2 rounded-full bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b944]" data-testid="brand-go-discovery"><Compass className="h-4 w-4" /> Find creators</Button>
+          {search && <Button onClick={() => goTo("discovery")} className="gap-2 rounded-full bg-[#F0A71F] text-[#1a1200] hover:bg-[#f5b944]" data-testid="brand-go-discovery"><Compass className="h-4 w-4" /> Find creators</Button>}
           <Button onClick={() => goTo("verified")} variant="outline" className="gap-2 rounded-full border-white/30 bg-transparent text-white hover:bg-white/10 hover:text-white"><BadgeCheck className="h-4 w-4" /> Verified creators</Button>
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Tile icon={Bookmark} label="Saved creators" value={String(saved)} sub={`${lists.data?.length ?? 0} ${lists.data?.length === 1 ? "list" : "lists"}, shared with your team`} onClick={() => goTo("discovery")} />
+        <Tile icon={Bookmark} label="Saved creators" value={String(saved)} sub={`${lists.data?.length ?? 0} ${lists.data?.length === 1 ? "list" : "lists"}, shared with your team`} onClick={search ? () => goTo("discovery") : undefined} />
         <Tile icon={Users} label="Your team" value={String(team)} sub={team > 1 ? "Everyone shares the lists" : "Invite the people you work with"} onClick={() => goTo("organization")} />
-        <Tile icon={Compass} label="Contact emails" value={reveals ? `${Math.max(0, reveals.allowance - reveals.used)}` : "…"} sub={reveals ? `left this month, of ${reveals.allowance}` : ""} onClick={() => goTo("discovery")} />
+        <Tile icon={Compass} label="Contact emails" value={reveals ? `${Math.max(0, reveals.allowance - reveals.used)}` : "…"} sub={reveals ? `left this month, of ${reveals.allowance}` : ""} onClick={search ? () => goTo("discovery") : undefined} />
         <Tile icon={Send} label="Requests" value={String(sentCount)} sub={sentCount ? `${interestedCount} creators interested` : org?.status === "approved" ? "Send your first one" : "Open once you're approved"} onClick={() => goTo("requests")} />
       </div>
 

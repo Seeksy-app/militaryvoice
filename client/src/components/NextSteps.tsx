@@ -36,6 +36,8 @@ export interface StepState {
   openToBrands?: boolean;
   /** Discovery isn't on their plan (Growth creators): its step is left out. */
   discoveryLocked?: boolean;
+  /** Search profiles is set aside for this account for now: its step is left out. */
+  discoveryHidden?: boolean;
 }
 
 /**
@@ -159,7 +161,7 @@ export function goToStep(step: Step): void {
  * ended up reaching air without reaching the producer's own monitor.
  */
 export function buildSteps(state: StepState, nav: StepNav): Step[] {
-  const steps = buildPathSteps(state, nav);
+  const steps = buildPathSteps(state, nav).filter((x) => x.key !== "discovery" || !state.discoveryHidden);
   if (state.hasProfile !== false) return steps;
   // Skipped setup on the way in (Andrew, 27 Nov: "I'll do it later"): finishing it comes first, and the setup form
   // has the photo in it, so the photo step waits until then.

@@ -71,6 +71,7 @@ export function HostNav({
   opportunities,
   discoveryLocked,
   verifiedLocked,
+  hidden,
   contactsCount,
   pathFor,
   onGo,
@@ -119,6 +120,8 @@ export function HostNav({
   /** On the free plan as a creator: Discovery and Verified creators show Upgrade. */
   discoveryLocked?: boolean;
   verifiedLocked?: boolean;
+  /** Screens set aside for this account for now (lib/hiddenScreens.ts): no line in the column, the rail or the phone's More. */
+  hidden?: ReadonlySet<string>;
 }) {
   const { toast } = useToast();
   // Admins get into the studio now (to run the Marathon and test it); everyone else sees Oct 5.
@@ -190,7 +193,7 @@ export function HostNav({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!nextBooth]);
   // `bare`: no heading and no folding, just a line above (the top two sections, Andrew 22 Dec).
-  const groups: { title: string; items: Item[]; bare?: boolean }[] = brand ? brandGroups : [
+  const allGroups: { title: string; items: Item[]; bare?: boolean }[] = brand ? brandGroups : [
     // Most-used first. Promotion lives inside Events (it's about an event);
     // Profile lives in the account card at the foot; Integrations is in both.
     // An event planner's own events lead their column; everyone else can run one too.
@@ -250,7 +253,7 @@ export function HostNav({
     },
     // Events and Travel get their own section (Andrew, 18 Dec: "events and travel should not go under social").
     {
-      title: "Events & travel",
+      title: hidden?.has("travel") ? "Events" : "Events & travel",
       items: [
         ...(path !== "planner" ? [{ key: "myevents" as const, label: "Events", hint: "The events you're in, and your own: create one, build your page and lineup, and run it from our studio", icon: CalendarDays, badge: eventsCount || undefined }] : []),
         // Travel (Andrew, 26 Nov: "ok. build it"): conferences and speaking trips sit beside Events.
@@ -273,6 +276,9 @@ export function HostNav({
       ],
     },
   ];
+
+  // A heading with nothing left under it goes too.
+  const groups = allGroups.map((g) => ({ ...g, items: g.items.filter((it) => !hidden?.has(it.key)) })).filter((g) => g.items.length);
 
   // Only with a slot still to come (8 Oct: it offered "Join the studio for your slot" after the event).
   const greenRoomItem: Item = { key: "greenroom", label: "Green room", hint: "Join the studio for your slot, and check your camera and mic first", icon: Headphones };
