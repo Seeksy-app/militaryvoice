@@ -38,11 +38,12 @@ export function panels(s: ClipShape, count: number): Box[] {
 const px = (p: Part, src: Size): Box => ({ x: p.x * src.w, y: p.y * src.h, w: p.w * src.w, h: p.h * src.h });
 /** The part of the recording this frame shows, kept inside that person's own picture. */
 export const cutOf = (f: Frame, room: Part, panel: Box, src: Size): Box => setCrop(f, px(room, src), panel.w / panel.h, src);
-/** How far they can zoom: out to all of that person's picture, in until it would look soft (about two and a half times its real size). */
-export function limits(room: Part, panel: Box, src: Size): [number, number] {
-  const pic = px(room, src), most = Math.min(pic.h, pic.w / (panel.w / panel.h));
-  return [Math.min(most * 0.85, Math.max(pic.h * 0.12, panel.h / 2.5)) / src.h, most / src.h];
+/** How far they can zoom: out to all of that person's picture, in to under half of it on any recording (Andrew, 24 Dec: on a 720p one it stopped at 85%, with space still above the head). Then the frame past which it starts to look soft: about two and a half times its real size. */
+export function limits(room: Part, panel: Box, src: Size): [closest: number, furthest: number, soft: number] {
+  const pic = px(room, src), most = Math.min(pic.h, pic.w / (panel.w / panel.h)), least = pic.h * 0.12, soft = Math.min(most * 0.85, Math.max(least, panel.h / 2.5));
+  return [Math.min(soft, Math.max(least, most * CLOSEST)) / src.h, most / src.h, soft / src.h];
 }
+const CLOSEST = 0.45;
 /** The same frame, as it will really be cut: a drag past the edge stops at the edge. */
 export function settle(f: Frame, room: Part, panel: Box, src: Size): Frame {
   const c = cutOf(f, room, panel, src);

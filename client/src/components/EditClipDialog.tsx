@@ -602,6 +602,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const cur = orig && tab === "picture" ? framesNow(shape)[p] : null, [near, far] = cur ? range(p) : [0.5, 1];
   /** The slider goes by how much closer it looks, so every step is the same size: 0 is all the way out. */
   const zoomed = cur ? Math.round((Math.log(far / cur.h) / Math.log(far / near)) * 100) : 0;
+  /** Closer than looks sharp, by their own zoom. We only say so. */
+  const soft = !!cur && cur.h < Math.min(limits(roomsIn(shape, way)[p], panels(shape, count)[p], size)[2], oursFor(shape, way)[p].h) * 0.99;
   const zoom = (by: number) => { if (cur) place(p, { ...cur, h: cur.h * by }); };
   const drag = useRef<{ id: number; x: number; y: number; f: Frame; on: boolean } | null>(null);
   const nudge = (i: 0 | 1, e: KeyboardEvent) => {
@@ -775,6 +777,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
                   <input type="range" min={0} max={100} value={zoomed} onChange={(e) => { if (cur) place(p, { ...cur, h: far * Math.pow(near / far, Number(e.target.value) / 100) }); }} disabled={!canMove} aria-label="Zoom" aria-valuetext={`${zoomed} percent`} className="mv-range min-w-0 flex-1 bg-muted" data-testid="clip-adjust-zoom" />
                   <button type="button" onClick={() => zoom(1 / 1.06)} disabled={!canMove || zoomed >= 100} aria-label="Zoom in" className={ROUND} data-testid="clip-adjust-in"><Plus className="h-4 w-4" /></button>
                 </div>
+                {canMove && soft && <p className="mt-1.5 text-pretty text-[13px] text-muted-foreground" role="status" data-testid="clip-adjust-soft">This close, the picture may look a little soft.</p>}
               </Row>}
               {canMove && canVideo(shape) && !viewChanged && (
                 <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" data-testid="clip-adjust-remake">

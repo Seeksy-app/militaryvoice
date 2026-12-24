@@ -856,7 +856,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Pick **Vertical**, **Square** or **Wide**. Each keeps its own picture.", shot: "adjust-a-clip-thumbnail-4.webp", alt: "The Picture tab, with Vertical, Square and Wide highlighted" },
       { text: "Two people? Press **Top** or **Bottom** to pick whose picture to move. On some shapes it says **Left** and **Right**.", shot: "adjust-a-clip-thumbnail-5.webp", alt: "The Picture tab, with Top and Bottom highlighted under Whose picture?" },
       { text: "Drag the picture to move it. The arrow keys work too.", shot: "adjust-a-clip-thumbnail-6.webp", alt: "The Picture tab, with the top person's picture highlighted and their whole head showing" },
-      { text: "To get closer, drag the **Zoom** slider. It stops before the picture would look soft.", shot: "adjust-a-clip-thumbnail-7.webp", alt: "The Picture tab, with the Zoom slider highlighted" },
+      { text: "To get closer, drag the **Zoom** slider. Very close, the picture may look a little soft, and we tell you.", shot: "adjust-a-clip-thumbnail-7.webp", alt: "The Picture tab, with the Zoom slider highlighted" },
       { text: "Press **Update clip**. The new video takes a few minutes and uses no credits. The old one stays until it's ready.", shot: "adjust-a-clip-thumbnail-8.webp", alt: "The Picture tab, with Update clip highlighted" },
     ],
     problems: [

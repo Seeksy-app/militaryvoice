@@ -1,6 +1,7 @@
 // Edit clip's Picture tab: whose picture a shape shows, and how far it zooms (client/src/lib/clipAdjust.ts). Made-up places, no pictures.
 import test from "node:test"; import assert from "node:assert/strict";
 import { limits, middle, ours, oursAlone, insideBorders, panels, placedVideo, roomsFor, same, settle, shownOf, twoIn, type Source } from "../client/src/lib/clipAdjust.js";
+import { framesOf } from "../shared/clipFraming.js";
 import type { Frame, Part } from "../shared/clipFraming.js";
 
 const SIZE = { w: 1280, h: 720 }, WHOLE: Part = { x: 0, y: 0, w: 1, h: 1 };
@@ -16,12 +17,19 @@ const close = (a: number, b: number, d = 0.002) => assert.ok(Math.abs(a - b) < d
 test("an older clip that was made again (view null, both framed, one saved): zoom starts from what was saved", () => {
   const saved = { x: 0.2655, y: 0.5632, h: 0.4556 }, s = clip({ framing: { vertical: { speaker: [[saved]] } } }), r = room(s, "vertical"), panel = panels("vertical", 1)[0];
   assert.deepEqual(r, L);
-  const [lo, hi] = limits(r, panel, SIZE); close(lo, 0.394); close(hi, 0.464);
+  const [lo, hi, soft] = limits(r, panel, SIZE); close(soft, 0.394); close(hi, 0.464); close(lo, 0.464 * 0.45);
   assert.ok(saved.h > lo && saved.h < hi, "the saved zoom is inside what they can have");
   assert.ok(same([settle(saved, r, panel, SIZE)], placedVideo(s, "vertical", 1)), "it opens as it was saved: no dot");
   const next = settle({ ...saved, h: saved.h / 1.06 }, r, panel, SIZE); close(next.h, saved.h / 1.06); close(next.x, saved.x, 0.01);
-  assert.ok(limits(WHOLE, panel, SIZE)[0] > 0.8, "from all of the recording it couldn't be this close, and jumped out");
   assert.deepEqual(room(s, "square"), L, "the other shape: the same person");
+});
+test("a 720p recording: close enough to take the space off above a head, and it's saved and cut as placed", () => {
+  const src = { w: 1280, h: 720 }, panel = panels("vertical", 1)[0], [lo, hi, soft] = limits(WHOLE, panel, src); close(lo, 0.45); close(hi, 1); close(soft, 0.85);
+  // The top of the head is 28% down. As close as it goes, the picture comes up until there's only a little above it.
+  const f = settle({ x: 0.5, y: 0.25 + lo / 2, h: lo }, WHOLE, panel, src), top = f.y - f.h / 2; close(f.h, lo); close(top, 0.25);
+  assert.ok((0.28 - top) / f.h < 0.08, "a small gap above the head");
+  const kept = framesOf([[f]], 1); assert.ok(kept, "the server takes it"); assert.deepEqual(kept, [[f]]);
+  for (const [w, h] of [[1920, 1080], [3840, 2160], [720, 1280]]) for (const s of ["vertical", "square", "wide"] as const) { const [a, b, c] = limits(WHOLE, panels(s, 1)[0], { w, h }); assert.ok(a <= b * 0.4501 && a <= c && c < b, `${w} ${s}: ${a} ${b} ${c}`); }
 });
 test("the saved frame says who, and one between the two is cut from all of the recording, as the clip maker does", () => {
   assert.deepEqual(room(clip({ framing: { vertical: { speaker: [[head(0.74)]] } } }), "vertical"), R);

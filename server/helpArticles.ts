@@ -796,7 +796,7 @@ Head cut off, or too far away? You can place the picture yourself.
 4 Step 4: Pick Vertical, Square or Wide. Each keeps its own picture.
 5 Step 5: Two people? Press Top or Bottom to pick whose picture to move. On some shapes it says Left and Right.
 6 Step 6: Drag the picture to move it. The arrow keys work too.
-7 Step 7: To get closer, drag the Zoom slider. It stops before the picture would look soft.
+7 Step 7: To get closer, drag the Zoom slider. Very close, the picture may look a little soft, and we tell you.
 8 Step 8: Press Update clip. The new video takes a few minutes and uses no credits. The old one stays until it's ready.
 If something goes wrong
 You want to change only the thumbnail Uncheck Use this for the vertical clip too (or square). Then press Save thumbnail.

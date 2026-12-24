@@ -6446,7 +6446,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: To get closer, drag the Zoom slider. It stops before the picture would look soft."
+    "7 Step 7: To get closer, drag the Zoom slider. Very close, the picture may look a little soft, and we tell you."
    ],
    [
     "li",
