@@ -17,6 +17,7 @@ import sharp from "sharp";
 import { db, schemaIsReady } from "./storage.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { SITE_ORIGIN } from "./origins.js";
+import { FIT_TOLERANCE } from "../shared/pictureFit.js";
 
 export type PictureFrom = "own" | "guest" | "still";
 export type Picture = { url: string; from: PictureFrom };
@@ -132,7 +133,8 @@ async function guestsOf(ids: number[]): Promise<Map<number, { on: number; photo:
   return out;
 }
 
-const code = (rec: number, photo: string) => crypto.createHmac("sha256", `${process.env.SESSION_SECRET ?? "mv"}:episode-art`).update(`${rec}:${photo}`).digest("hex").slice(0, 24);
+/** The number at the front goes up when the picture is drawn differently, so an address kept for a day is never the old drawing. */
+const code = (rec: number, photo: string) => crypto.createHmac("sha256", `${process.env.SESSION_SECRET ?? "mv"}:episode-art`).update(`2:${rec}:${photo}`).digest("hex").slice(0, 24);
 const addressOf = (g: { on: number; photo: string }) => `${SITE_ORIGIN}/api/public/episode-art/${g.on}-${code(g.on, g.photo)}.jpg`;
 
 /** For a list of recordings (the studio's Most recent). One that isn't in the answer has no guest picture. A failed look is no picture, never a failed page. */
@@ -159,11 +161,19 @@ export async function episodePictures(eps: { id: number; recordingId: number | n
   return out;
 }
 
-/** Square, with the whole head: a tall photo loses its foot, never its top; a wide one is cut at the sides, round the person. */
+/**
+ * Square, with nobody cut: a tall photo loses its foot, never its top. A wide one is shown whole on a soft copy of itself: what a
+ * podcaster saves as the guest's photo can be a poster or a book cover, and cutting its sides took half of one guest's face
+ * (24 Dec 2026). The same rule as the websites' (shared/pictureFit.ts).
+ */
 export async function squarePhoto(buf: Buffer): Promise<Buffer> {
   const { data, info } = await sharp(buf).rotate().flatten({ background: "#ffffff" }).toBuffer({ resolveWithObject: true });
-  const side = Math.min(1400, Math.max(400, Math.min(info.width, info.height)));
-  return sharp(data).resize(side, side, { fit: "cover", position: info.height >= info.width ? "top" : sharp.strategy.attention }).jpeg({ quality: 88 }).toBuffer();
+  const wide = info.width > info.height * (1 + FIT_TOLERANCE);
+  const side = Math.min(1400, Math.max(400, wide ? info.width : Math.min(info.width, info.height)));
+  if (!wide) return sharp(data).resize(side, side, { fit: "cover", position: info.height >= info.width ? "top" : "centre" }).jpeg({ quality: 88 }).toBuffer();
+  const whole = await sharp(data).resize(side, side, { fit: "inside" }).png().toBuffer();
+  const soft = await sharp(await sharp(data).resize(100, 100, { fit: "cover" }).blur(6).png().toBuffer()).resize(side, side).modulate({ brightness: 0.75 }).png().toBuffer();
+  return sharp(soft).composite([{ input: whole, gravity: "centre" }]).jpeg({ quality: 88 }).toBuffer();
 }
 
 const MAX = 25 * 1024 * 1024;

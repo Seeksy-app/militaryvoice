@@ -37,6 +37,14 @@ const half = async (w: number, h: number) => sharp({ create: { width: w, height:
 const tall = await half(600, 1200), sq = await sharp(await squarePhoto(tall)).metadata(); assert.deepEqual([sq.width, sq.height, sq.format], [600, 600, "jpeg"]);
 const top = await sharp(await sharp(await squarePhoto(tall)).extract({ left: 0, top: 0, width: 600, height: 20 }).png().toBuffer()).stats(); assert.ok(top.channels[0].mean > 200 && top.channels[2].mean < 40, "its top is there");
 assert.equal((await sharp(await squarePhoto(await half(3000, 2000))).metadata()).width, 1400);
+// A wide one (a poster saved as the guest's photo) is whole: green at its left edge and yellow at its right are both still there.
+{
+  const bar = (c: string) => sharp({ create: { width: 60, height: 675, channels: 3, background: c } }).png().toBuffer();
+  const poster = await sharp({ create: { width: 1200, height: 675, channels: 3, background: "#0000ff" } }).composite([{ input: await bar("#00ff00"), left: 0, top: 0 }, { input: await bar("#ffff00"), left: 1140, top: 0 }]).png().toBuffer();
+  const out = await squarePhoto(poster), m = await sharp(out).metadata(); assert.deepEqual([m.width, m.height], [1200, 1200]);
+  const at = async (left: number) => (await sharp(await sharp(out).extract({ left, top: 590, width: 20, height: 20 }).png().toBuffer()).stats()).channels.map((c) => Math.round(c.mean / 255));
+  assert.deepEqual([await at(15), await at(590), await at(1160)], [[0, 1, 0], [0, 0, 1], [1, 1, 0]], "both ends and the middle");
+}
 
 // A database that can't be reached: no picture, never an error on the page.
 if (!DB) { const err = console.error; console.error = () => {}; assert.equal((await recordingPictures([{ id: 1 }])).size, 0); assert.deepEqual(Array.from((await episodePictures([{ id: 3, recordingId: 1, artworkUrl: `${art}episode-3-own-1.jpg` }])).values()), [{ url: `${art}episode-3-own-1.jpg`, from: "own" }]); console.error = err; }
