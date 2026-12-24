@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Loader2, Plus, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { BACKGROUNDS, LIMITS, backgroundShelf, newId, type Asset, type AssetKind, type RoomKit } from "./look";
 import { Select } from "./Select";
@@ -89,9 +89,10 @@ export function Swatch({ on, onClick, label: l, className = "", style, children 
 
 export function Removable({ onRemove, children }: { onRemove: () => void; children: React.ReactNode }) {
   return (
-    <div className="group relative">
+    <div>
       {children}
-      <button type="button" onClick={onRemove} aria-label="Delete" className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-white text-[#475467] shadow ring-1 ring-[#e4e7ec] hover:text-[#b42318] group-hover:flex"><X className="h-3 w-3" /></button>
+      {/* Under the picture, where it's easy to see whatever the picture is, and never lost under a finger. */}
+      <button type="button" onClick={onRemove} aria-label="Delete" title="Delete" className="mx-auto mt-0.5 flex h-6 w-8 items-center justify-center text-[#101828] hover:text-[#b42318]"><Trash2 className="h-3.5 w-3.5" /></button>
     </div>
   );
 }
@@ -138,7 +139,7 @@ export function Banners({ kit }: { kit: RoomKit }) {
         return (
           <div key={b.id} className={`group flex items-center gap-2.5 rounded-xl border px-3 py-2.5 ${on ? "border-[#053877] bg-[#f5f8fd]" : "border-[#e4e7ec]"}`} data-testid="banner-row">
             <div className="min-w-0 flex-1"><p className="line-clamp-2 break-words text-sm font-semibold">{b.text}</p><p className="text-xs text-[#667085]">{on ? "On screen now" : secLabel(b.seconds)}</p></div>
-            <button type="button" onClick={() => { if (!window.confirm("Delete this banner?")) return; if (on) kit.showBanner(null); kit.change((l) => ({ ...l, banners: l.banners.filter((x) => x.id !== b.id) })); }} aria-label="Delete banner" className="text-[#98a2b3] opacity-0 hover:text-[#b42318] focus:opacity-100 group-hover:opacity-100"><Trash2 className="h-4 w-4" /></button>
+            <button type="button" onClick={() => { if (!window.confirm("Delete this banner?")) return; if (on) kit.showBanner(null); kit.change((l) => ({ ...l, banners: l.banners.filter((x) => x.id !== b.id) })); }} aria-label="Delete banner" className="text-[#101828] hover:text-[#b42318]"><Trash2 className="h-4 w-4" /></button>
             <button type="button" onClick={() => kit.showBanner(on ? null : b.id)} className={`h-[34px] rounded-[9px] px-4 text-[13px] font-bold ${on ? "bg-[#053877] text-white" : "border border-[#053877] bg-white text-[#053877]"}`}>{on ? "Hide" : "Show"}</button>
           </div>
         );

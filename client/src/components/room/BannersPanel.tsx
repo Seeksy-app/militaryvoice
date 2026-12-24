@@ -57,15 +57,15 @@ export function BannersPanel({ kit }: { kit: RoomKit }) {
         {banners.map((b) => {
           const on = onStage(b);
           return (
-            <div key={b.id} className="group relative">
+            <div key={b.id} className="flex items-center gap-1">
               <button type="button" onClick={() => toggle(b)} aria-pressed={on} title={b.text}
-                className={`flex w-full items-start gap-2 rounded-[10px] text-left text-[13px] font-medium leading-snug ${on ? "border-2 border-[#053877] bg-[#f5f8fd] px-[9px] py-2" : "border border-[#e4e7ec] px-2.5 py-[9px] hover:border-[#98a2b3]"}`} data-testid="banner-row">
-                <span className="line-clamp-2 min-w-0 flex-1 break-words">{b.text}</span>
+                className={`flex min-w-0 flex-1 items-start gap-2 rounded-[10px] text-left text-[13px] font-medium leading-snug ${on ? "border-2 border-[#053877] bg-[#f5f8fd] px-[9px] py-2" : "border border-[#e4e7ec] px-2.5 py-[9px] hover:border-[#98a2b3]"}`} data-testid="banner-row">
+                <span className="line-clamp-3 min-w-0 flex-1 break-words">{b.text}</span>
                 {on ? <span className="shrink-0 whitespace-nowrap rounded-full bg-[#053877] px-2 py-px text-[10.5px] font-bold text-white">On stage</span>
                   : b.ticker ? <span className="shrink-0 whitespace-nowrap rounded-full border border-[#e4e7ec] px-2 py-px text-[10.5px] font-bold text-[#667085]">Ticker</span>
                   : b.seconds ? <span className="shrink-0 whitespace-nowrap text-[11px] text-[#98a2b3]">{timerLabel(b.seconds)}</span> : null}
               </button>
-              <button type="button" onClick={() => remove(b)} aria-label="Delete banner" className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-white text-[#475467] shadow ring-1 ring-[#e4e7ec] hover:text-[#b42318] group-focus-within:flex group-hover:flex"><Trash2 className="h-3 w-3" /></button>
+              <button type="button" onClick={() => remove(b)} aria-label="Delete banner" className="shrink-0 rounded-md p-1 text-[#101828] hover:text-[#b42318]"><Trash2 className="h-4 w-4" /></button>
             </div>
           );
         })}

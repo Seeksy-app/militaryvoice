@@ -82,29 +82,32 @@ function Clips({ kit }: { kit: RoomKit }) {
         const slot = v.role || null;
         const on = slot ? playing?.slot === slot : presented === v.asset.id;
         return (
-          <div key={v.asset.id} className={`group flex items-center gap-2 rounded-xl border px-2 py-2 ${on ? "border-[#053877] bg-[#f5f8fd]" : "border-[#e4e7ec]"}`} data-testid="clip-row">
+          <div key={v.asset.id} className={`flex items-center gap-2 rounded-xl border px-2 py-2 ${on ? "border-[#053877] bg-[#f5f8fd]" : "border-[#e4e7ec]"}`} data-testid="clip-row">
             {/* The clip's own frame with its length on it, like a clip tile (Andrew, 24 Nov). */}
             <MediaTile a={v.asset} className="!rounded-[7px] h-[45px] w-20 shrink-0" />
+            {/* The name has the whole width, on up to two lines; what you can do with the clip sits under it (Andrew, 24 Dec:
+                "there are some features that you can't see, like deleting a piece of media"). The length is on the picture. */}
             <div className="min-w-0 flex-1">
-              {/* The name (and "Playing") on one line, the name giving way; the length is on the picture; the Clip/Intro/Outro pick below. */}
               <div className="flex min-w-0 items-baseline gap-1.5">
-                <p className="min-w-0 flex-1 truncate text-[13px] font-semibold">{v.asset.name || "Video"}</p>
+                <p className="line-clamp-2 min-w-0 flex-1 text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]" title={v.asset.name}>{v.asset.name || "Video"}</p>
                 {on && <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-[#053877]">Playing</span>}
               </div>
-              <div className="mt-0.5 flex min-w-0 items-center text-xs text-[#667085]">
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-[#667085]">
                 <Select value={v.role} onChange={(e) => setClip(v.asset.id, { role: e.target.value as VideoClip["role"] })} aria-label="Use as" small wrap="shrink-0" className="h-6 rounded-md border border-[#e4e7ec] bg-white pl-2 text-[11px]">
                   <option value="">Clip</option><option value="intro">Intro</option><option value="outro">Outro</option>
                 </Select>
+                <span className="ml-auto flex shrink-0 items-center gap-1">
+                <button type="button" onClick={() => { if (window.confirm("Delete this clip?")) void kit.removeAsset("video", v.asset.id); }} aria-label="Delete clip" title="Delete" className="flex h-8 w-8 shrink-0 items-center justify-center text-[#101828] hover:text-[#b42318]"><Trash2 className="h-4 w-4" /></button>
+                <LoopButton on={v.loop} onClick={() => setClip(v.asset.id, { loop: !v.loop })} />
+                <PlayButton on={on} label={slot ?? (v.asset.name || "this clip")} onClick={() => {
+                  if (slot) { kit.play(on ? null : slot); return; }
+                  if (on) { kit.stopPresenting(); return; }
+                  void warmClipSound().catch(() => {});
+                  kit.present(v.asset, v.loop);
+                }} />
+                </span>
               </div>
             </div>
-            <button type="button" onClick={() => { if (window.confirm("Delete this clip?")) void kit.removeAsset("video", v.asset.id); }} aria-label="Delete clip" className="hidden shrink-0 text-[#98a2b3] hover:text-[#b42318] group-focus-within:block group-hover:block"><Trash2 className="h-4 w-4" /></button>
-            <LoopButton on={v.loop} onClick={() => setClip(v.asset.id, { loop: !v.loop })} />
-            <PlayButton on={on} label={slot ?? (v.asset.name || "this clip")} onClick={() => {
-              if (slot) { kit.play(on ? null : slot); return; }
-              if (on) { kit.stopPresenting(); return; }
-              void warmClipSound().catch(() => {});
-              kit.present(v.asset, v.loop);
-            }} />
           </div>
         );
       })}
@@ -214,7 +217,7 @@ function AddFromLibrary({ items, onAdd, what }: { items: LibraryItem[]; onAdd: (
       {items.map((x) => (
         <button key={x.id} type="button" onClick={() => { onAdd(x); if (items.length === 1) setOpen(false); }} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-white">
           <Plus className="h-3.5 w-3.5 shrink-0 text-[#053877]" />
-          <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{x.name}</span><span className="block truncate text-[11px] text-[#667085]">{x.kind === "music" ? musicCredit(x.source) : `${x.source.artist} · ${x.source.licence}`}</span></span>
+          <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]">{x.name}</span><span className="line-clamp-2 text-[11px] text-[#667085]">{x.kind === "music" ? musicCredit(x.source) : `${x.source.artist} · ${x.source.licence}`}</span></span>
         </button>
       ))}
       <button type="button" onClick={() => setOpen(false)} className="mt-1 h-8 w-full text-[12px] font-semibold text-[#475467]">Done</button>
@@ -236,11 +239,11 @@ function Sounds({ kit }: { kit: RoomKit }) {
   return (
     <div className="mt-2.5 flex flex-col gap-2" data-testid="media-sounds">
       {pads.length > 0 ? (
-        <div className="grid grid-cols-3 gap-1.5">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-1.5">
           {pads.map((x) => (
-            <div key={x.id} className="group relative">
-              <button type="button" onClick={() => hit(x.id)} title={x.source ? `${x.source.title} · ${x.source.artist} · ${x.source.licence}` : "Your upload"} className={`flex h-12 w-full items-center justify-center rounded-xl border px-1.5 text-center text-[12px] font-bold leading-tight transition-colors ${flash === x.id ? "border-[#053877] bg-[#053877] text-white" : "border-[#e4e7ec] bg-white text-[#344054] hover:border-[#98a2b3]"}`} data-testid="sound-pad">{x.name || "Sound"}</button>
-              <DeleteDot onClick={() => drop(x)} />
+            <div key={x.id} className="relative">
+              <button type="button" onClick={() => hit(x.id)} title={x.source ? `${x.source.title} · ${x.source.artist} · ${x.source.licence}` : "Your upload"} className={`flex h-12 w-full items-center justify-center rounded-xl border pl-2 pr-7 text-center text-[12px] font-bold leading-tight transition-colors ${flash === x.id ? "border-[#053877] bg-[#053877] text-white" : "border-[#e4e7ec] bg-white text-[#344054] hover:border-[#98a2b3]"}`} data-testid="sound-pad"><span className="line-clamp-2 min-w-0 break-words">{x.name || "Sound"}</span></button>
+              <button type="button" onClick={() => drop(x)} aria-label={`Remove ${x.name || "this sound"}`} title="Remove" className={`absolute right-0.5 top-1/2 -translate-y-1/2 rounded-md p-1 ${flash === x.id ? "text-white" : "text-[#101828] hover:text-[#b42318]"}`} data-testid="sound-remove"><Trash2 className="h-3.5 w-3.5" /></button>
             </div>
           ))}
         </div>
@@ -261,6 +264,7 @@ function MusicList({ kit }: { kit: RoomKit }) {
   const loop = look.musicLoop !== false;
   const drop = (x: MusicItem) => {
     if (!window.confirm(`Take ${x.name || "this track"} off your list?`)) return;
+    if (now === x.id) kit.playMusic(null); // it's playing: stop it first
     if (x.source) kit.change((l) => ({ ...l, music: (l.music ?? []).filter((t) => t.id !== x.id) }));
     else void kit.removeAsset("music", x.asset.id);
   };
@@ -270,10 +274,10 @@ function MusicList({ kit }: { kit: RoomKit }) {
       {tracks.map((x) => {
         const on = now === x.id;
         return (
-          <div key={x.id} className={`group flex items-center gap-2 rounded-xl border px-2 py-2 ${on ? "border-[#053877] bg-[#f5f8fd]" : "border-[#e4e7ec]"}`} data-testid="music-row">
+          <div key={x.id} className={`flex items-center gap-2 rounded-xl border px-2 py-2 ${on ? "border-[#053877] bg-[#f5f8fd]" : "border-[#e4e7ec]"}`} data-testid="music-row">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[7px] bg-[#eef3fb] text-[#053877]"><Music2 className="h-3.5 w-3.5" /></div>
-            <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-semibold">{x.name || "Track"}</p><p className="truncate text-[11px] text-[#667085]">{on && "Playing now · "}{x.source ? musicCredit(x.source) : on ? "" : "Your upload"}</p></div>
-            {!on && <button type="button" onClick={() => drop(x)} aria-label="Remove track" className="hidden shrink-0 text-[#98a2b3] hover:text-[#b42318] group-focus-within:block group-hover:block"><Trash2 className="h-4 w-4" /></button>}
+            <div className="min-w-0 flex-1"><p className="line-clamp-2 text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]" title={x.name}>{x.name || "Track"}</p><p className="line-clamp-2 text-[11px] text-[#667085]">{on && "Playing now · "}{x.source ? musicCredit(x.source) : on ? "" : "Your upload"}</p></div>
+            <button type="button" onClick={() => drop(x)} aria-label="Remove track" className="shrink-0 rounded-md p-1 text-[#101828] hover:text-[#b42318]"><Trash2 className="h-4 w-4" /></button>
             <PlayButton on={on} label={x.name || "this track"} onClick={() => kit.playMusic(on ? null : x.id)} />
           </div>
         );
@@ -345,8 +349,4 @@ function Volume({ value, onChange }: { value: number; onChange: (v: number) => v
       <span className="w-7 text-right tabular-nums">{value}</span>
     </label>
   );
-}
-
-function DeleteDot({ onClick }: { onClick: () => void }) {
-  return <button type="button" onClick={onClick} aria-label="Delete" className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full bg-white text-[#475467] shadow ring-1 ring-[#e4e7ec] hover:text-[#b42318] group-hover:flex"><Trash2 className="h-3 w-3" /></button>;
 }

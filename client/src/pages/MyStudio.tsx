@@ -720,16 +720,20 @@ function usePracticeShown() {
 }
 
 /** The right panel (Andrew, 24 Nov: "I like the hide panel better", no dragging): a fixed width, a wider icon rail so
- *  every label fits whole, and a "Hide panel" tab on its edge that folds it down to the rail. Kept per computer. */
-const RAIL = { min: 352, max: 600, def: 384, nav: 96, key: "mv-studio-rail", hidden: "mv-studio-panel-hidden" };
+ *  every label fits whole, and a "Hide panel" tab on its edge that folds it down to the rail. Kept per computer.
+ *  Wider since 24 Dec (Andrew: "we need to make the right rail wider… there are some features that you can't see"). */
+const RAIL = { min: 352, floor: 424, width: 520, nav: 96, stage: 520, row: 648, hidden: "mv-studio-panel-hidden" };
 function useRailWidth() {
-  const w = (() => { try { const n = Number(localStorage.getItem(RAIL.key)); return n >= RAIL.min && n <= RAIL.max ? n : RAIL.def; } catch { return RAIL.def; } })();
-  // Never so wide that the stage column gets squeezed: leave it at least 480px beside the Scenes column.
+  // Up to 520px, as long as the stage column keeps the 648px that fit a card, Present or invite and the practice guest
+  // side by side (STRIP_MIN and the column's edges; Andrew, 19 Dec: that card is always in view). Where the row can't fit
+  // them anyway (under ~1280), 424px, and never so wide that the stage column goes under 520px.
   const [vw, setVw] = useState(() => window.innerWidth);
   useEffect(() => { const r = () => setVw(window.innerWidth); window.addEventListener("resize", r); return () => window.removeEventListener("resize", r); }, []);
   const [hidden, setHiddenState] = useState(() => { try { return localStorage.getItem(RAIL.hidden) === "1"; } catch { return false; } });
   const setHidden = useCallback((h: boolean) => { setHiddenState(h); try { localStorage.setItem(RAIL.hidden, h ? "1" : "0"); } catch { /* private window */ } }, []);
-  return { width: hidden ? RAIL.nav : Math.max(RAIL.min, Math.min(w, RAIL.max, vw - 232 - 480)), hidden, setHidden };
+  const scenes = vw >= 1536 ? 232 : 208; // the Scenes column's own width
+  const open = Math.max(RAIL.min, Math.min(RAIL.width, Math.max(vw - scenes - RAIL.row, Math.min(RAIL.floor, vw - 232 - RAIL.stage))));
+  return { width: hidden ? RAIL.nav : open, hidden, setHidden };
 }
 
 function HidePanelTab({ hidden, onToggle }: { hidden: boolean; onToggle: () => void }) {
