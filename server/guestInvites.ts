@@ -19,6 +19,7 @@ import { openStudioOf } from "./studioSetups.js";
 import { inviteShow, showFor, type Show } from "./hostShows.js";
 import { buildShareCard } from "./shareCard.js";
 import { attachBrief, deleteBriefOf, ensureBriefs } from "./guestBrief.js";
+import { deleteIntroOf } from "./guestIntro.js";
 import { draftBecame, dropDraft, holdDraft, letGo, registerInviteSaved } from "./inviteSaved.js";
 import { bookingLinkIfOn } from "./booking.js";
 import { SITE_ORIGIN } from "./origins.js";
@@ -326,6 +327,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     const gone = rows(await db.execute(sql`delete from guest_invites where id=${Number(req.params.id)} and owner_email=${owner} returning brief_id`))[0];
     // Its brief goes with it (PM, 26 Nov: "deleted with the invite").
     await deleteBriefOf(owner, Number(gone?.brief_id ?? 0));
+    if (gone) await deleteIntroOf(owner, Number(req.params.id));
     res.json({ ok: true });
   });
 

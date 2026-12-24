@@ -19,8 +19,9 @@ import { postifySubscriptions } from "../shared/schema.js";
 import { lnSearchEpisodes, spendListenNotes, isListenNotesConfigured, type LnEpisode } from "./listenNotes.js";
 import { sameGuest } from "./lnGuests.js";
 import { rawAccount, PLATFORMS } from "./discovery.js";
-import { workDomain, type Brief } from "../shared/guestBrief.js";
+import { workDomain, type Brief, type BriefView } from "../shared/guestBrief.js";
 import { inviteShow } from "./hostShows.js";
+import { registerGuestIntro } from "./guestIntro.js";
 
 const API = "https://api.parallel.ai/v1/tasks/runs";
 const KEY_NAMES = ["PARALLEL_API_KEY", "PARALLEL_AI_API_KEY", "PARALLELAI_API_KEY", "PARALLEL_KEY", "PARALLEL_WEB_API_KEY"];
@@ -287,6 +288,7 @@ export async function nearestBriefText(owner: string): Promise<string> {
 
 export function registerGuestBrief(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler) {
   const mine = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
+  registerGuestIntro(app, requireHostSession, requireAdmin, { ensureBriefs, view: view as (r: Row) => BriefView, showContext });
 
   /** Start (or find) the brief for this guest. Cached ones are free; fresh ones count on Growth. */
   app.post("/api/host/guest-brief", requireHostSession, async (req, res) => {

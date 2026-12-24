@@ -22,16 +22,6 @@ export function useBriefAllowance() {
 
 const briefKey = (id: number) => [`/api/host/guest-brief/${id}`];
 const getBrief = async (id: number): Promise<BriefView> => (await apiRequest("GET", briefKey(id)[0])).json();
-/** The next guest's brief, ready for the teleprompter: null until there's one with words in it. */
-export function useNextBrief(): { name: string; text: string } | null {
-  const on = useBriefAllowance().data?.on === true;
-  const next = useQuery<{ briefId: number | null; guestName: string } | null>({ queryKey: ["/api/host/guest-invites/next"], staleTime: 60_000, retry: false, queryFn: async () => (await apiRequest("GET", "/api/host/guest-invites/next")).json() });
-  const id = next.data?.briefId ?? 0;
-  const q = useQuery<BriefView>({ queryKey: briefKey(id), enabled: on && id > 0, retry: false, queryFn: () => getBrief(id) });
-  const text = on && id > 0 ? briefScript(q.data) : "";
-  return text ? { name: next.data?.guestName || q.data?.guestName || "your guest", text } : null;
-}
-
 /** The line on the form before anyone asks. */
 export function BriefAsk({ name, left, busy, error, onLookUp }: { name: string; left: number | null; busy: boolean; error?: string; onLookUp: () => void }) {
   return (

@@ -5960,7 +5960,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: To use a script you saved, press Scripts above the box and pick it, like Episode 13. For a new one, press Start a blank script. We save what's there first."
+    "5 Step 5: To use a script you saved, press Scripts above the box and pick it, like Episode 13. Your guest briefs are in the same list, with your next guest first. For a new script, press Start a blank script. We save what's there first."
    ],
    [
     "li",

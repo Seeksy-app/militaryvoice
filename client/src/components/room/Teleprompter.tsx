@@ -8,8 +8,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { keepsMost } from "@shared/studioText";
-import { firstName, useNextBrief } from "@/components/GuestBrief";
-import { Check, ChevronDown, FileText, GripVertical, Loader2, Maximize2, Minimize2, Minus, Pause, PictureInPicture2, Play, Plus, RotateCcw, Trash2, UserRound, X } from "lucide-react";
+import { firstName, useBriefAllowance } from "@/components/GuestBrief";
+import { briefScript } from "@/lib/briefScript";
+import { apiRequest } from "@/lib/queryClient";
+import type { BriefView } from "@shared/guestBrief";
+import { Check, ChevronDown, FileText, GripVertical, Loader2, Maximize2, Minimize2, Minus, Pause, PenLine, PictureInPicture2, Play, Plus, RotateCcw, Trash2, UserRound, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 /** rect: where the window sits, as shares of the browser window (none = over the stage); full: fills the screen. */
@@ -289,6 +292,53 @@ export function useOpenAsScript(roomKey: string, text: string, setText: (t: stri
   }, [qc]);
 }
 
+type PrompterGuest = { inviteId: number | null; bookingId: number | null; name: string; whenIso: string; brief: BriefView | null; intro: string };
+const guestKey = (g: PrompterGuest) => (g.inviteId ? `i${g.inviteId}` : `b${g.bookingId}`);
+const guestWhen = (iso: string, time = true) => { const d = new Date(iso); return iso && !Number.isNaN(d.getTime()) ? d.toLocaleString(undefined, { ...(time ? { weekday: "short", hour: "numeric", minute: "2-digit" } as const : {}), month: "short", day: "numeric" }) : ""; };
+const plainError = (e: unknown) => { const m = String((e as Error)?.message ?? "").replace(/^\d+:\s*/, ""); try { return String((JSON.parse(m) as { message?: string }).message || m); } catch { return m || "Try again in a moment."; } };
+
+/**
+ * "Write my introduction" (Andrew via PM, 24 Dec): pick the guest, and it's written from what they told us and their guest
+ * brief. One that's already written opens as it is, or is written again only when asked. Leaving while it's being written loses
+ * nothing: it's kept with the guest.
+ */
+function IntroAsk({ guests, saving, open, close }: { guests: PrompterGuest[]; saving: boolean; open: (g: PrompterGuest, text: string) => Promise<void>; close: () => void }) {
+  const qc = useQueryClient();
+  const [who, setWho] = useState(guestKey(guests[0]));
+  const [busy, setBusy] = useState("");
+  const [err, setErr] = useState("");
+  const here = useRef(true);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const g = guests.find((x) => guestKey(x) === who) ?? guests[0];
+  const go = async (again: boolean) => {
+    setBusy(again || !g.intro ? "write" : "open"); setErr("");
+    try {
+      const text = g.intro && !again ? g.intro : String(((await (await apiRequest("POST", "/api/host/guest-intro", { inviteId: g.inviteId, bookingId: g.bookingId })).json()) as { text?: string }).text ?? "");
+      void qc.invalidateQueries({ queryKey: ["/api/host/guest-briefs"] });
+      if (!here.current) return;
+      if (!text) throw new Error("We couldn't write it this time. Try again in a moment.");
+      await open(g, text);
+      if (here.current) close();
+    } catch (e) { if (here.current) { setErr(plainError(e)); setBusy(""); } }
+  };
+  const spin = <Loader2 className="h-3.5 w-3.5 animate-spin" />;
+  return (
+    <div className="relative rounded-xl border border-[#d0d5dd] bg-white p-3 text-[13px] text-[#344054]" data-testid="intro-ask">
+      <button type="button" onClick={close} aria-label="Cancel" title="Cancel" className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-lg text-[#667085] hover:bg-[#f2f4f7]"><X className="h-4 w-4" /></button>
+      <label className="block pr-7 text-[14px] font-semibold text-[#101828]" htmlFor="intro-who">Who are you introducing?</label>
+      <select id="intro-who" value={guestKey(g)} disabled={!!busy} onChange={(e) => { setWho(e.target.value); setErr(""); }} className="mt-2 h-9 w-full rounded-lg border border-[#d0d5dd] bg-white px-2 text-[14px] text-[#101828] outline-none focus:border-[#053877] focus:ring-2 focus:ring-[#053877]/15" data-testid="intro-who">
+        {guests.map((x) => <option key={guestKey(x)} value={guestKey(x)}>{[x.name || "Your guest", guestWhen(x.whenIso, false)].filter(Boolean).join(", ")}</option>)}
+      </select>
+      <p className="mt-2 leading-snug [text-wrap:pretty]" role="status">{busy === "write" ? "Writing it now. This takes a few seconds." : g.intro ? `You already have an introduction for ${firstName(g.name || "this guest")}.` : "About a minute long, from their answers and guest brief. You can change any word."}{saving && !busy && " We'll save your open script first."}</p>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <button type="button" disabled={!!busy} onClick={() => void go(false)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#053877] px-3 text-[13px] font-bold text-white disabled:opacity-60" data-testid="intro-go">{busy && (busy === "open" || !g.intro) && spin}{g.intro ? "Open it" : "Write it"}</button>
+        {g.intro && <button type="button" disabled={!!busy} onClick={() => void go(true)} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-[13px] font-semibold text-[#344054] ring-1 ring-[#d0d5dd] hover:bg-[#f9fafb] disabled:opacity-60" data-testid="intro-again">{busy === "write" && spin}Write a new one</button>}
+      </div>
+      {err && <p className="mt-2 text-[12px] text-[#b42318]" role="alert">{err}</p>}
+    </div>
+  );
+}
+
 export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: string; setText: (t: string) => void }) {
   const qc = useQueryClient();
   const q = useQuery<{ scripts: StudioScript[] }>({
@@ -344,19 +394,23 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   };
   const remove = async (x: StudioScript) => { if (await change("DELETE", x.id) && currentId === x.id) setCurrentId(""); setSure(""); };
 
-  // The next guest's brief, one press away.
-  const brief = useNextBrief();
+  // Every guest with a brief, soonest first (Andrew via PM, 24 Dec), and "Write my introduction".
+  const briefsOn = useBriefAllowance().data?.on === true;
+  const gq = useQuery<{ intro: boolean; guests: PrompterGuest[] }>({ queryKey: ["/api/host/guest-briefs"], staleTime: 30_000, retry: false, queryFn: async () => (await apiRequest("GET", "/api/host/guest-briefs")).json() });
+  const guests = gq.data?.guests ?? [];
+  const briefs = briefsOn ? guests.map((g) => ({ g, body: briefScript(g.brief) })).filter((x) => x.body) : [];
+  const canIntro = gq.data?.intro === true && guests.length > 0;
+  const [introducing, setIntroducing] = useState(false);
   const openAs = useOpenAsScript(roomKey, text, setText);
-  const putBrief = async () => {
-    if (!brief) return;
+  const putBrief = async (name: string, body: string) => {
     setBusy(true); setErr("");
-    try { await openAs(brief.name, brief.text); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
+    try { await openAs(name || "Guest brief", body); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); }
   };
 
   // Nothing to save in an empty box: it would only empty the script.
   const changed = !!current && !!text.trim() && text !== current.text;
   const unsaved = changed || (!current && !!text.trim() && !list.some((x) => x.text === text));
-  const first = unsaved && <span className="block text-[12px] text-[#667085]">We'll save this script first.</span>;
+  const first = unsaved && <span className="block text-[12px] text-[#667085] dark:text-white/70">We'll save this script first.</span>;
   const ghost = "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold";
   return (
     <div className="mx-4 mt-3" data-testid="scripts-bar">
@@ -366,6 +420,8 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
           <button type="submit" disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#053877] px-3.5 text-[13px] font-bold text-white disabled:opacity-60" data-testid="script-save-new">{busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Save</button>
           <button type="button" onClick={() => { setNaming(null); setThen(null); }} className="h-9 px-1.5 text-[13px] font-semibold text-[#475467] hover:text-[#101828]">Cancel</button>
         </form>
+      ) : introducing && canIntro ? (
+        <IntroAsk guests={guests} saving={unsaved} close={() => setIntroducing(false)} open={(g, t) => openAs(`Introducing ${g.name || "my guest"}`, t)} />
       ) : asking ? (
         <div className="relative rounded-xl border border-[#fedf89] bg-[#fffaeb] p-3 text-[13px] text-[#7a2e0e]" data-testid="script-replace-ask">
           <button type="button" onClick={() => setAsking(null)} aria-label="Cancel" title="Cancel" className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-lg text-[#667085] hover:bg-[#fef0c7]"><X className="h-4 w-4" /></button>
@@ -396,19 +452,22 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-72" data-testid="scripts-menu">
-                <DropdownMenuLabel className="text-[12px] font-semibold text-[#667085]">{list.length ? "Pick a script to open it" : "No saved scripts yet"}</DropdownMenuLabel>
+                <DropdownMenuLabel className="text-[12px] font-semibold text-[#667085] dark:text-white/70">{list.length ? "Pick a script to open it" : "No saved scripts yet"}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {/* A long list scrolls by itself, so the guest briefs under it stay in reach. */}
+                <div className="max-h-[148px] overflow-y-auto">
                 {list.map((x) => (
                   <DropdownMenuItem key={x.id} onSelect={() => pick(x)} className="group gap-2 pr-1" data-testid={`script-${x.id}`}>
-                    {x.id === currentId ? <Check className="h-4 w-4 shrink-0 text-[#053877]" /> : <FileText className="h-4 w-4 shrink-0 text-[#98a2b3]" />}
+                    {x.id === currentId ? <Check className="h-4 w-4 shrink-0 text-[#053877] dark:text-white" /> : <FileText className="h-4 w-4 shrink-0 text-[#98a2b3] dark:text-white/70" />}
                     <span className="min-w-0 flex-1 truncate">{x.name}</span>
                     {sure === x.id ? (
                       <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); void remove(x); }} className="rounded-md bg-[#d92d20] px-2 py-0.5 text-[12px] font-bold text-white" data-testid={`script-delete-yes-${x.id}`}>Delete</button>
                     ) : (
-                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSure(x.id); }} aria-label={`Delete ${x.name}`} className="rounded-md p-1 text-[#98a2b3] hover:bg-[#fef3f2] hover:text-[#b42318]" data-testid={`script-delete-${x.id}`}><Trash2 className="h-3.5 w-3.5" /></button>
+                      <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setSure(x.id); }} aria-label={`Delete ${x.name}`} className="rounded-md p-1 text-[#98a2b3] dark:text-white/70 hover:bg-[#fef3f2] dark:hover:bg-white/10 hover:text-[#b42318]" data-testid={`script-delete-${x.id}`}><Trash2 className="h-3.5 w-3.5" /></button>
                     )}
                   </DropdownMenuItem>
                 ))}
+                </div>
                 {list.length > 0 && <DropdownMenuSeparator />}
                 {text.trim() && current && <DropdownMenuItem onSelect={() => setNaming("")} className="gap-2" data-testid="script-save-as-new"><Plus className="h-4 w-4" /> Save as a new script</DropdownMenuItem>}
                 {text.trim() && !current && <DropdownMenuItem onSelect={() => setNaming(firstLine(text))} className="gap-2" data-testid="script-save-as-menu"><Plus className="h-4 w-4" /> Save this as a script</DropdownMenuItem>}
@@ -416,11 +475,18 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
                   <FileText className="mt-0.5 h-4 w-4 shrink-0" />
                   <span>Start a blank script{first}</span>
                 </DropdownMenuItem>
-                {brief && brief.text !== text && (
-                  <DropdownMenuItem onSelect={() => void putBrief()} className="items-start gap-2" data-testid="script-use-brief">
-                    <UserRound className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span className="min-w-0 [overflow-wrap:anywhere]">Use {firstName(brief.name)}'s guest brief{first}</span>
-                  </DropdownMenuItem>
+                {canIntro && <DropdownMenuItem onSelect={() => { setErr(""); setIntroducing(true); }} className="gap-2" data-testid="script-intro"><PenLine className="h-4 w-4" /> Write my introduction</DropdownMenuItem>}
+                {briefs.length > 0 && <DropdownMenuSeparator />}
+                {briefs.length > 0 && (
+                  <div role="group" aria-labelledby="prompter-briefs" data-testid="prompter-briefs">
+                    <DropdownMenuLabel id="prompter-briefs" className="text-[12px] font-semibold text-[#667085] dark:text-white/70">Guest briefs{unsaved && <span className="block font-normal">We'll save this script first.</span>}</DropdownMenuLabel>
+                    {briefs.map(({ g, body }) => (
+                      <DropdownMenuItem key={guestKey(g)} disabled={busy} onSelect={() => void putBrief(g.name, body)} className="items-start gap-2" data-testid={`prompter-brief-${guestKey(g)}`}>
+                        {body === text ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#053877] dark:text-white" /> : <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-[#98a2b3] dark:text-white/70" />}
+                        <span className="min-w-0 flex-1"><span className="block truncate">{g.name || "Your guest"}</span>{guestWhen(g.whenIso) && <span className="block text-[12px] text-[#667085] dark:text-white/70">{guestWhen(g.whenIso)}</span>}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </div>
                 )}
               </DropdownMenuContent>
             </DropdownMenu>
