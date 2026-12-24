@@ -26,6 +26,7 @@ import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { setShowArchived } from "./hosting.js";
+import { registerShowLimit } from "./showLimit.js";
 import { bioPages, hostPosts, hostedDownloads, hostedEpisodes, hostedFeedHits, hostedShows, hostedSpots, listenerQuestions, podcastStats, showTranscripts, transcriptChunks } from "../shared/schema.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 
@@ -133,6 +134,7 @@ export async function runMove(showId: number, to: string, by: string) {
 }
 
 export function registerShowMove(app: Express, requireAdmin: RequestHandler) {
+  registerShowLimit(app, requireAdmin);
   /** The preview: what moves, how many, and the feed as it is now. */
   app.get("/api/admin/show-move/preview", requireAdmin, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");

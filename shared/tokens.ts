@@ -26,6 +26,8 @@ export const QUARTERLY_ONLY: readonly string[] = ["pro"];
 export type PlanKey = keyof typeof PLANS;
 /** Studio hours a month (Andrew, 25 Nov 2026: "1. Agree"): recording or live in a creator's own Studio. */
 export const STUDIO_HOURS = { growth: 2, creator: 4, pro: 10 } as const;
+/** Open podcast shows each plan includes (Andrew, 24 Dec 2026: "on Free offer 1 show, Scale 2, and Pro 3"). */
+export const SHOWS = { growth: 1, creator: 2, pro: 3 } as const;
 /** Minutes a month with the talking practice guest (approved plan, 19 Dec 2026), and the most in one go. */
 export const PRACTICE_MINUTES = { growth: 15, creator: 60, pro: 180 } as const;
 export const PRACTICE_SESSION_MAX_MIN = 30;
