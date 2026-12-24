@@ -50,6 +50,31 @@ export const middle = (r: Part): Frame => ({ x: r.x + r.w / 2, y: r.y + r.h / 2,
 export const roomsOf = (s: ClipShape, rooms: Part[]) => (s === "wide" && rooms.length === 1 ? [WHOLE] : rooms);
 export const holds = (r: Part, f: Frame) => f.x >= r.x && f.x <= r.x + r.w && f.y >= r.y && f.y <= r.y + r.h;
 
+/**
+ * The recording without its black borders, found the way the clip maker finds it (agent/clipper.ts contentRect): from each edge in, the
+ * first line that isn't black, in any of the frames. rgb frames of one size. null: no borders, or too close to call.
+ */
+export function insideBorders(frames: Uint8Array[], w: number, h: number): Part | null {
+  const find = (over: number) => {
+    let [x0, y0, x1, y1] = [w, h, -1, -1];
+    for (const f of frames) {
+      const light = (i: number) => 0.2126 * f[i * 3] + 0.7152 * f[i * 3 + 1] + 0.0722 * f[i * 3 + 2];
+      const row = (y: number) => { let n = 0; for (let x = 0; x < w; x++) n += light(y * w + x); return n / w > over; }, col = (x: number) => { let n = 0; for (let y = 0; y < h; y++) n += light(y * w + x); return n / h > over; };
+      for (let y = 0; y < y0; y++) if (row(y)) y0 = y;
+      for (let y = h - 1; y > y1; y--) if (row(y)) y1 = y;
+      for (let x = 0; x < x0; x++) if (col(x)) x0 = x;
+      for (let x = w - 1; x > x1; x--) if (col(x)) x1 = x;
+    }
+    return [x0, y0, x1 + 1, y1 + 1];
+  };
+  // Its line is at 9 out of 255. Looked for on both sides of it: a border that's nearly black isn't one we can be sure of.
+  const a = find(5), b = find(14), near = a.every((v, i) => Math.abs(v - b[i]) <= Math.max(2, w * 0.006));
+  if (!near || b[2] - b[0] < w * 0.2 || b[3] - b[1] < h * 0.2 || (b[2] - b[0] >= w * 0.985 && b[3] - b[1] >= h * 0.985)) return null;
+  // The line it stops on may be half border.
+  const x = b[0] ? b[0] + 1 : 0, y = b[1] ? b[1] + 1 : 0;
+  return { x: x / w, y: y / h, w: ((b[2] < w ? b[2] - 1 : w) - x) / w, h: ((b[3] < h ? b[3] - 1 : h) - y) / h };
+}
+
 /** How many people the picture is made of, and the part of the recording each may show. */
 export function roomsFor(src: Source, found: [Part, Part] | null): Part[] {
   const two = src.people?.length === 2 ? src.people : found;

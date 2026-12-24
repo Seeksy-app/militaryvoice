@@ -1,7 +1,7 @@
 import type { Part } from "@shared/clipFraming";
 import { apiRequest } from "@/lib/queryClient";
 import type { ClipShape, PosterSplit } from "@/lib/clipPoster";
-import { findPeople, oneView, roomsFor, showsBoth, whoShows, type Source } from "@/lib/clipAdjust";
+import { findPeople, insideBorders, oneView, roomsFor, showsBoth, whoShows, type Source } from "@/lib/clipAdjust";
 import { NoPicture, drop, openVideo, pictureAt, seek, type Video } from "@/lib/frames";
 export { NoPicture, drop, seek };
 
@@ -55,6 +55,13 @@ export async function openOriginal(id: number, src: Source, tall: boolean, at: n
   const shot = (t: number) => shotAt(o, src.start + t), long = src.end - src.start;
   // A clip made before we kept where each person is: found here, in a frame of it.
   if ((src.view || neverSeen(src)) && !o.pair && !src.cuts) o.pair = findPeople(await shot(Math.min(1, long / 3)), await shot(long * 0.7), true);
+  // One person, and nobody told us where: their picture is the recording without its black borders, where the clip maker looks too.
+  if (neverSeen(src) && !o.pair) {
+    const w = 640, h = Math.round((w * el.el.videoHeight) / el.el.videoWidth), c = Object.assign(document.createElement("canvas"), { width: w, height: h }), g = c.getContext("2d", { willReadFrequently: true })!;
+    const frames: Uint8Array[] = [];
+    for (const t of [2.2, 3.5, 4.8]) { g.drawImage(await shot(t), 0, 0, w, h); const d = g.getImageData(0, 0, w, h).data; frames.push(new Uint8Array(w * h * 3).map((_, i) => d[Math.floor(i / 3) * 4 + (i % 3)])); }
+    o.one = insideBorders(frames, w, h) ?? o.one;
+  }
   // Between cameras, or nobody we could follow: on the first person in this moment, not on the middle, where there may be nobody.
   if (!(o.pair && (src.view === "both" || neverSeen(src))) && !src.auto) o.start = findPeople(await shot(at), await shot(at >= 1.5 ? at - 1.5 : at + 1.5), false)?.[0] ?? null;
   return o;

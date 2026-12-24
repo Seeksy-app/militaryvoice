@@ -1,6 +1,6 @@
 // Edit clip's Picture tab: whose picture a shape shows, and how far it zooms (client/src/lib/clipAdjust.ts). Made-up places, no pictures.
 import test from "node:test"; import assert from "node:assert/strict";
-import { limits, middle, ours, oursAlone, oursIsBoth, panels, placedVideo, roomsFor, same, settle, shownOf, twoIn, type Source } from "../client/src/lib/clipAdjust.js";
+import { limits, middle, ours, oursAlone, oursIsBoth, insideBorders, panels, placedVideo, roomsFor, same, settle, shownOf, twoIn, type Source } from "../client/src/lib/clipAdjust.js";
 import type { Frame, Part } from "../shared/clipFraming.js";
 
 const SIZE = { w: 1280, h: 720 }, WHOLE: Part = { x: 0, y: 0, w: 1, h: 1 };
@@ -58,4 +58,11 @@ test("who shows on a clip nobody told us about, and whether our own framing has 
   assert.equal(shownOf(never, "vertical", found), 0); assert.equal(shownOf({ ...never, guess: { first: 1 } }, "vertical", found), 1);
   assert.equal(shownOf({ ...never, guess: { first: 1 }, framing: { vertical: { speaker: [[middle(L)]] } } }, "vertical", found), 0, "one they saved comes first");
   assert.equal(oursIsBoth(clip({}), "vertical"), !clip({}).auto?.vertical?.speaker && !!clip({}).auto?.vertical?.both); assert.equal(oursIsBoth(never, "vertical"), false); assert.equal(oursIsBoth(clip({}), "wide"), false);
+});
+
+test("a recording's black borders are found the way the clip maker trims them, and never guessed", () => {
+  const w = 160, h = 90, at = (light: number, border: number) => Uint8Array.from({ length: w * h * 3 }, (_, i) => { const p = Math.floor(i / 3), x = p % w, y = Math.floor(p / w); return x >= 20 && x < 140 && y >= 10 && y < 80 ? light : border; });
+  const r = insideBorders([at(120, 0)], w, h)!; assert.deepEqual([r.x * w, r.y * h, r.w * w, r.h * h].map(Math.round), [21, 11, 118, 68]);
+  assert.equal(insideBorders([at(120, 10)], w, h), null, "nearly black: can't be sure"); assert.equal(insideBorders([at(120, 60)], w, h), null, "no borders"); assert.equal(insideBorders([at(0, 0)], w, h), null, "all black");
+  assert.ok(insideBorders([at(0, 0), at(120, 0)], w, h), "one dark moment doesn't hide the picture");
 });
