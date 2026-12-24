@@ -15,7 +15,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { uploadToStorage } from "@/lib/upload";
 import { useToast } from "@/hooks/use-toast";
 import { CLIP_SHAPES, canPick, captionBand, captionLook, isUpdating, personBox, posterUrl, readPoster, shapeFile, splitFor, type CaptionLook, type ClipShape } from "@/lib/clipPoster";
-import { BAND, cutOf, drawPlaced, flat, follow, holds, limits, middle, ours, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, toSend, type Source } from "@/lib/clipAdjust";
+import { BAND, cutOf, drawPlaced, flat, follow, holds, limits, middle, ours, oursAlone, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, shownOf, toSend, twoIn, type Source } from "@/lib/clipAdjust";
 import { NoPicture, sureOf, SIZE, cover, drawBand, drop, frameAt, join, load, loadUrl, lookOver, openOriginal, seek, shotAt, type Loaded, type Original } from "@/lib/clipFrames";
 
 /**
@@ -188,30 +188,23 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const [solo, setSolo] = useState<0 | 1 | null>(null);
   const [placed, setPlaced] = useState<Record<string, Shapes<Frame[]>>>({});
   const [skips, setSkips] = useState<Shapes<boolean>>({});
-  const apart = src?.view && orig?.pair ? orig.pair : null;
-  /** Who's in each shape's video when it shows one of two people. The shapes can differ until both are made again. */
-  const shownIn = (s: ClipShape): 0 | 1 => {
-    if (!src || !apart) return 0;
-    const own = s === "wide" ? undefined : flat(src.framing?.[s]?.speaker ?? src.auto?.[s]?.speaker, 1)?.[0];
-    const f = own ?? flat(src.framing?.vertical?.speaker ?? src.framing?.square?.speaker ?? src.auto?.vertical?.speaker ?? src.auto?.square?.speaker, 1)?.[0];
-    return f && holds(apart[1], f) && !holds(apart[0], f) ? 1 : 0;
-  };
-  type Way = "both" | "one0" | "one1";
-  const wayOf = (v: ClipView | null, i: 0 | 1): Way => (v === "both" && apart ? "both" : i ? "one1" : "one0");
+  const apart = src && orig ? twoIn(src, orig.pair) : null;
+  const shownIn = (s: ClipShape) => (src ? shownOf(src, s, apart) : 0);
+  /** all: one picture, from anywhere in the recording. */
+  type Way = "both" | "one0" | "one1" | "all";
+  const wayOf = (v: ClipView | null, i: 0 | 1 | null): Way => (v === "both" && apart ? "both" : i === null ? "all" : i ? "one1" : "one0");
+  const roomOf = (k: Way): Part | null => (apart && k !== "both" && k !== "all" ? apart[k === "one1" ? 1 : 0] : null);
   /** Who shows in a shape now: whoever they picked, else who's in its video. A view that's new starts on the same person in all of them. */
   const wayFor = (s: ClipShape) => wayOf(view, solo ?? shownIn(view !== base.view ? "vertical" : s)), way0For = (s: ClipShape) => wayOf(base.view, shownIn(s));
   const way = wayFor(shape), way0 = way0For(shape), count = way === "both" ? 2 : 1;
   const size = orig ? { w: orig.el.el.videoWidth, h: orig.el.el.videoHeight } : { w: 1920, h: 1080 };
-  const roomsIn = (s: ClipShape, k: Way): Part[] => roomsOf(s, k === "both" ? apart! : [apart ? apart[k === "one1" ? 1 : 0] : orig!.one]);
+  const roomsIn = (s: ClipShape, k: Way): Part[] => roomsOf(s, k === "both" ? apart! : [roomOf(k) ?? orig!.one]);
   const fit = (s: ClipShape, k: Way, f: Frame[]) => f.map((x, i) => keepIn(x, roomsIn(s, k)[i], panels(s, f.length)[i], size));
   /** Kept frames for this way of showing it: a single person's only when they're in that person's part. */
-  const kept = (f: Frame[] | null, s: ClipShape, k: Way) => (f && (k === "both" || !apart || holds(apart[k === "one1" ? 1 : 0], f[0])) ? fit(s, k, f) : null);
+  const kept = (f: Frame[] | null, s: ClipShape, k: Way) => (f && (!roomOf(k) || holds(roomOf(k)!, f[0])) ? fit(s, k, f) : null);
   const oursFor = (s: ClipShape, k: Way): Frame[] => {
-    const i = k === "one1" ? 1 : 0, own = src!.auto?.[s === "wide" ? "square" : s];
-    if (k === "both" || !apart || s === "wide") return fit(s, k, ours({ ...src!, view: k === "both" ? "both" : "speaker" }, s, roomsIn(s, k), orig!.start));
-    // One of two people: as we framed them alone, else from where their head is when both show, as far out as their picture goes.
-    const alone = flat(own?.speaker, 1), both = flat(own?.both, 2);
-    return fit(s, k, alone && holds(apart[i], alone[0]) ? alone : both ? [{ ...both[i], h: 1 }] : [middle(apart[i])]);
+    const room = roomOf(k);
+    return fit(s, k, room && s !== "wide" ? oursAlone(src!, s, room, k === "one1" ? 1 : 0) : ours({ ...src!, view: k === "both" ? "both" : "speaker" }, s, roomsIn(s, k), orig!.start));
   };
   const n0 = way0 === "both" ? 2 : 1;
   const onVideo = (s: ClipShape) => kept(placedVideo(src!, s, n0), s, way0For(s)) ?? oursFor(s, way0For(s));
@@ -483,7 +476,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   };
   /** Only what they changed: the server leaves the rest as it is, and makes the video once. null for a shape: back to our framing. */
   const changes = () => {
-    const framed = (s: ClipShape) => { const f = framesNow(s); return !viewChanged && wayFor(s) === way0For(s) && same(f, oursFor(s, wayFor(s))) ? null : toSend(f); };
+    /** Without a view, ours has both people in it: then one person is always sent, so the video is what they see here. */
+    const oursIsBoth = (s: ClipShape) => !src?.view && !!apart && s !== "wide" && !src?.auto?.[s]?.speaker;
+    const framed = (s: ClipShape) => { const f = framesNow(s); return !viewChanged && !oursIsBoth(s) && wayFor(s) === way0For(s) && same(f, oursFor(s, wayFor(s))) ? null : toSend(f); };
     return {
       ...(trimmed ? { trim: { startSec: cut[0], endSec: cut[1] } } : {}), ...(newTitle ? { title: tidy(title) } : {}), ...(newSub ? { subtitle: tidy(subtitle) } : {}), ...(newLook ? { captionStyle: look } : {}),
       ...(viewChanged ? { view } : {}), ...(reframed.length ? { frames: Object.fromEntries(reframed.map((s) => [s, framed(s)])) } : {}), ...(newCaption ? { caption: caption.trim() } : {}),
@@ -708,7 +703,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           {tab === "picture" && <>
             {base.view && <Row label="Who's in it?"><Pick v={view} set={(v) => { setView(v); setWho(0); }} label="Who's in it" list={[["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" /></Row>}
             {noOrig ? noRecording : <>
-              {(count === 2 || (apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count === 2 ? p : way === "one1" ? 1 : 0} set={(i) => (count === 2 ? setWho(i) : setSolo(i))} label="Whose picture" list={people.map((n, i) => [i as 0 | 1, n] as const)} id="clip-adjust-who" /></Row>}
+              {(count === 2 || (base.view && apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count === 2 ? p : way === "one1" ? 1 : 0} set={(i) => (count === 2 ? setWho(i) : setSolo(i))} label="Whose picture" list={people.map((n, i) => [i as 0 | 1, n] as const)} id="clip-adjust-who" /></Row>}
               <Row label="Zoom" side={!waiting && usual && <Reset id="clip-adjust-reset" onClick={resetPicture} />}>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => zoom(1.06)} disabled={!canMove || zoomed <= 0} aria-label="Zoom out" className={ROUND} data-testid="clip-adjust-out"><Minus className="h-4 w-4" /></button>

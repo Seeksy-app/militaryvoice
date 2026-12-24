@@ -54,6 +54,27 @@ export function roomsFor(src: Source, found: [Part, Part] | null): Part[] {
   const one = src.auto?.vertical?.speaker?.[0]?.[0] ?? src.auto?.square?.speaker?.[0]?.[0];
   return [(one && src.people?.find((p) => holds(p, one))) || (src.people?.length === 1 ? src.people[0] : WHOLE)];
 }
+/**
+ * Two people we can tell apart. Known from the clip maker even where the clip offers no choice of who's in it (view null): an older clip
+ * is like that once it has been made again (PM, 24 Dec: the next zoom jumped back to the whole recording). Not when it switches cameras.
+ */
+export const twoIn = (src: Source, pair: [Part, Part] | null) => (pair && (src.view || !src.cuts) ? pair : null);
+/**
+ * Whose picture a shape's video shows, when it shows one of two people: where their saved frame is, else ours, else the first person's.
+ * The shapes can differ until both are made again. null: a frame saved between the two, which the clip maker cuts from all of the recording.
+ */
+export function shownOf(src: Source, s: ClipShape, two: [Part, Part] | null): 0 | 1 | null {
+  if (!two) return 0;
+  const one = (by: ByShape | null, k: FramedShape) => flat(by?.[k]?.speaker, 1)?.[0], set = isFramed(s) ? one(src.framing, s) : undefined;
+  const f = set ?? (isFramed(s) ? one(src.auto, s) : undefined) ?? one(src.framing, "vertical") ?? one(src.framing, "square") ?? one(src.auto, "vertical") ?? one(src.auto, "square");
+  if (!src.view && set && !two.some((r) => holds(r, set))) return null;
+  return f && holds(two[1], f) && !holds(two[0], f) ? 1 : 0;
+}
+/** One of two people: as we framed them alone, else from where their head is when both show, as far out as their picture goes. */
+export function oursAlone(src: Source, s: FramedShape, room: Part, i: 0 | 1): Frame[] {
+  const alone = flat(src.auto?.[s]?.speaker, 1), both = flat(src.auto?.[s]?.both, 2);
+  return alone && holds(room, alone[0]) ? alone : both ? [{ ...both[i], h: 1 }] : [middle(room)];
+}
 export const flat = (f: Frames | undefined, count: number): Frame[] | null => (f?.length === count ? f.map((own) => own[0]) : null);
 /** Our own framing for a shape. A wide has none of its own: each head where the square has it, with as much round it as fits. */
 export function ours(src: Source, s: ClipShape, rooms: Part[], start: Part | null): Frame[] {
