@@ -68,7 +68,7 @@ import { askForThumb, thumbLane } from "./clipThumbs.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
 import { keepNames, swapAcross } from "./keptWords.js";
-import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
+import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, wideSpot, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -721,11 +721,14 @@ export async function render(
   };
   /** Both faces as they land in the clip: the captions keep off them, unless the person chose the captions' place. */
   let faces: { usual: Box; looks: Box[] }[] = [];
-  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? captionSpot(faces, H, H - videoH, h, seam ?? (faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want), shape === "vertical" || seam !== null, movedPast) : null);
+  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? shape === "wide" ? wideSpot(faces, H, h, want) : captionSpot(faces, H, H - videoH, h, seam ?? (faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want), shape === "vertical" || seam !== null, movedPast) : null);
   // Three people: the captions belong where the last one's picture begins, between two heads.
   const three = shape === "wide" ? null : allOf(geo), everyone = three?.who.length === 3 && setFor(geo)?.framing[shape]?.length !== 1 && setFor(geo)?.framing[shape]?.length !== 2;
   const seam = everyone ? panelsFor(3, W, H, H - videoH)[2].y - 2 : null;
   if (shape === "wide") {
+    // Three people: the whole picture as it is, and the captions off the third one's mouth (wideHeads).
+    const low = (geo as { low?: (Head | null)[] } | undefined)?.low;
+    if (r && low) faces = low.flatMap((b) => (b ? [landsAt(b, wholeIn(r, { x: 0, y: 0, w: W, h: videoH }))] : []));
     // A wide shot in a wide frame keeps its letterbox — cropping a two-shot to
     // 16:9 is how one of the two people disappears. The blur is of real
     // picture now rather than of the black bar it used to be given.
@@ -867,8 +870,9 @@ export async function render(
     last = "[banded]";
   }
 
-  const usual = captionLayout(shape, W, H, style, band?.height ?? 0), free = spot(usual.h, usual.y + usual.h / 2);
-  const look = free ? { scale: (style?.scale || 1) * free.scale, pos: free.centre / H } : style;
+  const line = shape === "wide" && faces.length > 0 && style?.pos == null;
+  const usual = captionLayout(shape, W, H, line ? { scale: style?.scale || 1, pos: null, line } : style, band?.height ?? 0), free = spot(usual.h, usual.y + usual.h / 2);
+  const look = free ? { scale: (style?.scale || 1) * free.scale, pos: free.centre / H, line } : style;
   const track = words && dir ? await captionTrack(words, shape, W, H, m.endSec - m.startSec, path.join(dir, `words-${shape}`), look, band?.height ?? 0) : null;
   if (words) {
     if (track) {
@@ -2218,6 +2222,20 @@ async function handleLayoutProbe(job: Job): Promise<void> {
 }
 
 /**
+ * A wide clip of a call with three people shows all three, whoever the podcaster picked for the other shapes, so its captions need to
+ * know where everybody's head is. Looks only for the ones we haven't looked for. Nobody else's clip: nothing happens.
+ */
+async function wideHeads(geo: unknown, source: string, m: Moment, dir: string, looked: boolean): Promise<void> {
+  const all = allOf(geo), solo = (geo as { solo?: Box[] | null } | undefined)?.solo, pics = all?.pics ?? (solo?.length === 3 ? solo : null);
+  if (!pics) return;
+  const heads = pics.map((_, k) => all?.heads[k] ?? null), more = pics.flatMap((_, k) => (looked && all?.who.includes(k) ? [] : [k]));
+  try {
+    if (more.length) { const own = path.join(dir, "wide-heads"); await fs.mkdir(own, { recursive: true }); (await headsIn(source, m, more.map((k) => pics[k]), own)).forEach((b, i) => { heads[more[i]] = b; }); }
+    (geo as { low?: (Head | null)[] }).low = heads;
+  } catch (err) { console.warn(`three heads not looked for; captions in their usual place: ${(err as Error).message.slice(0, 160)}`); }
+}
+
+/**
  * The words of a clip that's made again, with every name its podcaster corrected: the ones we know a wrong spelling of, one word or
  * more, then the ones heard in yet another way, from the saved words (server/clipWords.ts). Can't ask: only the first.
  */
@@ -2243,6 +2261,7 @@ async function handleEdit(job: Job): Promise<void> {
     const shapes: Shape[] = e.shapes?.length ? e.shapes : ["vertical", "square", "wide"];
     const tall = shapes.includes("vertical") || shapes.includes("square");
     const geo = await framingFor(job, cut, m, [], dir, tall ? "shots" : "none");
+    if (shapes.includes("wide") && e.style?.pos == null) await wideHeads(geo, cut, m, dir, tall);
     const src = await sizeOf(cut);
     if (e.framing && src) (geo as { set?: unknown }).set = { framing: e.framing, src };
     // Their framing, and we can't draw it: the old video stays, rather than one framed our way.
@@ -3848,6 +3867,7 @@ async function handle(job: Job): Promise<void> {
       const tall = want.has("vertical") || want.has("square");
       // No talking: no one to follow, so the frame holds still.
       const geo = await framingFor(job, source, m, within, dir, !tall || silent ? "none" : opts.captions === "animated" ? "shots" : "one");
+      if (want.has("wide") && !silent) await wideHeads(geo, source, m, dir, tall);
 
       // The same words go into all three, drawn per shape because the type is
       // sized against the canvas it lands on.

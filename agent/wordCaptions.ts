@@ -22,8 +22,8 @@ const FILLER = /^(um+|uh+|erm*|ah+|hmm+|mm+|uh-huh)[,.!?]*$/i;
 
 type Shape = "wide" | "vertical" | "square";
 
-/** A clip's own caption look, set in Pōstify's editor: size as a multiple of the usual, and where the middle of the captions sits (a fraction of the height; null = the usual place). */
-export interface CaptionStyle { scale: number; pos: number | null }
+/** A clip's own caption look, set in Pōstify's editor: size as a multiple of the usual, and where the middle of the captions sits (a fraction of the height; null = the usual place). line: one line at a time, for under a chin low in the picture. */
+export interface CaptionStyle { scale: number; pos: number | null; line?: boolean }
 
 /**
  * Creatomate's placement, so a clip made here sits where one made there did, unless the clip has
@@ -35,9 +35,9 @@ export function captionLayout(shape: Shape, W: number, H: number, style?: Captio
   const size = Math.round((shape === "wide" ? 5.4 : 6.6) * vmin * scale);
   const centre = H * (style?.pos != null ? Math.min(0.95, Math.max(0.05, style.pos)) : shape === "wide" ? 0.84 : shape === "square" ? 0.86 : 0.82);
   const lead = Math.round(size * 1.24);
-  const h = Math.ceil((lead * 2 + size * 0.5) / 2) * 2;
+  const rows = style?.line ? 1 : 2, h = Math.ceil((lead * rows + size * 0.5) / 2) * 2;
   const y = Math.round(centre - h / 2);
-  return { size, boxW: Math.round(W * 0.86), lead, h, y: Math.max(top + Math.round(H * 0.015), Math.min(H - h - Math.round(H * 0.02), y)) };
+  return { size, boxW: Math.round(W * 0.86), lead, h, rows, y: Math.max(top + Math.round(H * 0.015), Math.min(H - h - Math.round(H * 0.02), y)) };
 }
 
 /** Wrap words into lines no wider than the box. */
@@ -71,14 +71,14 @@ function evenly(words: string[], size: number, boxW: number): string[][] | null 
  * about 30 characters, and a new group at the end of a sentence or at a pause,
  * so a caption never carries the tail of one thought into the next.
  */
-export function groupWords(words: TimedWord[], size: number, boxW: number, maxChars = 30): TimedWord[][] {
+export function groupWords(words: TimedWord[], size: number, boxW: number, maxChars = 30, maxRows = 2): TimedWord[][] {
   const groups: TimedWord[][] = [];
   let cur: TimedWord[] = [];
   for (const w of words) {
     if (cur.length) {
       const last = cur[cur.length - 1];
       const text = [...cur, w].map((x) => x.text).join(" ");
-      const tooLong = text.length > maxChars || lines([...cur, w].map((x) => x.text), size, boxW).length > 2;
+      const tooLong = text.length > maxChars || lines([...cur, w].map((x) => x.text), size, boxW).length > maxRows;
       if (tooLong || w.start - last.end > 0.6 || /[.!?]$/.test(last.text)) {
         // Out of room with a short word alone at the end ("and", "to"): it starts the next caption instead.
         const rows = tooLong && cur.length > 1 && w.start - last.end <= 0.6 && !/[.!?]$/.test(last.text) ? lines(cur.map((x) => x.text), size, boxW) : [];
@@ -140,7 +140,7 @@ export async function captionTrack(words: TimedWord[], shape: Shape, W: number, 
   const blank = path.join(dir, "blank.png");
   await fs.writeFile(blank, await sharp({ create: { width: W, height: L.h, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toBuffer());
 
-  const groups = groupWords(clean, L.size, L.boxW);
+  const groups = groupWords(clean, L.size, L.boxW, 30, L.rows);
   const entries: { file: string; dur: number }[] = [];
   let at = 0;
   const hold = (file: string, until: number) => {

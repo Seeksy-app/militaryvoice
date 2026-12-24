@@ -2,7 +2,7 @@
 // A video call's gallery of three (two on top, one below, plain black either side of that one) used to be cut into a top half and a
 // bottom half. Pure sums, like pairFrame.ts, so the page can use them too. Not sure of three: null, and the clip is made as before.
 import type { Tile } from "./layoutDetect.js";
-import { panFor, setCrop, setHalves, MATCH_UP, type Box, type FrameSet, type Half, type Head } from "./pairFrame.js";
+import { captionSpot, panFor, setCrop, setHalves, MATCH_UP, type Box, type FrameSet, type Half, type Head } from "./pairFrame.js";
 
 /** rows: two on top and one below (first, second, then the one below). row: beside each other, left to right. */
 export type Three = { from: "rows" | "row"; people: [Tile, Tile, Tile] };
@@ -150,7 +150,7 @@ export function panelsFor(count: number, W: number, H: number, band: number): Bo
   if (count === 2) { const any: Box = { x: 0, y: 0, w: 1, h: 1 }, f = [{ x: 0.5, y: 0.5, h: 1 }]; return setHalves([f, f], [any, any], { w: 1, h: 1 }, W, H, band).map((p) => p.to); }
   const room = H - band, even = (n: number) => Math.round(n / 2) * 2;
   if (H > W) { const h = even((room - 2 * GAP) / 3); return [0, 1, 2].map((i) => ({ x: 0, y: band + i * (h + GAP), w: W, h: i < 2 ? h : room - 2 * (h + GAP) })); }
-  const top = even((room - GAP) * 0.4), half = (W - GAP) / 2;
+  const top = even((room - GAP) * 0.43), half = (W - GAP) / 2;
   return [{ x: 0, y: band, w: half, h: top }, { x: half + GAP, y: band, w: half, h: top }, { x: 0, y: band + top + GAP, w: W, h: room - top - GAP }];
 }
 
@@ -158,34 +158,36 @@ export function panelsFor(count: number, W: number, H: number, band: number): Bo
  * Three people, each cut from their own picture and never past its edge. A head is whole everywhere it goes, or, for somebody who
  * moves more than their part can hold, where it usually is, and the cut follows them. The strip along the bottom of a picture, where
  * a video call puts the name, goes when the head doesn't need it. Heads come out about one size, as far as each picture allows.
+ * The two on top of a square have room under the chin: their pictures end there, and a lean we didn't see took it off (Podcasting's
+ * test of 24 Dec 2026, clip 761).
  * Null when a head can't be whole, or we don't know where one is and the cut could take it: then each picture is shown whole.
  */
 export function threeFor(pics: Box[], W: number, H: number, band: number, heads: (Head | null)[]): Half[] | null {
-  const to = panelsFor(3, W, H, band), clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
+  const to = panelsFor(3, W, H, band), upper = (i: number) => H <= W && i < 2, clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(lo, hi), Math.max(lo, v));
   const all = pics.map((whole, i) => {
-    const { w, h } = to[i], head = heads[i] ?? null, short = { ...whole, h: whole.h * 0.88 };
+    const { w, h } = to[i], head = heads[i] ?? null, short = { ...whole, h: whole.h * (upper(i) ? 0.94 : 0.88) };
     let go: Box | null = head ? head.reach ?? { x: head.x, y: head.y, w: head.w, h: head.h } : null;
     const tall = (p: Box) => Math.min(p.h, (p.w * h) / w);
     const p = go && go.y + go.h <= short.y + short.h && go.h <= tall(short) * 0.8 ? short : whole, full = Math.min(p.w, (p.h * w) / h);
-    if (!head || !go) return full >= whole.w * 0.75 && (full * h) / w >= whole.h * 0.88 ? { w, h, head, go, p, cw: full } : null;
+    if (!head || !go) return full >= whole.w * 0.75 && (full * h) / w >= whole.h * 0.88 ? { w, h, head, go, p, cw: full, part: 0.78 } : null;
     const most = ((full * h) / w) * 0.94;
     if (head.h > most || head.w > full) return null;
     if (go.h > most) go = { ...go, y: clamp(go.y + (go.h - most) / 2, head.y + head.h - most, head.y), h: most };
-    return { w, h, head, go, p, cw: full };
+    return { w, h, head, go, p, cw: full, part: upper(i) ? 0.68 : 0.78 };
   });
   if (!all.every(Boolean)) return null;
   const three = all as NonNullable<(typeof all)[number]>[];
   // One size of head: the biggest on screen, as far as the others can come closer and keep air round theirs.
   const size = (s: (typeof three)[number]) => (s.head!.h * s.w) / s.cw, known = three.filter((s) => s.head);
   const big = Math.max(0, ...known.map(size));
-  for (const s of known) s.cw = Math.min(s.cw, Math.max((s.cw * size(s)) / big, s.w / MATCH_UP, Math.min(s.cw, s.go!.w / 0.9), (s.go!.h / 0.78) * (s.w / s.h)));
+  for (const s of known) s.cw = Math.min(s.cw, Math.max((s.cw * size(s)) / big, s.w / MATCH_UP, Math.min(s.cw, s.go!.w / 0.9), (s.go!.h / s.part) * (s.w / s.h)));
   return three.map((s, i) => {
     const { head, go, p, cw } = s, ch = (cw * s.h) / s.w;
     const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
     const x = !go ? mid - cw / 2 : go.w <= cw ? clamp(mid - cw / 2, go.x + go.w - cw, go.x) : head!.seen ? mid - cw / 2 : clamp(go.x + go.w / 2 - cw / 2, head!.x + head!.w - cw, head!.x);
     // The words go over the third head in a vertical, so it sits as low as it can with air under the chin (PM, 24 Dec 2026: they were
     // on the forehead).
-    const air = !go ? 0 : Math.min(ch * 0.12, (ch - go.h) / 2), y = !go ? p.y : go.y - (H > W && i === 2 ? Math.max(air, Math.min(ch * 0.36, ch * 0.92 - go.h)) : air);
+    const air = !go ? 0 : Math.min(ch * (upper(i) ? 0.07 : 0.12), (ch - go.h) / 2), y = !go ? p.y : go.y - (H > W && i === 2 ? Math.max(air, Math.min(ch * 0.36, ch * 0.92 - go.h)) : air);
     const crop = { x: clamp(x, p.x, p.x + p.w - cw), y: clamp(y, p.y, p.y + p.h - ch), w: cw, h: ch }, pan = panFor(crop, head, pics[i]);
     return { crop, to: to[i], ...(pan ? { pan } : {}) };
   });
@@ -194,4 +196,20 @@ export function threeFor(pics: Box[], W: number, H: number, band: number, heads:
 /** Three people as the podcaster placed them, in the same places as ours. */
 export function setThree(set: FrameSet, pics: Box[], src: { w: number; h: number }, W: number, H: number, band: number): Half[] {
   return panelsFor(3, W, H, band).map((to, i) => ({ crop: setCrop(set[i][0], pics[i], to.w / to.h, src), to }));
+}
+
+/**
+ * Captions on the whole picture of a call with three people, a block `h` tall. Under everybody's chin where there's room (Podcasting,
+ * 24 Dec 2026: they ran across the third person's mouth); if not, between the chins on top and the hair below. faces: where each head is.
+ */
+export function wideSpot(faces: { usual: Box; looks: Box[] }[], H: number, h: number, want: number): { centre: number; scale: number } {
+  const over = (c: number, s: number, b: Box) => Math.max(0, Math.min(c + h * s * 0.425, b.y + b.h) - Math.max(c - h * s * 0.425, b.y)), on = (c: number, s: number) => Math.max(0, ...faces.map((f) => over(c, s, f.usual)));
+  const low = captionSpot(faces, H, 0, h, want);
+  if (on(low.centre, low.scale) <= h * 0.1) return low;
+  let best = low, least = on(low.centre, low.scale) * 20;
+  for (let c = H * 0.4; c <= H * 0.9; c += 2) {
+    const cost = on(c, 1) * 20 + Math.max(0, ...faces.flatMap((f) => f.looks.map((b) => over(c, 1, b)))) * 2 + Math.abs(c - H * 0.55) * 0.05;
+    if (cost < least) { least = cost; best = { centre: c, scale: 1 }; }
+  }
+  return best;
 }

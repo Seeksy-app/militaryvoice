@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
-import { captionSpot, findPair, findThree, landsAt, lands, panelsFor, sameThree, setThree, threeFor, type Box } from "../agent/pairFrame.js";
+import { captionSpot, wideSpot, wholeIn, findPair, findThree, landsAt, lands, panelsFor, sameThree, setThree, threeFor, type Box } from "../agent/pairFrame.js";
 import { studio, small, SKIN, HAIR, ROOM, CLOTHES, type Drawn } from "./madeUpPeople.js";
 import { gallery, inARow, person, raw, spaced, zoom } from "./threePeople.js";
 
@@ -108,7 +108,7 @@ test("captions with three people: always between the last two, off every face", 
 });
 test("square with three: the words are clear of the head below and of the chins above", () => {
   const W = 1080, H = 1080, band = 220, tall = 195, pics = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }];
-  const to = panelsFor(3, W, H, band); assert.ok(to[2].h > to[0].h * 1.4, "the wide one below is the taller");
+  const to = panelsFor(3, W, H, band); assert.ok(to[2].h > to[0].h * 1.3, "the wide one below is the taller");
   // Heads of the sizes a call has: the two on top, and one below with its top a third of the way down.
   for (const [a, b, c] of [[45, 25, 465], [50, 10, 466], [48, 60, 464]]) {
     const heads = [{ x: 370, y: a, w: 130, h: 195 }, { x: 885, y: b, w: 160, h: 230 }, { x: 490, y: c, w: 120, h: 178 }], g = threeFor(pics, W, H, band, heads)!;
@@ -127,4 +127,30 @@ test("vertical with three: the words are off the head below and off the chin abo
     assert.ok(low.y >= s.centre + ink, `${b} ${c}: ${Math.round(s.centre + ink - low.y)} px onto the head below`); assert.ok(s.centre - ink >= two.y + two.h, `${b} ${c}: on the chin above`);
     assert.ok(low.y + low.h <= H * 0.985, "air under the last chin"); g.forEach((h, i) => assert.ok(inside(h.crop, pics[i])));
   }
+});
+test("square with three: a head measured too small and too high, and a lean nobody looked at, still end inside their picture", () => {
+  const W = 1080, H = 1080, band = 220, pics = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }];
+  for (const [top, tall] of [[55, 197], [35, 200], [60, 185]]) {
+    // Where they really are, and what we measured: 12% shorter and a little too high (Podcasting's clip 761, 24 Dec 2026).
+    const real = [{ x: 380, y: top, w: 125, h: tall }, { x: 880, y: top - 12, w: 135, h: tall }, { x: 500, y: 465, w: 120, h: 177 }], seen = real.map((b) => ({ ...b, y: b.y - b.h * 0.03, h: b.h * 0.88 }));
+    const g = threeFor(pics, W, H, band, seen)!, f = seen.map((b, i) => landsAt(b, g[i])), tallest = 190, s = captionSpot(f, H, band, tallest, g[2].to.y - 2, true), ink = tallest * s.scale * 0.425;
+    for (const i of [0, 1]) {
+      const b = lands(real[i], g[i]), lean = lands({ ...real[i], y: real[i].y + 22 }, g[i]);
+      assert.ok(lean.y + lean.h <= g[i].to.y + g[i].to.h, `person ${i + 1}, leaning: ${Math.round(lean.y + lean.h - g[i].to.y - g[i].to.h)} px of chin past the edge`);
+      assert.ok(s.centre - ink >= b.y + b.h, `words ${Math.round(b.y + b.h - s.centre + ink)} px onto the chin of person ${i + 1}`); assert.ok(inside(g[i].crop, pics[i]));
+    }
+    assert.ok(s.centre + ink <= f[2].usual.y - 20, "air over the head below");
+  }
+});
+test("wide with three: the words go under the third person's chin, or between when there's no room there", () => {
+  const src = { x: 0, y: 0, w: 1280, h: 720 }, H = 1080, all = wholeIn(src, { x: 0, y: 0, w: 1920, h: H }), at = (b: Box) => landsAt(b, all), top = [at({ x: 380, y: 55, w: 125, h: 197 }), at({ x: 880, y: 40, w: 135, h: 200 })], tall = 102, want = 907;
+  const on = (c: number, s: number, b: Box) => Math.max(0, Math.min(c + tall * s * 0.425, b.y + b.h) - Math.max(c - tall * s * 0.425, b.y));
+  // Room under the chin: there, and near the bottom of the clip.
+  const roomy = [...top, at({ x: 500, y: 465, w: 120, h: 177 })], low = wideSpot(roomy, H, tall, want);
+  assert.ok(low.centre > roomy[2].usual.y + roomy[2].usual.h, JSON.stringify(low)); roomy.forEach((f) => assert.equal(on(low.centre, low.scale, f.usual), 0)); assert.ok(low.centre + tall / 2 <= H * 0.985);
+  // Sitting low in their picture: between the chins on top and their hair, on nobody.
+  const tight = [...top, at({ x: 500, y: 510, w: 120, h: 195 })], mid = wideSpot(tight, H, tall, want);
+  assert.ok(mid.centre < tight[2].usual.y, JSON.stringify(mid)); tight.forEach((f) => assert.equal(on(mid.centre, mid.scale, f.usual), 0));
+  // Three beside each other: nobody is down there, so it's the usual place.
+  assert.ok(Math.abs(wideSpot([200, 620, 1040].map((x) => at({ x, y: 290, w: 90, h: 130 })), H, tall, want).centre - want) <= 2);
 });

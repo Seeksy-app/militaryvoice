@@ -2,7 +2,7 @@
 // other in the recording, which only side by side was looked for, so the crop followed one of them and started halfway down the
 // other. Pure sums, so they can be tested without a video. The rule: a head that is in the recording is in the clip, clear of the band.
 import { findTiles, type Tile } from "./layoutDetect.js";
-export { findThree, sameThree, panelsFor, threeFor, setThree, type Three } from "./threeFrame.js";
+export { findThree, sameThree, panelsFor, threeFor, setThree, wideSpot, type Three } from "./threeFrame.js";
 
 export type Box = { x: number; y: number; w: number; h: number };
 /** edges: found by their outlines (a fade or a picture behind them), so nothing yet says they are people: see movesIn. */
@@ -252,7 +252,7 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
         // 2026: clip 746, and 759). Clear of it where there's room, and rather over the other one's hair than on it.
         if (between && mids.length > 1 && mid(usual) < mids[mids.length - 1]) {
           const chin = (b: Box) => over(c, b.y + b.h * FACE[1], b.y + b.h), foot = usual.y + usual.h;
-          cost += chin(usual) * 60 + (looks.reduce((n, b) => n + chin(b), 0) / Math.max(1, looks.length)) * 60 + over(c, foot, foot + H * (last ? 0.012 : 0.03)) * 30;
+          cost += chin(usual) * 60 + (looks.reduce((n, b) => n + chin(b), 0) / Math.max(1, looks.length)) * 60 + over(c, foot, foot + H * (last ? (square ? 0.04 : 0.012) : 0.03)) * 30;
         }
       }
       if (last) cost += square ? over(c, last.y - H * 0.035, last.y) * 40 : over(c, last.y - H * 0.01, last.y) * 40 + over(c, last.y, last.y + last.h) * 90;
