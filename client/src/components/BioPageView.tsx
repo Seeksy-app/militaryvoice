@@ -777,7 +777,7 @@ function OwnBooking({ s, handle, btn, sub, card, line, accent, preview, ev }: { 
   return (
     <section className="rounded-2xl p-4" style={{ background: card, border: `1px solid ${line}` }} data-testid="bio-own-booking">
       <p className="flex items-center gap-1.5 text-sm font-semibold"><Calendar className="h-4 w-4" style={{ color: accent }} /> {s.title || d?.title || "Book a time with me"}</p>
-      <p className="mt-0.5 text-[13px]" style={{ color: sub }}>{s.note || (d ? `${d.length} minutes, online in my Studio` : "Online, in my Studio")}</p>
+      <p className="mt-0.5 text-[13px]" style={{ color: sub }}>{s.note || (d ? `${d.length} minutes, virtual` : "Virtual")}</p>
       {d && !d.bookedOut && days.length > 0 && (
         <div className="mt-3 grid grid-cols-3 gap-1.5">
           {days.map((x) => (

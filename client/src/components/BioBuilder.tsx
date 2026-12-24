@@ -1905,7 +1905,7 @@ export function MeetingFields({ s, upd }: { s: Extract<BioSection, { type: "meet
   const pretty = bk?.url.replace(/^https?:\/\//, "") ?? "";
   return (
     <>
-      <label className="block text-xs font-semibold text-muted-foreground">Button words<Input className="mt-1" value={s.title} onChange={(e) => upd({ title: e.target.value })} placeholder="Book a time with me" maxLength={80} /></label>
+      <label className="block text-xs font-semibold text-muted-foreground">Button words<Input className="mt-1" value={s.title} onChange={(e) => upd({ title: e.target.value })} placeholder={bk?.title || "Book a time with me"} maxLength={80} /></label>
       <p className="text-xs font-semibold text-muted-foreground">Where it books</p>
       <div className="space-y-2" role="radiogroup" aria-label="Where it books">
         {opt(mine, () => bk && upd({ url: bk.url }), "My MilitaryVoices booking page",

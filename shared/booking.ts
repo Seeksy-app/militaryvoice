@@ -53,6 +53,18 @@ export function cleanBookingTitle(v: unknown): string {
   return t === BOOKING_TITLE ? "" : t;
 }
 
+/**
+ * Does a Social Bio Link's "Book a meeting" block point at their own booking page (militaryvoices.io/<handle>/book)?
+ * Blocks saved before the site moved may still say militaryvoices.ai, so both count.
+ */
+export function isOwnBooking(url: string | undefined, handle: string): boolean {
+  if (!url || !handle) return false;
+  try {
+    const u = new URL(url, "https://www.militaryvoices.io");
+    return /^(?:www\.)?militaryvoices\.(?:io|ai)$/i.test(u.hostname) && u.pathname.replace(/\/+$/, "").toLowerCase() === `/${handle.toLowerCase()}/book`;
+  } catch { return false; }
+}
+
 /** What the creator's settings screen reads (GET /api/host/booking). The calendar address itself never leaves the server. */
 export interface BookingSetup {
   handle: string;
