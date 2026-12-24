@@ -75,6 +75,14 @@ export function whoIn(rows: Row[]): number[] | null {
 /** Why the last change to who's in it couldn't be made, in words for the page. */
 export const whyIn = (rows: Row[]): string | null => { const r = rows.find((x) => x.kind === "why"), v = r ? read(r.value) : null; return typeof v === "string" && v ? v : null; };
 export const NOT_THREE = "We couldn't find all three people in this clip, so it stays as it was.";
+/**
+ * Three people in a clip, on or off for everyone (PM, 24 Dec 2026: a quick way to stop it). Setting "clip-three"; off until it says
+ * "on". Off: a new clip of three is made the way it was before we knew about three, and one that already shows three isn't made
+ * again, so it never gets worse. Changed at POST /api/admin/clip-thumbs { three }.
+ */
+export const THREE_SWITCH = "clip-three";
+export const threeOn = async (): Promise<boolean> => ((await storage.getSetting(THREE_SWITCH)) ?? "").trim() === "on";
+export const THREE_OFF = "Showing three people is paused right now, so this clip stays as it was. Try again later.";
 
 /** How the worker framed each shape the last time it made the clip. Nothing for a shape it didn't say. */
 export function madeOf(rows: Row[]): Partial<Record<"vertical" | "square", ClipView>> {
@@ -155,7 +163,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       res.json({
         url, start: m.clip.startSec, end: m.clip.endSec, length: m.rec.durationSec || null, width: seen?.width ?? null, height: seen?.height ?? null,
         people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(m.clip.id)?.view ?? null, views: views.get(m.clip.id)?.views ?? {},
-        ...(seen?.people?.length === 3 || views.get(m.clip.id)?.pair ? { pair: views.get(m.clip.id)?.pair ?? null } : {}), why: whyIn(rows),
+        ...(seen?.people?.length === 3 || views.get(m.clip.id)?.pair ? { pair: views.get(m.clip.id)?.pair ?? null } : {}), why: whyIn(rows), three: await threeOn(),
         auto: Object.keys(auto).length ? auto : null, framing: byShape(rows, "video"), thumbs,
       });
     } catch (e) { trouble("source", e); res.status(502).json({ message: "Couldn't open that clip's recording. Try again in a minute." }); }
@@ -204,6 +212,12 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
     } catch (e) { trouble("band", e); res.status(502).json({ message: "Couldn't draw the title. Try again in a minute." }); }
   });
 
+  /** The worker, when it finds three people in a clip: may it show them? */
+  app.get("/api/agent/clip-three", requireAgent, async (_req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try { res.json({ on: await threeOn() }); } catch (e) { trouble("three switch", e); res.status(502).json({ message: "Couldn't read that." }); }
+  });
+
   /** The worker, after making a clip: what it saw and how it framed it. { clipId } or { recordingId, startSec, endSec }, seen, auto. */
   app.post("/api/agent/clip-framing", requireAgent, async (req, res) => {
     const b = req.body ?? {}, seen = seenOf(b.seen);
@@ -216,9 +230,12 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
     if (b.notThree === true) { 
       const was = (await rowsOf(clip.id)).find((r) => r.kind === "was"), layout = was ? read(was.value) : null;
       if (typeof layout === "string") await db.update(clips).set({ editLayout: layout }).where(eq(clips.id, clip.id));
-      for (const kind of ["who", "was"] as const) await put(clip.id, kind, "", "", null);
-      await put(clip.id, "why", "", "", NOT_THREE);
-      return res.json({ ok: true, message: NOT_THREE }); }
+      // Switched off, on a clip we know has three: who they picked is kept for when it's on again.
+      if (b.off !== true || was) await put(clip.id, "who", "", "", null);
+      await put(clip.id, "was", "", "", null);
+      const message = b.off === true ? THREE_OFF : NOT_THREE;
+      await put(clip.id, "why", "", "", message);
+      return res.json({ ok: true, message }); }
     if (!seen) return;
     for (const kind of ["why", "was"] as const) await put(clip.id, kind, "", "", null);
     // Nobody found this time (a look failed): what we knew stays.

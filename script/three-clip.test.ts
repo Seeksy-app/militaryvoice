@@ -2,8 +2,9 @@
 // finished picture. Made-up people and flat colors, nobody real. Run: npx tsx --test script/three-clip.test.ts
 import { after, test } from "node:test"; import assert from "node:assert/strict"; import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"; import os from "node:os"; import path from "node:path"; import sharp from "sharp";
-import { framingFor, framingSeen, NotThree, render, threeTiles } from "../agent/clipper.js"; import { titleBand } from "../agent/clipBand.js";
+import { framingFor, framingSeen, NotThree, render, threeSwitch, threeTiles } from "../agent/clipper.js"; import { titleBand } from "../agent/clipBand.js";
 import { panelsFor, threeFor, type Box } from "../agent/pairFrame.js"; import { framesOf, seenOf } from "../shared/clipFraming.js"; import { person } from "./threePeople.js";
+const reallyAsk = threeSwitch.on; threeSwitch.on = async () => true;
 delete process.env.ANTHROPIC_API_KEY; // nobody is looked for with a paid check here
 const dir = mkdtempSync(path.join(os.tmpdir(), "three-")); after(() => rmSync(dir, { recursive: true, force: true }));
 const T: Box[] = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }];
@@ -47,6 +48,20 @@ test("asked for three and not sure: refused with words for the page. Not asked: 
   for (const f of [off, two]) await assert.rejects(frame(f, pick({ who: [0, 1, 2], asked: true })), (e) => e instanceof NotThree && e.message === "We couldn't find all three people in this clip, so it stays as it was.");
   for (const f of [off, two]) assert.ok(!(await frame(f, pick({ who: [0, 1, 2] }))).all);
   const g = await frame(two); assert.ok(g.two && g.stack && !g.all, "two people are two people");
+});
+
+test("switched off: a new clip is made as before, and one that shows three is left alone", async () => {
+  const [f, off, , two] = await videos; let asked = 0;
+  threeSwitch.on = async () => { asked++; return false; };
+  try {
+    const g = await frame(f); assert.ok(!g.all && !g.solo, "no three"); assert.equal(asked, 1);
+    for (const x of [pick({ who: [0, 1, 2], asked: true }), pick({ who: [0, 1, 2] }), pick({ who: [1, 2] }, "stacked")]) await assert.rejects(frame(f, x), (e) => e instanceof NotThree && e.off && /paused right now/.test(e.message));
+    await assert.rejects(frame(off, pick({ who: [0, 1, 2], asked: true })), (e) => e instanceof NotThree && !e.off, "not there is still not there");
+    const n = asked; assert.ok((await frame(two)).two); assert.equal(asked, n, "two people: never asked");
+    // The site can't be reached: the same as off.
+    const real = globalThis.fetch; globalThis.fetch = (async () => { throw new Error("no line"); }) as never;
+    try { threeSwitch.on = reallyAsk; assert.ok(!(await frame(f)).all); } finally { globalThis.fetch = real; }
+  } finally { threeSwitch.on = async () => true; }
 });
 
 // Flat colors, a white square on each: where it lands is known exactly.

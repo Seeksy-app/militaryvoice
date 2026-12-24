@@ -27,6 +27,17 @@ test("three people, there and back", { skip: !DB && "set MV_METER_DB to a throwa
     const done = async (id: number) => { await db.update(s.clips).set({ editStatus: "" }).where(eq(s.clips.id, id)); }, row = async (id: number) => (await storage.getClip(id))!, wait = () => new Promise((r) => setTimeout(r, 5));
     const P = [{ x: 0, y: 0, w: 0.5, h: 0.5 }, { x: 0.5, y: 0, w: 0.5, h: 0.5 }, { x: 0.25, y: 0.5, w: 0.5, h: 0.5 }], F = P.map((p) => [{ x: p.x + 0.25, y: p.y + 0.25, h: 0.4 }]), seen = (people: unknown) => ({ width: 1280, height: 720, cuts: false, people });
 
+    // The switch: off until somebody turns it on, and the worker and the page both hear it.
+    await storage.setSetting("clip-three", ""); const before3 = await make(8), url3 = `/api/host/clips/${before3.id}`;
+    assert.equal((await call("GET", "/api/agent/clip-three")).body.on, false); assert.equal((await call("GET", `${url3}/source`)).body.three, false);
+    for (const x of [{ view: "all" }, { view: "both", pair: [0, 1] }]) { const no = await call("PUT", `${url3}/edit`, x); assert.equal(no.status, 400); assert.equal(no.body.part, "view"); assert.match(no.body.message, /paused right now/); }
+    assert.equal((await row(before3.id)).editStatus, "");
+    assert.equal((await call("POST", "/api/admin/clip-thumbs", { three: true })).body.three, true); assert.equal((await call("GET", "/api/agent/clip-three")).body.on, true); assert.equal((await call("GET", `${url3}/source`)).body.three, true); assert.equal((await call("GET", "/api/admin/clip-thumbs")).body.three, true);
+    // A clip that shows two of three, changed while it's off: the video and the choice stay, with the reason.
+    await call("POST", "/api/agent/clip-framing", { clipId: before3.id, seen: seen(P), auto: { square: F }, all: { square: F } }); await call("PUT", `${url3}/edit`, { view: "both", pair: [1, 2] });
+    assert.match((await call("POST", "/api/agent/clip-framing", { clipId: before3.id, notThree: true, off: true })).body.message, /paused right now/); await done(before3.id);
+    const held = (await call("GET", `${url3}/source`)).body; assert.match(held.why, /stays as it was/); assert.deepEqual([held.view, held.pair], ["both", [1, 2]]);
+
     // A new clip: the worker found three. Everyone shows without anybody choosing.
     const c = await make(1), at = `/api/host/clips/${c.id}`;
     assert.equal((await call("GET", `${at}/source`)).body.view, null, "nothing known yet");
@@ -87,5 +98,5 @@ test("three people, there and back", { skip: !DB && "set MV_METER_DB to a throwa
     got = (await call("GET", `/api/host/clips/${pair.id}/source`)).body; assert.equal(got.view, "both"); assert.ok(!("pair" in got), "two people: what the page gets is as it was"); assert.deepEqual(Object.keys(got.auto.square), ["both"]);
     const jobs = await claim();
     assert.deepEqual([jobs[lone.id].view, jobs[lone.id].auto.square.length], ["speaker", 1]); assert.deepEqual([jobs[pair.id].view, jobs[pair.id].auto.square.length, "pair" in jobs[pair.id]], ["both", 2, false]); assert.deepEqual([jobs[c.id].view, jobs[c.id].people.length], ["all", 3]);
-  } finally { await wipe(); server.close(); }
+  } finally { await storage.setSetting("clip-three", ""); await wipe(); server.close(); }
 });
