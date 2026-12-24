@@ -373,7 +373,7 @@ export function registerRoomStage(app: Express, requireHostSession: RequestHandl
       // (Andrew via UI/UX, 20 Dec). An empty value removes it when they go backstage.
       await rooms().updateParticipant(roomOf(got.row), identity, { attributes: { stage: on ? "on" : "off", onStageAt: on ? String(Date.now()) : "" } });
       // Separate tracks (Pro): their own recording starts on stage and stops backstage. Never throws.
-      await onStageChange(got.row, { identity, name: them.name, attributes: them.attributes }, on);
+      await onStageChange(got.row, { identity, name: them.name, attributes: them.attributes, tracks: them.tracks }, on);
     } catch {
       // The move didn't happen, so a refresh shouldn't act as if it had.
       if (!on && isHostIdentity(identity, got.row.id)) await rememberHostStage(got.row.id, true).catch(() => {});

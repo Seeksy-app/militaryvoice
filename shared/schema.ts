@@ -3873,7 +3873,7 @@ export type MediaCheckRow = typeof mediaChecks.$inferSelect;
 /**
  * Separate tracks per person (Andrew, 22 Dec 2026: "Pro only"; server/recordingTracks.ts). One row per LiveKit egress
  * that belongs to a studio recording: role "main" is the recording's own composite (one per recording, the timeline the
- * others are lined up on), role "person" is one stretch of one person on stage (a participant egress). Someone who goes
+ * others are lined up on), role "person" is one stretch of one person on stage (one mic track, or their camera and mic). Someone who goes
  * backstage and comes back, or leaves and rejoins, gets another "person" row (part 2, 3…); the worker pads and lines
  * the parts up into one file per person. The main row also carries the alignment job and the zip.
  */
@@ -3890,7 +3890,10 @@ export const recordingTracks = pgTable("recording_tracks", {
   name: text("name").notNull().default(""),
   /** One file per person: the owner is "owner", a guest is their name, an extra camera "cam:<name>" (shared/tracks.ts). */
   person: text("person").notNull().default(""),
-  /** av | video (an extra camera has no sound, so no WAV). */
+  /**
+   * Person rows: av (camera and mic, one MP4) | video (an extra camera: no sound, so no WAV) | audio (one mic track, OGG).
+   * Main row: audio when this recording takes mics only, av when the host ticked "Also record each person's camera".
+   */
   kind: text("kind").notNull().default("av"),
   /** The raw file LiveKit writes, in the recordings bucket. */
   path: text("path").notNull().default(""),

@@ -7,6 +7,7 @@ import {
   EncodedFileType,
   EncodingOptionsPreset,
   EncodingOptions,
+  StartEgressRequest,
   AudioCodec,
   VideoCodec,
   WebhookReceiver,
@@ -327,6 +328,27 @@ export async function startSegmentRecording(
 export async function startPersonRecording(room: string, identity: string, filepath: string): Promise<string> {
   const info = await egress().startParticipantEgress(room, identity, { file: mp4Output(filepath) }, { encodingOptions: EncodingOptionsPreset.H264_720P_30 });
   return info.egressId;
+}
+
+/** One mic, copied as it arrives (no transcoding) into an Ogg file. Exported so a test can read exactly what we ask for. */
+export function micRecordingRequest(room: string, trackSid: string, filepath: string): StartEgressRequest {
+  return new StartEgressRequest({
+    roomName: room,
+    source: { case: "media", value: { audio: { routes: [{ match: { case: "trackId", value: trackSid } }] } } },
+    // Passthrough takes one track by its id and a file with no type set: LiveKit picks Ogg for a mic.
+    encoding: { case: "preset", value: EncodingOptionsPreset.PASSTHROUGH },
+    outputs: [{ config: { case: "file", value: { filepath, disableManifest: true } } }],
+    storage: { provider: { case: "s3", value: s3Upload() } },
+  });
+}
+
+/**
+ * One person's mic on its own (separate tracks without cameras, Andrew 22 Dec: "Audio + video opt-in"). LiveKit's newer
+ * egress call: StartTrackEgress, which did this before, is on its way out. It ends by itself when the mic is unpublished
+ * or they leave; stopEgressById ends it sooner.
+ */
+export async function startMicRecording(room: string, trackSid: string, filepath: string): Promise<string> {
+  return (await egress().startEgress(micRecordingRequest(room, trackSid, filepath))).egressId;
 }
 
 /**

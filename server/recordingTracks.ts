@@ -1,13 +1,21 @@
 // Separate tracks per person (Andrew, 22 Dec 2026: "Pro only"; plan: separate-tracks-scope.md in the shared notes).
 //
-// While a My Studio recording runs, everyone on stage also gets a recording of their own: a LiveKit participant egress
-// (their camera and mic as LiveKit received them, 720p MP4) next to the composite. Each stretch on stage is a part:
+// While a My Studio recording runs, everyone on stage also gets a recording of their own next to the composite. What is
+// recorded is the host's choice before they record (Andrew, 22 Dec: "Audio + video opt-in"), and holds for the recording:
+//   - Always: each person's mic, copied as it arrives into an Ogg file (one LiveKit track egress per mic).
+//   - "Also record each person's camera" ticked: a participant egress each instead (camera and mic, 720p MP4), and the
+//     extra cameras too.
+// Each stretch on stage is a part:
 //   - Record pressed: a part for everyone already on stage (startTracks, from myStudio.ts).
 //   - Someone joins on stage (the owner, an extra camera) while it records: a part (participant_joined webhook).
+//   - A mic is published, or published again after a dropped connection: a part (track_published webhook). Muting
+//     isn't a new part: the mic stays published and LiveKit keeps the time.
 //   - A guest brought on stage: a part; sent backstage: their part stops (onStageChange, from roomStage.ts).
 //   - They leave: LiveKit ends their part by itself.
-//   - The recording stops (any way: the button, the empty-studio pass, a crash): the composite's egress_ended stops
-//     every part still running.
+//   - The recording stops: the button stops every part (stopTracks). Any other way (a crash), the composite's
+//     egress_ended stops every part still running.
+// LiveKit's webhooks reach us again (22 Dec), but nothing depends on them, since one can still go missing: about every 20 seconds
+// reconcileTracks looks at the room itself, starts what's missing, stops what's over and files what ended.
 // Each part's own start time (LiveKit's file timestamps) puts it on the composite's timeline. The clip worker
 // (agent/tracksAlign.ts) checks that against the sound, pads every person's parts into one file the length of the
 // recording, makes a WAV of each, and a zip of the WAVs. The host downloads them from the recording in their Library.
@@ -15,16 +23,17 @@
 // Who: setting tracks:mode = "off" (default: nobody) | "pro" (Pro plans, comped Pro, the owner's accounts and admins).
 // One account: tracks:<email> = "on" | "off" beats the mode either way, so Scale can be added per account or all at once
 // later, and a test studio can be switched on alone while the mode is off.
-// Cost: each part is a LiveKit egress, billed like the composite (about N people + 1 recordings' worth of minutes).
+// Cost (LiveKit's list, 22 Dec): a mic on its own is $0.001 a minute, a person's camera and mic $0.02 a minute like the
+// composite. An hour with 3 people is about 18 cents for the mics, or $3.60 with cameras.
 import type { Express, Request, RequestHandler } from "express";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db, inTransaction, schemaIsReady, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
-import { egressInfoById, isLiveKitConfigured, rooms, startPersonRecording, stopEgressById } from "./livekit.js";
+import { egressInfoById, isLiveKitConfigured, rooms, startMicRecording, startPersonRecording, stopEgressById } from "./livekit.js";
 import { signedRecordingDownload, signedRecordingUrl } from "./recordingStorage.js";
 import { isOwnerAccount, planKeyOf } from "./studioHours.js";
 import { personalStudios, recordingTracks, type PersonalStudioRow, type RecordingTrackRow } from "../shared/schema.js";
-import { isExtraCamera, isTrackPerson, nsToMs, personKey, trackFileName, TRACKS_MODES, type RecordingTracks, type TracksMode } from "../shared/tracks.js";
+import { isExtraCamera, isTrackPerson, micTracksOf, nsToMs, personKey, trackFileName, trackSidOf, TRACKS_MODES, type RecordingTracks, type StudioTracks, type TracksMode } from "../shared/tracks.js";
 
 const MODE_KEY = "tracks:mode";
 const norm = (e: string) => e.trim().toLowerCase();
@@ -35,6 +44,8 @@ const WAIT_MS = 10 * 60_000;
 /** A line-up the worker took and never reported comes back after this long, up to MAX_ATTEMPTS times. */
 const STALE_MS = 90 * 60_000;
 const MAX_ATTEMPTS = 3;
+/** Someone whose track won't start is tried this many times in one recording, so a refusal can't repeat every 20 seconds. */
+const MAX_FAILS = 3;
 const KEY_OK = /^clean\/[\w.-]{1,200}$/;
 
 export async function tracksMode(): Promise<TracksMode> {
@@ -42,11 +53,14 @@ export async function tracksMode(): Promise<TracksMode> {
   return (TRACKS_MODES as readonly string[]).includes(v) ? (v as TracksMode) : "off";
 }
 
+/** This account's own switch, which beats the mode: "on" | "off" | "" (follow the mode). */
+const ownSwitch = async (email: string) => ((await storage.getSetting(`tracks:${email}`)) || "").trim().toLowerCase();
+
 /** Whether this account's recordings get a track per person. */
 export async function tracksOnFor(emailIn: string): Promise<boolean> {
   const email = norm(emailIn);
   if (!email) return false;
-  const own = ((await storage.getSetting(`tracks:${email}`).catch(() => "")) || "").trim().toLowerCase();
+  const own = await ownSwitch(email).catch(() => "");
   if (own === "on") return true;
   if (own === "off") return false;
   if ((await tracksMode()) !== "pro") return false;
@@ -55,7 +69,43 @@ export async function tracksOnFor(emailIn: string): Promise<boolean> {
   return (await planKeyOf(email)) === "pro";
 }
 
-type Person = { identity: string; name?: string; attributes?: Record<string, string> | { [k: string]: string } };
+// ---- "Also record each person's camera" -------------------------------------
+// One tick per studio, kept for the next recordings. It only counts while the account gets separate tracks, and it's
+// forgotten when they leave Pro, so coming back starts unticked.
+const videoKey = (studioId: number) => `tracks-video:${studioId}`;
+
+/** What the Studio shows and the recorder does. The same answer everywhere, so the guest's page never says otherwise. */
+export async function studioTracks(s: { id: number; ownerEmail: string }): Promise<StudioTracks> {
+  const [on, saved] = await Promise.all([tracksOnFor(s.ownerEmail), storage.getSetting(videoKey(s.id)).catch(() => "")]);
+  if (saved === "on" && !on) await forgetCameras(s.ownerEmail).catch(() => {});
+  return { on, video: on && saved === "on" };
+}
+
+/** The host's box. For an account without separate tracks nothing is saved, and the answer says so. */
+export async function setTracksVideo(s: { id: number; ownerEmail: string }, video: boolean): Promise<StudioTracks> {
+  if (!(await tracksOnFor(s.ownerEmail))) return { on: false, video: false };
+  await storage.setSetting(videoKey(s.id), video ? "on" : "");
+  return { on: true, video };
+}
+
+/**
+ * Untick the box of an account that isn't on Pro any more (Stripe's webhook, and any read that finds it). The mode being
+ * off, or a database that didn't answer, is not leaving Pro: the subscription is read here so a failure throws and the tick stays.
+ */
+export async function forgetCameras(emailIn: string): Promise<void> {
+  const email = norm(emailIn);
+  if (!email || isOwnerAccount(email) || (await ownSwitch(email)) === "on" || (await storage.isAdminEmail(email))) return;
+  const sub = await storage.getSubscription(email);
+  if (sub?.plan === "pro" && ["active", "trialing", "past_due"].includes(sub.status)) return;
+  await schemaIsReady();
+  const [s] = await db.select({ id: personalStudios.id }).from(personalStudios).where(eq(personalStudios.ownerEmail, email)).limit(1);
+  if (s && (await storage.getSetting(videoKey(s.id)))) await storage.setSetting(videoKey(s.id), "");
+}
+
+type Person = {
+  identity: string; name?: string; attributes?: Record<string, string> | { [k: string]: string };
+  tracks?: { sid?: string; type?: unknown; source?: unknown }[];
+};
 const onStage = (p: Person) => (p.attributes as Record<string, string> | undefined)?.stage !== "off";
 const slug = (s: string) => s.replace(/^[a-z]+:/, "").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "").slice(0, 40) || "person";
 
@@ -67,35 +117,53 @@ async function mainFor(recordingEgressId: string): Promise<RecordingTrackRow | u
 }
 
 /**
- * A part for this person, unless one is already running for them. The check and the row are one step under a lock, so
- * the Record button, the join webhook and the stage button can't start two parts for the same person at once.
+ * What this recording takes of someone on stage: each mic they have published, or, with cameras on, the person whole.
+ * Nothing yet for someone whose mic isn't published: the next look at the room finds it.
  */
 async function startPart(main: RecordingTrackRow, p: Person, endingIds: number[] = []): Promise<void> {
   if (!isTrackPerson(p.identity, main.studioId) || !onStage(p)) return;
+  if (main.kind !== "audio") return startOne(main, p, "", endingIds);
+  if (isExtraCamera(p.identity)) return;
+  await Promise.all(micTracksOf(p).map((sid) => startOne(main, p, sid, endingIds)));
+}
+
+/**
+ * One part, unless it's already running. The check and the row are one step under a lock, so the Record button, the
+ * webhooks, the stage button and the look at the room can't start two parts for the same person at once.
+ * micSid: the mic track to copy; "" records their camera and mic together.
+ */
+async function startOne(main: RecordingTrackRow, p: Person, micSid: string, endingIds: number[]): Promise<void> {
   const name = String(p.name || "").trim().slice(0, 60) || (isExtraCamera(p.identity) ? "Camera" : "Guest");
   const person = personKey(p.identity, name, main.studioId);
-  const kind = isExtraCamera(p.identity) ? "video" : "av";
+  const kind = micSid ? "audio" : isExtraCamera(p.identity) ? "video" : "av";
   const placeholder = `starting-${p.identity}`;
   const row = await inTransaction(async (tx) => {
     const q = tx as unknown as typeof db;
     await q.execute(sql`SELECT pg_advisory_xact_lock(48231, hashtext(${`${main.recordingId}:${p.identity}`}))`);
     // A part LiveKit is already ending (they were just sent backstage) doesn't count: it's filed when LiveKit reports it.
-    const running = (await q.select({ id: recordingTracks.id }).from(recordingTracks)
-      .where(and(eq(recordingTracks.recordingId, main.recordingId), eq(recordingTracks.identity, p.identity), eq(recordingTracks.status, "recording"))))
-      .filter((r) => !endingIds.includes(r.id));
-    if (running.length) return null;
+    // A mic published again (a dropped connection) is a new track, so the old one's part doesn't count either.
+    const theirs = (await q.select({ id: recordingTracks.id, status: recordingTracks.status, path: recordingTracks.path }).from(recordingTracks)
+      .where(and(eq(recordingTracks.recordingId, main.recordingId), eq(recordingTracks.role, "person"), eq(recordingTracks.identity, p.identity))))
+      .filter((r) => trackSidOf(r.path) === micSid);
+    if (theirs.some((r) => r.status === "recording" && !endingIds.includes(r.id))) return null;
+    if (theirs.filter((r) => r.status === "failed").length >= MAX_FAILS) return null;
     const [{ n }] = (await q.execute(sql`select count(*)::int as n from recording_tracks where recording_id = ${main.recordingId} and person = ${person} and role = 'person'`)) as unknown as { n: number }[];
     const part = Number(n) + 1;
     const [made] = await q.insert(recordingTracks).values({
       recordingId: main.recordingId, studioId: main.studioId, role: "person", egressId: placeholder, identity: p.identity, name, person, kind,
-      path: `${main.path}/tracks/raw/${slug(person)}-part${part}-${p.identity}.mp4`, status: "recording", createdAt: now(),
+      path: `${main.path}/tracks/raw/${slug(person)}-part${part}-${p.identity}${micSid ? `-${micSid}.ogg` : ".mp4"}`, status: "recording", createdAt: now(),
     }).returning();
     return made;
   });
   if (!row) return;
   try {
-    const egressId = await startPersonRecording(roomOf(main.studioId), p.identity, row.path);
+    const egressId = micSid
+      ? await startMicRecording(roomOf(main.studioId), micSid, row.path)
+      : await startPersonRecording(roomOf(main.studioId), p.identity, row.path);
     await db.update(recordingTracks).set({ egressId }).where(eq(recordingTracks.id, row.id));
+    // The recording ended while this one was starting: nothing else would stop it for ten minutes.
+    const [m] = await db.select({ status: recordingTracks.status }).from(recordingTracks).where(eq(recordingTracks.id, main.id)).limit(1);
+    if (m && m.status !== "recording") await stopEgressById(egressId).catch(() => {});
   } catch (err) {
     console.warn(`[tracks] ${main.recordingId}: couldn't start ${p.identity}'s track:`, (err as Error).message);
     await db.update(recordingTracks).set({ status: "failed", error: String((err as Error).message).slice(0, 300), endedAt: now() }).where(eq(recordingTracks.id, row.id));
@@ -108,15 +176,58 @@ async function startPart(main: RecordingTrackRow, p: Person, endingIds: number[]
  */
 export async function startTracks(s: PersonalStudioRow, recordingId: number, mainEgressId: string, filepath: string): Promise<void> {
   try {
-    if (!isLiveKitConfigured() || !(await tracksOnFor(s.ownerEmail))) return;
+    if (!isLiveKitConfigured()) return;
+    const want = await studioTracks(s);
+    if (!want.on) return;
     await schemaIsReady();
     const [main] = await db.insert(recordingTracks).values({
-      recordingId, studioId: s.id, role: "main", egressId: mainEgressId, path: filepath.replace(/\.mp4$/, ""), status: "recording", createdAt: now(),
+      // The box as it stands now holds for the whole recording.
+      recordingId, studioId: s.id, role: "main", kind: want.video ? "av" : "audio", egressId: mainEgressId, path: filepath.replace(/\.mp4$/, ""), status: "recording", createdAt: now(),
     }).returning();
     const people = await rooms().listParticipants(roomOf(s.id));
-    await Promise.all(people.map((p) => startPart(main, { identity: p.identity, name: p.name, attributes: p.attributes })));
+    await Promise.all(people.map((p) => startPart(main, p)));
   } catch (err) {
     console.error(`[tracks] studio ${s.id}: separate tracks didn't start:`, err);
+  }
+}
+
+/** Stop was pressed (or the empty studio was ended): every part stops now, not when we next hear from LiveKit. Never throws. */
+export async function stopTracks(mainEgressId: string): Promise<void> {
+  try {
+    const main = await mainFor(mainEgressId);
+    if (!main) return;
+    const running = await db.select().from(recordingTracks)
+      .where(and(eq(recordingTracks.recordingId, main.recordingId), eq(recordingTracks.role, "person"), eq(recordingTracks.status, "recording")));
+    await Promise.all(running.filter((r) => !r.egressId.startsWith("starting-")).map((r) => stopEgressById(r.egressId).catch(() => {})));
+  } catch (err) {
+    console.error("[tracks] stopping the parts failed:", err);
+  }
+}
+
+/** A part younger than this isn't checked against the room yet: LiveKit may not list its mic for a moment. */
+const SETTLE_MS = 10_000;
+/**
+ * One look at a recording studio's room: a part for everyone on stage who has none (they joined, came back, or
+ * published their mic since), and a stop for any mic that's gone or backstage. Never throws.
+ */
+async function syncRoom(main: RecordingTrackRow): Promise<void> {
+  try {
+    const [s] = await db.select().from(personalStudios).where(eq(personalStudios.id, main.studioId)).limit(1);
+    if (!s || s.recordingEgressId !== main.egressId) return;
+    // The rows before the room, so a mic published in between is never taken for one that's gone.
+    const running = await db.select().from(recordingTracks)
+      .where(and(eq(recordingTracks.recordingId, main.recordingId), eq(recordingTracks.role, "person"), eq(recordingTracks.status, "recording")));
+    const people = await rooms().listParticipants(roomOf(main.studioId));
+    await Promise.all(people.map((p) => startPart(main, p)));
+    if (main.kind !== "audio") return;
+    const live = new Set(people.filter((p) => isTrackPerson(p.identity, main.studioId) && onStage(p)).flatMap((p) => micTracksOf(p)));
+    for (const r of running) {
+      const sid = trackSidOf(r.path);
+      if (!sid || live.has(sid) || r.egressId.startsWith("starting-") || Date.now() - Date.parse(r.createdAt) < SETTLE_MS) continue;
+      await stopEgressById(r.egressId).catch(() => {});
+    }
+  } catch (err) {
+    console.warn(`[tracks] ${main.recordingId}: couldn't look at the room:`, (err as Error).message);
   }
 }
 
@@ -130,8 +241,8 @@ export async function onStageChange(s: PersonalStudioRow, p: Person, on: boolean
     const running = await db.select().from(recordingTracks)
       .where(and(eq(recordingTracks.recordingId, main.recordingId), eq(recordingTracks.identity, p.identity), eq(recordingTracks.status, "recording")));
     if (on) {
-      // Back on stage soon after going backstage (live test, 22 Dec): their last part is still ending, and no webhook
-      // tells us when it's done. Ask LiveKit; one that's ending or ended doesn't stop a new part, and an ended one is filed now.
+      // Back on stage soon after going backstage (live test, 22 Dec): their last part is still ending, and a webhook may never
+      // tell us when it's done. Ask LiveKit; one that's ending or ended doesn't stop a new part, and an ended one is filed now.
       const ending: number[] = [];
       for (const r of running) {
         if (r.egressId.startsWith("starting-")) continue;
@@ -158,9 +269,14 @@ type WebhookLike = {
   };
 };
 
-/** participant_joined: someone on stage came in while their studio records with tracks (the owner, an extra camera). */
+/**
+ * participant_joined: someone on stage came in while their studio records with tracks (the owner, an extra camera).
+ * track_published / track_unpublished: a mic came or went, when mics are recorded on their own. LiveKit's track events
+ * don't say whether that person is on stage, so those look at the room.
+ */
 export async function onTracksJoin(event: WebhookLike): Promise<void> {
-  if (event.event !== "participant_joined") return;
+  const mic = event.event === "track_published" || event.event === "track_unpublished";
+  if (event.event !== "participant_joined" && !mic) return;
   const m = /^my-(\d+)$/.exec(event.room?.name ?? "");
   const identity = event.participant?.identity ?? "";
   if (!m || !identity) return;
@@ -170,6 +286,7 @@ export async function onTracksJoin(event: WebhookLike): Promise<void> {
   const [s] = await db.select().from(personalStudios).where(eq(personalStudios.id, studioId)).limit(1);
   if (!s?.recordingEgressId) return;
   const main = await mainFor(s.recordingEgressId);
+  if (mic) return main?.kind === "audio" ? syncRoom(main) : undefined;
   if (main) await startPart(main, { identity, name: event.participant?.name, attributes: event.participant?.attributes });
 }
 
@@ -205,6 +322,8 @@ export async function onTracksEgressEnded(event: WebhookLike): Promise<"main" | 
     // The composite's own file, so the worker can line the parts up on it: the key LiveKit reports (what the recording
     // row keeps too), or the path we asked for when its file list comes back empty.
     ...(row.role === "main" ? { path: file?.filename ? String(file.filename) : `${row.path}.mp4` } : {}),
+    // A copied mic's file type is LiveKit's to pick, so its name can come back different from the one we asked for.
+    ...(row.kind === "audio" && row.role === "person" && file?.filename ? { path: String(file.filename) } : {}),
     error: ok ? "" : String(info.error ?? "The track stopped without saving.").slice(0, 300),
     endedAt: now(),
     ...(row.role === "main" ? { alignStatus: "waiting" } : {}),
@@ -219,10 +338,11 @@ export async function onTracksEgressEnded(event: WebhookLike): Promise<"main" | 
 }
 
 /**
- * LiveKit's webhooks don't reach us (live test, 22 Dec: none arrived for the whole recording), so every track still
+ * LiveKit's webhooks can go missing (live test, 22 Dec: none arrived for a whole recording), so every track still
  * marked recording is checked against LiveKit itself and filed the way its egress_ended would have filed it. Composites
- * first (that stops their parts), parts on the next pass. From the worker's claim (at most every 20 s per instance),
- * the admin view and the 15-minute reconcile. Returns how many it filed. Never throws.
+ * first (that stops their parts), parts on the next pass. A recording still running gets a look at its room (syncRoom),
+ * for the joins and mics no webhook told us about. From the worker's claim (at most every 20 s per instance), the
+ * studio's minute cron, the admin view and the 15-minute reconcile. Returns how many it filed. Never throws.
  */
 let lastSweep = 0;
 export async function reconcileTracks(force = false): Promise<number> {
@@ -237,7 +357,11 @@ export async function reconcileTracks(force = false): Promise<number> {
       if (r.egressId.startsWith("starting-")) continue;
       const info = await egressInfoById(r.egressId).catch(() => null);
       // STARTING 0, ACTIVE 1, ENDING 2: not over yet. COMPLETE 3, FAILED 4, ABORTED 5, LIMIT_REACHED 6: over.
-      if (!info || Number(info.status) < 3) continue;
+      if (!info) continue;
+      if (Number(info.status) < 3) {
+        if (r.role === "main" && Number(info.status) < 2) await syncRoom(r);
+        continue;
+      }
       if (await onTracksEgressEnded({ event: "egress_ended", egressInfo: info as unknown as WebhookLike["egressInfo"] })) filed++;
     }
     return filed;
@@ -262,7 +386,7 @@ export type TracksJob = {
   mainUrl: string;
   mainStartMs: number;
   mainDurSec: number;
-  people: { person: string; name: string; kind: "av" | "video"; parts: { part: number; url: string; startMs: number; durationSec: number }[] }[];
+  people: { person: string; name: string; kind: "av" | "video" | "audio"; parts: { part: number; url: string; startMs: number; durationSec: number; spanSec: number }[] }[];
 };
 
 /** The next recording to line up, for the clip worker, or null. */
@@ -300,10 +424,14 @@ export async function claimTracksJob(): Promise<TracksJob | null> {
     if (r.status !== "done" || !r.path) continue;
     const startMs = nsToMs(r.startedNs);
     if (!startMs) continue;
-    const p = people.get(r.person) ?? { person: r.person, name: r.name, kind: "video" as "av" | "video", parts: [] };
+    const p = people.get(r.person) ?? { person: r.person, name: r.name, kind: (r.kind === "audio" ? "audio" : "video") as "av" | "video" | "audio", parts: [] };
     p.name = r.name || p.name;
     if (r.kind === "av") p.kind = "av";
-    p.parts.push({ part: p.parts.length + 1, url: await signedRecordingUrl(r.path, 12 * 3600), startMs, durationSec: r.durationSec });
+    p.parts.push({
+      part: p.parts.length + 1, url: await signedRecordingUrl(r.path, 12 * 3600), startMs, durationSec: r.durationSec,
+      // How long LiveKit was recording it. A mic that was muted at first has a shorter file than this.
+      spanSec: Math.max(0, Math.round(nsToMs(r.endedNs) - startMs) / 1000),
+    });
     people.set(r.person, p);
   }
   return {
@@ -339,6 +467,15 @@ function cleanReport(b: unknown): Report | null {
     zipKey: key(o.zipKey),
     notes: Array.isArray(o.notes) ? o.notes.slice(0, 20).map((n) => String(n).slice(0, 300)) : [],
   };
+}
+
+/** Which of these recordings have separate tracks, for the Library's rows (hasTracks). */
+export async function trackedRecordingIds(ids: number[]): Promise<Set<number>> {
+  if (!ids.length) return new Set();
+  await schemaIsReady();
+  const rows = await db.select({ id: recordingTracks.recordingId }).from(recordingTracks)
+    .where(and(eq(recordingTracks.role, "main"), inArray(recordingTracks.recordingId, ids)));
+  return new Set(rows.map((r) => r.id));
 }
 
 /** What the host sees for one of their recordings, with download links (signed, 6 h). Null: this recording has no tracks. */

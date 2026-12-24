@@ -74,7 +74,7 @@ import { camerasIn, FPS, whenOn, type Cam, type Known } from "./cameraCut.js";
 import { joinWords, savedOf, toSave, wordsIn, type Saved } from "./savedWords.js";
 import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, wideClear, wideSpot, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
-import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
+import { CHECK_MAX_MS, dropDoubles, FILL_GAPS, followOthers, KEEP_GAPS, nudge, padArgs, placePart, safeName, soundOf, stretchChecks, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
 const API_BASE = (process.env.API_BASE || "http://localhost:3000").replace(/\/+$/, "");
 const AGENT_TOKEN = process.env.AGENT_TOKEN || "";
@@ -3459,7 +3459,8 @@ async function handleRadioCut(job: Job): Promise<void> {
 
 /**
  * Separate tracks (Pro, 22 Dec 2026): each person's parts lined up on the composite and padded to its length, one MP4
- * and one WAV per person, and a zip of the WAVs. See agent/tracksAlign.ts. Never throws.
+ * and one WAV per person (the WAV alone when only mics were recorded), and a zip of the WAVs. See agent/tracksAlign.ts.
+ * Never throws.
  */
 async function handleTracks(job: Job): Promise<void> {
   const t = job.tracks!;
@@ -3484,41 +3485,66 @@ async function handleTracks(job: Job): Promise<void> {
     };
     // Each file's whole sound at 8 kHz, from its start (never a seek: see placePart). An hour is about 58 MB.
     let n = 0;
-    const sound = async (url: string) => {
+    const sound = async (url: string, fillGaps = false) => {
       const raw = path.join(dir, `env-${++n}.raw`);
-      await ffmpeg(["-i", url, "-vn", "-ac", "1", "-ar", "8000", "-f", "s16le", raw]).catch(() => {});
+      await ffmpeg([...(fillGaps ? KEEP_GAPS : []), "-i", url, "-vn", ...(fillGaps ? ["-af", `aresample=${FILL_GAPS}`] : []), "-ac", "1", "-ar", "8000", "-f", "s16le", raw]).catch(() => {});
       const buf = await fs.readFile(raw).catch(() => Buffer.alloc(0));
       await fs.rm(raw, { force: true }).catch(() => {});
       return soundOf(buf);
     };
     const mainEnv = timeline.mainUrl ? await sound(timeline.mainUrl) : null;
     const used = new Set<string>();
+    const notes: string[] = [];
     const out: { person: string; name: string; mp4Key: string; wavKey: string; durationSec: number; offsets: PartOffset[]; wav: string | null }[] = [];
+    // Everyone is placed first, so a part with no match of its own can go by the others.
+    const people = [];
     for (const p of t.people) {
       const placed = [];
       for (const part of p.parts) {
         const has = await probe(part.url);
-        const withSound = has.a && p.kind === "av";
-        const off = placePart(part, timeline.mainStartMs, withSound && mainEnv ? await sound(part.url) : null, mainEnv);
-        placed.push({ url: part.url, at: off.usedSec, durationSec: part.durationSec, hasVideo: has.v, hasAudio: withSound, off });
-        console.log(`${tag}: ${p.name} part ${part.part}: stamp ${off.stampSec}s, sound ${off.soundSec ?? "-"}s (score ${off.score}), using ${off.how}`);
+        const mic = p.kind === "audio";
+        const withSound = has.a && p.kind !== "video";
+        // A copied mic starts with the first sound it sent, so its own length says how late that was.
+        const fileSec = mic && withSound ? Number((await run("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", part.url]).catch(() => "")).trim()) || 0 : 0;
+        const late = fileSec > 0 && part.spanSec ? Math.max(0, part.spanSec - fileSec) : 0;
+        const env = withSound && mainEnv ? await sound(part.url, mic) : null;
+        const off = placePart(part, timeline.mainStartMs, env, mainEnv, late);
+        placed.push({ url: part.url, durationSec: fileSec || part.durationSec, hasVideo: has.v, hasAudio: withSound, fillGaps: mic, off, env });
       }
-      const kept = dropDoubles(placed);
+      people.push({ p, placed });
+    }
+    followOthers(people.flatMap((x) => x.placed.map((y) => y.off)));
+    for (const { p, placed } of people) {
+      for (const { off, env } of placed) {
+        off.checks = stretchChecks(env, mainEnv, off.usedSec);
+        const by = nudge(off);
+        if (by) {
+          off.usedSec = Math.round((off.usedSec + by) * 1000) / 1000;
+          off.checks = stretchChecks(env, mainEnv, off.usedSec);
+        }
+        const slip = off.checks.filter((c) => c.offMs !== null && Math.abs(c.offMs) > CHECK_MAX_MS);
+        if (slip.length) notes.push(`${p.name} part ${off.part} slips: ${slip.map((c) => `${c.offMs} ms at ${Math.round(c.atSec)} s`).join(", ")}`);
+        console.log(`${tag}: ${p.name} part ${off.part}: stamp ${off.stampSec}s, sound ${off.soundSec ?? "-"}s (score ${off.score}), using ${off.how}, ${off.usedSec}s`);
+      }
+      const kept = dropDoubles(placed.map((x) => ({ ...x, at: x.off.usedSec })));
       if (!kept.length) continue;
+      if (p.kind === "audio" && !kept.some((k) => k.hasAudio)) {
+        notes.push(`${p.name}'s mic never sent any sound, so there's no file for them`);
+        continue;
+      }
       let base = safeName(p.name);
       for (let i = 2; used.has(base); i++) base = `${safeName(p.name)}-${i}`;
       used.add(base);
-      const mp4 = path.join(dir, `${base}.mp4`);
+      const mp4 = p.kind === "audio" ? null : path.join(dir, `${base}.mp4`);
       const wav = kept.some((k) => k.hasAudio) ? path.join(dir, `${base}.wav`) : null;
       await ffmpeg(padArgs(kept, durSec, { mp4, wav }));
-      const mp4Key = await uploadBig(mp4, "video/mp4");
+      const mp4Key = mp4 ? await uploadBig(mp4, "video/mp4") : "";
       const wavKey = wav ? await uploadBig(wav, "audio/wav") : "";
-      await fs.rm(mp4, { force: true }).catch(() => {});
+      if (mp4) await fs.rm(mp4, { force: true }).catch(() => {});
       out.push({ person: p.person, name: p.name, mp4Key, wavKey, durationSec: Math.round(durSec), offsets: placed.map((x) => x.off), wav });
     }
     // One zip of the WAVs, when it fits in a single upload.
     let zipKey = "";
-    const notes: string[] = [];
     const wavs = out.map((o) => o.wav).filter((w): w is string => !!w);
     if (wavs.length) {
       const zip = path.join(dir, "tracks.zip");

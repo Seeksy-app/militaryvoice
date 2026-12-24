@@ -3,8 +3,9 @@
 // Run: npx tsx --test script/tracks.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isExtraCamera, isTrackPerson, nsToMs, personKey, trackFileName } from "../shared/tracks.js";
-import { bestLag, dropDoubles, ENV_RATE, padArgs, placePart, trusted } from "../agent/tracksAlign.js";
+import { isExtraCamera, isTrackPerson, micTracksOf, nsToMs, personKey, trackFileName, trackSidOf } from "../shared/tracks.js";
+import { bestLag, dropDoubles, ENV_RATE, followOthers, nudge, padArgs, placePart, stretchChecks, trusted, type PartOffset } from "../agent/tracksAlign.js";
+import { micRecordingRequest } from "../server/livekit.js";
 
 test("who gets a track in studio 13", () => {
   assert.equal(isTrackPerson("owner-13-a1b2c3", 13), true);
@@ -112,4 +113,92 @@ test("the pad graph: parts placed, a head cut when a part began first, one MP4 a
   const cam = padArgs([{ url: "c.mp4", at: 2, hasVideo: true, hasAudio: false }], 40, { mp4: "cam.mp4", wav: null });
   assert.ok(!cam.join(" ").includes("amix"));
   assert.equal(cam.at(-1), "cam.mp4");
+});
+
+// ---- Sound only (Andrew, 22 Dec: "Audio + video opt-in"): each mic on its own, no camera.
+
+test("only published mics are recorded: not a camera, a shared screen's sound or a track with no id", () => {
+  const tracks = [
+    { sid: "TR_mic", type: 0, source: 2 }, { sid: "TR_named", type: "AUDIO", source: "MICROPHONE" }, { sid: "TR_cam", type: 1, source: 1 },
+    { sid: "TR_screen", type: 0, source: 4 }, { sid: "", type: 0, source: 2 },
+  ];
+  assert.deepEqual(micTracksOf({ tracks }), ["TR_mic", "TR_named"]);
+  assert.deepEqual(micTracksOf({}), []);
+  assert.equal(trackSidOf("personal/13/x/tracks/raw/sam-rivera-part2-guest-0a1b2c-TR_abC12.ogg"), "TR_abC12");
+  assert.equal(trackSidOf("personal/13/x/tracks/raw/owner-part1-owner-13-a1b2c3.mp4"), "");
+});
+
+test("what we ask LiveKit for: one mic by its id, copied as it is, no file type named", () => {
+  let j: Record<string, any>;
+  try { j = micRecordingRequest("my-13", "TR_mic", "a/b-TR_mic.ogg").toJson() as Record<string, any>; } catch (err) {
+    // No recording storage on this machine: the request can't be built, which is what the server says too.
+    assert.match((err as Error).message, /storage/);
+    return;
+  }
+  assert.equal(j.preset, "PASSTHROUGH");
+  assert.deepEqual(j.media.audio.routes, [{ trackId: "TR_mic" }]);
+  assert.equal(j.outputs[0].file.fileType, undefined);
+});
+
+test("placePart: muted at first, so the file starts late: found by its sound, 21 s after the stamp", () => {
+  const main = hits(75 * ENV_RATE, 5);
+  const part = main.slice(23.25 * ENV_RATE);
+  const off = placePart({ part: 1, url: "", startMs: 1_001_600, durationSec: 73, spanSec: 73.4 }, 1_000_000, part, main, 73.4 - 51.75);
+  assert.equal(off.how, "sound", JSON.stringify(off));
+  assert.equal(off.usedSec, 23.25);
+  // Nothing to match: the file runs up to the end of its part, not from the start.
+  const quiet = placePart({ part: 1, url: "", startMs: 1_001_600, durationSec: 73 }, 1_000_000, null, main, 21.65);
+  assert.equal(quiet.how, "end");
+  assert.equal(quiet.usedSec, 23.25);
+  // LiveKit's times are up to 1.5 s out for a file that lost nothing: that isn't a late start.
+  assert.equal(placePart({ part: 1, url: "", startMs: 1_001_600, durationSec: 73 }, 1_000_000, null, main, 1.5).usedSec, 1.6);
+});
+
+test("stretchChecks: right all the way is 0, and a slip after a mute shows", () => {
+  const main = hits(90 * ENV_RATE, 5);
+  const good = main.slice(2 * ENV_RATE, 88 * ENV_RATE);
+  assert.deepEqual(stretchChecks(good, main, 2).map((c) => c.offMs), [0, 0, 0]);
+  // From 45 s on, everything is 40 ms early.
+  const slipped = good.slice();
+  slipped.set(good.subarray(45 * ENV_RATE + 8), 45 * ENV_RATE);
+  const c = stretchChecks(slipped, main, 2).map((x) => x.offMs);
+  assert.equal(c[0], 0);
+  assert.equal(c[2], 40);
+  assert.deepEqual(stretchChecks(null, main, 2), []);
+});
+
+test("a part with no match goes by the others, unless they disagree", () => {
+  const off = (how: PartOffset["how"], stampSec: number, usedSec: number): PartOffset => ({ part: 1, stampSec, soundSec: null, score: 0, usedSec, how });
+  const set = [off("sound", 1, 1.25), off("sound", 2, 2.27), off("stamp", 3, 3), off("end", 1, 20)];
+  followOthers(set);
+  assert.deepEqual(set.map((o) => [o.how, o.usedSec]), [["sound", 1.25], ["sound", 2.27], ["others", 3.25], ["others", 20.25]]);
+  const split = [off("sound", 1, 1.25), off("sound", 2, 1), off("stamp", 3, 3)];
+  followOthers(split);
+  assert.equal(split[2].usedSec, 3);
+  const alone = [off("stamp", 3, 3)];
+  followOthers(alone);
+  assert.equal(alone[0].how, "stamp");
+  // Someone found 21 s in was muted at first. That isn't the clock, so nobody else moves by it.
+  const late = [off("sound", 1.6, 23.25), off("stamp", 3, 3)];
+  followOthers(late);
+  assert.equal(late[1].usedSec, 3);
+});
+
+test("nudge: two stretches that agree move it; one, or two that don't, leave it", () => {
+  const o = (how: PartOffset["how"], ...ms: (number | null)[]): PartOffset => ({ part: 1, stampSec: 0, soundSec: null, score: 0, usedSec: 0, how, checks: ms.map((offMs) => ({ atSec: 0, offMs, score: 1 })) });
+  assert.equal(nudge(o("others", 20, null, 20)), 0.02);
+  assert.equal(nudge(o("others", 20, null, null)), 0);
+  assert.equal(nudge(o("others", 0, 40, 40)), 0);
+  assert.equal(nudge(o("sound", 20, 20, 20)), 0);
+});
+
+test("the pad graph for a mic: the WAV alone, and every gap in time kept", () => {
+  const args = padArgs([{ url: "a.ogg", at: 1.35, hasVideo: false, hasAudio: true, fillGaps: true }], 75, { mp4: null, wav: "out.wav" });
+  const line = args.join(" ");
+  assert.equal(args.indexOf("-dts_delta_threshold"), 0);
+  assert.match(line, /aresample=48000:async=1:min_hard_comp=0\.01/);
+  assert.ok(!/libx264|vout|\.mp4/.test(line));
+  assert.equal(args.at(-1), "out.wav");
+  // Camera recordings are read as before.
+  assert.ok(!padArgs([{ url: "a.mp4", at: 0, hasVideo: true, hasAudio: true }], 5, { mp4: "o.mp4", wav: "o.wav" }).join(" ").includes("async"));
 });

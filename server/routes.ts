@@ -239,7 +239,7 @@ import { registerSponsorFinder } from "./sponsorFinder.js";
 import { registerPodcastStats } from "./podcastStats.js";
 import { registerRadioLibrary, claimRadioShowCut } from "./radioLibrary.js";
 import { registerMediaCheck, claimMediaCheck } from "./mediaCheck.js";
-import { claimTracksJob, onTracksEgressEnded, onTracksJoin, reconcileTracks, registerRecordingTracks } from "./recordingTracks.js";
+import { claimTracksJob, forgetCameras, onTracksEgressEnded, onTracksJoin, reconcileTracks, registerRecordingTracks, trackedRecordingIds } from "./recordingTracks.js";
 import { voicedGuest } from "./voicedGuest.js";
 import { registerHosting, publishShowDrafts, keepUploadedArt, showEpisodesBySlug, useRecordingForDraft, startEpisodeFromRecording, listHostEpisodes, claimEpisodeAudio, claimEpisodeBookends, claimEpisodeStill, claimEpisodeVideo, podcastYouTubeAt, episodesTakeEdit, libraryVideoFor, bookendedIds, voicedProduction } from "./hosting.js";
 import { registerIntroOutro, INTRO_OUTRO_VOICES, handBookends } from "./introOutro.js";
@@ -3720,7 +3720,9 @@ export function registerRoutes(app: Express): void {
     const captioned = await captionedRecordingIds(list.map((r) => r.id));
     // Made with an intro and outro (an edit with the show's card or a guest card): the card says so (7 Dec 2026).
     const bookended = new Set(bookendedIds(all));
-    res.json(list.map((r) => ({ ...r, hasCaptions: captioned.has(r.id), withBookends: bookended.has(r.id) })));
+    // Separate tracks per person (22 Dec): the card offers them.
+    const tracked = await trackedRecordingIds(list.map((r) => r.id)).catch(() => new Set<number>());
+    res.json(list.map((r) => ({ ...r, hasCaptions: captioned.has(r.id), withBookends: bookended.has(r.id), ...(tracked.has(r.id) ? { hasTracks: true } : {}) })));
   });
 
   /** Library folders: the podcaster's own, for sorting episodes. */
@@ -10483,6 +10485,8 @@ export function registerRoutes(app: Express): void {
             email: state.email, plan: state.plan, interval: state.interval, status: state.status, customerId: state.customerId, subscriptionId: state.subscriptionId,
             periodStart: state.periodStart, periodEnd: state.periodEnd, overageCapCents: existing?.overageCapCents ?? DEFAULT_OVERAGE_CAP_CENTS,
           });
+          // Left Pro: "Also record each person's camera" is unticked, so coming back starts without it.
+          await forgetCameras(state.email).catch((e: any) => console.warn("[tracks] camera box not cleared:", e?.message));
           // Pro ended or came back: a Production bought on its own follows it, at the end of its own paid period.
           // Last, so a Stripe hiccup here only repeats this (Stripe retries; every step above is an upsert).
           await productionFollowsPro(obj, state, event.type === "customer.subscription.deleted", existing?.plan === "pro" || state.plan === "pro");
@@ -11273,7 +11277,7 @@ export function registerRoutes(app: Express): void {
     await onStreamInWebhook(event as never).catch((err) => console.error("Stream-in webhook failed:", err));
     // A Radio booking's own stream key: tag its participant so the program finds it.
     await onRadioFeedWebhook(event as never).catch((err) => console.error("Radio feed webhook failed:", err));
-    // Separate tracks (Pro, 22 Dec): someone on stage joining a studio that records gets a track; a track that ended is
+    // Separate tracks (Pro, 22 Dec): someone on stage joining a studio that records, or their mic coming on, gets a track; a track that ended is
     // filed. A person's track is not a recording, so it stops here; the composite carries on to be finished below.
     await onTracksJoin(event as never).catch((err) => console.error("Tracks join webhook failed:", err));
     const trackEnded = await onTracksEgressEnded(event as never).catch((err) => { console.error("Tracks egress webhook failed:", err); return null; });

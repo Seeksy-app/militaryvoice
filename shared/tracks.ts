@@ -11,6 +11,20 @@ export function isTrackPerson(identity: string, studioId: number): boolean {
 /** An extra camera (owner-<id>-cam-<hex>): picture only, so it gets a video file and no WAV. */
 export const isExtraCamera = (identity: string) => /^owner-\d+-cam-[a-f0-9]+$/.test(identity);
 
+/**
+ * The microphone tracks someone has published right now (LiveKit track ids), muted or not. With cameras off (Andrew,
+ * 22 Dec: "Audio + video opt-in") each of these is recorded on its own. Screen sound and clips aren't mics.
+ */
+export function micTracksOf(p: { tracks?: { sid?: string; type?: unknown; source?: unknown }[] }): string[] {
+  // LiveKit's numbers: type AUDIO 0, source MICROPHONE 2. The SDK gives numbers, a webhook's JSON may give names.
+  const audio = (t: unknown) => t === undefined || t === 0 || t === "AUDIO";
+  const mic = (s: unknown) => s === 2 || s === "MICROPHONE";
+  return (p.tracks ?? []).filter((t) => audio(t.type) && mic(t.source) && /^TR_\w+$/.test(t.sid ?? "")).map((t) => t.sid!);
+}
+
+/** The mic track a part's raw file came from: its id is the end of the file name (…-TR_abc123.ogg). "" for the others. */
+export const trackSidOf = (path: string): string => /-(TR_\w+)\.\w+$/.exec(path)?.[1] ?? "";
+
 const squash = (s: string) => s.normalize("NFKC").replace(/\s+/g, " ").trim().toLowerCase();
 
 /**
@@ -43,7 +57,15 @@ export function trackFileName(title: string, name: string, ext: "mp4" | "wav" | 
   return `${base}.${ext}`;
 }
 
-/** What the host's Library gets for one recording. */
+/** What the Studio reads: on = this account gets separate tracks; video = each person's camera is recorded too (the host's box). */
+export type StudioTracks = { on: boolean; video: boolean };
+export const TRACKS_HOST_ONLY = "The host chooses this.";
+export const TRACKS_WHILE_RECORDING = "It changes for your next recording.";
+
+/**
+ * What the host's Library gets for one recording. Sound only: videoUrl is null for everyone. An extra camera: audioUrl
+ * is null. Someone whose mic never sent any sound has no file and isn't listed.
+ */
 export type RecordingTracks = {
   status: "recording" | "processing" | "ready" | "failed";
   people: { person: string; name: string; videoUrl: string | null; audioUrl: string | null; durationSec: number }[];

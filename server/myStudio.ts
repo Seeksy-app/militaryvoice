@@ -25,7 +25,8 @@ import { notesOf, saveNotes } from "./studioNotes.js";
 import { closeStrayStudioSessions, studioHours, studioMayStart, syncStudioMeter } from "./studioHours.js";
 import { hostStageFor } from "./hostStage.js";
 import { captionSettings } from "./liveCaptions.js";
-import { startTracks } from "./recordingTracks.js";
+import { reconcileTracks, setTracksVideo, startTracks, stopTracks, studioTracks } from "./recordingTracks.js";
+import { TRACKS_HOST_ONLY, TRACKS_WHILE_RECORDING } from "../shared/tracks.js";
 import { SITE_ORIGIN } from "./origins.js";
 import { clearCohosts, cohostOnFor, cohostSeatFor, cohostsOf, registerStudioCohost, studioCohostOf, studioControl, studioEmailOf } from "./studioCohost.js";
 
@@ -125,6 +126,7 @@ export async function runStudioEmptyPass(nowMs = Date.now()): Promise<{ running:
     const recorded = !!s.recordingEgressId;
     if (live) await stopEgressById(s.liveEgressId).catch(() => {});
     if (recorded) await stopEgressById(s.recordingEgressId).catch(() => {});
+    if (recorded) await stopTracks(s.recordingEgressId);
     // The session ended when the studio emptied, not two minutes later.
     await endStudioSession(s.id, live ? "live" : "recorded", earliest(s.liveSince, s.recordingSince), since).catch((e) => console.warn("[studios] ended:", (e as Error).message));
     const [after] = await db.update(personalStudios).set({ ...(live ? { liveEgressId: "", liveSince: "", liveWatchUrl: "" } : {}), ...(recorded ? { recordingEgressId: "", recordingSince: "" } : {}) }).where(eq(personalStudios.id, s.id)).returning();
@@ -134,6 +136,8 @@ export async function runStudioEmptyPass(nowMs = Date.now()): Promise<{ running:
     await sendStudioLeftLiveEmail({ to: s.ownerEmail, studioName: await studioTitle(s.ownerEmail, s.id, s.name), live, recorded }).catch((err) => console.error("Left-studio email failed:", (err as Error).message));
     ended.push(s.id);
   }
+  // Separate tracks: anyone who joined, or a mic that came back, since the last look (LiveKit's webhooks may not arrive).
+  await reconcileTracks();
   // Studio hours: open a session for anything on that has none, close any left open by a studio that's off.
   const still = await db.select().from(personalStudios).where(or(ne(personalStudios.liveEgressId, ""), ne(personalStudios.recordingEgressId, "")));
   for (const s of still) await syncStudioMeter(s);
@@ -240,7 +244,24 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     // now (a co-host, or the studio is recording or live).
     const cap = await captionSettings(s);
     const captions = { ...cap, locked: !!co || !!(s.liveEgressId || s.recordingEgressId) };
-    res.json(co ? { ...out, you: co.name, role: "cohost", cohost, captions } : { ...out, role: "host", cohost, captions });
+    // Separate tracks (22 Dec): on = this account gets them; video = "Also record each person's camera", the host's box.
+    const tracks = await studioTracks(s);
+    res.json(co ? { ...out, you: co.name, role: "cohost", cohost, captions, tracks } : { ...out, role: "host", cohost, captions, tracks });
+  });
+
+  /** "Also record each person's camera": the host's choice (it's their cost), before they record. Kept for the next ones. */
+  app.post("/api/host/my-studio/tracks", control, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (studioCohostOf(req)) return res.status(403).json({ message: TRACKS_HOST_ONLY });
+    if (typeof req.body?.video !== "boolean") return res.status(400).json({ message: "That setting didn't come through. Try again." });
+    const s = await settle(await mine(me(req)));
+    if (s.recordingEgressId) return res.status(409).json({ message: TRACKS_WHILE_RECORDING });
+    try {
+      res.json({ tracks: await setTracksVideo(s, req.body.video) });
+    } catch (err) {
+      console.error("Tracks setting:", (err as Error).message);
+      res.status(500).json({ message: "That didn't save. Try again." });
+    }
   });
 
   app.patch("/api/host/my-studio", requireHostSession, async (req, res) => {
@@ -365,7 +386,10 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
     if (!s) return res.status(404).json({ message: "This invite link has expired. Ask the host for a new one." });
     // An invitation for one of the host's shows (?show=11) greets the guest with that show's name.
     const show = req.query.show ? await inviteShow(s.ownerEmail.trim().toLowerCase(), req.query.show).catch(() => null) : null;
-    res.json({ name: show?.title || (await studioTitle(s.ownerEmail, s.id, s.name)), v3: v3For(s.id) });
+    // What the recorder will save of each person on their own, so their page can say so before they join: on = their
+    // sound, video = their camera too. Both false for a studio without separate tracks.
+    const tracks = await studioTracks(s);
+    res.json({ name: show?.title || (await studioTitle(s.ownerEmail, s.id, s.name)), v3: v3For(s.id), tracks });
   });
   app.post("/api/my-studio/invite/:token/token", async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -404,7 +428,7 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         // A Library recording like an upload's: no event, no studio row, theirs by email.
         const rec = await storage.createRecording({ eventId: 0, studioId: 0, signupId: null, email, title, egressId, filepath });
         [s] = await db.update(personalStudios).set({ recordingEgressId: egressId, recordingSince: now() }).where(eq(personalStudios.id, s.id)).returning();
-        // Pro (22 Dec): everyone on stage gets a recording of their own too. Never holds up or fails the recording.
+        // Pro (22 Dec): everyone on stage gets a recording of their own too (their mic, and their camera when the box is ticked). Never holds up or fails the recording.
         await startTracks(s, rec.id, egressId, filepath);
         void noteMusicOnAir(s.id);
         // The studio they're in shows Recorded on the Studios page (28 Nov), and carries this recording so its card can
@@ -413,6 +437,7 @@ export function registerMyStudio(app: Express, requireHostSession: RequestHandle
         await syncStudioMeter(s);
       } else if (!on && s.recordingEgressId) {
         await stopEgressById(s.recordingEgressId).catch(() => {});
+        await stopTracks(s.recordingEgressId);
         // While they're live the line is the live show's, and it ends with it.
         if (!s.liveEgressId) await endStudioSession(s.id, "recorded", s.recordingSince).catch((e) => console.warn("[studios] ended:", (e as Error).message));
         [s] = await db.update(personalStudios).set({ recordingEgressId: "", recordingSince: "" }).where(eq(personalStudios.id, s.id)).returning();
