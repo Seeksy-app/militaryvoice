@@ -112,7 +112,7 @@ function SchedulePopover({ card, onDone }: { card: Card; onDone: () => void }) {
     catch (e) { setError(say(e)); setBusy(""); }
   };
 
-  const field = "h-[38px] w-full rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-[13px] text-[#101828] focus:border-[#053877] focus:outline-none focus:ring-2 focus:ring-[#053877]/15";
+  const field = "h-[38px] w-full rounded-lg border border-[#d0d5dd] bg-white px-2.5 text-[13px] text-[#101828] [color-scheme:light] focus:border-[#053877] focus:outline-none focus:ring-2 focus:ring-[#053877]/15";
   const label = "mb-1 block text-xs font-semibold text-[#344054]";
   return (
     <div role="dialog" aria-label="Schedule this studio" className="fixed inset-x-4 top-[72px] z-50 rounded-[14px] border border-[#e4e7ec] bg-white p-4 text-left text-[#101828] shadow-[0_16px_40px_rgba(16,24,40,0.16)] sm:absolute sm:inset-x-auto sm:left-0 sm:top-[calc(100%+8px)] sm:w-[340px]" data-testid="studio-schedule-popover">

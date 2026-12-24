@@ -213,6 +213,12 @@
   h1, h2, h3, h4, h5, h6 {
     text-wrap: balance;
   }
+
+  /* Date and time boxes on a dark page: the browser draws their calendar and clock, and only draws them light when told the box
+     is dark (Podcasting, 24 Dec). No weight of its own, so a box that stays white can say [color-scheme:light]. */
+  :where(.dark input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"])) {
+    color-scheme: dark;
+  }
   p, li, blockquote, figcaption {
     text-wrap: pretty;
   }
