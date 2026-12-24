@@ -10,6 +10,12 @@ if (DB) {
   const { db, schemaIsReady } = await import("../server/storage.js"), { sql } = await import("drizzle-orm"), express = (await import("express")).default;
   const n = (await db.execute(sql`select current_database() as d`)) as unknown as { d: string }[]; assert.equal(n[0].d, "mv_meter_test");
   await schemaIsReady();
+  // Only what this test adds, so it can run again on the same database, also after a run that broke off.
+  const clear = async () => {
+    await db.execute(sql`drop table if exists zz_old_name`); await db.execute(sql`drop table if exists "zz odd""name"`);
+    await db.execute(sql`delete from site_settings where key in ('spellings:11', 'zz:someone@example.com')`);
+  };
+  await clear();
   await db.execute(sql`create table zz_old_name (id serial primary key, a text, j jsonb, l text[], n int)`); await db.execute(sql`create table "zz odd""name" (who text)`);
   await db.execute(sql`insert into zz_old_name (a, j, l) values ('The Devil Dawg show', '{"x":"nothing"}', null), ('fine', '{"x":["DOUBLE-DARE"]}', array['devil dog','b']), (null, null, null), ('a daredevil dawdles', null, null)`);
   await db.execute(sql`insert into "zz odd""name" values ('someone@example.com devildawg')`);
@@ -23,7 +29,7 @@ if (DB) {
     assert.deepEqual(at("zz_old_name", "a"), { table: "zz_old_name", column: "a", rows: 1, ids: [1] }); assert.deepEqual(at("zz_old_name", "j").ids, [2]); assert.deepEqual(at("zz_old_name", "l").ids, [2]);
     assert.deepEqual(at('zz odd"name', "who"), { table: 'zz odd"name', column: "who", rows: 1, ids: [] }); assert.deepEqual(at("site_settings", "value").ids.sort(), ["spellings:11", "zz:…"]);
     assert.doesNotMatch(text, /@|dawg show|DARE/, "no text and no address");
-  } finally { server.close(); }
+  } finally { server.close(); await clear(); }
 }
 console.log(`old-name-count: ok${DB ? " (with the route)" : ""}`);
 process.exit(0);
