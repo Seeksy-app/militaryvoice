@@ -222,8 +222,10 @@ const FACE: [number, number] = [0.34, 0.86];
  *      Between two people, the chin of the one on top counts for more than the hair of the one below;
  *   4. a lean may brush them with hair or a chin, as little as there's room for;
  *   5. as near `want` as the rest allows.
+ * moved: a picture was moved past its own edge, so a head can be right at the join. Then, and only then, the captions may go under
+ * the last person instead of over that head.
  */
-export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, band: number, h: number, want: number, between = false): { centre: number; scale: number } {
+export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, band: number, h: number, want: number, between = false, moved = false): { centre: number; scale: number } {
   const air = Math.max(H * 0.0125, 24), mid = (b: Box) => b.y + b.h / 2, mids = faces.map((f) => mid(f.usual)).sort((a, b) => a - b);
   const zone = between && mids.length > 1 ? [mids[mids.length - 2], mids[mids.length - 1]] : [H * 0.72, H];
   let best = { centre: want, scale: 1 }, least = Infinity;
@@ -238,7 +240,7 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
     const over = (c: number, a: number, b: number) => Math.max(0, Math.min(c + ink, b) - Math.max(c - ink, a));
     for (let k = 0, n = Math.max(0, Math.ceil((hi - lo) / 2)); k <= n; k++) {
       const c = n ? lo + ((hi - lo) * k) / n : lo;
-      let cost = Math.abs(c - want) * 0.05 + (scale < 1 ? (between && !last ? 1500 : 400) : 0) + (c < zone[0] || c > zone[1] ? 1e5 : 0);
+      let cost = Math.abs(c - want) * 0.05 + (scale < 1 ? (between && !last ? 1500 : 400) : 0) + (c < zone[0] || c > zone[1] ? (moved && c > zone[1] ? 900 : 1e5) : 0);
       for (const { usual, looks } of faces) {
         const face = (b: Box) => over(c, b.y + b.h * FACE[0], b.y + b.h * FACE[1]);
         if (face(usual) > 0) cost += 1e6 + face(usual) * 1e3;

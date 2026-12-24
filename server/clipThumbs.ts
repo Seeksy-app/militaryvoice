@@ -10,7 +10,7 @@ import { db, schemaIsReady, storage } from "./storage.js";
 import { registerClipPeople } from "./clipPeople.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { postCoverUrl } from "./postCovers.js";
-import { THREE_SWITCH, framingFacts, threeState } from "./clipFraming.js";
+import { PAST_SWITCH, THREE_SWITCH, framingFacts, pastState, threeState } from "./clipFraming.js";
 import { lookOf } from "./clipPictures.js";
 import { flatPicture } from "./flatPicture.js";
 import { clipAt } from "../shared/clipSeconds.js";
@@ -218,7 +218,8 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
 
   /** Older clips: { clipIds: [...] }, up to 60. Thumbnails only. { clipIds, remove: true } takes our picks off again (never theirs). { on: true }
    *  picks for every clip that comes in or is edited from then on; { on: false } stops that. The clips named here are done either way. { faces: true | false }: whether faces may be measured.
-   *  { three: true | false | [account numbers] }: whether clips may show three people, or only those accounts' (server/clipFraming.ts); the videos too, not only thumbnails. */
+   *  { three: true | false | [account numbers] }: whether clips may show three people, or only those accounts' (server/clipFraming.ts); the videos too, not only thumbnails.
+   *  { past: the same }: whether a picture may be moved past its own edge, with the rest filled. */
   app.post("/api/admin/clip-thumbs", requireAdmin, async (req, res) => {
     if (typeof req.body?.on === "boolean") {
       try { await storage.setSetting(SWITCH, req.body.on ? "on" : "off"); return res.json({ on: await isOn() }); }
@@ -228,10 +229,11 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
       try { await storage.setSetting(FACES, req.body.faces ? "on" : "off"); return res.json({ faces: await facesOn() }); }
       catch (e) { trouble("switch", e); return res.status(502).json({ message: "Couldn't change that." }); }
     }
-    const three = req.body?.three;
-    if (three !== undefined && typeof three !== "boolean" && !(Array.isArray(three) && three.length > 0 && three.length <= 50 && three.every((n) => Number.isInteger(n) && n > 0))) return res.status(400).json({ message: "Send three: true, false, or a list of account numbers." });
-    if (three !== undefined) {
-      try { await storage.setSetting(THREE_SWITCH, Array.isArray(three) ? three.join(",") : three ? "on" : "off"); return res.json({ three: await threeState() }); }
+    for (const [k, key, state] of [["three", THREE_SWITCH, threeState], ["past", PAST_SWITCH, pastState]] as const) {
+      const v = req.body?.[k];
+      if (v === undefined) continue;
+      if (typeof v !== "boolean" && !(Array.isArray(v) && v.length > 0 && v.length <= 50 && v.every((n) => Number.isInteger(n) && n > 0))) return res.status(400).json({ message: `Send ${k}: true, false, or a list of account numbers.` });
+      try { await storage.setSetting(key, Array.isArray(v) ? v.join(",") : v ? "on" : "off"); return res.json({ [k]: await state() }); }
       catch (e) { trouble("switch", e); return res.status(502).json({ message: "Couldn't change that." }); }
     }
     const ids: number[] = Array.from(new Set((Array.isArray(req.body?.clipIds) ? req.body.clipIds : []).map(idOf))).filter(Boolean) as number[];
@@ -304,7 +306,7 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
         try { result = JSON.parse(j.result); } catch { /* shown empty */ }
         return { clipId: Number(j.clip_id), status: j.status, tries: j.tries, updatedAt: j.updated_at, ...result, pictures };
       }));
-      res.json({ on: await isOn(), faces: await facesOn(), three: await threeState(), clips: clipsOut });
+      res.json({ on: await isOn(), faces: await facesOn(), three: await threeState(), past: await pastState(), clips: clipsOut });
     } catch (e) { trouble("admin list", e); res.status(502).json({ message: "Couldn't read those." }); }
   });
 }

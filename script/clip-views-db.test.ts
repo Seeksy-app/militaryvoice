@@ -52,7 +52,7 @@ test("each shape says what its own video shows", { skip: !DB && "set MV_METER_DB
     assert.equal((await call("PUT", `/api/host/clips/${id}/edit`, { frames: { square: null, vertical: null } })).body.remaking, true); got = await source(id); assert.deepEqual(got.framing, {}); assert.equal(got.view, "both"); await done(id);
     // And either choice for the whole clip works from there.
     await db.execute(sql`insert into clip_framing (clip_id, kind, shape, view, value, updated_at) values (${id}, 'video', 'vertical', 'speaker', ${JSON.stringify([ONE])}, ${new Date().toISOString()})`);
-    assert.equal((await call("PUT", `/api/host/clips/${id}/edit`, { view: "both" })).body.remaking, true); got = await source(id); assert.equal(got.view, "both"); assert.deepEqual(got.views, { vertical: "both", square: "both" }); assert.equal(await framing.framingForWorker(await row(id)), undefined); await done(id);
+    assert.equal((await call("PUT", `/api/host/clips/${id}/edit`, { view: "both" })).body.remaking, true); got = await source(id); assert.equal(got.view, "both"); assert.deepEqual(got.views, { vertical: "both", square: "both" }); assert.deepEqual(await framing.framingForWorker(await row(id)), { people: P, bothAsked: true }, "no places of theirs, only that both were just asked for"); await done(id);
 
     // Two in the recording, one on screen in this clip: the clip shows one, and so does its thumbnail.
     const lone = await make(known.id); await tell(lone, nobody, [A]); got = await source(lone); assert.equal(got.view, "speaker");

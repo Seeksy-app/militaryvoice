@@ -21,6 +21,10 @@ export type Part = { x: number; y: number; w: number; h: number };
 /** What the worker saw when it made the clip. cuts: between cameras. */
 export type Seen = { width: number; height: number; people: Part[] | null; cuts: boolean };
 
+/** Some of it reaches past an edge. */
+export const goesPast = (f: Frames | null | undefined): boolean => !!f?.some((p) => p.some((x) => x.past));
+/** The same places, kept inside the picture: what's drawn while moving past the edge is switched off. */
+export const keptInside = (f: Frames): Frames => f.map((p) => p.map(({ x, y, h }) => ({ x, y, h })));
 export const isFramedShape = (v: unknown): v is FramedShape => v === "vertical" || v === "square";
 const num = (v: unknown, lo: number, hi: number): number | null => (typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi ? Math.round(v * 1e4) / 1e4 : null);
 

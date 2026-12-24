@@ -284,3 +284,13 @@ test("a dark wall behind somebody isn't a phone's bars; real bars still go", () 
     assert.ok(pic.x >= 85 && pic.x <= 90 && pic.w < 110, JSON.stringify(pic));
   }
 });
+
+test("a picture moved past its edge puts a head at the join: the captions go under the last person, never over that head. Not moved: where they always are", () => {
+  const face = (x: number, y: number, h: number) => { const b = { x, y, w: h * 0.75, h }; return { usual: b, looks: [b] }; };
+  for (const [H, faces, seam] of [[1080, [face(200, 270, 200), face(740, 240, 220), face(420, 540, 260)], 564], [1920, [face(420, 300, 260), face(420, 990, 260), face(420, 1300, 270)], 1354]] as const) {
+    const h = 150, last = faces[2].usual, now = captionSpot([...faces], H, 220, h, seam, true, true), still = captionSpot([...faces], H, 220, h, seam, true), ink = (h * now.scale * 0.85) / 2;
+    assert.ok(still.centre < last.y + last.h, "at the join, as today"); assert.ok(now.centre - ink >= last.y + last.h, `under the chin: ${now.centre}`); assert.ok(now.centre + ink <= H * 0.98);
+  }
+  const clear = [face(200, 260, 150), face(740, 260, 150), face(420, 760, 200)];
+  assert.deepEqual(captionSpot(clear, 1080, 220, 150, 564, true, true), captionSpot(clear, 1080, 220, 150, 564, true), "room at the join: the same place");
+});

@@ -66,6 +66,8 @@ import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { askForThumb, thumbLane } from "./clipThumbs.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
+import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
+import { keepNames, swapAcross } from "./keptWords.js";
 import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
@@ -182,8 +184,8 @@ interface Job {
     /** The picture as they placed it themselves, by shape (server/clipFraming.ts): two frames for both people, one for one. people: each one's picture, as fractions. */
     framing?: Framing };
 }
-/** who: on a clip with three people, which of them show. asked: the podcaster chose that, so without three the clip stays as it is. */
-type Framing = { vertical?: FrameSet; square?: FrameSet; people?: Box[] | null; who?: number[]; asked?: true };
+/** who: on a clip with three people, which of them show. asked: the podcaster chose that, so without three the clip stays as it is. bothAsked: they just picked "Both people", the same way. */
+type Framing = { vertical?: FrameSet; square?: FrameSet; people?: Box[] | null; who?: number[]; asked?: true; bothAsked?: true };
 
 type Shape = "vertical" | "square" | "wide";
 
@@ -705,9 +707,21 @@ export async function render(
 
   const chain: string[] = [];
   const shotInputs: string[] = [];
+  let movedPast = false;
+  /**
+   * A picture its podcaster moved past its own edge, with the rest filled (Andrew, 24 Dec 2026; agent/fillFrame.ts). From one stream to
+   * another of the part's size, or null when nothing is past the edge: then it's drawn as it always was. The mask is an input of its own.
+   */
+  const filled = async (i: string, o: string, c: Box, pic: Box, to: { w: number; h: number }, foot: number, fine: string): Promise<string[] | null> => {
+    if (!outside(c, pic)) return null;
+    movedPast = true;
+    const f = layersFor(c, pic, to, true, foot);
+    if (f.back) { const file = `${out}-past-${shotInputs.length / 2}.png`; await sharp(maskOf(f), { raw: { width: f.sharp.to.w, height: f.sharp.to.h, channels: 1 } }).png().toFile(file); shotInputs.push("-i", file); }
+    return fillFilter(i, f, to, `[${shotInputs.length / 2}:v]`, o, shotInputs.length / 2, fine);
+  };
   /** Both faces as they land in the clip: the captions keep off them, unless the person chose the captions' place. */
   let faces: { usual: Box; looks: Box[] }[] = [];
-  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? captionSpot(faces, H, H - videoH, h, seam ?? (faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want), shape === "vertical" || seam !== null) : null);
+  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? captionSpot(faces, H, H - videoH, h, seam ?? (faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want), shape === "vertical" || seam !== null, movedPast) : null);
   // Three people: the captions belong where the last one's picture begins, between two heads.
   const three = shape === "wide" ? null : allOf(geo), everyone = three?.who.length === 3 && setFor(geo)?.framing[shape]?.length !== 1 && setFor(geo)?.framing[shape]?.length !== 2;
   const seam = everyone ? panelsFor(3, W, H, H - videoH)[2].y - 2 : null;
@@ -727,18 +741,19 @@ export async function render(
     const parts = theirs ? setThree(theirs, three.pics, set!.src, W, H, H - videoH) : threeFor(three.pics, W, H, H - videoH, three.heads);
     faces = three.heads.flatMap((b, k) => (b ? [landsAt(b, parts ? parts[k] : wholeIn(three.pics[k], to[k]))] : []));
     chain.push(`[0:v]split=3[i0][i1][i2]`);
-    to.forEach((t, k) => {
+    for (const [k, t] of to.entries()) {
       const tw = even(t.w), th = even(t.h);
       if (parts) {
-        const c = parts[k].crop;
-        chain.push(`[i${k}]crop=${even(c.w)}:${even(c.h)}:${over(parts[k], "x")}:${over(parts[k], "y")},scale=${tw}:${th}${th / c.h > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : ""},setsar=1[p${k}]`);
+        const c = parts[k].crop, past = theirs && (await filled(`[i${k}]`, `[p${k}]`, c, three.pics[k], { w: tw, h: th }, (theirs[k][0].foot ?? 0) * set!.src.h, th / c.h > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : ""));
+        if (past) chain.push(...past);
+        else chain.push(`[i${k}]crop=${even(c.w)}:${even(c.h)}:${over(parts[k], "x")}:${over(parts[k], "y")},scale=${tw}:${th}${th / c.h > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : ""},setsar=1[p${k}]`);
       } else {
         const b = three.pics[k];
         chain.push(`[i${k}]crop=${even(b.w)}:${even(b.h)}:${Math.round(b.x)}:${Math.round(b.y)},split=2[a${k}][b${k}]`,
           `[a${k}]scale=${tw}:${th}:force_original_aspect_ratio=increase,crop=${tw}:${th},scale=${even(tw / 8)}:${even(th / 8)},boxblur=4:2,scale=${tw}:${th},setsar=1[g${k}]`,
           `[b${k}]scale=${tw}:${th}:force_original_aspect_ratio=decrease,setsar=1[f${k}]`, `[g${k}][f${k}]overlay=(W-w)/2:(H-h)/2[p${k}]`);
       }
-    });
+    }
     // The thin lines between them are the title band's navy.
     const y = (k: number) => Math.round(to[k].y - (H - videoH)), x = (k: number) => Math.round(to[k].x);
     chain.push(`[p0]pad=${W}:${videoH}:0:0:color=#000741[q0]`, `[q0][p1]overlay=${x(1)}:${y(1)}[q1]`, `[q1][p2]overlay=${x(2)}:${y(2)}[stage]`);
@@ -752,14 +767,19 @@ export async function render(
     if (frames.length === 2) {
       const halves = setHalves(frames, pics, src, W, H, H - videoH), down = shape === "vertical", hw = even(halves[0].to.w), hh = even(halves[0].to.h);
       if (two) faces = two.heads.flatMap((b, k) => (b ? [landsAt(b, halves[k])] : []));
-      const part = (k: 0 | 1, i: string) => `[${i}]${at(halves[k].crop)},scale=${hw}:${hh}${fine(halves[k].crop.h, hh)},setsar=1`;
+      const past = [0, 1].map(() => false);
+      for (const k of [0, 1] as const) {
+        const got = await filled(k ? "[rr]" : "[l]", `[past${k}]`, halves[k].crop, pics[k], { w: hw, h: hh }, (frames[k][0].foot ?? 0) * src.h, fine(halves[k].crop.h, hh));
+        if (got) { chain.push(...got); past[k] = true; }
+      }
+      const part = (k: 0 | 1, i: string) => (past[k] ? `[past${k}]null` : `[${i}]${at(halves[k].crop)},scale=${hw}:${hh}${fine(halves[k].crop.h, hh)},setsar=1`);
       chain.push(`[0:v]split=2[l][rr]`, `${part(0, "l")},pad=${down ? W : W - hw}:${down ? videoH - hh : videoH}:0:0:color=#000741[top]`, `${part(1, "rr")}[bot]`, `[top][bot]${down ? "vstack" : "hstack"}=inputs=2[stage]`);
     } else {
       // One person: inside whichever picture the frame is on, so the other one never shows.
       const f = frames[0][0], rooms = (geo as { solo?: Box[] | null }).solo ?? two?.pics ?? (known?.length ? known : null);
       const room = rooms?.find((p) => f.x * src.w >= p.x && f.x * src.w <= p.x + p.w && f.y * src.h >= p.y && f.y * src.h <= p.y + p.h) ?? r ?? all;
       const c = setCrop(f, room, W / videoH, src);
-      chain.push(`[0:v]${at(c)},scale=${W}:${videoH}${fine(c.h, videoH)},setsar=1[stage]`);
+      chain.push(...((await filled("[0:v]", "[stage]", c, room, { w: W, h: videoH }, (f.foot ?? 0) * src.h, fine(c.h, videoH))) ?? [`[0:v]${at(c)},scale=${W}:${videoH}${fine(c.h, videoH)},setsar=1[stage]`]));
     }
   } else if (geo?.stack && geo.left && geo.right) {
     // Two panels stacked, each cropped to the speaker's own tile rather than
@@ -1926,6 +1946,8 @@ async function twoPeopleAt(source: string, atSec: number): Promise<boolean> {
 
 /** The podcaster chose who shows of three people, and we aren't sure there are three: the old video stays, and the page says why. */
 export class NotThree extends Error { constructor(readonly off = false) { super(off ? "Showing three people is paused right now, so this clip stays as it was." : "We couldn't find all three people in this clip, so it stays as it was."); } }
+/** "Both people" was picked and only one was found: the clip stays as it was, and the page says why. */
+export class NotTwo extends Error { constructor() { super("We could only find one person in this clip, so it stays as it was."); } }
 /** Whether clips may show three people (the site's switch, server/clipFraming.ts). Asked only when three were found. Can't ask: no, and the clip is made as before. */
 export const threeSwitch = { on: async (recordingId: number): Promise<boolean> => { try { return (await api<{ on?: boolean }>("GET", `/api/agent/clip-three?recordingId=${recordingId}`)).on === true; } catch (err) { console.warn(`three-person switch not read: ${(err as Error).message.slice(0, 160)}`); return false; } } };
 
@@ -1956,6 +1978,8 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
     layout = "single";
   }
   // "Both people" picked for a clip: both when there really are two. With one, as Automatic: "stacked" would cut them down the middle.
+  // Picked just now, and only one is found: see NotTwo below. A pick from before that is Automatic, as it was.
+  const bothPicked = layout === "both" && pick?.bothAsked === true;
   if (layout === "both") layout = (await twoPeopleAt(source, m.startSec)) ? "stacked" : "auto";
   // The podcaster's account-wide default, for a recording with no layout of its own and nothing chosen on screen: used only when two people
   // are really on screen, so a solo episode is never cut in half by a default meant for two.
@@ -2013,6 +2037,8 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
   }
   if (layout === "single" && measured.stack) measured = { whole: measured.whole, left: null, right: null, stack: false } as typeof measured;
   if (measured.stack && measured.left && measured.right) return both(measured, [measured.left, measured.right]);
+  // Looked for in every way we have, and there aren't two: the clip stays as it was and the page says why (Andrew's yes, 24 Dec 2026).
+  if (bothPicked) throw new NotTwo();
   let focus: Box | null = null;
   let focusShots: { from: number; to: number; focus: Box | null }[] | null = null;
   /** Between cameras. Not the same as framing in turns: one person who moves is framed again too. */
@@ -2191,6 +2217,19 @@ async function handleLayoutProbe(job: Job): Promise<void> {
   }
 }
 
+/**
+ * The words of a clip that's made again, with every name its podcaster corrected: the ones we know a wrong spelling of, one word or
+ * more, then the ones heard in yet another way, from the saved words (server/clipWords.ts). Can't ask: only the first.
+ */
+export async function wordsAgain(heard: TimedWord[], clipId: number, fix?: { to: string; from: string[] } | null, fixes?: { to: string; from: string[] }[] | null): Promise<TimedWord[]> {
+  const all = [...(fix ? [fix] : []), ...(fixes ?? [])], words = swapAcross(fixAllIn(fixNameIn(heard, fix), fixes), all);
+  if (!all.length || !words.length) return words;
+  try {
+    const { said, names } = await api<{ said?: string; names?: string[] }>("GET", `/api/agent/clip-words?clipId=${clipId}`);
+    return typeof said === "string" && Array.isArray(names) ? keepNames(words, said, names) : words;
+  } catch (err) { console.warn(`[clip ${clipId}] saved names not read: ${(err as Error).message.slice(0, 160)}`); return words; }
+}
+
 async function handleEdit(job: Job): Promise<void> {
   const e = job.clipEdit!;
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), `edit-${e.clipId}-`));
@@ -2215,7 +2254,7 @@ async function handleEdit(job: Job): Promise<void> {
     } else {
       const band = path.join(dir, "band.png");
       await fs.writeFile(band, await titleBand(e.title, 1080, 220, e.subtitle.toUpperCase()));
-      const words = fixAllIn(fixNameIn(await momentWords(cut, m, [], dir), e.fix), job.fixes);
+      const words = await wordsAgain(await momentWords(cut, m, [], dir), e.clipId, e.fix, job.fixes);
       await Promise.all(shapes.map((x) => render(cut, files[x], m, x, x === "wide" ? undefined : { file: band, height: 220 }, geo, [], path.join(dir, "caps"), words, e.style)));
     }
     await api("POST", `/api/agent/clip-edits/${e.clipId}/done`, {
@@ -2228,6 +2267,7 @@ async function handleEdit(job: Job): Promise<void> {
     void askForThumb(api, { clipId: e.clipId });
   } catch (err) {
     console.warn(`${tag} edit failed: ${(err as Error).message}`);
+    if (err instanceof NotTwo) await api("POST", "/api/agent/clip-framing", { clipId: e.clipId, notTwo: true }).catch((x) => console.warn(`${tag} not said: ${(x as Error).message.slice(0, 160)}`));
     if (err instanceof NotThree) await api("POST", "/api/agent/clip-framing", { clipId: e.clipId, notThree: true, off: err.off }).catch((x) => console.warn(`${tag} not said: ${(x as Error).message.slice(0, 160)}`));
     await api("POST", `/api/agent/clip-edits/${e.clipId}/failed`, { error: (err as Error).message }).catch(() => {});
   } finally {

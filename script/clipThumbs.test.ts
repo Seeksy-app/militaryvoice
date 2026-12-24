@@ -190,3 +190,10 @@ test("the worker's box can build it: only files it fetches", () => {
   const s = readFileSync(new URL("../agent/clipThumbs.ts", import.meta.url), "utf8");
   for (const m of s.matchAll(/from "(\.[^"]+)"/g)) assert.match(m[1], /^\.\/|^\.\.\/server\/textPath\.js$/);
 });
+test("moved past the edge by its podcaster: the thumbnail is where the video is, filled below, never black", async () => {
+  const place = (past: boolean) => [[{ x: 905 / W, y: 230 / H, h: 0.5, ...(past ? { past: true as const } : {}) }]], job: ThumbJob = { ...JOB, url: src3, people: C3.map(part), view: "speaker", shapes: ["square"] };
+  const [up, inside] = await Promise.all([true, false].map(async (p) => (await makeThumbs({ ...job, set: { square: place(p) } }, run, judge({ calls: [] }))).pictures[0]));
+  const look = async (jpg: Buffer) => { const { data, info } = await sharp(jpg).extract({ left: 0, top: 220, width: 1080, height: 860 }).removeAlpha().raw().toBuffer({ resolveWithObject: true }); let top = -1, dark = 0; for (let y = 0; y < info.height; y++) for (let x = 0; x < info.width; x++) { const i = (y * info.width + x) * 3; if (top < 0 && data[i + 1] > 180 && data[i + 2] < 90) top = y; if (data[i] + data[i + 1] + data[i + 2] < 90) dark++; } return { top, dark }; };
+  const a = await look(up.jpg), b = await look(inside.jpg);
+  assert.ok(b.top - a.top > 90, `the head is higher: ${a.top}, ${b.top}`); assert.ok(a.top > 2, "and whole"); assert.equal(a.dark, 0, "nothing black below");
+});

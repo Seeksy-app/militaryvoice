@@ -4,7 +4,7 @@
 //   thumb | shape          the frames of a thumbnail they made from the original, and whether they uploaded their own picture
 //   auto  | shape | view   the framing we picked, as the worker reported it: where Adjust starts
 //   who                    which of three people show: [0,1,2], or two of them (24 Dec 2026). Missing: everyone
-//   was                    the clip's layout before three were asked for, to go back to when the worker isn't sure of three
+//   was                    the clip's layout before three (or both people) were asked for, to go back to when the worker can't find them
 //   why                    why the last change to who's in it couldn't be made, in words for the page. Gone when the clip is made
 //   redo  | shape          a remake asked for here, and what the clip said then: if only this failed, it may be asked for again
 //   seen                   what the worker saw: the picture's size, each person's part of it, and whether it cuts between cameras
@@ -19,8 +19,9 @@ import { titleBand, BAND_H, BAND_W } from "../agent/clipBand.js";
 import { clipAt } from "../shared/clipSeconds.js";
 import { clips, personalStudios, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
 import { pairOf, type ClipView, type Shows } from "../shared/clipView.js";
+import { registerClipWords } from "./clipWords.js";
 import { cutFromClean } from "../shared/clipSource.js";
-import { countOf, framesOf, isFramedShape, isViewKey, keyFor, seenOf, viewFor, type ByShape, type Frames, type Part, type Seen } from "../shared/clipFraming.js";
+import { goesPast, keptInside, countOf, framesOf, isFramedShape, isViewKey, keyFor, seenOf, viewFor, type ByShape, type Frames, type Part, type Seen } from "../shared/clipFraming.js";
 
 let ready: Promise<void> | null = null;
 export function ensureFraming(): Promise<void> {
@@ -74,6 +75,7 @@ export function whoIn(rows: Row[]): number[] | null {
 }
 /** Why the last change to who's in it couldn't be made, in words for the page. */
 export const whyIn = (rows: Row[]): string | null => { const r = rows.find((x) => x.kind === "why"), v = r ? read(r.value) : null; return typeof v === "string" && v ? v : null; };
+export const NOT_TWO = "We could only find one person in this clip, so it stays as it was.";
 export const NOT_THREE = "We couldn't find all three people in this clip, so it stays as it was.";
 /**
  * Three people in a clip: on, off, or on for some accounts only, so our own can try it first (PM, 24 Dec 2026: a quick way to stop
@@ -81,9 +83,25 @@ export const NOT_THREE = "We couldn't find all three people in this clip, so it 
  * again, so it never gets worse. Changed at POST /api/admin/clip-thumbs { three }.
  */
 export const THREE_SWITCH = "clip-three";
-export const threeState = async (): Promise<boolean | number[]> => { const v = ((await storage.getSetting(THREE_SWITCH)) ?? "").trim(); return v === "on" || (/^\d+(,\d+)*$/.test(v) ? v.split(",").map(Number) : false); };
-export async function threeOn(email: string | null | undefined): Promise<boolean> {
-  const v = await threeState();
+const stateOf = async (key: string): Promise<boolean | number[]> => { const v = ((await storage.getSetting(key)) ?? "").trim(); return v === "on" || (/^\d+(,\d+)*$/.test(v) ? v.split(",").map(Number) : false); };
+export const threeState = () => stateOf(THREE_SWITCH);
+export const threeOn = (email: string | null | undefined) => onFor(THREE_SWITCH, email);
+/**
+ * A picture moved past its own edge, with the rest filled (Andrew, 24 Dec 2026: "all four directions, without it zooming"). Setting
+ * "clip-past", as above. Off: nobody can save one, and one saved before is kept but drawn inside the picture. POST /api/admin/clip-thumbs { past }.
+ */
+export const PAST_SWITCH = "clip-past";
+export const pastState = () => stateOf(PAST_SWITCH);
+export const pastOn = (email: string | null | undefined) => onFor(PAST_SWITCH, email);
+export const PAST_OFF = "Moving a picture past its edge is paused right now. Nothing was changed. Try again later.";
+/** The places a clip is drawn from now: as saved, or inside the picture while the switch is off for them. */
+export async function drawnNow(set: ByShape, email: string | null | undefined): Promise<ByShape> {
+  const each = Object.values(set).flatMap((v) => Object.values(v ?? {}));
+  if (!each.some(goesPast) || (await pastOn(email))) return set;
+  return Object.fromEntries(Object.entries(set).map(([shape, v]) => [shape, Object.fromEntries(Object.entries(v ?? {}).map(([k, f]) => [k, f && keptInside(f)]))]));
+}
+async function onFor(key: string, email: string | null | undefined): Promise<boolean> {
+  const v = await stateOf(key);
   if (!Array.isArray(v)) return v;
   if (!email?.trim()) return false;
   const own = await db.select({ id: personalStudios.id }).from(personalStudios).where(sql`lower(${personalStudios.ownerEmail}) = ${email.trim().toLowerCase()}`);
@@ -115,13 +133,13 @@ export async function framingOf(clipIds: number[]): Promise<Map<number, ByShape>
  * who: on a clip with three people, which of them. asked: somebody chose that, so when the worker isn't sure of three it leaves
  * the clip as it is and says so (notThree). Nobody chose: it makes the clip the way it would have. Otherwise, for the worker's remake: the frames they set, for what each shape shows now. Nothing saved: undefined, and ours is used.
  */
-export async function framingForWorker(clip: ClipRow): Promise<{ vertical?: Frames; square?: Frames; people: Part[] | null; who?: number[]; asked?: true } | undefined> {
+export async function framingForWorker(clip: ClipRow): Promise<{ vertical?: Frames; square?: Frames; people: Part[] | null; who?: number[]; asked?: true; bothAsked?: true } | undefined> {
   try {
-    const rows = await rowsOf(clip.id), video = byShape(rows, "video");
-    const who = whoIn(rows), chosen = rows.some((r) => r.kind === "who");
-    if (!video.vertical && !video.square && !who) return undefined;
+    const rows = await rowsOf(clip.id), video = await drawnNow(byShape(rows, "video"), clip.email);
+    const who = whoIn(rows), bothAsked = !who && clip.editLayout === "both" && rows.some((r) => r.kind === "was"), chosen = rows.some((r) => r.kind === "who");
+    if (!video.vertical && !video.square && !who && !bothAsked) return undefined;
     const now = (await viewsOf([clip])).get(clip.id), of = (s: "vertical" | "square") => video[s]?.[keyFor(now?.views[s] ?? "speaker", now?.pair)], v = of("vertical"), s = of("square");
-    return v || s || who ? { ...(v ? { vertical: v } : {}), ...(s ? { square: s } : {}), people: seenIn(rows)?.people ?? null, ...(who ? { who, ...(chosen && now?.view !== "speaker" ? { asked: true as const } : {}) } : {}) } : undefined;
+    return v || s || who || bothAsked ? { ...(v ? { vertical: v } : {}), ...(s ? { square: s } : {}), people: seenIn(rows)?.people ?? null, ...(bothAsked ? { bothAsked } : {}), ...(who ? { who, ...(chosen && now?.view !== "speaker" ? { asked: true as const } : {}) } : {}) } : undefined;
   } catch (e) {
     // Their own framing left out without a word would look like it was lost: the remake fails instead, and the old video stays.
     throw new Error(`Couldn't read the clip's framing: ${(e as Error).message}`);
@@ -131,7 +149,9 @@ export async function framingForWorker(clip: ClipRow): Promise<{ vertical?: Fram
 /** For the thumbnail we pick (server/clipThumbs.ts): where the people are, how we framed them, and how the podcaster did. */
 export async function framingFacts(clip: ClipRow): Promise<{ people: Part[] | null; cuts: boolean | null; view: ClipView | null; views: Shows["views"]; pair: Shows["pair"]; auto: ByShape; set: ByShape; thumbs: Record<string, { frames: Frames | null; upload: boolean }> }> {
   const [rows, views] = await Promise.all([rowsOf(clip.id), viewsOf([clip])]), seen = seenIn(rows);
-  return { people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(clip.id)?.view ?? null, views: views.get(clip.id)?.views ?? {}, pair: views.get(clip.id)?.pair, auto: byShape(rows, "auto"), set: byShape(rows, "video"), thumbs: Object.fromEntries(rows.filter((r) => r.kind === "thumb").map((r) => { const v = (read(r.value) ?? {}) as { frames?: unknown; upload?: unknown }; return [r.shape, { frames: framesOf(v.frames), upload: v.upload === true }]; })) };
+  const own = Object.fromEntries(rows.filter((r) => r.kind === "thumb").map((r) => { const v = (read(r.value) ?? {}) as { frames?: unknown; upload?: unknown }; return [r.shape, { frames: framesOf(v.frames), upload: v.upload === true }]; }));
+  if (Object.values(own).some((t) => goesPast(t.frames)) && !(await pastOn(clip.email))) for (const t of Object.values(own)) if (t.frames) t.frames = keptInside(t.frames);
+  return { people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(clip.id)?.view ?? null, views: views.get(clip.id)?.views ?? {}, pair: views.get(clip.id)?.pair, auto: byShape(rows, "auto"), set: await drawnNow(byShape(rows, "video"), clip.email), thumbs: own };
 }
 
 /** The thumbnail's own framing, saved with it. Saved without any: the old one goes. */
@@ -170,8 +190,8 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       res.json({
         url, start: m.clip.startSec, end: m.clip.endSec, length: m.rec.durationSec || null, width: seen?.width ?? null, height: seen?.height ?? null,
         people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(m.clip.id)?.view ?? null, views: views.get(m.clip.id)?.views ?? {},
-        ...(seen?.people?.length === 3 || views.get(m.clip.id)?.pair ? { pair: views.get(m.clip.id)?.pair ?? null } : {}), why: whyIn(rows), three: await threeOn(m.clip.email),
-        auto: Object.keys(auto).length ? auto : null, framing: byShape(rows, "video"), thumbs,
+        ...(seen?.people?.length === 3 || views.get(m.clip.id)?.pair ? { pair: views.get(m.clip.id)?.pair ?? null } : {}), why: whyIn(rows), three: await threeOn(m.clip.email), past: await pastOn(m.clip.email),
+        auto: Object.keys(auto).length ? auto : null, framing: await drawnNow(byShape(rows, "video"), m.clip.email), thumbs,
       });
     } catch (e) { trouble("source", e); res.status(502).json({ message: "Couldn't open that clip's recording. Try again in a minute." }); }
   });
@@ -187,6 +207,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       const frames = req.body.frames === null ? null : framesOf(req.body.frames, view === "both" ? 2 : 1);
       if (!frames && req.body.frames !== null) return res.status(400).json({ message: "That framing couldn't be read. Try again." });
       if (c.editStatus === "queued" || c.editStatus === "running") return res.status(409).json({ message: "That clip is already being updated." });
+      if (goesPast(frames) && !(await pastOn(c.email))) return res.status(409).json({ message: PAST_OFF });
       const rows = await rowsOf(c.id);
       if (frames && seenIn(rows)?.cuts) return res.status(409).json({ message: "This clip switches between cameras, so one framing can't fit all of it." });
       if (remake === true) {
@@ -219,6 +240,8 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
     } catch (e) { trouble("band", e); res.status(502).json({ message: "Couldn't draw the title. Try again in a minute." }); }
   });
 
+  registerClipWords(app, requireAgent);
+
   /** The worker, when it finds three people in a clip: may it show them? */
   app.get("/api/agent/clip-three", requireAgent, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
@@ -228,7 +251,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
   /** The worker, after making a clip: what it saw and how it framed it. { clipId } or { recordingId, startSec, endSec }, seen, auto. */
   app.post("/api/agent/clip-framing", requireAgent, async (req, res) => {
     const b = req.body ?? {}, seen = seenOf(b.seen);
-    if (!seen && b.notThree !== true) return res.status(400).json({ message: "Nothing to keep." });
+    if (!seen && b.notThree !== true && b.notTwo !== true) return res.status(400).json({ message: "Nothing to keep." });
     const clip = Number.isInteger(b.clipId) ? await storage.getClip(b.clipId)
       : Number.isInteger(b.recordingId) ? clipAt(await storage.listClips(b.recordingId), b.startSec, b.endSec) : undefined;
     if (!clip) return res.status(404).json({ message: "No such clip." });
@@ -243,6 +266,13 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       const message = b.off === true ? THREE_OFF : NOT_THREE;
       await put(clip.id, "why", "", "", message);
       return res.json({ ok: true, message }); }
+    // The same for "Both people", when only one was found.
+    if (b.notTwo === true) {
+      const was = (await rowsOf(clip.id)).find((r) => r.kind === "was"), layout = was ? read(was.value) : null;
+      if (typeof layout === "string") await db.update(clips).set({ editLayout: layout }).where(eq(clips.id, clip.id));
+      await put(clip.id, "was", "", "", null);
+      await put(clip.id, "why", "", "", NOT_TWO);
+      return res.json({ ok: true, message: NOT_TWO }); }
     if (!seen) return;
     for (const kind of ["why", "was"] as const) await put(clip.id, kind, "", "", null);
     // Nobody found this time (a look failed): what we knew stays.

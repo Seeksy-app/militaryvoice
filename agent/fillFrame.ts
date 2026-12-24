@@ -56,6 +56,15 @@ export function layersFor(set: Box, picture: Box, to: { w: number; h: number }, 
   return { sharp, back: { w: x.before + x.mid + x.after, h: y.before + y.mid + y.after, x, y }, feather: { left: soft(left, w), top: soft(top, h), right: soft(right, w), bottom: soft(bottom, h) } };
 }
 
+/** Does this cut reach past the picture? Less than half a pixel is only rounding. */
+export const outside = (c: Box, p: Box): boolean => c.x < p.x - 0.5 || c.y < p.y - 0.5 || c.x + c.w > p.x + p.w + 0.5 || c.y + c.h > p.y + p.h + 0.5;
+/** The gray picture for fillFilter's mask, one byte a pixel, the size of sharp.to. */
+export function maskOf(f: Fill): Uint8Array {
+  const { w, h } = f.sharp.to, m = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = Math.round(featherAt(f, x, y) * 255);
+  return m;
+}
+
 /** How much of the real picture shows at a pixel of it, 0 to 1. Eased at both ends, so there is no place where it starts or stops. */
 export function featherAt(f: Fill, x: number, y: number): number {
   const { w, h } = f.sharp.to, one = (d: number, n: number) => { const t = n ? Math.min(1, (d + 0.5) / n) : 1; return t * t * (3 - 2 * t); };

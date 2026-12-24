@@ -13,6 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { titleBand, BAND_H } from "./clipBand.js";
+import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
 import { findThree, panelsFor, sameThree, setThree, threeFor, findPair, type FrameSet, halvesFor, movesIn, pictureIn, samePair, setCrop, setHalves, type Box } from "./pairFrame.js";
 import { clearOfTag, cutsTag, tightTag } from "./nameTag.js";
 import { textPath } from "../server/textPath.js";
@@ -452,6 +453,17 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
       const k = to.h / cut.h, img = sharp(shots[shot].file).extract(whole(cut, W, H)).resize(Math.round(to.w), Math.round(to.h), { fit: "fill", kernel: "lanczos3" });
       return (k > 1.5 ? img.sharpen({ sigma: 0.8 }) : img).toBuffer();
     };
+    /** Moved past the edge by its podcaster: drawn as the clip draws it, by the same ffmpeg steps. */
+    const drawPast = async (shot: number, cut: Box, room: Box, to: { w: number; h: number }, foot: number) => {
+      const f = layersFor(cut, room, to, true, foot * H), n = `past-${++pastN}`, mask = path.join(dir, `${n}-mask.png`), out = path.join(dir, `${n}.png`);
+      if (f.back) await sharp(maskOf(f), { raw: { width: f.sharp.to.w, height: f.sharp.to.h, channels: 1 } }).png().toFile(mask);
+      const k = to.h / cut.h;
+      await run("ffmpeg", ["-y", "-v", "error", "-i", shots[shot].file, ...(f.back ? ["-i", mask] : []), "-filter_complex", fillFilter("[0:v]", f, to, "[1:v]", "[v]", 0, k > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : "").join(";"), "-map", "[v]", "-frames:v", "1", out]);
+      return sharp(out).resize(Math.round(to.w), Math.round(to.h), { fit: "fill" }).toBuffer();
+    };
+    let pastN = 0;
+    /** Their place reaches past the edge, and the head at this moment is whole in it: drawn there, not pulled back inside. */
+    const goes = (cut: Box, room: Box, head: Box | null, fixed: boolean) => outside(cut, room) && (fixed || !head || (head.x >= cut.x && head.y >= cut.y && head.x + head.w <= cut.x + cut.w && head.y + head.h <= cut.y + cut.h));
     /** A picture over a soft copy of itself, for one that has another shape than its place. */
     const fitted = async (img: Buffer | string, cut: Box, w: number, h: number) => {
       const base = await sharp(img).extract(whole(cut, W, H)).toBuffer();
@@ -482,7 +494,7 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
         const places = halves?.map((h) => h.to) ?? (n === 3 ? panelsFor(3, SW, SH, top) : setHalves([[{ x: 0.5, y: 0.5, h: 1 }], [{ x: 0.5, y: 0.5, h: 1 }]], [all, all], src, SW, SH, top).map((h) => h.to));
         for (const [k, i] of Array.from(members.entries())) {
           const to = places[k], aspect = to.w / to.h, room = people[i].room, start = halves?.[k].crop ?? setCrop({ x: mid(room).x / W, y: mid(room).y / H, h: 1 }, room, aspect, src), cut = heads[i] && !fixed ? past(keepHead(start, heads[i]!, room, aspect), heads[i], i, room) : start;
-          layers.push({ input: cut ? await draw(picks[i]!.shot, cut, to) : await fitted(shots[picks[i]!.shot].file, allOfHead(heads[i]!, room, aspect), Math.round(to.w), Math.round(to.h)), left: Math.round(to.x), top: Math.round(to.y) });
+          layers.push({ input: goes(start, room, heads[i], fixed) ? await drawPast(picks[i]!.shot, start, room, to, set?.[k][0].foot ?? 0) : cut ? await draw(picks[i]!.shot, cut, to) : await fitted(shots[picks[i]!.shot].file, allOfHead(heads[i]!, room, aspect), Math.round(to.w), Math.round(to.h)), left: Math.round(to.x), top: Math.round(to.y) });
         }
         at = members.map((i) => picks[i]!.t);
         const [a, b] = places;
@@ -494,7 +506,7 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
         // Between cameras, two may be side by side at this moment: then only the one we picked is in the picture.
         if (room === all && head) { const { data, info } = await sharp(shots[p.shot].file).resize(480).removeAlpha().raw().toBuffer({ resolveWithObject: true }), rgb = new Uint8Array(data), pair = findPair(rgb, info.width, info.height), k = W / info.width; if (pair && !pair.edges) { const r = [pair.first, pair.second].map((t) => { const b = pictureIn(rgb, info.width, t); return { x: b.x * k, y: b.y * k, w: b.w * k, h: b.h * k }; }).find((t) => mid(head).x >= t.x && mid(head).x <= t.x + t.w && mid(head).y >= t.y && mid(head).y <= t.y + t.h); if (r) room = r; } }
         const start = set ? setCrop(set[0][0], room, aspect, src) : head ? frameHead(head, room, aspect, src) : setCrop({ x: mid(room).x / W, y: mid(room).y / H, h: 1 }, room, aspect, src), cut = head && !fixed ? past(keepHead(start, head, room, aspect), head, main, room) : start;
-        layers.push({ input: cut ? await draw(p.shot, cut, { w: SW, h: sh }) : await fitted(shots[p.shot].file, allOfHead(head!, room, aspect), SW, sh), left: 0, top });
+        layers.push({ input: goes(start, room, head, fixed) ? await drawPast(p.shot, start, room, { w: SW, h: sh }, set?.[0][0].foot ?? 0) : cut ? await draw(p.shot, cut, { w: SW, h: sh }) : await fitted(shots[p.shot].file, allOfHead(head!, room, aspect), SW, sh), left: 0, top });
         at = [p.t];
       }
       if (band && top) layers.push({ input: band, left: 0, top: 0 });

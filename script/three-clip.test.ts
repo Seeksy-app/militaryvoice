@@ -2,7 +2,7 @@
 // finished picture. Made-up people and flat colors, nobody real. Run: npx tsx --test script/three-clip.test.ts
 import { after, test } from "node:test"; import assert from "node:assert/strict"; import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"; import os from "node:os"; import path from "node:path"; import sharp from "sharp";
-import { framingFor, framingSeen, NotThree, render, threeSwitch, threeTiles } from "../agent/clipper.js"; import { titleBand } from "../agent/clipBand.js";
+import { framingFor, framingSeen, NotThree, NotTwo, render, threeSwitch, threeTiles, wordsAgain } from "../agent/clipper.js"; import { titleBand } from "../agent/clipBand.js";
 import { panelsFor, threeFor, type Box } from "../agent/pairFrame.js"; import { framesOf, seenOf } from "../shared/clipFraming.js"; import { person } from "./threePeople.js";
 const reallyAsk = threeSwitch.on; threeSwitch.on = async () => true;
 delete process.env.ANTHROPIC_API_KEY; // nobody is looked for with a paid check here
@@ -109,4 +109,37 @@ test("what the page is told: three people, everyone's places whoever shows, and 
   assert.deepEqual((two as { pair?: number[] }).pair, [0, 2]); assert.equal((all as { pair?: number[] }).pair, undefined);
   // Two people and one person: word for word what was sent before.
   const old = framingSeen({ whole: { x: 0, y: 0, ...SRC }, two: { pics: [T[0], T[1]], heads: [heads[0], heads[1]] } }, SRC); assert.deepEqual(Object.keys(old), ["seen", "auto"]); assert.equal(old.seen.people?.length, 2);
+});
+
+// Moved past its own edge (Andrew, 24 Dec 2026): the rest is filled with the picture's own edge, for one, two and three people. Never black, never somebody else.
+for (const [shape, H] of [["vertical", 1920], ["square", 1080]] as const) test(`${shape}: moved past the edge, nothing black and nobody else in it; inside the edge, as it always was`, async () => {
+  const low = (i: number, past = true) => [{ x: (T[i].x + T[i].w / 2) / 1280, y: (T[i].y + T[i].h) / 720, h: 0.3, ...(past ? { past: true as const } : {}) }], in3 = panelsFor(3, 1080, H, 220), with3 = (f: object[][]) => geo({ set: { framing: { [shape]: f }, src: SRC } });
+  const past = await shot(with3([0, 1, 2].map((i) => low(i))), shape, "past3");
+  in3.forEach((b, i) => FILL.forEach((c, k) => assert.ok(k === i ? past.share(b, c) > 0.9 : past.share(b, c) === 0, `three, part ${i} color ${k}: ${past.share(b, c)}`)));
+  // Marked, but kept inside: the very same picture as without the mark.
+  const at = DOTS.map((d) => [{ x: d.x / 1280, y: d.y / 720, h: 0.3 }]), marked = await shot(with3(at.map(([f]) => [{ ...f, past: true }])), shape, "marked"), plain = await shot(with3(at), shape, "unmarked"); in3.forEach((b) => assert.deepEqual(marked.dot(b), plain.dot(b)));
+  const down = shape === "vertical", halves = down ? [{ x: 0, y: 220, w: 1080, h: 848 }, { x: 0, y: 1072, w: 1080, h: 848 }] : [{ x: 0, y: 220, w: 538, h: 860 }, { x: 542, y: 220, w: 538, h: 860 }];
+  const two = await shot(geo({ all: null, keepWhole: false, stack: true, left: T[0], right: T[2], two: { pics: [T[0], T[2]], heads: [null, null] }, set: { framing: { [shape]: [low(0), at[2]] }, src: SRC } }), shape, "past2");
+  assert.ok(two.share(halves[0], FILL[0]) > 0.9 && two.share(halves[1], FILL[2]) > 0.8, "two, the first moved"); assert.equal(two.share(halves[0], FILL[2]), 0);
+  const one = await shot(geo({ all: null, keepWhole: false, solo: T, set: { framing: { [shape]: [low(1)] }, src: SRC } }), shape, "past1"), whole = { x: 0, y: 220, w: 1080, h: H - 220 };
+  assert.ok(one.share(whole, FILL[1]) > 0.9, "one"); assert.equal(one.share(whole, FILL[2]), 0); assert.equal(one.share(whole, [0, 0, 0]), 0);
+});
+
+test("\"Both people\" just picked and only one there: refused with words for the page. Picked before, or really two: made as it was", async () => {
+  const [f, , , two] = await videos, both = (framing?: object) => pick(framing as object, "both"), one = path.join(dir, "one.mp4");
+  await call("one", [{ x: 0, y: 0, w: 1280, h: 720 }]); assert.ok(f);
+  await assert.rejects(frame(one, both({ people: null, bothAsked: true })), (e) => e instanceof NotTwo && e.message === "We could only find one person in this clip, so it stays as it was.");
+  for (const framing of [undefined, { people: null }]) { const g = await frame(one, both(framing)); assert.ok(!g.two && !g.stack); }
+  const g = await frame(two, both({ people: null, bothAsked: true })); assert.ok(g.two && g.stack);
+});
+
+test("the words of a clip made again keep the names its podcaster corrected", async () => {
+  const real = globalThis.fetch, words = (s: string) => s.split(" ").map((text, i) => ({ text, start: i, end: i + 0.8 })), read = (w: { text: string }[]) => w.map((x) => x.text).join(" "), asked: string[] = [];
+  const answer = (body: unknown, ok = true) => { globalThis.fetch = (async (u: string) => { asked.push(String(u)); return { ok, status: ok ? 200 : 502, json: async () => body, text: async () => "" }; }) as never; }, fix = { to: "Zavlin", from: ["Zavlynn", "Zav Lynn"] };
+  try {
+    answer({ said: "then I met Zavlin at the gate and", names: ["Zavlin"] });
+    assert.equal(read(await wordsAgain(words("then I met Zavelyn at the gate and"), 7, null, [fix])), "then I met Zavlin at the gate and"); assert.match(asked[0], /clip-words\?clipId=7$/);
+    answer({}, false); assert.equal(read(await wordsAgain(words("met Zav Lynn and Zavlynn and Zavelyn"), 7, fix, [])), "met Zavlin and Zavlin and Zavelyn", "the site can't be asked: what we know is still put right");
+    const n = asked.length, w = words("nothing was corrected here"); assert.equal(await wordsAgain(w, 7, null, []), w); assert.equal(asked.length, n, "nothing corrected: never asked");
+  } finally { globalThis.fetch = real; }
 });
