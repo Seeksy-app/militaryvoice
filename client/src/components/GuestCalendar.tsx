@@ -381,10 +381,15 @@ function IntroPart({ r, setAsk }: { r: GuestRow; setAsk: (a: Asking) => void }) 
     <Card title="Your introduction" id="intro" right={text && editing === null && !write.isPending ? <span className="flex gap-4 text-[13px]"><button type="button" className={link} onClick={() => setEditing(text)} data-testid="intro-edit">Edit</button><button type="button" className={link} onClick={again} data-testid="intro-again">Write a new one</button></span> : undefined}>
       {editing !== null ? (
         <div>
-          <Textarea value={editing} onChange={(e) => setEditing(e.target.value)} rows={6} maxLength={4000} className="text-sm" aria-label="Your introduction" data-testid="intro-text" />
+          {/* The box is as tall as its words, so none of them are cut off on a phone (PM, 24 Dec): the hidden copy behind it sets the
+              height, which never makes the page jump while they type. 16px on a phone, or an iPhone zooms in on the box. */}
+          <div className="grid grid-cols-1 [&>*]:col-start-1 [&>*]:row-start-1">
+            <div aria-hidden className="invisible min-h-[136px] whitespace-pre-wrap border px-3 py-2 text-base [overflow-wrap:break-word] md:text-sm">{`${editing}\n`}</div>
+            <Textarea value={editing} onChange={(e) => setEditing(e.target.value)} rows={1} maxLength={4000} className="h-full resize-none overflow-hidden" aria-label="Your introduction" data-testid="intro-text" />
+          </div>
           <div className="mt-2 flex justify-end gap-2"><Button type="button" size="sm" variant="outline" className={SQ} onClick={() => setEditing(null)}>Cancel</Button><Button type="button" size="sm" variant="outline" className={navy} disabled={save.isPending} onClick={() => save.mutate(editing)} data-testid="intro-save">{save.isPending ? "Saving…" : "Save"}</Button></div>
         </div>
-      ) : text && !write.isPending ? <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed" data-testid="intro-words">{text}</p> : (
+      ) : text && !write.isPending ? <p className="max-w-3xl whitespace-pre-line break-words text-sm leading-relaxed" data-testid="intro-words">{text}</p> : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
           <p className="min-w-0 flex-1 basis-56 text-sm text-muted-foreground [text-wrap:pretty]">A few lines to read out at the start, from their answers and the guest brief.</p>
           <Button type="button" size="sm" variant="outline" className={navy} disabled={write.isPending} onClick={() => write.mutate()} data-testid="intro-write">{write.isPending && <Loader2 className="h-4 w-4 animate-spin" />}{write.isPending ? "Writing…" : "Write my introduction"}</Button>
