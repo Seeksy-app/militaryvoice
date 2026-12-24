@@ -51,6 +51,19 @@ test("three or four people are not two", async () => {
   for (const boxes of [row, four]) for (const who of [some, black, dark]) for (const back of [DARK, LIGHT]) assert.equal(await see(boxes.map((box, i) => ({ p: i === 1 ? some : who, box })), back), null, `${boxes.length} people`);
 });
 
+test("exactly where our studio puts two people they count without moving, anywhere else they don't", async () => {
+  const ours = sideBySide(12, W, H, 16), black = { ...some, hair: HAIR.black, skin: SKIN.deep }, dark = { ...black, clothes: CLOTHES.black, room: ROOM.veryDark };
+  const at = async (l: Drawn, r: Drawn, boxes: Box[], back: string) => see([{ p: l, box: boxes[0] }, { p: r, box: boxes[1] }], back);
+  for (const back of [DARK, "#0f1925", "#1d3f73", "#3a3d44", LIGHT]) for (const [l, r] of [[some, black], [black, some], [black, black], [dark, some], [some, dark]]) {
+    const p = await at(l, r, ours, back);
+    assert.equal(p?.from, "side", back);
+    assert.equal(p!.edges, undefined, `${back}: still asks to see them move`);
+  }
+  // Two cards on a shared screen: further apart, further in, higher up, or not 16:9.
+  const up = ours.map((b) => ({ ...b, y: 60 })), tall = ours.map((b) => ({ ...b, y: 190, h: 700 }));
+  for (const boxes of [sideBySide(40, W, H, 16), sideBySide(12, W, H, 60), up, tall]) { const p = await at(black, black, boxes, DARK); assert.ok(!p || p.edges, JSON.stringify(boxes)); }
+});
+
 const dir = mkdtempSync(path.join(os.tmpdir(), "dark-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
 /** Six seconds as a recording has them: squeezed, and everybody moves a little, or nobody does. */
@@ -61,8 +74,11 @@ async function video(name: string, people: { p: Drawn; box: Box }[], moves = tru
   return out;
 }
 test("in a recording: two are found, one alone isn't two, and two cards that never move aren't people", async () => {
-  const b = sideBySide(), black = { ...some, hair: HAIR.black, skin: SKIN.deep }, dark = { ...black, clothes: CLOTHES.black, room: ROOM.veryDark };
-  const [hair, night, solo, soloDark, cards] = await Promise.all([video("hair", [{ p: some, box: b[0] }, { p: black, box: b[1] }]), video("night", [{ p: dark, box: b[0] }, { p: some, box: b[1] }]), video("solo", [{ p: black, box: alone[0] }]), video("solo-dark", [{ p: dark, box: alone[0] }]), video("cards", [{ p: some, box: b[0] }, { p: black, box: b[1] }], false)]);
+  const b = sideBySide(), cardsAt = sideBySide(40, W, H, 90), black = { ...some, hair: HAIR.black, skin: SKIN.deep }, dark = { ...black, clothes: CLOTHES.black, room: ROOM.veryDark };
+  const [hair, night, solo, soloDark, cards] = await Promise.all([video("hair", [{ p: some, box: b[0] }, { p: black, box: b[1] }]), video("night", [{ p: dark, box: b[0] }, { p: some, box: b[1] }]), video("solo", [{ p: black, box: alone[0] }]), video("solo-dark", [{ p: dark, box: alone[0] }]), video("cards", [{ p: some, box: cardsAt[0] }, { p: black, box: cardsAt[1] }], false)]);
   for (const [what, f] of [["black hair", hair], ["a very dark room", night]] as const) { const t = await studioTiles(f, 0, 5); assert.ok(t, what); [t!.left!, t!.right!].forEach((x, i) => (["x", "y", "w", "h"] as const).forEach((d) => assert.ok(Math.abs(x[d] - b[i][d]) <= 24, `${what} ${d} ${x[d]} vs ${b[i][d]}`))); }
   for (const f of [solo, soloDark, cards]) assert.equal(await studioTiles(f, 0, 5), null, f);
+  // Two guests with their cameras off in our own studio, a photo each: two people (24 Dec 2026, Podcasting's test).
+  const ours = sideBySide(12, W, H, 16), photos = await video("photos", [{ p: black, box: ours[0] }, { p: some, box: ours[1] }], false);
+  assert.ok(await studioTiles(photos, 0, 5), "two photos in our studio");
 });

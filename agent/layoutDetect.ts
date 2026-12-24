@@ -71,7 +71,8 @@ export type TileAnalysis = { ok: true; left: Tile; right: Tile; edges?: true } |
 
 /** Two framed tiles side by side, from one RGB frame (3 bytes a pixel): on one flat colour, else on a fade or a picture. Boxes are in frame pixels. */
 export function findTiles(rgb: Uint8Array, w: number, h: number): TileAnalysis {
-  const flat = onFlat(rgb, w, h), lines = byEdges(rgb, w, h) ?? byEdges(rgb, w, h, true) ?? byEdges(rgb, w, h, true, FAINT);
+  const flat = onFlat(rgb, w, h), found = byEdges(rgb, w, h) ?? byEdges(rgb, w, h, true) ?? byEdges(rgb, w, h, true, FAINT);
+  const lines: TileAnalysis | null = found?.ok && ourStage(rgb, w, h, found.left, found.right) ? { ok: true, left: found.left, right: found.right } : found;
   if (!flat.ok) return lines ?? flat;
   // Both ways found the same two, but the flat way ended one early or late (a white name card on a light background, or a
   // fade): the outlines have the whole of them. A pixel or two apart, nothing changes.
@@ -171,6 +172,18 @@ function byEdges(rgb: Uint8Array, w: number, h: number, dark = false, least = 12
   const some = dark ? 4 : 18;
   if (!best || !live(rgb, w, best.l, some) || !live(rgb, w, best.r, some)) return null;
   return { ok: true, left: best.l, right: best.r, edges: true };
+}
+/**
+ * Exactly where our own studio puts two people side by side (StageView: 16 px round the outside, 12 between, both 16:9 and in the
+ * middle), on one plain colour. Nothing else is laid out like that, so they count as two people even when neither moves: a guest
+ * with the camera off shows a photo, and with dark hair they were missed (Podcasting's test, 24 Dec 2026: 753 to 758, where the
+ * clip then followed the middle of the screen and showed half of each face).
+ */
+function ourStage(rgb: Uint8Array, w: number, h: number, l: Tile, r: Tile): boolean {
+  const k = w / 1920, near = (a: number, b: number, by = 0.006) => Math.abs(a - b) <= w * by, foot = h - l.y - l.h;
+  // The gap has both boxes' rough edges in it, so it gets a little more room.
+  const across = near(l.x, 16 * k) && near(w - r.x - r.w, 16 * k) && near(r.x - l.x - l.w, 12 * k, 0.01);
+  return across && near(l.w, r.w) && near(l.y, r.y) && near(l.h, r.h) && near(l.y, foot) && near(l.h, (l.w * 9) / 16) && plainRound(rgb, w, h, l, r);
 }
 /** Least of a side that must show, and of all of them together. */
 const SIDE = 0.6, LOOKS = 0.9;
