@@ -1,7 +1,7 @@
 // The thumbnail we pick: which moments are looked at, which is chosen, and that no head is cut off (agent/clipThumbs.ts).
 import test, { after } from "node:test"; import assert from "node:assert/strict"; import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"; import os from "node:os"; import path from "node:path"; import sharp from "sharp";
-import { allOfHead, bestMoments, bestOf, frameHead, isBad, isGood, keepHead, makeThumbs, patchScore, pickMoments, rankFaces, verdictsOf, withAir, type Ask, type ThumbJob, type Verdict } from "../agent/clipThumbs.js";
+import { allOfHead, bestMoments, bestOf, detailOf, frameHead, isBad, isGood, keepHead, makeThumbs, patchScore, pickMoments, rankFaces, verdictsOf, withAir, type Ask, type ThumbJob, type Verdict } from "../agent/clipThumbs.js";
 import type { Box } from "../agent/pairFrame.js"; import { clearOfTag, cutsTag, tightTag } from "../agent/nameTag.js";
 const dir = mkdtempSync(path.join(os.tmpdir(), "thumb-test-")); after(() => rmSync(dir, { recursive: true, force: true }));
 const V: Verdict = { n: 1, eyes: "open", looking: "camera", mouth: "relaxed", covered: false, whole_head: true, sharp: true, x: 0.3, y: 0.2, w: 0.4, h: 0.5 };
@@ -29,6 +29,13 @@ test("the pick: open eyes before everything, never shut eyes or a hand over the 
   assert.ok(isGood(V) && !isGood({ ...V, mouth: "talking" }) && isBad({ ...V, covered: true }));
   assert.equal(verdictsOf({ picks: [V, { ...V }, { ...V, n: 40 }, { ...V, n: 2, x: 7 }, null, { ...V, n: 3 }] }, 16).length, 2);
   for (const bad of [null, {}, { picks: "3" }]) assert.deepEqual(verdictsOf(bad, 16), []);
+});
+test("equally good: the clearly sharper one, and only then", () => {
+  const of = (...v: (Partial<Verdict> & { d?: number })[]) => bestOf(v.map(({ d, ...x }, order) => ({ v: { ...V, ...x }, order, detail: d })))?.v.n;
+  assert.equal(of({ n: 1, d: 100 }, { n: 2, d: 145 }), 1, "a little sharper is nothing"); assert.equal(of({ n: 1, d: 100 }, { n: 2, d: 160 }, { n: 3, d: 200 }), 3);
+  for (const worse of [{ eyes: "half" }, { mouth: "talking" }, { look: "tense" }, { looking: "away" }, { whole_head: false }, { eyes: "closed" }] as Partial<Verdict>[]) assert.equal(of({ n: 1, d: 100 }, { ...worse, n: 2, d: 900 }), 1, JSON.stringify(worse));
+  assert.equal(of({ n: 1 }, { n: 2, d: 900 }), 1, "not measured: the judge's order"); assert.equal(of({ n: 1, d: 100 }, { n: 2 }), 1);
+  const w = 40, h = 50, lines = Uint8Array.from({ length: w * h }, (_, i) => (i % w % 8 < 4 ? 60 : 180)), soft = Uint8Array.from({ length: w * h }, (_, i) => 120 + 60 * Math.sin(((i % w) / 8) * 2 * Math.PI)); assert.ok(detailOf(lines, w, h) > detailOf(soft, w, h) * 2); assert.equal(detailOf(new Uint8Array(4), 2, 2), 0);
 });
 const holds = (c: Box, b: Box) => b.x >= c.x - 0.01 && b.y >= c.y - 0.01 && b.x + b.w <= c.x + c.w + 0.01 && b.y + b.h <= c.y + c.h + 0.01;
 test("no head is cut: moved over, then further out, then the whole picture", () => {

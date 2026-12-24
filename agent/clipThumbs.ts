@@ -125,11 +125,23 @@ export const isGood = (v: Verdict) => v.eyes === "open" && !v.covered && v.whole
 export const isBad = (v: Verdict) => v.eyes === "closed" || v.covered;
 /**
  * The best of what was seen. Two as good as each other: a warm or calm face before a frown or raised brows. The judge's own order only
- * settles what's still a tie, so one slip in it can't put shut eyes first.
+ * settles what's still a tie, so one slip in it can't put shut eyes first. Nothing between two of them but that order, and one clearly
+ * sharper when measured: the sharper one.
  */
-export function bestOf<T extends { v: Verdict; order: number }>(all: T[]): T | null {
+export function bestOf<T extends { v: Verdict; order: number; /** How much fine detail their face has: see detailOf. */ detail?: number }>(all: T[]): T | null {
   const worth = ({ v, order }: T) => (v.eyes === "open" ? 0 : v.eyes === "half" ? -40 : -200) - (v.covered ? 200 : 0) - (v.whole_head ? 0 : 60) - (v.looking === "camera" ? 0 : v.looking === "away" ? 12 : 25) - (v.mouth === "talking" ? 10 : 0) - (v.look === "tense" ? 9 : 0) - (v.sharp ? 0 : 20) - order;
-  return [...all].filter((x) => !isBad(x.v)).sort((a, b) => worth(b) - worth(a))[0] ?? null;
+  const best = [...all].filter((x) => !isBad(x.v)).sort((a, b) => worth(b) - worth(a))[0] ?? null;
+  if (!best?.detail) return best;
+  const level = (x: T) => worth(x) + x.order, sharper = all.filter((x) => !isBad(x.v) && level(x) === level(best) && (x.detail ?? 0) > best.detail! * SHARPER).sort((a, b) => b.detail! - a.detail!)[0];
+  return sharper ?? best;
+}
+/** Half as much detail again: enough to see. A head caught moving has a third of what the same head has when it's still. */
+const SHARPER = 1.5;
+/** How much fine detail a small gray picture has: how far each dot is from the ones round it. A head that's moving has little. */
+export function detailOf(d: Uint8Array, w: number, h: number): number {
+  let sum = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const i = y * w + x, v = 4 * d[i] - d[i - 1] - d[i + 1] - d[i - w] - d[i + w]; sum += v * v; n++; }
+  return n ? sum / n : 0;
 }
 
 /** The head with the air it needs: some above the hair, a little at the sides and under the chin. Never past the picture's edge. air: how much of it. */
@@ -383,7 +395,7 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
       // A square round where they sit, never past their own picture.
       const area = (b: Box): Box => { const side = Math.max(b.w, b.h) * 1.08, w = Math.min(side, p.room.w), h = Math.min(side, p.room.h); return { x: clamp(mid(b).x - w / 2, p.room.x, p.room.x + p.room.w - w), y: clamp(mid(b).y - h / 2, p.room.y, p.room.y + p.room.h - h), w, h }; };
       // Wider than the clip's cut, more of it above: a cut that takes the top of the head off is what we're here to see.
-      const f = p.frame, base = f ? area({ x: f.x - f.w * 0.3, y: f.y - f.h * 0.4, w: f.w * 1.6, h: f.h * 1.6 }) : p.room, scores = await scoresFor(small, base, W), had = new Set<number>(), seen: { v: Verdict; order: number; shot: number; head: Box }[] = [];
+      const f = p.frame, base = f ? area({ x: f.x - f.w * 0.3, y: f.y - f.h * 0.4, w: f.w * 1.6, h: f.h * 1.6 }) : p.room, scores = await scoresFor(small, base, W), had = new Set<number>(), seen: { v: Verdict; order: number; shot: number; head: Box; detail?: number }[] = [];
       let wide = false;
       const face = measured[i], widths = (face.filter(Boolean) as Face[]).map((x) => x.mesh.w).sort((a, b) => a - b), sure = widths.length >= shots.length * 0.4 && widths[widths.length >> 1] >= SMALL_FACE;
       const ranked = sure ? rankFaces(face, scores) : null;
@@ -417,6 +429,8 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
         seen.push(...got);
         if (seen.some((x) => isGood(x.v))) break;
       }
+      // Only the middle of each face, or a bookshelf behind the hair counts for more than the eyes. All at one size, so near and far count alike. Can't be measured: the judge's order, as ever.
+      await Promise.all(seen.map(async (x) => { try { const { data, info } = await sharp(shots[x.shot].file).extract(whole({ x: x.head.x + x.head.w * 0.25, y: x.head.y + x.head.h * 0.3, w: x.head.w * 0.5, h: x.head.h * 0.5 }, W, H)).resize(80, 100, { fit: "fill" }).greyscale().raw().toBuffer({ resolveWithObject: true }); x.detail = detailOf(new Uint8Array(data), info.width, info.height); } catch { /* as ever */ } }));
       const best = bestOf(seen);
       return { pick: best ? { shot: best.shot, t: shots[best.shot].t, head: best.head, v: best.v } : null, seen: had.size, measured: !!ranked };
     };
