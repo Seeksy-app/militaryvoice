@@ -41,7 +41,7 @@ export function captionLayout(shape: Shape, W: number, H: number, style?: Captio
 }
 
 /** Wrap words into lines no wider than the box. */
-function lines(words: string[], size: number, boxW: number): string[][] {
+export function lines(words: string[], size: number, boxW: number): string[][] {
   const out: string[][] = [];
   let cur: string[] = [];
   for (const w of words) {
@@ -52,7 +52,18 @@ function lines(words: string[], size: number, boxW: number): string[][] {
     } else cur = next;
   }
   if (cur.length) out.push(cur);
-  return out;
+  return out.length === 2 ? evenly(words, size, boxW) ?? out : out;
+}
+/** Two lines as near the same length as the words allow, so one short word is never left alone under a full line (Andrew, 24 Dec 2026). */
+function evenly(words: string[], size: number, boxW: number): string[][] | null {
+  let best: string[][] | null = null, least = Infinity;
+  for (let k = 1; k < words.length; k++) {
+    const rows = [words.slice(0, k), words.slice(k)], wide = Math.max(...rows.map((r) => textWidth(r.join(" "), size, "heavy")));
+    if (wide > boxW) continue;
+    const cost = wide + (rows.some((r) => r.length === 1 && r[0].length <= 3) ? boxW : 0);
+    if (cost < least) { least = cost; best = rows; }
+  }
+  return best;
 }
 
 /**
@@ -69,8 +80,11 @@ export function groupWords(words: TimedWord[], size: number, boxW: number, maxCh
       const text = [...cur, w].map((x) => x.text).join(" ");
       const tooLong = text.length > maxChars || lines([...cur, w].map((x) => x.text), size, boxW).length > 2;
       if (tooLong || w.start - last.end > 0.6 || /[.!?]$/.test(last.text)) {
-        groups.push(cur);
-        cur = [];
+        // Out of room with a short word alone at the end ("and", "to"): it starts the next caption instead.
+        const rows = tooLong && cur.length > 1 && w.start - last.end <= 0.6 && !/[.!?]$/.test(last.text) ? lines(cur.map((x) => x.text), size, boxW) : [];
+        const carry = rows.length === 2 && rows[1].length === 1 && rows[1][0].length <= 3;
+        groups.push(carry ? cur.slice(0, -1) : cur);
+        cur = carry ? [last] : [];
       }
     }
     cur.push(w);
