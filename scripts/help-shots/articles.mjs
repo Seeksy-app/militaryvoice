@@ -1172,7 +1172,7 @@ const bookingPage = {
 // A clip of two people whose heads our framing cut off (run.mjs draws them): 0:12 to 0:42 of a one-minute recording.
 const both = (y, h) => ({ both: [[{ x: 0.265, y, h }], [{ x: 0.735, y, h }]] });
 const pairSource = {
-  url: "/api/__demo-pair", start: 12, end: 42, width: 1920, height: 1080, cuts: false, view: "both", framing: {}, thumbs: {},
+  past: true, url: "/api/__demo-pair", start: 12, end: 42, width: 1920, height: 1080, cuts: false, view: "both", framing: {}, thumbs: {},
   people: [{ x: 0.04, y: 0.08, w: 0.45, h: 0.84 }, { x: 0.51, y: 0.08, w: 0.45, h: 0.84 }], auto: { vertical: both(0.62, 0.5), square: both(0.62, 0.5) },
 };
 // Our own pick, drawn: a card with a face on it.
@@ -1789,7 +1789,8 @@ const pickThumbnail = {
   routes: {
     ...postAClip.routes,
     "GET /api/host/clips": postAClip.routes["GET /api/host/clips"].map((c, i) => withPicture(i ? c : { ...c, startSec: 0, endSec: 16 })),
-    "GET /api/host/clips/*/source": { url: "/api/__demo-clip", start: 0, end: 16, people: null, cuts: null, view: null, auto: null, framing: {}, thumbs: {} },
+    "GET /api/host/clips/901/band": { file: "band.png" },
+    "GET /api/host/clips/*/source": { url: "/api/__demo-clip", start: 0, end: 16, people: null, cuts: null, view: null, auto: null, framing: {}, thumbs: {}, past: true },
   },
   async shots({ page, go, mark, shoot, shootPhone }) {
     const n = (i) => `pick-a-clip-thumbnail-${i}.webp`;
@@ -1849,7 +1850,7 @@ const adjustThumbnail = {
       await page.waitForTimeout(500);
     };
     await down(0);
-    await both2(6, [page.getByTestId("clip-adjust-person-0")]);
+    await both2(6, [page.getByTestId("clip-adjust-person-0"), page.getByTestId("clip-move-up").locator("xpath=..")], page.getByTestId("clip-move-up"));
     await down(1);
     await both2(7, [zoom.locator("xpath=..")]);
     await both2(8, [page.getByTestId("edit-clip-save")]);

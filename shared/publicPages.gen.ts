@@ -5113,7 +5113,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "In Edit clip, press Picture. Under Who's in it?, press Just the speaker and pick the person. Then press Update clip. It stays on that person, even when the other one talks."
+    "In Edit clip, press Picture. Under Who's in it?, press One person and pick who. Then press Update clip. It stays on that person, even when the other one talks."
    ],
    [
     "dt",
@@ -6354,7 +6354,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "On the Thumbnail tab, press Adjust the picture. Then drag the picture, or use Zoom."
+    "On the Thumbnail tab, drag the picture, or press an arrow under Move. Use Zoom to change its size."
    ],
    [
     "dt",
@@ -6443,7 +6443,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "3 Step 3: At the top, press Picture."
+    "3 Step 3: At the top, press Picture. (Thumbnail has the same tools.)"
    ],
    [
     "li",
@@ -6455,11 +6455,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: Drag the picture to move it. The arrow keys work too."
+    "6 Step 6: Drag the picture to move it, or press an arrow under Move. It can go any way, and it never gets bigger or smaller."
    ],
    [
     "li",
-    "7 Step 7: To get closer, drag the Zoom slider. Very close, the picture may look a little soft, and we tell you."
+    "7 Step 7: To get closer or farther away, drag the Zoom slider. Very close, the picture may look a little soft, and we tell you."
    ],
    [
     "li",
@@ -6468,6 +6468,22 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "h2",
     "If something goes wrong"
+   ],
+   [
+    "dt",
+    "There's too much space above a head"
+   ],
+   [
+    "dd",
+    "Drag the picture up, or press the up arrow under Move. If it goes past the bottom of the recording, a soft blur fills the space."
+   ],
+   [
+    "dt",
+    "An arrow is gray"
+   ],
+   [
+    "dd",
+    "That's as far as the picture goes that way. If there's still space above the head, zoom in a little."
    ],
    [
     "dt",
@@ -6491,7 +6507,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "Press Reset. It goes back to the way we framed it. If the clip has two people, both come back."
+    "Press Reset next to Move or Zoom. Each one undoes only its own change. If you changed who's in the clip, Reset next to Who's in it? puts it back."
    ],
    [
     "dt",
@@ -6499,7 +6515,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "We weren't sure who the finished video shows. Press Both people or Just the speaker. Then press Update clip."
+    "We weren't sure who the finished video shows. Press Both people or One person. Then press Update clip."
    ],
    [
     "dt",
@@ -7710,11 +7726,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Head cut off, or too far away? Drag the picture to move it, and use Zoom to get closer. Vertical and square each keep their own picture. The video and its thumbnail both change. Move them both before you press Update clip: one press makes them both. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip."
+    "Head cut off, or too far away? Drag the picture, or press an arrow under Move. That never changes its size. Use Zoom to get closer. Each has its own Reset. Vertical and square each keep their own picture. The video and its thumbnail both change. Move them both before you press Update clip: one press makes them both. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip."
    ],
    [
     "p",
-    "Two people in the clip? Under Who's in it?, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close, and you can pick which one. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person."
+    "Two people in the clip? Under Who's in it?, pick Both people or One person. Both people puts one above the other. One person shows just one of them, up close, and you pick who. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person."
    ],
    [
     "p",

@@ -543,7 +543,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     problems: [
       ["**Update clip** is gray", "Change something first. A gold dot on a tab means it has a change that isn't saved yet."],
       ["You already posted it", "Posts that went out keep the old version. Post it again to share the new one."],
-      ["Two people show and you want one", "In **Edit clip**, press **Picture**. Under **Who's in it?**, press **Just the speaker** and pick the person. Then press **Update clip**. It stays on that person, even when the other one talks."],
+      ["Two people show and you want one", "In **Edit clip**, press **Picture**. Under **Who's in it?**, press **One person** and pick who. Then press **Update clip**. It stays on that person, even when the other one talks."],
       ["One person shows and you want both", "In **Edit clip**, press **Picture**. Under **Who's in it?**, press **Both people**. Then press **Update clip**."],
     ],
     related: [
@@ -834,7 +834,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     problems: [
       ["Your new clip has no thumbnail yet", "Ours comes a minute or two after the clip. If we can't find a good moment, the clip shows its video. You can still pick your own."],
-      ["The head is cut off, or too small", "On the **Thumbnail** tab, press **Adjust the picture**. Then drag the picture, or use **Zoom**."],
+      ["The head is cut off, or too small", "On the **Thumbnail** tab, drag the picture, or press an arrow under **Move**. Use **Zoom** to change its size."],
       ["You want a different picture for one post", "Press **Post** on the clip, then the picture under **Thumbnail**. Press **Another frame** or **Upload your own**, then **Use this picture**."],
       ["A post shows another picture", "A scheduled post keeps its old one. On the **Calendar**, open it, press **Delete from queue**, and post it again. Threads always shows the start of the video, and so do some TikTok accounts."],
     ],
@@ -853,18 +853,20 @@ export const HELP_GUIDES: HelpGuide[] = [
     steps: [
       { text: "In the menu, under **Pōstify**, press **Clips**.", shot: "adjust-a-clip-thumbnail-1.webp", alt: "The menu, with Clips highlighted under Pōstify" },
       { text: "On the clip, press **⋯**, then **Edit clip**.", shot: "adjust-a-clip-thumbnail-2.webp", alt: "The clip's menu, with Edit clip highlighted" },
-      { text: "At the top, press **Picture**.", shot: "adjust-a-clip-thumbnail-3.webp", alt: "Edit clip, with the Picture tab highlighted. The two people's heads are cut off." },
+      { text: "At the top, press **Picture**. (**Thumbnail** has the same tools.)", shot: "adjust-a-clip-thumbnail-3.webp", alt: "Edit clip, with the Picture tab highlighted. The two people's heads are cut off." },
       { text: "Pick **Vertical**, **Square** or **Wide**. Each keeps its own picture.", shot: "adjust-a-clip-thumbnail-4.webp", alt: "The Picture tab, with Vertical, Square and Wide highlighted" },
       { text: "Two people? Press **Top** or **Bottom** to pick whose picture to move. On some shapes it says **Left** and **Right**.", shot: "adjust-a-clip-thumbnail-5.webp", alt: "The Picture tab, with Top and Bottom highlighted under Whose picture?" },
-      { text: "Drag the picture to move it. The arrow keys work too.", shot: "adjust-a-clip-thumbnail-6.webp", alt: "The Picture tab, with the top person's picture highlighted and their whole head showing" },
-      { text: "To get closer, drag the **Zoom** slider. Very close, the picture may look a little soft, and we tell you.", shot: "adjust-a-clip-thumbnail-7.webp", alt: "The Picture tab, with the Zoom slider highlighted" },
+      { text: "Drag the picture to move it, or press an arrow under **Move**. It can go any way, and it never gets bigger or smaller.", shot: "adjust-a-clip-thumbnail-6.webp", alt: "The Picture tab, with the top person's picture and the arrows under Move highlighted, and their whole head showing" },
+      { text: "To get closer or farther away, drag the **Zoom** slider. Very close, the picture may look a little soft, and we tell you.", shot: "adjust-a-clip-thumbnail-7.webp", alt: "The Picture tab, with the Zoom slider highlighted" },
       { text: "Press **Update clip**. The new video takes a few minutes and uses no credits. The old one stays until it's ready.", shot: "adjust-a-clip-thumbnail-8.webp", alt: "The Picture tab, with Update clip highlighted" },
     ],
     problems: [
+      ["There's too much space above a head", "Drag the picture up, or press the up arrow under **Move**. If it goes past the bottom of the recording, a soft blur fills the space."],
+      ["An arrow is gray", "That's as far as the picture goes that way. If there's still space above the head, zoom in a little."],
       ["You want to change only the thumbnail", "Uncheck **Use this for the vertical clip too** (or square). Then press **Save thumbnail**."],
       ["It says the video won't change", "The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press **Save thumbnail** to save it."],
-      ["You don't like how it looks", "Press **Reset**. It goes back to the way we framed it. If the clip has two people, both come back."],
-      ["Nobody is picked under **Who's in it?**", "We weren't sure who the finished video shows. Press **Both people** or **Just the speaker**. Then press **Update clip**."],
+      ["You don't like how it looks", "Press **Reset** next to **Move** or **Zoom**. Each one undoes only its own change. If you changed who's in the clip, **Reset** next to **Who's in it?** puts it back."],
+      ["Nobody is picked under **Who's in it?**", "We weren't sure who the finished video shows. Press **Both people** or **One person**. Then press **Update clip**."],
       ["You want to check the rest of the clip", "On a computer, press the strip of small pictures under the clip to look at another moment. It changes nothing."],
     ],
     related: [

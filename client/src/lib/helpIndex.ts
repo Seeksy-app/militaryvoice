@@ -346,7 +346,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "Move or zoom the picture in a clip",
     summary: "In Edit clip, press Picture. Drag to move each person's picture, and zoom to get closer. Show both people or just one.",
     href: "/help/adjust-a-clip-thumbnail",
-    keywords: "edit clip picture both people just the speaker one person adjust thumbnail reframe move zoom drag crop head cut off too far away closer center picture vertical square wide top bottom left right reset use this for the square clip too save and remake clip",
+    keywords: "edit clip picture both people just the speaker one person adjust thumbnail reframe move zoom drag arrows up down higher lower space above head name label crop head cut off too far away closer center picture vertical square wide top bottom left right reset use this for the square clip too save and remake clip",
     audience: "podcasters",
     category: "growing",
   },

@@ -529,7 +529,7 @@ A clip can be 5 seconds to 3 minutes long. Changing it uses no credits.
 If something goes wrong
 Update clip is gray Change something first. A gold dot on a tab means it has a change that isn't saved yet.
 You already posted it Posts that went out keep the old version. Post it again to share the new one.
-Two people show and you want one In Edit clip, press Picture. Under Who's in it?, press Just the speaker and pick the person. Then press Update clip. It stays on that person, even when the other one talks.
+Two people show and you want one In Edit clip, press Picture. Under Who's in it?, press One person and pick who. Then press Update clip. It stays on that person, even when the other one talks.
 One person shows and you want both In Edit clip, press Picture. Under Who's in it?, press Both people. Then press Update clip.
 Related
 Post a clip to social media
@@ -776,7 +776,7 @@ You can still edit the clip later. We draw your thumbnail again with the new wor
 6 Step 6: Press Save thumbnail. It's saved for every shape, and it goes out when you post the clip.
 If something goes wrong
 Your new clip has no thumbnail yet Ours comes a minute or two after the clip. If we can't find a good moment, the clip shows its video. You can still pick your own.
-The head is cut off, or too small On the Thumbnail tab, press Adjust the picture. Then drag the picture, or use Zoom.
+The head is cut off, or too small On the Thumbnail tab, drag the picture, or press an arrow under Move. Use Zoom to change its size.
 You want a different picture for one post Press Post on the clip, then the picture under Thumbnail. Press Another frame or Upload your own, then Use this picture.
 A post shows another picture A scheduled post keeps its old one. On the Calendar, open it, press Delete from queue, and post it again. Threads always shows the start of the video, and so do some TikTok accounts.
 Related
@@ -793,17 +793,19 @@ Move or zoom the picture in a clip
 Head cut off, or too far away? You can place the picture yourself.
 1 Step 1: In the menu, under Pōstify, press Clips.
 2 Step 2: On the clip, press ⋯, then Edit clip.
-3 Step 3: At the top, press Picture.
+3 Step 3: At the top, press Picture. (Thumbnail has the same tools.)
 4 Step 4: Pick Vertical, Square or Wide. Each keeps its own picture.
 5 Step 5: Two people? Press Top or Bottom to pick whose picture to move. On some shapes it says Left and Right.
-6 Step 6: Drag the picture to move it. The arrow keys work too.
-7 Step 7: To get closer, drag the Zoom slider. Very close, the picture may look a little soft, and we tell you.
+6 Step 6: Drag the picture to move it, or press an arrow under Move. It can go any way, and it never gets bigger or smaller.
+7 Step 7: To get closer or farther away, drag the Zoom slider. Very close, the picture may look a little soft, and we tell you.
 8 Step 8: Press Update clip. The new video takes a few minutes and uses no credits. The old one stays until it's ready.
 If something goes wrong
+There's too much space above a head Drag the picture up, or press the up arrow under Move. If it goes past the bottom of the recording, a soft blur fills the space.
+An arrow is gray That's as far as the picture goes that way. If there's still space above the head, zoom in a little.
 You want to change only the thumbnail Uncheck Use this for the vertical clip too (or square). Then press Save thumbnail.
 It says the video won't change The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press Save thumbnail to save it.
-You don't like how it looks Press Reset. It goes back to the way we framed it. If the clip has two people, both come back.
-Nobody is picked under Who's in it? We weren't sure who the finished video shows. Press Both people or Just the speaker. Then press Update clip.
+You don't like how it looks Press Reset next to Move or Zoom. Each one undoes only its own change. If you changed who's in the clip, Reset next to Who's in it? puts it back.
+Nobody is picked under Who's in it? We weren't sure who the finished video shows. Press Both people or One person. Then press Update clip.
 You want to check the rest of the clip On a computer, press the strip of small pictures under the clip to look at another moment. It changes nothing.
 Related
 Pick a clip's thumbnail
@@ -1060,8 +1062,8 @@ Press ⋯ on the clip, then Edit clip. It has four tabs: Trim, Picture, Text and
 Trim
 Drag the gold ends: in to cut, out for more of the recording. Or play the clip and press Start here or End here at the right moment. A clip is 5 seconds to 3 minutes. Play the new cut lets you check it first.
 Picture
-Head cut off, or too far away? Drag the picture to move it, and use Zoom to get closer. Vertical and square each keep their own picture. The video and its thumbnail both change. Move them both before you press Update clip: one press makes them both. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip.
-Two people in the clip? Under Who's in it?, pick Both people or Just the speaker. Both people puts one above the other. Just the speaker shows one person up close, and you can pick which one. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person.
+Head cut off, or too far away? Drag the picture, or press an arrow under Move. That never changes its size. Use Zoom to get closer. Each has its own Reset. Vertical and square each keep their own picture. The video and its thumbnail both change. Move them both before you press Update clip: one press makes them both. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip.
+Two people in the clip? Under Who's in it?, pick Both people or One person. Both people puts one above the other. One person shows just one of them, up close, and you pick who. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person.
 Text and captions
 Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it.
 Drag Caption size to make the words bigger or smaller. Under Where they sit, pick Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom. Or drag the captions right on the picture.
