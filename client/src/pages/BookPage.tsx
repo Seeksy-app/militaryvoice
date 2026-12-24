@@ -30,8 +30,9 @@ const monthOf = (date: string) => date.slice(0, 7);
 const addMonths = (m: string, n: number) => { const [y, mo] = m.split("-").map(Number); const d = new Date(Date.UTC(y, mo - 1 + n, 1)); return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`; };
 
 function Shell({ children }: { children: ReactNode }) {
+  // The extra room at the foot keeps the last line clear of the floating Ask Alex button.
   return (
-    <div className="min-h-screen bg-[#f5f6f8] px-4 py-6 text-foreground dark:bg-background sm:px-8 sm:py-12">
+    <div className="min-h-screen bg-[#f5f6f8] px-4 pb-24 pt-6 text-foreground dark:bg-background sm:px-8 sm:pt-12 lg:pb-12">
       {children}
       <p className="mt-8 text-center text-[12.5px] text-muted-foreground">Booking by <a href="/" className="font-semibold hover:underline">MilitaryVoices.io</a></p>
     </div>
