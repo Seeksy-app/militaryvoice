@@ -3,6 +3,7 @@
 // Run: npx tsx --test script/two-on-dark.test.ts
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import sharp from "sharp";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -81,4 +82,14 @@ test("in a recording: two are found, one alone isn't two, and two cards that nev
   // Two guests with their cameras off in our own studio, a photo each: two people (24 Dec 2026, Podcasting's test).
   const ours = sideBySide(12, W, H, 16), photos = await video("photos", [{ p: black, box: ours[0] }, { p: some, box: ours[1] }], false);
   assert.ok(await studioTiles(photos, 0, 5), "two photos in our studio");
+});
+test("one person beside a slide isn't two people, moving or still", async () => {
+  const slide = await sharp(Buffer.from(`<svg width="1300" height="731"><rect width="1300" height="731" fill="#f4f4f0"/><rect x="80" y="70" width="700" height="60" fill="#1b2a4a"/>${[0, 1, 2, 3, 4].map((i) => `<rect x="80" y="${200 + i * 90}" width="${900 - i * 110}" height="28" fill="#555"/>`).join("")}</svg>`)).png().toBuffer();
+  const box = { x: 1360, y: 390, w: 540, h: 304 }, black = { ...some, hair: HAIR.black, skin: SKIN.deep };
+  for (const [name, moves] of [["slide-moves", true], ["slide-still", false]] as const) {
+    await Promise.all(Array.from({ length: 12 }, async (_, i) => writeFileSync(path.join(dir, `${name}-${String(i).padStart(2, "0")}.jpg`), await sharp(await studio([{ p: black, box, sway: moves ? (i % 4) * 7 : 0 }], DARK)).composite([{ input: slide, left: 20, top: 175 }]).jpeg().toBuffer())));
+    const f = path.join(dir, `${name}.mp4`);
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", "2", "-i", path.join(dir, `${name}-%02d.jpg`), "-r", "30", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", f]);
+    assert.equal(await studioTiles(f, 0, 5), null, name);
+  }
 });
