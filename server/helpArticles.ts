@@ -528,6 +528,7 @@ If something goes wrong
 Update clip is gray Change something first. A gold dot on a tab means it has a change that isn't saved yet.
 You already posted it Posts that went out keep the old version. Post it again to share the new one.
 Two people show and you want one In Edit clip, press Picture. Under Who's in it?, press Just the speaker and pick the person. Then press Update clip. It stays on that person, even when the other one talks.
+One person shows and you want both In Edit clip, press Picture. Under Who's in it?, press Both people. Then press Update clip.
 Related
 Post a clip to social media
 Make clips with captions

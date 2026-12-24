@@ -1,6 +1,6 @@
 // Edit clip's Picture tab: whose picture a shape shows, and how far it zooms (client/src/lib/clipAdjust.ts). Made-up places, no pictures.
 import test from "node:test"; import assert from "node:assert/strict";
-import { limits, middle, ours, oursAlone, panels, placedVideo, roomsFor, same, settle, shownOf, twoIn, type Source } from "../client/src/lib/clipAdjust.js";
+import { limits, middle, ours, oursAlone, oursIsBoth, panels, placedVideo, roomsFor, same, settle, shownOf, twoIn, type Source } from "../client/src/lib/clipAdjust.js";
 import type { Frame, Part } from "../shared/clipFraming.js";
 
 const SIZE = { w: 1280, h: 720 }, WHOLE: Part = { x: 0, y: 0, w: 1, h: 1 };
@@ -51,4 +51,11 @@ test("one person, and a clip that switches cameras", () => {
   const cut = clip({ people: null, auto: null, cuts: true, view: "both" });
   assert.deepEqual(room(cut, "vertical"), WHOLE);
   assert.equal(twoIn(clip({ cuts: true }), [L, R]), null, "between cameras their places don't hold");
+});
+
+test("who shows on a clip nobody told us about, and whether our own framing has both", () => {
+  const found = [L, R] as [Part, Part], never = clip({ people: null, view: null, auto: null, cuts: null });
+  assert.equal(shownOf(never, "vertical", found), 0); assert.equal(shownOf({ ...never, guess: { first: 1 } }, "vertical", found), 1);
+  assert.equal(shownOf({ ...never, guess: { first: 1 }, framing: { vertical: { speaker: [[middle(L)]] } } }, "vertical", found), 0, "one they saved comes first");
+  assert.equal(oursIsBoth(clip({}), "vertical"), !clip({}).auto?.vertical?.speaker && !!clip({}).auto?.vertical?.both); assert.equal(oursIsBoth(never, "vertical"), false); assert.equal(oursIsBoth(clip({}), "wide"), false);
 });

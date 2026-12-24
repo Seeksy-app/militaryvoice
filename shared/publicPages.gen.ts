@@ -5099,6 +5099,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "In Edit clip, press Picture. Under Who's in it?, press Just the speaker and pick the person. Then press Update clip. It stays on that person, even when the other one talks."
    ],
    [
+    "dt",
+    "One person shows and you want both"
+   ],
+   [
+    "dd",
+    "In Edit clip, press Picture. Under Who's in it?, press Both people. Then press Update clip."
+   ],
+   [
     "h2",
     "Related"
    ],

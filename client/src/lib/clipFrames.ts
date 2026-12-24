@@ -1,7 +1,7 @@
 import type { Part } from "@shared/clipFraming";
 import { apiRequest } from "@/lib/queryClient";
 import type { ClipShape, PosterSplit } from "@/lib/clipPoster";
-import { findPeople, oneView, roomsFor, type Source } from "@/lib/clipAdjust";
+import { findPeople, oneView, roomsFor, showsBoth, whoShows, type Source } from "@/lib/clipAdjust";
 import { NoPicture, drop, openVideo, pictureAt, seek, type Video } from "@/lib/frames";
 export { NoPicture, drop, seek };
 
@@ -54,10 +54,30 @@ export async function openOriginal(id: number, src: Source, tall: boolean, at: n
   const o: Original = { el, band, pair: src.people?.length === 2 ? [src.people[0], src.people[1]] : null, one: roomsFor({ ...src, view: "speaker" }, null)[0], start: null };
   const shot = (t: number) => shotAt(o, src.start + t), long = src.end - src.start;
   // A clip made before we kept where each person is: found here, in a frame of it.
-  if (src.view && !o.pair && !src.cuts) o.pair = findPeople(await shot(Math.min(1, long / 3)), await shot(long * 0.7), true);
+  if ((src.view || neverSeen(src)) && !o.pair && !src.cuts) o.pair = findPeople(await shot(Math.min(1, long / 3)), await shot(long * 0.7), true);
   // Between cameras, or nobody we could follow: on the first person in this moment, not on the middle, where there may be nobody.
-  if (!(src.view === "both" && o.pair) && !src.auto) o.start = findPeople(await shot(at), await shot(at >= 1.5 ? at - 1.5 : at + 1.5), false)?.[0] ?? null;
+  if (!(o.pair && (src.view === "both" || neverSeen(src))) && !src.auto) o.start = findPeople(await shot(at), await shot(at >= 1.5 ? at - 1.5 : at + 1.5), false)?.[0] ?? null;
   return o;
+}
+/** A clip the clip maker never told us about: made before it kept where people are, and not made again since. */
+export const neverSeen = (src: Source) => !src.view && !Object.keys(src.views ?? {}).length && !src.people && !src.auto && src.cuts === null;
+/**
+ * Two people found in a clip nobody told us about (PM, 24 Dec: "Who's in it?" was missing, and any change made it one person). What it
+ * shows is read from the finished video, so the window opens on what was really made. Not sure it stays on one view: as before, one
+ * picture. The shapes are made alike; if they ever aren't, both.
+ */
+export async function guess(id: number, src: Source, o: Original, shapes: ClipShape[]): Promise<{ src: Source; pair: Original["pair"]; still?: boolean }> {
+  const tall = shapes.filter((s): s is "vertical" | "square" => s !== "wide"), long = src.end - src.start;
+  if (!neverSeen(src) || !o.pair || !tall.length) return { src, pair: o.pair };
+  const look = async (s: "vertical" | "square") => {
+    const l = await load(id, s);
+    try { const a = await frameAt(l, long * 0.3); return { both: showsBoth(a, s) || showsBoth(await frameAt(l, long * 0.7), s), a }; } finally { drop(l); }
+  };
+  const [still, ...made] = await Promise.all([lookOver(src, true).catch(() => undefined), ...tall.map((s) => look(s).catch(() => null))]);
+  if (!still) return { src, pair: null, still };
+  const one = made.length > 0 && made.every((m) => m && !m.both), view = one ? "speaker" : "both";
+  const first = one ? whoShows(made[0]!.a, await shotAt(o, src.start + long * 0.3), o.pair) : 0;
+  return { src: { ...src, views: Object.fromEntries(tall.map((s) => [s, view])), guess: { first } }, pair: o.pair, still };
 }
 /** Whether an older clip stays on one view: five looks across it, in a copy of its own so it never holds up a drag. */
 export async function lookOver(src: Source, two: boolean): Promise<boolean> {
