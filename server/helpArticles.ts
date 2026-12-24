@@ -531,6 +531,7 @@ Update clip is gray Change something first. A gold dot on a tab means it has a c
 You already posted it Posts that went out keep the old version. Post it again to share the new one.
 Two people show and you want one In Edit clip, press Picture. Under Who's in it?, press One person and pick who. Then press Update clip. It stays on that person, even when the other one talks.
 One person shows and you want both In Edit clip, press Picture. Under Who's in it?, press Both people. Then press Update clip.
+Three people, and you want one or two Press Picture. Under Who's in it?, press Pick two or One person, then press the faces you want. Everyone brings all three back. Then press Update clip.
 Related
 Post a clip to social media
 Make clips with captions
@@ -795,7 +796,7 @@ Head cut off, or too far away? You can place the picture yourself.
 2 Step 2: On the clip, press ⋯, then Edit clip.
 3 Step 3: At the top, press Picture. (Thumbnail has the same tools.)
 4 Step 4: Pick Vertical, Square or Wide. Each keeps its own picture.
-5 Step 5: Two people? Press Top or Bottom to pick whose picture to move. On some shapes it says Left and Right.
+5 Step 5: Two people? Press Top or Bottom to pick whose picture to move. On some shapes it says Left and Right. With three people, there's one for each.
 6 Step 6: Drag the picture to move it, or press an arrow under Move. It can go any way, and it never gets bigger or smaller.
 7 Step 7: To get closer or farther away, drag the Zoom slider. Very close, the picture may look a little soft, and we tell you.
 8 Step 8: Press Update clip. The new video takes a few minutes and uses no credits. The old one stays until it's ready.
@@ -1064,6 +1065,7 @@ Drag the gold ends: in to cut, out for more of the recording. Or play the clip a
 Picture
 Head cut off, or too far away? Drag the picture, or press an arrow under Move. That never changes its size. Use Zoom to get closer. Each has its own Reset. Vertical and square each keep their own picture. The video and its thumbnail both change. Move them both before you press Update clip: one press makes them both. To change only the thumbnail, uncheck Use this for the vertical clip too. The wide video always shows the whole recording, and on a clip that switches between cameras, only the thumbnail can change. See Move or zoom the picture in a clip.
 Two people in the clip? Under Who's in it?, pick Both people or One person. Both people puts one above the other. One person shows just one of them, up close, and you pick who. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person.
+Three people? Pick Everyone, Pick two or One person, then press the faces you want. In a vertical clip, everyone is stacked. In a square one, two are on top and one is below. The wide clip shows the whole recording.
 Text and captions
 Change the Title (the headline across the top; six words or so reads best) and the Subtitle (the smaller gold line). Stuck? Press Suggest titles for three ideas from what's said in the clip, and click one to use it.
 Drag Caption size to make the words bigger or smaller. Under Where they sit, pick Automatic (the usual: we pick the best spot), Top, Middle, Lower third or Bottom. Or drag the captions right on the picture.

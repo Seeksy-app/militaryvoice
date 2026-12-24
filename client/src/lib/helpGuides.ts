@@ -545,6 +545,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       ["You already posted it", "Posts that went out keep the old version. Post it again to share the new one."],
       ["Two people show and you want one", "In **Edit clip**, press **Picture**. Under **Who's in it?**, press **One person** and pick who. Then press **Update clip**. It stays on that person, even when the other one talks."],
       ["One person shows and you want both", "In **Edit clip**, press **Picture**. Under **Who's in it?**, press **Both people**. Then press **Update clip**."],
+      ["Three people, and you want one or two", "Press **Picture**. Under **Who's in it?**, press **Pick two** or **One person**, then press the faces you want. **Everyone** brings all three back. Then press **Update clip**."],
     ],
     related: [
       { title: "Post a clip to social media", href: "/help/post-a-clip" },
@@ -855,7 +856,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "On the clip, press **⋯**, then **Edit clip**.", shot: "adjust-a-clip-thumbnail-2.webp", alt: "The clip's menu, with Edit clip highlighted" },
       { text: "At the top, press **Picture**. (**Thumbnail** has the same tools.)", shot: "adjust-a-clip-thumbnail-3.webp", alt: "Edit clip, with the Picture tab highlighted. The two people's heads are cut off." },
       { text: "Pick **Vertical**, **Square** or **Wide**. Each keeps its own picture.", shot: "adjust-a-clip-thumbnail-4.webp", alt: "The Picture tab, with Vertical, Square and Wide highlighted" },
-      { text: "Two people? Press **Top** or **Bottom** to pick whose picture to move. On some shapes it says **Left** and **Right**.", shot: "adjust-a-clip-thumbnail-5.webp", alt: "The Picture tab, with Top and Bottom highlighted under Whose picture?" },
+      { text: "Two people? Press **Top** or **Bottom** to pick whose picture to move. On some shapes it says **Left** and **Right**. With three people, there's one for each.", shot: "adjust-a-clip-thumbnail-5.webp", alt: "The Picture tab, with Top and Bottom highlighted under Whose picture?" },
       { text: "Drag the picture to move it, or press an arrow under **Move**. It can go any way, and it never gets bigger or smaller.", shot: "adjust-a-clip-thumbnail-6.webp", alt: "The Picture tab, with the top person's picture and the arrows under Move highlighted, and their whole head showing" },
       { text: "To get closer or farther away, drag the **Zoom** slider. Very close, the picture may look a little soft, and we tell you.", shot: "adjust-a-clip-thumbnail-7.webp", alt: "The Picture tab, with the Zoom slider highlighted" },
       { text: "Press **Update clip**. The new video takes a few minutes and uses no credits. The old one stays until it's ready.", shot: "adjust-a-clip-thumbnail-8.webp", alt: "The Picture tab, with Update clip highlighted" },

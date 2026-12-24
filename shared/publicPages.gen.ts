@@ -5124,6 +5124,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "In Edit clip, press Picture. Under Who's in it?, press Both people. Then press Update clip."
    ],
    [
+    "dt",
+    "Three people, and you want one or two"
+   ],
+   [
+    "dd",
+    "Press Picture. Under Who's in it?, press Pick two or One person, then press the faces you want. Everyone brings all three back. Then press Update clip."
+   ],
+   [
     "h2",
     "Related"
    ],
@@ -6451,7 +6459,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: Two people? Press Top or Bottom to pick whose picture to move. On some shapes it says Left and Right."
+    "5 Step 5: Two people? Press Top or Bottom to pick whose picture to move. On some shapes it says Left and Right. With three people, there's one for each."
    ],
    [
     "li",
@@ -7731,6 +7739,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "p",
     "Two people in the clip? Under Who's in it?, pick Both people or One person. Both people puts one above the other. One person shows just one of them, up close, and you pick who. It doesn't switch when the other person talks, so watch the new clip before you post it. You won't see this choice on a clip where we found one person."
+   ],
+   [
+    "p",
+    "Three people? Pick Everyone, Pick two or One person, then press the faces you want. In a vertical clip, everyone is stacked. In a square one, two are on top and one is below. The wide clip shows the whole recording."
    ],
    [
     "p",
