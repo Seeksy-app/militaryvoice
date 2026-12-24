@@ -8750,11 +8750,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b On Design & Templates, pick a look at the top. There are eight, and you can scroll the row to see them all. Classic is your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. Plain is words first: one clean column. Night is a dark page with your name and listen links in a side panel. Magazine has a masthead, one lead story and a few cards. Screen is video first, made for shows on YouTube. Spotlight is a full-screen photo of you with your headline over it. Every look uses your colors, logo and main picture. The preview shows it with your real site. Press Apply to keep it, or Cancel."
+    "b On Design & Templates, pick a look at the top. There are eight, and you can scroll the row to see them all. Classic is your cover art with a clean list of episodes. Warm is cream paper with a book-style headline. Bold is a dark page with big headlines and your cover art large. Plain is words first: one clean column. Night is a dark page with your name and listen links in a side panel. Magazine has a masthead, one lead story and a few cards. Screen is video first, made for shows on YouTube. Spotlight is a full-screen photo of you with your headline over it. Every look uses your colors and logo. Warm, Bold, Screen and Spotlight show your main picture too. The preview shows it with your real site. Press Apply to keep it, or Cancel."
    ],
    [
     "p",
-    "c Change your words, colors, logo, main picture and listen links on the left. Short on words? Press Write it for me under About, then Use this or Keep mine. In Website Settings, use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit. Your site's address is there too, and the switch that turns your whole site off and on."
+    "c Change your words, colors, logo, main picture and listen links on the left. Picture not sitting right? Under Main picture, press Adjust. Fit shows the whole picture and Fill fills the space. Drag it or press the arrows to move it, and use Zoom to get closer. Reset puts it back. Short on words? Press Write it for me under About, then Use this or Keep mine. In Website Settings, use the switches to show or hide latest episodes, Be a guest, a newsletter signup, and your media kit. Your site's address is there too, and the switch that turns your whole site off and on."
    ],
    [
     "p",
