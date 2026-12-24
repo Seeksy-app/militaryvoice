@@ -10,7 +10,7 @@ import type { Express, RequestHandler } from "express";
 import { and, eq, sql } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
-import { framingFacts, framingForWorker, onFor, rowsOf, stateOf } from "./clipFraming.js";
+import { fixedFor, framingFacts, framingForWorker, onFor, rowsOf, saveFixed, stateOf } from "./clipFraming.js";
 import { getLayoutDefault } from "./layoutDefault.js";
 import { fixesForRecording } from "./spellings.js";
 import { lookOf } from "./clipPictures.js";
@@ -146,7 +146,13 @@ export function registerClipChecks(app: Express, requireAgent: RequestHandler, r
     } catch (e) { trouble("claim", e); res.status(502).json({ message: "Couldn't read the waiting list." }); }
   });
 
-  /** { claim, look, ms, costUsd, asks, before, after, better, note, urls }: urls only while fixing. */
+  /** Before the worker makes a clip again: what we put right on it, by shape (saveFixed). */
+  app.get("/api/agent/clip-checks/:id/kept", requireAgent, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try { const id = idOf(req.params.id), c = id ? await storage.getClip(id) : undefined; res.json({ kept: c ? await fixedFor(c) : {} }); } catch (e) { trouble("kept", e); res.status(502).json({ message: "Couldn't read that." }); }
+  });
+
+  /** { claim, look, ms, costUsd, asks, before, after, better, note, urls, kept }: urls and kept only while fixing. */
   app.post("/api/agent/clip-checks/:id/done", requireAgent, async (req, res) => {
     const id = idOf(req.params.id), b = req.body ?? {};
     try {
@@ -160,7 +166,11 @@ export function registerClipChecks(app: Express, requireAgent: RequestHandler, r
         r.was = {}; r.now = {};
         for (const s of r.better!) {
           const was = c[FIELD[s]], now = b.urls?.[s];
-          if (was && beside(was, now) && (await swap(c, s, was, now))) { r.put!.push(s); r.was[s] = was; r.now[s] = now; }
+          if (was && beside(was, now) && (await swap(c, s, was, now))) {
+            r.put!.push(s); r.was[s] = was; r.now[s] = now;
+            // Remembered for their next change. Can't be: the better video is in all the same.
+            if (b.kept?.[s]) await saveFixed(c, s, b.kept[s]).catch((e) => trouble(`remember ${id}`, e));
+          }
         }
       }
       await db.execute(sql`update clip_checks set status = ${Object.keys(r.before!).length ? "done" : "failed"}, result = ${JSON.stringify(r)}, updated_at = ${new Date().toISOString()} where id = ${row.id} and claim = ${row.claim}`);
@@ -181,7 +191,8 @@ export function registerClipChecks(app: Express, requireAgent: RequestHandler, r
    * { watch: true | false | [account numbers] }, { fix: the same }: the two switches.
    * { clipIds: [...] }, up to 40: look at these as they are. With tryOut: true, make each one again and try the fix too; nothing is kept.
    * { mark: clip id, wrong: [shapes], missed: [shapes] }: after a person has looked, for the scorecard.
-   * { undo: clip id }: the video that was there before we put ours in.
+   * { undo: clip id }: the video that was there before we put ours in, and we forget the fix. Updated since: only forgets it, so the next
+   * update makes the clip without it.
    */
   app.post("/api/admin/clip-checks", requireAdmin, async (req, res) => {
     const b = req.body ?? {};
@@ -204,7 +215,9 @@ export function registerClipChecks(app: Express, requireAgent: RequestHandler, r
       if (b.undo !== undefined) {
         const id = idOf(b.undo), c = id ? await storage.getClip(id) : undefined, rows = c ? rowsIn<Row>(await db.execute(sql`select * from clip_checks where clip_id = ${id} and mode = 'fix' and status = 'done' order by id desc`)) : [], back: PictureShape[] = [];
         for (const row of rows) { const r = read<Result>(row.result, {}); for (const s of r.put ?? []) if (c && r.was?.[s] && r.now?.[s] && (await swap(c, s, r.now[s]!, r.was[s]!))) back.push(s); }
-        return back.length ? res.json({ clipId: id, back }) : res.status(404).json({ message: "Nothing of ours is on that clip now." });
+        const forgot: PictureShape[] = [];
+        if (c) for (const s of PICTURE_SHAPES) if (await saveFixed(c, s, null)) forgot.push(s);
+        return back.length || forgot.length ? res.json({ clipId: id, back, forgot }) : res.status(404).json({ message: "Nothing of ours is on that clip now." });
       }
       const ids = Array.from(new Set((Array.isArray(b.clipIds) ? b.clipIds : []).map(idOf))).filter(Boolean) as number[];
       if (!ids.length || ids.length > 40) return res.status(400).json({ message: "Send clipIds: 1 to 40 clip numbers." });

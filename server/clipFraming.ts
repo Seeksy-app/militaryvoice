@@ -37,7 +37,7 @@ export function ensureFraming(): Promise<void> {
 /** Everything a remake draws from, apart from the framing. Different after a failure: something else is waiting too. */
 export const asked = (c: ClipRow, title: string, subtitle: string) => JSON.stringify([title, subtitle, c.startSec, c.endSec, c.captionStyle, c.editLayout]);
 
-type Kind = "video" | "thumb" | "auto" | "seen" | "who" | "was" | "why" | "redo";
+type Kind = "video" | "thumb" | "auto" | "seen" | "who" | "was" | "why" | "redo" | "fixed";
 export type FramingRow = { kind: Kind; shape: string; view: string; value: string; updated_at: string };
 type Row = FramingRow;
 export async function rowsOf(clipId: number): Promise<Row[]> {
@@ -72,6 +72,32 @@ export function whoIn(rows: Row[]): number[] | null {
   const picked = pairOf(v) ?? (JSON.stringify(v) === "[0,1,2]" ? [0, 1, 2] : null);
   if (seenIn(rows)?.people?.length === 3) return picked ?? [0, 1, 2];
   return picked && (!seen || w!.updated_at > seen.updated_at) ? picked : null;
+}
+/**
+ * A fix of ours that was put in (server/clipChecks.ts): how that shape was drawn, for the next "Update clip". kept: null forgets it. The
+ * page's own idea of our framing goes with it, both ways. Only for the clip as it was cut: another start, end or layout, and it isn't used.
+ */
+const cutOf = (c: ClipRow) => JSON.stringify([c.startSec, c.endSec, c.editLayout || ""]);
+export async function saveFixed(c: ClipRow, shape: string, kept: unknown): Promise<boolean> {
+  const row = (await rowsOf(c.id)).find((r) => r.kind === "fixed" && r.shape === shape);
+  if (kept === null) {
+    const old = row ? (read(row.value) as { view?: unknown; was?: unknown } | null) : null;
+    if (old && isFramedShape(shape) && isViewKey(String(old.view)) && framesOf(old.was)) await put(c.id, "auto", shape, String(old.view), old.was);
+    if (row) await put(c.id, "fixed", shape, "", null);
+    return !!row;
+  }
+  if (!kept || typeof kept !== "object" || JSON.stringify(kept).length > 60_000) return false;
+  const { auto, pair, ...how } = kept as { auto?: unknown; pair?: unknown }, f = isFramedShape(shape) ? framesOf(auto) : null, view = f ? keyFor(viewFor(f), pairOf(pair)) : null;
+  const was = f && isFramedShape(shape) ? byShape(await rowsOf(c.id), "auto")[shape]?.[view!] ?? null : null;
+  await put(c.id, "fixed", shape, "", { cut: cutOf(c), how, ...(was ? { view, was } : {}) });
+  if (f) await put(c.id, "auto", shape, view!, f);
+  return true;
+}
+/** What to draw each shape with, for the worker. */
+export async function fixedFor(c: ClipRow): Promise<Record<string, unknown>> {
+  const out: Record<string, unknown> = {};
+  for (const r of await rowsOf(c.id)) if (r.kind === "fixed") { const v = read(r.value) as { cut?: unknown; how?: unknown } | null; if (v?.how && v.cut === cutOf(c)) out[r.shape] = v.how; }
+  return out;
 }
 /** Why the last change to who's in it couldn't be made, in words for the page. */
 export const whyIn = (rows: Row[]): string | null => { const r = rows.find((x) => x.kind === "why"), v = r ? read(r.value) : null; return typeof v === "string" && v ? v : null; };

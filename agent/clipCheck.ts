@@ -35,7 +35,38 @@ export type Kit = {
   /** The one head in this part of the recording, `t` seconds into the clip. */ headAt: (pic: Box, t: number) => Promise<Box | null>;
   /** A small PNG of the recording at `t`, and its full size: for the bars. */ sourceAt: (t: number) => Promise<{ rgb: Uint8Array; w: number; h: number; full: { w: number; h: number } } | null>;
   upload: (file: string) => Promise<string>;
+  /** Drawn another way than the rest: a fix we remembered (keptFor). */ own?: Partial<Record<Shape, Way>>;
+  /** What to remember of a fix besides the fix: the recording's size, and the framing in the page's terms. */ keep?: (shape: Shape, geo: Geo) => Promise<{ src: { w: number; h: number }; auto?: unknown; pair?: number[] } | null>;
 };
+export type Way = { geo: Geo; style: CaptionStyle | null | undefined };
+
+// A fix that was put in is remembered (PM, 24 Dec), so "Update clip" doesn't bring the bad framing back. The site keeps it with the clip
+// (server/clipChecks.ts) and gives it back only while the clip has the same start, end and layout. Here: only for the same people in a
+// recording of the same size. What the podcaster placed themselves always wins.
+export type Kept = { kind: string; src: { w: number; h: number }; geo: Geo; /** Where the words went, when we moved them; by: how much smaller. */ words?: { pos: number; by: number; line?: true } };
+/** Who shows, and how: a fix for two people is no use to a clip that now shows one. */
+export const kindOf = (geo: Geo): string => (geo.all ? `three:${geo.all.who.join(",")}` : geo.two ? "two" : geo.keepWhole ? "whole" : "one");
+export function keptOf(way: Way, was: CaptionStyle | null | undefined, src: { w: number; h: number }): Kept {
+  const { set: _theirs, ...geo } = way.geo, own = way.style;
+  return { kind: kindOf(geo), src: { w: src.w, h: src.h }, geo, ...(typeof own?.pos === "number" && own.pos !== was?.pos ? { words: { pos: own.pos, by: (own.scale || 1) / (was?.scale || 1), ...(own.line ? { line: true as const } : {}) } } : {}) };
+}
+/** How to draw this shape with the fix we remember, or null: as if there were none. */
+export function useKept(kept: unknown, shape: Shape, geo: Geo, style: CaptionStyle | null | undefined, src: { w: number; h: number } | null): Way | null {
+  const k = kept as Kept | null | undefined;
+  if (!k || typeof k !== "object" || !k.geo || typeof k.geo !== "object" || !src || k.src?.w !== src.w || k.src?.h !== src.h || k.kind !== kindOf(geo) || kindOf(k.geo) !== k.kind || geo.set?.framing[shape]) return null;
+  // The heads for the wide captions were looked for just now; the people's own choices are from now too.
+  const { set: _old, ...was } = k.geo, w = k.words, move = !!w && w.pos > 0 && w.pos < 1 && w.by > 0.3 && w.by <= 1.01 && style?.pos == null;
+  return { geo: { ...geo, ...was, ...(geo.low ? { low: geo.low } : {}) }, style: move ? { scale: (style?.scale || 1) * w.by, pos: w.pos, ...(w.line ? { line: true } : {}) } : style };
+}
+/** The fixes to draw this clip with. The site can't say: none, and the clip is made as it would have been. */
+export async function keptFor(api: Api, clipId: number, shapes: Shape[], geo: Geo, style: CaptionStyle | null | undefined, src: { w: number; h: number } | null): Promise<Partial<Record<Shape, Way>>> {
+  const out: Partial<Record<Shape, Way>> = {};
+  try {
+    const { kept } = await api<{ kept?: Partial<Record<Shape, unknown>> }>("GET", `/api/agent/clip-checks/${clipId}/kept`);
+    for (const s of shapes) { const w = kept?.[s] ? useKept(kept[s], s, geo, style, src) : null; if (w) out[s] = w; }
+  } catch (err) { console.warn(`[clip ${clipId}] fixes not read: ${(err as Error).message.slice(0, 160)}`); }
+  return out;
+}
 
 const STILLS = 8, CLOSE = 3, MAX_MS = 90_000;
 const MODEL = () => process.env.CHECK_MODEL || "claude-sonnet-5-6";
@@ -355,25 +386,26 @@ export async function betterWay(kit: Kit, shape: Shape, look: Look): Promise<{ g
   return did.length ? { geo: next, style: own, did } : "nothing left to try";
 }
 
-export type Report = { before: Partial<Record<Shape, Score>>; after: Partial<Record<Shape, Score>>; better: Shape[]; files: Partial<Record<Shape, string>>; notes: string[]; stop?: string };
+export type Report = { before: Partial<Record<Shape, Score>>; after: Partial<Record<Shape, Score>>; better: Shape[]; files: Partial<Record<Shape, string>>; notes: string[]; stop?: string; ways: Partial<Record<Shape, Way>> };
 /** The whole of it: look, one try, look again. Never throws: what went wrong is in the notes, and the clip stays as it is. */
 export async function checkKit(kit: Kit, run: Run, spent: Spent, ask: Ask = askClaude): Promise<Report> {
-  const out: Report = { before: {}, after: {}, better: [], files: {}, notes: [] }, dir = path.join(kit.dir, `check-${Math.random().toString(36).slice(2, 8)}`);
+  const out: Report = { before: {}, after: {}, better: [], files: {}, notes: [], ways: {} }, dir = path.join(kit.dir, `check-${Math.random().toString(36).slice(2, 8)}`);
   await fs.mkdir(dir, { recursive: true });
   await Promise.all(kit.shapes.map(async (shape) => {
+    const mine = kit.own?.[shape] ? { ...kit, ...kit.own[shape] } : kit;
     try {
-      const people = shownIn(kit.geo, shape), was = await lookAt(run, kit.files[shape], shape, kit.len, people, dir, `${shape}-1`, spent, ask);
+      const people = shownIn(mine.geo, shape), was = await lookAt(run, kit.files[shape], shape, kit.len, people, dir, `${shape}-1`, spent, ask);
       out.before[shape] = was.score;
       if (was.score.person) out.notes.push(`${shape}: may show the wrong person`);
       if (!needsFix(was.score)) return;
-      const way = await betterWay(kit, shape, was);
+      const way = await betterWay(mine, shape, was);
       if (typeof way === "string") { out.notes.push(`${shape}: ${way}`); return; }
       const file = path.join(dir, `${shape}-again.mp4`);
       await kit.draw(shape, file, way.geo, way.style);
       // The same seconds as before, so the two can be compared.
       const now = await lookAt(run, file, shape, kit.len, people, dir, `${shape}-2`, spent, ask, { times: was.seen.map((k) => k.t), close: was.score.at });
       out.after[shape] = now.score;
-      if (isBetter(now.score, was.score)) { out.better.push(shape); out.files[shape] = file; }
+      if (isBetter(now.score, was.score)) { out.better.push(shape); out.files[shape] = file; out.ways[shape] = way; }
       out.notes.push(`${shape}: ${way.did.join(", ")}, ${out.better.includes(shape) ? "better" : "no better, first one kept"}`);
     } catch (err) { out.notes.push(`${shape}: ${(err as Error).message.slice(0, 160)}`); out.stop ??= (err as Error).message.slice(0, 200); }
   }));
@@ -401,9 +433,13 @@ export function checkClip(api: Api, run: Run, which: Which, kit: Kit, opts: { ed
       let timer: ReturnType<typeof setTimeout> | undefined;
       const r = await Promise.race([checkKit(kit, run, spent, ask), new Promise<null>((ok) => { timer = setTimeout(() => ok(null), maxMs); })]).finally(() => clearTimeout(timer));
       if (!r) throw new Error(`took more than ${Math.round(maxMs / 1000)} seconds; the clip stays as it is`);
-      const urls: Partial<Record<Shape, string>> = {};
-      if (s.mode === "fix") for (const shape of r.better) urls[shape] = await kit.upload(r.files[shape]!);
-      const ms = Date.now() - t0, got = await api<{ put?: string[] }>("POST", `/api/agent/clip-checks/${s.clipId}/done`, { claim: s.claim, look: s.look, ms, ...spent, before: r.before, after: r.after, better: r.better, note: r.notes.join("; "), ...(r.stop ? { error: r.stop } : {}), urls });
+      const urls: Partial<Record<Shape, string>> = {}, kept: Partial<Record<Shape, Kept & { auto?: unknown; pair?: number[] }>> = {};
+      if (s.mode === "fix") for (const shape of r.better) {
+        urls[shape] = await kit.upload(r.files[shape]!);
+        const way = r.ways[shape], more = way && (await kit.keep?.(shape, way.geo).catch(() => null));
+        if (way && more) kept[shape] = { ...keptOf(way, kit.style, more.src), ...(more.auto ? { auto: more.auto } : {}), ...(more.pair ? { pair: more.pair } : {}) };
+      }
+      const ms = Date.now() - t0, got = await api<{ put?: string[] }>("POST", `/api/agent/clip-checks/${s.clipId}/done`, { claim: s.claim, look: s.look, ms, ...spent, before: r.before, after: r.after, better: r.better, note: r.notes.join("; "), ...(r.stop ? { error: r.stop } : {}), urls, kept });
       console.log(`[check ${s.clipId}] ${s.mode}, ${(ms / 1000).toFixed(1)}s, $${spent.costUsd.toFixed(4)}: ${r.notes.join("; ") || "all clear"}${got?.put?.length ? `; put in: ${got.put.join(", ")}` : ""}`);
     } catch (err) {
       const why = (err as Error).message.slice(0, 200);

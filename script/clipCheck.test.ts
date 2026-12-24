@@ -1,7 +1,7 @@
 // The finished-clip check (agent/clipCheck.ts): what counts as wrong, what is only small, and that the better of the two stays.
 import test, { after } from "node:test"; import assert from "node:assert/strict"; import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"; import os from "node:os"; import path from "node:path";
-import { oddOnes, barsIn, betterWay, checkClip, checkKit, clearPlace, hasBars, isBetter, missing, needsFix, partsIn, scoreOf, shownIn, stillTimes, stillsOf, withLooks, type Ask, type Geo, type Kit, type Person, type Score, type Shape, type Still } from "../agent/clipCheck.js";
+import { oddOnes, barsIn, betterWay, checkClip, checkKit, clearPlace, hasBars, isBetter, keptFor, keptOf, missing, needsFix, useKept, partsIn, scoreOf, shownIn, stillTimes, stillsOf, withLooks, type Ask, type Geo, type Kit, type Person, type Score, type Shape, type Still } from "../agent/clipCheck.js";
 import { headOver } from "../agent/pairFrame.js"; import { captionLayout } from "../agent/wordCaptions.js"; import { cardOf, scoresOf } from "../server/clipChecks.js";
 const dir = mkdtempSync(path.join(os.tmpdir(), "check-test-")); after(() => rmSync(dir, { recursive: true, force: true }));
 const run = async (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -144,6 +144,25 @@ test("off: one question to the site and nothing else. Watch: nothing is uploaded
     if (mode !== "off") { assert.deepEqual(calls[1].body.better, ["square"]); assert.deepEqual(calls[1].body.urls, mode === "fix" ? { square: "https://files.example/clips/new.mp4" } : {}); } assert.equal(calls[0].body.edited, mode === "watch" ? true : undefined);
   }
 });
+test("a fix that's put in is sent along to remember; a watched one isn't", async () => {
+  for (const mode of ["watch", "fix"] as const) {
+    let sent: Record<string, any> = {}; const k = kit(blue); k.upload = async () => "https://files.example/clips/new.mp4"; k.keep = async () => ({ src: { w: 1080, h: 1080 }, auto: [[{ x: 0.1, y: 0.1, w: 0.4, h: 0.5 }]] });
+    await checkClip((async (_m: string, p: string, body: Record<string, unknown>) => { if (p.endsWith("/done")) sent = body; return p.endsWith("/start") ? { mode, clipId: 5, claim: "c", look: "l" } : { ok: true, put: [] }; }) as Parameters<typeof checkClip>[0], run, { clipId: 5 }, k, {}, judge({ cut: "face", side: "left" }));
+    if (mode === "watch") { assert.deepEqual(sent.kept, {}); continue; }
+    const got = JSON.parse(JSON.stringify(sent.kept.square)); assert.equal(got.kind, "one"); assert.ok(got.geo.focus.x < geo.focus!.x, "the wider look"); assert.ok(got.auto);
+    // And the next time the clip is made, it's drawn that way.
+    const own = await keptFor((async () => ({ kept: { square: got } })) as Parameters<typeof keptFor>[0], 5, ["square", "vertical"], geo, null, { w: 1080, h: 1080 }); assert.deepEqual(Object.keys(own), ["square"]); assert.deepEqual(own.square!.geo.focus, got.geo.focus);
+  }
+});
+test("a remembered fix is used only for the same people in the same recording, and never over their own choice", () => {
+  const src = { w: 1280, h: 720 }, size = { scale: 1.2, pos: null }, fixed: Geo = { ...geo, focus: { x: 1, y: 2, w: 300, h: 400 } }, k = JSON.parse(JSON.stringify(keptOf({ geo: fixed, style: { scale: 0.96, pos: 0.4 } }, size, src)));
+  assert.deepEqual(k.words, { pos: 0.4, by: 0.8 }); const way = useKept(k, "square", geo, null, src)!; assert.deepEqual([way.geo.focus, way.style], [fixed.focus, { scale: 0.8, pos: 0.4 }]);
+  assert.ok(Math.abs(useKept(k, "square", geo, size, src)!.style!.scale! - 0.96) < 1e-9, "their size, with our place"); const theirs = { scale: 1, pos: 0.7 }; assert.equal(useKept(k, "square", geo, theirs, src)!.style, theirs, "their place for the words");
+  const placed: Geo = { ...geo, set: { framing: { square: [[{}]] } } }; assert.equal(useKept(k, "square", placed, null, src), null); assert.ok(useKept(k, "vertical", placed, null, src)?.geo.set, "only the shape they placed");
+  const two: Geo = { ...geo, two: { pics: [geo.whole!, geo.whole!], heads: [null, null] } }; for (const [g, sz] of [[two, src], [{ ...geo, keepWhole: true }, src], [geo, { w: 640, h: 360 }], [geo, null]] as const) assert.equal(useKept(k, "square", g, null, sz), null);
+  for (const junk of [null, 5, "x", {}, { geo: null }, { kind: "one", src }]) assert.equal(useKept(junk, "square", geo, null, src), null); assert.equal("words" in keptOf({ geo: fixed, style: size }, size, src), false);
+});
+test("the site can't say what was fixed: the clip is made as it would have been", async () => { assert.deepEqual(await keptFor((async () => { throw new Error("offline"); }) as Parameters<typeof keptFor>[0], 5, ["square"], geo, null, { w: 1, h: 1 }), {}); });
 test("too slow, or the site can't be reached: it gives up, says so, and never throws", async () => {
   const calls: string[] = [], api = (async (_m: string, p: string) => { calls.push(p); return p.endsWith("/start") ? { mode: "fix", clipId: 5, claim: "c", look: "l" } : {}; }) as Parameters<typeof checkClip>[0], slow: Ask = () => new Promise((r) => setTimeout(() => r({ input: null, costUsd: 0 }), 2500));
   await checkClip(api, run, { clipId: 5 }, kit(blue), {}, slow, 700); assert.deepEqual(calls, ["/api/agent/clip-checks/start", "/api/agent/clip-checks/5/failed"]);

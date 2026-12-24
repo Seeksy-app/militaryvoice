@@ -66,7 +66,7 @@ import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { askForThumb, thumbLane } from "./clipThumbs.js";
 import { guestStillLane } from "./guestStill.js";
-import { checkClip, checkLane, type Geo, type Kit, type Started } from "./clipCheck.js";
+import { checkClip, checkLane, keptFor, type Geo, type Kit, type Started } from "./clipCheck.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
 import { keepNames, swapAcross } from "./keptWords.js";
@@ -2118,11 +2118,15 @@ export function framingSeen(geo: unknown, src: { w: number; h: number }) {
 }
 
 /** Sent after the clip is safely in: a problem here never costs them the clip. */
-async function tellFraming(which: { clipId: number } | { recordingId: number; startSec: number; endSec: number }, geo: unknown, source: string, m: Moment): Promise<void> {
+async function tellFraming(which: { clipId: number } | { recordingId: number; startSec: number; endSec: number }, geo: unknown, source: string, m: Moment, own: Kit["own"] = {}): Promise<void> {
   const g = geo as { cuts?: boolean };
   // Two people are framed only where neither tile moves. Anyone else, when nobody looked for cuts: look now.
   const cuts = g.cuts ?? (twoOf(geo) || allOf(geo) ? false : (await shotsIn(source, m)).length > 1), src = await sizeOf(source);
-  if (src) await api("POST", "/api/agent/clip-framing", { ...which, ...framingSeen({ ...(geo as object), cuts }, src) }).catch((err) => console.warn(`framing not reported: ${(err as Error).message.slice(0, 160)}`));
+  if (!src) return;
+  const said = framingSeen({ ...(geo as object), cuts }, src);
+  // A shape drawn with a fix we remembered: that's how it's framed.
+  for (const s of ["vertical", "square"] as const) { const f = own[s] && framingSeen(own[s].geo, src); if (f?.auto[s]) said.auto[s] = f.auto[s]; if (f?.all?.[s] && said.all) said.all[s] = f.all[s]; }
+  await api("POST", "/api/agent/clip-framing", { ...which, ...said }).catch((err) => console.warn(`framing not reported: ${(err as Error).message.slice(0, 160)}`));
 }
 
 /**
@@ -2255,6 +2259,7 @@ function kitFor(source: string, m: Moment, shapes: Shape[], files: Record<Shape,
   const fresh = async (tag: string) => fs.mkdtemp(path.join(dir, `${tag}-`));
   return {
     shapes, files, len: m.endSec - m.startSec, dir, geo: geo as Geo, style, upload: (f) => uploadFile(f, "video/mp4"),
+    keep: async (shape, g) => { const full = await sizeOf(source); if (!full) return null; const f = framingSeen(g, full); return { src: full, ...(shape !== "wide" && f.auto[shape] ? { auto: f.auto[shape] } : {}), ...(f.pair ? { pair: f.pair } : {}) }; },
     draw: async (shape, file, g, s) => again(shape, file, g, s, await fresh("again")),
     headAt: async (pic, t) => speakerFocus(source, m, "", pic, await fresh("look"), m.startSec + t, true),
     sourceAt: async (t) => {
@@ -2288,15 +2293,19 @@ async function handleEdit(job: Job, tryOut?: Started): Promise<void> {
     else if (e.framing) throw new Error("couldn't measure the picture for their framing");
     const files = { wide: path.join(dir, "wide.mp4"), vertical: path.join(dir, "vertical.mp4"), square: path.join(dir, "square.mp4") };
     let kit: Kit | null = null;
+    // What the finished-clip check put right on this clip stays right.
+    const own = await keptFor(api, e.clipId, shapes, geo as Geo, e.style, src), geoFor = (x: Shape) => (own[x]?.geo ?? geo) as typeof geo, styleFor = (x: Shape) => (own[x] ? own[x].style : e.style);
+    if (Object.keys(own).length) console.log(`${tag} drawn with the fix we remembered: ${Object.keys(own).join(", ")}`);
     // A caption size or place of its own is drawn here (Creatomate's layout is fixed).
-    if (usesCreatomate() && !e.style && !e.framing) {
+    if (usesCreatomate() && !e.style && !e.framing && !Object.keys(own).length) {
       if ((await renderWithCreatomate({ ...job, show: e.subtitle }, m, cut, geo, files, shapes)).size < shapes.length) throw new Error("Creatomate couldn't make it just now");
     } else {
       const band = path.join(dir, "band.png");
       await fs.writeFile(band, await titleBand(e.title, 1080, 220, e.subtitle.toUpperCase()));
       const words = await wordsAgain(await momentWords(cut, m, [], dir), e.clipId, e.fix, job.fixes);
-      await Promise.all(shapes.map((x) => render(cut, files[x], m, x, x === "wide" ? undefined : { file: band, height: 220 }, geo, [], path.join(dir, "caps"), words, e.style)));
+      await Promise.all(shapes.map((x) => render(cut, files[x], m, x, x === "wide" ? undefined : { file: band, height: 220 }, geoFor(x), [], path.join(dir, "caps"), words, styleFor(x))));
       kit = kitFor(cut, m, shapes, files, dir, geo, e.style, (x, f, g, s, own) => render(cut, f, m, x, x === "wide" ? undefined : { file: band, height: 220 }, g as typeof geo, [], own, words, s));
+      kit.own = own;
     }
     if (tryOut) { if (kit) await checkClip(api, run, { clipId: e.clipId }, kit, { started: tryOut }); return; }
     await api("POST", `/api/agent/clip-edits/${e.clipId}/done`, {
@@ -2305,7 +2314,7 @@ async function handleEdit(job: Job, tryOut?: Started): Promise<void> {
       squareUrl: shapes.includes("square") ? await uploadFile(files.square, "video/mp4") : "",
     });
     console.log(`${tag} updated`);
-    if (tall) await tellFraming({ clipId: e.clipId }, geo, cut, m);
+    if (tall) await tellFraming({ clipId: e.clipId }, geo, cut, m, own);
     void askForThumb(api, { clipId: e.clipId });
     // Their own change: we may look, and never touch it.
     if (kit) await checkClip(api, run, { clipId: e.clipId }, kit, { edited: true, until: Date.now() + 60_000 });

@@ -45,6 +45,18 @@ test("the finished-clip check, through the real calls", { skip: !DB && "set MV_M
     let now = await row(d.id); assert.deepEqual([now.squareUrl, now.verticalUrl, now.url, now.editStatus, now.editAt, now.title], [`${OUT}s-new.mp4`, d.verticalUrl, d.url, "", "", d.title]);
     assert.deepEqual((await admin({ undo: d.id })).body.back, ["square"]); assert.equal((await row(d.id)).squareUrl, d.squareUrl); assert.equal((await admin({ undo: d.id })).status, 404);
 
+    // The fix is remembered for their next change, by shape, only for the clip as it was cut; and forgotten with an undo.
+    const kept = async (id: number) => (await call("GET", `/api/agent/clip-checks/${id}/kept`)).body.kept, auto = async (id: number) => (await db.execute(sql`select value from clip_framing where clip_id = ${id} and kind = 'auto' and shape = 'square'`) as unknown as { value: string }[]).map((r) => JSON.parse(r.value)[0][0].h);
+    const fr = (h: number) => [[{ x: 0.1, y: 0.1, h }]], how = { kind: "one", src: { w: 1280, h: 720 }, geo: { focus: { x: 1, y: 2, w: 3, h: 4 } } }, k = await make(); assert.deepEqual(await kept(k.id), {});
+    await db.execute(sql`insert into clip_framing (clip_id, kind, shape, view, value, updated_at) values (${k.id}, 'auto', 'square', 'speaker', ${JSON.stringify(fr(0.3))}, 'x')`); assert.deepEqual(await auto(k.id), [0.3]);
+    const ks = (await start({ clipId: k.id })).body; assert.equal(ks.mode, "fix"); assert.deepEqual((await done(k.id, ks, { kept: { square: { ...how, auto: fr(0.4) }, vertical: how } })).body.put, ["square"]);
+    assert.deepEqual([await kept(k.id), await auto(k.id)], [{ square: how }, [0.4]], "only what was put in, and the page starts from it");
+    for (const [over, back] of [[{ startSec: k.startSec + 1 }, { startSec: k.startSec }], [{ editLayout: "single" }, { editLayout: "" }]]) { await db.update(s.clips).set(over).where(eq(s.clips.id, k.id)); assert.deepEqual(await kept(k.id), {}); await db.update(s.clips).set(back).where(eq(s.clips.id, k.id)); }
+    await db.update(s.clips).set({ title: "New words", editAt: "2026-12-24T00:00:00Z", squareUrl: `${OUT}s-theirs.mp4` }).where(eq(s.clips.id, k.id)); assert.deepEqual(await kept(k.id), { square: how }, "an update keeps it");
+    const un = (await admin({ undo: k.id })).body; assert.deepEqual([un.back, un.forgot, await kept(k.id), await auto(k.id), (await row(k.id)).squareUrl], [[], ["square"], {}, [0.3], `${OUT}s-theirs.mp4`], "their newer video stays"); assert.equal((await admin({ undo: k.id })).status, 404);
+    // Looked at only: nothing to remember.
+    const seen = await make(), ss = (await start({ clipId: seen.id, edited: true })).body; await done(seen.id, ss, { kept: { square: how } }); assert.deepEqual(await kept(seen.id), {});
+
     // Never on a clip its podcaster has touched, in any way; and an edit is only ever looked at.
     assert.equal((await start({ clipId: (await make()).id, edited: true })).body.mode, "watch");
     for (const over of [{ editAt: "2026-12-24T00:00:00Z" }, { captionStyle: '{"scale":1,"pos":0.5}' }, { editLayout: "single" }, { editStatus: "queued" }]) assert.equal((await start({ clipId: (await make(over)).id })).body.mode, "watch", JSON.stringify(over));
