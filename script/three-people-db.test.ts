@@ -33,6 +33,15 @@ test("three people, there and back", { skip: !DB && "set MV_METER_DB to a throwa
     for (const x of [{ view: "all" }, { view: "both", pair: [0, 1] }]) { const no = await call("PUT", `${url3}/edit`, x); assert.equal(no.status, 400); assert.equal(no.body.part, "view"); assert.match(no.body.message, /paused right now/); }
     assert.equal((await row(before3.id)).editStatus, "");
     assert.equal((await call("POST", "/api/admin/clip-thumbs", { three: true })).body.three, true); assert.equal((await call("GET", "/api/agent/clip-three")).body.on, true); assert.equal((await call("GET", `${url3}/source`)).body.three, true); assert.equal((await call("GET", "/api/admin/clip-thumbs")).body.three, true);
+    // Only for some accounts: theirs, not the next one's, and never when we can't tell whose it is.
+    const [mine] = await db.insert(s.personalStudios).values({ ownerEmail: ME.toLowerCase(), inviteToken: `three-${Math.random()}`, createdAt: "2099-01-01T00:00:00.000Z" } as never).returning(), ask = async (q: string) => (await call("GET", `/api/agent/clip-three${q}`)).body.on;
+    try {
+      assert.deepEqual((await call("POST", "/api/admin/clip-thumbs", { three: [mine.id + 1000] })).body.three, [mine.id + 1000]); assert.equal(await ask(`?recordingId=${before3.recordingId}`), false); assert.equal((await call("GET", `${url3}/source`)).body.three, false); assert.equal((await call("PUT", `${url3}/edit`, { view: "all" })).status, 400);
+      await call("POST", "/api/admin/clip-thumbs", { three: [mine.id, mine.id + 1000] }); assert.equal(await ask(`?recordingId=${before3.recordingId}`), true); assert.equal((await call("GET", `${url3}/source`)).body.three, true);
+      for (const q of ["", "?recordingId=x", "?recordingId=2000000000"]) assert.equal(await ask(q), false, q);
+      for (const three of ["on", 3, [], [0], ["13"], null]) assert.equal((await call("POST", "/api/admin/clip-thumbs", { three })).status, 400, JSON.stringify(three));
+    } finally { await db.delete(s.personalStudios).where(eq(s.personalStudios.id, mine.id)); }
+    await call("POST", "/api/admin/clip-thumbs", { three: true });
     // A clip that shows two of three, changed while it's off: the video and the choice stay, with the reason.
     await call("POST", "/api/agent/clip-framing", { clipId: before3.id, seen: seen(P), auto: { square: F }, all: { square: F } }); await call("PUT", `${url3}/edit`, { view: "both", pair: [1, 2] });
     assert.match((await call("POST", "/api/agent/clip-framing", { clipId: before3.id, notThree: true, off: true })).body.message, /paused right now/); await done(before3.id);

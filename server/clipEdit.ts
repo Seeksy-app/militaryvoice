@@ -29,7 +29,7 @@ export function registerClipEdit(app: Express, requireHostSession: RequestHandle
       };
       const got = readEdit(req.body, now);
       if ("no" in got) return res.status(400).json(got.no);
-      if ((got.edit.view === "all" || got.edit.pair) && !(await threeOn())) return res.status(400).json({ part: "view", message: THREE_OFF });
+      if ((got.edit.view === "all" || got.edit.pair) && !(await threeOn(c.email))) return res.status(400).json({ part: "view", message: THREE_OFF });
       const e = got.edit, after = (s: FramedShape) => keyFor(e.view ?? each[s] ?? view ?? "speaker", e.view ? e.pair : pair);
       // The same framing again isn't a change.
       const frames = Object.entries(e.frames ?? {}).filter(([s, f]) => JSON.stringify(f) !== JSON.stringify(saved[s as FramedShape]?.[after(s as FramedShape)] ?? null)) as [FramedShape, unknown][];

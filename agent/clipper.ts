@@ -1927,7 +1927,7 @@ async function twoPeopleAt(source: string, atSec: number): Promise<boolean> {
 /** The podcaster chose who shows of three people, and we aren't sure there are three: the old video stays, and the page says why. */
 export class NotThree extends Error { constructor(readonly off = false) { super(off ? "Showing three people is paused right now, so this clip stays as it was." : "We couldn't find all three people in this clip, so it stays as it was."); } }
 /** Whether clips may show three people (the site's switch, server/clipFraming.ts). Asked only when three were found. Can't ask: no, and the clip is made as before. */
-export const threeSwitch = { on: async (): Promise<boolean> => { try { return (await api<{ on?: boolean }>("GET", "/api/agent/clip-three")).on === true; } catch (err) { console.warn(`three-person switch not read: ${(err as Error).message.slice(0, 160)}`); return false; } } };
+export const threeSwitch = { on: async (recordingId: number): Promise<boolean> => { try { return (await api<{ on?: boolean }>("GET", `/api/agent/clip-three?recordingId=${recordingId}`)).on === true; } catch (err) { console.warn(`three-person switch not read: ${(err as Error).message.slice(0, 160)}`); return false; } } };
 
 export async function framingFor(job: Job, source: string, m: Moment, within: Line[], dir: string, mode: FocusMode = "shots") {
   type Shots = { from: number; to: number; focus: Box | null }[] | null;
@@ -1939,7 +1939,7 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
   // picture. Looked for before two, which would cut a gallery of three into a top half and a bottom half.
   const pick = job.clipEdit?.framing, three = layout === "side" || layout === "radio" ? null : await threeTiles(source, m);
   if (pick?.asked && !three) throw new NotThree();
-  const call = three && (await threeSwitch.on()) ? three : null;
+  const call = three && (await threeSwitch.on(job.recordingId)) ? three : null;
   // Off, and this clip shows three or two of three: made the old way it would be worse than it is, so it's left alone.
   if (three && !call && pick?.who && layout !== "single") throw new NotThree(true);
   if (call) {

@@ -17,7 +17,7 @@ import { signedRecordingUrl } from "./recordingStorage.js";
 import { viewsOf } from "./clipViews.js";
 import { titleBand, BAND_H, BAND_W } from "../agent/clipBand.js";
 import { clipAt } from "../shared/clipSeconds.js";
-import { clips, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
+import { clips, personalStudios, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
 import { pairOf, type ClipView, type Shows } from "../shared/clipView.js";
 import { cutFromClean } from "../shared/clipSource.js";
 import { countOf, framesOf, isFramedShape, isViewKey, keyFor, seenOf, viewFor, type ByShape, type Frames, type Part, type Seen } from "../shared/clipFraming.js";
@@ -76,12 +76,19 @@ export function whoIn(rows: Row[]): number[] | null {
 export const whyIn = (rows: Row[]): string | null => { const r = rows.find((x) => x.kind === "why"), v = r ? read(r.value) : null; return typeof v === "string" && v ? v : null; };
 export const NOT_THREE = "We couldn't find all three people in this clip, so it stays as it was.";
 /**
- * Three people in a clip, on or off for everyone (PM, 24 Dec 2026: a quick way to stop it). Setting "clip-three"; off until it says
- * "on". Off: a new clip of three is made the way it was before we knew about three, and one that already shows three isn't made
+ * Three people in a clip: on, off, or on for some accounts only, so our own can try it first (PM, 24 Dec 2026: a quick way to stop
+ * it). Setting "clip-three": "on", or account numbers ("13"); anything else is off. Off: a new clip of three is made the way it was before we knew about three, and one that already shows three isn't made
  * again, so it never gets worse. Changed at POST /api/admin/clip-thumbs { three }.
  */
 export const THREE_SWITCH = "clip-three";
-export const threeOn = async (): Promise<boolean> => ((await storage.getSetting(THREE_SWITCH)) ?? "").trim() === "on";
+export const threeState = async (): Promise<boolean | number[]> => { const v = ((await storage.getSetting(THREE_SWITCH)) ?? "").trim(); return v === "on" || (/^\d+(,\d+)*$/.test(v) ? v.split(",").map(Number) : false); };
+export async function threeOn(email: string | null | undefined): Promise<boolean> {
+  const v = await threeState();
+  if (!Array.isArray(v)) return v;
+  if (!email?.trim()) return false;
+  const own = await db.select({ id: personalStudios.id }).from(personalStudios).where(sql`lower(${personalStudios.ownerEmail}) = ${email.trim().toLowerCase()}`);
+  return own.some((s) => v.includes(s.id));
+}
 export const THREE_OFF = "Showing three people is paused right now, so this clip stays as it was. Try again later.";
 
 /** How the worker framed each shape the last time it made the clip. Nothing for a shape it didn't say. */
@@ -163,7 +170,7 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
       res.json({
         url, start: m.clip.startSec, end: m.clip.endSec, length: m.rec.durationSec || null, width: seen?.width ?? null, height: seen?.height ?? null,
         people: seen?.people ?? null, cuts: seen ? seen.cuts : null, view: views.get(m.clip.id)?.view ?? null, views: views.get(m.clip.id)?.views ?? {},
-        ...(seen?.people?.length === 3 || views.get(m.clip.id)?.pair ? { pair: views.get(m.clip.id)?.pair ?? null } : {}), why: whyIn(rows), three: await threeOn(),
+        ...(seen?.people?.length === 3 || views.get(m.clip.id)?.pair ? { pair: views.get(m.clip.id)?.pair ?? null } : {}), why: whyIn(rows), three: await threeOn(m.clip.email),
         auto: Object.keys(auto).length ? auto : null, framing: byShape(rows, "video"), thumbs,
       });
     } catch (e) { trouble("source", e); res.status(502).json({ message: "Couldn't open that clip's recording. Try again in a minute." }); }
@@ -213,9 +220,9 @@ export function registerClipFraming(app: Express, requireHostSession: RequestHan
   });
 
   /** The worker, when it finds three people in a clip: may it show them? */
-  app.get("/api/agent/clip-three", requireAgent, async (_req, res) => {
+  app.get("/api/agent/clip-three", requireAgent, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
-    try { res.json({ on: await threeOn() }); } catch (e) { trouble("three switch", e); res.status(502).json({ message: "Couldn't read that." }); }
+    try { const id = Number(req.query.recordingId), rec = Number.isInteger(id) && id > 0 ? await storage.getRecording(id) : undefined; res.json({ on: await threeOn(rec?.email) }); } catch (e) { trouble("three switch", e); res.status(502).json({ message: "Couldn't read that." }); }
   });
 
   /** The worker, after making a clip: what it saw and how it framed it. { clipId } or { recordingId, startSec, endSec }, seen, auto. */
