@@ -2,10 +2,12 @@
 // for test and OCS accounts, and the admin platform"). Hidden from the menu only: the pages still open, scheduled emails
 // still go out, and sign-up forms still work.
 //
-// Setting "hidden-menu": { items: ["fans","discovery","travel"], studios: [13] }. Missing or no items = nothing is hidden.
+// Setting "hidden-menu": { items: ["fans","discovery","travel"], studios: [13], podcasters: [2] }. Missing or no items = nothing is hidden.
 // Who still sees them: the owners of those studios (Studio Test), the accounts in "newsletter:only" (Marine OCS Blog), and
 // admins on their own account. Search profiles also stays for brands, agencies and event planners (finding creators is why they're
 // here), and for anyone paying for the Discovery Pro add-on. Under View as, the answer is the viewed account's, so an admin sees what the customer sees.
+// "podcasters" comes first: the owners of those studios have the whole list hidden even if they're also an admin, so an admin
+// who runs a real show has any podcaster's menu.
 import type { Express, RequestHandler } from "express";
 import { sql } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
@@ -15,7 +17,7 @@ import { isHouse } from "./discovery.js";
 /** The keys are the dashboard menu's own (HostNav.tsx). */
 export const HIDEABLE = ["fans", "discovery", "travel"] as const;
 export type Hideable = (typeof HIDEABLE)[number];
-type Setting = { items: Hideable[]; studios: number[] };
+type Setting = { items: Hideable[]; studios: number[]; podcasters: number[] };
 
 const KEY = "hidden-menu";
 const OCS_KEY = "newsletter:only";
@@ -26,10 +28,15 @@ const isStudio = (n: unknown): n is number => typeof n === "number" && Number.is
 
 export function readHidden(raw: string | null | undefined): Setting {
   try {
-    const v = JSON.parse(raw || "null") as { items?: unknown; studios?: unknown } | null;
-    const items = Array.isArray(v?.items) ? v.items : [], studios = Array.isArray(v?.studios) ? v.studios : [];
-    return { items: HIDEABLE.filter((k) => items.includes(k)), studios: studios.filter(isStudio) };
-  } catch { return { items: [], studios: [] }; }
+    const v = JSON.parse(raw || "null") as { items?: unknown; studios?: unknown; podcasters?: unknown } | null;
+    const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []), items = list(v?.items);
+    return { items: HIDEABLE.filter((k) => items.includes(k)), studios: list(v?.studios).filter(isStudio), podcasters: list(v?.podcasters).filter(isStudio) };
+  } catch { return { items: [], studios: [], podcasters: [] }; }
+}
+
+async function ownersOf(studios: number[]): Promise<string[]> {
+  if (!studios.length) return [];
+  return rowsIn<{ email: string }>(await db.execute(sql`select lower(trim(owner_email)) as email from personal_studios where id in (${sql.join(studios.map((n) => sql`${n}`), sql`, `)})`)).map((r) => r.email);
 }
 
 /** The accounts that still see everything, admins aside. */
@@ -39,9 +46,7 @@ async function keepers(s: Setting): Promise<string[]> {
     const v = JSON.parse((await storage.getSetting(OCS_KEY)) || "[]") as { email?: string }[];
     if (Array.isArray(v)) ocs = v.map((a) => norm(a?.email)).filter(Boolean);
   } catch { /* the list isn't readable: nobody from it */ }
-  const owners = s.studios.length
-    ? rowsIn<{ email: string }>(await db.execute(sql`select lower(trim(owner_email)) as email from personal_studios where id in (${sql.join(s.studios.map((n) => sql`${n}`), sql`, `)})`)).map((r) => r.email)
-    : [];
+  const owners = await ownersOf(s.studios);
   return Array.from(new Set([...ocs, ...owners]));
 }
 
@@ -55,7 +60,7 @@ async function keepsSearch(e: string): Promise<boolean> {
 /** What's hidden for this account. Somebody signed out gets the whole list. */
 export async function hiddenFor(email: string | null | undefined): Promise<Hideable[]> {
   const s = readHidden(await storage.getSetting(KEY)), e = norm(email);
-  if (!s.items.length || !e) return s.items;
+  if (!s.items.length || !e || (await ownersOf(s.podcasters)).includes(e)) return s.items;
   if ((await keepers(s)).includes(e) || (await storage.isAdminEmail(e))) return [];
   return s.items.includes("discovery") && (await keepsSearch(e)) ? s.items.filter((k) => k !== "discovery") : s.items;
 }
@@ -102,11 +107,11 @@ export async function seesHidden(email: string): Promise<string> {
 }
 
 // ---- the numbers, never a name ----
-/** Who'd notice. Studio Test, OCS and admins are left out of every count. */
+/** Who'd notice. Studio Test, OCS and admins (but not the "podcasters") are left out of every count. */
 async function counts(s: Setting) {
   const since = new Date(Date.now() - DAYS * 86_400_000).toISOString();
   const out = await keepers({ ...s, studios: s.studios.length ? s.studios : [13] });
-  const admins = new Map<string, boolean>();
+  const admins = new Map<string, boolean>((await ownersOf(s.podcasters)).map((e) => [e, false]));
   const real = async (list: string[]) => {
     const left: string[] = [];
     for (const e of Array.from(new Set(list.map(norm).filter(Boolean)))) {
@@ -152,16 +157,20 @@ export function registerHiddenMenu(app: Express, requireHostSession: RequestHand
     const s = readHidden(await storage.getSetting(KEY));
     res.json({ ...s, canHide: HIDEABLE, stillSeeIt: (await keepers(s)).length, counts: await counts(s) });
   });
-  /** { items, studios }: both whole lists, every time. { items: [], studios: [13] } shows everything again. Nothing else changes. */
+  /** { items, studios }: both whole lists, every time. { items: [], studios: [13] } shows everything again. Nothing else changes.
+   *  podcasters: a whole list too, but left out it stays as it was. */
   app.post("/api/admin/hidden-menu", requireAdmin, async (req, res) => {
-    const { items, studios } = (req.body ?? {}) as { items?: unknown; studios?: unknown };
+    const { items, studios, podcasters } = (req.body ?? {}) as { items?: unknown; studios?: unknown; podcasters?: unknown };
     if (!Array.isArray(items) || !items.every((k) => (HIDEABLE as readonly unknown[]).includes(k))) return res.status(400).json({ message: `items: a list from ${HIDEABLE.join(", ")}.` });
     if (!Array.isArray(studios) || !studios.every(isStudio) || studios.length > 20) return res.status(400).json({ message: "studios: a list of studio numbers, up to 20." });
+    if (podcasters !== undefined && (!Array.isArray(podcasters) || !podcasters.every(isStudio) || podcasters.length > 20)) return res.status(400).json({ message: "podcasters: a list of studio numbers, up to 20." });
     await schemaIsReady();
-    const want = Array.from(new Set(studios as number[]));
+    const keep = Array.from(new Set(studios as number[])), hide = Array.from(new Set((podcasters as number[] | undefined) ?? readHidden(await storage.getSetting(KEY)).podcasters));
+    if (keep.some((n) => hide.includes(n))) return res.status(400).json({ message: "A studio can't be in both lists." });
+    const want = [...keep, ...hide];
     const found = want.length ? rowsIn(await db.execute(sql`select id from personal_studios where id in (${sql.join(want.map((n) => sql`${n}`), sql`, `)})`)).length : 0;
     if (found !== want.length) return res.status(400).json({ message: "One of those studios doesn't exist." });
-    const next = readHidden(JSON.stringify({ items, studios: want }));
+    const next = readHidden(JSON.stringify({ items, studios: keep, podcasters: hide }));
     await storage.setSetting(KEY, JSON.stringify(next));
     res.json({ ...next, stillSeeIt: (await keepers(next)).length });
   });

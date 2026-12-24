@@ -11,8 +11,9 @@ const { readHidden, hiddenNote, hiddenArticles, SEES_ALL, SEES_SEARCH, HIDEABLE,
 const { HELP_SLUGS, answerHelp } = await import("../server/help.ts");
 
 // Nothing saved, or something unreadable: nothing hidden.
-for (const raw of [null, undefined, "", "nope", "[]", "{}", '{"items":"fans"}', '{"items":["home"],"studios":["13",-1,1.5]}']) assert.deepEqual(readHidden(raw), { items: [], studios: [] });
-assert.deepEqual(readHidden('{"items":["travel","fans","home"],"studios":[13]}'), { items: ["fans", "travel"], studios: [13] });
+for (const raw of [null, undefined, "", "nope", "[]", "{}", '{"items":"fans"}', '{"items":["home"],"studios":["13",-1,1.5]}']) assert.deepEqual(readHidden(raw), { items: [], studios: [], podcasters: [] });
+assert.deepEqual(readHidden('{"items":["travel","fans","home"],"studios":[13]}'), { items: ["fans", "travel"], studios: [13], podcasters: [] });
+assert.deepEqual(readHidden('{"items":["fans"],"studios":[13],"podcasters":[2,"3",0]}'), { items: ["fans"], studios: [13], podcasters: [2] });
 assert.equal(hiddenNote([]), "");
 const all = hiddenNote(HIDEABLE);
 for (const w of ["Email your fans", "Search profiles", "Discovery Pro", "Travel", "already scheduled still goes out", "Find guests", SEES_ALL]) assert.ok(all.includes(w), w);
@@ -48,10 +49,10 @@ if (DB) {
     says = "Go to **Audience**. [[READ:email-your-fans]]"; let r = await answerHelp([{ role: "user", content: "How do I email my fans?" }], { taken: 0, total: 0 });
     assert.ok(!told().includes("NOT IN THE MENU")); assert.equal(r.actions?.[0].href, "/help/email-your-fans"); assert.ok(!(await accountFactsFor(TEST)).includes(SEES_ALL));
     // Bad asks change nothing.
-    for (const bad of [{}, { items: HIDEABLE }, { items: ["home"], studios: [] }, { items: "fans", studios: [] }, { items: [], studios: ["988013"] }, { items: ["fans"], studios: [987654321] }]) assert.equal((await call(A, "", bad)).status, 400);
+    for (const bad of [{}, { items: HIDEABLE }, { items: ["home"], studios: [] }, { items: "fans", studios: [] }, { items: [], studios: ["988013"] }, { items: ["fans"], studios: [987654321] }, { items: ["fans"], studios: [], podcasters: 2 }, { items: ["fans"], studios: [], podcasters: [987654321] }, { items: ["fans"], studios: [988013], podcasters: [988013] }]) assert.equal((await call(A, "", bad)).status, 400);
     assert.equal(await storage.getSetting("hidden-menu") ?? "", "");
     // On.
-    assert.deepEqual((await call(A, "", { items: ["travel", "fans", "discovery"], studios: [988013] })).body, { items: [...HIDEABLE], studios: [988013], stillSeeIt: 2 });
+    assert.deepEqual((await call(A, "", { items: ["travel", "fans", "discovery"], studios: [988013] })).body, { items: [...HIDEABLE], studios: [988013], podcasters: [], stillSeeIt: 2 });
     assert.deepEqual(await seen(ME), [...HIDEABLE]); assert.deepEqual(await seen(ME.toUpperCase()), [...HIDEABLE]); for (const e of [TEST, OCS, ADMIN]) assert.deepEqual(await seen(e), [], e);
     assert.deepEqual(await hiddenFor(""), [...HIDEABLE], "signed out");
     // Alex: signed out, a host, and an account that still has them.
@@ -81,6 +82,12 @@ if (DB) {
     const bf = await accountFactsFor(BRAND); assert.ok(bf.includes(SEES_SEARCH) && !bf.includes(SEES_ALL)); await answerHelp([{ role: "user", content: "Search?" }], { taken: 0, total: 0, account: bf });
     const note = sent!.system.at(-1)!.text; assert.ok(note.startsWith("NOT IN THE MENU") && !note.includes("Search profiles") && note.includes("Travel"));
     assert.ok(!(await accountFactsFor(ME)).includes(SEES_SEARCH)); await call(A, "", { items: ["discovery"], studios: [988013] }); assert.deepEqual(await seen(BRAND), []); await call(A, "", { items: [...HIDEABLE], studios: [988013] });
+    // An admin who runs a real show: listed by studio, the whole list is hidden (Search profiles too, paid or not), Alex goes by it, and they count.
+    await db.execute(sql`insert into personal_studios (id, owner_email, invite_token, created_at) values (988002, ${"Menu.Admin@example.com"}, 'menu-admin-token', ${at})`);
+    assert.deepEqual(await seen(ADMIN), []); const before = (await call(A)).body.counts.emailsScheduled; let p = await call(A, "", { items: [...HIDEABLE], studios: [988013], podcasters: [988002] });
+    assert.deepEqual(p.body, { items: [...HIDEABLE], studios: [988013], podcasters: [988002], stillSeeIt: 2 }); assert.deepEqual(await seen(ADMIN), [...HIDEABLE]); for (const e of [TEST, OCS]) assert.deepEqual(await seen(e), []);
+    const af = await accountFactsFor(ADMIN); assert.ok(!af.includes(SEES_ALL) && !af.includes(SEES_SEARCH)); assert.equal((await call(A)).body.counts.emailsScheduled, before + 1);
+    p = await call(A, "", { items: [...HIDEABLE], studios: [988013] }); assert.deepEqual(p.body.podcasters, [988002], "left out: kept"); p = await call(A, "", { items: [...HIDEABLE], studios: [988013], podcasters: [] }); assert.deepEqual(await seen(ADMIN), [], "other admins, and this one once off the list");
     // Older than 30 days doesn't count.
     await db.execute(sql`update travel_searches set created_at = ${old} where owner_email = ${ME}`); got = await call(A); assert.equal(got.body.counts.usedInLast30Days.travel - none.usedInLast30Days.travel, 1);
     // Nothing was stopped: the scheduled emails are as they were. And off again brings it all back.
