@@ -88,6 +88,18 @@ const useDrafts = () => useQuery<Draft[]>({ queryKey: DRAFTS, retry: false, quer
 /** Questions started for a guest who only booked: one person, so it's on their row, not a second one (it's still under Drafts). */
 const draftFor = (r: GuestRow, drafts: Draft[]) => (r.invite || r.past ? undefined : drafts.find((d) => d.guestEmail.trim().toLowerCase() === r.email.trim().toLowerCase()));
 
+/** Questions for a guest who only booked: the invite form with them and the time filled in, or the questions already started.
+ *  Their name and email go through this browser, never the address. */
+function SendQuestions({ r, draft, className = "" }: { r: GuestRow; draft?: Draft; className?: string }) {
+  const [, navigate] = useLocation();
+  const go = () => {
+    if (draft) return navigate(`${INVITE}?draft=${draft.id}`);
+    try { sessionStorage.setItem(INVITE_KEY, JSON.stringify({ name: r.name, email: r.email })); } catch { /* private mode: the form opens empty */ }
+    navigate(`${INVITE}?${new URLSearchParams({ newInvite: "1", when: r.at }).toString()}`);
+  };
+  return <Button type="button" size="sm" variant="outline" className={`${SQ} ${className}`} disabled={draft?.sending} onClick={go} data-testid={`guest-send-questions-${r.key}`}>{draft ? "Finish questions" : "Send questions"}</Button>;
+}
+
 /** One quiet line on top: which calendar is connected, or the one button that connects it (Booking page does it). */
 function CalendarLine({ data }: { data: Data }) {
   const c = data.calendar;
@@ -146,7 +158,7 @@ export function GuestCalendar() {
           <Face r={r} />
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-3"><span className="min-w-0 flex-1 truncate font-semibold group-hover:underline">{r.name || r.email}</span><span className="shrink-0 sm:hidden"><Status r={r} /></span></span>
-            <span className={`block text-[13px] ${r.at && !r.past ? "font-semibold text-[#053877] dark:text-[#8fb5e8]" : "text-muted-foreground"}`}>{when || "No time picked yet"}</span>
+            <span className={`block text-[13px] [text-wrap:balance] ${r.at && !r.past ? "font-semibold text-[#053877] dark:text-[#8fb5e8]" : "text-muted-foreground"}`}>{when || "No time picked yet"}</span>
           </span>
           <span className="hidden sm:inline-flex"><Status r={r} /></span>
         </button>
@@ -154,6 +166,7 @@ export function GuestCalendar() {
         <span className="flex w-full items-center gap-1.5 empty:hidden sm:w-auto sm:pl-1">
           {r.invite?.notSent && !r.past && <Button type="button" size="sm" variant="outline" className={navy} onClick={() => navigate(`${GUEST_CALENDAR}?guest=${r.key}&fix=1`)} data-testid={`guest-resend-${r.key}`}>Send it again</Button>}
           {r.invite?.status === "answered" && <Button type="button" size="sm" variant="outline" className={`${isNewAnswer(r) ? navy : SQ} max-sm:px-2.5`} onClick={() => open(r)} data-testid={`guest-answers-${r.key}`}>See answers</Button>}
+          {!r.invite && !r.past && <SendQuestions r={r} draft={draftFor(r, draftRows)} className="max-sm:px-2.5" />}
           {r.briefId && <Button type="button" size="sm" variant="outline" className={`${SQ} max-sm:px-2.5`} onClick={() => navigate(`${GUEST_CALENDAR}?guest=${r.key}#brief`)} data-testid={`guest-brief-${r.key}`}>Guest brief</Button>}
           <span className="ml-auto flex items-center sm:w-[9rem] sm:justify-end">
             {r.sched?.moveUrl && <RowIcon label="Reschedule" onClick={() => window.open(r.sched!.moveUrl, "_blank", "noopener")} testId="guest-reschedule"><CalendarClock className="h-[17px] w-[17px]" /></RowIcon>}
@@ -265,12 +278,6 @@ function GuestPage({ r, tz, fix }: { r: GuestRow | undefined; tz: string; fix: b
   if (!r) return <div>{back}<p className="mt-4 text-sm" role="status" data-testid="invite-lost">We couldn't find that guest. The invitation may have been deleted, or it's in another account.</p></div>;
 
   const copy = async () => { try { await navigator.clipboard.writeText(v!.link); toast({ title: "Link copied" }); } catch { toast({ title: v!.link }); } };
-  // The invite form, with them and the time filled in. Their name and email go through this browser, never the address.
-  const sendQuestions = () => {
-    if (started) return navigate(`${INVITE}?draft=${started.id}`);
-    try { sessionStorage.setItem(INVITE_KEY, JSON.stringify({ name: r.name, email: r.email })); } catch { /* private mode: the form opens empty */ }
-    navigate(`${INVITE}?${new URLSearchParams({ newInvite: "1", when: r.at }).toString()}`);
-  };
   const a = v?.answers ?? {};
   const own = (v?.answers.custom ?? []).filter((c) => c.q);
   const about = ([["title", "What they do"], ["bio", "Bio"], ["topics", "Topics"], ["links", "Where to find them"], ["avoid", "Rather not discuss"]] as const).filter(([k]) => a[k]);
@@ -319,7 +326,7 @@ function GuestPage({ r, tz, fix }: { r: GuestRow | undefined; tz: string; fix: b
             ) : (
               <div className="text-sm">
                 <p className="[text-wrap:pretty]">They booked on your booking page, so they haven't had any questions yet.</p>
-                <Button type="button" size="sm" variant="outline" className={`mt-3 ${SQ}`} onClick={sendQuestions} data-testid="guest-send-questions">{started ? "Finish your questions" : "Send them questions"}</Button>
+                <SendQuestions r={r} draft={started} className="mt-3" />
               </div>
             )}
           {r.note && <div className="mt-3.5 max-w-3xl text-sm" data-testid="guest-booking-note"><p className="font-semibold">What they wrote when they booked</p><p className="mt-0.5 whitespace-pre-line break-words [text-wrap:pretty]">{r.note}</p></div>}
@@ -358,12 +365,13 @@ type Intro = { on: boolean; text: string; updatedAt: string };
 /** "Write my introduction" (Engineering's /api/host/guest-intro). Nothing shows until that route is there and switched on. */
 function IntroPart({ r, setAsk }: { r: GuestRow; setAsk: (a: Asking) => void }) {
   const qc = useQueryClient();
-  const inviteId = r.invite?.id ?? 0, bookingId = r.bookingIds[0] ?? 0;
+  // One id is enough, and the invitation leads: an introduction belongs to it. Both would be refused when they booked with another email.
+  const inviteId = r.invite?.id ?? 0, bookingId = inviteId ? 0 : r.bookingIds[0] ?? 0;
   const ids = { ...(inviteId ? { inviteId } : {}), ...(bookingId ? { bookingId } : {}) };
   const key = ["/api/host/guest-intro", inviteId, bookingId];
   const q = useQuery<Intro>({ queryKey: key, enabled: !!(inviteId || bookingId), retry: false, staleTime: 60_000, queryFn: async () => (await apiRequest("GET", `/api/host/guest-intro?${new URLSearchParams({ ...(inviteId ? { invite: String(inviteId) } : {}), ...(bookingId ? { booking: String(bookingId) } : {}) })}`)).json() });
   const [editing, setEditing] = useState<string | null>(null);
-  const put = (d: Intro) => { qc.setQueryData(key, d); setEditing(null); };
+  const put = (d: Intro) => { qc.setQueryData(key, d); setEditing(null); write.reset(); save.reset(); };
   const write = useMutation({ mutationFn: async () => (await apiRequest("POST", "/api/host/guest-intro", ids)).json() as Promise<Intro>, onSuccess: put });
   const save = useMutation({ mutationFn: async (text: string) => (await apiRequest("PUT", "/api/host/guest-intro", { ...ids, text })).json() as Promise<Intro>, onSuccess: put });
   if (q.isError || q.data?.on !== true) return null;
@@ -373,8 +381,8 @@ function IntroPart({ r, setAsk }: { r: GuestRow; setAsk: (a: Asking) => void }) 
     <Card title="Your introduction" id="intro" right={text && editing === null && !write.isPending ? <span className="flex gap-4 text-[13px]"><button type="button" className={link} onClick={() => setEditing(text)} data-testid="intro-edit">Edit</button><button type="button" className={link} onClick={again} data-testid="intro-again">Write a new one</button></span> : undefined}>
       {editing !== null ? (
         <div>
-          <Textarea value={editing} onChange={(e) => setEditing(e.target.value)} rows={6} className="text-sm" aria-label="Your introduction" data-testid="intro-text" />
-          <div className="mt-2 flex justify-end gap-2"><Button type="button" size="sm" variant="outline" className={SQ} onClick={() => setEditing(null)}>Cancel</Button><Button type="button" size="sm" variant="outline" className={navy} disabled={save.isPending || !editing.trim()} onClick={() => save.mutate(editing)} data-testid="intro-save">{save.isPending ? "Saving…" : "Save"}</Button></div>
+          <Textarea value={editing} onChange={(e) => setEditing(e.target.value)} rows={6} maxLength={4000} className="text-sm" aria-label="Your introduction" data-testid="intro-text" />
+          <div className="mt-2 flex justify-end gap-2"><Button type="button" size="sm" variant="outline" className={SQ} onClick={() => setEditing(null)}>Cancel</Button><Button type="button" size="sm" variant="outline" className={navy} disabled={save.isPending} onClick={() => save.mutate(editing)} data-testid="intro-save">{save.isPending ? "Saving…" : "Save"}</Button></div>
         </div>
       ) : text && !write.isPending ? <p className="max-w-3xl whitespace-pre-line text-sm leading-relaxed" data-testid="intro-words">{text}</p> : (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">

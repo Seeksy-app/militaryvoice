@@ -7278,7 +7278,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Press a guest to open them. You'll see their answers, then the guest brief. For someone who only booked a time, press Send them questions to send yours."
+    "c Press a guest to open them. You'll see their answers, then the guest brief. For someone who only booked a time, press Send questions next to their name."
    ],
    [
     "p",
