@@ -181,6 +181,9 @@ async function dirBySlug(slug: string): Promise<Dir | null> {
 
 const slugify = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "directory";
 
+/** A card's own picture: an https link, or a picture file on our site. */
+export const cardImageOk = (v: string) => /^https:\/\/[^\s"'<>\\]+$/.test(v) || /^\/[\w-][\w./-]*\.(jpe?g|png|webp)$/i.test(v);
+
 export function registerDirectories(app: Express, requireAdmin: RequestHandler) {
   const adminOnly: RequestHandler = (req, res, next) => ((req as { studioHost?: unknown }).studioHost ? void res.status(403).json({ message: "Admins only." }) : next());
 
@@ -271,8 +274,13 @@ export function registerDirectories(app: Express, requireAdmin: RequestHandler) 
     if (!p) return res.status(404).json({ message: "No such member." });
     const pub = typeof req.body?.public === "boolean" ? req.body.public : undefined;
     const feat = typeof req.body?.featured === "boolean" ? req.body.featured : undefined;
+    // The picture on their card in place of their photo, such as the show's cover. "" goes back to the photo.
+    const image = typeof req.body?.image === "string" ? req.body.image.trim() : undefined;
+    if (image !== undefined && d.kind !== "all") return res.status(400).json({ message: "Set the picture in All subscribers: it's the same in every directory." });
+    if (image && !cardImageOk(image)) return res.status(400).json({ message: "The picture has to be an https link or a picture on our site." });
     if (d.kind === "all") {
-      await storage.upsertProfile(p.email, { ...(pub === undefined ? {} : { directoryHidden: !pub }), ...(feat === undefined ? {} : { directoryOrder: feat ? 0 : 1000 }) } as never);
+      await storage.upsertProfile(p.email, { ...(pub === undefined ? {} : { directoryHidden: !pub }), ...(feat === undefined ? {} : { directoryOrder: feat ? 0 : 1000 }), ...(image === undefined ? {} : { directoryImage: image }) } as never);
+      if (image !== undefined) return res.json({ ok: true, before: p.directoryImage, image });
     } else {
       if (d.kind === "manual" && !(await rows(sql`select 1 from mv_directory_members where directory_id = ${d.id} and profile_id = ${pid}`)).length) return res.status(404).json({ message: "Not in this directory." });
       await db.execute(sql`insert into mv_directory_members (directory_id, profile_id, public, featured, added_at)
