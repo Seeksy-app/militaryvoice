@@ -116,3 +116,17 @@ test("a listen link pasted from an email is unwrapped, or dropped when it can't 
   const out = cleanSite({ listen: [{ id: "a", label: "Amazon Music", url: enc }, { id: "b", label: "Tracked", url: "https://abc.awstrack.me/zzz" }] }, DEFAULT_SITE);
   assert.deepEqual(out.listen.map((l) => l.url), [real]);
 });
+
+test("the main picture's placement is kept with its picture, and goes when the picture changes or is removed", () => {
+  const fit = { mode: "fill" as const, zoom: 1.5, x: 0.2, y: 0.8 }, a = "https://example.com/a.jpg", b = "https://example.com/b.jpg";
+  const placed = cleanSite({ heroUrl: a, heroFit: fit }, DEFAULT_SITE);
+  assert.deepEqual(placed.heroFit, fit);
+  assert.deepEqual(cleanSite({ about: "New words." }, placed).heroFit, fit, "another change leaves it");
+  assert.deepEqual(cleanSite({ heroUrl: a }, placed).heroFit, fit, "the same picture sent again keeps it");
+  assert.equal(cleanSite({ heroUrl: b }, placed).heroFit, null, "a new picture starts on the automatic rule");
+  assert.equal(cleanSite({ heroUrl: "" }, placed).heroFit, null, "no picture, no placement");
+  assert.equal(cleanSite({ heroFit: null }, placed).heroFit, null, "Reset");
+  assert.equal(cleanSite({ heroFit: fit }, DEFAULT_SITE).heroFit, null, "never without a picture of their own");
+  const old = { ...DEFAULT_SITE, heroUrl: a } as Record<string, unknown>; delete old.heroFit;
+  assert.equal(cleanSite(old, DEFAULT_SITE).heroFit, null, "a website saved before this keeps the automatic rule");
+});

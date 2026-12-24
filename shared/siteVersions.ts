@@ -60,6 +60,7 @@ export function summarizeChange(prev: SiteConfig | null, next: SiteConfig): stri
   if (!same(prev.colors, next.colors)) parts.push("the colors");
   if (prev.logoUrl !== next.logoUrl) parts.push("the logo");
   if (prev.heroUrl !== next.heroUrl) parts.push("the main picture");
+  else if (!same(prev.heroFit ?? null, next.heroFit ?? null)) parts.push("how the main picture sits");
   if (!same(prev.listen, next.listen)) parts.push("the listen links");
   const turned = (Object.keys(SECTION_NAMES) as (keyof SiteConfig["sections"])[]).filter((k) => prev.sections[k] !== next.sections[k]);
   if (turned.length) parts.push(`what the page shows (${sayList(turned.map((k) => `${next.sections[k] ? "added" : "removed"} ${SECTION_NAMES[k]}`))})`);

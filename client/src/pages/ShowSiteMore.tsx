@@ -8,6 +8,7 @@ import { FitPicture } from "@/components/FitPicture";
 import { GuestForm, PreviewBar } from "@/pages/ShowSite";
 import { dateOf, firstSentences, markFor, mins } from "@/pages/ShowSiteWarm";
 import { lum, mix, moreLook, type Look, type MoreKind } from "@shared/siteLook";
+import type { HeroFit } from "@shared/pictureFit";
 
 /**
  * Templates 4 to 8 (22 Dec 2026, Andrew via PM: "5 more templates on Website"). One file, five real layouts that share the
@@ -441,8 +442,8 @@ function MagazineHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
 
 // ---- 7 · Screen ------------------------------------------------------------------------------
 /** A 16:9 picture: the episode's art cropped wide, never stretched; a plain panel when there is none. */
-function Wide({ src, L, children, className = "", label = "" }: { src: string; L: Look; children?: ReactNode; className?: string; label?: string }) {
-  return <div className={`relative aspect-video w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: src ? (L.dark ? L.panel : mix(L.bg, L.fg, 0.1)) : L.veil }}>{src ? <span className="absolute inset-0 block"><FitPicture src={src} className="h-full w-full" /></span> : label ? <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-balance text-2xl font-bold text-white/85 sm:text-4xl">{label}</span> : null}{children}</div>;
+function Wide({ src, L, children, className = "", label = "", place = null }: { src: string; L: Look; children?: ReactNode; className?: string; label?: string; place?: HeroFit | null }) {
+  return <div className={`relative aspect-video w-full overflow-hidden rounded-[6px] ${className}`} style={{ background: src ? (L.dark ? L.panel : mix(L.bg, L.fg, 0.1)) : L.veil }}>{src ? <span className="absolute inset-0 block"><FitPicture src={src} place={place} className="h-full w-full" /></span> : label ? <span className="absolute inset-0 flex items-center justify-center px-8 text-center text-balance text-2xl font-bold text-white/85 sm:text-4xl">{label}</span> : null}{children}</div>;
 }
 function Thumb({ ep, L, d, qs }: { ep: SiteEpisode; L: Look; d: SitePublic; qs: string }) {
   const { on, go } = usePlay(ep);
@@ -469,7 +470,7 @@ function ScreenHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
       <main className="mx-auto max-w-[84rem] px-5 pt-6 sm:px-8 sm:pt-8">
         <section className={`grid gap-6 ${next.length ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : ""}`} data-testid="site-hero">
           <div className="min-w-0">
-            <Wide src={stageSrc} L={L} label={b.name} className="!rounded-[8px]">
+            <Wide src={stageSrc} L={L} label={b.name} place={b.s.heroUrl ? b.s.heroFit : null} className="!rounded-[8px]">
               {lead && (
                 <button type="button" onClick={b.playLatest} aria-label={b.latestOn ? "Pause latest episode" : "Play latest episode"} className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/60 via-black/5 to-black/0 hover:from-black/70">
                   <span className="flex h-16 w-16 items-center justify-center rounded-full text-white shadow-lg sm:h-20 sm:w-20" style={{ background: L.accent, color: L.onAccent }}>{b.latestOn ? <Pause className="h-7 w-7 fill-current" /> : <Play className="ml-1 h-7 w-7 fill-current" />}</span>
@@ -534,7 +535,7 @@ function SpotlightHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
     <Frame d={d} qs={qs} L={L} kind={8} overlay>
       <main>
         <section className="relative flex min-h-[34rem] items-end overflow-hidden sm:min-h-[44rem] lg:min-h-[48rem]" style={{ background: L.veil, height: "min(92svh, 56rem)" }} data-testid="site-hero">
-          {photo && <img src={photo} alt="" className={`absolute inset-0 h-full w-full object-cover object-top ${own ? "" : "scale-125 blur-2xl"}`} />}
+          {photo && b.s.heroUrl && b.s.heroFit ? <FitPicture src={photo} place={b.s.heroFit} className="!absolute inset-0 h-full w-full" /> : photo && <img src={photo} alt="" className={`absolute inset-0 h-full w-full object-cover object-top ${own ? "" : "scale-125 blur-2xl"}`} />}
           <div className="absolute inset-0" style={{ background: `linear-gradient(to top, ${L.veil}f2 0%, ${L.veil}cc 42%, ${L.veil}59 70%, ${L.veil}80 100%)` }} />
           <div className="relative mx-auto w-full max-w-6xl px-5 pb-10 pt-28 sm:px-8 sm:pb-16">
             {d.name && <p className="text-[13px] font-bold uppercase tracking-[0.2em] text-white/80">Hosted by {d.name}</p>}

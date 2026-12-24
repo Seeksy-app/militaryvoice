@@ -7,6 +7,7 @@
 //
 // Draft and published: visitors see only the published settings. The editor edits the draft. "Publish site" copies the draft
 // over. A site with no saved settings is "published, template 1, as today", so nothing live changes until a host picks.
+import { cleanHeroFit, type HeroFit } from "./pictureFit.js";
 
 export type SiteTemplate = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 export const SITE_TEMPLATES: { id: SiteTemplate; name: string; blurb: string }[] = [
@@ -58,6 +59,8 @@ export interface SiteConfig {
   logoUrl: string;
   /** The hero picture; "" uses the SmartLink's cover photo, then the show's cover art. */
   heroUrl: string;
+  /** How the host placed the hero picture; null = our automatic rule (shared/pictureFit.ts). Only ever kept with a heroUrl of their own. */
+  heroFit: HeroFit | null;
   listen: ListenLink[];
   sections: SiteSections;
   /** "Powered by Military Voices". Turning it off is paid (Scale and Pro): the server refuses it on Growth with 402. */
@@ -71,7 +74,7 @@ const text = (v: unknown, n: number, fallback: string) => (typeof v === "string"
 const flag = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fallback);
 
 export const DEFAULT_SITE: SiteConfig = {
-  v: 1, template: 1, showName: "", headline: "", about: "", colors: { accent: "#053877", ink: "#0b1a33", sand: "#e8dcc4", paper: "#faf7f2" }, logoUrl: "", heroUrl: "", listen: [],
+  v: 1, template: 1, showName: "", headline: "", about: "", colors: { accent: "#053877", ink: "#0b1a33", sand: "#e8dcc4", paper: "#faf7f2" }, logoUrl: "", heroUrl: "", heroFit: null, listen: [],
   sections: { latest: true, guests: true, newsletter: false, sponsors: false }, poweredBy: true,
 };
 
@@ -120,6 +123,9 @@ export function cleanSite(patch: unknown, base: SiteConfig): SiteConfig {
   const secIn = (p.sections && typeof p.sections === "object" ? p.sections : {}) as Record<string, unknown>;
   const colIn = (p.colors && typeof p.colors === "object" ? p.colors : {}) as Record<string, unknown>;
   const image = (v: unknown) => (typeof v === "string" && /^(https:\/\/|\/)/.test(v.trim()) ? v.trim().slice(0, 500) : "");
+  // A placement belongs to one picture: a new picture without one starts on the automatic rule, and no picture has none.
+  const heroUrl = "heroUrl" in p ? image(p.heroUrl) : base.heroUrl;
+  const heroFit = !heroUrl ? null : "heroFit" in p ? cleanHeroFit(p.heroFit) : heroUrl === base.heroUrl ? base.heroFit ?? null : null;
   let listen = base.listen;
   if (Array.isArray(p.listen)) {
     const seen = new Set<string>();
@@ -143,7 +149,8 @@ export function cleanSite(patch: unknown, base: SiteConfig): SiteConfig {
     headline: "headline" in p ? text(p.headline, SITE_LIMITS.headline, base.headline).replace(/\n+/g, " ").trim() : base.headline,
     colors: { accent: hex(colIn.accent, base.colors.accent), ink: hex(colIn.ink, base.colors.ink), sand: hex(colIn.sand, base.colors.sand), paper: hex(colIn.paper, base.colors.paper) },
     logoUrl: "logoUrl" in p ? image(p.logoUrl) : base.logoUrl,
-    heroUrl: "heroUrl" in p ? image(p.heroUrl) : base.heroUrl,
+    heroUrl,
+    heroFit,
     listen,
     sections: { latest: flag(secIn.latest, base.sections.latest), guests: flag(secIn.guests, base.sections.guests), newsletter: flag(secIn.newsletter, base.sections.newsletter), sponsors: flag(secIn.sponsors, base.sections.sponsors) },
     poweredBy: flag(p.poweredBy, base.poweredBy),

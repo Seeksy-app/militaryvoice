@@ -13,3 +13,42 @@ export function pictureFit(picW: number, picH: number, boxW: number, boxH: numbe
   const off = picW / picH / (boxW / boxH);
   return Math.max(off, 1 / off) - 1 <= FIT_TOLERANCE ? "fill" : "whole";
 }
+
+// ---- the main picture, placed by the host (24 Dec 2026, Andrew via PM: "being able to adjust that main image there to fit better") ----
+
+/**
+ * How the host placed their main picture. mode is what zoom 1 means: "fit" shows it whole, "fill" covers the box. zoom multiplies
+ * that. x and y are 0 to 1 with the meaning of CSS object-position (0.5 is the middle), so one saved value works in boxes of
+ * different shapes, and a picture that covers its box never leaves a gap.
+ */
+export interface HeroFit { mode: "fit" | "fill"; zoom: number; x: number; y: number }
+export const HERO_ZOOM = { min: 1, max: 3 } as const;
+
+/** What a host sent, made safe: anything that isn't a placement is null (the automatic rule), and numbers are kept in range. Pure. */
+export function cleanHeroFit(v: unknown): HeroFit | null {
+  const f = (v && typeof v === "object" ? v : null) as Record<string, unknown> | null;
+  if (!f || (f.mode !== "fit" && f.mode !== "fill")) return null;
+  const num = (n: unknown, lo: number, hi: number, or: number) => (typeof n === "number" && Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n)) * 1000) / 1000 : or);
+  return { mode: f.mode, zoom: num(f.zoom, HERO_ZOOM.min, HERO_ZOOM.max, 1), x: num(f.x, 0, 1, 0.5), y: num(f.y, 0, 1, 0.5) };
+}
+
+/** Where the picture sits in its box, in the box's own pixels. The website and the editor's window both use this. Null while a size is unknown. */
+export function placePicture(fit: HeroFit, picW: number, picH: number, boxW: number, boxH: number): { left: number; top: number; width: number; height: number } | null {
+  if (!(picW > 0 && picH > 0 && boxW > 0 && boxH > 0)) return null;
+  const a = boxW / picW, b = boxH / picH, scale = (fit.mode === "fill" ? Math.max(a, b) : Math.min(a, b)) * fit.zoom;
+  const width = picW * scale, height = picH * scale;
+  return { left: (boxW - width) * fit.x, top: (boxH - height) * fit.y, width, height };
+}
+
+/**
+ * The box a look draws the main picture in, so the editor's window has the same shape; null when that look doesn't draw it
+ * (Classic and Night show the cover or the latest episode, Plain has no pictures, Magazine leads with the latest episode).
+ * Spotlight's box is the window itself: these are a 1440 x 900 computer and a 390 x 844 phone.
+ */
+export function heroBox(template: number, device: "computer" | "phone"): { w: number; h: number } | null {
+  if (template === 2) return { w: 4, h: 3 };
+  if (template === 3) return { w: 1, h: 1 };
+  if (template === 7) return { w: 16, h: 9 };
+  if (template === 8) return device === "phone" ? { w: 390, h: 776 } : { w: 1440, h: 828 };
+  return null;
+}

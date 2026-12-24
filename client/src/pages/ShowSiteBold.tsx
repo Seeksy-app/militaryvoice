@@ -139,7 +139,7 @@ export function BoldHome({ d, qs }: { d: SitePublic; qs: string }) {
           </div>
           {cover && (
             <div className="relative aspect-square w-full overflow-hidden" style={{ background: L.panel }}>
-              <FitPicture src={cover} alt={name} className="h-full w-full" />
+              <FitPicture src={cover} alt={name} place={s.heroUrl ? s.heroFit : null} className="h-full w-full" />
               {latest && <span className={`absolute bottom-0 left-0 px-4 py-2.5 text-[12px] font-black ${caps}`} style={accentBtn}>Latest{latest.episodeNumber ? ` · Ep ${latest.episodeNumber}` : ""}</span>}
             </div>
           )}

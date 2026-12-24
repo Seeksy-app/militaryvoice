@@ -146,7 +146,7 @@ export function WarmHome({ d, qs }: { d: SitePublic; qs: string }) {
               {s.sections.latest && d.episodes.length > 0 && <a href="#episodes" className="text-lg font-semibold underline underline-offset-[6px] decoration-2" style={{ color: L.ink, textDecorationColor: L.link }}>Browse episodes</a>}
             </div>
           </div>
-          {hero && <FitPicture src={hero} alt={name} className="aspect-[4/3] w-full rounded-md shadow-sm" />}
+          {hero && <FitPicture src={hero} alt={name} place={s.heroUrl ? s.heroFit : null} className="aspect-[4/3] w-full rounded-md shadow-sm" />}
         </section>
 
         {/* latest episodes */}
