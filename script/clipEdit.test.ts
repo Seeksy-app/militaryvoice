@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { captionStyleOf, changesAll, readEdit, type Edit, type EditNow } from "../shared/clipEdit.js";
-const NOW: EditNow = { startSec: 100, endSec: 140, title: "Hold the line", subtitle: "Morning Muster", captionStyle: "", caption: "Words", view: "both", shapes: ["vertical", "square"], cuts: false, length: 600.4 };
+const NOW: EditNow = { startSec: 100, endSec: 140, title: "Hold the line", subtitle: "Morning Muster", captionStyle: "", caption: "Words", view: "both", people: 2, shapes: ["vertical", "square"], cuts: false, length: 600.4 };
 const F2 = [[{ x: 0.25, y: 0.5, h: 0.8 }], [{ x: 0.75, y: 0.5, h: 0.8 }]], F1 = [F2[0]];
 const ok = (b: unknown, now: Partial<EditNow> = {}): Edit => { const r = readEdit(b, { ...NOW, ...now }); assert.ok("edit" in r, JSON.stringify(r)); return r.edit; };
 const no = (b: unknown, now: Partial<EditNow> = {}) => { const r = readEdit(b, { ...NOW, ...now }); assert.ok("no" in r, JSON.stringify(r)); return [r.no.part, r.no.shape]; };
@@ -20,7 +20,7 @@ test("a part that can't be used is named, one at a time", () => {
   assert.deepEqual(ok({ trim: { startSec: 580, endSec: 601 } }), { startSec: 580, endSec: 601 }); assert.ok(ok({ trim: { startSec: 580, endSec: 640 } }, { length: 0 }));
   assert.deepEqual(no({ title: "  " }), ["title", undefined]); assert.deepEqual(no({ title: "x".repeat(91) }), ["title", undefined]); assert.deepEqual(no({ subtitle: "x".repeat(71) }), ["subtitle", undefined]); assert.deepEqual(no({ subtitle: 5 }), ["subtitle", undefined]);
   for (const c of ["{", 5, { scale: 3 }, { scale: 1, pos: 2 }, { scale: "1" }, []]) assert.deepEqual(no({ captionStyle: c }), ["captions", undefined], JSON.stringify(c));
-  assert.deepEqual(no({ view: "all" }), ["view", undefined]); assert.deepEqual(no({ view: "both" }, { view: null }), ["view", undefined]); assert.deepEqual(ok({ view: "speaker" }, { view: null }), {});
+  assert.deepEqual(no({ view: "all" }), ["view", undefined]); assert.deepEqual(no({ view: "both" }, { view: null, people: 1 }), ["view", undefined]); assert.deepEqual(ok({ view: "speaker" }, { view: null }), {});
   assert.deepEqual(no({ caption: "x".repeat(2201) }), ["caption", undefined]); assert.deepEqual(no({ caption: null }), ["caption", undefined]);
   assert.deepEqual(no({ title: "Fine", caption: 5 }), ["caption", undefined]);
 });
@@ -45,4 +45,20 @@ test("a clip nobody has looked at: the page finds the two, and either choice is 
   assert.deepEqual(no({ frames: { vertical: F2 } }, old), ["frames", "vertical"], "two frames need the choice with them");
   // Looked at, and one person found: as before.
   assert.deepEqual(no({ view: "both" }, { ...old, unknown: false }), ["view", undefined]); assert.deepEqual(ok({ view: "speaker" }, { ...old, unknown: false }), {}); assert.deepEqual(no({ view: "both" }, { ...old, cuts: true }), ["view", undefined]);
+});
+
+test("three people: everyone, any two, or one", () => {
+  const F3 = [...F2, F2[0]], three = { view: "all" as const, people: 3 };
+  assert.deepEqual(ok({ view: "all" }, three), {}); assert.deepEqual(ok({ view: "both", pair: [0, 2] }, three), { view: "both", pair: [0, 2] }); assert.deepEqual(ok({ view: "speaker" }, three), { view: "speaker" });
+  // Another two is a change, the same two isn't.
+  const two = { view: "both" as const, pair: [0, 2] as [number, number], people: 3 };
+  assert.deepEqual(ok({ view: "both", pair: [0, 2] }, two), {}); assert.deepEqual(ok({ view: "both", pair: [1, 2] }, two), { view: "both", pair: [1, 2] }); assert.deepEqual(ok({ view: "all" }, two), { view: "all" });
+  assert.equal(changesAll(ok({ view: "both", pair: [1, 2] }, two)), true);
+  // Which two has to be said, and make sense. Two-person clips have no such choice.
+  for (const pair of [undefined, null, [2, 0], [0, 0], [0, 3], [0], "02"]) assert.deepEqual(no({ view: "both", ...(pair === undefined ? {} : { pair }) }, three), ["view", undefined], JSON.stringify(pair));
+  assert.deepEqual(no({ pair: [0, 1] }, three), ["view", undefined]); assert.deepEqual(no({ view: "all", pair: [0, 1] }, three), ["view", undefined]); assert.deepEqual(no({ view: "both", pair: [0, 1] }), ["view", undefined]); assert.deepEqual(no({ view: "all" }, { view: null, people: 1 }), ["view", undefined]);
+  // Frames: one list for each person who will show.
+  assert.ok(ok({ frames: { square: F3 } }, three).frames); assert.deepEqual(no({ frames: { square: F2 } }, three), ["frames", "square"]); assert.ok(ok({ view: "both", pair: [0, 1], frames: { square: F2 } }, three).frames); assert.deepEqual(no({ view: "both", pair: [0, 1], frames: { square: F3 } }, three), ["frames", "square"]); assert.deepEqual(no({ frames: { square: F3 } }), ["frames", "square"]);
+  // A clip from before we looked for three: the page found them itself.
+  assert.deepEqual(ok({ view: "all" }, { view: null, people: 0 }), { view: "all" }); assert.deepEqual(ok({ view: "both", pair: [0, 1], frames: { vertical: F2 } }, { view: null, people: 0 }), { view: "both", pair: [0, 1], frames: { vertical: F2 } }); assert.deepEqual(no({ view: "both" }, { view: null, people: 0 }), ["view", undefined]);
 });

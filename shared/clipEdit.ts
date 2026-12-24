@@ -1,15 +1,15 @@
 // The one save of the Edit clip window (Andrew via PM, 23 Dec 2026: "Yes, build it"): everything changed there in one call, and the
 // clip made again once. Pure: what was asked, checked against the clip as it is. All of it is right or none of it is kept.
 import { framesOf, type FramedShape, type Frames } from "./clipFraming.js";
-import { isClipView, type ClipView } from "./clipView.js";
+import { countFor, isClipView, pairOf, type ClipView, type Pair } from "./clipView.js";
 
 export type EditPart = "trim" | "title" | "subtitle" | "captions" | "view" | "frames" | "caption";
 export type EditRefusal = { message: string; part: EditPart; shape?: FramedShape };
 export const TITLE_MAX = 90, SUBTITLE_MAX = 70, CAPTION_MAX = 2200, CLIP_MIN_SEC = 5, CLIP_MAX_SEC = 180;
-/** The clip as it is. title and subtitle: with a change that didn't make it into the video, that one. length: the recording's, 0 when we don't know. unknown: the worker never told us who is in it (made before 23 Dec 2026). */
-export type EditNow = { startSec: number; endSec: number; title: string; subtitle: string; captionStyle: string; caption: string; view: ClipView | null; unknown?: boolean; views?: Partial<Record<FramedShape, ClipView>>; shapes: FramedShape[]; cuts: boolean; length: number };
-/** Only what they changed. frames: null for a shape goes back to ours. */
-export type Edit = { startSec?: number; endSec?: number; title?: string; subtitle?: string; captionStyle?: string; view?: ClipView; caption?: string; frames?: Partial<Record<FramedShape, Frames | null>> };
+/** The clip as it is. title and subtitle: with a change that didn't make it into the video, that one. people: how many we found, 0 when we don't know. pair: which two of three show. length: the recording's, 0 when we don't know. unknown: the worker never told us who is in it (made before 23 Dec 2026). */
+export type EditNow = { startSec: number; endSec: number; title: string; subtitle: string; captionStyle: string; caption: string; view: ClipView | null; views?: Partial<Record<FramedShape, ClipView>>; pair?: Pair | null; people?: number; unknown?: boolean; shapes: FramedShape[]; cuts: boolean; length: number };
+/** Only what they changed. frames: null for a shape goes back to ours. pair: with view "both", which two of three. */
+export type Edit = { startSec?: number; endSec?: number; title?: string; subtitle?: string; captionStyle?: string; view?: ClipView; pair?: Pair; caption?: string; frames?: Partial<Record<FramedShape, Frames | null>> };
 
 const line = (v: string) => v.replace(/\s+/g, " ").trim();
 /** Bigger or smaller (0.6 to 1.8) and where they sit (the middle of them, of the height; null: the usual place), as it's kept. "": automatic. */
@@ -59,11 +59,14 @@ export function readEdit(body: unknown, now: EditNow): { edit: Edit } | { no: Ed
     if (!isClipView(b.view)) return no("view", "Pick both people or one person.");
     // Shapes that show different people have no one view: either choice is a change then.
     const mixed = !now.view && Object.keys(now.views ?? {}).length > 0;
-    // Nobody has looked yet: the page finds the two itself, and either choice is one (clip 737, 24 Dec 2026).
-    const open = mixed || (!now.view && now.unknown === true && !now.cuts);
-    if (!now.view && !open && b.view === "both") return no("view", "We only found one person in this clip.");
-    if (open || (now.view && b.view !== now.view)) edit.view = b.view;
-  }
+    // Nobody has looked yet: the page finds them itself, and any choice is one (clip 737, 24 Dec 2026). The worker looks again when it makes the clip.
+    const open = mixed || (!now.view && now.unknown === true && !now.cuts), three = now.people === 3 || !now.people, pair = b.pair === undefined || b.pair === null ? null : pairOf(b.pair);
+    if (b.pair !== undefined && b.pair !== null && (!pair || b.view !== "both")) return no("view", "Pick which two people to show.");
+    if ((b.view === "all" || pair) && !three) return no("view", now.people === 2 ? "We only found two people in this clip." : "We only found one person in this clip.");
+    if (b.view === "both" && now.people === 3 && !pair) return no("view", "Pick which two people to show.");
+    if (!now.view && !open && b.view === "both" && !pair) return no("view", "We only found one person in this clip.");
+    if (open || ((now.view || b.view !== "speaker") && (b.view !== now.view || (b.view === "both" && String(pair ?? "") !== String(now.pair ?? ""))))) { edit.view = b.view; if (pair) edit.pair = pair; }
+  } else if (b.pair !== undefined) return no("view", "Pick which two people to show.");
   if (b.frames !== undefined) {
     if (!b.frames || typeof b.frames !== "object" || Array.isArray(b.frames)) return no("frames", "That framing couldn't be read. Try again.");
     const f = b.frames as Record<string, unknown>;
@@ -71,7 +74,7 @@ export function readEdit(body: unknown, now: EditNow): { edit: Edit } | { no: Ed
     for (const shape of ["vertical", "square"] as const) {
       if (f[shape] === undefined) continue;
       if (!now.shapes.includes(shape)) return no("frames", `This clip doesn't have a ${shape} video.`, shape);
-      const v = f[shape] === null ? null : framesOf(f[shape], (edit.view ?? now.views?.[shape] ?? now.view ?? "speaker") === "both" ? 2 : 1);
+      const v = f[shape] === null ? null : framesOf(f[shape], countFor(edit.view ?? now.views?.[shape] ?? now.view ?? "speaker"));
       if (v === null && f[shape] !== null) return no("frames", "That framing couldn't be read. Try again.", shape);
       if (v && now.cuts) return no("frames", "This clip switches between cameras, so one framing can't fit all of it.", shape);
       (edit.frames ??= {})[shape] = v;

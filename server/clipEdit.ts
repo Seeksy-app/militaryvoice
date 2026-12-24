@@ -10,10 +10,10 @@ import { viewsOf } from "./clipViews.js";
 import { clips, parseClipOptions, type RecordingRow } from "../shared/schema.js";
 import { layoutForView } from "../shared/clipView.js";
 import { changesAll, readEdit } from "../shared/clipEdit.js";
-import type { FramedShape } from "../shared/clipFraming.js";
+import { keyFor, type FramedShape } from "../shared/clipFraming.js";
 
 export function registerClipEdit(app: Express, requireHostSession: RequestHandler, deps: { showName: (rec: RecordingRow) => Promise<string> }): void {
-  /** { trim, title, subtitle, captionStyle, view, frames, caption }: only what changed. A refusal says which part, and nothing is kept. */
+  /** { trim, title, subtitle, captionStyle, view, pair, frames, caption }: only what changed. A refusal says which part, and nothing is kept. */
   app.put("/api/host/clips/:id/edit", requireHostSession, async (req: Request, res) => {
     try {
       const id = Number(req.params.id), me = (getSessionEmail(req) ?? "").trim().toLowerCase();
@@ -21,15 +21,15 @@ export function registerClipEdit(app: Express, requireHostSession: RequestHandle
       const rec = c && c.email.trim().toLowerCase() === me ? await storage.getRecording(c.recordingId) : undefined;
       if (!c || !rec) return res.status(404).json({ message: "That clip isn't in your Library anymore." });
       const [rows, views, show] = await Promise.all([rowsOf(c.id), viewsOf([c]), c.subtitle ? "" : deps.showName(rec)]);
-      const view = views.get(c.id)?.view ?? null, each = views.get(c.id)?.views ?? {}, saved = byShape(rows, "video"), seen = seenIn(rows), failed = c.editStatus === "failed";
+      const view = views.get(c.id)?.view ?? null, each = views.get(c.id)?.views ?? {}, pair = views.get(c.id)?.pair ?? null, seen = seenIn(rows), saved = byShape(rows, "video"), failed = c.editStatus === "failed";
       // The last change didn't make it into the video: that's what they see in the window, and what they build on.
       const now = {
-        startSec: c.startSec, endSec: c.endSec, title: (failed && c.editTitle) || c.title, subtitle: failed && c.editTitle ? c.editSubtitle : c.subtitle || show, captionStyle: c.captionStyle, caption: c.caption, view, views: each, unknown: !seen,
+        startSec: c.startSec, endSec: c.endSec, title: (failed && c.editTitle) || c.title, subtitle: failed && c.editTitle ? c.editSubtitle : c.subtitle || show, captionStyle: c.captionStyle, caption: c.caption, view, views: each, pair, people: seen?.people?.length ?? 0, unknown: !seen,
         shapes: (["vertical", "square"] as const).filter((s) => (s === "vertical" ? c.verticalUrl : c.squareUrl)), cuts: seen?.cuts === true, length: rec.durationSec || 0,
       };
       const got = readEdit(req.body, now);
       if ("no" in got) return res.status(400).json(got.no);
-      const e = got.edit, after = (s: FramedShape) => e.view ?? each[s] ?? view ?? "speaker";
+      const e = got.edit, after = (s: FramedShape) => keyFor(e.view ?? each[s] ?? view ?? "speaker", e.view ? e.pair : pair);
       // The same framing again isn't a change.
       const frames = Object.entries(e.frames ?? {}).filter(([s, f]) => JSON.stringify(f) !== JSON.stringify(saved[s as FramedShape]?.[after(s as FramedShape)] ?? null)) as [FramedShape, unknown][];
       // A framing remake that failed and nothing else waiting: only those shapes are missing it.
@@ -51,7 +51,10 @@ export function registerClipEdit(app: Express, requireHostSession: RequestHandle
       const hasVideo = !!(c.url || c.verticalUrl || c.squareUrl), editShapes = only.length ? `only:${only.join(",")}` : hasVideo ? "" : c.editShapes;
       const columns: Record<string, unknown> = { ...(next.startSec !== undefined ? { start_sec: next.startSec, end_sec: next.endSec } : {}), ...(next.captionStyle !== undefined ? { caption_style: next.captionStyle } : {}), ...(next.caption !== undefined ? { caption: next.caption } : {}), ...(next.editLayout !== undefined ? { edit_layout: next.editLayout } : {}), edit_title: title, edit_subtitle: subtitle, edit_status: "queued", edit_error: "", edit_shapes: editShapes, edit_at: at };
       // If only the framing was waiting and this fails, it can be asked for again (server/clipFraming.ts).
-      const rowsToKeep = [...frames.filter(([, f]) => f !== null).map(([shape, f]) => ["video", shape, after(shape), f]), ...only.map((shape) => ["redo", shape, "", asked({ ...c, ...next }, title, subtitle)])];
+      // Which of three people, for a clip that has three as we know it or as the page found. Not known yet: how the clip was laid
+      // out before is kept as well, for when the worker isn't sure of three (server/clipFraming.ts, notThree).
+      const who = e.view === "all" ? [0, 1, 2] : e.pair ?? null;
+      const rowsToKeep = [...(who ? [["who", "", "", who], ...(now.people === 3 ? [] : [["was", "", "", c.editLayout]])] : []), ...frames.filter(([, f]) => f !== null).map(([shape, f]) => ["video", shape, after(shape), f]), ...only.map((shape) => ["redo", shape, "", asked({ ...c, ...next }, title, subtitle)])];
       const back = frames.filter(([, f]) => f === null).map(([shape]) => shape), list = (v: ReturnType<typeof sql>[]) => sql.join(v, sql`, `);
       // One statement, so all of it or none (our database handle has no transactions). And only if nobody changed the clip since we
       // read it, another window or the worker: two saves can't end up half and half.

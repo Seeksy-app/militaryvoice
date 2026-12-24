@@ -49,7 +49,8 @@ test("adding music (new files) keeps the picture; a shape that's gone doesn't sh
 
 test("moments and keys", () => {
   assert.deepEqual(pictureMoments([1.234, 30], clip), [1.23, 30]);
-  for (const bad of [null, [], [1, 2, 3], ["1"], [-1], [NaN], [99], [null]]) assert.equal(pictureMoments(bad, clip), null);
+  assert.deepEqual(pictureMoments([1, 2, 3], clip), [1, 2, 3]);
+  for (const bad of [null, [], [1, 2, 3, 4], ["1"], [-1], [NaN], [99], [null]]) assert.equal(pictureMoments(bad, clip), null);
   assert.ok(PICTURE_KEY.test(K(1)));
   for (const bad of ["show-assets/x.jpg", "clean/1766500000000-0123456789ab-a.jpg", "show-assets/1766500000000-0123456789ab-a.mp4", "show-assets/1766500000000-0123456789ab-../a.jpg", ""]) assert.ok(!PICTURE_KEY.test(bad), bad);
 });

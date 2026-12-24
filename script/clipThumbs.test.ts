@@ -100,6 +100,23 @@ test("one person in the vertical and both in the square: each thumbnail as its o
   assert.equal(r.pictures.length, 3); assert.equal(of("vertical").at.length, 1); assert.ok(of("vertical").at[0] >= 12 && of("vertical").at[0] <= 16.1, "the one they framed it on"); assert.equal(of("vertical").split, null); assert.equal(of("square").at.length, 2); assert.equal(of("square").split?.axis, "x"); assert.equal(of("wide").at.length, 2);
   assert.ok((await seen(of("vertical").jpg, { left: 0, top: 224, width: 1080, height: 1690 })).open > 2000);
 });
+// Three people, two on top and one below (24 Dec 2026), each with their eyes open at another time.
+const C3: Box[] = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }], F3 = C3.map((b, i) => ({ x: b.x + [250, 200, 300][i], y: b.y + 60, w: 130, h: 170 })), OPEN = [[2, 5], [8, 11], [14, 17]], src3 = path.join(dir, "three.mp4");
+execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", `color=c=black:s=${W}x${H}:r=10:d=20`, "-vf", [...C3.map((b, i) => box(b, ["0xb43c3c", "0x3c7896", "0x7850a0"][i])), ...F3.map((b) => box(b, "yellow")), ...F3.map((b, i) => box(b, "0x00ff00", `between(t,${OPEN[i]})`))].join(","), "-pix_fmt", "yuv420p", src3]);
+test("three people: everyone, two of them, or one, the same as the video", async () => {
+  const job: ThumbJob = { ...JOB, url: src3, people: C3.map(part) }, at = (i: number, t: number) => t >= OPEN[i][0] && t <= OPEN[i][1] + 0.1, inPart = (p: { shape: string }, b: number[]) => { const [w, h] = p.shape === "vertical" ? [1080, 1920] : [1080, 1080]; return { left: Math.ceil(b[0] * w), top: Math.ceil(b[1] * h), width: Math.floor(b[2] * w) - 2, height: Math.floor(b[3] * h) - 2 }; };
+  const all = await makeThumbs({ ...job, view: "all" }, run, judge({ calls: [] })); assert.equal(all.pictures.length, 3);
+  for (const p of all.pictures) {
+    assert.equal(p.at.length, 3); p.at.forEach((t, i) => assert.ok(at(i, t), `${p.shape} ${p.at}`));
+    if (p.shape === "wide") { assert.equal(p.parts, undefined); continue; }
+    assert.equal(p.split, null); assert.equal(p.parts?.length, 3);
+    for (const b of p.parts!) { const s = await seen(p.jpg, inPart(p, b)); assert.ok(s.open > 2000 && s.shut < s.open * 0.03 && Math.abs(s.ratio - 130 / 170) < 0.05, `${p.shape}: a whole head, eyes open ${JSON.stringify(s)}`); }
+  }
+  const two = await makeThumbs({ ...job, view: "both", pair: [0, 2] }, run, judge({ calls: [] }));
+  for (const p of two.pictures) { if (p.shape === "wide") { assert.equal(p.at.length, 3); continue; } assert.equal(p.at.length, 2); assert.ok(at(0, p.at[0]) && at(2, p.at[1]), String(p.at)); assert.ok(p.split); for (const h of HALF[p.shape]) assert.ok((await seen(p.jpg, h)).open > 2000); }
+  const one = await makeThumbs({ ...job, view: "speaker", auto: { square: [[{ x: 0.75, y: 0.2, h: 0.4 }]], vertical: [[{ x: 0.75, y: 0.2, h: 0.4 }]] } }, run, judge({ calls: [] }));
+  for (const p of one.pictures) if (p.shape !== "wide") { assert.equal(p.at.length, 1); assert.ok(at(1, p.at[0]), String(p.at)); }
+});
 test("nobody with their eyes open: no thumbnail, and it says what was spent", async () => {
   await assert.rejects(makeThumbs(JOB, run, judge({ calls: [], none: true })), (e: Error & { costUsd?: number }) => /good enough/.test(e.message) && (e.costUsd ?? 0) > 0);
   await assert.rejects(makeThumbs({ ...JOB, url: path.join(dir, "gone.mp4") }, run, judge({ calls: [] })), (e: Error) => !/good enough/.test(e.message));

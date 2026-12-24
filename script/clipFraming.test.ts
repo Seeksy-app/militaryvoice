@@ -5,16 +5,16 @@ import { framesOf, seenOf, viewFor } from "../shared/clipFraming.js"; import { a
 import { framingSeen, render } from "../agent/clipper.js"; import { titleBand } from "../agent/clipBand.js";
 const dir = mkdtempSync(path.join(os.tmpdir(), "framing-")); after(() => rmSync(dir, { recursive: true, force: true }));
 
-test("frames: one or two people, in range, nothing else", () => {
+test("frames: one, two or three people, in range, nothing else", () => {
   const f = { x: 0.25, y: 0.5, h: 0.6 };
   assert.deepEqual(framesOf([[f], [{ ...f, from: 0, x: 0.123456 }]]), [[f], [{ ...f, x: 0.1235 }]]);
-  assert.equal(viewFor(framesOf([[f]])!), "speaker"); assert.equal(viewFor(framesOf([[f], [f]])!), "both");
-  for (const bad of [null, {}, [], [f], [[f], [f], [f]], [[f, f]], [[]], [[null]], [[{ ...f, x: 1.1 }]], [[{ ...f, y: -0.1 }]], [[{ ...f, h: 0 }]], [[{ ...f, h: "1" }]], [[{ ...f, h: NaN }]]]) assert.equal(framesOf(bad), null, JSON.stringify(bad));
-  assert.equal(framesOf([[f]], 2), null); assert.equal(framesOf([[f], [f]], 1), null);
+  assert.equal(viewFor(framesOf([[f]])!), "speaker"); assert.equal(viewFor(framesOf([[f], [f]])!), "both"); assert.equal(viewFor(framesOf([[f], [f], [f]])!), "all");
+  for (const bad of [null, {}, [], [f], [[f], [f], [f], [f]], [[f, f]], [[]], [[null]], [[{ ...f, x: 1.1 }]], [[{ ...f, y: -0.1 }]], [[{ ...f, h: 0 }]], [[{ ...f, h: "1" }]], [[{ ...f, h: NaN }]]]) assert.equal(framesOf(bad), null, JSON.stringify(bad));
+  assert.equal(framesOf([[f]], 2), null); assert.equal(framesOf([[f], [f]], 1), null); assert.equal(framesOf([[f], [f], [f]], 2), null); assert.equal(framesOf([[f], [f]], 3), null);
 });
 test("what the worker saw", () => {
   const p = { x: 0, y: 0, w: 0.5, h: 1 };
-  assert.deepEqual(seenOf({ width: 1920, height: 1080, cuts: false, people: [p, { ...p, x: 0.5 }] })?.people?.length, 2);
+  assert.deepEqual(seenOf({ width: 1920, height: 1080, cuts: false, people: [p, { ...p, x: 0.5 }] })?.people?.length, 2); assert.equal(seenOf({ width: 1920, height: 1080, cuts: false, people: [p, p, p] })?.people?.length, 3); assert.equal(seenOf({ width: 1920, height: 1080, cuts: false, people: [p, p, p, p] })?.people, null);
   assert.equal(seenOf({ width: 1920, height: 1080, cuts: true, people: null })?.people, null);
   for (const bad of [null, {}, { width: 1920, height: 1080 }, { width: 0, height: 1080, cuts: false }, { width: 1.5, height: 1080, cuts: false }]) assert.equal(seenOf(bad), null);
 });

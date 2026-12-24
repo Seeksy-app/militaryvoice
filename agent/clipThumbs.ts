@@ -13,7 +13,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp, { type OverlayOptions } from "sharp";
 import { titleBand, BAND_H } from "./clipBand.js";
-import { findPair, type FrameSet, halvesFor, movesIn, pictureIn, samePair, setCrop, setHalves, type Box } from "./pairFrame.js";
+import { findThree, panelsFor, sameThree, setThree, threeFor, findPair, type FrameSet, halvesFor, movesIn, pictureIn, samePair, setCrop, setHalves, type Box } from "./pairFrame.js";
 import { clearOfTag, cutsTag, tightTag } from "./nameTag.js";
 import { textPath } from "../server/textPath.js";
 import { faceFinder, headOf, type Face, type FaceFinder } from "./faces.js";
@@ -25,7 +25,7 @@ type Part = { x: number; y: number; w: number; h: number };
 /** What the server sends. people, auto, set: shared/clipFraming.ts, as fractions of the recording. */
 export type ThumbJob = {
   clipId: number; /** Ours until somebody asks again: sent back with the result. */ claim: string; look: string; url: string; startSec: number; endSec: number; shapes: Shape[]; title: string; subtitle: string;
-  view: "both" | "speaker" | null; /** Only when the vertical and the square don't show the same people. */ views?: { vertical?: "both" | "speaker"; square?: "both" | "speaker" }; /** The whole picture on purpose ("side by side"): nobody is framed. */ whole?: boolean;
+  view: "all" | "both" | "speaker" | null; /** Which two, of three people. */ pair?: [number, number]; /** Only when the vertical and the square don't show the same people. */ views?: { vertical?: "all" | "both" | "speaker"; square?: "all" | "both" | "speaker" }; /** The whole picture on purpose ("side by side"): nobody is framed. */ whole?: boolean;
   people: Part[] | null; cuts: boolean | null;
   /** Measure faces (agent/faces.ts). Never without this. */ faces?: boolean;
   auto: { vertical?: FrameSet; square?: FrameSet }; set: { vertical?: FrameSet; square?: FrameSet };
@@ -33,7 +33,7 @@ export type ThumbJob = {
   redo?: { shape: Shape; at: number[]; frames: FrameSet | null; key: string }[];
 };
 /** split: where two people meet, as the page reads it (client/src/lib/clipPoster.ts). */
-export type ThumbPicture = { shape: Shape; jpg: Buffer; at: number[]; top: number; split: { axis: "x" | "y"; at: number } | null };
+export type ThumbPicture = { shape: Shape; jpg: Buffer; at: number[]; top: number; split: { axis: "x" | "y"; at: number } | null; /** Three people: where each one's part is, [x, y, w, h] as fractions. */ parts?: [number, number, number, number][] };
 export type ThumbResult = { pictures: ThumbPicture[]; redone: ThumbPicture[]; costUsd: number; asks: number; note: string };
 
 const SIZE: Record<Shape, [number, number]> = { vertical: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
@@ -292,6 +292,17 @@ async function findTwo(shots: Shot[], W: number, H: number): Promise<[Box, Box] 
   return [box("first"), box("second")];
 }
 
+/** Three people, the same way: early, in the middle and late, and all three move (a camera that's off doesn't). */
+async function findAll(shots: Shot[], W: number, H: number): Promise<Box[] | null> {
+  if (shots.length < 3) return null;
+  const at = async (s: Shot) => { const { data, info } = await sharp(s.file).resize(480).removeAlpha().raw().toBuffer({ resolveWithObject: true }); const rgb = new Uint8Array(data); return { rgb, w: info.width, h: info.height, three: findThree(rgb, info.width, info.height) }; };
+  const looks = [await at(shots[Math.floor(shots.length * 0.1)])], first = looks[0];
+  if (!first.three) return null;
+  looks.push(...await Promise.all([0.5, 0.9].map((k) => at(shots[Math.floor(shots.length * k)]))));
+  if (!looks.every((l) => sameThree(first.three, l.three, l.w)) || !first.three.people.every((t) => looks.slice(1).some((l) => movesIn(first.rgb, l.rgb, l.w, t)))) return null;
+  return first.three.people.map((t) => { const p = pictureIn(first.rgb, first.w, t); return px({ x: p.x / first.w, y: p.y / first.h, w: p.w / first.w, h: p.h / first.h }, W, H); });
+}
+
 /** Sharpness and movement of one person's part of every moment, read once at a small size. */
 async function scoresFor(small: { data: Uint8Array; w: number; h: number }[], cut: Box, W: number): Promise<{ sharp: number; moved: number; light: number }[]> {
   const patch = (s: (typeof small)[number]) => {
@@ -312,9 +323,9 @@ export async function makeThumbs(job: ThumbJob, run: Run, ask: Ask = askClaude, 
   if (!views) return makeSame(rest, run, ask, keep, finder);
   const out: ThumbResult = { pictures: [], redone: [], costUsd: 0, asks: 0, note: "" }, notes: string[] = [];
   let err: unknown = null;
-  // The wide shows everyone, so it goes with both.
-  for (const view of ["both", "speaker"] as const) {
-    const mine = (s: Shape) => (s === "wide" ? "both" : views[s] ?? job.view) === view, only = (b: ThumbJob["auto"]) => ({ ...(b.vertical && mine("vertical") ? { vertical: b.vertical } : {}), ...(b.square && mine("square") ? { square: b.square } : {}) });
+  // The wide shows everyone, so it goes with the shape that shows the most.
+  for (const view of ["all", "both", "speaker"] as const) {
+    const mine = (s: Shape) => (s === "wide" ? job.view : views[s] ?? job.view) === view, only = (b: ThumbJob["auto"]) => ({ ...(b.vertical && mine("vertical") ? { vertical: b.vertical } : {}), ...(b.square && mine("square") ? { square: b.square } : {}) });
     const part = { ...rest, view, shapes: job.shapes.filter(mine), redo: job.redo?.filter((r) => mine(r.shape)), auto: only(job.auto), set: only(job.set) };
     if (!part.shapes.length && !part.redo?.length) continue;
     try {
@@ -341,17 +352,20 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
     for (const s of shots) { const { data, info } = await sharp(s.file).resize(640).greyscale().raw().toBuffer({ resolveWithObject: true }); small.push({ data: new Uint8Array(data), w: info.width, h: info.height }); }
 
     // Who is in it, and where.
-    const known = job.people?.length === 2 && !job.cuts ? (job.people.map((p) => px(p, W, H)) as [Box, Box]) : null;
-    const two = known ?? (job.cuts ? null : await findTwo(shots, W, H)), both = !!two && job.view !== "speaker";
+    const known = (job.people?.length === 2 || job.people?.length === 3) && !job.cuts ? job.people.map((p) => px(p, W, H)) : null;
+    // rooms: everyone's own picture. group: who the vertical and the square show, when that's more than one person.
+    const rooms: Box[] | null = known ?? (job.cuts ? null : await findAll(shots, W, H) ?? await findTwo(shots, W, H));
+    const group = !rooms || job.view === "speaker" ? [] : rooms.length === 3 && job.view === "both" && job.pair ? job.pair : rooms.map((_, i) => i), both = group.length > 1;
     const frameOf = (i: number, n: number): Box | null => {
       if (job.cuts) return null;
       // One person: the one they framed themselves, before ours.
       for (const from of n === 1 ? [job.set, job.auto] : [job.auto]) for (const s of ["vertical", "square"] as const) { const f = from[s] ?? null; if (f?.length === n) return px({ x: f[i][0].x - f[i][0].h * H / W / 2, y: f[i][0].y - f[i][0].h / 2, w: f[i][0].h * H / W, h: f[i][0].h }, W, H); }
       return null;
     };
-    const one = !both ? frameOf(0, 1) : null, theirs = two && one ? two.findIndex((r) => mid(one).x >= r.x && mid(one).x <= r.x + r.w && mid(one).y >= r.y && mid(one).y <= r.y + r.h) : -1;
-    // The wide shows both people whatever the others do, so then both are looked at.
-    const people: Person[] = both || (two && (job.shapes.includes("wide") || job.whole)) ? two!.map((room, i) => ({ room, frame: both ? frameOf(i, 2) : i === theirs ? one : null })) : [{ room: theirs >= 0 ? two![theirs] : job.people?.length === 1 && !job.cuts ? px(job.people[0], W, H) : all, frame: one }];
+    const one = !both ? frameOf(0, 1) : null, theirs = rooms && one ? rooms.findIndex((r) => mid(one).x >= r.x && mid(one).x <= r.x + r.w && mid(one).y >= r.y && mid(one).y <= r.y + r.h) : -1;
+    // The wide shows everyone whatever the others do, so then everyone is looked at.
+    const looked = rooms && (job.shapes.includes("wide") || job.whole) ? rooms.map((_, i) => i) : group, members = group.map((i) => looked.indexOf(i));
+    const people: Person[] = looked.length ? looked.map((i) => ({ room: rooms![i], frame: both ? (group.includes(i) ? frameOf(group.indexOf(i), group.length) : null) : i === theirs ? one : null })) : [{ room: theirs >= 0 ? rooms![theirs] : job.people?.length === 1 && !job.cuts ? px(job.people[0], W, H) : all, frame: one }];
 
     // Every moment measured, each person in their own picture: read once for both, one at a time, so the box keeps its other cores.
     const find = job.faces ? await finder() : null, measured: (Face | null)[][] = people.map(() => shots.map(() => null));
@@ -405,9 +419,9 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
       const best = bestOf(seen);
       return { pick: best ? { shot: best.shot, t: shots[best.shot].t, head: best.head, v: best.v } : null, seen: had.size, measured: !!ranked };
     };
-    const main = !both && people.length === 2 ? Math.max(0, theirs) : 0, found = job.shapes.length ? await Promise.all(people.map(look)) : null;
-    // Somebody we found no good moment for: with two, the other's moment is used for both rather than none at all.
-    const picks = found && (found[main].pick || (both && found[1].pick)) ? (found.map((f, i) => f.pick ?? found[1 - i]?.pick ?? null) as (Pick | null)[]) : null, none = found && !picks ? "no moment good enough to use" : "";
+    const main = both ? members[0] : people.length > 1 ? Math.max(0, theirs) : 0, found = job.shapes.length ? await Promise.all(people.map(look)) : null;
+    // Somebody we found no good moment for: another person's moment is used for them too, rather than none at all.
+    const picks = found && (both ? members.some((i) => found[i].pick) : found[main].pick) ? (found.map((f, i) => f.pick ?? found.find((x, j) => j !== i && x.pick)?.pick ?? null) as (Pick | null)[]) : null, none = found && !picks ? "no moment good enough to use" : "";
     if (none && !job.redo?.length) throw Object.assign(new Error(none), { final: true });
     // What was seen of a face is only told when faces may be measured.
     const note = picks ? found!.map((f, i) => !job.faces ? `person ${i + 1}: ${f.pick ? `${f.pick.t}s` : "nothing used"}, ${f.seen} moments looked at` : `person ${i + 1}: ${f.pick ? `${f.pick.t}s eyes ${f.pick.v.eyes}, ${f.pick.v.looking}, ${f.pick.v.mouth}${f.pick.v.whole_head ? "" : ", head cut in the recording"}` : "nothing good"} of ${f.seen}${f.measured ? ` (${measured[i].filter(Boolean).length} measured)` : ""}`).join("; ") : "";
@@ -415,7 +429,7 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
     // Their name tag, on the very pictures that are drawn. Not found, or the question fails: drawn as before.
     const tags: (Box | null)[] = people.map(() => null);
     if (picks && !job.whole && job.shapes.some((s) => s !== "wide")) try {
-      const cells = people.flatMap((p, i) => (picks[i] && (both || i === main) ? [{ i, shot: picks[i]!.shot, cut: p.room }] : []));
+      const cells = people.flatMap((p, i) => (picks[i] && (both ? members.includes(i) : i === main) ? [{ i, shot: picks[i]!.shot, cut: p.room }] : []));
       const s = await sheetOf(shots, cells, W, H, 640, 2), a = await ask(s.jpg, ASK_TAGS(cells.length), TAGS); asks++; costUsd += a.costUsd; keep?.("tags", s.jpg);
       const grey = async (k: number) => { const { data, info } = await sharp(shots[k].file).greyscale().raw().toBuffer({ resolveWithObject: true }); return { data: new Uint8Array(data), w: info.width, h: info.height }; };
       for (const t of (a.input as { tags?: (Part & { n: number })[] } | null)?.tags ?? []) {
@@ -444,12 +458,12 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
       const bg = await sharp(base).resize(w, h, { fit: "cover" }).blur(24).toBuffer();
       return sharp(bg).composite([{ input: await sharp(base).resize(w, h, { fit: "inside", withoutEnlargement: false }).toBuffer(), gravity: "centre" }]).toBuffer();
     };
-    /** The whole recording at these moments: the second person's picture from their own moment, laid in its place. */
+    /** The whole recording at these moments: everyone after the first from their own moment, laid in its place. */
     const wholePicture = async (picks: (Drawn | null)[]): Promise<{ img: Buffer; at: number[] }> => {
-      const [a, b] = [picks[0] ?? picks[1]!, picks[1] ?? null], shown = picks[main] ?? a;
-      if (!two || people.length < 2 || !b || b.shot === a.shot) return { img: await fs.readFile(shots[shown.shot].file), at: [shown.t] };
-      const r = whole(two[1], W, H);
-      return { img: await sharp(shots[a.shot].file).composite([{ input: await sharp(shots[b.shot].file).extract(r).toBuffer(), left: r.left, top: r.top }]).jpeg({ quality: 95 }).toBuffer(), at: [a.t, b.t] };
+      const a = picks.find((p) => p)!, shown = picks[main] ?? a;
+      if (people.length < 2 || !picks.some((p, i) => i > 0 && p && p.shot !== a.shot)) return { img: await fs.readFile(shots[shown.shot].file), at: [shown.t] };
+      const laid = await Promise.all(people.flatMap((p, i) => { const b = picks[i], r = whole(p.room, W, H); return i > 0 && b && b.shot !== a.shot ? [sharp(shots[b.shot].file).extract(r).toBuffer().then((input) => ({ input, left: r.left, top: r.top }))] : []; }));
+      return { img: await sharp(shots[a.shot].file).composite(laid).jpeg({ quality: 95 }).toBuffer(), at: people.map((_, i) => (picks[i] ?? a).t) };
     };
 
     const band = [...job.shapes, ...(job.redo ?? []).map((x) => x.shape)].some((s) => s !== "wide") ? await titleBand(job.title, 1080, BAND_H, job.subtitle.toUpperCase()) : null;
@@ -457,22 +471,23 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
     const paint = async (shape: Shape, picks: (Drawn | null)[], heads: (Box | null)[], sets: (FrameSet | undefined)[], fixed: boolean): Promise<ThumbPicture> => {
       const [SW, SH] = SIZE[shape], top = shape === "wide" ? 0 : BAND_H, sh = SH - top;
       const layers: OverlayOptions[] = [];
-      let at: number[], split: ThumbPicture["split"] = null;
+      let at: number[], split: ThumbPicture["split"] = null, parts: ThumbPicture["parts"];
       if (shape === "wide" || job.whole) {
         const p = await wholePicture(picks), near = Math.abs(W / H - SW / sh) < 0.02;
         layers.push({ input: near ? await sharp(p.img).resize(SW, sh, { fit: "fill", kernel: "lanczos3" }).toBuffer() : await fitted(p.img, all, SW, sh), left: 0, top });
         at = p.at;
       } else if (both) {
-        const set = sets.find((f) => f?.length === 2);
-        const halves = set ? setHalves(set, two!, src, SW, SH, top) : halvesFor(two!, SW, SH, top, heads as [Box | null, Box | null]);
-        const places = halves?.map((h) => h.to) ?? setHalves([[{ x: 0.5, y: 0.5, h: 1 }], [{ x: 0.5, y: 0.5, h: 1 }]], [all, all], src, SW, SH, top).map((h) => h.to);
-        for (const i of [0, 1] as const) {
-          const to = places[i], aspect = to.w / to.h, room = two![i], start = halves?.[i].crop ?? setCrop({ x: mid(room).x / W, y: mid(room).y / H, h: 1 }, room, aspect, src), cut = heads[i] && !fixed ? past(keepHead(start, heads[i]!, room, aspect), heads[i], i, room) : start;
+        const n = members.length, set = sets.find((f) => f?.length === n), rs = members.map((i) => people[i].room), hs = members.map((i) => heads[i]);
+        const halves = n === 3 ? (set ? setThree(set, rs, src, SW, SH, top) : threeFor(rs, SW, SH, top, hs)) : set ? setHalves(set, rs as [Box, Box], src, SW, SH, top) : halvesFor(rs as [Box, Box], SW, SH, top, hs as [Box | null, Box | null]);
+        const places = halves?.map((h) => h.to) ?? (n === 3 ? panelsFor(3, SW, SH, top) : setHalves([[{ x: 0.5, y: 0.5, h: 1 }], [{ x: 0.5, y: 0.5, h: 1 }]], [all, all], src, SW, SH, top).map((h) => h.to));
+        for (const [k, i] of Array.from(members.entries())) {
+          const to = places[k], aspect = to.w / to.h, room = people[i].room, start = halves?.[k].crop ?? setCrop({ x: mid(room).x / W, y: mid(room).y / H, h: 1 }, room, aspect, src), cut = heads[i] && !fixed ? past(keepHead(start, heads[i]!, room, aspect), heads[i], i, room) : start;
           layers.push({ input: cut ? await draw(picks[i]!.shot, cut, to) : await fitted(shots[picks[i]!.shot].file, allOfHead(heads[i]!, room, aspect), Math.round(to.w), Math.round(to.h)), left: Math.round(to.x), top: Math.round(to.y) });
         }
-        at = picks.map((p) => p!.t);
+        at = members.map((i) => picks[i]!.t);
         const [a, b] = places;
-        split = b.y > a.y ? { axis: "y", at: (a.y + a.h + b.y) / 2 / SH } : { axis: "x", at: (a.x + a.w + b.x) / 2 / SW };
+        if (n === 3) parts = places.map((p) => [p.x / SW, p.y / SH, p.w / SW, p.h / SH]);
+        else split = b.y > a.y ? { axis: "y", at: (a.y + a.h + b.y) / 2 / SH } : { axis: "x", at: (a.x + a.w + b.x) / 2 / SW };
       } else {
         const p = picks[main] ?? picks[0]!, head = heads[main] ?? heads[0] ?? null, aspect = SW / sh, set = sets.find((f) => f?.length === 1);
         let room = people[main].room;
@@ -483,7 +498,7 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
         at = [p.t];
       }
       if (band && top) layers.push({ input: band, left: 0, top: 0 });
-      return { shape, at, top: top / SH, split, jpg: await sharp({ create: { width: SW, height: SH, channels: 3, background: "#000741" } }).composite(layers).jpeg({ quality: 86, mozjpeg: true }).toBuffer() };
+      return { shape, at, top: top / SH, split, ...(parts ? { parts } : {}), jpg: await sharp({ create: { width: SW, height: SH, channels: 3, background: "#000741" } }).composite(layers).jpeg({ quality: 86, mozjpeg: true }).toBuffer() };
     };
 
     const pictures: ThumbPicture[] = [], redone: ThumbPicture[] = [];
@@ -497,7 +512,7 @@ async function makeSame(job: ThumbJob, run: Run, ask: Ask = askClaude, keep?: (n
         await run("ffmpeg", ["-y", "-v", "error", "-ss", String(job.startSec + t), "-i", job.url, "-frames:v", "1", "-vf", "scale='min(1920,iw)':-2", "-q:v", "2", file]);
         shots.push({ file, t }); at.push({ shot: shots.length - 1, t });
       }
-      const mine = at.length === people.length ? at : people.map(() => at[0]), fixed = !!r.frames && r.frames.length === (both ? 2 : 1);
+      const mine = at.length === people.length ? at : people.map((_, i) => at[both && at.length === members.length ? Math.max(0, members.indexOf(i)) : 0]), fixed = !!r.frames && r.frames.length === Math.max(1, members.length);
       const heads = await Promise.all(people.map(async (p, i) => {
         if (fixed || !find || r.shape === "wide") return null;
         const { data, info } = await sharp(shots[mine[i].shot].file).removeAlpha().raw().toBuffer({ resolveWithObject: true }), c = p.frame && mid(p.frame);
@@ -538,7 +553,7 @@ export async function thumbLane(api: Api, run: Run, ask: Ask = askClaude): Promi
         const t0 = Date.now(), tag = `[thumbs ${job.clipId}]`;
         try {
           const r = await makeThumbs(job, run, ask), ms = Date.now() - t0;
-          await api("POST", `/api/agent/clip-thumbs/${job.clipId}/done`, { claim: job.claim, look: job.look, ms, costUsd: r.costUsd, asks: r.asks, note: r.note, pictures: r.pictures.map((p) => ({ shape: p.shape, at: p.at, top: p.top, split: p.split, jpg: p.jpg.toString("base64") })), redone: r.redone.map((p) => ({ shape: p.shape, at: p.at, jpg: p.jpg.toString("base64"), key: job.redo?.find((x) => x.shape === p.shape)?.key })) });
+          await api("POST", `/api/agent/clip-thumbs/${job.clipId}/done`, { claim: job.claim, look: job.look, ms, costUsd: r.costUsd, asks: r.asks, note: r.note, pictures: r.pictures.map((p) => ({ shape: p.shape, at: p.at, top: p.top, split: p.split, ...(p.parts ? { parts: p.parts } : {}), jpg: p.jpg.toString("base64") })), redone: r.redone.map((p) => ({ shape: p.shape, at: p.at, jpg: p.jpg.toString("base64"), key: job.redo?.find((x) => x.shape === p.shape)?.key })) });
           console.log(`${tag} ${r.pictures.length} pictures in ${(ms / 1000).toFixed(1)}s, $${r.costUsd.toFixed(4)}: ${r.note}`);
         } catch (err) {
           const e = err as Error & { costUsd?: number; asks?: number; final?: boolean };

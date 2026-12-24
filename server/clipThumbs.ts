@@ -16,8 +16,9 @@ import { flatPicture } from "./flatPicture.js";
 import { clipAt } from "../shared/clipSeconds.js";
 import { clipPictures, parseClipOptions, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
 import { cutFromClean } from "../shared/clipSource.js";
-import { PICTURE_SHAPES, pictureFile, pictureMoments, type PictureShape, type PictureSplit } from "../shared/clipPicture.js";
-import type { Frames, Part } from "../shared/clipFraming.js";
+import { PICTURE_SHAPES, partsOf, pictureFile, pictureMoments, type PictureShape, type PictureSplit } from "../shared/clipPicture.js";
+import { keyFor, type Frames, type Part } from "../shared/clipFraming.js";
+import { countFor, type ClipView, type Pair } from "../shared/clipView.js";
 
 /** Set to "on" to pick for every clip that comes in or is edited. Anything else: only the clips an admin names. Pictures already made stay. */
 const SWITCH = "clip-thumbs";
@@ -70,7 +71,7 @@ async function allTheirs(c: ClipRow): Promise<boolean> {
 
 type Work = {
   clipId: number; claim: string; look: string; url: string; startSec: number; endSec: number; shapes: PictureShape[]; title: string; subtitle: string;
-  view: "both" | "speaker" | null; /** Only when the shapes don't show the same people: what each one shows. */ views?: { vertical?: "both" | "speaker"; square?: "both" | "speaker" }; whole: boolean; people: Part[] | null; cuts: boolean | null;
+  view: ClipView | null; /** Which two of three people. */ pair?: Pair; /** Only when the shapes don't show the same people: what each one shows. */ views?: { vertical?: ClipView; square?: ClipView }; whole: boolean; people: Part[] | null; cuts: boolean | null;
   auto: { vertical?: Frames; square?: Frames }; set: { vertical?: Frames; square?: Frames };
   redo?: { shape: PictureShape; at: number[]; frames: Frames | null; key: string }[];
   faces?: true;
@@ -81,7 +82,7 @@ const MARKED_SINCE = "2026-12-24T00:00:00.000Z";
  * Their own thumbnails, when the clip was made again under them: a picture they uploaded stays as it is, and one from a moment
  * that's still in the clip is drawn again with the new words. Trimmed off, or not sure: as before, ours shows and the page says so.
  */
-async function theirsAgain(c: ClipRow, view: (shape: PictureShape) => "both" | "speaker" | null, thumbs: Record<string, { frames: Frames | null; upload: boolean }>): Promise<{ redo: NonNullable<Work["redo"]>; shown: PictureShape[] }> {
+async function theirsAgain(c: ClipRow, view: (shape: PictureShape) => ClipView | null, thumbs: Record<string, { frames: Frames | null; upload: boolean }>): Promise<{ redo: NonNullable<Work["redo"]>; shown: PictureShape[] }> {
   const look = lookOf(c), long = c.endSec - c.startSec, redo: NonNullable<Work["redo"]> = [], shown: PictureShape[] = [];
   for (const r of await db.select().from(clipPictures).where(and(eq(clipPictures.clipId, c.id), eq(clipPictures.by, "host")))) {
     const shape = PICTURE_SHAPES.find((s) => s === r.shape), t = thumbs[r.shape];
@@ -96,8 +97,8 @@ async function theirsAgain(c: ClipRow, view: (shape: PictureShape) => "both" | "
     let was: number[] = [];
     try { was = JSON.parse(r.at); } catch { /* nothing to go by */ }
     const at = was.map((s) => Math.round((s + r.startSec - c.startSec) * 100) / 100);
-    // Two moments are one for each person: on a clip that shows one of them now, there's no saying whose.
-    if (!at.length || at.some((s) => !(s >= 0 && s < long)) || (at.length === 2 && view(shape) !== "both" && shape !== "wide")) continue;
+    // More than one moment is one for each person: on a clip that shows another number of them now, there's no saying whose.
+    if (!at.length || at.some((s) => !(s >= 0 && s < long)) || (at.length > 1 && at.length !== countFor(view(shape)) && shape !== "wide")) continue;
     redo.push({ shape, at, frames: t?.frames ?? null, key: r.key });
   }
   return { redo, shown };
@@ -112,7 +113,7 @@ async function workFor(job: Job, showName: (rec: RecordingRow) => Promise<string
   try { clean = rec.clean ? JSON.parse(rec.clean) : null; } catch { clean = null; }
   // As each shape's own video shows it. One vertical with one person and a square with both (clip 614, 24 Dec 2026) get
   // thumbnails to match.
-  const f = await framingFacts(c), kinds = Object.values(f.views), mixed = new Set(kinds).size > 1, view = mixed ? "both" : f.view;
+  const f = await framingFacts(c), kinds = Object.values(f.views), mixed = new Set(kinds).size > 1, view = mixed ? (kinds.includes("all") ? "all" : "both") : f.view;
   const shown = (s: PictureShape) => (s === "wide" ? view : f.views[s] ?? f.view);
   // Only after a remake: an admin's run over older clips changes nothing of theirs.
   const again = job.by_admin ? null : await theirsAgain(c, shown, f.thumbs), theirs = again ? [...again.shown, ...again.redo.map((r) => r.shape)] : [];
@@ -122,11 +123,11 @@ async function workFor(job: Job, showName: (rec: RecordingRow) => Promise<string
   const from = clean?.videoKey && cutFromClean(c, rec.clean) ? clean.videoKey : rec.url;
   const url = !from ? "" : /^https?:\/\//i.test(from) ? from : await signedRecordingUrl(from, 3600);
   if (!url) return "The recording couldn't be opened.";
-  const one = (b: typeof f.auto) => { const vertical = b.vertical?.[shown("vertical") ?? "speaker"], square = b.square?.[shown("square") ?? "speaker"]; return { ...(vertical ? { vertical } : {}), ...(square ? { square } : {}) }; };
+  const one = (b: typeof f.auto) => { const vertical = b.vertical?.[keyFor(shown("vertical") ?? "speaker", f.pair)], square = b.square?.[keyFor(shown("square") ?? "speaker", f.pair)]; return { ...(vertical ? { vertical } : {}), ...(square ? { square } : {}) }; };
   const auto = one(f.auto), layout = c.editLayout || parseClipOptions(rec.clipOptions).layout || "";
   // The video shows the whole picture: "side by side" was chosen, or the scene changes in a studio clip of two people.
   const whole = layout === "side" || (f.cuts === true && view === "both" && !auto.vertical && !auto.square);
-  return { clipId: c.id, claim: job.claim, look: lookOf(c), url, startSec: c.startSec, endSec: c.endSec, shapes: need, title: c.title, subtitle: c.subtitle || (await showName(rec)), view, ...(mixed ? { views: f.views } : {}), whole, people: f.people, cuts: f.cuts, auto, set: one(f.set), ...(again?.redo.length ? { redo: again.redo } : {}) };
+  return { clipId: c.id, claim: job.claim, look: lookOf(c), url, startSec: c.startSec, endSec: c.endSec, shapes: need, title: c.title, subtitle: c.subtitle || (await showName(rec)), view, ...(f.pair ? { pair: f.pair } : {}), ...(mixed ? { views: f.views } : {}), whole, people: f.people, cuts: f.cuts, auto, set: one(f.set), ...(again?.redo.length ? { redo: again.redo } : {}) };
 }
 
 export function registerClipThumbs(app: Express, requireAgent: RequestHandler, requireAdmin: RequestHandler, deps: { showName: (rec: RecordingRow) => Promise<string> }): void {
@@ -179,10 +180,10 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
       for (const p of Array.isArray(b.pictures) ? b.pictures.slice(0, 3) : []) {
         const shape = PICTURE_SHAPES.find((s) => s === p?.shape), at = pictureMoments(p?.at, c), jpg = Buffer.from(String(p?.jpg ?? ""), "base64");
         if (!shape || !pictureFile(c, shape) || !at || !isJpg(jpg)) continue;
-        const s = p.split as PictureSplit, split: PictureSplit = s && (s.axis === "x" || s.axis === "y") && s.at > 0 && s.at < 1 ? { axis: s.axis, at: s.at } : null;
+        const s = p.split as PictureSplit, split: PictureSplit = s && (s.axis === "x" || s.axis === "y") && s.at > 0 && s.at < 1 ? { axis: s.axis, at: s.at } : null, parts = partsOf(p);
         const key = keyFor(c.id, shape);
         await putRecordingObject(key, jpg, "image/jpeg");
-        const row = { key, at: JSON.stringify(at), startSec: c.startSec, look: b.look as string, top: num(p.top, 0.9), split: JSON.stringify(split), updatedAt: new Date().toISOString() };
+        const row = { key, at: JSON.stringify(at), startSec: c.startSec, look: b.look as string, top: num(p.top, 0.9), split: JSON.stringify(parts ? { parts } : split), updatedAt: new Date().toISOString() };
         await db.insert(clipPictures).values({ clipId: c.id, shape, by: "auto", ...row }).onConflictDoUpdate({ target: [clipPictures.clipId, clipPictures.shape, clipPictures.by], set: row });
         saved++;
       }

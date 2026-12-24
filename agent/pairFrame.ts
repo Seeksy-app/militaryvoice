@@ -2,6 +2,7 @@
 // other in the recording, which only side by side was looked for, so the crop followed one of them and started halfway down the
 // other. Pure sums, so they can be tested without a video. The rule: a head that is in the recording is in the clip, clear of the band.
 import { findTiles, type Tile } from "./layoutDetect.js";
+export { findThree, sameThree, panelsFor, threeFor, setThree, type Three } from "./threeFrame.js";
 
 export type Box = { x: number; y: number; w: number; h: number };
 /** edges: found by their outlines (a fade or a picture behind them), so nothing yet says they are people: see movesIn. */
@@ -124,7 +125,7 @@ export function lookAgain(head: Head | null, pic: Box): number[] {
 }
 
 /** The cut's place at each look, for a head that leaves it: still while the head is inside, moved over just enough when it isn't. */
-function panFor(crop: Box, head: Head | null, pic: Box): Half["pan"] {
+export function panFor(crop: Box, head: Head | null, pic: Box): Half["pan"] {
   if (!head?.seen) return undefined;
   const out = (b: Box) => Math.max(crop.x - b.x, b.x + b.w - crop.x - crop.w, crop.y - b.y, b.y + b.h - crop.y - crop.h) > 0.5;
   if (!head.seen.some((k) => out(k.b))) return undefined;

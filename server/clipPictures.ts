@@ -20,15 +20,15 @@ export const lookOf = (c: ClipRow) => crypto.createHash("sha256").update(picture
 const shapeOf = (v: unknown) => PICTURE_SHAPES.find((s) => s === v);
 const me = (req: Request) => (getSessionEmail(req) ?? "").trim().toLowerCase();
 
-/** view: what a two-person clip shows now; missing on every other clip. views: what each shape shows, only when they aren't the same (then there's no view). framing: only when they set it themselves. */
-export type ListedClip = ClipRow & { view?: ClipView; views?: Shows["views"]; framing?: ByShape };
+/** view: what a clip of two or three people shows now (pair: which two of three); missing on every other clip. views: what each shape shows, only when they aren't the same (then there's no view). framing: only when they set it themselves. */
+export type ListedClip = ClipRow & { view?: ClipView; views?: Shows["views"]; pair?: Shows["pair"]; framing?: ByShape };
 export type PicturedClip = ListedClip & { poster: ClipPictures["poster"]; posterUrls: Partial<Record<PictureShape, string>> };
 /** The clip list as the page wants it. A problem reading pictures never costs them the list: those clips come back plain. */
 export async function withPictures(rowsIn: ClipRow[]): Promise<(ListedClip | PicturedClip)[]> {
   if (!rowsIn.length) return rowsIn;
   const views = await viewsOf(rowsIn);
   const framed = await framingOf(rowsIn.map((c) => c.id)).catch((e) => { console.error("[clip framing] list:", (e as Error).message); return new Map<number, ByShape>(); });
-  const list: ListedClip[] = rowsIn.map((c) => { const s = views.get(c.id), framing = framed.get(c.id); return { ...c, ...(s?.view ? { view: s.view } : s ? { views: s.views } : {}), ...(framing ? { framing } : {}) }; });
+  const list: ListedClip[] = rowsIn.map((c) => { const s = views.get(c.id), framing = framed.get(c.id); return { ...c, ...(s?.view ? { view: s.view } : s ? { views: s.views } : {}), ...(s?.pair ? { pair: s.pair } : {}), ...(framing ? { framing } : {}) }; });
   try {
     await schemaIsReady();
     const rows = await db.select().from(clipPictures).where(inArray(clipPictures.clipId, list.map((c) => c.id)));

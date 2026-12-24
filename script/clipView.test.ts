@@ -33,8 +33,12 @@ test("picking a view and reading it back gives that view, on every kind of recor
   assert.equal(layoutForView("both", "radio"), "", "a Radio stack goes back to being one");
 });
 
-test("only the two words are a view", () => { for (const x of ["both", "speaker"]) assert.ok(isClipView(x)); for (const x of ["single", "", null, 1, {}]) assert.ok(!isClipView(x)); });
+test("three people: everyone unless two were picked, and only as far as the clip shows more than one", () => {
+  assert.equal(v({ suggestion: "", who: [0, 1, 2] }), "all"); assert.equal(v({ who: [0, 2] }), "both"); assert.equal(v({ who: [0, 1, 2], editLayout: "single" }), "speaker"); assert.equal(v({ who: [0, 1, 2], accountDefault: "single" }), "speaker"); assert.equal(v({ who: null }), "both");
+  for (const recLayout of [undefined, "auto", "stacked", "single"]) assert.equal(v({ recLayout, who: [0, 1, 2], editLayout: layoutForView("all", recLayout) }), "all");
+});
 
+test("only these words are a view", () => { for (const x of ["all", "both", "speaker"]) assert.ok(isClipView(x)); for (const x of ["single", "", null, 1, {}]) assert.ok(!isClipView(x)); });
 test("what each shape shows: their choice first, then what was really made", () => {
   const both = ["vertical", "square"] as const, f = [[1]], w = (o: Partial<Parameters<typeof showsNow>[0]>) => showsNow({ picked: false, choice: null, two: true, made: { vertical: "both", square: "both" }, set: {}, shapes: both, ...o });
   assert.deepEqual(w({}), { view: "both", views: { vertical: "both", square: "both" } });
