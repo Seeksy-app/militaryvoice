@@ -4,7 +4,7 @@ import { NavBar } from "@/components/NavBar";
 import { SiteFooter } from "@/components/SiteFooter";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { InfoTip } from "@/components/InfoTip";
 import { useToast } from "@/hooks/use-toast";
 import { startPlanCheckout, startTokenCheckout, startAddonCheckout } from "@/lib/tokens";
 import { clearPricingReturn, returnedChoice } from "@/lib/pricingReturn";
@@ -81,12 +81,10 @@ function Line({ f }: { f: Feature }) {
     <li className="flex items-start gap-2">
       <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
       <span className="min-w-0">
-        <Tooltip delayDuration={150}>
-          <TooltipTrigger asChild>
-            <span className="cursor-help underline decoration-dotted decoration-foreground/25 underline-offset-4">{f.t}</span>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-[260px] text-xs leading-relaxed">{f.tip}</TooltipContent>
-        </Tooltip>
+        {/* Opens on hover, and on a tap: a plain tooltip never opens on a phone, where the page says "Tap any line". */}
+        <InfoTip tip={f.tip} label={`${f.t}: more about this`} className="rounded text-left">
+          <span className="underline decoration-dotted decoration-foreground/25 underline-offset-4">{f.t}</span>
+        </InfoTip>
         {f.note && <span className="mt-0.5 block text-xs text-muted-foreground" data-testid="pricing-live-counts">{f.note}</span>}
       </span>
     </li>
@@ -254,10 +252,9 @@ function Enterprise({ onContact }: { onContact: () => void }) {
           {lines.map((f) => (
             <li key={f.t} className="flex items-start gap-2">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#F0A71F]" />
-              <Tooltip delayDuration={150}>
-                <TooltipTrigger asChild><span className="cursor-help underline decoration-dotted decoration-white/30 underline-offset-4">{f.t}</span></TooltipTrigger>
-                <TooltipContent className="max-w-[260px] text-xs leading-relaxed">{f.tip}</TooltipContent>
-              </Tooltip>
+              <InfoTip tip={f.tip} label={`${f.t}: more about this`} className="rounded text-left">
+                <span className="underline decoration-dotted decoration-white/30 underline-offset-4">{f.t}</span>
+              </InfoTip>
             </li>
           ))}
         </ul>
@@ -459,12 +456,9 @@ export default function Pricing() {
                   <span className="min-w-0">
                     <span className="flex items-center gap-1.5 font-semibold text-[#8a5200] dark:text-[#F0A71F]">
                       <Compass className="h-3.5 w-3.5 shrink-0" /> + Discovery Pro {cents(disc.cents)}/mo
-                      <Tooltip delayDuration={150}>
-                        <TooltipTrigger asChild>
-                          <button type="button" onClick={(e) => e.preventDefault()} aria-label="What is Discovery Pro?" className="tap-44 text-[#8a5200]/70 hover:text-[#8a5200] dark:text-[#F0A71F]/80 dark:hover:text-[#F0A71F]" data-testid="plan-discovery-info"><Info className="h-3.5 w-3.5" /></button>
-                        </TooltipTrigger>
-                        <TooltipContent className="max-w-[280px] text-xs leading-relaxed">Search 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. Filter for military and veteran creators by topic, branch and audience, see their real reach, and get their email to invite them as a guest, partner or sponsor. Verified creators is included. Discovery Pro comes with Pro.</TooltipContent>
-                      </Tooltip>
+                      <InfoTip tip="Search 800M+ creator profiles on Instagram, YouTube, TikTok, X and Twitch. Filter for military and veteran creators by topic, branch and audience, see their real reach, and get their email to invite them as a guest, partner or sponsor. Verified creators is included. Discovery Pro comes with Pro." label="What is Discovery Pro?" testId="plan-discovery-info" className="tap-44 rounded-full text-[#8a5200]/70 hover:text-[#8a5200] dark:text-[#F0A71F]/80 dark:hover:text-[#F0A71F]">
+                        <Info className="h-3.5 w-3.5" />
+                      </InfoTip>
                     </span>
                     <span className="mt-0.5 block text-xs text-muted-foreground [text-wrap:pretty]">{mine ? "You'll find add-ons in Plan & billing." : code ? "Your code covers the plan on its own. Add this later in Plan & billing." : yearly ? "Monthly only: add it on a monthly plan, or later." : `Find guests, partners and sponsors among 800M+ creators. ${disc.searches} searches, ${disc.lookups} full profiles and ${disc.reveals} contact emails a month.`}</span>
                   </span>
