@@ -235,8 +235,20 @@ KNOWLEDGE:
 ${KNOWLEDGE}`;
 }
 
-/** Goes to Alex after the knowledge while Radio is switched off (radioOff in digitalExperience.ts). */
+/**
+ * Is this about MilitaryVoices Radio? "Aired", "on air", "live" or "podcast" alone never count: a podcaster's guest asked
+ * when their episode airs and was told Radio is on a break (PM, 24 Dec 2026).
+ */
+export const aboutRadio = (text: string) => /\bradio\b|\b(?:the|your) station\b|\bbooth\b|\blive from anywhere\b/i.test(text);
+
+/** Goes to Alex after the knowledge while Radio is switched off (radioOff in digitalExperience.ts), and only when they asked about it (answerHelp swaps it for RADIO_QUIET_NOTE otherwise). */
 export const RADIO_OFF_NOTE = `MILITARYVOICES RADIO IS OFF RIGHT NOW. This overrides everything above about Radio (listening, booking a session, the booth, the lineup). To any question about Radio, say: "MilitaryVoices Radio is taking a break." You may add that past shows are still in the host's Library. Never give a return date, never tell anyone to book, listen or join, never say a booked show will air, and never use [[GO:radio]], [[GO:radio-book]] or [[READ:booth]].`;
+
+/** In place of the note above when they didn't ask about Radio: Alex doesn't bring it up at all. */
+export const RADIO_QUIET_NOTE = `They haven't asked about MilitaryVoices Radio. Don't mention it, don't send them to it, and never use [[GO:radio]], [[GO:radio-book]] or [[READ:booth]]. When a show airs, comes out or goes live is about that podcaster's own show, never about Radio.`;
+
+/** The right one of the two for what has been said so far. */
+export const radioNoteFor = (text: string, said: string) => (aboutRadio(said) ? text : text.replaceAll(RADIO_OFF_NOTE, RADIO_QUIET_NOTE));
 
 /** The system prompt with no event, for the answer-shape tests. */
 export const systemPromptForTest = () => systemPrompt(undefined, 0, 0);
@@ -251,6 +263,8 @@ export async function answerHelp(
   ctx: { event?: EventRow; taken: number; total: number; agenda?: string; learned?: string; account?: string },
 ): Promise<{ text: string; handoff: boolean; sensitive?: boolean; actions?: HelpAction[] }> {
   const client = new Anthropic();
+  // The Radio-is-off note only when they've asked about Radio, now or earlier in this chat.
+  const said = turns.filter((t) => t.role === "user").map((t) => t.content).join("\n");
   const response = await client.messages.create({
     model: "claude-opus-5",
     // Help answers are deliberately short; a low cap keeps them that way.
@@ -258,10 +272,10 @@ export async function answerHelp(
     output_config: { effort: "low" },
     // The team's answers come after the cached part, so learning one doesn't throw the cache away.
     system: [
-      { type: "text", text: systemPrompt(ctx.event, ctx.taken, ctx.total, ctx.agenda), cache_control: { type: "ephemeral" } },
-      ...(ctx.learned ? [{ type: "text" as const, text: ctx.learned }] : []),
+      { type: "text", text: radioNoteFor(systemPrompt(ctx.event, ctx.taken, ctx.total, ctx.agenda), said), cache_control: { type: "ephemeral" } },
+      ...(ctx.learned ? [{ type: "text" as const, text: radioNoteFor(ctx.learned, said) }] : []),
       // The signed-in person's own account (accountFacts.ts), read-only; never for anyone signed out.
-      ...(ctx.account ? [{ type: "text" as const, text: ctx.account }] : []),
+      ...(ctx.account ? [{ type: "text" as const, text: radioNoteFor(ctx.account, said) }] : []),
     ],
     messages: turns.map((t) => ({ role: t.role, content: t.content })) as Anthropic.MessageParam[],
   });

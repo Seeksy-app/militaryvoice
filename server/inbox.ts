@@ -9,7 +9,9 @@
 // links and technical questions.
 import Anthropic from "@anthropic-ai/sdk";
 import { storage } from "./storage.js";
-import { KNOWLEDGE } from "./help.js";
+import { aboutRadio, KNOWLEDGE } from "./help.js";
+import { ABOUT_THE_EPISODE, guestReplyFacts, guestReplyOf, guestShowOf, namesBookedBy, type GuestShow } from "./guestReply.js";
+import { sureFirstName } from "./firstName.js";
 import { accountFactsFor, ACCOUNT_RULES, senderVerified } from "./accountFacts.js";
 import { OTHERS_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
 import type { InboundEmailRow } from "../shared/schema.js";
@@ -43,13 +45,35 @@ const ET = "America/New_York";
  * the first quoted line, is the quote.
  */
 export function stripQuoted(text: string): string {
+  return splitQuoted(text).said;
+}
+/** What they typed, and the email they're answering underneath it. */
+function splitQuoted(text: string): { said: string; quoted: string } {
   const lines = text.replace(/\r/g, "").split("\n");
   let cut = lines.length;
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i].trim();
     if (/^>/.test(l) || /^On .{6,120} wrote:$/.test(l) || /^-{2,}\s*Original Message\s*-{2,}$/i.test(l) || /^From: .+$/.test(l) && i + 1 < lines.length && /^(Sent|Date): /.test(lines[i + 1].trim())) { cut = i; break; }
   }
-  return lines.slice(0, cut).join("\n").trim();
+  return { said: lines.slice(0, cut).join("\n").trim(), quoted: lines.slice(cut).join("\n") };
+}
+
+/** What a message is about, worked out before Alex writes a word (PM, 24 Dec 2026). */
+export interface MailAbout {
+  /** They, or the email they're answering, brought up MilitaryVoices Radio. */
+  radio: boolean;
+  /** They're a guest answering a booking or reminder email; `show` when we can tell whose show it is. */
+  guest: { show: GuestShow | null } | null;
+}
+export async function mailAbout(m: InboundEmailRow): Promise<MailAbout> {
+  const { said, quoted } = splitQuoted(m.bodyText);
+  const reply = m.toAddr === "Help chat" ? null : guestReplyOf(m, quoted);
+  const found = reply ? await guestShowOf(reply, m.fromEmail).catch((e) => { console.error("guest reply:", (e as Error).message); return { show: null, isHost: false }; }) : null;
+  const guest = found && !found.isHost ? { show: found.show } : null;
+  // Our booking email isn't about Radio, whatever the host's name is, so there only their own words count.
+  if (reply) return { radio: aboutRadio(said), guest };
+  const sent = m.broadcastId ? (await storage.listSentBroadcasts()).find((b) => b.id === m.broadcastId) : undefined;
+  return { radio: aboutRadio([m.subject, m.bodyText, sent?.subject ?? "", sent?.bodyText ?? ""].join("\n")), guest };
 }
 
 function at(startAtUtc: string, slotMinutes: number, slot: number): string {
@@ -63,7 +87,8 @@ function at(startAtUtc: string, slotMinutes: number, slot: number): string {
  * verified (senderVerified in accountFacts.ts: their From is an account and its DKIM passed). A From line alone can
  * be forged, and Alex's first reply goes out automatically (PM, 18 Dec 2026).
  */
-export async function inboundContext(m: InboundEmailRow, verified = false): Promise<string> {
+export async function inboundContext(m: InboundEmailRow, verified = false, about?: MailAbout): Promise<string> {
+  const { radio, guest } = about ?? (await mailAbout(m));
   const ev = await storage.getFeaturedEvent();
   const lines: string[] = [];
   const day = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: ET }).format(new Date(ev.startAtUtc));
@@ -84,7 +109,10 @@ export async function inboundContext(m: InboundEmailRow, verified = false): Prom
     lines.push("Sender has no booking on the lineup.");
   }
   // MilitaryVoices Radio (launch week 16–20 Nov 2026): its sessions are not the Marathon's slots.
-  try {
+  const radioOff = (await storage.getSetting("dx:off")) === "1";
+  // Off, and nobody asked: not a word about it. Alex told a guest Radio was on a break when they asked when their episode airs.
+  if (radioOff && !radio) lines.push("They didn't ask about MilitaryVoices Radio, so don't mention it. When a show airs, comes out or goes live is about that podcaster's own show, never about Radio.");
+  else try {
     const ids = JSON.parse((await storage.getSetting("dx:events")) ?? "[]") as number[];
     const me = m.fromEmail.trim().toLowerCase();
     const sessions: string[] = [];
@@ -101,10 +129,11 @@ export async function inboundContext(m: InboundEmailRow, verified = false): Prom
     }
     lines.push("MilitaryVoices Radio facts (for anything about Radio, its sessions or its booth; this is not the Marathon):");
     // Switched off (Andrew, 14 Dec 2026): site_settings "dx:off", see radioOff in digitalExperience.ts.
-    if ((await storage.getSetting("dx:off")) === "1") lines.push("MilitaryVoices Radio is taking a break: it is off the air and takes no bookings. This overrides anything else said about Radio. Never give a return date, never invite anyone to book or listen, and never say a booked session will air. Past recordings are still in the host's Library.");
+    if (radioOff) lines.push("MilitaryVoices Radio is taking a break: it is off the air and takes no bookings. This overrides anything else said about Radio. Never give a return date, never invite anyone to book or listen, and never say a booked session will air. Past recordings are still in the host's Library.");
     else lines.push("Radio is the live station for military and veteran voices, Monday to Friday, 7 am to 10 pm Eastern. Launch week is 16 to 20 November 2026. A free 30 or 60 minute session is booked at https://www.militaryvoices.io/radio/book, and the lineup is at https://www.militaryvoices.io/radio. Customers call where they go on air their Radio show (the dashboard menu says Radio, the button says Enter Radio); say \"your Radio show\", never \"booth\". It opens one hour before a session: sign in with the email booked with and press Radio in the menu, or use the link from the reminder. Join 10 minutes early to check the microphone; the camera is optional. At the start time a three-minute countdown runs, the radio manager plays a short introduction, then the host is live; the bar at the top turns red and says ON AIR with the time remaining. A guest joins with the Copy guest link button there. How it works: https://www.militaryvoices.io/help/booth.");
     if (verified) lines.push(sessions.length ? `Sender's Radio sessions: ${sessions.join("; ")}.` : "Sender has no Radio session booked.");
   } catch { /* the Marathon facts above still stand */ }
+  if (guest) lines.push(guestReplyFacts(guest.show));
   const sent = await storage.listSentBroadcasts();
   if (verified) {
     const hist = await storage.getContactHistory(m.fromEmail);
@@ -138,7 +167,8 @@ export async function inboundContext(m: InboundEmailRow, verified = false): Prom
 export async function draftReply(m: InboundEmailRow, opts: { verified?: boolean } = {}): Promise<InboundDraft> {
   // Who wrote it, checked fresh every time (webhook and Admin's redraft alike). A help-chat row has no email to check.
   const verified = opts.verified ?? (m.toAddr === "Help chat" ? false : await senderVerified(m.fromEmail, m.resendId).catch(() => false));
-  const context = await inboundContext(m, verified);
+  const about = await mailAbout(m);
+  const context = await inboundContext(m, verified, about);
   const client = new Anthropic();
   const system = `You draft replies for MilitaryVoices.io, a year-round platform for military and veteran podcasters and creators (Rooms, Studio, the Library, Pōstify, podcast hosting, Social Bio Link (called SmartLink until 23 December 2026), Discovery), which also runs The Podcast Marathon, a yearly one-day livestream of military and veteran shows (the last one was 5 October and is over). It also runs MilitaryVoices Radio, the live station for military and veteran voices, Monday to Friday, 7 am to 10 pm Eastern; its launch week is 16 to 20 November 2026. Someone on the team reads, edits and sends your "reply" draft; it is not sent automatically.
 
@@ -158,7 +188,7 @@ ${moneyRule(" (https://www.militaryvoices.io/host/dashboard/billing)", 'Set "nee
 ${OTHERS_RULE}
 - If they ask a question you cannot answer from the context, say someone will get back to them as soon as possible. Never promise "a person", "a human", a call, or a time ("shortly", "today").
 - Give times in Eastern and, when the sender's signature shows another zone, in theirs too.
-- Address them by first name if known. End with the signature line only.
+- Address them by first name only when you're sure of it: they signed with it, or it's the first of two names. A lone name, a name after a rank or title, or a name that's only in their address may be a last name: write "Hi there," instead. End with the signature line only.
 
 Also write "ack": one to three plain sentences, team voice, no greeting and no sign-off, that answer what they asked using only the context or the site knowledge below — the part of Alex's first reply that goes out the moment their mail arrives. When the site knowledge has the steps, give them and name the page as a full link (https://www.militaryvoices.io/help/library and so on). If neither answers it, or they asked to cancel or change a slot, or it's about a charge or refund, or it's about their account and the context has no YOUR ACCOUNT facts that answer it, make "ack" an empty string so the reply only says someone will get back to them as soon as possible. Say "SI", never "AI"; write Pōstify with the ō.
 
@@ -184,6 +214,8 @@ Return JSON only: {"category":"scheduling|materials|question|cancel|thanks|other
   const text = res.content.map((c) => ("text" in c ? c.text : "")).join("");
   const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
   const parsed = JSON.parse(json) as Partial<InboundDraft>;
+  const radioOff = !about.radio && (await storage.getSetting("dx:off")) === "1";
+  const ack = safeAck(String(parsed.ack ?? "").trim().slice(0, 900), about, radioOff);
   const cats = ["scheduling", "materials", "question", "cancel", "thanks", "other"] as const;
   return {
     category: (cats as readonly string[]).includes(parsed.category ?? "") ? (parsed.category as InboundDraft["category"]) : "other",
@@ -191,11 +223,23 @@ Return JSON only: {"category":"scheduling|materials|question|cancel|thanks|other
     from: parsed.from === "riccoh" ? "riccoh" : "team",
     subject: String(parsed.subject ?? (m.subject.startsWith("Re:") ? m.subject : `Re: ${m.subject}`)).slice(0, 200),
     reply: String(parsed.reply ?? "").trim(),
-    ack: String(parsed.ack ?? "").trim().slice(0, 900),
+    ack,
     respond: parsed.respond !== false,
-    needsPerson: parsed.needsPerson !== false || !String(parsed.ack ?? "").trim(),
+    // A guest's message is usually meant for the host, so it stays in Needs a reply even when Alex answered it.
+    needsPerson: parsed.needsPerson !== false || !ack || (!!about.guest && parsed.category !== "thanks"),
     topic: parsed.topic === "marathon" ? "marathon" : "platform",
   };
+}
+
+/**
+ * The last look at Alex's answer before it goes out on its own. Two answers never leave, whatever was drafted: one that
+ * brings up Radio while it's off and nobody asked, and one about a guest's episode when we can't tell which show it is.
+ * Blank means the usual line, "Someone will get back to you as soon as possible."
+ */
+export function safeAck(ack: string, about: MailAbout, radioIsOff: boolean): string {
+  if (radioIsOff && !about.radio && aboutRadio(ack)) return "";
+  if (about.guest && !about.guest.show && ABOUT_THE_EPISODE.test(ack)) return "";
+  return ack;
 }
 
 /**
@@ -255,21 +299,17 @@ export function isAutomaticMail(m: { subject: string; fromEmail: string; bodyTex
  * knows what happens next.
  */
 export async function firstNameFor(m: { fromName: string; fromEmail: string }): Promise<string> {
-  const given = (m.fromName || "").trim().split(/\s+/)[0];
-  if (given && /^[A-Za-z]/.test(given)) return given;
-  // Mail forwarded through Google arrives without a display name. The
-  // address is the writer's own, so its first.last wins; the booked host
-  // only when the address carries their name, since a producer often books
-  // for the host (Carmen White's mail was greeted "Hi Justin").
+  const given = sureFirstName(m);
+  if (given) return given;
+  // Mail forwarded through Google arrives without a display name, and an address alone can be last.first@ (firstName.ts).
+  // So: what they typed when they booked a time with a host, then the host name we hold for the address, which counts only
+  // when the address carries it, since a producer often books for the host.
   const e = m.fromEmail.trim().toLowerCase();
-  const local = e.split("@")[0];
-  const parts = local.match(/^([a-z]{2,})[._-]([a-z]{2,})$/);
-  if (parts) return parts[1][0].toUpperCase() + parts[1].slice(1);
+  const booked = await namesBookedBy(e).catch(() => [] as string[]);
   const ev = await storage.getFeaturedEvent();
   const sg = (await storage.listSignups(ev.id)).find((x) => x.email.trim().toLowerCase() === e);
-  const name = sg?.hostName || (await storage.getProfileByEmail(e))?.hostName || "";
-  const first = name.trim().split(/\s+/)[0] || "";
-  return first.length >= 2 && local.includes(first.toLowerCase()) ? first : "";
+  const held = [sg?.hostName, (await storage.getProfileByEmail(e))?.hostName].filter((n): n is string => !!n);
+  return sureFirstName(m, [...booked.map((name) => ({ name, theirs: true })), ...held.map((name) => ({ name, theirs: false }))]);
 }
 
 // Alex never promises "a person", "a human", a call or "shortly" (Andrew, 20 Nov; PM 24 Nov after Daniel Flint's ack).
@@ -278,10 +318,10 @@ export const ALEX_FOLLOW_UP = "If that doesn't cover it, just reply and someone 
 export const ALEX_IF_NOT_ANSWERED = "If this doesn't answer your question, just reply to this email and someone will get back to you as soon as possible.";
 export const ALEX_NO_ANSWER = "Someone will get back to you as soon as possible. If you have anything to add, just reply to this email.";
 
-export function composeAck(m: InboundEmailRow, ack: string, first = (m.fromName || "").trim().split(/\s+/)[0] || "", followUp = false): { subject: string; text: string; html: string } {
+export function composeAck(m: InboundEmailRow, ack: string, first = sureFirstName(m), followUp = false): { subject: string; text: string; html: string } {
   const subject = m.subject.trim() ? (/^re:/i.test(m.subject) ? m.subject.trim() : `Re: ${m.subject.trim()}`) : "Re: your email to MilitaryVoices.io";
   const answer = ack.trim();
-  const greeting = first ? `Hi ${first},` : "Hi,";
+  const greeting = first ? `Hi ${first},` : "Hi there,";
   // A follow-up is a conversation already under way: the answer, and the way to a person.
   const paragraphs = followUp && answer ? [answer, ALEX_FOLLOW_UP] : [
     "Thank you for contacting us. Your message is very important to us.",
