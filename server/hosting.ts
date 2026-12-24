@@ -29,6 +29,7 @@ import { episodeClipPlan } from "./episodeClips.js";
 import { isListenNotesConfigured, submitToListenNotes, spendListenNotes } from "./listenNotes.js";
 import { showTranscripts, recordings, hostedFeedHits, bioPages, hostPosts, hostedShows, hostedEpisodes, hostedDownloads, type HostedShowRow, type HostedEpisodeRow, type CleanResult, type PodcastStatsData } from "../shared/schema.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
+import { forwardedTo } from "./showForward.js";
 
 /**
  * Podcast hosting, all MilitaryVoices: a podcaster's show and its episodes,
@@ -1599,6 +1600,9 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
   // The show's public page: what anyone can see and play.
   app.get("/api/public/podcast/:slug", async (req, res) => {
     const [s] = await db.select().from(hostedShows).where(eq(hostedShows.slug, String(req.params.slug))).limit(1);
+    // Closed, and its episodes are in another show of theirs: that show opens (24 Dec 2026).
+    const onward = s?.newFeedUrl ? await forwardedTo(s) : null;
+    if (onward) return res.redirect(302, `/api/public/podcast/${onward.slug}`);
     if (!s || s.newFeedUrl) return res.status(404).json({ message: "No such show." });
     const eps = (await episodesOf(s.id)).filter(live);
     // A message to the host goes through their page's chat (the same conversation, the same Messages).
@@ -1729,7 +1733,7 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
     const youtubeReady = !!profile?.uploadPostUsername && /youtube/i.test(profile.socialAccounts ?? "");
     // Put away, for "Archived shows" in Podcast Settings (one Unarchive each).
     const archived = await db.select({ id: hostedShows.id, title: hostedShows.title, artworkUrl: hostedShows.artworkUrl, archivedAt: hostedShows.archivedAt })
-      .from(hostedShows).where(and(eq(hostedShows.email, email), ne(hostedShows.archivedAt, ""))).orderBy(hostedShows.id).catch(() => []);
+      .from(hostedShows).where(and(eq(hostedShows.email, email), ne(hostedShows.archivedAt, ""), eq(hostedShows.newFeedUrl, ""))).orderBy(hostedShows.id).catch(() => []);
     // The accounts they can pick under "Post associated clips?" (the ones connected on the Social screen).
     const clipAccounts = Array.from(new Set(parseSocialAccountsList(profile?.socialAccounts).map((a) => String(a.platform).toLowerCase())));
     res.json({ shows: out, archived, categories: CATEGORIES, youtubeReady, clipAccounts });

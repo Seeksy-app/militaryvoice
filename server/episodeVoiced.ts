@@ -23,6 +23,9 @@ import { madeFileInPlace, wrongShow } from "./voicedShowGuard.js";
 import { readSkip, skipMismatch } from "./voicedSkip.js";
 import { registerEpisodeToShow } from "./episodeToShow.js";
 import { registerEditStart } from "./editStart.js";
+import { registerShowForward } from "./showForward.js";
+import { registerClipBandSwap } from "./clipBandSwap.js";
+import { registerTextFix } from "./textFix.js";
 
 const swapKey = (id: number) => `voiced-swap:${id}`;
 const QUEUE = "voiced-swap-queue";
@@ -142,6 +145,9 @@ export function registerEpisodeVoiced(app: Express, requireAgent: RequestHandler
 
   registerEpisodeToShow(app, requireAdmin);
   registerEditStart(app, requireAdmin);
+  registerShowForward(app, requireAdmin);
+  registerClipBandSwap(app, requireAdmin);
+  registerTextFix(app, requireAdmin);
 
   // Read only: a show's episodes, and where each stands. Nothing here changes anything, and no one's address is returned.
   app.get("/api/admin/hosted-shows/:id/voiced-swaps", requireAdmin, async (req, res) => {

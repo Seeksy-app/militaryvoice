@@ -22,6 +22,7 @@ import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
 import { spotifyForFeed } from "./directories.js";
 import { linksIn } from "./newsletterPlan.js";
 import { previewOk, registerSiteEditor, siteLookFor } from "./siteEditor.js";
+import { forwardedTo } from "./showForward.js";
 
 const ORIGIN = SITE_ORIGIN;
 const now = () => new Date().toISOString();
@@ -352,6 +353,8 @@ export function registerSite(app: Express, requireHostSession: RequestHandler, r
   app.get("/podcast/:slug", async (req, res, next) => {
     if (!bot(req)) return next();
     const [s] = await db.select().from(hostedShows).where(eq(hostedShows.slug, String(req.params.slug))).limit(1).catch(() => []);
+    const to = s?.newFeedUrl ? await forwardedTo(s) : null;
+    if (to) return res.redirect(302, `${ORIGIN}/podcast/${to.slug}`);
     if (!s || s.newFeedUrl) return next();
     const url = `${ORIGIN}/podcast/${s.slug}`;
     const img = `${ORIGIN}/og/podcast/${s.slug}.jpg?v=${encodeURIComponent((s.updatedAt || s.createdAt).slice(0, 16))}`;
