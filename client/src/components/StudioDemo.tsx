@@ -35,7 +35,7 @@ const CAST: Person[] = [
   // The host carries the brand's amber, because he is the through-line of the
   // broadcast and the eye should land on him first.
   { name: "Riccoh P.", show: "Host", cam: true, mic: true, room: "#1a1206", key: "rgba(240,167,31,0.42)", keyX: 34, scale: 1, dx: 0 },
-  { name: "Dana M.", show: "Devil Dawg Double Dare", cam: true, mic: true, room: "#081226", key: "rgba(86,150,232,0.34)", keyX: 68, scale: 1.08, dx: -4 },
+  { name: "Dana M.", show: "The Warriors' Voice", cam: true, mic: true, room: "#081226", key: "rgba(86,150,232,0.34)", keyX: 68, scale: 1.08, dx: -4 },
   { name: "Luis A.", show: "Bounce Back", cam: true, mic: true, room: "#0d0a1f", key: "rgba(150,132,236,0.30)", keyX: 28, scale: 0.94, dx: 5 },
   { name: "Gen. Mixon", show: "Guest", cam: true, mic: false, room: "#07160f", key: "rgba(94,190,150,0.28)", keyX: 62, scale: 1.02, dx: -2 },
 ];
@@ -48,7 +48,7 @@ const WAITING: Person[] = [
 
 const CUE = [
   { at: "07:00", label: "Riccoh opens the hour", kind: "Live" },
-  { at: "07:03", label: "Devil Dawg Double Dare — segment 1", kind: "Live" },
+  { at: "07:03", label: "The Warriors' Voice — segment 1", kind: "Live" },
   { at: "07:25", label: "Sponsor reel — Semper Fi Fund", kind: "Video" },
   { at: "07:27", label: "Intro to Bounce Back", kind: "Live" },
   { at: "07:30", label: "Bounce Back — segment 1", kind: "Live" },
