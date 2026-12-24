@@ -17,7 +17,7 @@ const booking = (o: Partial<GuestBookingIn> = {}): GuestBookingIn => {
 };
 const build = (o: Partial<Parameters<typeof buildGuests>[0]> = {}) => buildGuests({ now: NOW, invites: [], bookings: [], scheduled: [], briefs: [], moveUrl: (t) => `/demo/book/b/${t}`, tz: "America/Chicago", ...o });
 
-test("Riccoh's two: guests who booked on the booking page are on the list, and Waiting", () => {
+test("guests who booked on the booking page are on the list, and Waiting", () => {
   const r = build({ bookings: [booking({ id: 2, start: at(11 * D), guestName: "Guest Two", guestEmail: "two@example.com" }), booking()] });
   assert.deepEqual(r.map((x) => [x.key, x.tab, x.past]), [["booking-50", "waiting", false], ["booking-2", "waiting", false]]);
   assert.equal(r[0].sched?.moveUrl, "/demo/book/b/tok");
@@ -132,4 +132,23 @@ test("an address opens its row, by the invitation or by a booking that joined it
   assert.equal(findGuest(rows, "booking-50")?.key, "invite-7");
   assert.equal(findGuest(rows, "booking-51")?.key, "booking-51");
   assert.equal(findGuest(rows, "booking-9"), undefined);
+});
+
+test("the photo a host picked: by the invitation or the booking, never the day", () => {
+  const pick = (who: string, o: object = {}) => ({ who, at: at(-D), hidden: false, ...o });
+  // Moved to another day, it's the same booking.
+  for (const start of [at(6 * D), at(9 * D)]) assert.equal(build({ bookings: [booking({ start })], picks: [pick("b:50"), pick("b:51")] })[0].pick?.who, "b:50");
+  // Invited after they booked: the photo comes along, and a newer one on the invitation wins.
+  const both = { invites: [invite({ whenIso: at(6 * D) })], bookings: [booking({ inviteId: 1 })] };
+  assert.deepEqual(build(both)[0].who, ["i:1", "b:50"]);
+  assert.equal(build({ ...both, picks: [pick("b:50")] })[0].pick?.who, "b:50");
+  assert.equal(build({ ...both, picks: [pick("b:50"), pick("i:1")] })[0].pick?.who, "i:1");
+  assert.equal(build(both)[0].pick, null);
+});
+
+test("the host's photo stays when the guest sends one; a photo taken off comes back only for a new one", () => {
+  const sent = (answeredAt: string) => ({ invites: [invite({ status: "answered", hasPhoto: true, answeredAt })] });
+  assert.equal(build({ ...sent(at(-H)), picks: [{ who: "i:1", at: at(-D), hidden: false }] })[0].pick?.hidden, false);
+  assert.equal(build({ ...sent(at(-2 * D)), picks: [{ who: "i:1", at: at(-D), hidden: true }] })[0].pick?.hidden, true);
+  assert.equal(build({ ...sent(at(-H)), picks: [{ who: "i:1", at: at(-D), hidden: true }] })[0].pick, null);
 });

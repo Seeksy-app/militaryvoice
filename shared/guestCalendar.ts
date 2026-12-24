@@ -20,6 +20,8 @@ export type GuestInviteView = {
 export type GuestBookingIn = { id: number; inviteId: number; guestName: string; guestEmail: string; start: string; end: string; note: string; token: string };
 
 export type GuestTab = "waiting" | "answered" | "completed";
+/** The host's word on a guest's photo (server/guestPhotoPicks.ts): their own pick, or hidden, when they took one of ours off. */
+export type GuestPick = { who: string; at: string; hidden: boolean };
 export type GuestRow = {
   /** invite-<id>, or booking-<id> for a booking with no invitation. It's the guest's address too: ?guest=<key>. */
   key: string;
@@ -37,6 +39,9 @@ export type GuestRow = {
   bookingIds: number[];
   /** What they wrote when they booked. */
   note: string;
+  /** What this guest is kept under: "i:12" the invitation, then "b:5" each booking, the newest first. */
+  who: string[];
+  pick: GuestPick | null;
   briefId: number | null;
   /** The same row as on Podcast → Episodes, for its actions (studio, reschedule, add to Events). null with no coming time. */
   sched: ScheduledRow | null;
@@ -66,6 +71,7 @@ export function buildGuests(i: {
   scheduled: ScheduledRow[];
   /** The newest brief looked up for each guest's email: for a booking with no invitation to hold one. */
   briefs: { id: number; guestEmail: string }[];
+  picks?: GuestPick[];
   /** The guest's own page to move a booking, from its token; "" when the host has no handle yet. */
   moveUrl: (token: string) => string;
   tz: string;
@@ -101,10 +107,14 @@ export function buildGuests(i: {
     const key = invite ? `invite-${invite.id}` : `booking-${b!.id}`;
     const at = t ? new Date(t).toISOString() : "";
     const email = invite?.guestEmail || b?.guestEmail || "";
+    const who = [...(invite ? [`i:${invite.id}`] : []), ...[...bs].sort((x, y) => ms(y.start) - ms(x.start)).map((x) => `b:${x.id}`)];
+    const pick = who.map((w) => i.picks?.find((p) => p.who === w)).find(Boolean) ?? null;
     return {
       key, name: invite?.guestName || b?.guestName || "", email, at, past: ended,
       tab: ended ? "completed" : invite?.status === "answered" ? "answered" : "waiting",
-      whenText: at ? "" : invite?.whenText ?? "", invite, bookingIds: on.map((x) => x.id), note: b?.note ?? "",
+      whenText: at ? "" : invite?.whenText ?? "", invite, bookingIds: on.map((x) => x.id), note: b?.note ?? "", who,
+      // A photo the guest sent after the host took one off is a new one: it shows.
+      pick: pick?.hidden && invite?.hasPhoto && invite.answeredAt > pick.at ? null : pick,
       briefId: invite?.briefId || (email && i.briefs.find((x) => mail(x.guestEmail) === mail(email))?.id) || null,
       sched: at && !ended ? schedOf(invite, on, at, key) : null,
     };

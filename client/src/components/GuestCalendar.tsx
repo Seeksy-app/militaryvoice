@@ -2,22 +2,25 @@
 // the ones who booked on the booking page, and the ones who've been on. It took the place of Your invitations (which showed
 // only invitations) and of Coming up on Booking page. Clicking a guest opens one screen: their answers, then the guest
 // brief, then an introduction. Host only. Server: server/guestCalendar.ts; the rules: shared/guestCalendar.ts.
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Copy, Loader2, PencilLine, Trash2, UserPlus, Video } from "lucide-react";
+import { CalendarClock, CalendarDays, Camera, ChevronLeft, ChevronRight, Copy, Loader2, PencilLine, Trash2, UserPlus, Video } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ToastAction } from "@/components/ui/toast";
 import { useToast } from "@/hooks/use-toast";
-import { apiRequest } from "@/lib/queryClient";
+import { apiRequest, apiUpload } from "@/lib/queryClient";
+import { shrinkImage } from "@/lib/shrinkImage";
 import { CAL_NAME, CalIcon } from "@/components/booking/bookingUi";
 import { BriefAsk, BriefCard, useBriefAllowance, useStartBrief } from "@/components/GuestBrief";
 import { AskDialog, SQ, WHERE, say, type Asking } from "@/components/InviteTemplates";
 import { RowIcon, useOpenStudio } from "@/components/ScheduledActions";
 import { AddToEventsButton } from "@/components/AddToEvents";
 import { INVITE_KEY } from "@/components/DiscoverPodcasts";
-import { BOOKING_SETUP_HREF, GUEST_CALENDAR, GUESTS_KEY, initials, typoFix, useGuestCalendar, useGuestPhoto, type Draft } from "@/lib/guests";
+import { BOOKING_SETUP_HREF, GUEST_CALENDAR, GUESTS_KEY, PHOTOS_KEY, initials, typoFix, useGuestCalendar, useGuestPhoto, type Draft } from "@/lib/guests";
 import { canLookUp } from "@shared/guestBrief";
 import { deleteGuestLines, findGuest, isNewAnswer, type GuestCalendar as Data, type GuestRow, type GuestTab } from "@shared/guestCalendar";
 import type { ScheduledRow } from "@shared/scheduledActions";
@@ -43,12 +46,58 @@ function Status({ r }: { r: GuestRow }) {
   const s = statusOfGuest(r);
   return <span className={`inline-flex items-center gap-2 whitespace-nowrap text-[13px] ${s.strong ? "font-bold text-emerald-700 dark:text-emerald-400" : "font-medium text-foreground/80"}`} data-testid={`guest-status-${r.key}`}><span className={`h-2 w-2 shrink-0 rounded-full ${s.dot}`} aria-hidden />{s.words}</span>;
 }
+/** The guest's circle, and the button that adds or changes their photo. The host's own pick stays until they change it. */
 function Face({ r, size = "h-11 w-11 text-sm" }: { r: GuestRow; size?: string }) {
   // The name is right beside it, so it has no alt text of its own. One that doesn't load is initials, never a broken picture.
   const url = useGuestPhoto(r), [bad, setBad] = useState("");
-  return url && url !== bad
+  const { toast } = useToast();
+  const qc = useQueryClient();
+  const file = useRef<HTMLInputElement>(null);
+  const at = `${PHOTOS_KEY[0]}/${r.key}`;
+  const save = useMutation({
+    mutationFn: async (v: File | "remove" | "undo") => {
+      if (typeof v === "string") return void (await apiRequest("DELETE", v === "undo" ? `${at}?undo=1` : at));
+      const fd = new FormData(); fd.append("photo", await shrinkImage(v));
+      await apiUpload("POST", at, fd);
+    },
+    onSuccess: async (_d, v) => {
+      // The list first: its new photo and the message come together.
+      await Promise.all([qc.invalidateQueries({ queryKey: GUESTS_KEY }), qc.invalidateQueries({ queryKey: PHOTOS_KEY })]);
+      setBad("");
+      if (v === "undo") return;
+      const ours = v === "remove" && !r.pick;
+      toast({ title: v === "remove" ? "Photo removed" : "Photo saved", ...(ours && { description: "Only on this page. Nothing else changed.", action: <ToastAction altText="Put the photo back" onClick={() => save.mutate("undo")}>Undo</ToastAction> }) });
+    },
+    onError: (e, v) => toast({ title: v === "remove" ? "Couldn't remove that photo" : v === "undo" ? "Couldn't put that photo back" : "Couldn't save that photo", description: say(e), variant: "destructive" }),
+  });
+  const pick = () => file.current?.click(), who = r.name || r.email, shown = !!url && url !== bad;
+  const face = shown
     ? <img src={url} alt="" onError={() => setBad(url)} className={`${size} shrink-0 rounded-full object-cover`} data-testid={`guest-photo-${r.key}`} />
     : <span className={`${size} flex shrink-0 items-center justify-center rounded-full bg-[#053877]/10 font-bold text-[#053877] dark:bg-white/10 dark:text-white`} aria-hidden>{initials(r.name)}</span>;
+  const circle = (
+    <button type="button" onClick={shown ? undefined : pick} disabled={save.isPending} aria-label={shown ? `Photo of ${who}. Change or remove it.` : `Add a photo of ${who}`} title={shown ? undefined : "Add a photo"} data-testid={`guest-face-${r.key}`}
+      className="group/face relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/60 focus-visible:ring-offset-2 dark:focus-visible:ring-[#8fb5e8]">
+      {face}
+      {/* On a phone there's no hover, so the camera is always there. */}
+      <span className={`absolute -bottom-0.5 -right-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full border border-border bg-card text-[#053877] transition-opacity dark:text-[#8fb5e8] [@media(hover:hover)]:sm:opacity-0 group-hover/face:!opacity-100 group-focus-visible/face:!opacity-100 group-data-[state=open]/face:!opacity-100 ${save.isPending ? "!opacity-100" : ""}`} aria-hidden>
+        {save.isPending ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Camera className="h-2.5 w-2.5" />}
+      </span>
+    </button>
+  );
+  return (
+    <>
+      {shown ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>{circle}</DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className={SQ}>
+            <DropdownMenuItem onSelect={pick} data-testid="guest-photo-change"><Camera className="h-4 w-4" />Change photo</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => save.mutate("remove")} data-testid="guest-photo-remove"><Trash2 className="h-4 w-4" />Remove</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : circle}
+      <input ref={file} type="file" accept="image/*" className="hidden" tabIndex={-1} aria-hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) save.mutate(f); }} data-testid={`guest-photo-file-${r.key}`} />
+    </>
+  );
 }
 /** "Wed, Dec 30 · 11:00 am CT", in their booking page's zone. */
 const whenOf = (r: GuestRow, tz: string) => (r.at ? scheduleTime(r.at, tz) : r.whenText);
@@ -156,14 +205,16 @@ export function GuestCalendar() {
     const when = whenOf(r, tz);
     return (
       <li key={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3 sm:flex-nowrap sm:px-4" data-testid={`guest-row-${r.key}`}>
-        <button type="button" onClick={() => open(r)} className="group flex min-w-0 flex-1 basis-full items-center gap-3 rounded-[6px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/40 sm:basis-0" data-testid={`guest-open-${r.key}`}>
-          <Face r={r} />
+        <span className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-0">
+        <Face r={r} />
+        <button type="button" onClick={() => open(r)} className="group flex min-w-0 flex-1 items-center gap-3 rounded-[6px] text-left outline-none focus-visible:ring-2 focus-visible:ring-[#053877]/40" data-testid={`guest-open-${r.key}`}>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-3"><span className="min-w-0 flex-1 truncate font-semibold group-hover:underline">{r.name || r.email}</span><span className="shrink-0 sm:hidden"><Status r={r} /></span></span>
             <span className={`block text-[13px] [text-wrap:balance] ${r.at && !r.past ? "font-semibold text-[#053877] dark:text-[#8fb5e8]" : "text-muted-foreground"}`}>{when || "No time picked yet"}</span>
           </span>
           <span className="hidden sm:inline-flex"><Status r={r} /></span>
         </button>
+        </span>
         {/* On a phone the buttons take their own line under the name. */}
         <span className="flex w-full items-center gap-1.5 empty:hidden sm:w-auto sm:pl-1">
           {r.invite?.notSent && !r.past && <Button type="button" size="sm" variant="outline" className={navy} onClick={() => navigate(`${GUEST_CALENDAR}?guest=${r.key}&fix=1`)} data-testid={`guest-resend-${r.key}`}>Send it again</Button>}

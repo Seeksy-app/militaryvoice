@@ -7310,19 +7310,23 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Press a guest to open them. You'll see their answers, then the guest brief. For someone who only booked a time, press Send questions next to their name."
+    "c To add a guest's photo, press the circle next to their name and pick a picture. We may already show one from their answers or their episode. Press it to choose Change photo or Remove. The photo you pick stays, even if your guest sends their own later."
    ],
    [
     "p",
-    "d Under the brief, press Write my introduction for a few lines to read out at the start of your show. Check them, then press Edit to change anything. Only you see them."
+    "d Press a guest to open them. You'll see their answers, then the guest brief. For someone who only booked a time, press Send questions next to their name."
    ],
    [
     "p",
-    "e On the same screen you can also open your studio, or delete the guest. If they booked on your booking page, Reschedule lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them."
+    "e Under the brief, press Write my introduction for a few lines to read out at the start of your show. Check them, then press Edit to change anything. Only you see them."
    ],
    [
     "p",
-    "f The top of the page says which calendar is connected. If none is, press Connect your calendar."
+    "f On the same screen you can also open your studio, or delete the guest. If they booked on your booking page, Reschedule lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them."
+   ],
+   [
+    "p",
+    "g The top of the page says which calendar is connected. If none is, press Connect your calendar."
    ],
    [
     "h2",

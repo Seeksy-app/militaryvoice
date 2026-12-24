@@ -4,8 +4,6 @@
 // from the guest's own name and photo.
 import type { Express, RequestHandler } from "express";
 import crypto from "node:crypto";
-import multer from "multer";
-import sharp from "sharp";
 import { sql } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { getAdminEmail, getSessionEmail } from "./session.js";
@@ -24,6 +22,7 @@ import { draftBecame, dropDraft, holdDraft, letGo, registerInviteSaved } from ".
 import { bookingLinkIfOn } from "./booking.js";
 import { SITE_ORIGIN } from "./origins.js";
 import { registerGuestCalendar } from "./guestCalendar.js";
+import { guestPhotoFile as photos, guestPhotoSquare, sweepGuestPicks } from "./guestPhotoPicks.js";
 import type { GuestInviteView } from "../shared/guestCalendar.js";
 
 const ORIGIN = SITE_ORIGIN;
@@ -72,7 +71,6 @@ export async function boothBookings(owner: string) {
 }
 const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
 const rows = (r: unknown) => ((r as { rows?: Record<string, unknown>[] }).rows ?? (r as Record<string, unknown>[]));
-const photos = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
 
 let ready: Promise<void> | null = null;
 export function ensure(): Promise<void> {
@@ -328,6 +326,8 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     // Its brief goes with it (PM, 26 Nov: "deleted with the invite").
     await deleteBriefOf(owner, Number(gone?.brief_id ?? 0));
     if (gone) await deleteIntroOf(owner, Number(req.params.id));
+    // And the photo the host picked for them.
+    if (gone) await sweepGuestPicks(owner).catch(() => undefined);
     res.json({ ok: true });
   });
 
@@ -434,7 +434,7 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     let photoKey = String(r.photo_key || "");
     if (file) {
       try {
-        const jpg = await sharp(file.buffer).rotate().resize(1000, 1000, { fit: "cover", position: "attention" }).jpeg({ quality: 88 }).toBuffer();
+        const jpg = await guestPhotoSquare(file.buffer);
         photoKey = `show-assets/gi-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.jpg`;
         await putRecordingObject(photoKey, jpg, "image/jpeg");
       } catch { return res.status(400).json({ message: "That photo couldn't be used. Try a JPG or PNG." }); }

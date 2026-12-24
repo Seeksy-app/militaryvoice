@@ -10,10 +10,11 @@ export function useGuestCalendar() {
   return useQuery<Data>({ queryKey: GUESTS_KEY, queryFn: async () => (await apiRequest("GET", GUESTS_KEY[0])).json() });
 }
 
-/** A guest's picture: the one on their invitation, else one we already have of them, from their recording or episode. "" for initials. */
+/** A guest's picture: the one the host picked, else the one on their invitation, else one we already have of them, from their recording or episode. "" for initials. */
 export function useGuestPhoto(r: GuestRow): string {
-  const own = !!r.invite?.hasPhoto;
+  const own = !!r.pick || !!r.invite?.hasPhoto;
   const { data } = useQuery<Record<string, string>>({ queryKey: PHOTOS_KEY, queryFn: async () => (await apiRequest("GET", PHOTOS_KEY[0])).json(), enabled: !own, retry: false, staleTime: 5 * 60_000 });
+  if (r.pick) return r.pick.hidden ? "" : `${PHOTOS_KEY[0]}/${r.key}?v=${encodeURIComponent(r.pick.at)}`;
   return own ? `/api/host/guest-invites/${r.invite!.id}/photo` : data?.[r.key] ?? "";
 }
 

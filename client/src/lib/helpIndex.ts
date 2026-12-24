@@ -466,7 +466,7 @@ export const HELP_INDEX: HelpEntry[] = [
     title: "See who's coming up on your podcast",
     summary: "In the menu, open Guests, then press Guest calendar: every guest you invited or who booked a time, with their answers and the guest brief.",
     href: "/help/guests#calendar",
-    keywords: "guest calendar your podcast schedule write my introduction introduce guest intro script upcoming guests past guests who booked bookings waiting answered completed drafts reschedule cancel booking your invitations",
+    keywords: "guest calendar your podcast schedule write my introduction introduce guest intro script guest photo add a photo change photo profile picture initials upcoming guests past guests who booked bookings waiting answered completed drafts reschedule cancel booking your invitations",
     audience: "podcasters",
     category: "making",
   },

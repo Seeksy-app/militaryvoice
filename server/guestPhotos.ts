@@ -15,7 +15,7 @@ const said = (field: string) => `"${field}":\\s*"((?:[^"\\\\]|\\\\.)*)"`;
 const unquote = (v: string | null) => { if (!v) return ""; try { return String(JSON.parse(`"${v}"`)).trim(); } catch { return ""; } };
 
 export async function guestPhotosFor(emailIn: string, rows: GuestRow[]): Promise<Record<string, string>> {
-  const email = emailIn.trim().toLowerCase(), need = rows.filter((r) => !r.invite?.hasPhoto && wholeName(r.name));
+  const email = emailIn.trim().toLowerCase(), need = rows.filter((r) => !r.pick && !r.invite?.hasPhoto && wholeName(r.name));
   if (!email || !need.length) return {};
   const mine = sql`select id from recordings where lower(trim(email)) = ${email} order by id desc limit ${MAX}`;
   const [eps, shows, recs, names] = await Promise.all([
