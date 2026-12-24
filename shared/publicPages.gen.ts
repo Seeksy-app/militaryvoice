@@ -169,15 +169,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "1 podcast show"
+   ],
+   [
+    "li",
     "Free podcast hosting"
    ],
    [
     "li",
-    "Publish to Apple, Spotify and every podcast app"
-   ],
-   [
-    "li",
-    "Ask my show, on your Social Bio Link"
+    "Distribute your podcast to popular directories like Apple Podcasts, Spotify, YouTube, and more."
    ],
    [
     "li",
@@ -211,6 +211,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "4 hours of Studio production a month Live time counts double."
+   ],
+   [
+    "li",
+    "2 podcast shows"
    ],
    [
     "li",
@@ -259,6 +263,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "10 hours of Studio production a month Live time counts double."
+   ],
+   [
+    "li",
+    "3 podcast shows"
    ],
    [
     "li",
@@ -522,7 +530,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Hosting, Social Bio Link and SmartChat Free"
+    "Hosting and your Social Bio Link Free"
    ],
    [
     "li",
