@@ -5,12 +5,13 @@
 //   every shape themselves) | failed
 import crypto from "node:crypto";
 import type { Express, RequestHandler } from "express";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { db, schemaIsReady, storage } from "./storage.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { postCoverUrl } from "./postCovers.js";
 import { framingFacts } from "./clipFraming.js";
 import { lookOf } from "./clipPictures.js";
+import { flatPicture } from "./flatPicture.js";
 import { clipPictures, parseClipOptions, type CleanResult, type ClipRow, type RecordingRow } from "../shared/schema.js";
 import { cutFromClean } from "../shared/clipSource.js";
 import { PICTURE_SHAPES, pictureFile, pictureMoments, type PictureShape, type PictureSplit } from "../shared/clipPicture.js";
@@ -237,6 +238,41 @@ export function registerClipThumbs(app: Express, requireAgent: RequestHandler, r
       }
       res.json({ on: await isOn(), clips: out });
     } catch (e) { trouble("admin", e); res.status(502).json({ message: "Couldn't queue those." }); }
+  });
+
+  /**
+   * Podcasters' own thumbnails that are one flat color under the title (see flatPicture.ts). Reads only: nothing is changed, and no
+   * name, title or picture is sent. 120 at a time: more: true means ask again with ?after=next. shown: it's on the clip now, not
+   * replaced by ours after an edit. moment: a moment that's still in the clip is kept with it, so it can be drawn again.
+   */
+  app.get("/api/admin/clip-thumbs/flat", requireAdmin, async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    try {
+      await ensure();
+      const rows = await db.select().from(clipPictures).where(and(eq(clipPictures.by, "host"), gt(clipPictures.id, idOf(req.query.after)))).orderBy(clipPictures.id).limit(120);
+      const flat: { clipId: number; shape: string; savedAt: string; flat: "all" | "half"; shown: boolean; moment: boolean }[] = [], unread: { clipId: number; shape: string }[] = [];
+      let next = 0;
+      await Promise.all(Array.from({ length: 6 }, async () => {
+        for (let r = rows[next++]; r; r = rows[next++]) {
+          const shape = PICTURE_SHAPES.find((s) => s === r.shape);
+          try {
+            if (!shape) continue;
+            let at: number[] = [];
+            try { at = JSON.parse(r.at); } catch { /* no moment */ }
+            const got = await fetch(await signedRecordingUrl(r.key, 300), { signal: AbortSignal.timeout(10_000) });
+            if (!got.ok) throw new Error(String(got.status));
+            const how = await flatPicture(Buffer.from(await got.arrayBuffer()), shape, at.length === 2);
+            if (!how) continue;
+            const c = await storage.getClip(r.clipId);
+            if (!c) continue;
+            const now = at.map((t) => t + r.startSec - c.startSec), upload = (await framingFacts(c)).thumbs[shape]?.upload === true;
+            flat.push({ clipId: r.clipId, shape, savedAt: r.updatedAt, flat: how, shown: r.look === lookOf(c), moment: !upload && now.length > 0 && now.every((t) => t >= 0 && t < c.endSec - c.startSec) });
+          } catch { unread.push({ clipId: r.clipId, shape: r.shape }); }
+        }
+      }));
+      flat.sort((a, b) => a.clipId - b.clipId || a.shape.localeCompare(b.shape));
+      res.json({ checked: rows.length - unread.length, flat, unread, more: rows.length === 120, next: rows[rows.length - 1]?.id ?? null });
+    } catch (e) { trouble("flat list", e); res.status(502).json({ message: "Couldn't read those." }); }
   });
 
   /** ?ids=1,2,3, or the 40 latest: how each went, what it cost, and our picture of each shape. */
