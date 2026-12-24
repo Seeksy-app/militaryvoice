@@ -7310,7 +7310,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c To add a guest's photo, press the circle next to their name and pick a picture. We may already show one from their answers or their episode. Press it to choose Change photo or Remove. The photo you pick stays, even if your guest sends their own later."
+    "c To add a guest's photo, press the circle next to their name and pick a picture. We may already show one from their answers or their episode. Press it to choose Change photo or Remove. The photo you pick stays, even if your guest sends their own later. We also use it as the episode's picture when we can tell which recording is theirs."
    ],
    [
     "p",
