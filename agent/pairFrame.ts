@@ -2,6 +2,7 @@
 // other in the recording, which only side by side was looked for, so the crop followed one of them and started halfway down the
 // other. Pure sums, so they can be tested without a video. The rule: a head that is in the recording is in the clip, clear of the band.
 import { findTiles, type Tile } from "./layoutDetect.js";
+import { wallSpot } from "./threeFrame.js";
 export { findThree, sameThree, panelsFor, threeFor, setThree, wideSpot, type Three } from "./threeFrame.js";
 
 export type Box = { x: number; y: number; w: number; h: number };
@@ -222,6 +223,7 @@ const FACE: [number, number] = [0.34, 0.86];
  *      Between two people, the chin of the one on top counts for more than the hair of the one below;
  *   4. a lean may brush them with hair or a chin, as little as there's room for;
  *   5. as near `want` as the rest allows.
+ *      In a square of three, on the wall over the last one's hair where there's room (wallSpot), and the rest of this only if not.
  * moved: a picture was moved past its own edge, so a head can be right at the join. Then, and only then, the captions may go under
  * the last person instead of over that head.
  */
@@ -233,6 +235,8 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
   // 24 Dec 2026: 552 to 554, where the words touched it). In a vertical only when the full size leaves no air.
   const square = H <= 1080, last = faces.length > 2 && between ? faces.map((f) => f.usual).sort((x, y) => mid(y) - mid(x))[0] : null;
   if (!faces.length) return best;
+  const wall = last && square ? wallSpot(last, want, h) : null;
+  if (wall) return wall;
   for (const scale of last && square ? [0.9] : [1, 0.9]) {
     // What's drawn is a little less tall than its block.
     const half = (h * scale) / 2, ink = half * 0.85;

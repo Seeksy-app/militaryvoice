@@ -107,14 +107,14 @@ test("captions with three people: always between the last two, off every face", 
   }
 });
 test("square with three: the words are clear of the head below and of the chins above", () => {
-  const W = 1080, H = 1080, band = 220, tall = 195, pics = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }];
+  const W = 1080, H = 1080, band = 220, tall = 212, pics = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }];
   const to = panelsFor(3, W, H, band); assert.ok(to[2].h > to[0].h * 1.3, "the wide one below is the taller");
   // Heads of the sizes a call has: the two on top, and one below with its top a third of the way down.
   for (const [a, b, c] of [[45, 25, 465], [50, 10, 466], [48, 60, 464]]) {
     const heads = [{ x: 370, y: a, w: 130, h: 195 }, { x: 885, y: b, w: 160, h: 230 }, { x: 490, y: c, w: 120, h: 178 }], g = threeFor(pics, W, H, band, heads)!;
     const f = heads.map((h, i) => landsAt(h, g[i])), s = captionSpot(f, H, band, tall, to[2].y - 2, true), ink = tall * s.scale * 0.425, low = f[2].usual;
-    assert.equal(s.scale, 0.9, "one size in every square of three");
-    assert.ok(low.y - (s.centre + ink) >= 24, `${Math.round(low.y - s.centre - ink)} px over the head below`);
+    assert.equal(s.scale, 0.8, "one size in every square of three"); assert.ok(s.centre - tall * s.scale * 0.39 >= to[2].y + 6, "all of it below the seam");
+    assert.ok(low.y - (s.centre + tall * s.scale * 0.39) >= 6, `${Math.round(low.y - s.centre - ink)} px over the head below`);
     for (const { usual: u } of f.slice(0, 2)) assert.ok(s.centre - ink >= u.y + u.h, `on a chin: ${Math.round(s.centre - ink)} ${Math.round(u.y + u.h)}`);
   }
 });
@@ -133,14 +133,30 @@ test("square with three: a head measured too small and too high, and a lean nobo
   for (const [top, tall] of [[55, 197], [35, 200], [60, 185]]) {
     // Where they really are, and what we measured: 12% shorter and a little too high (Podcasting's clip 761, 24 Dec 2026).
     const real = [{ x: 380, y: top, w: 125, h: tall }, { x: 880, y: top - 12, w: 135, h: tall }, { x: 500, y: 465, w: 120, h: 177 }], seen = real.map((b) => ({ ...b, y: b.y - b.h * 0.03, h: b.h * 0.88 }));
-    const g = threeFor(pics, W, H, band, seen)!, f = seen.map((b, i) => landsAt(b, g[i])), tallest = 190, s = captionSpot(f, H, band, tallest, g[2].to.y - 2, true), ink = tallest * s.scale * 0.425;
+    const g = threeFor(pics, W, H, band, seen)!, f = seen.map((b, i) => landsAt(b, g[i])), tallest = 212, s = captionSpot(f, H, band, tallest, g[2].to.y - 2, true), ink = tallest * s.scale * 0.425;
     for (const i of [0, 1]) {
       const b = lands(real[i], g[i]), lean = lands({ ...real[i], y: real[i].y + 22 }, g[i]);
       assert.ok(lean.y + lean.h <= g[i].to.y + g[i].to.h, `person ${i + 1}, leaning: ${Math.round(lean.y + lean.h - g[i].to.y - g[i].to.h)} px of chin past the edge`);
       assert.ok(s.centre - ink >= b.y + b.h, `words ${Math.round(b.y + b.h - s.centre + ink)} px onto the chin of person ${i + 1}`); assert.ok(inside(g[i].crop, pics[i]));
     }
-    assert.ok(s.centre + ink <= f[2].usual.y - 20, "air over the head below");
+    { const half = tallest * s.scale * 0.39, chin = lands(real[2], g[2]); assert.ok(chin.y + chin.h <= H * 0.985, "their chin is in"); assert.ok(s.centre + half <= f[2].usual.y - 6 && s.centre - half >= g[2].to.y + 6, "on the wall: under the seam, over the head below"); }
   }
+});
+test("a head measured a third short: the wide line is on the shirt, not on the chin", () => {
+  // Clip 761 as it was made: hair at 695, the chin at 950, and measured to 866 (PM, 24 Dec 2026).
+  const s = wideSpot([{ x: 620, y: 80, w: 190, h: 290 }, { x: 1300, y: 60, w: 200, h: 300 }, { x: 765, y: 695, w: 183, h: 171 }].map((usual) => ({ usual, looks: [usual] })), 1080, 102, 907); assert.ok(s.centre - 31 >= 950 + 20 && s.centre + 31 <= 1055, JSON.stringify(s));
+});
+test("a square of three with the last head measured too high and a third short: still on the wall, clear of the hair", () => {
+  const pics = [{ x: 0, y: 0, w: 640, h: 360 }, { x: 640, y: 0, w: 640, h: 360 }, { x: 320, y: 360, w: 640, h: 360 }], real = { x: 490, y: 463, w: 122, h: 170 };
+  for (const up of [0, 12, 25]) for (const short of [1, 0.85, 0.67]) {
+    const g = threeFor(pics, 1080, 1080, 220, [{ x: 380, y: 55, w: 125, h: 190 }, { x: 880, y: 45, w: 135, h: 195 }, { ...real, y: real.y - up, h: real.h * short }])!, f = landsAt({ ...real, y: real.y - up, h: real.h * short }, g[2]);
+    const s = captionSpot([landsAt({ x: 380, y: 55, w: 125, h: 190 }, g[0]), landsAt({ x: 880, y: 45, w: 135, h: 195 }, g[1]), f], 1080, 220, 212, g[2].to.y - 2, true), half = 212 * s.scale * 0.39, b = lands(real, g[2]);
+    assert.ok(s.centre - half >= g[2].to.y + 6 && s.centre + half <= b.y - 4 && b.y + b.h <= 1080 - 8, `${up} up, ${short}: ${Math.round(s.centre - half)}-${Math.round(s.centre + half)}, head ${Math.round(b.y)}-${Math.round(b.y + b.h)}`);
+  }
+});
+test("a square of three whose last head fills their part: no wall, so the words go where they went before", () => {
+  const at = (b: Box) => ({ usual: b, looks: [b] }), s = captionSpot([at({ x: 200, y: 260, w: 200, h: 270 }), at({ x: 700, y: 260, w: 200, h: 270 }), at({ x: 400, y: 640, w: 280, h: 400 })], 1080, 220, 212, 588, true);
+  assert.equal(s.scale, 0.9); assert.ok(s.centre + 81 <= 640 + 400 * 0.34 && s.centre - 81 >= 530, `off every face: ${JSON.stringify(s)}`);
 });
 test("wide with three: the words go under the third person's chin, or between when there's no room there", () => {
   const src = { x: 0, y: 0, w: 1280, h: 720 }, H = 1080, all = wholeIn(src, { x: 0, y: 0, w: 1920, h: H }), at = (b: Box) => landsAt(b, all), top = [at({ x: 380, y: 55, w: 125, h: 197 }), at({ x: 880, y: 40, w: 135, h: 200 })], tall = 102, want = 907;

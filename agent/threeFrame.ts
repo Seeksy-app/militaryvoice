@@ -2,7 +2,7 @@
 // A video call's gallery of three (two on top, one below, plain black either side of that one) used to be cut into a top half and a
 // bottom half. Pure sums, like pairFrame.ts, so the page can use them too. Not sure of three: null, and the clip is made as before.
 import type { Tile } from "./layoutDetect.js";
-import { captionSpot, panFor, setCrop, setHalves, MATCH_UP, type Box, type FrameSet, type Half, type Head } from "./pairFrame.js";
+import { panFor, setCrop, setHalves, MATCH_UP, type Box, type FrameSet, type Half, type Head } from "./pairFrame.js";
 
 /** rows: two on top and one below (first, second, then the one below). row: beside each other, left to right. */
 export type Three = { from: "rows" | "row"; people: [Tile, Tile, Tile] };
@@ -139,6 +139,11 @@ export function sameThree(a: Three | null, b: Three | null, w: number): boolean 
   return !!a && !!b && a.from === b.from && a.people.every((p, i) => (["x", "y", "w", "h"] as const).every((d) => Math.abs(p[d] - b.people[i][d]) <= w * 0.03));
 }
 
+/** Where the chin of a measured head really is, at the least: looks come out short, by as much as a third (clip 761), but not narrow. */
+const chinOf = (b: Box) => b.y + Math.max(b.h, b.w * 1.4);
+/** The height two lines of captions need between the seam and the hair, in a square of three (wallSpot). */
+const WALL = 156;
+
 /** The thin line between two pictures. */
 const GAP = 4;
 /**
@@ -180,7 +185,9 @@ export function threeFor(pics: Box[], W: number, H: number, band: number, heads:
   // One size of head: the biggest on screen, as far as the others can come closer and keep air round theirs.
   const size = (s: (typeof three)[number]) => (s.head!.h * s.w) / s.cw, known = three.filter((s) => s.head);
   const big = Math.max(0, ...known.map(size));
-  for (const s of known) s.cw = Math.min(s.cw, Math.max((s.cw * size(s)) / big, s.w / MATCH_UP, Math.min(s.cw, s.go!.w / 0.9), (s.go!.h / s.part) * (s.w / s.h)));
+  // Room for the words over the third head in a square, and air under the chin: never closer than leaves both.
+  const roomy = (s: (typeof three)[number]) => (H <= W && s === three[2] ? ((chinOf(s.head!) - s.head!.y) / (0.92 - WALL / s.h)) * (s.w / s.h) : 0);
+  for (const s of known) s.cw = Math.min(s.cw, Math.max(roomy(s), (s.cw * size(s)) / big, s.w / MATCH_UP, Math.min(s.cw, s.go!.w / 0.9), (s.go!.h / s.part) * (s.w / s.h)));
   return three.map((s, i) => {
     const { head, go, p, cw } = s, ch = (cw * s.h) / s.w;
     const mid = head ? head.x + head.w / 2 : p.x + p.w / 2;
@@ -188,7 +195,9 @@ export function threeFor(pics: Box[], W: number, H: number, band: number, heads:
     // The words go over the third head in a vertical, so it sits as low as it can with air under the chin (PM, 24 Dec 2026: they were
     // on the forehead).
     const air = !go ? 0 : Math.min(ch * (upper(i) ? 0.07 : 0.12), (ch - go.h) / 2), y = !go ? p.y : go.y - (H > W && i === 2 ? Math.max(air, Math.min(ch * 0.36, ch * 0.92 - go.h)) : air);
-    const crop = { x: clamp(x, p.x, p.x + p.w - cw), y: clamp(y, p.y, p.y + p.h - ch), w: cw, h: ch }, pan = panFor(crop, head, pics[i]);
+    // In a square they go on the wall over the third head: as much of it as they need, while the chin keeps some air.
+    const wall = head && go && H <= W && i === 2 ? Math.max(head.y - (WALL * ch) / s.h, Math.max(chinOf(head), go.y + go.h) - ch * 0.92) : y;
+    const crop = { x: clamp(x, p.x, p.x + p.w - cw), y: clamp(Math.min(y, wall), p.y, p.y + p.h - ch), w: cw, h: ch }, pan = panFor(crop, head, pics[i]);
     return { crop, to: to[i], ...(pan ? { pan } : {}) };
   });
 }
@@ -199,17 +208,28 @@ export function setThree(set: FrameSet, pics: Box[], src: { w: number; h: number
 }
 
 /**
- * Captions on the whole picture of a call with three people, a block `h` tall. Under everybody's chin where there's room (Podcasting,
- * 24 Dec 2026: they ran across the third person's mouth); if not, between the chins on top and the hair below. faces: where each head is.
+ * Captions on the whole picture of a call with three people, a block `h` tall. Somebody sits below the others: as low as captions go, on
+ * their shirt (PM's look at clip 761, 24 Dec 2026: the usual line ran along the chin). No room there: between the chins on top and the
+ * hair below. Nobody down there: the usual place. faces: where each head is.
  */
 export function wideSpot(faces: { usual: Box; looks: Box[] }[], H: number, h: number, want: number): { centre: number; scale: number } {
-  const over = (c: number, s: number, b: Box) => Math.max(0, Math.min(c + h * s * 0.425, b.y + b.h) - Math.max(c - h * s * 0.425, b.y)), on = (c: number, s: number) => Math.max(0, ...faces.map((f) => over(c, s, f.usual)));
-  const low = captionSpot(faces, H, 0, h, want);
-  if (on(low.centre, low.scale) <= h * 0.1) return low;
-  let best = low, least = on(low.centre, low.scale) * 20;
-  for (let c = H * 0.4; c <= H * 0.9; c += 2) {
-    const cost = on(c, 1) * 20 + Math.max(0, ...faces.flatMap((f) => f.looks.map((b) => over(c, 1, b)))) * 2 + Math.abs(c - H * 0.55) * 0.05;
-    if (cost < least) { least = cost; best = { centre: c, scale: 1 }; }
+  const over = (c: number, b: Box) => Math.max(0, Math.min(c + h * 0.425, b.y + b.h) - Math.max(c - h * 0.425, b.y)), on = (c: number) => Math.max(0, ...faces.map((f) => over(c, { ...f.usual, h: chinOf(f.usual) - f.usual.y })));
+  const low = Math.floor(H * 0.98 - h / 2), centre = faces.some((f) => chinOf(f.usual) > H * 0.72) ? Math.max(want, low) : want;
+  if (on(centre) <= h * 0.1) return { centre, scale: 1 };
+  let best = centre, least = on(centre) * 20;
+  for (let c = H * 0.4; c <= low; c += 2) {
+    const cost = on(c) * 20 + Math.max(0, ...faces.flatMap((f) => f.looks.map((b) => over(c, b)))) * 2 + Math.abs(c - H * 0.55) * 0.05;
+    if (cost < least) { least = cost; best = c; }
   }
-  return best;
+  return { centre: best, scale: 1 };
+}
+
+/**
+ * Captions in a square of three: all of them on the wall between the seam and the hair of the person below, where nobody's chin is, however
+ * far they lean (PM's look at clip 761, 24 Dec 2026). One size, so a podcaster's clips look alike: the wide clip's. Null: no room there.
+ */
+export function wallSpot(last: Box, seam: number, h: number): { centre: number; scale: number } | null {
+  const scale = 0.8, top = seam + GAP / 2, tall = h * scale * 0.78, centre = Math.max((top + last.y) / 2, top + 7 + tall / 2);
+  // A head is often measured from too high up, so a wall that looks a little short is still the place. Never as far down as the eyes.
+  return centre + tall / 2 <= last.y + last.h * 0.2 ? { centre, scale } : null;
 }
