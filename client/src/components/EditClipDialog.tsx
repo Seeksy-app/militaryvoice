@@ -262,7 +262,9 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const way = wayFor(shape), way0 = way0For(shape), count = countIn(shape);
   const size = orig ? { w: orig.el.el.videoWidth, h: orig.el.el.videoHeight } : { w: 1920, h: 1080 };
   const roomsIn = (s: ClipShape, k: Way): Part[] => roomsOf(s, several(k) ? whoIn(k)!.map((i) => apart![i]) : [roomOf(k) ?? orig!.one]);
-  const fit = (s: ClipShape, k: Way, f: Frame[]) => f.map((x, i) => keepIn(x, roomsIn(s, k)[i], panels(s, f.length)[i], size));
+  /** Zoomed out past the sides only while the clip maker may draw it so: with that off, one saved like it stops at the sides here too. */
+  const mayOut = (f: Frame): Frame => { const { out, ...rest } = f; return out && src?.out ? f : rest; };
+  const fit = (s: ClipShape, k: Way, f: Frame[]) => f.map((x, i) => keepIn(mayOut(x), roomsIn(s, k)[i], panels(s, f.length)[i], size));
   /** Kept frames for this way of showing it. One person's, or some of three people's: only when they're in those people's parts. */
   const kept = (f: Frame[] | null, s: ClipShape, k: Way) => {
     const rooms = roomOf(k) ? [roomOf(k)!] : three && several(k) ? roomsIn(s, k) : null;
@@ -324,21 +326,21 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const willShow = (s: ClipShape): { frames: Frame[]; rooms: Part[] } => (reframed.includes(s) || viewChanged ? { frames: framesNow(s), rooms: roomsIn(s, wayFor(s)) } : { frames: onVideo(s), rooms: roomsIn(s, way0For(s)) });
   const p = who !== "both" && who < count ? who : 0;
   /** [closest, furthest] for one person. Ours may already be closer than we let them go: then that's the closest. */
-  const range = (i: number): [number, number] => { const [lo, hi] = limits(roomsIn(shape, way)[i], panels(shape, count)[i], size); return [Math.min(lo, oursFor(shape, way)[i].h), hi]; };
+  const range = (i: number): [number, number] => { const [lo, hi] = limits(roomsIn(shape, way)[i], panels(shape, count)[i], size, src?.out); return [Math.min(lo, oursFor(shape, way)[i].h), hi]; };
   /** Only one answer can be saved. Where the shapes we read differ, what they change here says it for all of them. */
   const forAll = (i = Number(way) || 0) => { if (doubt && !chose && !agree && view) { setChose(view); if (view === "speaker") setSolo(i); } };
   /** Where they moved or zoomed it, for the gold dots: on Thumbnail, on Picture, or on both. */
   const [via, setVia] = useState("");
   const place = (i: number, f: Frame) => {
     if (!orig || held.busy || updating) return;
-    const [lo, hi] = range(i), next = framesNow(shape).map((x, k) => (k === i ? { ...f, h: Math.min(hi, Math.max(lo, f.h)) } : x));
+    const [lo, hi] = range(i), next = framesNow(shape).map((x, k) => (k === i ? { ...f, h: Math.min(hi, Math.max(lo, f.h)), ...(src?.out ? { out: true as const } : {}) } : x));
     setPlaced((l) => ({ ...l, [way]: { ...l[way], [shape]: fit(shape, way, next) } }));
     setVia((l) => (l.includes(tab) ? l : l + tab));
     forAll();
   };
   /** Moved by hand or by keys, not zoomed: past the edge it comes a little closer, so it goes on moving. */
   const shift = (i: number, f: Frame) => {
-    const room = roomsIn(shape, way)[i], panel = panels(shape, count)[i], past: Frame = { ...f, past: true };
+    const room = roomsIn(shape, way)[i], panel = panels(shape, count)[i], past: Frame = { ...f, past: true, ...(src?.out ? { out: true } : {}) };
     // Move is its own tool: it never zooms (Andrew, 24 Dec). Until the clip maker can fill past an edge, a drag there comes closer, as before.
     place(i, !src?.past ? follow(f, room, panel, size) : still0.current ? withFoot(past, room, panel, still0.current, labels.current) : past);
   };
@@ -701,7 +703,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   };
   /** Each tool's own way back to our framing: Move keeps their zoom, Zoom keeps their place. */
   const settled = (f: Frame) => keepIn(f, roomsIn(shape, way)[p], panels(shape, count)[p], size), ours1 = cur ? oursFor(shape, way)[p] : null;
-  const home = cur && ours1 ? settled({ x: ours1.x, y: ours1.y, h: cur.h }) : null, movedBy = !!cur && !!home && !same([cur], [home]), zoomedBy = !!cur && !!ours1 && Math.abs(cur.h - ours1.h) >= 0.003;
+  const home = cur && ours1 ? settled({ x: ours1.x, y: ours1.y, h: cur.h, ...(cur.out ? { out: true } : {}) }) : null, movedBy = !!cur && !!home && !same([cur], [home]), zoomedBy = !!cur && !!ours1 && Math.abs(cur.h - ours1.h) >= 0.003;
   /** As far as Move goes that way. */
   const stuck = (dx: number, dy: number) => !cur || same([settled({ ...stepped(p, dx, dy), past: true })], [cur]);
   const atEdge = movedBy && ARROWS.some(({ dx, dy }) => stuck(dx, dy));

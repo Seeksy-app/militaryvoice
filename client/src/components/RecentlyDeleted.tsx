@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clapperboard, FileAudio, Film, Image as ImageIcon, Loader2, Podcast, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { ShowLimitDialog, saidShowLimit } from "@/components/ShowLimitDialog";
 import { apiRequest } from "@/lib/queryClient";
 import { IconTile } from "@/components/ui/icon-tile";
 
@@ -31,7 +32,7 @@ export function RecentlyDeleted() {
       for (const k of ["/api/host/trash", "/api/host/recordings", "/api/host/clips", "/api/host/hosting", "/api/host/assets"]) void qc.invalidateQueries({ queryKey: [k] });
       toast({ title: `“${it.label}” is back`, description: `${KINDS[it.kind].back}.` });
     } catch (e) {
-      toast({ title: "Couldn't put it back", description: (e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" });
+      if (!saidShowLimit(e)) toast({ title: "Couldn't put it back", description: (e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" });
     } finally { setBusy(null); }
   };
   const forever = async (it: Item) => {
@@ -45,6 +46,7 @@ export function RecentlyDeleted() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4" data-testid="recently-deleted">
+      <ShowLimitDialog />
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Recently deleted</h1>
         <p className="mt-1 text-sm text-muted-foreground">Anything you delete waits here for 15 days, so you can put it back just as it was. After that it's gone for good.</p>

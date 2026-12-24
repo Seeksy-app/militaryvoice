@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { saidShowLimit } from "@/components/ShowLimitDialog";
 
 /**
  * The Podcast page's first screen (15 Nov 2026), after Andrew's mockup and Buzzsprout's steps:
@@ -116,7 +117,7 @@ export function PodcastSetup({ initialFeed, onImported, onCreating, onFinish, on
       const r = (await (await apiRequest("POST", "/api/host/hosting/import", { feedUrl: feed.trim() })).json()) as { episodes: number; show?: { id: number; title: string } };
       toast({ title: r.show?.title ? `${r.show.title} is here` : "Your show is here", description: `${r.episodes} episode${r.episodes === 1 ? "" : "s"} came over. Next, forward your old feed so your listeners follow: the steps are in Settings, under Redirect.` });
       onImported(r.show?.id ?? null);
-    } catch (e) { toast({ title: "Couldn't move that show", description: say(e), variant: "destructive" }); } finally { setBusy(false); }
+    } catch (e) { if (!saidShowLimit(e)) toast({ title: "Couldn't move that show", description: say(e), variant: "destructive" }); } finally { setBusy(false); }
   }
   async function startUpload() {
     setBusy(true);
@@ -124,7 +125,7 @@ export function PodcastSetup({ initialFeed, onImported, onCreating, onFinish, on
     try {
       const s = (await (await apiRequest("POST", "/api/host/hosting/shows", {})).json()) as { id: number };
       onFinish("upload", s.id);
-    } catch (e) { toast({ title: "Couldn't set that up", description: say(e), variant: "destructive" }); } finally { setBusy(false); }
+    } catch (e) { if (!saidShowLimit(e)) toast({ title: "Couldn't set that up", description: say(e), variant: "destructive" }); } finally { setBusy(false); }
   }
 
   // ---- A new show ------------------------------------------------------------------------
@@ -164,7 +165,7 @@ export function PodcastSetup({ initialFeed, onImported, onCreating, onFinish, on
       try { localStorage.removeItem(DRAFT_KEY); } catch { /* fine */ }
       setMadeId(s.id);
       setStage("ready");
-    } catch (e) { toast({ title: "Couldn't set that up", description: say(e), variant: "destructive" }); setStage("art"); }
+    } catch (e) { if (!saidShowLimit(e)) toast({ title: "Couldn't set that up", description: say(e), variant: "destructive" }); setStage("art"); }
   }
 
   const cur = QUESTIONS[Math.max(q, 0)];

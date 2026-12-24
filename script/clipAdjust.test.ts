@@ -130,3 +130,16 @@ test("moved up past a name label: how much to leave out goes along, only while i
   assert.equal(withFoot({ ...up, y: 0.45 }, WHOLE, p, shot, seen).foot, undefined, "moved down: the label is in the picture, whole");
   assert.equal(settle({ ...up, y: 0.5 }, WHOLE, p, { w, h }).foot, undefined, "back inside");
 });
+test("an upright phone's picture zooms out until all of it shows, only when the clip maker says so; nobody else's does", () => {
+  const src = { w: 1920, h: 1080 }, phone = { x: 0.6, y: 0, w: (1080 * 9 / 16) / 1920, h: 1 };
+  for (const [s, n] of [["vertical", 1], ["vertical", 2], ["square", 1], ["square", 3], ["wide", 1]] as const) {
+    const p = panels(s, n)[0], [lo, hi, soft] = limits(phone, p, src), [lo2, hi2, soft2] = limits(phone, p, src, true);
+    close(hi2, 1, 1e-9); assert.ok(hi < 0.98 && lo === lo2 && soft === soft2, "how close it comes is the same");
+    const f = settle({ x: 0.7, y: 0.5, h: hi2, out: true }, phone, p, src); close(f.h, 1, 1e-9); assert.equal(f.out, true); assert.equal(f.past, undefined);
+    assert.equal(settle({ x: 0.7, y: 0.5, h: hi2 }, phone, p, src).out, undefined); close(settle({ x: 0.7, y: 0.5, h: hi2 }, phone, p, src).h, hi, 1e-6);
+    assert.equal(settle({ ...f, h: hi * 0.9 }, phone, p, src).out, undefined, "zoomed back in: as any other");
+    const moved = settle({ ...f, y: f.y + 0.1, past: true }, phone, p, src); close(moved.h, f.h, 1e-9); assert.ok(moved.out && moved.past, "Move keeps the zoom");
+    const kept = framesOf([[moved]], 1); assert.ok(kept?.[0][0].out && kept[0][0].past, "the server takes it as it is");
+  }
+  for (const [room, s, n] of [[WHOLE, "vertical", 1], [L, "vertical", 2], [WHOLE, "wide", 1], [THREE[0], "square", 3]] as const) { const p = panels(s, n)[0], size = { w: 1280, h: 720 }; assert.deepEqual(limits(room, p, size, true), limits(room, p, size), "a picture as wide as it's tall, or wider: as before"); }
+});

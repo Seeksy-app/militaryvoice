@@ -692,7 +692,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     section: "growing",
     title: "Put all your shows in one account",
     lead: "Run every podcast you make from one place. Each show gets its own feed, episodes and numbers.",
-    before: ["You have one show here already. For your first one, see **Host your podcast** below."],
+    before: ["You have one show here already. For your first one, see **Host your podcast** below.", "Your plan has room for one more. Growth includes 1 show, Scale includes 2, and Pro includes 3."],
     steps: [
       { text: "In the menu, press **Podcast**.", shot: "add-a-show-1.webp", alt: "The menu with Podcast highlighted" },
       { text: "Press **Add a show**, next to your feed link.", shot: "add-a-show-2.webp", alt: "The top of the Podcast page, with Add a show highlighted" },
@@ -704,6 +704,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Your shows are side by side. Press one to work on it, like **The Second Demo Show**.", shot: "add-a-show-8.webp", alt: "Your shows, with two shows side by side, both highlighted" },
     ],
     problems: [
+      ["It says your plan includes 1 show.", "You have as many shows as your plan includes. Press **See plans** to pick a bigger one. On Pro, press **Contact us** if you need more than 3. Every show you already have keeps working, even if you have more than your plan includes now."],
       ["Your shows are in two accounts.", "Our team joins them for you. Ask in the Help chat (press **Ask Alex**), and someone will get back to you as soon as possible."],
       ["Your other show is on another podcast host.", "Press **Add a show**, then **Bring in my podcast**, then **Use my RSS feed**. Paste the feed and press **Continue**. It comes in as its own show, and your other shows don't change. Then forward your old feed: open the new show's **Settings** and press **Redirect** for the steps."],
       ["An episode is in the wrong show.", "Open the episode and press **Move to another show**."],

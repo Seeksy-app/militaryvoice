@@ -11,7 +11,7 @@ import { PodcastSetup, type SetupNext } from "@/components/PodcastSetup";
 import { IntroOutroPanel } from "@/components/IntroOutroPanel";
 import { SpellingList } from "@/components/SpellingList";
 import { CommunityPlanned, DistributionTabs, EmbedPlayer, FeedCard, MvNetwork, NumbersGlance, SocialAccounts, StatusWord, type DistributionView } from "@/components/RssDistribution";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { AddToEventsButton, AddToEventsNudge } from "@/components/AddToEvents";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import { MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMoveEpisode } from "@/components/MoveEpisode";
 import { FixNameDialog } from "@/components/FixNameDialog";
+import { ShowLimitDialog, openShowLimit, saidShowLimit, type ShowLimitSaid } from "@/components/ShowLimitDialog";
 import { SpellCheck } from "lucide-react";
 
 /**
@@ -47,7 +48,7 @@ type Delivery = { apps: { app: string; got: boolean; checked: string }[] };
 type Ep = HostedEpisodeRow & { /** The picture this list shows for it (server/episodePicture.ts); "" is the show's cover. */ picture?: string; downloads: number; live: boolean; hasVideo?: boolean; /** What the "Post associated clips?" box shows (a draft that came from a recording). */ clipPlan?: { clips: number; platforms: string[]; disabled?: "connect" | "none" | "over" } | null; ytLibrary?: string; /** The episode's video on YouTube, when there is one. */ ytUrl?: string; delivery?: Delivery | null; announcedAt?: string };
 type Hosted = { show: HostedShowRow; feedUrl: string; missing: string[]; ownerConfirmed: boolean; production?: boolean; scheduled?: ScheduledRow[]; episodes: Ep[]; stats: { total: number; last30: number; series: { date: string; count: number }[]; apps: Record<string, number> }; reading?: string[] };
 type Archived = { id: number; title: string; artworkUrl: string; archivedAt: string };
-type Resp = { shows: Hosted[]; archived?: Archived[]; categories: Record<string, string[]>; youtubeReady?: boolean; /** The accounts they can post clips to (connected on Social). */ clipAccounts?: string[] };
+type Resp = { shows: Hosted[]; archived?: Archived[]; /** They have as many shows as their plan includes: what to say. */ showLimit?: ShowLimitSaid; categories: Record<string, string[]>; youtubeReady?: boolean; /** The accounts they can post clips to (connected on Social). */ clipAccounts?: string[] };
 
 // Phone sweep (27 Nov): every button and link in the Podcast tab gets a 44px tap area without changing its look (as .tap-44).
 const TAP44 = "[&_:is(button,a[href]):not(.absolute,.fixed,.sticky)]:relative [&_:is(button,a[href])]:before:absolute [&_:is(button,a[href])]:before:content-[''] [&_:is(button,a[href])]:before:[inset:min(0px,calc((100%_-_44px)/2))]";
@@ -114,6 +115,9 @@ export const OPEN_SHOW_KEY = "mv:podcast-open-show";
 export const OPEN_TAB_KEY = "mv:podcast-open-tab";
 
 export function PodcastHosting() {
+  return <><Hosting /><ShowLimitDialog /></>;
+}
+function Hosting() {
   const { toast } = useToast();
   const qc = useQueryClient();
   // The show they picked at sign-up (its feed is on their profile): shown first, with one press to move it here.
@@ -127,7 +131,7 @@ export function PodcastHosting() {
   const create = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/host/hosting/shows", {})).json(),
     onSuccess: (r: { id?: number }) => { refresh(); if (r?.id) { setOpenId(r.id); go("details"); } },
-    onError: (e: Error) => toast({ title: "Couldn't set that up", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => saidShowLimit(e) || toast({ title: "Couldn't set that up", description: e.message, variant: "destructive" }),
   });
   // Which show is open (none: the grid of shows), and which of its tabs.
   const [cardDelete, setCardDelete] = useState<HostedShowRow | null>(null);
@@ -182,6 +186,15 @@ export function PodcastHosting() {
     try { const u = new URL(window.location.href); u.searchParams.delete("ep"); window.history.replaceState(null, "", u.pathname + u.search); } catch { /* fine */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantEp, q.data]);
+  // At their plan's number already: "Add a show" says so, instead of asking the setup questions first. The same for a link
+  // straight to setup, checked once: a show they've just made mustn't close the last setup screen.
+  const addShow = () => (q.data?.showLimit ? openShowLimit(q.data.showLimit) : setInSetup(true));
+  const checkedSetup = useRef(false);
+  useEffect(() => {
+    if (!q.data || checkedSetup.current) return;
+    checkedSetup.current = true;
+    if (inSetup && q.data.shows.length && q.data.showLimit) { setInSetup(false); openShowLimit(q.data.showLimit); }
+  }, [q.data, inSetup]);
 
   if (q.isLoading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const shows = q.data?.shows ?? [];
@@ -270,7 +283,7 @@ export function PodcastHosting() {
               </div>
             );
           })}
-          <button type="button" onClick={() => setInSetup(true)} className="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-[#053877]/40 hover:text-[#053877] dark:hover:text-[#8fb5e8]" data-testid="hosting-add-show">
+          <button type="button" onClick={addShow} className="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-[#053877]/40 hover:text-[#053877] dark:hover:text-[#8fb5e8]" data-testid="hosting-add-show">
             <Plus className="h-6 w-6" /><span className="text-sm font-semibold">Add a show</span>
           </button>
         </div>
@@ -334,7 +347,7 @@ export function PodcastHosting() {
     </Dialog>
   );
   const inSettings = tab === "publishing" || tab === "details" || tab === "intro" || tab === "sponsors" || tab === "move";
-  const tabBtn = (t: PodTab, label: string) => (
+  const tabBtn = (t: PodTab, label: ReactNode) => (
     <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => go(t)} className={`border-b-2 px-1 pb-2.5 text-sm font-semibold transition-colors ${tab === t ? "border-[#053877] text-foreground dark:border-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`hosting-tab-${t}`}>{label}</button>
   );
 
@@ -352,18 +365,18 @@ export function PodcastHosting() {
           {tab !== "directories" && <div id="hosting-owner"><OwnerEmail h={h} onDone={refresh} /></div>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {tab !== "directories" && <FeedLink url={h.feedUrl} />}
-            {!editEp && <button type="button" onClick={() => setInSetup(true)} className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-border px-3 text-xs font-semibold text-[#053877] hover:bg-[#053877]/5 dark:text-[#8fb5e8]" data-testid="hosting-add-show"><Plus className="h-3.5 w-3.5" /> Add a show</button>}
+            {!editEp && <button type="button" onClick={addShow} className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-border px-3 text-xs font-semibold text-[#053877] hover:bg-[#053877]/5 dark:text-[#8fb5e8]" data-testid="hosting-add-show"><Plus className="h-3.5 w-3.5" /> Add a show</button>}
             {h.episodes.some((e) => e.live) && <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-full"><a href={`/podcast/${s.slug}`} target="_blank" rel="noreferrer" data-testid="hosting-public-page">Your show page <ExternalLink className="h-3 w-3" /></a></Button>}
           </div>
         </div>
       </div>
 
-      {/* On a phone the last tabs run off the edge: closer together, and a fade that says there's more (8 Oct). */}
-      <div className="flex gap-4 overflow-x-auto whitespace-nowrap border-b border-border pr-6 [mask-image:linear-gradient(to_right,black_82%,transparent)] [scrollbar-width:none] sm:gap-6 sm:pr-0 sm:[mask-image:none]" role="tablist">
+      {/* On a phone all four fit, a little smaller and closer together, and "to do" is a dot (PM, 24 Dec). On the narrowest ones the last runs off: a fade says there's more. */}
+      <div className="flex justify-between gap-2.5 overflow-x-auto whitespace-nowrap border-b border-border [scrollbar-width:none] max-sm:[&>button]:px-0 max-sm:[&>button]:text-[13px] max-[359px]:pr-6 max-[359px]:[mask-image:linear-gradient(to_right,black_82%,transparent)] sm:justify-start sm:gap-6" role="tablist">
         {tabBtn("episodes", "Episodes")}
         {/* Settings sits next to Episodes, where it is found: the show's details, how episodes go out, and its sponsors. */}
         <button type="button" role="tab" aria-selected={inSettings} onClick={() => go(inSettings ? tab : "publishing")} className={`border-b-2 px-1 pb-2.5 text-sm font-semibold transition-colors ${inSettings ? "border-[#053877] text-foreground dark:border-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid="hosting-tab-settings">Settings</button>
-        {tabBtn("directories", ready ? "RSS & Distribution" : "RSS & Distribution · to do")}
+        {tabBtn("directories", ready ? "RSS & Distribution" : <>RSS & Distribution<span className="max-sm:sr-only"> · to do</span><span className="ml-1 inline-block h-1.5 w-1.5 -translate-y-1.5 rounded-full bg-[#F0A71F] sm:hidden" aria-hidden /></>)}
         {/* Podcast stats live here since 18 Dec 2026 (they were their own nav line, "Analytics", under Podcast). */}
         {tabBtn("analytics", "Analytics")}
       </div>
@@ -876,7 +889,7 @@ export function YourShowElsewhere({ name, rss, onMoved }: { name: string; rss: s
   const move = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/host/hosting/import", { feedUrl: rss })).json() as Promise<{ episodes: number }>,
     onSuccess: (r) => { toast({ title: "Your show is here", description: `${r.episodes} episode${r.episodes === 1 ? "" : "s"} moved over. Next: forward your old feed so your subscribers follow.` }); onMoved(); },
-    onError: (e: Error) => toast({ title: "Couldn't move it", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
+    onError: (e: Error) => saidShowLimit(e) || toast({ title: "Couldn't move it", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
   });
   let host = "";
   try { host = new URL(rss).hostname.replace(/^(www|feeds?|rss)\./, ""); } catch { /* fine */ }
@@ -919,7 +932,7 @@ function ImportShow({ onDone, initialUrl = "" }: { onDone: () => void; initialUr
   const go = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/host/hosting/import", { feedUrl: url.trim() })).json() as Promise<{ episodes: number }>,
     onSuccess: (r) => { toast({ title: "Your show is here", description: `${r.episodes} episode${r.episodes === 1 ? "" : "s"} moved over. Next: forward your old feed so your subscribers follow.` }); onDone(); },
-    onError: (e: Error) => toast({ title: "Couldn't move that show", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
+    onError: (e: Error) => saidShowLimit(e) || toast({ title: "Couldn't move that show", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
   });
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="hosting-import">
@@ -1205,7 +1218,7 @@ function ArchivedShows({ list, onBack }: { list: Archived[]; onBack: (id: number
       toast({ title: `${a.title || "Your show"} is back`, description: "It's on your dashboard and in your show lists again." });
       onBack(a.id);
     } catch (e) {
-      toast({ title: "Couldn't bring it back", description: (e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" });
+      if (!saidShowLimit(e)) toast({ title: "Couldn't bring it back", description: (e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" });
     }
     setBusy(0);
   };
@@ -1417,6 +1430,40 @@ function BookendListen({ show, ep, state }: { show: HostedShowRow; ep: Ep; state
   );
 }
 
+/**
+ * The episode's video, above its audio (Andrew via PM, 24 Dec 2026). The address says whether there is one: `likely` (hasVideo)
+ * is also true for an audio-only recording, so it only holds the space while we find out. The address lasts 6 hours, so an
+ * error loads it once more, from where they were, before the video is taken away. The episode's picture (or the cover) shows until it
+ * plays: Safari draws no first frame, so on an iPhone it was a black box (asking for one made Safari stall on jumps).
+ */
+function EpisodeVideo({ id, likely, picture }: { id: number; likely: boolean; picture?: string }) {
+  const [state, setState] = useState<"asking" | "on" | "none">("asking");
+  const v = useRef<HTMLVideoElement>(null), retried = useRef(0), resume = useRef<{ at: number; play: boolean } | null>(null);
+  if (state === "none") return null;
+  const failed = () => {
+    const el = v.current;
+    if (!el || Date.now() - retried.current < 60_000) return setState("none");
+    retried.current = Date.now();
+    resume.current = { at: el.currentTime, play: !el.paused };
+    el.load();
+  };
+  const loaded = () => {
+    const el = v.current;
+    if (!el?.videoWidth) return setState("none"); // sound only, in a video file
+    setState("on");
+    const r = resume.current; resume.current = null;
+    if (r?.at) el.currentTime = r.at;
+    if (r?.play) void el.play().catch(() => {});
+  };
+  return (
+    <video ref={v} controls playsInline preload="metadata" poster={picture || undefined} src={`/api/host/hosting/episodes/${id}/video`} onLoadedMetadata={loaded} onError={failed} aria-label="The episode's video"
+      className={state === "on" || likely ? "mb-3 aspect-video max-h-[28rem] w-full rounded-xl bg-black object-contain" : "invisible h-0 w-full"} data-testid="hosting-ep-video" data-state={state} />
+  );
+}
+
+/** One plays at a time: starting the video, the audio or a listen-first clip stops the others in the same card. */
+const pauseOthers = (e: React.SyntheticEvent<HTMLElement>) => e.currentTarget.querySelectorAll<HTMLMediaElement>("audio,video").forEach((m) => { if (m !== e.target) m.pause(); });
+
 function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, production, onDirectories, onBack, onSaved, onAddSpot, onShowDetails }: { ep: Ep; show: HostedShowRow; /** All their shows, for Move to another show. */ shows: HostedShowRow[]; onMoved: (showId: number) => void; youtubeReady: boolean; clipAccounts: string[]; production: boolean; onDirectories?: () => void; onBack: () => void; onSaved: () => void; onAddSpot: (episodeId: number) => void; /** Settings → Show details, at the host details box. */ onShowDetails: () => void }) {
   const { toast } = useToast();
   const [f, setF] = useState<Record<string, unknown>>({});
@@ -1460,7 +1507,32 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
     const t = setInterval(onSaved, 20_000);
     return () => clearInterval(t);
   }, [autoPending, onSaved]);
-  const dirty = Object.keys(f).length > 0;
+  // An empty description box is filled with a suggestion (Andrew via PM, 24 Dec 2026): shown, never saved until they press
+  // Save or Publish. The server decides what counts as empty (music credits we add aren't a description), so we ask each time
+  // the page opens. It's shown only over the words it was asked for, and anything they type or bring in comes first.
+  const [tip, setTip] = useState<{ over: string; text: string } | null>(null);
+  const [tipWorking, setTipWorking] = useState(false);
+  useEffect(() => {
+    setTip(null); setTipWorking(false);
+    if (!hasAudio || autoPending) return;
+    let gone = false, timer: ReturnType<typeof setTimeout> | undefined;
+    const until = Date.now() + 10 * 60_000, over = notesPlain;
+    const ask = async () => {
+      const r = await apiRequest("POST", `/api/host/hosting/episodes/${ep.id}/suggest-description`).then((x) => x.json() as Promise<{ state: string; description?: string }>).catch((): { state: string; description?: string } => ({ state: "failed" }));
+      if (gone) return;
+      const more = r.state === "working" && Date.now() < until;
+      setTipWorking(more);
+      if (more) timer = setTimeout(() => void ask(), 10_000);
+      else if (r.state === "done" && r.description?.trim()) setTip({ over, text: r.description.trim() });
+    };
+    void ask();
+    return () => { gone = true; clearTimeout(timer); };
+    // Once for each opening: not again when what they saved comes back.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ep.id, hasAudio, autoPending]);
+  const typed = typeof f.description === "string";
+  const suggested = tip && !typed && notesPlain === tip.over ? tip.text : "";
+  const dirty = Object.keys(f).length > 0 || !!suggested;
   // The show's intro and outro: on for episodes made after they were set, unless this one says otherwise.
   const bookendsOn = (v.bookends ?? "") === "on" || ((v.bookends ?? "") !== "off" && !!show.bookendsSince && ep.createdAt >= show.bookendsSince);
   const bookendState = (ep as Ep & { bookend?: { state?: string } }).bookend?.state ?? "";
@@ -1473,6 +1545,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
     setSaving(true);
     try {
       const body: Record<string, unknown> = { ...f };
+      if (suggested && status !== "draft") { body.description = suggested; body.notesFormat = "text"; } // Unpublish isn't a Save
       if (status) body.status = status;
       if (status === "published" && when === "later" && at) body.publishedAt = new Date(at).toISOString();
       if (status === "published" && ep.status !== "published" && when === "now") body.publishedAt = new Date().toISOString();
@@ -1581,7 +1654,8 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground" data-testid="episode-back"><ChevronLeft className="h-4 w-4" /> All episodes</button>
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
-          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="episode-player">
+          <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" onPlayCapture={pauseOthers} data-testid="episode-player">
+            {(hasAudio || !!ep.recordingId) && <EpisodeVideo key={ep.id} id={ep.id} likely={!!ep.hasVideo} picture={ep.picture || show.artworkUrl} />}
             {hasAudio ? (
               <audio key={ep.id} controls preload="none" src={`/e/${ep.id}.mp3?preview=1`} className="w-full" data-testid="hosting-ep-player" />
             ) : ep.audioJob && ep.audioJob !== "failed" ? (
@@ -1631,7 +1705,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
               </span>
             </div>
             <div className="relative">
-              <Textarea value={typeof f.description === "string" ? f.description : notesPlain} onChange={(e) => setF((x) => ({ ...x, description: e.target.value, notesFormat: "text" }))} readOnly={writing || autoPending} rows={12} placeholder="What it's about, who's on it, and any links you mention." data-testid="hosting-ep-notes" />
+              <Textarea value={typed ? (f.description as string) : suggested || notesPlain} onChange={(e) => setF((x) => ({ ...x, description: e.target.value, notesFormat: "text" }))} readOnly={writing || autoPending} rows={12} placeholder="What it's about, who's on it, and any links you mention." data-testid="hosting-ep-notes" />
               {(writing || autoPending) && (
                 // The "listening" state sits in the box itself, so it's plain that something is happening (Andrew, 23 Nov).
                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-md bg-card/90 px-6 text-center" data-testid="episode-writing">
@@ -1641,6 +1715,15 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                 </div>
               )}
             </div>
+            {suggested ? (
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground" data-testid="episode-suggested">
+                <span className="text-pretty">We wrote this from your episode. It isn't saved&nbsp;yet.</span>
+                <button type="button" onClick={() => void save()} disabled={saving} className="font-semibold text-[#053877] hover:underline disabled:opacity-60 dark:text-[#8fb5e8]" data-testid="episode-suggested-save">Save</button>
+                <button type="button" onClick={() => setTip(null)} disabled={saving} className="font-semibold text-[#053877] hover:underline disabled:opacity-60 dark:text-[#8fb5e8]" data-testid="episode-suggested-clear">Clear</button>
+              </p>
+            ) : tipWorking && !typed && !writing && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="episode-suggesting"><Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" /> <span className="text-pretty">Listening to your episode to suggest a description. You can type your own&nbsp;now.</span></p>
+            )}
             {/* No Guest box: the notes say who is on it, written from the episode (Andrew, 23 Nov). */}
             {false && (show.introKey || show.outroKey) && hasAudio && (
               <div className="mt-3 rounded-xl border border-border px-3 py-2.5 text-sm" data-testid="hosting-ep-bookends">
@@ -1755,6 +1838,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
                       ))}
                     </ul>
                   </div>
+                  {suggested && <p className="text-pretty text-xs text-muted-foreground" data-testid="episode-publish-suggested">Publishing includes the description we&nbsp;suggested.</p>}
                   <Button onClick={() => void save("published")} disabled={saving || !v.title.trim() || (!!at && !scheduleOk(at)) || (!hasAudio && !ep.audioJob && !ep.recordingId)} className="w-full gap-1.5 bg-[#053877] text-white hover:bg-[#0a4a99]" data-testid="hosting-publish">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {saving ? (when === "later" ? "Scheduling…" : "Publishing…") : when === "later" ? "Schedule it" : "Publish now"}</Button>
                   {!hasAudio && !ep.audioJob && !ep.recordingId && <p className="text-xs text-muted-foreground">Add the audio first, then you can publish.</p>}
                   <Button variant="outline" onClick={() => void save()} disabled={!dirty || saving} className="w-full">Save draft</Button>

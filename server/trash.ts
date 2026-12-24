@@ -6,6 +6,7 @@ import type { Express, RequestHandler } from "express";
 import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db, schemaIsReady, inTransaction } from "./storage.js";
 import { getSessionEmail } from "./session.js";
+import { ShowLimitError, refusal, roomToPutBack, showCapOf } from "./showLimit.js";
 import { deleteRecordingObject } from "./recordingStorage.js";
 import { deleteShowAsset } from "./photoStorage.js";
 import { clips, hostedEpisodes, hostedShows, recordings, showAssets, trash } from "../shared/schema.js";
@@ -67,7 +68,9 @@ export function registerTrash(app: Express, requireHostSession: RequestHandler) 
     // Parents before children: a show before its episodes, a recording before its clips.
     const order: TableName[] = ["hostedShows", "hostedEpisodes", "recordings", "clips", "showAssets"];
     try {
+      const cap = item.kind === "show" ? await showCapOf(item.email) : null;
       await inTransaction(async (tx) => {
+        if (item.kind === "show") await roomToPutBack(item.email, item.deletedAt, cap, tx);
         for (const name of order) {
           const list = rows[name];
           if (!list?.length) continue;
@@ -80,6 +83,7 @@ export function registerTrash(app: Express, requireHostSession: RequestHandler) 
         await tx.delete(trash).where(eq(trash.id, item.id));
       });
     } catch (err) {
+      if (err instanceof ShowLimitError) return res.status(402).json(refusal(err.limit));
       console.error("Trash restore failed:", err);
       // A show's web address taken since, say.
       return res.status(409).json({ message: "It couldn't go back: something new has its name or address now. Rename that one, then try again." });

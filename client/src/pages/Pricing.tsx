@@ -8,7 +8,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useToast } from "@/hooks/use-toast";
 import { startPlanCheckout, startTokenCheckout, startAddonCheckout } from "@/lib/tokens";
 import { clearPricingReturn, returnedChoice } from "@/lib/pricingReturn";
-import { PLANS, ADDONS, QUARTERLY_ONLY, TEST_PACK, cents, episodeCredits } from "@shared/tokens";
+import { PLANS, ADDONS, SHOWS, QUARTERLY_ONLY, TEST_PACK, cents, episodeCredits } from "@shared/tokens";
 import { Check, Coins, Loader2, Compass, Info, ChevronDown, Minus, Building2, Radio, CheckCircle2 } from "lucide-react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Turnstile, useTurnstileSiteKey } from "@/components/Turnstile";
@@ -34,12 +34,15 @@ const LIVE_COUNTS = "Live time counts double.";
 /** Live Studio hours a month on each plan (Andrew, 25 Nov 2026). Engineering's meter holds the limit. */
 const STUDIO_HOURS = { growth: 2, creator: 4, pro: 10 } as const;
 
+/** Shows on each plan, from the same numbers the limit reads (Andrew, 24 Dec 2026). */
+const showsLine = (n: number): Feature => ({ t: `${n} podcast show${n === 1 ? "" : "s"}`, tip: n === 1 ? "Your show has its own feed, cover and episodes." : "Each show has its own feed, cover and episodes, all in one account." });
+
 const GROWTH: Feature[] = [
   { t: `${STUDIO_HOURS.growth} hours of Studio production a month`, tip: "Record, stream or go live from your browser, with your logo, scenes and guests.", note: LIVE_COUNTS },
   { t: "Your Social Bio Link", tip: "Your page at militaryvoices.io/you: your show, your links, your latest episodes and a way for listeners to reach you." },
+  showsLine(SHOWS.growth),
   { t: "Free podcast hosting", tip: "We host your show and its feed, and list it in the MilitaryVoices directory." },
-  { t: "Publish to Apple, Spotify and every podcast app", tip: "One feed reaches Apple Podcasts, Spotify, Amazon Music, YouTube Music and the rest. We walk you through each one." },
-  { t: "Ask my show, on your Social Bio Link", tip: "Listeners type a question on your Social Bio Link and get an answer from your own episodes." },
+  { t: "Distribute your podcast to popular directories like Apple Podcasts, Spotify, YouTube, and more.", tip: "One feed reaches Apple Podcasts, Spotify, Amazon Music, YouTube Music and the rest. We walk you through each one." },
   // Free since 20 Nov 2026 (Andrew): guestInvites.ts has no plan gate. Wording Andrew-approved 30 Nov.
   { t: "Invite podcast guests", tip: "Send your guest one link with the time, a few questions and a spot for their photo." },
   { t: "Zoom recordings, straight in", tip: "Connect Zoom once. Every cloud recording comes in on its own, ready for clips and a clean episode." },
@@ -49,6 +52,7 @@ const GROWTH: Feature[] = [
 const PLAN_FEATURES: Record<string, Feature[]> = {
   creator: [
     { t: `${STUDIO_HOURS.creator} hours of Studio production a month`, tip: "More time in the Studio each month. Everything it does is listed below.", note: LIVE_COUNTS },
+    showsLine(SHOWS.creator),
     // Social posting is a Scale/Pro feature (Growth's 30-day trial stays off the page: Andrew, 27 Nov "Leave it off" / "we definitely want to show the social media posting aspects").
     { t: "Post to all your socials", tip: "Send your clips to YouTube, Instagram, TikTok, Facebook, LinkedIn, X and Threads. Post now, at the next open slot or a time you pick, and see it all on your Social calendar." },
     { t: "30 Pōstify credits a month", tip: "About 3 episodes a month with animated captions, or 6 with Classic." },
@@ -60,6 +64,7 @@ const PLAN_FEATURES: Record<string, Feature[]> = {
   ],
   pro: [
     { t: `${STUDIO_HOURS.pro} hours of Studio production a month`, tip: "The most time in the Studio each month. Everything it does is listed below.", note: LIVE_COUNTS },
+    showsLine(SHOWS.pro),
     { t: "90 Pōstify credits a month", tip: "About 7 episodes a month with animated captions, or 12 with Classic." },
     { t: "6 clips an episode instead of 4", tip: "Two more moments from every episode, in every shape." },
     { t: "Room for a weekly show", tip: "A weekly 60-minute show uses 48 credits a month on Pro, so you have room for more." },
@@ -96,7 +101,7 @@ function Line({ f }: { f: Feature }) {
 const STACKS = [
   { name: "Buzzsprout + OpusClip", lines: [["Hosting (Buzzsprout Audio)", "$15"], ["Clips (OpusClip Pro)", "$29"]], total: "$44", ours: false },
   { name: "Podbean + OpusClip", lines: [["Hosting (Podbean Unlimited Audio)", "$17"], ["Clips (OpusClip Pro)", "$29"]], total: "$46", ours: false },
-  { name: "MilitaryVoices Scale", lines: [["Hosting, Social Bio Link and\u00a0SmartChat", "Free"], ["Clips and a clean episode (Pōstify)", "$19.95"]], total: "$19.95", ours: true },
+  { name: "MilitaryVoices Scale", lines: [["Hosting and your Social\u00a0Bio\u00a0Link", "Free"], ["Clips and a clean episode (Pōstify)", "$19.95"]], total: "$19.95", ours: true },
 ];
 
 function Comparison() {

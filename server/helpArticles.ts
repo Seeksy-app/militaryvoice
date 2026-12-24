@@ -619,6 +619,7 @@ Put all your shows in one account
 Run every podcast you make from one place. Each show gets its own feed, episodes and numbers.
 Before you start
 You have one show here already. For your first one, see Host your podcast below.
+Your plan has room for one more. Growth includes 1 show, Scale includes 2, and Pro includes 3.
 1 Step 1: In the menu, press Podcast.
 2 Step 2: Press Add a show, next to your feed link.
 3 Step 3: Press Create my podcast.
@@ -628,6 +629,7 @@ You have one show here already. For your first one, see Host your podcast below.
 7 Step 7: To see your other shows, press All shows at the top.
 8 Step 8: Your shows are side by side. Press one to work on it, like The Second Demo Show.
 If something goes wrong
+It says your plan includes 1 show. You have as many shows as your plan includes. Press See plans to pick a bigger one. On Pro, press Contact us if you need more than 3. Every show you already have keeps working, even if you have more than your plan includes now.
 Your shows are in two accounts. Our team joins them for you. Ask in the Help chat (press Ask Alex), and someone will get back to you as soon as possible.
 Your other show is on another podcast host. Press Add a show, then Bring in my podcast, then Use my RSS feed. Paste the feed and press Continue. It comes in as its own show, and your other shows don't change. Then forward your old feed: open the new show's Settings and press Redirect for the steps.
 An episode is in the wrong show. Open the episode and press Move to another show.
@@ -1115,6 +1117,7 @@ Cover art: a square JPG or PNG, 1400 to 3000 pixels on a side. Press the cover a
 An owner email, confirmed with the 6-digit code we send it. Apple and Spotify send their own confirmation there.
 A category, in Show details.
 One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press ⋯ on a recording, then Publish now or Schedule publish…. It shows as Live or Scheduled here.
+Watch it, and get help with the description. Open an episode to play it. If it has a video, the video shows above the audio. If the description is empty, we try to write one from what was said and put it in the box. It isn't saved yet. Read it, change what you like, then press Save. Publishing saves it too. Don't want it? Press Clear, or type your own.
 Its picture for listeners. When you had a guest, the episode shows your guest’s photo: the one on their Guest Card, or the one they sent with their invite answers. You’ll see it on your website, your show page and your Social Bio Link. With no guest photo, it shows your cover. On your own screens, an episode with no guest photo may show a picture from its video. Your listeners still see your cover. To use a picture of your own, press the small square beside the episode and choose one.
 Post its clips too. When an episode comes from a Library recording that has clips you haven't posted, the publish box has a Post associated clips? checkbox, next to your YouTube channel. It starts unchecked. Check it and it shows where they will go, the accounts you used on your last clip post, with a Change link to pick others. Once the episode is out (when it goes live, if you scheduled it), the clips go on your own posting queue, the first one right away and the rest one at a time. Leave it unchecked and nothing is posted: you can schedule a clip or post it right away from Social, as always.
 3 Listing your show

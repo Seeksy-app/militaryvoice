@@ -7,6 +7,7 @@ import multer from "multer";
 import sharp from "sharp";
 import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
+import { ShowLimitError, refusal, roomForShow, showCapOf, showLimitOf } from "./showLimit.js";
 import { episodePictures, registerEpisodePictures } from "./episodePicture.js";
 import { withCredits } from "./roomKit.js";
 import { recordingShow, showFor } from "./hostShows.js";
@@ -1500,6 +1501,7 @@ export async function bringInShow(email: string, url: string, feed: ParsedFeed):
   const sample = Array.from(new Set(feed.items.map((it) => it.guid).filter((g) => g.length >= 12))).slice(0, 500);
   let made: { show: HostedShowRow } | { status: number; message: string };
   try {
+    const cap = await showCapOf(email);
     made = await inTransaction(async (tx) => {
       // One import at a time, so pressing the button twice can't make the show twice.
       await tx.execute(sql`select pg_advisory_xact_lock(hashtext('hosted-show-import'))`);
@@ -1517,6 +1519,8 @@ export async function bringInShow(email: string, url: string, feed: ParsedFeed):
       if (already) return { status: 409, message: already.email.toLowerCase() !== email ? "That show is already hosted on MilitaryVoices, on another account. Ask us and we'll move it to this one, with its feed, listings and downloads unchanged."
         : already.archivedAt ? `You already have this show here: "${already.title}". It's in Archived shows, in your podcast's Settings. Bring it back from there.`
         : `You already have this show here: "${already.title}". Nothing was changed.` };
+      // One more show than they have: only with room for it on their plan. Filling an empty one they already have isn't.
+      if (!target) await roomForShow(email, cap, tx);
       const [show] = target
         ? await tx.update(hostedShows).set(fields).where(eq(hostedShows.id, target.id)).returning()
         : await tx.insert(hostedShows).values({ email, slug: await uniqueSlug(slugify(feed.title || "show")), ...fields, youtubeMode: "always", createdAt: now() }).returning();
@@ -1524,6 +1528,7 @@ export async function bringInShow(email: string, url: string, feed: ParsedFeed):
       return { show };
     });
   } catch (err) {
+    if (err instanceof ShowLimitError) return { status: 402, ...refusal(err.limit) };
     console.error("Show import failed, nothing kept:", ((err as { cause?: Error }).cause ?? (err as Error)).message.slice(0, 300));
     return { status: 500, message: "We couldn't bring that show in just now. Nothing was added, and your other shows haven't changed. Try again in a minute." };
   }
@@ -1753,13 +1758,20 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
       .from(hostedShows).where(and(eq(hostedShows.email, email), ne(hostedShows.archivedAt, ""), eq(hostedShows.newFeedUrl, ""))).orderBy(hostedShows.id).catch(() => []);
     // The accounts they can pick under "Post associated clips?" (the ones connected on the Social screen).
     const clipAccounts = Array.from(new Set(parseSocialAccountsList(profile?.socialAccounts).map((a) => String(a.platform).toLowerCase())));
-    res.json({ shows: out, archived, categories: CATEGORIES, youtubeReady, clipAccounts });
+    // At their plan's number of shows: what to say when they press Add a show (showLimit.ts). Not worked out: the server still checks.
+    const limit = await showLimitOf(email).catch((e) => { console.warn("show limit:", (e as Error).message); return null; });
+    res.json({ shows: out, archived, categories: CATEGORIES, youtubeReady, clipAccounts, ...(limit?.full ? { showLimit: { message: limit.message, button: limit.button } } : {}) });
   });
 
   // Archive (24 Nov 2026): the team archives a show for them (Admin → contact); they bring it back here.
   app.put("/api/host/hosting/shows/:id/archive", requireHostSession, async (req, res) => {
     const s = await ownShow(emailOf(req), Number(req.params.id));
     if (!s) return res.status(404).json({ message: "No such show." });
+    // Opened again counts as one more. Only here: the team's own switch (showMove.ts) isn't limited.
+    if (req.body?.archived !== true && s.archivedAt) {
+      const l = await showLimitOf(s.email);
+      if (l?.full) return res.status(402).json(refusal(l));
+    }
     const r = await setShowArchived(s.id, req.body?.archived === true);
     if (r.error) return res.status(400).json({ message: r.error });
     res.json(r.show);
@@ -1857,7 +1869,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     const profile = await storage.getProfileByEmail(email).catch(() => undefined);
     const title = String(b.title ?? "").trim().slice(0, 200) || (profile?.podcastName ?? "").trim() || "My podcast";
     const slug = await uniqueSlug(slugify(title));
-    const [s] = await db.insert(hostedShows).values({
+    const make = (tx: Pick<typeof db, "insert">) => tx.insert(hostedShows).values({
       // New shows post to YouTube with each episode unless they untick it (Publishing, 23 Nov 2026). Older shows keep theirs.
       email, slug, title, youtubeMode: "always",
       description: String(b.description ?? "").slice(0, 4000),
@@ -1869,7 +1881,14 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       ownerEmailVerified: email,
       createdAt: now(), updatedAt: now(),
     }).returning();
-    res.status(201).json(s);
+    try {
+      const cap = await showCapOf(email);
+      const [s] = await inTransaction(async (tx) => { await roomForShow(email, cap, tx); return make(tx); });
+      res.status(201).json(s);
+    } catch (err) {
+      if (err instanceof ShowLimitError) return res.status(402).json(refusal(err.limit));
+      throw err;
+    }
   });
 
   app.patch("/api/host/hosting/shows/:id", requireHostSession, async (req, res) => {
@@ -2507,7 +2526,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
     }
     if (!feed.items.length) return res.status(400).json({ message: "That feed has no episodes we can play." });
     const r = await bringInShow(email, url, feed);
-    if ("status" in r) return res.status(r.status).json({ message: r.message });
+    if ("status" in r) { const { status, ...said } = r; return res.status(status).json(said); }
     // The cover art, kept with us (the old host's copy goes when the account does), and where it's listed already.
     const show = await findListings(r.show).catch((err) => { console.warn("Listings on import:", (err as Error).message); return r.show; });
     res.status(201).json({ show, episodes: r.episodes });

@@ -169,15 +169,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "1 podcast show"
+   ],
+   [
+    "li",
     "Free podcast hosting"
    ],
    [
     "li",
-    "Publish to Apple, Spotify and every podcast app"
-   ],
-   [
-    "li",
-    "Ask my show, on your Social Bio Link"
+    "Distribute your podcast to popular directories like Apple Podcasts, Spotify, YouTube, and more."
    ],
    [
     "li",
@@ -211,6 +211,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "4 hours of Studio production a month Live time counts double."
+   ],
+   [
+    "li",
+    "2 podcast shows"
    ],
    [
     "li",
@@ -259,6 +263,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "10 hours of Studio production a month Live time counts double."
+   ],
+   [
+    "li",
+    "3 podcast shows"
    ],
    [
     "li",
@@ -522,7 +530,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Hosting, Social Bio Link and SmartChat Free"
+    "Hosting and your Social Bio Link Free"
    ],
    [
     "li",
@@ -5435,6 +5443,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "Your plan has room for one more. Growth includes 1 show, Scale includes 2, and Pro includes 3."
+   ],
+   [
+    "li",
     "1 Step 1: In the menu, press Podcast."
    ],
    [
@@ -5468,6 +5480,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "h2",
     "If something goes wrong"
+   ],
+   [
+    "dt",
+    "It says your plan includes 1 show."
+   ],
+   [
+    "dd",
+    "You have as many shows as your plan includes. Press See plans to pick a bigger one. On Pro, press Contact us if you need more than 3. Every show you already have keeps working, even if you have more than your plan includes now."
    ],
    [
     "dt",
@@ -6505,6 +6525,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press ⋯ on a recording, then Publish now or Schedule publish…. It shows as Live or Scheduled here."
+   ],
+   [
+    "p",
+    "Watch it, and get help with the description. Open an episode to play it. If it has a video, the video shows above the audio. If the description is empty, we try to write one from what was said and put it in the box. It isn't saved yet. Read it, change what you like, then press Save. Publishing saves it too. Don't want it? Press Clear, or type your own."
    ],
    [
     "p",

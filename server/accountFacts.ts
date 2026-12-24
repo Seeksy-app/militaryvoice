@@ -11,6 +11,7 @@ import type { Express, RequestHandler } from "express";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { db, storage } from "./storage.js";
 import { seesHidden } from "./hiddenMenu.js";
+import { showLimitOf } from "./showLimit.js";
 import { hostedEpisodes, hostedShows, siteSettings } from "../shared/schema.js";
 import { planOf } from "../shared/tokens.js";
 import { LIVE_COUNTS_LINE, studioHours } from "./studioHours.js";
@@ -101,6 +102,11 @@ export async function accountFactsFor(email: string, now = Date.now()): Promise<
       ? `Studio hours this month: ${hm(h.usedMin)} used, with no limit on this account. ${LIVE_COUNTS_LINE}`
       : `Studio hours this month: ${hm(h.usedMin)} of ${hm(h.capMin)} used, ${hm(h.leftMin ?? 0)} left. They come back on ${back}. ${LIVE_COUNTS_LINE} Recording on its own counts its real time. A show that's running is never stopped.`);
   }
+
+  // How many shows their plan includes.
+  const room = await showLimitOf(e).catch(() => undefined);
+  if (room) lines.push(`Podcast shows: ${room.open} open, ${room.max} included.${room.open > room.max ? " They keep every show they have and use them as before; they just can't add another." : ""}`);
+  else if (room === null) lines.push("Podcast shows: no limit on this account.");
 
   // Shows and their episodes.
   const shows = await db.select().from(hostedShows).where(and(eq(hostedShows.email, e), eq(hostedShows.archivedAt, "")));
