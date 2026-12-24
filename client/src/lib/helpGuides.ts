@@ -508,8 +508,9 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "In the menu, press **Guests**, then **Booking page**.", shot: "booking-page-1.webp", alt: "The menu, with Booking page highlighted under Guests" },
       { text: "Press **Connect** beside **Your calendar**.", shot: "booking-page-2.webp", alt: "Booking page, with Connect highlighted beside Your calendar" },
       { text: "Pick your calendar: Google, Outlook or Apple. Follow the steps shown to copy its address, paste it here and press **Connect**.", shot: "booking-page-3.webp", alt: "Google Calendar picked, its address pasted, and Connect highlighted" },
-      { text: "Check the **Off** box beside your booking page, so it reads **On**.", shot: "booking-page-4.webp", alt: "Booking page is off, with its Off box highlighted" },
-      { text: "Press **Edit** beside **Hours and meetings** to set your days, hours, meeting length and the gap between meetings. Press **Save**.", shot: "booking-page-5.webp", alt: "Hours and meetings, with Edit highlighted" },
+      { text: "Check the **Off** box beside **Booking page is off**, so it reads **On**.", shot: "booking-page-4.webp", alt: "Booking page is off, with its Off box highlighted" },
+      { text: "Press **Edit** in the same row.", shot: "booking-page-5.webp", alt: "Booking page is on, with Edit highlighted beside the On box" },
+      { text: "Write your own **Title** and press **Upload a picture**, or keep the ones it starts with. Below them, set your days, hours, meeting length and gap. Press **Save**.", shot: "booking-page-7.webp", alt: "Your page, with Title and Upload a picture highlighted, and a preview beside them" },
       { text: "Press **Copy link**, the small icon beside your link, and send it to your guest. Every guest invite carries it too.", shot: "booking-page-6.webp", alt: "Booking page is on, with the copy button beside the link highlighted" },
     ],
     problems: [

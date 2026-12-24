@@ -37,7 +37,7 @@ export default function HelpGuests() {
         <HelpSection n={2} id="booking" title="Your booking page and calendar">
           <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Booking page</strong>. It sits under <strong>Invite a guest</strong>, and the <strong>Settings</strong> link on Invite a guest goes straight there.</HelpStep>
           <HelpStep k="b">Press <strong>Connect</strong> beside <strong>Your calendar</strong>, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.</HelpStep>
-          <HelpStep k="c">Check the <strong>Off</strong> box to turn your booking page on. It then reads <strong>On</strong>. Press <strong>Edit</strong> beside <strong>Hours and meetings</strong> to set your hours, how long, and the gap between meetings.</HelpStep>
+          <HelpStep k="c">Check the <strong>Off</strong> box to turn your booking page on. It then reads <strong>On</strong>. Press <strong>Edit</strong> next to it to set your title and picture, your hours, how long, and the gap between meetings, then <strong>Save</strong>. The title and picture show only on your booking page.</HelpStep>
         </HelpSection>
 
         <HelpSection n={3} id="find" title="Find guests">

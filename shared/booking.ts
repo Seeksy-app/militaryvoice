@@ -44,6 +44,15 @@ export const DEFAULT_HOURS: WeekHours = {
   sun: { on: false, from: "09:00", to: "17:00" },
 };
 
+/** The booking page's title until the host writes their own (Andrew, 24 Dec: "add option to change the title and image"). */
+export const BOOKING_TITLE = "Book a time with me";
+export const BOOKING_TITLE_MAX = 60;
+/** A title as it's kept: one line, trimmed; "" when it's empty or the default, so the page keeps following the default. */
+export function cleanBookingTitle(v: unknown): string {
+  const t = (typeof v === "string" ? v : "").replace(/[\s\u0000-\u001f\u007f]+/g, " ").trim();
+  return t === BOOKING_TITLE ? "" : t;
+}
+
 /** What the creator's settings screen reads (GET /api/host/booking). The calendar address itself never leaves the server. */
 export interface BookingSetup {
   handle: string;
@@ -56,6 +65,11 @@ export interface BookingSetup {
   gap: number;
   noticeHours: number;
   daysAhead: number;
+  /** "" is the default title, and their profile picture. */
+  title: string;
+  imageUrl: string;
+  /** For the preview: what the page shows of them. */
+  host: { name: string; show: string; photo: string };
   upcoming: HostBooking[];
 }
 export interface HostBooking {
@@ -74,7 +88,9 @@ export interface OpenSlots {
   handle: string;
   name: string;
   show: string;
-  /** null when they have no picture: the page draws initials, never a stock face. */
+  /** The page's own title, or the default. */
+  title: string;
+  /** The page's own picture, else their profile picture. null when there's neither: the page draws initials, never a stock face. */
   photo: string | null;
   length: number;
   hostTz: string;

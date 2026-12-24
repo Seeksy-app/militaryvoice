@@ -14,6 +14,8 @@ import crypto from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
 import ical, { type VEvent } from "node-ical";
+import multer from "multer";
+import sharp from "sharp";
 import { and, asc, eq, gt, like, lt, ne, sql } from "drizzle-orm";
 import { db, inTransaction, schemaIsReady, storage } from "./storage.js";
 import { getSessionEmail } from "./session.js";
@@ -21,9 +23,11 @@ import { seal, unseal } from "./secretBox.js";
 import { buildCalendarLinks, emailShell, EMAIL_BANNERS, sendOneOffEmail } from "./email.js";
 import { liveHandleOf } from "./livePage.js";
 import { roomInviteLink } from "./myStudio.js";
+import { photoUrlOf, uploadPhoto } from "./photoStorage.js";
+import { buildShareCard } from "./shareCard.js";
 import { bioPages, bookingPages, bookings, outboxMail, watchPages, type BookingPageRow, type BookingRow } from "../shared/schema.js";
 import {
-  byGuestDay, calendarAddress, checkHours, DAYS_AHEAD, DEFAULT_HOURS, GAPS, LENGTHS, monthWindow, NOTICE_HOURS, openSlots, parseHours, validZone,
+  BOOKING_TITLE, BOOKING_TITLE_MAX, byGuestDay, calendarAddress, checkHours, cleanBookingTitle, DAYS_AHEAD, DEFAULT_HOURS, GAPS, LENGTHS, monthWindow, NOTICE_HOURS, openSlots, parseHours, validZone,
   type BookingSetup, type CalendarKind, type GuestBooking, type HostBooking, type OpenSlots, type SlotRules, type Span,
 } from "../shared/booking.js";
 import { partsInZone, zonedToUtc, zoneShort } from "../shared/studioSchedule.js";
@@ -35,12 +39,15 @@ const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const norm = (v: unknown) => String(v ?? "").trim().toLowerCase();
 const now = () => new Date().toISOString();
 const str = (v: unknown, n: number) => (typeof v === "string" ? v : "").replace(/\s+/g, " ").trim().slice(0, n);
+/** The robots that read a link for its preview (the same list as server/bioPage.ts and vercel.json). */
+const PREVIEW_BOT = /facebookexternalhit|facebot|twitterbot|slackbot|linkedinbot|whatsapp|telegrambot|discordbot|applebot|redditbot|pinterest|embedly|skypeuripreview|mastodon|bluesky|iframely|vkshare|quora link preview/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** A calendar is read again when the last read is older than this (the cron runs every 5 minutes). */
 const STALE_MS = 4 * MIN;
 /** How long a read may take before we give up on it. */
 const FETCH_MS = 12_000;
 const MAX_ICS_BYTES = 8 * 1024 * 1024;
+const picture = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
 
 // ---------------------------------------------------------------------------------------------------------------
 // The calendar: fetch, parse, keep the busy times only.
@@ -211,7 +218,20 @@ async function bookedSpans(pageId: number, exceptId = 0, q: typeof db = db): Pro
   return rows.filter((r) => r.id !== exceptId).map((r) => [Date.parse(r.start), Date.parse(r.end)] as Span);
 }
 
-function setupOf(p: BookingPageRow, handle: string, upcoming: HostBooking[]): BookingSetup {
+/** A picture this page's own upload made, so Save can't point the page at anything else. */
+function ownPicture(pageId: number, url: string): boolean {
+  const m = /\/(booking\/(\d+)-[0-9a-f]{24}\.jpg)$/.exec(url);
+  return !!m && Number(m[2]) === pageId && url === photoUrlOf(m[1]);
+}
+/** What a visitor sees at the top of the page: their own title and picture, else the defaults. */
+const lookOf = (p: BookingPageRow, who: { photo: string }) => ({ title: p.title || BOOKING_TITLE, photo: p.imageUrl || who.photo });
+
+/** The whole settings answer for a page row. */
+async function setupFor(p: BookingPageRow): Promise<BookingSetup> {
+  const [handle, upcoming, who] = await Promise.all([liveHandleOf(p.email), upcomingOf(p.id), whoIs(p.email)]);
+  return setupOf(p, handle, upcoming, who);
+}
+function setupOf(p: BookingPageRow, handle: string, upcoming: HostBooking[], host: BookingSetup["host"]): BookingSetup {
   return {
     handle,
     url: handle ? `${ORIGIN}/${handle}/book` : "",
@@ -223,6 +243,9 @@ function setupOf(p: BookingPageRow, handle: string, upcoming: HostBooking[]): Bo
     gap: p.gap,
     noticeHours: p.noticeHours,
     daysAhead: p.daysAhead,
+    title: p.title,
+    imageUrl: p.imageUrl,
+    host,
     upcoming,
   };
 }
@@ -358,7 +381,7 @@ export function bookingMail(kind: BookingMailKind, to: "guest" | "host", b: Book
   const pending = to === "guest" && !!questionsUrl && (kind === "booked" || kind === "moved");
   const lines: string[] = [];
   lines.push(`When: ${when}`);
-  if (kind !== "cancelled") lines.push(`Where: online, in ${to === "guest" ? `${who.name}'s` : "your"} Studio${pending ? ` (${meet})` : ""}. It opens in your browser. Nothing to install.`);
+  if (kind !== "cancelled") lines.push(`Where: Virtual${pending ? ` (${meet})` : ""}. It opens in your browser. Nothing to install.`);
   if (to === "host" && b.note && (kind === "booked" || kind === "day")) lines.push(`What they'd like to talk about: ${b.note}`);
   if (to === "host" && kind === "booked") lines.push(`Their email: ${b.guestEmail}`);
   if (kind === "cancelled") lines.push(to === "guest" ? `You can book another time: ${ORIGIN}/${handle}/book` : "That time is open on your booking page again.");
@@ -468,7 +491,7 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     res.setHeader("Cache-Control", "no-store");
     await schemaIsReady();
     const p = await pageOf(me(req));
-    res.json(setupOf(p, await liveHandleOf(p.email), await upcomingOf(p.id)));
+    res.json(await setupFor(p));
   });
 
   app.put("/api/host/booking", requireHostSession, async (req, res) => {
@@ -487,6 +510,17 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
       if ("message" in h) return res.status(400).json({ message: h.message });
       patch.hours = JSON.stringify(h.hours);
     }
+    // The page's own title and picture. They change this page only, never the profile.
+    if (b.title !== undefined) {
+      const title = cleanBookingTitle(b.title);
+      if (title.length > BOOKING_TITLE_MAX) return res.status(400).json({ message: `Keep your title to ${BOOKING_TITLE_MAX} letters.` });
+      patch.title = title;
+    }
+    if (b.imageUrl !== undefined) {
+      const url = String(b.imageUrl ?? "");
+      if (url && url !== p.imageUrl && !ownPicture(p.id, url)) return res.status(400).json({ message: "That picture didn't come through. Upload it again." });
+      patch.imageUrl = url;
+    }
     const pickFrom = (v: unknown, list: readonly number[], msg: string) => {
       const n = Number(v);
       if (!list.includes(n)) throw Object.assign(new Error(msg), { status: 400 });
@@ -503,7 +537,27 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     const [row] = await db.update(bookingPages).set(patch).where(eq(bookingPages.id, p.id)).returning();
     // A wider window or a new zone needs the busy times for it.
     if (row.calBox && (patch.daysAhead || patch.tz)) await refreshCalendar(row).catch(() => undefined);
-    res.json(setupOf(row, await liveHandleOf(row.email), await upcomingOf(row.id)));
+    res.json(await setupFor(row));
+  });
+
+  // A picture for the page, square. It's only stored here: the page shows it once they press Save.
+  app.post("/api/host/booking/image", requireHostSession, picture.single("file"), async (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    if (!req.file) return res.status(400).json({ message: "Choose a picture." });
+    await schemaIsReady();
+    const p = await pageOf(me(req));
+    let img: Buffer;
+    try {
+      img = await sharp(req.file.buffer).rotate().resize(800, 800, { fit: "cover", position: "attention" }).flatten({ background: "#ffffff" }).jpeg({ quality: 88 }).toBuffer();
+    } catch {
+      return res.status(400).json({ message: "We couldn't read that picture. Try a JPG or PNG." });
+    }
+    try {
+      res.json({ url: await uploadPhoto(`booking/${p.id}-${crypto.randomBytes(12).toString("hex")}.jpg`, img, "image/jpeg") });
+    } catch (err) {
+      console.error(`Booking page ${p.id}: picture not stored: ${(err as Error).message}`);
+      res.status(502).json({ message: "We couldn't save that picture. Try again in a minute." });
+    }
   });
 
   app.post("/api/host/booking/calendar", requireHostSession, async (req, res) => {
@@ -523,7 +577,7 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     let busy: Span[];
     try { busy = busyFromIcs(text, t - DAY, t + (p.daysAhead + 2) * DAY, p.tz); } catch { return res.status(400).json({ message: "We couldn't read that calendar. Check the address and try again." }); }
     const [row] = await db.update(bookingPages).set({ calKind: got.kind, calBox: seal(got.url), calCheckedAt: new Date(t).toISOString(), calError: "", busy: JSON.stringify(busy), updatedAt: now() }).where(eq(bookingPages.id, p.id)).returning();
-    res.json(setupOf(row, await liveHandleOf(row.email), await upcomingOf(row.id)));
+    res.json(await setupFor(row));
   });
 
   app.delete("/api/host/booking/calendar", requireHostSession, async (req, res) => {
@@ -531,7 +585,7 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     await schemaIsReady();
     const p = await pageOf(me(req));
     const [row] = await db.update(bookingPages).set({ calKind: "", calBox: "", calCheckedAt: "", calError: "", busy: "[]", updatedAt: now() }).where(eq(bookingPages.id, p.id)).returning();
-    res.json(setupOf(row, await liveHandleOf(row.email), await upcomingOf(row.id)));
+    res.json(await setupFor(row));
   });
 
   app.post("/api/host/booking/:id/cancel", requireHostSession, async (req, res) => {
@@ -543,7 +597,7 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     if (!b) return res.status(404).json({ message: "That booking isn't there any more." });
     await inviteTime(b, p.tz);
     await tellBoth("cancelled", b, p, await liveHandleOf(p.email));
-    res.json(setupOf(p, await liveHandleOf(p.email), await upcomingOf(p.id)));
+    res.json(await setupFor(p));
   });
 
   // ---- The public page ----------------------------------------------------------------------------------------
@@ -564,11 +618,11 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     const t = Date.now();
     const slots = openSlots(rulesOf(p), busy, t, win[0], win[1]);
     const ahead = openSlots(rulesOf(p), busy, t, t, t + p.daysAhead * DAY);
-    const who = await whoIs(p.email);
+    const who = await whoIs(p.email), look = lookOf(p, who);
     // ?invite=<token> from the host's guest invite: their name for the form, and whether it's booked already.
     const inv = await inviteByToken(req.query.invite, p.email);
     const invite = inv ? { guestName: inv.guestName, booked: !!(await activeBookingOf(inv.id)) } : null;
-    const out: OpenSlots = { handle: owner.handle, name: who.name, show: who.show, photo: who.photo || null, length: p.length, hostTz: p.tz, tz, month, days: byGuestDay(slots, tz), firstOpen: ahead.length ? partsInZone(new Date(ahead[0]), tz).date : null, bookedOut: ahead.length === 0, invite };
+    const out: OpenSlots = { handle: owner.handle, name: who.name, show: who.show, title: look.title, photo: look.photo || null, length: p.length, hostTz: p.tz, tz, month, days: byGuestDay(slots, tz), firstOpen: ahead.length ? partsInZone(new Date(ahead[0]), tz).date : null, bookedOut: ahead.length === 0, invite };
     res.json(out);
   });
 
@@ -657,6 +711,42 @@ export function registerBooking(app: Express, requireHostSession: RequestHandler
     if (b) await inviteTime(b, got.p.tz);
     if (b) await tellBoth("cancelled", b, got.p, got.handle).catch((err: Error) => console.error(`Booking ${b.id}: emails failed: ${err.message}`));
     res.json(guestView(b ?? got.b, got.handle, await whoIs(got.p.email), await inviteById((b ?? got.b).inviteId)));
+  });
+
+  // ---- Link previews: Slack, iMessage, Facebook, LinkedIn, X ----------------------------------------------------
+  // Only the preview robots come here (vercel.json sends their user agents). A page with its own title or picture shows
+  // them; any other page keeps the site's usual card, as before.
+  const customPage = async (handle: string) => {
+    const owner = await ownerOf(handle);
+    const [p] = owner ? await db.select().from(bookingPages).where(eq(bookingPages.email, owner.email)).limit(1) : [];
+    return owner && p?.on && (p.title || p.imageUrl) ? { handle: owner.handle, p } : null;
+  };
+  app.get("/og/book/:handle.jpg", async (req, res) => {
+    await schemaIsReady();
+    const got = await customPage(String(req.params.handle));
+    if (!got) return res.status(404).end();
+    const who = await whoIs(got.p.email), look = lookOf(got.p, who);
+    const jpg = await buildShareCard({ podcastName: look.title, hostName: "", subline: `with ${who.name}`, whenLabel: "Pick a time", photoUrl: look.photo || undefined, eyebrow: "Virtual meeting", footer: `militaryvoices.io/${got.handle}/book` }, "wide");
+    res.setHeader("Content-Type", "image/jpeg");
+    res.setHeader("Cache-Control", "public, max-age=3600, s-maxage=3600");
+    res.end(jpg);
+  });
+  app.get("/:handle/book", async (req, res, next) => {
+    if (!PREVIEW_BOT.test(String(req.get("user-agent") ?? ""))) return next();
+    await schemaIsReady();
+    const got = await customPage(String(req.params.handle)).catch(() => null);
+    if (!got) {
+      if (!process.env.VERCEL) return next();
+      const html = await fetch(`https://${req.get("host")}/index.html`).then((r) => (r.ok ? r.text() : "")).catch(() => "");
+      res.setHeader("Content-Type", "text/html; charset=utf-8");
+      return res.end(html || "<!doctype html><title>MilitaryVoices.io</title>");
+    }
+    const who = await whoIs(got.p.email), look = lookOf(got.p, who);
+    const title = escHtml(look.title), desc = escHtml(`Pick a time with ${who.name}. ${got.p.length} minutes, virtual.`);
+    const url = `${ORIGIN}/${got.handle}/book`, img = `${ORIGIN}/og/book/${got.handle}.jpg?v=${encodeURIComponent(got.p.updatedAt)}`;
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=300, s-maxage=600");
+    res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8" /><title>${title}</title><meta name="description" content="${desc}" /><meta property="og:type" content="website" /><meta property="og:site_name" content="MilitaryVoices.io" /><meta property="og:title" content="${title}" /><meta property="og:description" content="${desc}" /><meta property="og:url" content="${url}" /><meta property="og:image" content="${img}" /><meta property="og:image:width" content="1200" /><meta property="og:image:height" content="630" /><meta name="twitter:card" content="summary_large_image" /><meta name="twitter:title" content="${title}" /><meta name="twitter:description" content="${desc}" /><meta name="twitter:image" content="${img}" /></head><body><h1>${title}</h1><p>${desc}</p></body></html>`);
   });
 
   // ---- /<handle>/meet: always the host's current Studio guest link -------------------------------------------

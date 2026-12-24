@@ -497,9 +497,10 @@ Give guests one link where they pick a time you're free. Times already busy in y
 1 Step 1: In the menu, press Guests, then Booking page.
 2 Step 2: Press Connect beside Your calendar.
 3 Step 3: Pick your calendar: Google, Outlook or Apple. Follow the steps shown to copy its address, paste it here and press Connect.
-4 Step 4: Check the Off box beside your booking page, so it reads On.
-5 Step 5: Press Edit beside Hours and meetings to set your days, hours, meeting length and the gap between meetings. Press Save.
-6 Step 6: Press Copy link, the small icon beside your link, and send it to your guest. Every guest invite carries it too.
+4 Step 4: Check the Off box beside Booking page is off, so it reads On.
+5 Step 5: Press Edit in the same row.
+6 Step 6: Write your own Title and press Upload a picture, or keep the ones it starts with. Below them, set your days, hours, meeting length and gap. Press Save.
+7 Step 7: Press Copy link, the small icon beside your link, and send it to your guest. Every guest invite carries it too.
 If something goes wrong
 Your calendar won't connect Copy the address the steps name, such as Secret address in iCal format, not the public one.
 A guest booked a time you're busy Connect your calendar, so busy times come off.
@@ -1379,7 +1380,7 @@ f When your guest answers, we email you their answers. They're also under Your i
 2 Your booking page and calendar
 a In the menu, press Guests to open it, then press Booking page. It sits under Invite a guest, and the Settings link on Invite a guest goes straight there.
 b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
-c Check the Off box to turn your booking page on. It then reads On. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings.
+c Check the Off box to turn your booking page on. It then reads On. Press Edit next to it to set your title and picture, your hours, how long, and the gap between meetings, then Save. The title and picture show only on your booking page.
 3 Find guests
 a In the menu, press Guests to open it, then press Find guests.
 b Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.

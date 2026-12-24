@@ -1109,9 +1109,9 @@ const switchScenes = {
 const bookingDay = (on) => ({ on, from: "09:00", to: "17:00" });
 let booking;
 const bookingFresh = () => ({
-  handle: "thedemoshow", url: "https://www.militaryvoices.io/book/thedemoshow", on: false, calendar: null, tz: "America/New_York",
+  handle: "thedemoshow", url: "https://www.militaryvoices.io/thedemoshow/book", on: false, calendar: null, tz: "America/New_York",
   hours: { mon: bookingDay(true), tue: bookingDay(true), wed: bookingDay(true), thu: bookingDay(true), fri: bookingDay(true), sat: bookingDay(false), sun: bookingDay(false) },
-  length: 30, gap: 15, noticeHours: 24, daysAhead: 30, upcoming: [],
+  length: 30, gap: 15, noticeHours: 24, daysAhead: 30, title: "", imageUrl: "", host: { name: "Demo Host", show: "The Demo Show", photo: "" }, upcoming: [],
 });
 const bookingPage = {
   slug: "booking-page",
@@ -1157,8 +1157,14 @@ const bookingPage = {
 
     await page.getByText("Your booking page is on").first().waitFor({ state: "hidden", timeout: 15000 }).catch(() => {});
     await shoot("booking-page-5.webp", { area: await box(), marks: await mark(page.getByTestId("booking-edit")) });
-    await shootPhone("booking-page-5.webp", { around: page.getByTestId("booking-hours-row"), marks: [page.getByTestId("booking-edit")] });
+    await shootPhone("booking-page-5.webp", { around: page.getByTestId("booking-page-row"), marks: [page.getByTestId("booking-edit")] });
     await shoot("booking-page-6.webp", { area: await box(), marks: await mark(page.getByRole("button", { name: "Copy link" })) });
+
+    await page.getByTestId("booking-edit").click();
+    await page.getByTestId("booking-title").waitFor();
+    await page.getByTestId("booking-title").fill("Come on The Demo Show");
+    await page.waitForTimeout(400);
+    await shoot("booking-page-7.webp", { area: await box(), marks: await mark(page.getByTestId("booking-title"), page.getByTestId("booking-image-upload")), phoneFocus: [0, 1] });
   },
 };
 

@@ -52,6 +52,9 @@ async function ensureBucket(): Promise<void> {
   return bucketReady;
 }
 
+/** The address uploadPhoto gives this file name: to check that a saved picture is one we stored. */
+export const photoUrlOf = (filename: string): string => getClient().storage.from(BUCKET).getPublicUrl(filename).data.publicUrl;
+
 /** Upload a processed JPEG buffer to Supabase Storage and return its public URL. */
 export async function uploadPhoto(filename: string, buffer: Buffer, contentType = "image/jpeg"): Promise<string> {
   await ensureBucket();

@@ -464,9 +464,9 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Set up your booking page and calendar",
-    summary: "In the menu, open Guests, then press Booking page: connect Google, Outlook or Apple, turn the page on, and set your hours.",
+    summary: "In the menu, open Guests, then press Booking page: connect Google, Outlook or Apple, turn the page on, set your hours, and give it your own title and picture.",
     href: "/help/booking-page",
-    keywords: "booking page calendar connect google outlook apple hours availability schedule meeting length gap guests menu integrations settings",
+    keywords: "booking page calendar connect google outlook apple hours availability schedule meeting length gap guests menu integrations settings title picture photo image change name virtual",
     audience: "podcasters",
     category: "growing",
   },

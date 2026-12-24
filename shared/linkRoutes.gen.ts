@@ -671,6 +671,17 @@ export const VERCEL_REWRITES: VercelRule[] = [
   ]
  },
  {
+  "source": "/:handle/book",
+  "destination": "/api",
+  "has": [
+   {
+    "type": "header",
+    "key": "user-agent",
+    "value": "(?i).*(facebookexternalhit|facebot|twitterbot|slackbot|linkedinbot|whatsapp|telegrambot|discordbot|applebot|redditbot|pinterest|embedly|skypeuripreview|mastodon|bluesky|iframely|vkshare|quora link preview).*"
+   }
+  ]
+ },
+ {
   "source": "/:handle",
   "destination": "/api",
   "has": [

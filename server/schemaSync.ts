@@ -85,20 +85,8 @@ export function schemaFingerprint(): string {
   parts.push("bootstrap:studio-v2");
   parts.push("bootstrap:broadcasts-v2");
   parts.push("bootstrap:rls-new-tables-v1");
-  parts.push("bootstrap:booking-title-image-v1");
   return createHash("sha1").update(parts.join("|")).digest("hex").slice(0, 16);
 }
-
-/**
- * Columns that go to the database one release before the code that reads them. Drizzle asks for every column in
- * shared/schema.ts, so a column added there and read in the same release breaks the whole table for a moment on any
- * server that starts while another is still adding it (Engineering, 23 Dec). Nothing in the app reads these yet.
- */
-const AHEAD = [
-  // The booking page's own title and image (Andrew, 24 Dec). "" means the defaults: "Book a time with me", their photo.
-  `ALTER TABLE "booking_pages" ADD COLUMN IF NOT EXISTS "title" text DEFAULT '' NOT NULL`,
-  `ALTER TABLE "booking_pages" ADD COLUMN IF NOT EXISTS "image_url" text DEFAULT '' NOT NULL`,
-];
 
 export async function ensureSchema(sql: Sql): Promise<SchemaSyncReport> {
   const report: SchemaSyncReport = { tablesCreated: [], columnsAdded: [], indexesCreated: [] };
@@ -162,7 +150,6 @@ export async function ensureSchema(sql: Sql): Promise<SchemaSyncReport> {
     }
   }
 
-  for (const ddl of AHEAD) await sql.unsafe(ddl);
   await realignSequences(sql);
   await rlsOnNewTables(sql);
   return report;

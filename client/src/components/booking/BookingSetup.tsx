@@ -1,20 +1,22 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, CalendarDays, ChevronDown, Clock, Copy, ExternalLink, Globe, Lock, Video } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChevronDown, Clock, Copy, ExternalLink, Globe, ImagePlus, Loader2, Lock, Video } from "lucide-react";
 import { IconTile } from "@/components/ui/icon-tile";
-import { DAYS, DAYS_AHEAD, GAPS, LENGTHS, NOTICE_HOURS, type BookingSetup as Setup, type CalendarKind, type Day, type WeekHours } from "@shared/booking";
+import { BOOKING_TITLE, BOOKING_TITLE_MAX, DAYS, DAYS_AHEAD, GAPS, LENGTHS, NOTICE_HOURS, type BookingSetup as Setup, type CalendarKind, type Day, type WeekHours } from "@shared/booking";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { showGuide } from "@/components/Guide";
+import { PhotoCropDialog } from "@/components/PhotoCropDialog";
 import { SaveAsTemplate, TemplatesPicker, type Template } from "./BookingTemplates";
-import { Box, CAL_NAME, CalIcon, HALF_HOURS, Note, SelectBox, Radio, Seg, dayIn, field, hhmmLabel, link, navyBtn, timeIn, zoneName, zoneOptions } from "./bookingUi";
+import { Box, CAL_NAME, CalIcon, HALF_HOURS, HostFace, Note, SelectBox, Radio, Seg, dayIn, field, hhmmLabel, link, navyBtn, quietBtn, timeIn, zoneName, zoneOptions } from "./bookingUi";
 
 /**
  * The creator's booking page settings (Andrew approved the mockup, 29 Nov: "they all look good, A everywhere"): their
  * calendar (a read-only address, stored sealed), when they're free, the meeting, and who's booked. Since 18 Dec they're
  * the "Calendar & booking page" rows in Settings → Integrations (Andrew: "I had a hard time finding the calendar
  * settings. I would move that to settings under integrations"), each row with what's true now and one button that
- * opens its settings. The page itself is militaryvoices.io/<handle>/book.
+ * opens its settings. Since 24 Dec the page and its hours are one row (Andrew: "combine Booking Page and Hours/Meetings
+ * as one ... add option to change the title and image"), with On beside Edit. The page itself is militaryvoices.io/<handle>/book.
  */
 
 const DAY_NAME: Record<Day, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
@@ -70,16 +72,16 @@ function Part({ title, sub, children }: { title: string; sub?: string; children:
 }
 
 /** One row of the section, like the other Integrations rows; the line wraps on a phone instead of cutting off. */
-function Row({ icon, name, line, right, children, testId }: { icon: ReactNode; name: ReactNode; line: ReactNode; right?: ReactNode; children?: ReactNode; testId?: string }) {
+function Row({ icon, name, line, right, below, children, testId }: { icon: ReactNode; name: ReactNode; line: ReactNode; right?: ReactNode; /** The controls go under the words on a phone. */ below?: boolean; children?: ReactNode; testId?: string }) {
   return (
     <div className="px-4 py-3.5 sm:px-5" data-testid={testId}>
-      <div className="flex items-center gap-3.5">
+      <div className={`flex items-center gap-3.5 ${below ? "flex-wrap sm:flex-nowrap" : ""}`}>
         <span className="flex w-10 shrink-0 justify-center sm:w-12">{icon}</span>
-        <div className="min-w-0 flex-1">
+        <div className={`min-w-0 flex-1 ${below ? "basis-[calc(100%-3.5rem)] sm:basis-0" : ""}`}>
           <p className="text-sm font-semibold text-foreground">{name}</p>
           <div className="text-sm text-muted-foreground [text-wrap:pretty]">{line}</div>
         </div>
-        {right && <div className="shrink-0">{right}</div>}
+        {right && <div className={`shrink-0 ${below ? "w-full pl-[3.375rem] sm:w-auto sm:pl-0" : ""}`}>{right}</div>}
       </div>
       {children}
     </div>
@@ -104,8 +106,9 @@ function hoursLine(s: Setup): string {
   return `${when} · ${s.length} minutes · ${s.gap === 0 ? "no gap" : `${s.gap} minute gap`}`;
 }
 
-type Draft = Pick<Setup, "tz" | "hours" | "length" | "gap" | "noticeHours" | "daysAhead">;
-const draftOf = (s: Setup): Draft => ({ tz: s.tz, hours: s.hours, length: s.length, gap: s.gap, noticeHours: s.noticeHours, daysAhead: s.daysAhead });
+type Draft = Pick<Setup, "title" | "imageUrl" | "tz" | "hours" | "length" | "gap" | "noticeHours" | "daysAhead">;
+/** The form. The title box starts with the words guests see now; emptied, Save puts the default back. */
+const draftOf = (s: Setup): Draft => ({ title: s.title || BOOKING_TITLE, imageUrl: s.imageUrl || "", tz: s.tz, hours: s.hours, length: s.length, gap: s.gap, noticeHours: s.noticeHours, daysAhead: s.daysAhead });
 
 export function BookingSetup() {
   const { toast } = useToast();
@@ -119,18 +122,21 @@ export function BookingSetup() {
   useEffect(() => { if (s && !draft) setDraft(draftOf(s)); }, [s, draft]);
   const [editOpen, setEditOpen] = useState(false);
   const [listOpen, setListOpen] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const dirty = !!(s && draft && JSON.stringify(draftOf(s)) !== JSON.stringify(draft));
 
   const save = useMutation({
     mutationFn: async (body: Partial<Draft> & { on?: boolean }) => (await apiRequest("PUT", "/api/host/booking", body)).json() as Promise<Setup>,
-    onSuccess: (v, body) => { put(v); if (body.on === undefined) { setDraft(draftOf(v)); setApplied(null); toast({ title: "Saved", description: "Guests see the new times now." }); } },
+    // On and Off send nothing but that: a half-made change stays in the form, unsaved.
+    onSuccess: (v, body) => { put(v); if (body.on === undefined) { setDraft((d) => (d === body ? draftOf(v) : d)); setApplied(null); toast({ title: "Saved", description: "Guests see it on your booking page now." }); } },
     onError: (e: Error) => toast({ title: "Not saved", description: e.message, variant: "destructive" }),
   });
 
   if (isLoading || !draft) return <div className="px-5 py-4 text-sm text-muted-foreground" data-testid="booking-setup">{error ? (error as Error).message : "Loading your booking page…"}</div>;
   if (!s) return null;
-  const set = (p: Partial<Draft>) => setDraft({ ...draft, ...p });
+  const set = (p: Partial<Draft>) => setDraft((d) => ({ ...(d ?? draft), ...p }));
   const setDay = (d: Day, p: Partial<WeekHours[Day]>) => set({ hours: { ...draft.hours, [d]: { ...draft.hours[d], ...p } } });
+  const saving = save.isPending && save.variables?.on === undefined;
   const pretty = s.url.replace(/^https?:\/\//, "");
   const pick = (t: Template) => { setApplied({ name: t.name, before: applied?.before ?? draft }); setDraft({ ...draft, hours: t.hours, length: t.length, gap: t.gap, noticeHours: t.noticeHours, daysAhead: t.daysAhead }); };
   const copy = () => { navigator.clipboard?.writeText(s.url).then(() => toast({ title: "Link copied" }), () => undefined); };
@@ -143,31 +149,32 @@ export function BookingSetup() {
 
       <Row
         testId="booking-page-row"
+        below
         icon={<IconTile icon={CalendarCheck} />}
         name={s.on ? "Booking page is on" : "Booking page is off"}
-        line={<span className="inline-flex max-w-full items-center gap-1"><span className="min-w-0 break-all" data-testid="booking-url">{pretty}</span>
-          <button type="button" onClick={copy} className="shrink-0 rounded-md p-1 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Copy link"><Copy className="h-3.5 w-3.5" /></button>
-          <a href={s.url} target="_blank" rel="noreferrer" className="shrink-0 rounded-md p-1 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Open your booking page"><ExternalLink className="h-3.5 w-3.5" /></a></span>}
-        right={
+        line={<>
+          <span className="flex max-w-full items-center gap-1"><span className="min-w-0 [overflow-wrap:anywhere]" data-testid="booking-url">{pretty.split("/").map((x, i) => <Fragment key={i}>{i > 0 && <>/<wbr /></>}{x}</Fragment>)}</span>
+            <button type="button" onClick={copy} className="shrink-0 rounded-md p-1 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Copy link"><Copy className="h-3.5 w-3.5" /></button>
+            <a href={s.url} target="_blank" rel="noreferrer" className="shrink-0 rounded-md p-1 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Open your booking page"><ExternalLink className="h-3.5 w-3.5" /></a></span>
+          <span className="block" data-testid="booking-hours-line">{hoursLine(s).split(" · ").map((x, i) => <Fragment key={i}>{i > 0 && " · "}<span className={i > 0 ? "whitespace-nowrap" : ""}>{x}</span></Fragment>)}</span>
+        </>}
+        right={<div className="flex items-center gap-4">
           <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold" data-testid="booking-on">
-            <input type="checkbox" className="sr-only" checked={s.on} disabled={save.isPending} onChange={(e) => save.mutate({ on: e.target.checked }, { onSuccess: (v) => toast({ title: v.on ? "Your booking page is on" : "Your booking page is off", description: v.on ? pretty : "No one can book a time until you turn it back on." }) })} />
-            <Box on={s.on} />{s.on ? "On" : "Off"}
+            <input type="checkbox" className="peer sr-only" checked={s.on} disabled={save.isPending} onChange={(e) => save.mutate({ on: e.target.checked }, { onSuccess: (v) => toast({ title: v.on ? "Your booking page is on" : "Your booking page is off", description: v.on ? pretty : "No one can book a time until you turn it back on." }) })} />
+            <span className="rounded-[5px] peer-focus-visible:ring-2 peer-focus-visible:ring-[#053877]/40"><Box on={s.on} /></span>{s.on ? "On" : "Off"}
           </label>
-        }
-      />
-
-      <Row
-        testId="booking-hours-row"
-        icon={<IconTile icon={Clock} />}
-        name="Hours and meetings"
-        line={hoursLine(s)}
-        right={<OpenBtn open={editOpen} label="Edit" onClick={() => setEditOpen((v) => !v)} testId="booking-edit" />}
+          <OpenBtn open={editOpen} label="Edit" onClick={() => setEditOpen((v) => !v)} testId="booking-edit" />
+        </div>}
       >
         {editOpen && <div className="mt-4">
+        <Part title="Your page" sub="What guests see at the top.">
+          <Look s={s} draft={draft} set={set} uploading={uploading} setUploading={setUploading} />
+        </Part>
+
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pb-4 pt-4" data-testid="booking-templates-row">
           <TemplatesPicker onPick={pick} />
           {applied ? (
-            <p className="text-sm [text-wrap:pretty]" data-testid="booking-template-applied">Filled from <b>{applied.name}</b>. Save to make it live. <button type="button" onClick={() => { setDraft(applied.before); setApplied(null); }} className={link} data-testid="booking-template-undo">Undo</button></p>
+            <p className="text-sm [text-wrap:pretty]" data-testid="booking-template-applied">Filled from <b>{applied.name}</b>. Save to make it live. <button type="button" onClick={() => { setDraft({ ...applied.before, title: draft.title, imageUrl: draft.imageUrl }); setApplied(null); }} className={link} data-testid="booking-template-undo">Undo</button></p>
           ) : <p className="text-[13px] text-muted-foreground [text-wrap:pretty]">Switch between saved hours and meeting settings.</p>}
         </div>
 
@@ -210,7 +217,7 @@ export function BookingSetup() {
         </Part>
 
         <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-          <button type="button" onClick={() => save.mutate(draft)} disabled={!dirty || save.isPending} className={navyBtn} data-testid="booking-save">{save.isPending ? "Saving…" : "Save"}</button>
+          <button type="button" onClick={() => save.mutate(draft)} disabled={!dirty || save.isPending || uploading} className={navyBtn} data-testid="booking-save">{saving ? "Saving…" : "Save"}</button>
           <SaveAsTemplate settings={{ hours: draft.hours, length: draft.length, gap: draft.gap, noticeHours: draft.noticeHours, daysAhead: draft.daysAhead }} />
           {dirty ? <Note>You have changes to save.</Note> : <Note>Put it on your Social Bio Link: add Book a meeting, then pick "My MilitaryVoices booking page".</Note>}
         </div>
@@ -227,6 +234,70 @@ export function BookingSetup() {
       >
         {listOpen && booked.length > 0 && <Upcoming s={s} onSet={put} />}
       </Row>
+    </div>
+  );
+}
+
+/**
+ * The page's own title and picture, with the top of the page as guests will see it. The picture is stored as soon as
+ * it's cropped, but nothing changes for guests until Save. Neither touches their profile.
+ */
+function Look({ s, draft, set, uploading, setUploading }: { s: Setup; draft: Draft; set: (p: Partial<Draft>) => void; uploading: boolean; setUploading: (v: boolean) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+  const host = s.host ?? { name: "", show: "", photo: "" };
+  const face = draft.imageUrl || host.photo;
+  const done = () => { if (cropSrc) URL.revokeObjectURL(cropSrc); setCropSrc(null); if (input.current) input.current.value = ""; };
+  const choose = (file: File) => {
+    setErr("");
+    const src = URL.createObjectURL(file), img = new Image();
+    const no = (msg: string) => { URL.revokeObjectURL(src); setErr(msg); if (input.current) input.current.value = ""; };
+    img.onload = () => (Math.min(img.naturalWidth, img.naturalHeight) < 120 ? no(`That picture is only ${img.naturalWidth} × ${img.naturalHeight}. Pick a bigger one.`) : setCropSrc(src));
+    img.onerror = () => no("We couldn't read that picture. Try a JPG or PNG.");
+    img.src = src;
+  };
+  const upload = async (blob: Blob) => {
+    done(); setErr(""); setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", blob, "picture.jpg");
+      const r = await fetch("/api/host/booking/image", { method: "POST", body: fd, credentials: "include" });
+      const j = (await r.json().catch(() => ({}))) as { url?: string; message?: string };
+      if (!r.ok || !j.url) throw new Error(j.message || "That picture didn't upload. Try again.");
+      set({ imageUrl: j.url });
+    } catch (e) { setErr((e as Error).message); } finally { setUploading(false); }
+  };
+  return (
+    <div className="grid gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1fr)_16rem]">
+      <div className="space-y-5">
+        <div>
+          <label className="block text-sm font-semibold" htmlFor="booking-title">Title</label>
+          <input id="booking-title" className={`${field} mt-1.5 max-w-md`} value={draft.title} maxLength={BOOKING_TITLE_MAX} placeholder={BOOKING_TITLE} onChange={(e) => set({ title: e.target.value })} data-testid="booking-title" />
+          <p className="mt-1.5 text-[13px] text-muted-foreground [text-wrap:pretty]">Up to {BOOKING_TITLE_MAX} letters. Leave it empty for "{BOOKING_TITLE}".</p>
+        </div>
+        <div>
+          <p className="text-sm font-semibold">Picture</p>
+          <input ref={input} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) choose(f); }} data-testid="booking-image-input" />
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button type="button" onClick={() => input.current?.click()} disabled={uploading} className={quietBtn} data-testid="booking-image-upload">{uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}{uploading ? "Uploading…" : "Upload a picture"}</button>
+            {draft.imageUrl && !uploading && <button type="button" onClick={() => { setErr(""); set({ imageUrl: "" }); }} className={`text-sm ${link}`} data-testid="booking-image-reset">{host.photo ? "Use my profile picture" : "Take it off"}</button>}
+          </div>
+          {err && <p className="mt-2 text-[13px] text-[#b42318] dark:text-[#fda29b]" role="alert" data-testid="booking-image-error">{err}</p>}
+          <p className="mt-1.5 text-[13px] text-muted-foreground [text-wrap:pretty]">{draft.imageUrl ? "Only on your booking page. Your profile picture stays the same." : host.photo ? "Showing your profile picture." : "No picture yet, so guests see your initials."}</p>
+        </div>
+      </div>
+      <div>
+        <p className="mb-1.5 text-[13px] text-muted-foreground">Preview</p>
+        <div className="rounded-xl border border-border p-4" data-testid="booking-preview">
+          <HostFace photo={face} name={host.name} />
+          <p className="mt-3 text-sm text-muted-foreground">{host.name}{host.show && host.show !== host.name ? <span className="block">{host.show}</span> : null}</p>
+          <p className="break-words text-xl font-bold tracking-tight text-[#000741] [text-wrap:balance] dark:text-white" data-testid="booking-preview-title">{draft.title.trim() || BOOKING_TITLE}</p>
+          <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground"><Clock className="h-4 w-4 shrink-0" />{draft.length} minutes</p>
+          <p className="mt-1.5 flex items-center gap-2 text-sm text-muted-foreground"><Video className="h-4 w-4 shrink-0" />Virtual</p>
+        </div>
+      </div>
+      <PhotoCropDialog kind="page" open={!!cropSrc} imageSrc={cropSrc} onCancel={done} onConfirm={(b) => void upload(b)} />
     </div>
   );
 }

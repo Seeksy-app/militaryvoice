@@ -11,8 +11,9 @@ interface Props {
   imageSrc: string | null;
   onCancel: () => void;
   onConfirm: (blob: Blob) => void;
-  /** "cover": a podcast's square cover art (square frame, 1400 to 3000 pixels out, as Apple asks). Default: a round photo. */
-  kind?: "photo" | "cover";
+  /** "cover": a podcast's square cover art (square frame, 1400 to 3000 pixels out, as Apple asks). "page": a round picture for one page,
+   *  so no Directory or Lineup sizes. Default: a round profile photo. */
+  kind?: "photo" | "cover" | "page";
   /** A line under the frame, e.g. when reframing a photo that was saved cropped. */
   note?: string;
 }
@@ -120,9 +121,9 @@ export function PhotoCropDialog({ open, imageSrc, onCancel, onConfirm, kind = "p
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{cover ? "Crop your cover" : "Frame your photo"}</DialogTitle>
+          <DialogTitle>{cover ? "Crop your cover" : kind === "page" ? "Frame your picture" : "Frame your photo"}</DialogTitle>
           <DialogDescription>
-            {cover ? "Drag to place it in the square and use the slider to zoom. Slide left to fit all of it." : "Drag to move it. Slide left to see more of you."}
+            {cover ? "Drag to place it in the square and use the slider to zoom. Slide left to fit all of it." : kind === "page" ? "Drag to move it. Slide left to fit all of it." : "Drag to move it. Slide left to see more of you."}
           </DialogDescription>
         </DialogHeader>
 
@@ -168,7 +169,7 @@ export function PhotoCropDialog({ open, imageSrc, onCancel, onConfirm, kind = "p
           </div>
         )}
 
-        {!cover && imageSrc && croppedArea && media && (
+        {kind === "photo" && imageSrc && croppedArea && media && (
           <div className="flex items-end gap-4 border-t border-border pt-3" data-testid="crop-previews">
             <span className="mr-auto self-center text-xs font-semibold text-muted-foreground">How it looks</span>
             <Preview src={imageSrc} area={croppedArea} media={media} size={56} fill={fill} label="Profile" />
@@ -185,7 +186,7 @@ export function PhotoCropDialog({ open, imageSrc, onCancel, onConfirm, kind = "p
             Cancel
           </Button>
           <Button type="button" onClick={handleUse} disabled={busy || !croppedArea} data-testid="button-crop-use">
-            {busy ? "Applying…" : cover ? "Use this cover" : "Use this photo"}
+            {busy ? "Applying…" : cover ? "Use this cover" : kind === "page" ? "Use this picture" : "Use this photo"}
           </Button>
         </DialogFooter>
       </DialogContent>

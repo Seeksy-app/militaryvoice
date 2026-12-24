@@ -20,6 +20,8 @@ const TO_GUEST = [
   "Open the Studio: https://www.militaryvoices.io/sample-show/meet",
 ];
 const TO_HOST = ["In an hour: you're meeting Sample Guest", "", "Where: online, in your Studio. It opens in your browser. Nothing to install.", "", "Open the Studio: https://www.militaryvoices.io/sample-show/meet"];
+// Since 24 Dec Where reads "Virtual" in both copies; older mail keeps the old words.
+const now24 = (lines: string[]) => lines.map((l) => l.replace(/^Where: .* Studio\./, "Where: Virtual."));
 const ASK = "Thanks, that was fun. When does the episode air, and is there a link I can share?";
 const reply = (lines: string[], subject = `Re: ${REMINDER}`) => mail({ subject, bodyText: `${ASK}\n\n${quote(lines)}` });
 const quotedOf = (m: InboundEmailRow) => m.bodyText.slice(stripQuoted(m.bodyText).length);
@@ -49,6 +51,11 @@ test("an answer about Radio never goes out while Radio is off and nobody asked",
 test("a guest's reply to a booking email carries the show's address", () => {
   const m = reply(TO_GUEST);
   assert.deepEqual(guestReplyOf(m, quotedOf(m)), { handle: "sample-show", token: "AbCdEfGh12345678abcdEF-" });
+  const since = reply(now24(TO_GUEST));
+  assert.deepEqual(guestReplyOf(since, quotedOf(since)), { handle: "sample-show", token: "AbCdEfGh12345678abcdEF-" });
+  // Their mail app dropped the links: still a guest, show unknown.
+  const bare = reply(now24(TO_GUEST).map((l) => l.replace(/https:\S+/g, "")));
+  assert.deepEqual(guestReplyOf(bare, quotedOf(bare)), { handle: "", token: "" });
   // A cancelled time has the booking page only; the subject may be changed; some mail apps don't mark the quote.
   assert.equal(guestReplyOf(mail({ subject: "Re: question" }), "> You can book another time: https://militaryvoices.ai/sample-show/book")?.handle, "sample-show");
   assert.equal(guestReplyOf(mail({ subject: `Re: ${REMINDER}`, bodyText: [ASK, ...TO_GUEST].join("\n") }), "")?.handle, "sample-show");
@@ -61,6 +68,9 @@ test("a booking reply with no link is still a booking reply, show unknown", () =
 test("a host's reply, our own pages and other mail are not a guest's reply", () => {
   const host = reply(TO_HOST);
   assert.equal(guestReplyOf(host, quotedOf(host)), null);
+  const since = reply(now24(TO_HOST));
+  assert.match(since.bodyText, /Where: Virtual\. It opens/);
+  assert.equal(guestReplyOf(since, quotedOf(since)), null, "Where reads Virtual in the host's copy too");
   assert.equal(guestReplyOf(mail({ subject: "Re: New booking: Sample Guest, Thursday, December 24, 2:00 PM ET", bodyText: "ok" }), ""), null);
   assert.equal(guestReplyOf(mail({ subject: "Re: Your Radio show" }), "> https://www.militaryvoices.io/radio/book"), null);
   assert.equal(guestReplyOf(mail({ subject: "Booking page help", bodyText: "My page https://www.militaryvoices.io/sample-show/book is blank" }), ""), null);

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronLeft, ChevronRight, Clock, Globe, Video } from "lucide-react";
-import type { GuestBooking, OpenSlots } from "@shared/booking";
+import { BOOKING_TITLE, type GuestBooking, type OpenSlots } from "@shared/booking";
 import { partsInZone } from "@shared/studioSchedule";
 import { detectLocalTimeZone } from "@/lib/schedule";
 import { GuestAnswers, useGuestInvite } from "@/pages/GuestInvite";
@@ -55,11 +55,11 @@ function Host({ d, tz, setTz }: { d: OpenSlots; tz: string; setTz: (tz: string) 
       <HostFace photo={d.photo} name={d.name} />
       <div className="mt-3">
         <p className="text-sm text-muted-foreground">{d.name}{d.show && d.show !== d.name ? <span className="block">{d.show}</span> : null}</p>
-        <h1 className="text-xl font-bold tracking-tight text-[#000741] [text-wrap:balance] dark:text-white">Book a time with me</h1>
+        <h1 className="text-xl font-bold tracking-tight text-[#000741] [text-wrap:balance] break-words dark:text-white">{d.title || BOOKING_TITLE}</h1>
       </div>
       <ul className="mt-3 space-y-1.5 text-sm text-muted-foreground">
         <li className="flex items-center gap-2"><Clock className="h-4 w-4 shrink-0" />{d.length} minutes</li>
-        <li className="flex items-start gap-2"><Video className="mt-0.5 h-4 w-4 shrink-0" />Online, in the host's Studio. The link comes with the invite.</li>
+        <li className="flex items-start gap-2"><Video className="mt-0.5 h-4 w-4 shrink-0" />Virtual</li>
         <li className="flex flex-wrap items-center gap-x-2 gap-y-1.5"><Globe className="h-4 w-4 shrink-0" />{changing
           ? <SelectBox label="Your time zone" value={tz} set={(v) => { setTz(v); setChanging(false); }} options={zoneOptions(tz)} w="w-56 max-w-full" testid="book-tz" />
           : <>{zoneName(tz)} <button type="button" onClick={() => setChanging(true)} className={`text-[13px] ${link}`} data-testid="book-tz-change">Change</button></>}</li>
@@ -111,6 +111,10 @@ function Picker({ handle, tz, setTz, except, invite, onPicked, header }: { handl
     if (d.month !== month) return; // still the last month's times while this one loads
     if (!day || !d.days.some((x) => x.date === day)) { setDay(d.days[0]?.date ?? ""); setSlot(""); }
   }, [d, month, day]);
+
+  // The tab reads the page's own title, when the host has written one (not while a guest is moving their booking).
+  const own = !except && d?.title && d.title !== BOOKING_TITLE ? d.title : "";
+  useEffect(() => { if (own) document.title = `${own} · MilitaryVoices.io`; }, [own]);
 
   if (error) return <Plain title={error.status === 404 ? "This booking page isn't on" : "We couldn't load the times"} body={error.status === 404 ? "The host hasn't turned it on yet, or the link is wrong." : error.message} />;
   if (!d) return <div className="mx-auto w-full max-w-[1000px] rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">Finding open times…</div>;
@@ -288,7 +292,7 @@ export function BookingManage({ handle, token }: { handle: string; token: string
             <p className="mt-1 text-sm text-muted-foreground">{msg || (answered ? `${b.hostName} has your answers and your photo. We emailed the invite to you and to the host.` : fresh ? "Moved. We emailed you and the host the new time." : "We emailed the invite to you and to the host.")}</p>
             <dl className="mt-5 space-y-2.5 border-t border-border pt-5 text-sm">
               <div className="flex gap-3"><dt className="w-20 shrink-0 text-muted-foreground">When</dt><dd className="font-semibold">{dayIn(b.start, tz)}, {timeIn(b.start, tz)}–{timeIn(b.end, tz)} {shortZone(tz)}</dd></div>
-              <div className="flex gap-3"><dt className="w-20 shrink-0 text-muted-foreground">Where</dt><dd className="min-w-0 break-words"><span className="font-semibold">Online, in the host's Studio</span><br /><a href={b.meetUrl} className="break-all text-[#053877] hover:underline dark:text-[#8ab4f8]">{b.meetUrl.replace(/^https?:\/\//, "")}</a><br /><span className="text-muted-foreground">Opens in your browser. Nothing to install.</span></dd></div>
+              <div className="flex gap-3"><dt className="w-20 shrink-0 text-muted-foreground">Where</dt><dd className="min-w-0 break-words"><span className="font-semibold">Virtual</span><br /><a href={b.meetUrl} className="break-all text-[#053877] hover:underline dark:text-[#8ab4f8]">{b.meetUrl.replace(/^https?:\/\//, "")}</a><br /><span className="text-muted-foreground">Opens in your browser. Nothing to install.</span></dd></div>
               <div className="flex gap-3"><dt className="w-20 shrink-0 text-muted-foreground">Reminders</dt><dd>A day before and an hour before, by email.</dd></div>
             </dl>
             <p className="mt-5 text-sm font-semibold">Add it to your calendar</p>

@@ -18,12 +18,15 @@ const LINK = /https?:\/\/(?:www\.)?militaryvoices?\.(?:io|ai)\/([a-z0-9][a-z0-9.
 /** "In an hour: <host>, Thursday, December 24, 2:00–2:30 PM ET". Not "New booking:", which only a host gets. */
 const SUBJECT = /^(?:in an hour|tomorrow|booked|moved|cancelled): .+, (?:mon|tues|wednes|thurs|fri|satur|sun)day, [a-z]+ \d/i;
 
+/** The host's own copy: "in your Studio" until 24 Dec; since then Where reads "Virtual" for both, and only the guest's says "Need to change it?". */
+const hostCopy = (body: string) => /in your Studio/i.test(body) || (/Where: Virtual\b/i.test(body) && !/Need to change it\?/i.test(body));
+
 /** Null when it isn't a reply to a guest booking email. `quoted`: what their mail carries under their own words. */
 export function guestReplyOf(m: { subject: string; bodyText: string }, quoted: string): GuestReply | null {
   const ours = /^\s*(?:re|aw)\s*:/i.test(m.subject) && SUBJECT.test(m.subject.replace(/^\s*(?:(?:re|fwd?|aw)\s*:\s*)+/i, "").trim());
   // With our subject the link may sit anywhere (some mail apps don't mark the quote); without it, only in the quote.
   const links = Array.from((ours ? m.bodyText : quoted).matchAll(LINK)).filter((x) => handleOk(x[1].toLowerCase()));
-  if (!links.length) return ours && !/in your Studio/i.test(m.bodyText) ? { handle: "", token: "" } : null;
+  if (!links.length) return ours && !hostCopy(m.bodyText) ? { handle: "", token: "" } : null;
   const own = links.find((x) => x[2]) ?? links[0];
   return { handle: own[1].toLowerCase(), token: own[2] ?? "" };
 }

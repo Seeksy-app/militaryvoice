@@ -1650,7 +1650,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Set up your booking page Give guests one link where they pick a time you're free. Times already busy in your calendar don't show. 6 steps",
+    "Set up your booking page Give guests one link where they pick a time you're free. Times already busy in your calendar don't show. 7 steps",
     "/help/booking-page"
    ],
    [
@@ -4943,15 +4943,19 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "4 Step 4: Check the Off box beside your booking page, so it reads On."
+    "4 Step 4: Check the Off box beside Booking page is off, so it reads On."
    ],
    [
     "li",
-    "5 Step 5: Press Edit beside Hours and meetings to set your days, hours, meeting length and the gap between meetings. Press Save."
+    "5 Step 5: Press Edit in the same row."
    ],
    [
     "li",
-    "6 Step 6: Press Copy link, the small icon beside your link, and send it to your guest. Every guest invite carries it too."
+    "6 Step 6: Write your own Title and press Upload a picture, or keep the ones it starts with. Below them, set your days, hours, meeting length and gap. Press Save."
+   ],
+   [
+    "li",
+    "7 Step 7: Press Copy link, the small icon beside your link, and send it to your guest. Every guest invite carries it too."
    ],
    [
     "h2",
@@ -7257,7 +7261,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Check the Off box to turn your booking page on. It then reads On. Press Edit beside Hours and meetings to set your hours, how long, and the gap between meetings."
+    "c Check the Off box to turn your booking page on. It then reads On. Press Edit next to it to set your title and picture, your hours, how long, and the gap between meetings, then Save. The title and picture show only on your booking page."
    ],
    [
     "h2",

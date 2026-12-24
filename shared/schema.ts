@@ -3794,6 +3794,9 @@ export const bookingPages = pgTable("booking_pages", {
   calCheckedAt: text("cal_checked_at").notNull().default(""),
   calError: text("cal_error").notNull().default(""),
   busy: text("busy").notNull().default("[]"),
+  /** The page's own title and picture (24 Dec). "" is the default: "Book a time with me", and their profile picture. */
+  title: text("title").notNull().default(""),
+  imageUrl: text("image_url").notNull().default(""),
   createdAt: text("created_at").notNull(),
   updatedAt: text("updated_at").notNull().default(""),
 }, (t) => [uniqueIndex("booking_pages_email").on(t.email)]);
