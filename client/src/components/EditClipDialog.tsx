@@ -16,7 +16,7 @@ import { uploadToStorage } from "@/lib/upload";
 import { useToast } from "@/hooks/use-toast";
 import { CLIP_SHAPES, canPick, captionBand, captionLook, isUpdating, personBox, posterUrl, readPoster, shapeFile, splitFor, type CaptionLook, type ClipShape } from "@/lib/clipPoster";
 import { BAND, cutOf, drawPlaced, flat, follow, holds, limits, middle, ours, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, toSend, type Source } from "@/lib/clipAdjust";
-import { SIZE, cover, drawBand, drop, frameAt, join, load, loadUrl, lookOver, openOriginal, seek, shotAt, type Loaded, type Original } from "@/lib/clipFrames";
+import { NoPicture, sureOf, SIZE, cover, drawBand, drop, frameAt, join, load, loadUrl, lookOver, openOriginal, seek, shotAt, type Loaded, type Original } from "@/lib/clipFrames";
 
 /**
  * "Edit clip": trim, picture, text and captions, and thumbnail in one window, with one save at the end (Andrew, 23 Dec: "Yes, build
@@ -344,7 +344,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
         }
         if (live.current || gone.current || (job.current?.need ?? []).join() === need.join()) break;
       }
-    } catch { if (!drawn.shape && !gone.current) setBroken(true); /* else a slow seek: the next move draws it */ }
+    } catch { if (!drawn.shape && !gone.current && !live.current) setBroken(true); /* else a slow seek: the next move draws it */ }
     fetching.current = false;
     if (!gone.current && !live.current) drawNow.current();
   };
@@ -456,17 +456,28 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   // ---- One save for everything. Thumbnails go first: a clip that's being updated doesn't take one.
   const [step, setStep] = useState("");
   const shotFor = async (k: string) => cache.current.get(k) ?? (k.startsWith("raw:") ? shotAt(orig!, Number(k.slice(4))) : frameAt(await openFin(k.split(":")[0] as ClipShape), Number(k.split(":")[1])));
-  const saveThumb = async (s: ClipShape) => {
+  /** For a save: never a frame that didn't come through. */
+  const sureShot = async (k: string) => {
+    const [where, t] = k.split(":"), raw = where === "raw", s = where as ClipShape;
+    const afresh = async () => { const l = raw ? await loadUrl(src!.url, "wide") : await load(c.id, s); try { return raw ? await shotAt({ el: l }, Number(t)) : await frameAt(l, Number(t)); } finally { drop(l); } };
+    const f = await sureOf(await shotFor(k), raw ? 0 : poster?.[s]?.top ?? 0, afresh);
+    cache.current.set(k, f);
+    return f;
+  };
+  const makeThumb = async (s: ClipShape) => {
     const raw = !mine && fromFrames(s), ts = momentsOf(s, raw), [w, h] = SIZE[s], out = document.createElement("canvas"); out.width = w; out.height = h;
     if (mine) cover(out, mine);
     else {
       const got: HTMLCanvasElement[] = [];
-      for (const t of ts) got.push(await shotFor(raw ? rawKey(fin.from + t) : finKey(s, t)));
+      for (const t of ts) got.push(await sureShot(raw ? rawKey(fin.from + t) : finKey(s, t)));
       if (raw) { const f = framesNow(s); drawPlaced(out, s, f, roomsIn(s, wayFor(s)), f.map((_, i) => got[i] ?? got[0]), orig!.band); }
       else join(out, got[0], got[1] ?? got[0], splitOf(s), captionBand(s, captionLook(c)));
     }
     const blob = await new Promise<Blob | null>((r) => out.toBlob(r, "image/jpeg", 0.9));
     if (!blob) throw new Error("");
+    return { s, blob, ts, raw };
+  };
+  const saveThumb = async ({ s, blob, ts, raw }: Awaited<ReturnType<typeof makeThumb>>) => {
     const key = await uploadToStorage(new File([blob], `clip-${s}.jpg`, { type: "image/jpeg" }), () => {});
     await apiRequest("POST", `/api/host/clips/${c.id}/poster`, { shape: s, key, at: ts, ...(mine ? { upload: true } : raw ? { frames: toSend(framesNow(s)) } : {}) });
   };
@@ -483,7 +494,12 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     mutationFn: async (again: boolean) => {
       stopper.current();
       dismiss(); // what an earlier try said isn't true anymore
-      if (!again) for (let i = 0; i < thumbs.length; i++) { setStep(newVideo ? "Saving…" : `Saving ${i + 1} of ${thumbs.length}…`); await saveThumb(thumbs[i]); }
+      if (!again) {
+        // All of them are made before any is saved: one that can't be read leaves everything as it was.
+        setStep("Saving…");
+        const made = await Promise.all(thumbs.map(makeThumb));
+        for (let i = 0; i < made.length; i++) { if (!newVideo) setStep(`Saving ${i + 1} of ${made.length}…`); await saveThumb(made[i]); }
+      }
       if (!again && !newVideo && !newCaption) return false;
       setStep(again || newVideo ? "Starting…" : "Saving…");
       try { return ((await (await apiRequest("PUT", `/api/host/clips/${c.id}/edit`, again ? {} : changes())).json()) as { remaking?: boolean }).remaking === true; } catch (e) { throw new NotSaved(saysWhy(e) ?? "Your changes are still here. Try again in a minute.", (e as { body?: Refusal }).body); }
@@ -505,6 +521,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     onError: (e, again) => {
       void qc.invalidateQueries({ queryKey: ["/api/host/clips"] });
       const thumbToo = thumbs.length > 0 && !again;
+      if (e instanceof NoPicture) { toast({ title: "We couldn't read that picture", description: "Nothing was saved. Try again, or pick another moment.", variant: "destructive" }); return; }
       if (!(e instanceof NotSaved)) { toast({ title: thumbToo ? "Couldn't save that thumbnail" : "Couldn't save that", description: saysWhy(e) ?? "Your changes are still here. Try again in a minute.", variant: "destructive" }); return; }
       // The part that can't be used comes up, so they can fix it there. Nothing of the update was kept.
       const at = e.no?.part && PART_TAB[e.no.part];

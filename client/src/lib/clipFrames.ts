@@ -31,27 +31,89 @@ export async function loadUrl(url: string, shape: ClipShape): Promise<Loaded> {
   return { shape, el, d: Number.isFinite(el.duration) ? el.duration : 0 };
 }
 export const drop = (l: Loaded | null | undefined) => { if (l) { l.el.removeAttribute("src"); l.el.load(); } };
+/** The video wouldn't give a picture of that moment. */
+export class NoPicture extends Error { constructor() { super("no picture"); } }
+/** Something is drawn from it. A video with no frame to give leaves the canvas see-through; a black moment in it doesn't. */
+function drawn(v: HTMLVideoElement): boolean {
+  const g = Object.assign(document.createElement("canvas"), { width: 4, height: 4 }).getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(v, 0, 0, 4, 4);
+  return g.getImageData(0, 0, 4, 4).data.every((x, i) => i % 4 < 3 || x > 250);
+}
+/** The new frame is on, where the browser can tell. A page in the background isn't told, so not for long. */
+const shown = (v: HTMLVideoElement) => {
+  if (!v.requestVideoFrameCallback) return () => Promise.resolve();
+  let on = () => {};
+  const yes = new Promise<void>((r) => { on = r; }), id = v.requestVideoFrameCallback(() => on());
+  return () => { const t = setTimeout(() => { v.cancelVideoFrameCallback(id); on(); }, 300); return yes.then(() => clearTimeout(t)); };
+};
+async function jump(v: HTMLVideoElement, to: number) {
+  const there = wait(v, "seeked", 20_000), frame = shown(v);
+  v.currentTime = to;
+  await there; await frame();
+}
+/**
+ * Safari says it's at a moment before it has the picture of it, when the video was only just opened: a square and a wide thumbnail saved
+ * all black that way (PM, 23 Dec). The picture comes by itself in a while, and in half the time once the video plays, muted. A browser
+ * that won't play it here still gets the wait.
+ */
+async function bring(v: HTMLVideoElement) {
+  const until = performance.now() + 20_000;
+  v.muted = true;
+  void v.play().catch(() => {});
+  // Not muted anymore: they pressed Play on it, and it's theirs.
+  while (!drawn(v)) { if (!v.muted || v.error || performance.now() > until) { if (v.muted) v.pause(); throw new NoPicture(); } await new Promise((r) => setTimeout(r, 40)); }
+  v.pause();
+}
 export async function seek(l: Loaded, t: number) {
-  const to = Math.max(0, Math.min(t, l.d - 0.05));
-  if (Math.abs(l.el.currentTime - to) < 0.01 && l.el.readyState >= 2) return;
-  const there = wait(l.el, "seeked", 10_000);
-  l.el.currentTime = to;
-  await there;
+  const v = l.el, to = Math.max(0, Math.min(t, l.d - 0.05)), away = () => Math.abs(v.currentTime - to) >= 0.01;
+  if (away() || v.readyState < 2) await jump(v, to);
+  for (let i = 0; !drawn(v); i++) {
+    if (i === 2) throw new NoPicture();
+    await bring(v);
+    if (away()) await jump(v, to);
+  }
+}
+/** One at a time on a video: two asking at once would get each other's moment. */
+const line = new WeakMap<HTMLVideoElement, Promise<unknown>>();
+function inLine<T>(v: HTMLVideoElement, go: () => Promise<T>): Promise<T> {
+  const next = (line.get(v) ?? Promise.resolve()).then(go, go);
+  line.set(v, next.catch(() => {}));
+  return next;
 }
 /** One moment of the video, at the shape's full size. */
-export async function frameAt(l: Loaded, t: number): Promise<HTMLCanvasElement> {
+export const frameAt = (l: Loaded, t: number): Promise<HTMLCanvasElement> => inLine(l.el, async () => {
   await seek(l, t);
   const [w, h] = SIZE[l.shape];
   const c = document.createElement("canvas"); c.width = w; c.height = h;
   c.getContext("2d")!.drawImage(l.el, 0, 0, w, h);
   return c;
-}
+});
 /** One moment of the recording, whole, at its own size. t: seconds into the recording. */
-export async function shotAt(o: Pick<Original, "el">, t: number): Promise<HTMLCanvasElement> {
+export const shotAt = (o: Pick<Original, "el">, t: number): Promise<HTMLCanvasElement> => inLine(o.el.el, async () => {
   await seek(o.el, t);
   const v = o.el.el, c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight;
   c.getContext("2d")!.drawImage(v, 0, 0, c.width, c.height);
   return c;
+});
+/** The color of a picture that's all one color, from `top` (a fraction of the height) down. null: there's something in it. */
+export function flatColor(c: HTMLCanvasElement, top = 0): number[] | null {
+  const n = 32, g = Object.assign(document.createElement("canvas"), { width: n, height: n }).getContext("2d", { willReadFrequently: true })!, y = Math.ceil(top * c.height);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(c, 0, y, c.width, c.height - y, 0, 0, n, n);
+  const d = g.getImageData(0, 0, n, n).data, lo = [255, 255, 255, 255], hi = [0, 0, 0, 0];
+  d.forEach((x, i) => { const k = i % 4; if (x < lo[k]) lo[k] = x; if (x > hi[k]) hi[k] = x; });
+  return hi.every((x, k) => x - lo[k] <= 6) ? hi : null;
+}
+/**
+ * A picture that's about to be saved. All one color under the title (top) is looked at again, in the video opened afresh: a moment that
+ * really is black comes out the same twice, and is theirs to keep. One that doesn't, or that has no title either, isn't a picture.
+ */
+export async function sureOf(c: HTMLCanvasElement, top: number, again: () => Promise<HTMLCanvasElement>): Promise<HTMLCanvasElement> {
+  const a = flatColor(c, top);
+  if (!a) return c;
+  const two = await again(), b = flatColor(two, top);
+  if (b && (b[3] < 250 || b.some((x, k) => Math.abs(x - a[k]) > 12) || (top > 0 && flatColor(two)))) throw new NoPicture();
+  return two;
 }
 export async function openOriginal(id: number, src: Source, tall: boolean, at: number): Promise<Original> {
   const title = async () => {
