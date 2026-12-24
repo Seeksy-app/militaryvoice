@@ -16,7 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 import { GuideMenuItem, useGuideName } from "@/components/LoriGuide";
 import { useSiteEditor } from "@/lib/siteEditor";
 
-export type HostScreen = "dashboard" | "editProfile" | "events" | "integrations" | "promotion" | "greenroom" | "recordings" | "contacts" | "pro" | "cohost" | "analytics" | "postify" | "social" | "discovery" | "verified" | "podcast" | "page" | "billing" | "trash" | "studio" | "fans" | "myevents" | "organization" | "requests" | "opportunities" | "calendar" | "podcaststats" | "travel" | "clips" | "booking" | "bookingpage" | "findguests" | "beguest" | "website";
+export type HostScreen = "dashboard" | "editProfile" | "events" | "integrations" | "promotion" | "greenroom" | "recordings" | "contacts" | "pro" | "cohost" | "analytics" | "postify" | "social" | "discovery" | "verified" | "podcast" | "page" | "billing" | "trash" | "studio" | "fans" | "myevents" | "organization" | "requests" | "opportunities" | "calendar" | "podcaststats" | "travel" | "clips" | "booking" | "guestcalendar" | "bookingpage" | "findguests" | "beguest" | "website";
 
 interface Item {
   key: HostScreen;
@@ -227,6 +227,8 @@ export function HostNav({
         { key: "podcast", label: "Podcast", hint: "Host your show: episodes, settings, your directory listings and your downloads", icon: Podcast },
         { key: "booking", label: "Guests", hint: "Invite a guest, set up your booking page, find guests, or be a guest on other shows", icon: Users, parent: true },
         { key: "booking", label: "Invite a guest", hint: "Send an invite, with your booking page so they pick a time", icon: CalendarCheck, sub: true },
+        // Everyone invited or booked, in one list (Andrew via PM, 24 Dec: "another nav under Guest… It's Guest Calendar").
+        { key: "guestcalendar", label: "Guest calendar", hint: "Who's coming up and who's been on, with their answers and guest brief", icon: CalendarDays, sub: true },
         // Booking page under Guests, next to Invite a guest (Andrew via PM, 22 Dec: "Add Booking Page settings to under Guests").
         { key: "bookingpage", label: "Booking page", hint: "Connect your calendar, turn your booking page on, and set your hours", icon: CalendarCog, sub: true },
         { key: "findguests", label: "Find guests", hint: "Search people who have been guests on podcasts, the most-booked first", icon: UserSearch, sub: true },

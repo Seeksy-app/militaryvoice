@@ -62,7 +62,7 @@ const isFree = () => or(eq(drafts.sendingAt, ""), lt(drafts.sendingAt, new Date(
 
 const GONE = "This draft has already been sent or deleted.";
 const SENDING = "This invitation is being sent now. Give it a moment.";
-const UNSURE = "This invitation may already have gone out. Look for your guest in Your invitations. If they didn't get it, press Fix email or resend.";
+const UNSURE = "This invitation may already have gone out. Look for your guest on your Guest calendar. If they didn't get it, press their name, then Fix email or resend.";
 
 export type Hold = { ok: true; token: string } | { ok: false; code: "draft-gone" | "draft-sending" | "draft-unsure"; message: string };
 /** Take hold of a draft to send it. Only one send can: a second tap, or another tab, is told so and sends nothing. */

@@ -36,10 +36,10 @@ Have your guest's email address.
 4 Step 4: Under When is the interview?, pick the day and time.
 5 Step 5: Want to ask them something first? Press + Add your own questions and type them in.
 6 Step 6: Press Send invite. We email them from you, and their answers come back to you.
-7 Step 7: When they answer, press Your invitations, then See answers next to their name.
+7 Step 7: When they answer, open Guest calendar under Guests, then press See answers next to their name.
 If something goes wrong
 Send invite is gray. Fill in both your guest's name and email.
-Your guest didn't get the email. In Your invitations, press Fix email or resend next to their name, check the address, and send it again.
+Your guest didn't get the email. On Guest calendar, press their name, then Fix email or resend. Check the address and send it again.
 You're not ready to send. Just leave. Your invite saves itself as a draft. Find it under Drafts at the top of the page.
 Related
 Let guests pick a time on your booking page
@@ -1371,40 +1371,46 @@ Open my Social Bio Link
 === MILITARYVOICES.IO PLATFORM · www.militaryvoices.io/help/guests ===
 All help Help · Guests
 Guests: invite one, find one, or be one
-Guests in your menu opens to four pages: Invite a guest, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.
+Guests in your menu opens to five pages: Invite a guest, Guest calendar, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.
 1 Invite a guest
 a In the menu, press Guests to open it, then press Invite a guest.
 b Add their name and email, where you'll record, and when. We email them from you. They answer a few questions and send their photo before the interview. Have more than one show? Pick it under For which show? It starts on the show your Social Bio Link is for.
 c Want them to pick the time? Check Let them pick a time from your booking page. The line above the form says if your booking page is on, with a link to its settings.
 d Ask the same questions each time? Press Save these questions as a template under your questions, or Save as template at the bottom, and name it. Next time, pick it from Use a template at the top of the form. It keeps your show, where you record, your note and your questions, not the guest, the date or the link.
 e Not ready to send? Just leave. What you type saves by itself as a draft a few seconds after you stop, and Saved with the time shows by the buttons. It's also kept in your browser, so a reload or a closed tab brings it back. Your draft waits under Drafts at the top of the page until you press Finish and send. Save draft saves it right away.
-f When your guest answers, we email you their answers. They're also under Your invitations: press See answers next to their name.
-2 Your booking page and calendar
-a In the menu, press Guests to open it, then press Booking page. It sits under Invite a guest, and the Settings link on Invite a guest goes straight there.
+f When your guest answers, we email you their answers. They're also on your Guest calendar: press See answers next to their name.
+2 Guest calendar: who's coming up
+a In the menu, press Guests to open it, then press Guest calendar. Everyone is in one list: the guests you invited and the guests who booked a time on your booking page.
+b Coming up is first, soonest at the top. Past is below it. Use Drafts, Waiting, Answered and Completed to see only those.
+c Press a guest to open them. You'll see their answers, then the guest brief. For someone who only booked a time, press Send them questions to send yours.
+d From there you can also open your studio, or delete the guest. If they booked on your booking page, Reschedule lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them.
+e The top of the page says which calendar is connected. If none is, press Connect your calendar.
+3 Your booking page and calendar
+a In the menu, press Guests to open it, then press Booking page. It sits under Guest calendar, and the Settings link on Invite a guest goes straight there.
 b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
-c Check the Off box to turn your booking page on. It then reads On. Press Edit next to it to set your title and picture, your hours, how long, and the gap between meetings, then Save. The title and picture show only on your booking page.
+c Check the Off box to turn your booking page on. It then reads On. Press Edit next to it to set your title and picture, your hours, how long, and the gap between meetings, then Save. The title and picture show only on your booking page. Who booked is on your Guest calendar.
 d Want it on your Social Bio Link? Open its Content tab, press Book a meeting, then pick My MilitaryVoices booking page, or add another link. Visitors see the block only when it has a link and, if it's your own booking page, that page is on.
-3 Find guests
+4 Find guests
 a In the menu, press Guests to open it, then press Find guests.
 b Search by a topic they're known for, or a name. People who've been guests on podcasts come up, the most-booked first.
 c Open someone. Under Book them:
 Invite to my show opens Invite a guest with their name filled in, and their email if you found it.
 Find their email (below).
 Save to Guests keeps them for later.
-4 Find their email
+5 Find their email
 Find their email looks a person up by their X account. Each one uses a contact email from your month:
 50 a month with Discovery Pro, or 10 with Scale on its own.
 Used them all? Each one after that is 1 credit. Once you've paid for one, it's free to see again.
 No X account on file for them? The button is grayed out.
 See credits and Discovery Pro.
-5 Be a guest
+6 Be a guest
 a In the menu, press Guests to open it, then press Be a guest.
 b Search what you'd talk about: leadership, transition, faith. You'll see podcasts that have guests and put out an episode in the last 90 days.
 c Open one to see its host and how to reach them.
 d Under Pitch yourself, say what you'd talk about (or leave it and we'll suggest), then press Write my pitch. SI writes it from your Social Bio Link and your show.
 e Read it and change anything. Press Open in my email to send it from your own email, or Copy. Write another gives you a fresh one.
 No email for a show? Paste your pitch into their website's contact form, or send it to them on social.
-6 Search and Saved
+7 Search and Saved
 At the top of both finders, switch between Search and what you've saved: Saved guests on Find guests, Saved shows on Be a guest.
 Open one to pick up where you left off.
 Press its ✕ to take it off the list.

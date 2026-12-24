@@ -1,14 +1,16 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarCheck, CalendarDays, ChevronDown, Clock, Copy, ExternalLink, Globe, ImagePlus, Loader2, Lock, Video } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChevronDown, ChevronRight, Clock, Copy, ExternalLink, Globe, ImagePlus, Loader2, Lock, Video } from "lucide-react";
+import { Link } from "wouter";
 import { IconTile } from "@/components/ui/icon-tile";
 import { BOOKING_TITLE, BOOKING_TITLE_MAX, DAYS, DAYS_AHEAD, GAPS, LENGTHS, NOTICE_HOURS, type BookingSetup as Setup, type CalendarKind, type Day, type WeekHours } from "@shared/booking";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { showGuide } from "@/components/Guide";
+import { GUEST_CALENDAR } from "@/lib/guests";
 import { PhotoCropDialog } from "@/components/PhotoCropDialog";
 import { SaveAsTemplate, TemplatesPicker, type Template } from "./BookingTemplates";
-import { Box, CAL_NAME, CalIcon, HALF_HOURS, HostFace, Note, SelectBox, Radio, Seg, dayIn, field, hhmmLabel, link, navyBtn, quietBtn, timeIn, zoneName, zoneOptions } from "./bookingUi";
+import { Box, CAL_NAME, CalIcon, HALF_HOURS, HostFace, Note, SelectBox, Radio, Seg, field, hhmmLabel, link, navyBtn, quietBtn, zoneName, zoneOptions } from "./bookingUi";
 
 /**
  * The creator's booking page settings (Andrew approved the mockup, 29 Nov: "they all look good, A everywhere"): their
@@ -121,7 +123,6 @@ export function BookingSetup() {
   const [applied, setApplied] = useState<{ name: string; before: Draft } | null>(null);
   useEffect(() => { if (s && !draft) setDraft(draftOf(s)); }, [s, draft]);
   const [editOpen, setEditOpen] = useState(false);
-  const [listOpen, setListOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const dirty = !!(s && draft && JSON.stringify(draftOf(s)) !== JSON.stringify(draft));
 
@@ -142,7 +143,6 @@ export function BookingSetup() {
   const copy = () => { navigator.clipboard?.writeText(s.url).then(() => toast({ title: "Link copied" }), () => undefined); };
 
   const booked = s.upcoming.filter((b) => b.status === "booked");
-  const next = booked[0];
   return (
     <div className="divide-y divide-border" data-testid="booking-setup">
       <Calendar s={s} onSet={put} />
@@ -225,15 +225,8 @@ export function BookingSetup() {
         </div>}
       </Row>
 
-      <Row
-        testId="booking-upcoming"
-        icon={<IconTile icon={CalendarDays} />}
-        name="Coming up"
-        line={next ? `${booked.length} booked. Next: ${dayIn(next.start, s.tz)}, ${timeIn(next.start, s.tz)}` : s.on ? "No one has booked yet. Share your link and the bookings show here." : "Bookings show here once your page is on."}
-        right={booked.length > 0 ? <OpenBtn open={listOpen} label="See all" onClick={() => setListOpen((v) => !v)} testId="booking-see-all" /> : undefined}
-      >
-        {listOpen && booked.length > 0 && <Upcoming s={s} onSet={put} />}
-      </Row>
+      {/* Who's booked is on Guest calendar since 24 Dec, with everyone they invited. This page is the settings. */}
+      <Link href={GUEST_CALENDAR} className="flex items-center gap-2 px-4 py-3 text-sm font-semibold sm:px-6 text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="booking-guest-calendar"><CalendarDays className="h-4 w-4" />{booked.length ? `See who's booked (${booked.length})` : "See your Guest calendar"}<ChevronRight className="h-4 w-4" /></Link>
     </div>
   );
 }
@@ -390,46 +383,5 @@ function Calendar({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
         </div>}
       </Row>
     )
-  );
-}
-
-/** Who's booked, soonest first, each with Cancel (the guest gets the email). */
-function Upcoming({ s, onSet }: { s: Setup; onSet: (v: Setup) => void }) {
-  const { toast } = useToast();
-  const [asking, setAsking] = useState<number | null>(null);
-  const cancel = useMutation({
-    mutationFn: async (id: number) => (await apiRequest("POST", `/api/host/booking/${id}/cancel`, {})).json() as Promise<Setup>,
-    onSuccess: (v) => { onSet(v); setAsking(null); toast({ title: "Canceled", description: "We let your guest know." }); },
-    onError: (e: Error) => toast({ title: "Not canceled", description: e.message, variant: "destructive" }),
-  });
-  const list = s.upcoming.filter((b) => b.status === "booked");
-  return (
-    <div className="mt-3" data-testid="booking-list">
-      {(
-        <ul className="divide-y divide-border border-t border-border">
-          {list.map((b) => (
-            <li key={b.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 py-3" data-testid={`booking-row-${b.id}`}>
-              <div className="w-full text-sm sm:w-56 sm:shrink-0">
-                <p className="font-semibold">{dayIn(b.start, s.tz)}</p>
-                <p className="tabular-nums text-muted-foreground">{timeIn(b.start, s.tz)}–{timeIn(b.end, s.tz)} {zoneName(s.tz).match(/\(([^)]+)\)$/)?.[1] ?? ""}</p>
-              </div>
-              <div className="min-w-0 flex-1 basis-48 text-sm">
-                <p className="font-semibold">{b.guestName}</p>
-                <a href={`mailto:${b.guestEmail}`} className="break-all text-muted-foreground hover:underline">{b.guestEmail}</a>
-                {b.note && <p className="mt-1 whitespace-pre-line text-foreground/85">{b.note}</p>}
-              </div>
-              {asking === b.id ? (
-                <span className="flex items-center gap-2 text-sm">
-                  <button type="button" onClick={() => cancel.mutate(b.id)} disabled={cancel.isPending} className="inline-flex h-9 items-center rounded-lg bg-[#b42318] px-3 font-bold text-white" data-testid={`booking-cancel-yes-${b.id}`}>Cancel it</button>
-                  <button type="button" onClick={() => setAsking(null)} className="h-9 px-2 font-semibold text-muted-foreground">Keep it</button>
-                </span>
-              ) : (
-                <button type="button" onClick={() => setAsking(b.id)} className="text-sm font-semibold text-[#667085] hover:text-[#b42318]" data-testid={`booking-cancel-${b.id}`}>Cancel</button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

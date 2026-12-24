@@ -15,10 +15,10 @@ export function ScheduledRecordings({ rows }: { rows: ScheduledRow[] }) {
   const { toast } = useToast();
   const [busy, setBusy] = useState("");
   if (!rows.length) return null;
-  // A studio session opens that studio, the same as its card on the Studios page. Anything else opens the invite on Guests.
+  // A studio session opens that studio, the same as its card on the Studios page. Anything else opens that guest on Guest calendar.
   const open = async (r: ScheduledRow) => {
     if (busy) return;
-    if (!r.setupId) { window.location.href = r.inviteId ? `/host/dashboard/guests?answers=${r.inviteId}` : "/host/dashboard/guests"; return; }
+    if (!r.setupId) { window.location.href = `/host/dashboard/guest-calendar${r.inviteId ? `?guest=invite-${r.inviteId}` : r.bookingIds[0] ? `?guest=booking-${r.bookingIds[0]}` : ""}`; return; }
     setBusy(r.key);
     try { await apiRequest("POST", `/api/host/my-studio/setups/${r.setupId}/use`); window.location.href = "/my-studio"; }
     catch (e) { toast({ title: "Couldn't open that studio", description: (e as Error).message, variant: "destructive" }); setBusy(""); }

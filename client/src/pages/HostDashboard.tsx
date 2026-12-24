@@ -651,7 +651,7 @@ function BackToEvent({ onGo }: { onGo: (s: "events") => void }) {
 }
 
 /** The screens the dashboard nav switches between, and their URLs. */
-const SCREENS = ["dashboard", "editProfile", "events", "promotion", "greenroom", "discovery", "verified", "recordings", "integrations", "contacts", "pro", "claim", "cohost", "analytics", "postify", "social", "podcast", "page", "billing", "trash", "studio", "fans", "myevents", "organization", "requests", "opportunities", "calendar", "podcaststats", "travel", "clips", "booking", "bookingpage", "findguests", "beguest", "website"] as const;
+const SCREENS = ["dashboard", "editProfile", "events", "promotion", "greenroom", "discovery", "verified", "recordings", "integrations", "contacts", "pro", "claim", "cohost", "analytics", "postify", "social", "podcast", "page", "billing", "trash", "studio", "fans", "myevents", "organization", "requests", "opportunities", "calendar", "podcaststats", "travel", "clips", "booking", "guestcalendar", "bookingpage", "findguests", "beguest", "website"] as const;
 type Screen = (typeof SCREENS)[number];
 
 /** /host/dashboard/<slug> ⇄ screen. Home has no slug; the rest are lowercase. */
@@ -675,6 +675,7 @@ const SCREEN_SLUG: Record<Screen, string> = {
   travel: "travel",
   clips: "clips",
   booking: "guests",
+  guestcalendar: "guest-calendar",
   bookingpage: "booking-page",
   findguests: "find-guests",
   beguest: "be-a-guest",
@@ -732,10 +733,13 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
     // The booking page setup sat under Invite a guest (/guests#booking) until 18 Dec; it's in Integrations now.
     // Then in Integrations (#calendar) until 22 Dec; its own page under Guests since (Andrew via PM: "under Guests").
     if (screen === "booking" && window.location.hash === "#booking") { navigate("/host/dashboard/booking-page", { replace: true }); return; }
+    // Your invitations was inside Invite a guest until 24 Dec; it's Guest calendar now. The links in emails still open that guest.
+    const asked = new URLSearchParams(window.location.search), guest = Number(asked.get("answers") || asked.get("invite"));
+    if (screen === "booking" && !oldGuestTab && guest) { navigate(`/host/dashboard/guest-calendar?guest=invite-${guest}`, { replace: true }); return; }
     if (screen === "integrations" && window.location.hash === "#calendar") { navigate("/host/dashboard/booking-page#calendar", { replace: true }); return; }
     if (oldGuestTab) { window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.hash}`); return; }
     if (tab.toLowerCase() !== slug) window.history.replaceState(window.history.state, "", `/host/dashboard/${slug}${window.location.search}${window.location.hash}`);
-  }, [tab, screen, oldGuestTab, navigate]);
+  }, [tab, screen, oldGuestTab, navigate, search]);
   // An admin (in their own seat or viewing as someone): their buttons sit at
   // the top of each screen, not in the nav. Same query SeatSwitcher reads.
   const { data: adminMe } = useQuery<{ email: string }>({ queryKey: ["/api/admin/me"], retry: false, staleTime: 300_000 });
@@ -1563,6 +1567,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
           <SocialScreen view="social" />
         ) : screen === "booking" ? (
           <GuestsScreen view="invite" onInvite={() => goTo("booking")} />
+        ) : screen === "guestcalendar" ? (
+          <GuestsScreen view="calendar" onInvite={() => goTo("booking")} />
         ) : screen === "bookingpage" ? (
           <GuestsScreen view="booking" onInvite={() => goTo("booking")} />
         ) : screen === "findguests" ? (

@@ -22,6 +22,8 @@ import { attachBrief, deleteBriefOf, ensureBriefs } from "./guestBrief.js";
 import { draftBecame, dropDraft, holdDraft, letGo, registerInviteSaved } from "./inviteSaved.js";
 import { bookingLinkIfOn } from "./booking.js";
 import { SITE_ORIGIN } from "./origins.js";
+import { registerGuestCalendar } from "./guestCalendar.js";
+import type { GuestInviteView } from "../shared/guestCalendar.js";
 
 const ORIGIN = SITE_ORIGIN;
 
@@ -72,7 +74,7 @@ const rows = (r: unknown) => ((r as { rows?: Record<string, unknown>[] }).rows ?
 const photos = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024 } });
 
 let ready: Promise<void> | null = null;
-function ensure(): Promise<void> {
+export function ensure(): Promise<void> {
   return (ready ??= (async () => {
     await db.execute(sql`CREATE TABLE IF NOT EXISTS guest_invites (
       id SERIAL PRIMARY KEY, token TEXT NOT NULL UNIQUE, owner_email TEXT NOT NULL, guest_email TEXT NOT NULL, guest_name TEXT NOT NULL DEFAULT '',
@@ -114,17 +116,26 @@ export async function takeAnsweredInvite(ownerEmail: string, nearIso: string, re
   return { name: String(pick.guest_name), photoKey: String(pick.photo_key) };
 }
 
-/** Where a host reads one guest's answers: Guests, Your invitations, that guest open. */
+/** Where a host reads one guest's answers. It opens that guest on Guest calendar (24 Dec); emails already sent use it too. */
 export const answersUrl = (inviteId: number) => `${ORIGIN}/host/dashboard/guests?answers=${inviteId}`;
 
+/** One invitation, as the host's own screens read it. */
+export const inviteView = (r: Record<string, unknown>): GuestInviteView => {
+  let answers: Record<string, string> = {}; try { answers = JSON.parse(String(r.answers || "{}")); } catch { answers = {}; }
+  let questions: string[] = []; try { questions = JSON.parse(String(r.questions || "[]")); } catch { questions = []; }
+  const s0 = (v: unknown) => String(v ?? "");
+  return {
+    id: Number(r.id), questions, guestName: s0(r.guest_name), guestEmail: s0(r.guest_email), whenText: s0(r.when_text), whenIso: s0(r.when_iso), linkedinUrl: s0(r.linkedin_url),
+    zoomLink: s0(r.zoom_link), linkLater: Number(r.link_later ?? 0) === 1, includeBooking: Number(r.include_booking ?? 0) === 1, note: s0(r.note), showId: Number(r.show_id ?? 0) || null,
+    status: r.status === "answered" ? "answered" : "invited", answers, hasPhoto: !!r.photo_key, invitedAt: s0(r.invited_at), answeredAt: s0(r.answered_at),
+    answersSeenAt: r.answered_at ? s0(r.answers_seen_at) : "", notSent: Number(r.not_sent ?? 0) === 1, usedRec: Number(r.used_rec ?? 0), briefId: Number(r.brief_id ?? 0) || null, link: `${ORIGIN}/guest-invite/${s0(r.token)}`,
+  };
+};
 export function registerGuestInvites(app: Express, requireHostSession: RequestHandler) {
   registerInviteSaved(app, requireHostSession);
   const mine = (req: Parameters<RequestHandler>[0]) => (getSessionEmail(req) ?? "").trim().toLowerCase();
-  const view = (r: Record<string, unknown>) => {
-    let answers: Record<string, string> = {}; try { answers = JSON.parse(String(r.answers || "{}")); } catch { answers = {}; }
-    let questions: string[] = []; try { questions = JSON.parse(String(r.questions || "[]")); } catch { questions = []; }
-    return { id: r.id, questions, guestName: r.guest_name, guestEmail: r.guest_email, whenText: r.when_text, whenIso: r.when_iso, linkedinUrl: r.linkedin_url ?? "", zoomLink: r.zoom_link, linkLater: Number(r.link_later ?? 0) === 1, includeBooking: Number(r.include_booking ?? 0) === 1, note: r.note, showId: Number(r.show_id ?? 0) || null, status: r.status, answers, hasPhoto: !!r.photo_key, invitedAt: r.invited_at, answeredAt: r.answered_at, answersSeenAt: r.answered_at ? String(r.answers_seen_at ?? "") : "", notSent: Number(r.not_sent ?? 0) === 1, usedRec: r.used_rec, briefId: Number(r.brief_id ?? 0) || null, link: `${ORIGIN}/guest-invite/${r.token}` };
-  };
+  registerGuestCalendar(app, requireHostSession);
+  const view = inviteView;
 
   app.get("/api/host/guest-invites", requireHostSession, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");

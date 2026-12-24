@@ -188,7 +188,7 @@ test("Invite when nobody is invited yet: Guests with this show and time; Resched
   const booked = inviteHref(rowOf({ bookingIds: [5], moveUrl: "/someone/book/b/tok" }));
   assert.deepEqual([booked.label, booked.href, booked.newTab], ["Reschedule", "/someone/book/b/tok", true]);
   const invited = inviteHref(rowOf({ inviteIds: [7], inviteId: 7 }));
-  assert.deepEqual([invited.label, invited.href], ["Reschedule", "/host/dashboard/guests?answers=7"]);
+  assert.deepEqual([invited.label, invited.href], ["Reschedule", "/host/dashboard/guest-calendar?guest=invite-7"]);
 });
 
 test("Delete says only what will happen: the guest's email only with a booking, the studio kept, recordings untouched", () => {

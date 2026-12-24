@@ -101,6 +101,8 @@ const answered = {
   status: "answered", answers: { custom: [{ q: "What first drew you to serve?", a: "A recruiter came to my school." }] }, hasPhoto: false,
   invitedAt: iso(-3), answeredAt: iso(-1), usedRec: 0, link: "https://www.militaryvoices.io/guest/demo", answersSeenAt: "",
 };
+/** One guest on Guest calendar, as shared/guestCalendar.ts sends them. */
+const guestRow = (v) => ({ key: `invite-${v.id}`, name: v.guestName, email: v.guestEmail, at: v.whenIso, tab: v.status === "answered" ? "answered" : "waiting", past: false, whenText: "", invite: v, bookingIds: [], note: "", briefId: null, sched: null });
 const waiting = { ...answered, id: 42, guestName: "Second Guest", guestEmail: "second@example.com", status: "invited", answers: {}, answeredAt: "", whenIso: iso(12) };
 
 // The list fills only for the last step, so the earlier shots don't carry its "answered your questions" banner.
@@ -108,7 +110,7 @@ let invitesSent = false;
 const inviteAGuest = {
   slug: "invite-a-guest",
   routes: {
-    "GET /api/host/guest-invites": () => (invitesSent ? [answered, waiting] : []),
+    "GET /api/host/guest-calendar": () => ({ tz: "America/New_York", calendar: null, rows: invitesSent ? [answered, waiting].map(guestRow) : [] }),
     "GET /api/host/guest-invite-templates": [],
     "GET /api/host/captures": [],
     "GET /api/host/guest-invite-drafts": [],
@@ -149,12 +151,10 @@ const inviteAGuest = {
     await shoot("invite-a-guest-6.webp", { area: { x: 300, y: sb.y - 150, width: 780, height: 240 }, marks: await mark(page.getByTestId("guest-invite-submit")) });
 
     invitesSent = true;
-    await go("/host/dashboard/guests");
-
-    await page.getByTestId("invite-sub-list").click();
-    await page.getByTestId("guest-invites-list").waitFor();
+    await go("/host/dashboard/guest-calendar");
+    await page.getByTestId(`guest-row-invite-${answered.id}`).waitFor();
     await page.waitForTimeout(300);
-    await shoot("invite-a-guest-7.webp", { area: { x: 270, y: 0, width: 1010, height: 360 }, marks: await mark(page.getByTestId(`invite-answers-${answered.id}`)) });
+    await shoot("invite-a-guest-7.webp", { area: { x: 270, y: 0, width: 1010, height: 360 }, marks: await mark(page.getByTestId(`guest-answers-invite-${answered.id}`)) });
   },
 };
 

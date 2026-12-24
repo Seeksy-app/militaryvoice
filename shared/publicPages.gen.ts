@@ -1622,6 +1622,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "See who's coming up on your podcast",
+    "/help/guests#calendar"
+   ],
+   [
+    "li",
     "3 questions in the FAQ",
     "/faq#making"
    ],
@@ -2604,7 +2609,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "7 Step 7: When they answer, press Your invitations, then See answers next to their name."
+    "7 Step 7: When they answer, open Guest calendar under Guests, then press See answers next to their name."
    ],
    [
     "h2",
@@ -2624,7 +2629,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "In Your invitations, press Fix email or resend next to their name, check the address, and send it again."
+    "On Guest calendar, press their name, then Fix email or resend. Check the address and send it again."
    ],
    [
     "dt",
@@ -7212,7 +7217,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  },
  "/help/guests": {
   "title": "Guests: invite, find, or be one — MilitaryVoices.io help",
-  "description": "Guests in your menu opens to four pages: Invite a guest, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.",
+  "description": "Guests in your menu opens to five pages: Invite a guest, Guest calendar, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale.",
   "blocks": [
    [
     "a",
@@ -7229,7 +7234,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Guests in your menu opens to four pages: Invite a guest, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale."
+    "Guests in your menu opens to five pages: Invite a guest, Guest calendar, Booking page, Find guests and Be a guest. The two finders search Discovery Pro for you. It's included with Pro, and is a $50 a month add-on on Scale."
    ],
    [
     "h2",
@@ -7257,15 +7262,39 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "f When your guest answers, we email you their answers. They're also under Your invitations: press See answers next to their name."
+    "f When your guest answers, we email you their answers. They're also on your Guest calendar: press See answers next to their name."
    ],
    [
     "h2",
-    "2 Your booking page and calendar"
+    "2 Guest calendar: who's coming up"
    ],
    [
     "p",
-    "a In the menu, press Guests to open it, then press Booking page. It sits under Invite a guest, and the Settings link on Invite a guest goes straight there."
+    "a In the menu, press Guests to open it, then press Guest calendar. Everyone is in one list: the guests you invited and the guests who booked a time on your booking page."
+   ],
+   [
+    "p",
+    "b Coming up is first, soonest at the top. Past is below it. Use Drafts, Waiting, Answered and Completed to see only those."
+   ],
+   [
+    "p",
+    "c Press a guest to open them. You'll see their answers, then the guest brief. For someone who only booked a time, press Send them questions to send yours."
+   ],
+   [
+    "p",
+    "d From there you can also open your studio, or delete the guest. If they booked on your booking page, Reschedule lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them."
+   ],
+   [
+    "p",
+    "e The top of the page says which calendar is connected. If none is, press Connect your calendar."
+   ],
+   [
+    "h2",
+    "3 Your booking page and calendar"
+   ],
+   [
+    "p",
+    "a In the menu, press Guests to open it, then press Booking page. It sits under Guest calendar, and the Settings link on Invite a guest goes straight there."
    ],
    [
     "p",
@@ -7273,7 +7302,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Check the Off box to turn your booking page on. It then reads On. Press Edit next to it to set your title and picture, your hours, how long, and the gap between meetings, then Save. The title and picture show only on your booking page."
+    "c Check the Off box to turn your booking page on. It then reads On. Press Edit next to it to set your title and picture, your hours, how long, and the gap between meetings, then Save. The title and picture show only on your booking page. Who booked is on your Guest calendar."
    ],
    [
     "p",
@@ -7281,7 +7310,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "3 Find guests"
+    "4 Find guests"
    ],
    [
     "p",
@@ -7309,7 +7338,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "4 Find their email"
+    "5 Find their email"
    ],
    [
     "p",
@@ -7333,7 +7362,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "5 Be a guest"
+    "6 Be a guest"
    ],
    [
     "p",
@@ -7361,7 +7390,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "h2",
-    "6 Search and Saved"
+    "7 Search and Saved"
    ],
    [
     "p",

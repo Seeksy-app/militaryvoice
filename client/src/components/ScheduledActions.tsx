@@ -14,7 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 export type { ScheduledRow };
 
 /** An icon button with its name on hover; the same look as the icons on a studio's card. */
-function Icon({ label, onClick, danger, busy, testId, children }: { label: string; onClick: () => void; danger?: boolean; busy?: boolean; testId?: string; children: ReactNode }) {
+export function RowIcon({ label, onClick, danger, busy, testId, children }: { label: string; onClick: () => void; danger?: boolean; busy?: boolean; testId?: string; children: ReactNode }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -30,25 +30,32 @@ function Icon({ label, onClick, danger, busy, testId, children }: { label: strin
 
 const gone = (e: unknown) => /^404\b|isn't there any more|No such/i.test(e instanceof Error ? e.message : String(e));
 
+/** Opens where a scheduled recording happens. A studio session opens that studio (the same as its card on the Studios page);
+ *  anything else opens their studio. A Zoom row opens its Zoom link; shown is false when it has none. Guest calendar too. */
+export function useOpenStudio(row: ScheduledRow) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+  const open = async () => {
+    if (row.where === "zoom") { if (row.zoomLink) window.open(row.zoomLink, "_blank", "noopener"); return; }
+    if (!row.setupId) { window.location.href = "/my-studio"; return; }
+    setBusy(true);
+    try { await apiRequest("POST", `/api/host/my-studio/setups/${row.setupId}/use`); window.location.href = "/my-studio"; }
+    catch (e) { toast({ title: "Couldn't open that studio", description: (e as Error).message, variant: "destructive" }); setBusy(false); }
+  };
+  return { open, busy, shown: !(row.where === "zoom" && !row.zoomLink), label: row.where === "zoom" ? "Open the Zoom link" : "Open the studio" };
+}
+
 export function ScheduledActions({ row, onChanged }: { row: ScheduledRow; onChanged?: () => void }) {
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [busy, setBusy] = useState<"" | "studio" | "delete">("");
+  const [deleting, setDeleting] = useState(false);
+  const studio = useOpenStudio(row);
   const [asking, setAsking] = useState(false);
   const inv = inviteHref(row);
 
   const goInvite = () => { if (inv.newTab) window.open(inv.href, "_blank", "noopener"); else window.location.href = inv.href; };
-  // A studio session opens that studio (the same as its card on the Studios page); anything else opens their studio. A Zoom row
-  // opens its Zoom link, and has no Studio icon when it has none.
-  const goStudio = async () => {
-    if (row.where === "zoom") { if (row.zoomLink) window.open(row.zoomLink, "_blank", "noopener"); return; }
-    if (!row.setupId) { window.location.href = "/my-studio"; return; }
-    setBusy("studio");
-    try { await apiRequest("POST", `/api/host/my-studio/setups/${row.setupId}/use`); window.location.href = "/my-studio"; }
-    catch (e) { toast({ title: "Couldn't open that studio", description: (e as Error).message, variant: "destructive" }); setBusy(""); }
-  };
   const del = async () => {
-    setAsking(false); setBusy("delete");
+    setAsking(false); setDeleting(true);
     try {
       for (const id of row.bookingIds) await apiRequest("POST", `/api/host/booking/${id}/cancel`, {}).catch((e) => { if (!gone(e)) throw e; });
       for (const id of row.inviteIds) await apiRequest("DELETE", `/api/host/guest-invites/${id}`).catch((e) => { if (!gone(e)) throw e; });
@@ -57,17 +64,17 @@ export function ScheduledActions({ row, onChanged }: { row: ScheduledRow; onChan
     } catch (e) {
       toast({ title: "Couldn't finish deleting that", description: (e as Error).message, variant: "destructive" });
     } finally {
-      setBusy("");
-      for (const k of [["/api/host/hosting"], ["/api/host/scheduled-recordings"], ["/api/host/my-studio/setups"], ["/api/host/guest-invites"], ["/api/host/booking"]]) void qc.invalidateQueries({ queryKey: k });
+      setDeleting(false);
+      for (const k of [["/api/host/hosting"], ["/api/host/scheduled-recordings"], ["/api/host/my-studio/setups"], ["/api/host/guest-invites"], ["/api/host/guest-calendar"], ["/api/host/booking"]]) void qc.invalidateQueries({ queryKey: k });
       onChanged?.();
     }
   };
 
   return (
     <span className="flex shrink-0 items-center gap-0.5" data-testid={`scheduled-actions-${row.key}`}>
-      <Icon label={inv.label} onClick={goInvite} testId="scheduled-invite">{inv.label === "Invite" ? <UserPlus className="h-[17px] w-[17px]" /> : <CalendarClock className="h-[17px] w-[17px]" />}</Icon>
-      {!(row.where === "zoom" && !row.zoomLink) && <Icon label={row.where === "zoom" ? "Open the Zoom link" : "Open the studio"} onClick={() => void goStudio()} busy={busy === "studio"} testId="scheduled-studio"><Video className="h-[17px] w-[17px]" /></Icon>}
-      <Icon label="Delete" danger onClick={() => setAsking(true)} busy={busy === "delete"} testId="scheduled-delete"><Trash2 className="h-[17px] w-[17px]" /></Icon>
+      <RowIcon label={inv.label} onClick={goInvite} testId="scheduled-invite">{inv.label === "Invite" ? <UserPlus className="h-[17px] w-[17px]" /> : <CalendarClock className="h-[17px] w-[17px]" />}</RowIcon>
+      {studio.shown && <RowIcon label={studio.label} onClick={() => void studio.open()} busy={studio.busy} testId="scheduled-studio"><Video className="h-[17px] w-[17px]" /></RowIcon>}
+      <RowIcon label="Delete" danger onClick={() => setAsking(true)} busy={deleting} testId="scheduled-delete"><Trash2 className="h-[17px] w-[17px]" /></RowIcon>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent onClick={(e) => e.stopPropagation()} data-testid="scheduled-delete-confirm">
           <AlertDialogHeader>

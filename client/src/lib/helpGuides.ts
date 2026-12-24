@@ -76,11 +76,11 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Under **When is the interview?**, pick the day and time.", shot: "invite-a-guest-4.webp", alt: "The When is the interview? box with a day and time" },
       { text: "Want to ask them something first? Press **+ Add your own questions** and type them in.", shot: "invite-a-guest-5.webp", alt: "Two questions typed under Your questions" },
       { text: "Press **Send invite**. We email them from you, and their answers come back to you.", shot: "invite-a-guest-6.webp", alt: "The finished invite, with Send invite highlighted" },
-      { text: "When they answer, press **Your invitations**, then **See answers** next to their name.", shot: "invite-a-guest-7.webp", alt: "Your invitations, with See answers highlighted next to a guest who answered" },
+      { text: "When they answer, open **Guest calendar** under **Guests**, then press **See answers** next to their name.", shot: "invite-a-guest-7.webp", alt: "Guest calendar, with See answers highlighted next to a guest who answered" },
     ],
     problems: [
       ["**Send invite** is gray.", "Fill in both your guest's name and email."],
-      ["Your guest didn't get the email.", "In **Your invitations**, press **Fix email or resend** next to their name, check the address, and send it again."],
+      ["Your guest didn't get the email.", "On **Guest calendar**, press their name, then **Fix email or resend**. Check the address and send it again."],
       ["You're not ready to send.", "Just leave. Your invite saves itself as a draft. Find it under **Drafts** at the top of the page."],
     ],
     related: [
@@ -88,7 +88,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { title: "Find a guest", href: "/help/find-a-guest" },
       { title: "Record in your studio", href: "/help/record-in-your-studio" },
     ],
-    screens: ["Guests: Invite a guest", "Guests: Your invitations"],
+    screens: ["Guests: Invite a guest", "Guests: Guest calendar"],
   },
   {
     slug: "clips-with-captions",

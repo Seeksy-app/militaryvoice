@@ -73,6 +73,10 @@ export const GUIDE_TARGETS: GuideTarget[] = [
       { title: "Fill it in", at: [t("guest-invite-form", "Add their name and email, when, and where you'll record.")] },
       { title: "Send it", at: [t("guest-invite-submit", "Click here to send the invite.")] },
     ] },
+  { id: "guest-calendar", label: "your Guest calendar", about: "Everyone they invited and everyone who booked a time: who's coming up, who's been on, their answers and the guest brief.", path: "/host/dashboard/guest-calendar",
+    steps: [
+      { title: "Guest calendar", at: [t("guest-calendar", "Press a guest to see their answers.")] },
+    ] },
   { id: "booking-setup", label: "your booking page", about: "Your calendar and booking page: connect a calendar, turn the page on, set your hours, and change its title and picture.", path: "/host/dashboard/booking-page",
     steps: [
       { title: "Calendar & booking page", at: [t("booking-setup", "Connect your calendar, turn the page on, and set your hours here.")] },
