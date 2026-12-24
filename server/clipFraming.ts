@@ -37,7 +37,7 @@ export function ensureFraming(): Promise<void> {
 /** Everything a remake draws from, apart from the framing. Different after a failure: something else is waiting too. */
 export const asked = (c: ClipRow, title: string, subtitle: string) => JSON.stringify([title, subtitle, c.startSec, c.endSec, c.captionStyle, c.editLayout]);
 
-type Kind = "video" | "thumb" | "auto" | "seen" | "who" | "was" | "why" | "redo" | "fixed";
+type Kind = "video" | "thumb" | "auto" | "seen" | "who" | "was" | "why" | "redo" | "fixed" | "words";
 export type FramingRow = { kind: Kind; shape: string; view: string; value: string; updated_at: string };
 type Row = FramingRow;
 export async function rowsOf(clipId: number): Promise<Row[]> {
@@ -45,7 +45,7 @@ export async function rowsOf(clipId: number): Promise<Row[]> {
   const r = await db.execute(sql`select kind, shape, view, value, updated_at from clip_framing where clip_id = ${clipId}`);
   return ((r as { rows?: unknown[] }).rows ?? (r as unknown as unknown[])) as Row[];
 }
-async function put(clipId: number, kind: Kind, shape: string, view: string, value: unknown): Promise<void> {
+export async function put(clipId: number, kind: Kind, shape: string, view: string, value: unknown): Promise<void> {
   await ensureFraming();
   if (value === null) { await db.execute(sql`delete from clip_framing where clip_id = ${clipId} and kind = ${kind} and shape = ${shape} and view = ${view}`); return; }
   const v = JSON.stringify(value), at = new Date().toISOString();

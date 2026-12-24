@@ -70,6 +70,7 @@ import { checkClip, checkLane, keptFor, type Geo, type Kit, type Started } from 
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
 import { fillFilter, layersFor, maskOf, outside } from "./fillFrame.js";
 import { keepNames, swapAcross } from "./keptWords.js";
+import { joinWords, savedOf, toSave, wordsIn, type Saved } from "./savedWords.js";
 import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, wideSpot, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
@@ -983,6 +984,7 @@ const scribeWordsFor = new Map<string, Word[]>();
  * and if that can't be had, the transcript lines' words spread over each
  * line's time by length — close, not exact.
  */
+const guessed = new WeakSet<TimedWord[]>();
 export async function momentWords(source: string, m: Moment, within: Line[], dir: string): Promise<TimedWord[]> {
   const len = m.endSec - m.startSec;
   const inMoment = (ws: Word[], offset: number) =>
@@ -1004,7 +1006,7 @@ export async function momentWords(source: string, m: Moment, within: Line[], dir
       console.warn(`   word timings from Scribe failed (${(err as Error).message}); spreading the transcript instead`);
     }
   }
-  return within.flatMap((l) => {
+  const spread = within.flatMap((l) => {
     const ws = l.text.split(/\s+/).filter(Boolean);
     const total = ws.reduce((n, w) => n + w.length + 1, 0) || 1;
     let at = l.startSec - m.startSec;
@@ -1016,6 +1018,28 @@ export async function momentWords(source: string, m: Moment, within: Line[], dir
       return out;
     });
   }).filter((w) => w.end > 0 && w.start < len).map((w) => ({ ...w, start: Math.max(0, w.start), end: Math.min(len, w.end) }));
+  // Close, not exact: used now, and never kept for the next time.
+  guessed.add(spread);
+  return spread;
+}
+
+/** Kept for when the clip is made again (server/clipWords.ts), once it's safely in. A problem here never costs them the clip. */
+async function keepHeard(which: { clipId: number } | { recordingId: number; startSec: number; endSec: number }, words: Saved | null): Promise<void> {
+  if (words) await api("POST", "/api/agent/clip-words", { ...which, words }).catch((err) => console.warn(`words not kept: ${(err as Error).message.slice(0, 160)}`));
+}
+/**
+ * The words of a clip that's made again: the ones it had (Andrew's yes, 24 Dec 2026). Made longer: those, and the new seconds as heard
+ * now. None kept, or we can't ask: heard afresh, as before. keep: what to save afterwards, when there's something new.
+ */
+export async function sameWords(clipId: number, from: number, to: number, hear: () => Promise<TimedWord[]>): Promise<{ words: TimedWord[]; keep: Saved | null }> {
+  let asked = true;
+  const had = await api<{ words?: unknown }>("GET", `/api/agent/clip-words?clipId=${clipId}`).then((r) => savedOf(r.words), (err) => { asked = false; console.warn(`[clip ${clipId}] kept words not read: ${(err as Error).message.slice(0, 160)}`); return null; });
+  const same = wordsIn(had, from, to);
+  if (same) return { words: same, keep: null };
+  const heard = await hear();
+  if (guessed.has(heard) || !asked) return { words: heard, keep: null };
+  const words = joinWords(had, heard, from, to);
+  return { words, keep: toSave(words, from, to) };
 }
 
 /**
@@ -2292,7 +2316,7 @@ async function handleEdit(job: Job, tryOut?: Started): Promise<void> {
     // Their framing, and we can't draw it: the old video stays, rather than one framed our way.
     else if (e.framing) throw new Error("couldn't measure the picture for their framing");
     const files = { wide: path.join(dir, "wide.mp4"), vertical: path.join(dir, "vertical.mp4"), square: path.join(dir, "square.mp4") };
-    let kit: Kit | null = null;
+    let kit: Kit | null = null, heard: Saved | null = null;
     // What the finished-clip check put right on this clip stays right.
     const own = await keptFor(api, e.clipId, shapes, geo as Geo, e.style, src), geoFor = (x: Shape) => (own[x]?.geo ?? geo) as typeof geo, styleFor = (x: Shape) => (own[x] ? own[x].style : e.style);
     if (Object.keys(own).length) console.log(`${tag} drawn with the fix we remembered: ${Object.keys(own).join(", ")}`);
@@ -2302,7 +2326,8 @@ async function handleEdit(job: Job, tryOut?: Started): Promise<void> {
     } else {
       const band = path.join(dir, "band.png");
       await fs.writeFile(band, await titleBand(e.title, 1080, 220, e.subtitle.toUpperCase()));
-      const words = await wordsAgain(await momentWords(cut, m, [], dir), e.clipId, e.fix, job.fixes);
+      const said = await sameWords(e.clipId, e.startSec, e.endSec, () => momentWords(cut, m, [], dir)), words = await wordsAgain(said.words, e.clipId, e.fix, job.fixes);
+      heard = said.keep;
       await Promise.all(shapes.map((x) => render(cut, files[x], m, x, x === "wide" ? undefined : { file: band, height: 220 }, geoFor(x), [], path.join(dir, "caps"), words, styleFor(x))));
       kit = kitFor(cut, m, shapes, files, dir, geo, e.style, (x, f, g, s, own) => render(cut, f, m, x, x === "wide" ? undefined : { file: band, height: 220 }, g as typeof geo, [], own, words, s));
       kit.own = own;
@@ -2315,6 +2340,7 @@ async function handleEdit(job: Job, tryOut?: Started): Promise<void> {
     });
     console.log(`${tag} updated`);
     if (tall) await tellFraming({ clipId: e.clipId }, geo, cut, m, own);
+    await keepHeard({ clipId: e.clipId }, heard);
     void askForThumb(api, { clipId: e.clipId });
     // Their own change: we may look, and never touch it.
     if (kit) await checkClip(api, run, { clipId: e.clipId }, kit, { edited: true, until: Date.now() + 60_000 });
@@ -3920,7 +3946,7 @@ async function handle(job: Job): Promise<void> {
       // Whatever Creatomate didn't make, we make here, with the same
       // word-by-word captions (a straggling wide used to come back Classic).
       const todo = (["wide", "vertical", "square"] as const).filter((x) => want.has(x) && !made.has(x));
-      const words = animated && todo.length ? fixAllIn(await momentWords(source, m, within, dir), job.fixes) : undefined;
+      const heard = animated && todo.length ? await momentWords(source, m, within, dir) : null, words = heard ? fixAllIn(heard, job.fixes) : undefined;
       const t0 = Date.now();
       // All at once: the ffmpeg slots decide how many actually run.
       await Promise.all(todo.map(async (x) => {
@@ -3960,6 +3986,7 @@ async function handle(job: Job): Promise<void> {
       // On the podcaster's screen now, not when the last clip is done.
       await api("POST", `/api/agent/clip-jobs/${job.recordingId}/clip`, { clip: out[i] }).catch((err) => console.warn(`[${job.recordingId}] couldn't send clip ${i + 1} early (${(err as Error).message}); it goes with the rest`));
       if (tall) await tellFraming({ recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, geo, source, m);
+      if (heard && !guessed.has(heard)) await keepHeard({ recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, toSave(heard, m.startSec, m.endSec));
       // Not waited for: the thumbnail comes a little after the clip.
       void askForThumb(api, { recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec });
       if (words && todo.length === want.size) checks.push(() => checkClip(api, run, { recordingId: job.recordingId, startSec: m.startSec, endSec: m.endSec }, kitFor(source, m, [...want], { wide, vertical, square }, dir, geo, undefined, async (x, f, g, s, own) => {

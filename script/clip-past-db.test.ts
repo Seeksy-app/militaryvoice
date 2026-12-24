@@ -69,5 +69,14 @@ test("moved past the edge, both people picked, and corrected names: there and ba
     await storage.setSetting(`namefix:${rec.id}`, JSON.stringify({ to: "Zavlin", from: ["Zavlynn"] }));
     try { assert.deepEqual(await said(c.id), { said: "Then Zavlin came in and we sat down.", names: ["Zavlin"] }); assert.deepEqual(await said(d.id), { said: "", names: [] }); assert.equal((await call("GET", "/api/agent/clip-words?clipId=x")).status, 404); }
     finally { await db.execute(sql`delete from site_settings where key = ${`namefix:${rec.id}`}`); }
+
+    // The words of a clip, kept for when it's made again: by its number or by its seconds, never for another file, and gone with the clip.
+    const w1 = { from: 100, to: 130, words: [["Hold", 101, 101.4], ["fast", 101.5, 102]] }, keep = (body: unknown) => call("POST", "/api/agent/clip-words", body);
+    assert.equal((await said(c.id)).words, undefined); assert.equal((await keep({ clipId: c.id, words: w1 })).status, 200); assert.deepEqual((await said(c.id)).words, w1); assert.equal((await said(d.id)).words, undefined);
+    const w2 = { from: 200, to: 230, words: [["Stand", 201, 201.4]] }; assert.equal((await keep({ recordingId: rec.id, startSec: 200, endSec: 230, words: w2 })).status, 200); assert.deepEqual((await said(d.id)).words, w2);
+    for (const [body, status] of [[{ clipId: c.id }, 400], [{ clipId: c.id, words: { ...w1, words: [["x", "1", 2]] } }, 400], [{ clipId: 2 ** 31, words: w1 }, 404], [{ recordingId: rec.id, startSec: 5, endSec: 9, words: w1 }, 404]] as const) assert.equal((await keep(body)).status, status, JSON.stringify(body));
+    assert.deepEqual((await said(c.id)).words, w1, "a refused one changes nothing"); assert.deepEqual((await framing.rowsOf(c.id)).filter((r) => r.kind === "words").length, 1);
+    await db.update(s.recordings).set({ url: "https://example.com/new.mp4" }).where(eq(s.recordings.id, rec.id)); assert.equal((await said(c.id)).words, undefined, "another file"); await db.update(s.recordings).set({ url: "https://example.com/r.mp4" }).where(eq(s.recordings.id, rec.id)); assert.deepEqual((await said(c.id)).words, w1);
+    await db.delete(s.clips).where(eq(s.clips.id, d.id)); await keep({ clipId: c.id, words: w1 }); assert.deepEqual((await framing.rowsOf(d.id)).filter((r) => r.kind === "words"), []); assert.deepEqual((await said(c.id)).words, w1); await db.execute(sql`delete from clip_framing where clip_id = ${d.id}`);
   } finally { await wipe(); await storage.setSetting("clip-past", ""); server.close(); }
 });
