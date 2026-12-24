@@ -90,7 +90,7 @@ export function stillsOf(v: unknown, count: number): Still[] {
 }
 
 /** How one shape did. head, words: stills with a head really cut, or words over a face. small: hair or an ear for under a second. */
-export type Score = { head: number; words: number; small: number; bars: boolean; person: boolean; /** The seconds something was wrong. */ at: number[]; seen: number };
+export type Score = { head: number; words: number; small: number; bars: boolean; person: boolean; /** The seconds something was wrong. */ at: number[]; seen: number; /** Nobody in any still. */ empty?: true };
 export type Seen = { t: number; still: Still };
 const worst = (s: Still, what: "cut" | "words") => (s.people.some((p) => p[what] === "face") ? 2 : s.people.some((p) => p[what] !== "none" && p[what] !== "clear") ? 1 : 0);
 /**
@@ -112,14 +112,21 @@ export function scoreOf(seen: Seen[], near: Map<number, { before: Still | null; 
   }
   // One person on screen, and most of the time it's somebody who is only listening, or nobody at all.
   const alone = seen.filter(({ still }) => still.people.length <= 1 && still.shown !== "cant_tell");
-  out.person = alone.length >= 3 && alone.filter(({ still }) => still.shown !== "talking").length > alone.length * 0.6;
+  // Nobody in any of them: a cover picture and sound, most likely (24 Dec: a false alarm on two such clips). Not for one shape to say: missing().
+  if (seen.length && seen.every(({ t, still }) => !(near.get(t)?.now ?? still).people.length)) out.empty = true;
+  else out.person = alone.length >= 3 && alone.filter(({ still }) => still.shown !== "talking").length > alone.length * 0.6;
   return out;
+}
+/** Shapes with nobody in them when another shape of the same clip does show somebody: framed on the wrong part of the picture. */
+export function missing(scores: Partial<Record<Shape, Score>>): Shape[] {
+  const all = Object.entries(scores) as [Shape, Score][];
+  return all.some(([, s]) => !s.empty) ? all.filter(([, s]) => s.empty).map(([k]) => k) : [];
 }
 /** Worth making again: a real cut, words over a face, or bars. Never for something small, and the wrong person is only written down. */
 export const needsFix = (s: Score) => s.head > 0 || s.words > 0 || s.bars;
 /** Better, with nothing worse: otherwise the first one stays. */
 export function isBetter(now: Score, was: Score): boolean {
-  if (now.seen < was.seen || now.head > was.head || now.words > was.words || (now.bars && !was.bars) || (now.person && !was.person)) return false;
+  if (now.seen < was.seen || now.head > was.head || now.words > was.words || (now.bars && !was.bars) || (now.person && !was.person) || (now.empty && !was.empty)) return false;
   const sum = (s: Score) => s.head * 10 + s.words * 10 + (s.bars ? 10 : 0) + s.small;
   return sum(now) < sum(was);
 }
@@ -215,12 +222,12 @@ const TOOL = {
                   y: { type: "number", description: "Top edge, 0 to 1 of that still." }, w: { type: "number" }, h: { type: "number" },
                   cut: { type: "string", enum: ["none", "hair_or_ear", "face"], description: "Is any of the head missing past an edge of that person's picture (the still's edge, the title bar, or the line between two people)? none: all of it is there, even if it touches the edge. hair_or_ear: only some hair, a hat or an ear. face: the forehead, an eye, a cheek, the mouth or the chin." },
                   side: { type: "string", enum: ["left", "right", "top", "bottom", "none"], description: "Which side is missing." },
-                  words: { type: "string", enum: ["clear", "hair", "face"], description: "Are the large caption words drawn over this head? face: over any of it from the eyebrows to the chin. hair: only over the hair. Words on the neck, shirt or background are clear. A shirt label or name tag is not a caption." },
+                  words: { type: "string", enum: ["clear", "hair", "face"], description: "Are the large caption words drawn over this head? face: over any of it from the eyebrows to the bottom of the chin. The lips and the chin count, even if only the edge of one word touches them. hair: only over the hair. Words on the neck, shirt or background are clear. A shirt label or name tag is not a caption." },
                 },
                 required: ["x", "y", "w", "h", "cut", "side", "words"],
               },
             },
-            shown: { type: "string", enum: ["talking", "listening", "nobody", "cant_tell"], description: "With one person in the still: are they the one talking? listening: the mouth is shut and they are clearly attending to somebody else. nobody: no person at all. cant_tell: more than one person, or you aren't sure." },
+            shown: { type: "string", enum: ["talking", "listening", "nobody", "cant_tell"], description: "With one person in the still: are they the one talking? listening: the mouth is shut and they are clearly attending to somebody else. nobody: no person on camera at all, only a cover picture, a logo, an empty room and so on. cant_tell: more than one person, or you aren't sure." },
           },
           required: ["n", "people", "shown"],
         },
@@ -240,7 +247,7 @@ export const askClaude: Ask = async (sheet, prompt) => {
   return { input: use?.type === "tool_use" ? use.input : null, costUsd: (res.usage.input_tokens * price.in + res.usage.output_tokens * price.out) / 1e6 };
 };
 const SHOWS: Record<Shape, string> = { vertical: "an upright phone video", square: "a square video", wide: "a widescreen video" };
-const prompt = (shape: Shape, count: number, close = false) => `These are ${count} numbered stills from one finished clip, ${SHOWS[shape]}${shape === "wide" ? "" : " with a dark title bar across the top"}. Large caption words are drawn on it. ${close ? "They are close together in time, so look at each one on its own. " : ""}Two or three people may each have their own part of the picture. For every still, use clip_stills to say who is in it, whether any head is cut off, and whether the captions cover a face. Look carefully at each head's top, sides and chin. Report only what you can really see: a head that is whole but close to an edge is not cut.`;
+const prompt = (shape: Shape, count: number, close = false) => `These are ${count} numbered stills from one finished clip, ${SHOWS[shape]}${shape === "wide" ? "" : " with a dark title bar across the top"}. Large caption words are drawn on it. ${close ? "They are close together in time, so look at each one on its own. " : ""}Two or three people may each have their own part of the picture. Count only people on camera: a face on a cover picture, a poster, a logo or a photo of somebody is not a person here, so leave it out. For every still, use clip_stills to say who is in it, whether any head is cut off, and whether the captions cover a face. Look carefully at each head's top, sides and chin. Report only what you can really see: a head that is whole but close to an edge is not cut.`;
 
 type Shot = { t: number; file: string };
 async function grab(run: Run, file: string, t: number, dir: string, tag: string): Promise<Shot | null> {
@@ -370,6 +377,7 @@ export async function checkKit(kit: Kit, run: Run, spent: Spent, ask: Ask = askC
       out.notes.push(`${shape}: ${way.did.join(", ")}, ${out.better.includes(shape) ? "better" : "no better, first one kept"}`);
     } catch (err) { out.notes.push(`${shape}: ${(err as Error).message.slice(0, 160)}`); out.stop ??= (err as Error).message.slice(0, 200); }
   }));
+  for (const shape of missing(out.before)) { out.before[shape]!.person = true; out.notes.push(`${shape}: shows nobody, and another shape does`); }
   return out;
 }
 
@@ -417,6 +425,7 @@ async function lookOnly(api: Api, run: Run, job: LookJob, ask: Ask): Promise<voi
       try { const l = await lookAt(run, url, shape, job.len, job.people[shape] ?? 1, dir, shape, spent, ask); before[shape] = l.score; if (l.score.person) notes.push(`${shape}: may show the wrong person`); }
       catch (err) { stop ||= (err as Error).message.slice(0, 200); notes.push(`${shape}: ${(err as Error).message.slice(0, 160)}`); }
     }
+    for (const shape of missing(before)) { before[shape]!.person = true; notes.push(`${shape}: shows nobody, and another shape does`); }
     await api("POST", `/api/agent/clip-checks/${job.clipId}/done`, { claim: job.claim, look: job.look, ms: Date.now() - t0, ...spent, before, after: {}, better: [], note: notes.join("; "), ...(stop ? { error: stop } : {}), urls: {} });
   } catch (err) { await api("POST", `/api/agent/clip-checks/${job.clipId}/failed`, { claim: job.claim, error: (err as Error).message.slice(0, 200), ...spent }).catch(() => {}); }
   finally { await fs.rm(dir, { recursive: true, force: true }).catch(() => {}); }

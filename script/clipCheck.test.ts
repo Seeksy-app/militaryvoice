@@ -1,7 +1,7 @@
 // The finished-clip check (agent/clipCheck.ts): what counts as wrong, what is only small, and that the better of the two stays.
 import test, { after } from "node:test"; import assert from "node:assert/strict"; import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs"; import os from "node:os"; import path from "node:path";
-import { oddOnes, barsIn, betterWay, checkClip, checkKit, clearPlace, hasBars, isBetter, needsFix, partsIn, scoreOf, shownIn, stillTimes, stillsOf, withLooks, type Ask, type Geo, type Kit, type Person, type Score, type Shape, type Still } from "../agent/clipCheck.js";
+import { oddOnes, barsIn, betterWay, checkClip, checkKit, clearPlace, hasBars, isBetter, missing, needsFix, partsIn, scoreOf, shownIn, stillTimes, stillsOf, withLooks, type Ask, type Geo, type Kit, type Person, type Score, type Shape, type Still } from "../agent/clipCheck.js";
 import { headOver } from "../agent/pairFrame.js"; import { captionLayout } from "../agent/wordCaptions.js"; import { cardOf, scoresOf } from "../server/clipChecks.js";
 const dir = mkdtempSync(path.join(os.tmpdir(), "check-test-")); after(() => rmSync(dir, { recursive: true, force: true }));
 const run = async (cmd: string, args: string[]) => execFileSync(cmd, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
@@ -44,6 +44,13 @@ test("the wrong person is written down, never fixed; two people on screen say no
   assert.equal(of("listening", "listening", "listening", "talking").person, true); assert.equal(needsFix(of("listening", "listening", "listening", "talking")), false);
   assert.equal(of("listening", "talking", "talking", "talking").person, false); assert.equal(of("cant_tell", "cant_tell", "cant_tell").person, false); assert.equal(of("listening", "listening").person, false, "too few to say");
   assert.equal(scoreOf([1, 2, 3, 4].map((t) => ({ t, still: S([{}, {}], "listening") })), new Map(), false).person, false);
+});
+// 24 Dec 2026: two clips with nobody in them were called the wrong person, in every shape.
+test("nobody in any still isn't the wrong person, unless another shape of the clip does show somebody", () => {
+  const none = (n: number, some = 0) => scoreOf(Array.from({ length: n }, (_, i) => ({ t: i, still: i < some ? S() : S([], "nobody") })), new Map(), false), empty = none(8);
+  assert.deepEqual([empty.person, empty.empty, needsFix(empty)], [false, true, false]); assert.deepEqual([none(8, 1).person, none(8, 1).empty], [true, undefined], "somebody who's hardly in it");
+  assert.deepEqual(missing({ vertical: empty, square: empty, wide: empty }), []); assert.deepEqual(missing({ vertical: empty, square: good, wide: good }), ["vertical"]); assert.deepEqual(missing({ vertical: empty }), []); assert.deepEqual(missing({}), []);
+  assert.equal(isBetter(empty, { ...good, head: 3 }), false, "losing the person is no way to stop cutting their head");
 });
 test("the second one stays only when it's better and nothing is worse", () => {
   const was = { ...good, head: 3 };
@@ -112,6 +119,14 @@ test("once, and the better one: a fix that works is kept, one that doesn't is th
     assert.deepEqual(r.better, better); assert.deepEqual(drawn, ["square"], "drawn once, never in a loop"); assert.ok(r.before.square!.head > 0); assert.equal(r.after.square!.head > 0, again === red);
     assert.equal(spent.asks, fake.n); assert.ok(Math.abs(spent.costUsd - fake.n * 0.01) < 1e-9); assert.equal(fake.n, 4, `${fake.n} looks`);
   }
+});
+test("a clip with only a cover picture: one look at each shape, no alarm, nothing drawn", async () => {
+  const cover = path.join(dir, "cover.mp4"), drawn: string[] = [], files = { vertical: cover, square: cover, wide: cover }, spent = { costUsd: 0, asks: 0 };
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-loop", "1", "-t", "6", "-i", "client/public/apple-touch-icon.png", "-f", "lavfi", "-t", "6", "-i", "sine=440", "-filter_complex", "[0:v]scale=600:600,pad=1080:1080:240:120:color=#101830,fps=10[p];[1:a]showwaves=s=800x120:mode=cline:rate=10:colors=white[w];[p][w]overlay=140:860,format=yuv420p[v]", "-map", "[v]", "-c:v", "libx264", "-preset", "ultrafast", cover]);
+  const ask = (nobody: (sheet: number) => boolean): Ask => { let n = 0; return async (_s, _p, count) => { const no = nobody(n++); return { input: { stills: Array.from({ length: count }, (_, i) => ({ ...S(no ? [] : [{}], no ? "nobody" : "talking", i + 1) })) }, costUsd: 0.01 }; }; };
+  const k = { ...kit(blue, drawn), shapes: ["vertical", "square", "wide"] as Shape[], files }, r = await checkKit(k, run, spent, ask(() => true)); assert.deepEqual([r.notes, drawn, spent.asks, Object.values(r.before).map((b) => b!.person)], [[], [], 3, [false, false, false]]);
+  // One of the three has nobody and the others do: that's said.
+  const one = await checkKit(k, run, { costUsd: 0, asks: 0 }, ask((n) => n === 0)); assert.equal(one.notes.length, 1); assert.match(one.notes[0], /shows nobody/); assert.equal(Object.values(one.before).filter((b) => b!.person).length, 1);
 });
 test("nothing wrong: one look, nothing drawn", async () => {
   const drawn: string[] = [], k = kit(blue, drawn); copyFileSync(blue, k.files.square); const spent = { costUsd: 0, asks: 0 }, r = await checkKit(k, run, spent, judge({ cut: "face" })); assert.deepEqual([drawn.length, spent.asks, r.better.length, Object.keys(r.after).length], [0, 1, 0, 0]);
