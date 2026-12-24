@@ -66,7 +66,7 @@ for (const [name, make] of [["two on top", () => zoom()], ["in a row", () => inA
   });
   const sizes = got!.map((h, i) => lands(g.heads[i], h).h);
   assert.ok(Math.max(...sizes) / Math.min(...sizes) < (H === 1920 ? 1.25 : 1.6), `heads: ${sizes.map(Math.round)}`);
-  const faces = got!.map((h, i) => landsAt(g.heads[i], h)), tall = 212, c = captionSpot(H === 1920 ? faces.slice(-2) : faces, H, 220, tall, got![2].to.y - 2, true), ink = tall * c.scale * 0.425;
+  const faces = got!.map((h, i) => landsAt(g.heads[i], h)), tall = 212, c = captionSpot(H === 1920 ? faces.slice(-2) : faces, H, 220, tall, got![2].to.y - 2, true), /* as tall as two lines are really drawn */ ink = tall * c.scale * (H === 1920 ? 0.425 : 0.39);
   for (const { usual: b } of faces) assert.ok(c.centre + ink <= b.y + b.h * 0.34 + 1 || c.centre - ink >= b.y + b.h * 0.86 - 1, `captions at ${Math.round(c.centre)} over a face ${Math.round(b.y)}-${Math.round(b.y + b.h)}`);
 });
 
@@ -153,6 +153,20 @@ test("a square of three with the last head measured too high and a third short: 
     const s = captionSpot([landsAt({ x: 380, y: 55, w: 125, h: 190 }, g[0]), landsAt({ x: 880, y: 45, w: 135, h: 195 }, g[1]), f], 1080, 220, 212, g[2].to.y - 2, true), half = 212 * s.scale * 0.39, b = lands(real, g[2]);
     assert.ok(s.centre - half >= g[2].to.y + 6 && s.centre + half <= b.y - 4 && b.y + b.h <= 1080 - 8, `${up} up, ${short}: ${Math.round(s.centre - half)}-${Math.round(s.centre + half)}, head ${Math.round(b.y)}-${Math.round(b.y + b.h)}`);
   }
+});
+// The head of clip 761's third person, as it was measured in the live clip maker of 24 Dec: up to 160 px too high, and short. Framed right
+// all the same, so there's a wall. Whatever the measure, the words are on it, over the hair that's really there and off the chins on top.
+test("a square of three we framed: the words are on the wall we left, however wrong the head was measured", () => {
+  const pics = [{ x: 8, y: 8, w: 624, h: 344 }, { x: 648, y: 8, w: 624, h: 344 }, { x: 328, y: 368, w: 624, h: 344 }], a = { x: 375, y: 55, w: 130, h: 140 }, b = { x: 862, y: 45, w: 140, h: 155 }, real = { x: 490, y: 465, w: 110, h: 153 }; let n = 0, like = 0;
+  for (let y = 370; y <= 465; y += 5) for (let h = 70; h <= 170; h += 10) for (let w = 80; w <= 120; w += 10) {
+    const c = { x: 545 - w / 2, y, w, h }, g = threeFor(pics, 1080, 1080, 220, [a, b, c])!; assert.ok(g, `${y},${h},${w}`); n++;
+    const s = captionSpot([a, b, c].map((x, i) => landsAt(x, g[i])), 1080, 220, 212, g[2].to.y - 2, true), half = 212 * s.scale * 0.39, head = lands(real, g[2]), why = `${y},${h},${w}: words ${Math.round(s.centre - half)}-${Math.round(s.centre + half)}, head ${Math.round(head.y)}-${Math.round(head.y + head.h)}`;
+    assert.equal(s.scale, 0.8, why); assert.ok(s.centre - half >= g[2].to.y + 6, why); assert.ok(s.centre + half <= head.y - 4, why); if (g[2].crop.w > 620) { assert.ok(head.y + head.h <= 1080 - 8, why); like++; }
+  }
+  assert.ok(n > 1000 && like > 500, `${n}, ${like} framed as 761 was`);
+  // Placed by the podcaster, we left no wall: then it's as measured.
+  const high = { x: 490, y: 400, w: 110, h: 100 }, g = threeFor(pics, 1080, 1080, 220, [a, b, high])!; assert.deepEqual([g[0].wall, g[1].wall, g[2].wall], [undefined, undefined, true]); assert.equal(threeFor(pics, 1080, 1920, 220, [a, b, high])!.some((x) => x.wall), false, "only in a square");
+  const { wall: _w, ...bare } = g[2]; assert.equal(captionSpot([landsAt(a, g[0]), landsAt(b, g[1]), landsAt(high, bare)], 1080, 220, 212, g[2].to.y - 2, true).scale, 0.9);
 });
 test("a square of three whose last head fills their part: no wall, so the words go where they went before", () => {
   const at = (b: Box) => ({ usual: b, looks: [b] }), s = captionSpot([at({ x: 200, y: 260, w: 200, h: 270 }), at({ x: 700, y: 260, w: 200, h: 270 }), at({ x: 400, y: 640, w: 280, h: 400 })], 1080, 220, 212, 588, true);

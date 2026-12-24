@@ -83,7 +83,7 @@ export function whichOf(tiles: Box[], spot: Box): number {
 /** A head, hair to chin. When we looked at more than one moment: everywhere it goes during the clip (reach), and each look (seen, t: seconds into the clip). */
 export type Head = Box & { reach?: Box; seen?: { t: number; b: Box }[] };
 /** One person's half: what is cut from the recording, where it goes, and, for somebody who moves more than the half can hold, where the cut is over time. */
-export type Half = { crop: Box; to: Box; pan?: { t: number; x: number; y: number }[] };
+export type Half = { crop: Box; to: Box; pan?: { t: number; x: number; y: number }[]; /** Room was left over this head for the captions (a square of three). */ wall?: true };
 /** How much a picture may be enlarged to match the other person's head: past this, a phone's picture looks soft. */
 export const MATCH_UP = 3.75;
 const EYES = 0.45; // how far down a head the eyes are
@@ -140,9 +140,9 @@ export function panFor(crop: Box, head: Head | null, pic: Box): Half["pan"] {
 }
 
 /** Where a head lands in the clip: its usual place, and each place we saw it, with the cut that follows it out and back. */
-export function landsAt(head: Head, half: Half): { usual: Box; looks: Box[] } {
+export function landsAt(head: Head, half: Half): { usual: Box; looks: Box[]; wall?: true } {
   const looks = head.seen?.map(({ b }, i) => lands(b, half.pan ? { crop: { ...half.crop, x: half.pan[i].x, y: half.pan[i].y }, to: half.to } : half));
-  return { usual: lands(head, half), looks: looks ?? (head.reach ? [lands(head.reach, half)] : []) };
+  return { usual: lands(head, half), looks: looks ?? (head.reach ? [lands(head.reach, half)] : []), ...(half.wall ? { wall: true as const } : {}) };
 }
 
 /**
@@ -227,7 +227,7 @@ const FACE: [number, number] = [0.34, 0.86];
  * moved: a picture was moved past its own edge, so a head can be right at the join. Then, and only then, the captions may go under
  * the last person instead of over that head.
  */
-export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, band: number, h: number, want: number, between = false, moved = false): { centre: number; scale: number } {
+export function captionSpot(faces: { usual: Box; looks: Box[]; wall?: true }[], H: number, band: number, h: number, want: number, between = false, moved = false): { centre: number; scale: number } {
   const air = Math.max(H * 0.0125, 24), mid = (b: Box) => b.y + b.h / 2, mids = faces.map((f) => mid(f.usual)).sort((a, b) => a - b);
   const zone = between && mids.length > 1 ? [mids[mids.length - 2], mids[mids.length - 1]] : [H * 0.72, H];
   let best = { centre: want, scale: 1 }, least = Infinity;
@@ -235,7 +235,7 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
   // 24 Dec 2026: 552 to 554, where the words touched it). In a vertical only when the full size leaves no air.
   const square = H <= 1080, last = faces.length > 2 && between ? faces.map((f) => f.usual).sort((x, y) => mid(y) - mid(x))[0] : null;
   if (!faces.length) return best;
-  const wall = last && square ? wallSpot(last, want, h) : null;
+  const own = faces.find((f) => f.wall)?.usual, wall = last && square ? wallSpot(own ?? last, want, h, !!own) : null;
   if (wall) return wall;
   for (const scale of last && square ? [0.9] : [1, 0.9]) {
     // What's drawn is a little less tall than its block.

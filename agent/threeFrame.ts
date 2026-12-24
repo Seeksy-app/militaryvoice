@@ -198,7 +198,9 @@ export function threeFor(pics: Box[], W: number, H: number, band: number, heads:
     // In a square they go on the wall over the third head: as much of it as they need, while the chin keeps some air.
     const wall = head && go && H <= W && i === 2 ? Math.max(head.y - (WALL * ch) / s.h, Math.max(chinOf(head), go.y + go.h) - ch * 0.92) : y;
     const crop = { x: clamp(x, p.x, p.x + p.w - cw), y: clamp(Math.min(y, wall), p.y, p.y + p.h - ch), w: cw, h: ch }, pan = panFor(crop, head, pics[i]);
-    return { crop, to: to[i], ...(pan ? { pan } : {}) };
+    // Reserved, or as high as their picture goes: the captions can count on it (wallSpot).
+    const kept = !!head && !!go && H <= W && i === 2 && (crop.y <= head.y - (WALL * ch) / s.h + 1 || crop.y <= p.y + ch * 0.04);
+    return { crop, to: to[i], ...(pan ? { pan } : {}), ...(kept ? { wall: true as const } : {}) };
   });
 }
 
@@ -227,9 +229,11 @@ export function wideSpot(faces: { usual: Box; looks: Box[] }[], H: number, h: nu
 /**
  * Captions in a square of three: all of them on the wall between the seam and the hair of the person below, where nobody's chin is, however
  * far they lean (PM's look at clip 761, 24 Dec 2026). One size, so a podcaster's clips look alike: the wide clip's. Null: no room there.
+ * kept: we framed that picture ourselves and left room for them, so they go there whatever the head was measured as. On 761 it was
+ * measured 60 to 160 px too high, which read as no room, and the words went back over the seam.
  */
-export function wallSpot(last: Box, seam: number, h: number): { centre: number; scale: number } | null {
+export function wallSpot(last: Box, seam: number, h: number, kept = false): { centre: number; scale: number } | null {
   const scale = 0.8, top = seam + GAP / 2, tall = h * scale * 0.78, centre = Math.max((top + last.y) / 2, top + 7 + tall / 2);
   // A head is often measured from too high up, so a wall that looks a little short is still the place. Never as far down as the eyes.
-  return centre + tall / 2 <= last.y + last.h * 0.2 ? { centre, scale } : null;
+  return kept || centre + tall / 2 <= last.y + last.h * 0.2 ? { centre, scale } : null;
 }
