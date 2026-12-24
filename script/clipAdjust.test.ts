@@ -1,6 +1,6 @@
 // Edit clip's Picture tab: whose picture a shape shows, and how far it zooms (client/src/lib/clipAdjust.ts). Made-up places, no pictures.
 import test from "node:test"; import assert from "node:assert/strict";
-import { limits, middle, ours, oursAlone, oursIsBoth, insideBorders, panels, placedVideo, roomsFor, same, settle, shownOf, twoIn, type Source } from "../client/src/lib/clipAdjust.js";
+import { limits, middle, ours, oursAlone, insideBorders, panels, placedVideo, roomsFor, same, settle, shownOf, twoIn, type Source } from "../client/src/lib/clipAdjust.js";
 import type { Frame, Part } from "../shared/clipFraming.js";
 
 const SIZE = { w: 1280, h: 720 }, WHOLE: Part = { x: 0, y: 0, w: 1, h: 1 };
@@ -53,11 +53,12 @@ test("one person, and a clip that switches cameras", () => {
   assert.equal(twoIn(clip({ cuts: true }), [L, R]), null, "between cameras their places don't hold");
 });
 
-test("who shows on a clip nobody told us about, and whether our own framing has both", () => {
-  const found = [L, R] as [Part, Part], never = clip({ people: null, view: null, auto: null, cuts: null });
-  assert.equal(shownOf(never, "vertical", found), 0); assert.equal(shownOf({ ...never, guess: { first: 1 } }, "vertical", found), 1);
-  assert.equal(shownOf({ ...never, guess: { first: 1 }, framing: { vertical: { speaker: [[middle(L)]] } } }, "vertical", found), 0, "one they saved comes first");
-  assert.equal(oursIsBoth(clip({}), "vertical"), !clip({}).auto?.vertical?.speaker && !!clip({}).auto?.vertical?.both); assert.equal(oursIsBoth(never, "vertical"), false); assert.equal(oursIsBoth(clip({}), "wide"), false);
+test("who shows on a clip nobody told us about: what its own video shows, each shape on its own", () => {
+  const found = [L, R] as [Part, Part], one = (who: 0 | 1) => ({ view: "speaker" as const, who, frames: [middle(found[who])] });
+  const never = (shown: Source["shown"]) => clip({ people: null, view: null, auto: null, cuts: null, guess: true, shown });
+  assert.equal(shownOf(never({ vertical: one(1), square: one(0) }), "vertical", found), 1); assert.equal(shownOf(never({ vertical: one(1), square: one(0) }), "square", found), 0);
+  assert.equal(shownOf(never({ vertical: null, square: one(1) }), "vertical", found), 1, "can't tell: the one the other shape has"); assert.equal(shownOf(never({ vertical: null, square: null }), "vertical", found), 0);
+  assert.equal(shownOf(clip({ shown: { square: one(1) } }), "vertical", found), 0, "told about: only the shape we read");
 });
 
 test("a recording's black borders are found the way the clip maker trims them, and never guessed", () => {

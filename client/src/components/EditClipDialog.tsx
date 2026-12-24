@@ -15,8 +15,9 @@ import { apiRequest } from "@/lib/queryClient";
 import { uploadToStorage } from "@/lib/upload";
 import { useToast } from "@/hooks/use-toast";
 import { CLIP_SHAPES, canPick, captionBand, captionLook, isUpdating, personBox, posterUrl, readPoster, shapeFile, splitFor, type CaptionLook, type ClipShape } from "@/lib/clipPoster";
-import { BAND, cutOf, drawPlaced, flat, follow, holds, limits, middle, ours, oursAlone, oursIsBoth, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, shownOf, toSend, twoIn, type Source } from "@/lib/clipAdjust";
-import { NoPicture, sureOf, SIZE, cover, drawBand, drop, frameAt, join, load, loadUrl, lookOver, openOriginal, guess, seek, shotAt, type Loaded, type Original } from "@/lib/clipFrames";
+import { BAND, cutOf, drawPlaced, flat, follow, holds, limits, middle, ours, oursAlone, panels, placedThumb, placedVideo, roomsOf, same, settle as keepIn, shownOf, toSend, twoIn, type Source } from "@/lib/clipAdjust";
+import { NoPicture, sureOf, SIZE, cover, drawBand, drop, frameAt, join, load, loadUrl, lookOver, openOriginal, guess, seek, shotAt, type Loaded, type Original, grayFrom, looksOf } from "@/lib/clipFrames";
+import { sameMade, shownBy } from "@/lib/clipSeen";
 
 /**
  * "Edit clip": trim, picture, text and captions, and thumbnail in one window, with one save at the end (Andrew, 23 Dec: "Yes, build
@@ -196,9 +197,18 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const shownIn = (s: ClipShape) => (src ? shownOf(src, s, apart) : 0);
   /** What a shape's video shows, and what it will. The shapes can differ: one framed on a person, the other still with both (clip 614). null: we know of one person. */
   const views = { ...(src?.views ?? viewsOf(c)) }, mixed = views.vertical && views.square && views.vertical !== views.square;
-  const was = (s: ClipShape): ClipView | null => base.view ?? (s !== "wide" && views[s] ? views[s]! : mixed ? "both" : views.vertical ?? views.square ?? null);
+  const tall = shapes.filter((s): s is "vertical" | "square" => s !== "wide"), read = src?.shown;
+  /** What we read in the finished video wins. On a clip nobody told us about it's all we know, so a wide goes with the others only when they agree. */
+  const was = (s: ClipShape): ClipView | null => (read && s !== "wide" && s in read ? read[s]?.view ?? null : src?.guess ? (agree ? was(tall[0]) : null) : told(s));
+  const told = (s: ClipShape): ClipView | null => base.view ?? (s !== "wide" && views[s] ? views[s]! : mixed ? "both" : views.vertical ?? views.square ?? null);
+  const agree = tall.length > 0 && !!was(tall[0]) && tall.every((s) => was(s) === was(tall[0]));
   const viewIn = (s: ClipShape) => chose ?? was(s), view = viewIn(shape);
-  const viewChanged = !!chose && shapes.some((s) => was(s) !== chose);
+  /** We go by what we read in a finished video, not by what's saved: then nothing they press is "already so", and a save always says it all. */
+  const doubt = !!read;
+  const viewChanged = !!chose && (doubt || shapes.some((s) => was(s) !== chose));
+  /** Two people, and we can't tell what this shape's video shows. Until they choose, it's the video itself they see. */
+  const open = (s: ClipShape) => !!apart && !chose && !was(s) && (s === "wide" ? !!src?.guess : read?.[s] === null);
+  const unset = open(shape);
   /** all: one picture, from anywhere in the recording. */
   type Way = "both" | "one0" | "one1" | "all";
   const wayOf = (v: ClipView | null, i: 0 | 1 | null): Way => (v === "both" && apart ? "both" : i === null ? "all" : i ? "one1" : "one0");
@@ -211,13 +221,17 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const fit = (s: ClipShape, k: Way, f: Frame[]) => f.map((x, i) => keepIn(x, roomsIn(s, k)[i], panels(s, f.length)[i], size));
   /** Kept frames for this way of showing it: a single person's only when they're in that person's part. */
   const kept = (f: Frame[] | null, s: ClipShape, k: Way) => (f && (!roomOf(k) || holds(roomOf(k)!, f[0])) ? fit(s, k, f) : null);
+  /** Read in the finished video: where it's really framed. */
+  const readFor = (s: ClipShape, k: Way) => (s !== "wide" && read?.[s] && k === way0For(s) ? fit(s, k, read[s]!.frames) : null);
   const oursFor = (s: ClipShape, k: Way): Frame[] => {
+    // Nobody framed this clip but us, so what its video shows is ours.
+    if (src!.guess && readFor(s, k)) return readFor(s, k)!;
     const room = roomOf(k);
     return fit(s, k, room && s !== "wide" ? oursAlone(src!, s, room, k === "one1" ? 1 : 0) : ours({ ...src!, view: k === "both" ? "both" : "speaker" }, s, roomsIn(s, k), orig!.start));
   };
-  const onVideo = (s: ClipShape) => kept(placedVideo(src!, s, way0For(s) === "both" ? 2 : 1), s, way0For(s)) ?? oursFor(s, way0For(s));
+  const onVideo = (s: ClipShape) => readFor(s, way0For(s)) ?? kept(placedVideo(src!, s, way0For(s) === "both" ? 2 : 1), s, way0For(s)) ?? oursFor(s, way0For(s));
   const thumbKept = (s: ClipShape, k: Way) => kept(placedThumb(src!, s, k === "both" ? 2 : 1), s, k);
-  const firstOf = (s: ClipShape, k: Way) => thumbKept(s, k) ?? kept(placedVideo(src!, s, k === "both" ? 2 : 1), s, k) ?? oursFor(s, k);
+  const firstOf = (s: ClipShape, k: Way) => thumbKept(s, k) ?? readFor(s, k) ?? kept(placedVideo(src!, s, k === "both" ? 2 : 1), s, k) ?? oursFor(s, k);
   /** The frames on screen: theirs, else the thumbnail's or the video's, else ours. */
   const framesNow = (s: ClipShape) => { const k = wayFor(s), f = placed[k]?.[s]; return f ? fit(s, k, f) : firstOf(s, k); };
   /** The clip's own video takes the framing too, unless they say not to. Never on a clip that switches cameras: one place can't fit all of it. */
@@ -226,19 +240,47 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const skipping = (s: ClipShape) => skips[s] ?? (!!orig && wayFor(s) === way0For(s) && !!thumbKept(s, way0For(s)) && !same(thumbKept(s, way0For(s)), onVideo(s)));
   const reframed = !orig || !src ? [] : shapes.filter((s) => {
     if (!canVideo(s)) return false;
-    if (viewChanged) return wayFor(s) !== "both" ? !same(framesNow(s), kept(placedVideo(src, s, 1), s, wayFor(s))) : !!placed.both?.[s];
+    // Who's in it never goes without where they are: then the clip maker can't pick somebody else (PM, 24 Dec: clip 758).
+    if (viewChanged) return true;
     return !skipping(s) && !same(framesNow(s), onVideo(s));
   });
   const thumbMoved = (s: ClipShape) => !!orig && (viewChanged ? !!placed[wayFor(s)]?.[s] : wayFor(s) !== way0For(s) || !same(framesNow(s), firstOf(s, way0For(s))));
+  // What we were told about a clip with two people, checked against its finished videos (PM, 24 Dec: a square drawn with two large
+  // faces while its video was still the old small one). A video that won't load changes nothing.
+  const sentOff = useRef(false), touched = useRef(false); touched.current = !!chose || solo !== null || Object.keys(placed).length > 0;
+  const checking = !!orig && !updating && !sentOff.current && !!src && !src.guess && !read && !!apart && cuts === false && fin.ok && tall.length > 0 && !!was(tall[0]);
+  useEffect(() => {
+    if (!checking) return;
+    let off = false;
+    void (async () => {
+      const looks = await looksOf(c.id, src!, shapes), wrong: NonNullable<Source["shown"]> = {};
+      for (const s of tall) {
+        const l = looks[s], k = way0For(s);
+        if (!l) continue;
+        const cv = Object.assign(document.createElement("canvas"), { width: SIZE[s][0], height: SIZE[s][1] }), f = onVideo(s), t = [0.15, 0.5, 0.85];
+        let like = 0;
+        for (let i = 0; i < l.length; i++) { const shot = await shotAt(orig!, src!.start + (src!.end - src!.start) * t[i]); drawPlaced(cv, s, f, roomsIn(s, k), f.map(() => shot), null); if (sameMade(l[i].made, grayFrom(cv), s)) like++; }
+        if (off || like > 1) continue;
+        const got = shownBy(l, s, apart!);
+        // Followed a head that moves, or framed a little differently: the same people, so it stands.
+        if (!got || (got.view === "both" ? k !== "both" : k !== `one${got.who}`)) wrong[s] = got;
+      }
+      if (!off && !touched.current && Object.keys(wrong).length) setSrc((x) => (x ? { ...x, shown: wrong } : x));
+    })().catch(() => {});
+    return () => { off = true; };
+  }, [checking]); // eslint-disable-line react-hooks/exhaustive-deps
   /** What the new video will show for this shape. */
   const willShow = (s: ClipShape): { frames: Frame[]; rooms: Part[] } => (reframed.includes(s) || viewChanged ? { frames: framesNow(s), rooms: roomsIn(s, wayFor(s)) } : { frames: onVideo(s), rooms: roomsIn(s, way0For(s)) });
   const p = (who === 1 && count === 2 ? 1 : 0) as 0 | 1;
   /** [closest, furthest] for one person. Ours may already be closer than we let them go: then that's the closest. */
   const range = (i: 0 | 1): [number, number] => { const [lo, hi] = limits(roomsIn(shape, way)[i], panels(shape, count)[i], size); return [Math.min(lo, oursFor(shape, way)[i].h), hi]; };
+  /** Only one answer can be saved. Where the shapes we read differ, what they change here says it for all of them. */
+  const forAll = (i: 0 | 1 | null = way === "one1" ? 1 : 0) => { if (doubt && !chose && !agree && view) { setChose(view); if (view === "speaker") setSolo(i); } };
   const place = (i: 0 | 1, f: Frame) => {
     if (!orig || held.busy || updating) return;
     const [lo, hi] = range(i), next = framesNow(shape).map((x, k) => (k === i ? { ...f, h: Math.min(hi, Math.max(lo, f.h)) } : x));
     setPlaced((l) => ({ ...l, [way]: { ...l[way], [shape]: fit(shape, way, next) } }));
+    forAll();
   };
   /** Moved by hand or by keys, not zoomed: past the edge it comes a little closer, so it goes on moving. */
   const shift = (i: 0 | 1, f: Frame) => place(i, follow(f, roomsIn(shape, way)[i], panels(shape, count)[i], size));
@@ -253,8 +295,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const allWaiting = failed && !/^only:/.test(c.editShapes ?? "");
   /** These change every frame of the clip, so its thumbnail is drawn again after. A new framing alone doesn't. */
   const remade = trimmed || newBand || newLook || viewChanged || (allWaiting && (reframed.length > 0 || newCaption));
-  /** A clip nobody told us about: who's in it goes along with any change to the video, so it comes out with the same people. */
-  const tellView = viewChanged || (!!src?.guess && (remade || reframed.length > 0)), redrawn = remade || tellView;
+  /** Read in the finished video: who's in it goes along with any change to the video, so it comes out with the same people. */
+  const tellView = viewChanged || (doubt && agree && (remade || reframed.length > 0)), redrawn = remade || tellView;
   const newVideo = redrawn || reframed.length > 0 || (failed && newCaption);
   const theirs = pictures && poster?.by === "host" && shapes.some((s) => poster[s] && !poster.changed?.includes(s));
   const lo = Math.max(0, cut[0] - fin.from), hi = Math.min(long, cut[1] - fin.from);
@@ -280,14 +322,14 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const openFin = (s: ClipShape) => (fins.current[s] ??= load(c.id, s).catch((e) => { delete fins.current[s]; throw e; }));
   useEffect(() => () => { for (const l of Object.values(fins.current)) void l.then(drop, () => {}); }, []);
   const band = useMemo(() => (newBand ? drawBand(title.trim() || "Your title", subtitle.trim()) : null), [newBand, title, subtitle]);
-  const clean = tab === "text" && !!orig && (shape === "wide" || cuts === false);
+  const clean = tab === "text" && !!orig && !unset && (shape === "wide" || cuts === false);
   /** Trim plays the finished clip while it can. Outside it, or in a new framing, it's the recording: no captions there yet. */
   const fromRaw = (t: number) => !!orig && (!fin.ok || t < fin.from || t > fin.to || (shape !== "wide" && (viewChanged ? cuts === false : reframed.includes(shape))));
   const topOff = (g: CanvasRenderingContext2D) => { if (band && shape !== "wide") g.drawImage(band, 0, 0, W, BAND); };
   /** The recording as the new video will have it. Wide, and a clip that switches cameras: all of the picture, whole. */
   const drawRaw = (shot: HTMLCanvasElement) => {
     const cv = canvas.current!, g = cv.getContext("2d")!;
-    if (shape !== "wide" && cuts === false) { const { frames, rooms } = willShow(shape); drawPlaced(cv, shape, frames, rooms, rooms.map(() => shot), band ?? orig!.band); return; }
+    if (shape !== "wide" && cuts === false && !unset) { const { frames, rooms } = willShow(shape); drawPlaced(cv, shape, frames, rooms, rooms.map(() => shot), band ?? orig!.band); return; }
     const y = shape === "wide" ? 0 : BAND, k = Math.min(W / shot.width, (H - y) / shot.height), w = shot.width * k, h = shot.height * k;
     g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
     g.drawImage(shot, (W - w) / 2, y + (H - y - h) / 2, w, h);
@@ -307,7 +349,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     }
     if (tab === "picture" ? !orig : false) return null;
     if (clean) { const t = fin.from + momentsOf(shape, false)[0]; return { key: `text|${words}|${t}|${shape === "wide" ? "" : JSON.stringify(willShow(shape).frames)}`, need: [rawKey(t)], draw: ([f]) => drawRaw(f) }; }
-    if (tab === "picture" || (tab === "thumb" && fromFrames(shape))) {
+    if ((tab === "picture" && !unset) || (tab === "thumb" && fromFrames(shape))) {
       const f = framesNow(shape), ts = momentsOf(shape, true).map((t) => rawKey(fin.from + t));
       return { key: `placed|${words}|${ts}|${JSON.stringify(f)}`, need: ts, draw: (got) => { drawPlaced(canvas.current!, shape, f, roomsIn(shape, way), f.map((_, i) => got[i] ?? got[0]), band ?? orig!.band); } };
     }
@@ -319,13 +361,15 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const cache = useRef(new Map<string, HTMLCanvasElement>());
   const live = useRef(false), fetching = useRef(false);
   const [drawn, setDrawn] = useState<{ shape: ClipShape | ""; from: string }>({ shape: "", from: "" });
-  const [broken, setBroken] = useState(false);
+  /** The shape whose video wouldn't open. */
+  const [broken, setBroken] = useState<ClipShape | "">("");
   const tryDraw = () => {
     const j = job.current, got = j?.need.map((k) => cache.current.get(k));
     if (!j || !canvas.current || !got!.every(Boolean)) return false;
     j.draw(got as HTMLCanvasElement[]);
     const from = j.key.split("|")[0];
     setDrawn((d) => (d.shape === shape && d.from === from ? d : { shape, from }));
+    setBroken((b) => (b === shape ? "" : b));
     return true;
   };
   const drawNow = useRef(tryDraw);
@@ -333,10 +377,12 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const paint = async () => {
     if (live.current || drawNow.current() || fetching.current || !job.current) return;
     fetching.current = true;
+    let tried = "", stuck = false;
     try {
       // While they slide, only the newest moment is fetched.
       for (;;) {
         const need = job.current?.need ?? [];
+        tried = need.join();
         for (const k of need) {
           if (live.current || gone.current) break;
           if (cache.current.has(k)) continue;
@@ -346,13 +392,17 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
         }
         if (live.current || gone.current || (job.current?.need ?? []).join() === need.join()) break;
       }
-    } catch { if (!drawn.shape && !gone.current && !live.current) setBroken(true); /* else a slow seek: the next move draws it */ }
+    } catch { stuck = true; /* a slow seek: the next move draws it. Or a video that won't open: say so. */ }
     fetching.current = false;
-    if (!gone.current && !live.current) drawNow.current();
+    if (gone.current || live.current) return;
+    if (stuck && (job.current?.need ?? []).join() !== tried) void paintNow.current(); // they've moved on to another shape
+    else if (!drawNow.current() && stuck) setBroken(shapeNow.current);
   };
+  const paintNow = useRef(paint), shapeNow = useRef(shape);
+  paintNow.current = paint; shapeNow.current = shape;
   const jobKey = job.current?.key ?? "";
   useEffect(() => { void paint(); }, [jobKey, tries]); // eslint-disable-line react-hooks/exhaustive-deps
-  const waiting = drawn.shape !== shape || (tab === "picture" && drawn.from !== "placed");
+  const waiting = drawn.shape !== shape || (tab === "picture" && drawn.from !== (unset ? "fin" : "placed"));
 
   // ---- Playing it, on Trim.
   const stopper = useRef<() => void>(() => {});
@@ -485,10 +535,12 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   };
   /** Only what they changed: the server leaves the rest as it is, and makes the video once. null for a shape: back to our framing. */
   const changes = () => {
-    const framed = (s: ClipShape) => { const f = framesNow(s); return !viewChanged && !(wayFor(s) !== "both" && !!apart && oursIsBoth(src!, s)) && wayFor(s) === way0For(s) && same(f, oursFor(s, wayFor(s))) ? null : toSend(f); };
+    // null: back to our framing. Never for one of two people: the clip maker would choose who.
+    const framed = (s: ClipShape) => { const f = framesNow(s), k = wayFor(s); return !tellView && (k === "both" || !apart) && k === way0For(s) && same(f, oursFor(s, k)) ? null : toSend(f); };
+    const sent = tellView ? tall.filter(canVideo) : reframed;
     return {
       ...(trimmed ? { trim: { startSec: cut[0], endSec: cut[1] } } : {}), ...(newTitle ? { title: tidy(title) } : {}), ...(newSub ? { subtitle: tidy(subtitle) } : {}), ...(newLook ? { captionStyle: look } : {}),
-      ...(tellView ? { view } : {}), ...(reframed.length ? { frames: Object.fromEntries(reframed.map((s) => [s, framed(s)])) } : {}), ...(newCaption ? { caption: caption.trim() } : {}),
+      ...(tellView ? { view: viewIn(tall[0] ?? shape) } : {}), ...(sent.length ? { frames: Object.fromEntries(sent.map((s) => [s, framed(s)])) } : {}), ...(newCaption ? { caption: caption.trim() } : {}),
     };
   };
   const save = useMutation({
@@ -513,11 +565,13 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
         return onDone();
       }
       // The window stays and says it's updating; what they set is what's saved now.
+      sentOff.current = true; // the finished videos aren't what's saved anymore
       const s = await readSource().catch(() => null);
       await qc.invalidateQueries({ queryKey: ["/api/host/clips"] });
       if (gone.current) return;
-      if (s) setSrc(s);
-      setBase({ title, subtitle, look, caption, cut, view: tellView ? view : base.view });
+      // Still not told who shows: what we read in the finished videos is all there is.
+      if (s) setSrc(tellView || !src?.guess ? s : { ...s, guess: true, shown: src.shown });
+      setBase({ title, subtitle, look, caption, cut, view: tellView ? viewIn(tall[0] ?? shape) : base.view });
       setChose(null); setPicked(null); setMine(null); setSkips({});
     },
     onError: (e, again) => {
@@ -544,7 +598,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
   const still = updating || busy;
   const people = way === "both" || tab === "thumb" ? ((tab === "thumb" && split ? split.axis === "x" : shape !== "vertical") ? (["Left", "Right"] as const) : (["Top", "Bottom"] as const)) : (["Left", "Right"] as const);
   const box = personBox(split, who === 1 ? 1 : 0, top);
-  const canMove = tab === "picture" && !!orig && !waiting && !updating;
+  const canMove = tab === "picture" && !!orig && !unset && !waiting && !updating;
   const cur = orig && tab === "picture" ? framesNow(shape)[p] : null, [near, far] = cur ? range(p) : [0.5, 1];
   /** The slider goes by how much closer it looks, so every step is the same size: 0 is all the way out. */
   const zoomed = cur ? Math.round((Math.log(far / cur.h) / Math.log(far / near)) * 100) : 0;
@@ -557,14 +611,14 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
     if (!to[e.key] || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault(); setWho(i); (e.key.startsWith("Arrow") ? shift : place)(i, to[e.key]);
   };
-  /** Ours had both people, and the video shows the one they framed: Reset brings both back. */
-  const bothAgain = !!src && !!apart && was(shape) === "speaker" && cuts === false && oursIsBoth(src, shape), wayBack: Way = bothAgain ? "both" : way0;
+  /** Of two people, Reset means both, each as we frame them, whatever we made or they saved (PM, 24 Dec). The wide keeps its own: only its thumbnail is framed. */
+  const toBoth = !!src && !!apart && cuts === false && shape !== "wide" && !!view, wayBack: Way = toBoth ? "both" : way0;
   const resetPicture = () => {
-    setChose(bothAgain ? "both" : null); setSolo(null); setWho(0);
+    setChose(toBoth && tall.some((s) => was(s) !== "both") ? "both" : null); setSolo(null); setWho(0);
     // Back to our framing, on this shape. Where the saved one is theirs, ours is put in its place.
     setPlaced((l) => ({ ...l, [wayBack]: { ...l[wayBack], [shape]: oursFor(shape, wayBack) } }));
   };
-  const usual = orig && ((!bothAgain && viewChanged) || way !== wayBack || !same(framesNow(shape), oursFor(shape, wayBack)));
+  const usual = orig && !unset && ((!toBoth && viewChanged) || way !== wayBack || !same(framesNow(shape), oursFor(shape, wayBack)));
 
   // ---- The caption line on Text and captions: where the new video will have it. The clip's own are blurred when they're in the picture.
   const spot = (l: CaptionLook): [number, number] => {
@@ -667,8 +721,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
                   </div>
                 );
               })}
-              {waiting && !broken && !(tab === "picture" && noOrig) && !(tab === "thumb" && saved) && <span className="absolute inset-0 flex items-center justify-center text-white"><Loader2 className="h-6 w-6 animate-spin drop-shadow" /></span>}
-              {broken && !drawn.shape && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 p-4 text-center text-[13px] text-white" data-testid="clip-picture-failed"><p>We couldn't open this clip's video.</p><Button type="button" size="sm" variant="secondary" className="rounded-md" onClick={() => { setBroken(false); setNoOrig(false); setTries((n) => n + 1); }}>Try again</Button></div>}
+              {waiting && broken !== shape && !(tab === "picture" && noOrig) && !(tab === "thumb" && saved) && <span className="absolute inset-0 flex items-center justify-center text-white"><Loader2 className="h-6 w-6 animate-spin drop-shadow" /></span>}
+              {broken === shape && drawn.shape !== shape && <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/70 p-4 text-center text-[13px] text-white" data-testid="clip-picture-failed"><p>{shapes.length > 1 ? `We couldn't open the ${shape} video.` : "We couldn't open this clip's video."}</p><Button type="button" size="sm" variant="secondary" className="rounded-md" onClick={() => { setBroken(""); setNoOrig(false); setTries((n) => n + 1); }}>Try again</Button></div>}
             </div>
           </div>
           {shapes.length > 1 && <Pick v={shape} set={setShape} label="Which shape" list={shapes.map((s) => [s, NAME[s]] as const)} id="clip-picture-shape" />}
@@ -710,16 +764,16 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           </>}
 
           {tab === "picture" && <>
-            {was(shape) && <Row label="Who's in it?"><Pick v={view} set={(v) => { setChose(v === was(shape) ? null : v); setWho(0); }} label="Who's in it" list={[["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" /></Row>}
+            {(was(shape) || unset || (chose && doubt)) && <Row label="Who's in it?"><Pick v={view} set={(v) => { setChose(!doubt && v === was(shape) ? null : v); setWho(0); }} label="Who's in it" list={[["both", "Both people"], ["speaker", "Just the speaker"]]} id="clip-view" />{unset && <p className="text-pretty text-muted-foreground" data-testid="clip-view-choose">Choose who shows in the new video.</p>}</Row>}
             {noOrig ? noRecording : <>
-              {(count === 2 || (view && apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count === 2 ? p : way === "one1" ? 1 : 0} set={(i) => (count === 2 ? setWho(i) : setSolo(i))} label="Whose picture" list={people.map((n, i) => [i as 0 | 1, n] as const)} id="clip-adjust-who" /></Row>}
-              <Row label="Zoom" side={!waiting && usual && <Reset id="clip-adjust-reset" onClick={resetPicture} />}>
+              {(count === 2 || (view && apart && cuts === false)) && <Row label="Whose picture?"><Pick v={count === 2 ? p : way === "one1" ? 1 : 0} set={(i) => { if (count === 2) return setWho(i); setSolo(i); forAll(i); }} label="Whose picture" list={people.map((n, i) => [i as 0 | 1, n] as const)} id="clip-adjust-who" /></Row>}
+              {!unset && <Row label="Zoom" side={!waiting && usual && <Reset id="clip-adjust-reset" onClick={resetPicture} />}>
                 <div className="flex items-center gap-2">
                   <button type="button" onClick={() => zoom(1.06)} disabled={!canMove || zoomed <= 0} aria-label="Zoom out" className={ROUND} data-testid="clip-adjust-out"><Minus className="h-4 w-4" /></button>
                   <input type="range" min={0} max={100} value={zoomed} onChange={(e) => { if (cur) place(p, { ...cur, h: far * Math.pow(near / far, Number(e.target.value) / 100) }); }} disabled={!canMove} aria-label="Zoom" aria-valuetext={`${zoomed} percent`} className="mv-range min-w-0 flex-1 bg-muted" data-testid="clip-adjust-zoom" />
                   <button type="button" onClick={() => zoom(1 / 1.06)} disabled={!canMove || zoomed >= 100} aria-label="Zoom in" className={ROUND} data-testid="clip-adjust-in"><Plus className="h-4 w-4" /></button>
                 </div>
-              </Row>
+              </Row>}
               {canMove && canVideo(shape) && !viewChanged && (
                 <label className="flex cursor-pointer items-start gap-2.5 text-[13px]" data-testid="clip-adjust-remake">
                   <Checkbox checked={!skipping(shape)} onCheckedChange={(v) => setSkips((l) => ({ ...l, [shape]: v !== true }))} className="mt-0.5" />

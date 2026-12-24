@@ -6474,7 +6474,15 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "Press Reset. It goes back to the way we framed it."
+    "Press Reset. It goes back to the way we framed it. If the clip has two people, both come back."
+   ],
+   [
+    "dt",
+    "Nobody is picked under Who's in it?"
+   ],
+   [
+    "dd",
+    "We weren't sure who the finished video shows. Press Both people or Just the speaker. Then press Update clip."
    ],
    [
     "h2",

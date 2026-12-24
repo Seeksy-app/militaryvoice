@@ -1,12 +1,13 @@
 import type { Part } from "@shared/clipFraming";
 import { apiRequest } from "@/lib/queryClient";
 import type { ClipShape, PosterSplit } from "@/lib/clipPoster";
-import { findPeople, insideBorders, oneView, roomsFor, showsBoth, whoShows, type Source } from "@/lib/clipAdjust";
+import { findPeople, insideBorders, oneView, roomsFor, SIZES, type Source } from "@/lib/clipAdjust";
+import { grayOf, shownBy, type Gray, type Look } from "@/lib/clipSeen";
 import { NoPicture, drop, openVideo, pictureAt, seek, type Video } from "@/lib/frames";
 export { NoPicture, drop, seek };
 
 // Frames of a clip and of the recording it was cut from, for Edit clip: opened, moved to a moment, and drawn.
-export const SIZE: Record<ClipShape, [number, number]> = { vertical: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
+export const SIZE = SIZES;
 
 export type Loaded = Video & { shape: ClipShape };
 /**
@@ -68,24 +69,35 @@ export async function openOriginal(id: number, src: Source, tall: boolean, at: n
 }
 /** A clip the clip maker never told us about: made before it kept where people are, and not made again since. */
 export const neverSeen = (src: Source) => !src.view && !Object.keys(src.views ?? {}).length && !src.people && !src.auto && src.cuts === null;
+type Tall = "vertical" | "square";
+const tallOf = (shapes: ClipShape[]) => shapes.filter((s): s is Tall => s !== "wide");
+/** A frame, small, to compare. */
+export function grayFrom(c: HTMLCanvasElement): Gray {
+  const k = 480 / Math.max(c.width, c.height), s = Object.assign(document.createElement("canvas"), { width: Math.round(c.width * k), height: Math.round(c.height * k) }), g = s.getContext("2d", { willReadFrequently: true })!;
+  g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, s.width, s.height);
+  return grayOf(g.getImageData(0, 0, s.width, s.height).data, s.width, s.height);
+}
+/** The finished videos beside the recording, at the same moments, in copies of their own so they never hold up a drag. A shape that won't load is left out. */
+async function sideBySide(id: number, src: Source, tall: Tall[], at: number[]): Promise<{ frames: HTMLCanvasElement[]; looks: Partial<Record<Tall, Look[]>> }> {
+  const long = src.end - src.start, el = await loadUrl(src.url, "wide");
+  const recording = async () => { const out: HTMLCanvasElement[] = []; try { for (const k of at) out.push(await shotAt({ el }, src.start + long * k)); } finally { drop(el); } return out; };
+  const finished = async (s: Tall) => { const l = await load(id, s), out: Gray[] = []; try { for (const k of at) out.push(grayFrom(await frameAt(l, long * k))); } finally { drop(l); } return out; };
+  const [frames, ...made] = await Promise.all([recording(), ...tall.map((s) => finished(s).catch(() => null))]), rec = frames.map(grayFrom);
+  return { frames, looks: Object.fromEntries(tall.flatMap((s, i) => (made[i] ? [[s, made[i]!.map((m, k) => ({ made: m, rec: rec[k] }))]] : []))) };
+}
 /**
- * Two people found in a clip nobody told us about (PM, 24 Dec: "Who's in it?" was missing, and any change made it one person). What it
- * shows is read from the finished video, so the window opens on what was really made. Not sure it stays on one view: as before, one
- * picture. The shapes are made alike; if they ever aren't, both.
+ * Two people found in a clip nobody told us about (PM, 24 Dec: "Who's in it?" was missing, and any change made it one person). What
+ * each shape shows is read from its finished video, each on its own. Not sure, or it won't load: nothing is chosen for that shape.
  */
 export async function guess(id: number, src: Source, o: Original, shapes: ClipShape[]): Promise<{ src: Source; pair: Original["pair"]; still?: boolean }> {
-  const tall = shapes.filter((s): s is "vertical" | "square" => s !== "wide"), long = src.end - src.start;
+  const tall = tallOf(shapes);
   if (!neverSeen(src) || !o.pair || !tall.length) return { src, pair: o.pair };
-  const look = async (s: "vertical" | "square") => {
-    const l = await load(id, s);
-    try { const a = await frameAt(l, long * 0.3); return { both: showsBoth(a, s) || showsBoth(await frameAt(l, long * 0.7), s), a }; } finally { drop(l); }
-  };
-  const [still, ...made] = await Promise.all([lookOver(src, true).catch(() => undefined), ...tall.map((s) => look(s).catch(() => null))]);
+  const seen = await sideBySide(id, src, tall, [0.06, 0.28, 0.5, 0.72, 0.94]).catch(() => null), still = seen ? oneView(seen.frames, true) : undefined;
   if (!still) return { src, pair: null, still };
-  const one = made.length > 0 && made.every((m) => m && !m.both), view = one ? "speaker" : "both";
-  const first = one ? whoShows(made[0]!.a, await shotAt(o, src.start + long * 0.3), o.pair) : 0;
-  return { src: { ...src, views: Object.fromEntries(tall.map((s) => [s, view])), guess: { first } }, pair: o.pair, still };
+  return { src: { ...src, guess: true, shown: Object.fromEntries(tall.map((s) => [s, seen!.looks[s] ? shownBy(seen!.looks[s]!, s, o.pair!) : null])) }, pair: o.pair, still };
 }
+/** A clip we were told about: three looks at whether its finished videos show that. */
+export const looksOf = (id: number, src: Source, shapes: ClipShape[]) => sideBySide(id, src, tallOf(shapes), [0.15, 0.5, 0.85]).then((x) => x.looks);
 /** Whether an older clip stays on one view: five looks across it, in a copy of its own so it never holds up a drag. */
 export async function lookOver(src: Source, two: boolean): Promise<boolean> {
   const el = await loadUrl(src.url, "wide"), frames: HTMLCanvasElement[] = [];

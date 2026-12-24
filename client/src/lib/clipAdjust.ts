@@ -3,6 +3,7 @@ import type { ClipView } from "@shared/clipView";
 // The clip maker's own sums (no imports of its own), so what they place here is what a remake cuts.
 import { findPair, movesIn, pictureIn, samePair, setCrop, setHalves, type Box } from "../../../agent/pairFrame";
 import type { ClipShape } from "./clipPoster";
+import type { Shown } from "./clipSeen";
 
 /**
  * The Picture tab in Edit clip (Andrew, 23 Dec: "a reframer to allow podcaster to adjust how the image appears"): the picture is
@@ -14,20 +15,22 @@ export type Source = {
   length?: number | null;
   /** Each person's own picture, whether it cuts between cameras, and our framing: null on a clip made before we kept them. */
   people: Part[] | null; cuts: boolean | null; view: ClipView | null; /** What each shape's video shows: they can differ. */ views?: Partial<Record<FramedShape, ClipView>>;
-  /** Nobody told us: found in the page, on a clip the clip maker has never looked at. first: who shows, where it's one person. */
-  guess?: { first: 0 | 1 };
+  /** The clip maker never looked at this clip: the two people were found in the page. */
+  guess?: true;
+  /** What the finished video really shows, read from the video itself (clipSeen.ts), where that's all we know or it isn't what we were told. null: we can't tell. */
+  shown?: Partial<Record<FramedShape, Shown | null>>;
   auto: ByShape | null; framing: ByShape;
   thumbs: Partial<Record<ClipShape, { frames?: Frames; upload?: boolean }>>;
 };
 export type Size = { w: number; h: number };
 export const BAND = 220;
-const CANVAS: Record<ClipShape, [number, number]> = { vertical: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
+export const SIZES: Record<ClipShape, [number, number]> = { vertical: [1080, 1920], square: [1080, 1080], wide: [1920, 1080] };
 const WHOLE: Part = { x: 0, y: 0, w: 1, h: 1 };
 const isFramed = (s: ClipShape): s is FramedShape => s !== "wide";
 
 /** Where each person goes in the finished picture, under the title (wide has none). */
 export function panels(s: ClipShape, count: number): Box[] {
-  const [W, H] = CANVAS[s], band = isFramed(s) ? BAND : 0;
+  const [W, H] = SIZES[s], band = isFramed(s) ? BAND : 0;
   if (count < 2) return [{ x: 0, y: band, w: W, h: H - band }];
   const any: Box = { x: 0, y: 0, w: 1, h: 1 }, mid = [[{ x: 0.5, y: 0.5, h: 1 }], [{ x: 0.5, y: 0.5, h: 1 }]];
   return setHalves(mid, [any, any], { w: 1, h: 1 }, W, H, band).map((p) => p.to);
@@ -93,10 +96,11 @@ export const twoIn = (src: Source, pair: [Part, Part] | null) => (pair && (src.v
  */
 export function shownOf(src: Source, s: ClipShape, two: [Part, Part] | null): 0 | 1 | null {
   if (!two) return 0;
+  const seen = (isFramed(s) ? src.shown?.[s] : null) ?? (src.guess ? src.shown?.vertical ?? src.shown?.square : null);
+  if (seen) return seen.who ?? 0;
   const one = (by: ByShape | null, k: FramedShape) => flat(by?.[k]?.speaker, 1)?.[0], set = isFramed(s) ? one(src.framing, s) : undefined;
   const f = set ?? (isFramed(s) ? one(src.auto, s) : undefined) ?? one(src.framing, "vertical") ?? one(src.framing, "square") ?? one(src.auto, "vertical") ?? one(src.auto, "square");
   if (!src.view && set && !two.some((r) => holds(r, set))) return null;
-  if (!f && src.guess) return src.guess.first;
   return f && holds(two[1], f) && !holds(two[0], f) ? 1 : 0;
 }
 /** One of two people: as we framed them alone, else from where their head is when both show, as far out as their picture goes. */
@@ -112,8 +116,6 @@ export function ours(src: Source, s: ClipShape, rooms: Part[], start: Part | nul
   const sq = rooms.length === 2 ? flat(src.auto?.square?.both, 2) : null;
   return rooms.map((r, i) => (sq ? { ...sq[i], h: 1 } : middle(r)));
 }
-/** Our own framing had both people in it, and the one who shows is a picture they saved: ours again is both (PM, 24 Dec: Reset kept one). */
-export const oursIsBoth = (src: Source, s: ClipShape) => isFramed(s) && !!src.auto?.[s]?.both && !src.auto[s]!.speaker;
 /** What they already placed: on the thumbnail, else on the clip's video. */
 export const placedThumb = (src: Source, s: ClipShape, count: number) => flat(src.thumbs?.[s]?.frames, count);
 export const placedVideo = (src: Source, s: ClipShape, count: number) => (isFramed(s) ? flat(src.framing?.[s]?.[count === 2 ? "both" : "speaker"], count) : null);
@@ -146,29 +148,6 @@ export function findPeople(frame: HTMLCanvasElement, other: HTMLCanvasElement, s
     return { x: b.x / w, y: b.y / h, w: b.w / w, h: b.h / h };
   };
   return [part("first"), part("second")];
-}
-
-/** The clip maker leaves a thin navy line where two people meet: what a finished frame shows, by that line. Captions may cross it. */
-export function showsBoth(frame: HTMLCanvasElement, s: FramedShape): boolean {
-  const [W, H] = CANVAS[s], down = H > W, w = frame.width, h = frame.height, at = down ? BAND + (H - BAND) / 2 : W / 2;
-  const c = document.createElement("canvas"); c.width = down ? 200 : 1; c.height = down ? 1 : 200;
-  const g = c.getContext("2d", { willReadFrequently: true })!;
-  if (down) g.drawImage(frame, 0, ((at - 0.5) / H) * h, w, h / H, 0, 0, 200, 1); else g.drawImage(frame, ((at - 0.5) / W) * w, (BAND / H) * h, w / W, (1 - BAND / H) * h, 0, 0, 1, 200);
-  const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0, ends = 0;
-  for (let i = 0; i < 200; i++) if (Math.abs(d[i * 4]) + Math.abs(d[i * 4 + 1] - 7) + Math.abs(d[i * 4 + 2] - 65) < 60) { n++; if (i < 6 || i >= 194) ends++; }
-  return n >= 70 && ends >= 9;
-}
-/** Which of the two a finished frame of one person is, by its colors. Can't tell: the first. */
-export function whoShows(frame: HTMLCanvasElement, recording: HTMLCanvasElement, two: [Part, Part]): 0 | 1 {
-  const bins = (img: HTMLCanvasElement, r: Part) => {
-    const c = document.createElement("canvas"); c.width = c.height = 48;
-    const g = c.getContext("2d", { willReadFrequently: true })!; g.drawImage(img, r.x * img.width, r.y * img.height, r.w * img.width, r.h * img.height, 0, 0, 48, 48);
-    const d = g.getImageData(0, 0, 48, 48).data, n = new Array<number>(216).fill(0);
-    for (let i = 0; i < d.length; i += 4) n[Math.floor(d[i] / 43) * 36 + Math.floor(d[i + 1] / 43) * 6 + Math.floor(d[i + 2] / 43)]++;
-    return n;
-  };
-  const now = bins(frame, { x: 0, y: BAND / frame.height, w: 1, h: 1 - BAND / frame.height }), like = (r: Part) => bins(recording, r).reduce((t, v, i) => t + Math.min(v, now[i]), 0);
-  return like(two[1]) > like(two[0]) ? 1 : 0;
 }
 
 /** The same view in two frames: a person moves a little of the picture, another camera changes most of it. */

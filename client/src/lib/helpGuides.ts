@@ -861,7 +861,8 @@ export const HELP_GUIDES: HelpGuide[] = [
     problems: [
       ["You want to change only the thumbnail", "Uncheck **Use this for the vertical clip too** (or square). Then press **Save thumbnail**."],
       ["It says the video won't change", "The wide video always shows the whole recording. And on a clip that switches between cameras, only the thumbnail can change. Press **Save thumbnail** to save it."],
-      ["You don't like how it looks", "Press **Reset**. It goes back to the way we framed it."],
+      ["You don't like how it looks", "Press **Reset**. It goes back to the way we framed it. If the clip has two people, both come back."],
+      ["Nobody is picked under **Who's in it?**", "We weren't sure who the finished video shows. Press **Both people** or **Just the speaker**. Then press **Update clip**."],
     ],
     related: [
       { title: "Pick a clip's thumbnail", href: "/help/pick-a-clip-thumbnail" },
