@@ -38,8 +38,9 @@ export default function HelpGuests() {
           <HelpStep k="a">In the menu, press <strong>Guests</strong> to open it, then press <strong>Guest calendar</strong>. Everyone is in one list: the guests you invited and the guests who booked a time on your booking page.</HelpStep>
           <HelpStep k="b"><strong>Coming up</strong> is first, soonest at the top. <strong>Past</strong> is below it. Use <strong>Drafts</strong>, <strong>Waiting</strong>, <strong>Answered</strong> and <strong>Completed</strong> to see only those.</HelpStep>
           <HelpStep k="c">Press a guest to open them. You'll see their answers, then the guest brief. For someone who only booked a time, press <strong>Send questions</strong> next to their name.</HelpStep>
-          <HelpStep k="d">From there you can also open your studio, or delete the guest. If they booked on your booking page, <strong>Reschedule</strong> lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them.</HelpStep>
-          <HelpStep k="e">The top of the page says which calendar is connected. If none is, press <strong>Connect your calendar</strong>.</HelpStep>
+          <HelpStep k="d">Under the brief, press <strong>Write my introduction</strong> for a few lines to read out at the start of your show. Check them, then press <strong>Edit</strong> to change anything. Only you see them.</HelpStep>
+          <HelpStep k="e">On the same screen you can also open your studio, or delete the guest. If they booked on your booking page, <strong>Reschedule</strong> lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them.</HelpStep>
+          <HelpStep k="f">The top of the page says which calendar is connected. If none is, press <strong>Connect your calendar</strong>.</HelpStep>
         </HelpSection>
 
         <HelpSection n={3} id="booking" title="Your booking page and calendar">

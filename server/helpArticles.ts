@@ -1384,8 +1384,9 @@ f When your guest answers, we email you their answers. They're also on your Gues
 a In the menu, press Guests to open it, then press Guest calendar. Everyone is in one list: the guests you invited and the guests who booked a time on your booking page.
 b Coming up is first, soonest at the top. Past is below it. Use Drafts, Waiting, Answered and Completed to see only those.
 c Press a guest to open them. You'll see their answers, then the guest brief. For someone who only booked a time, press Send questions next to their name.
-d From there you can also open your studio, or delete the guest. If they booked on your booking page, Reschedule lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them.
-e The top of the page says which calendar is connected. If none is, press Connect your calendar.
+d Under the brief, press Write my introduction for a few lines to read out at the start of your show. Check them, then press Edit to change anything. Only you see them.
+e On the same screen you can also open your studio, or delete the guest. If they booked on your booking page, Reschedule lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them.
+f The top of the page says which calendar is connected. If none is, press Connect your calendar.
 3 Your booking page and calendar
 a In the menu, press Guests to open it, then press Booking page. It sits under Guest calendar, and the Settings link on Invite a guest goes straight there.
 b Press Connect beside Your calendar, pick Google, Outlook or Apple, and follow the steps. Guests then only see times you're free.
