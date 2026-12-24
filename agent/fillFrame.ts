@@ -36,24 +36,29 @@ export function fitCrop(crop: Box, picture: Box, to: { w: number; h: number }, p
   return { x: at(cx, w, picture.x, picture.w), y: at(cy, h, picture.y, picture.h), w, h };
 }
 
-/** What to draw for one person: crop is what shows, picture is theirs without any black round it, to is the part's size. */
-export function layersFor(set: Box, picture: Box, to: { w: number; h: number }, past = false): Fill {
+/**
+ * What to draw for one person: crop is what shows, picture is theirs without any black round it, to is the part's size. foot: a name
+ * label along the picture's bottom (source pixels). Moved up past the bottom, the picture stops above it: half a label looks like a mistake.
+ */
+export function layersFor(set: Box, picture: Box, to: { w: number; h: number }, past = false, foot = 0): Fill {
   const crop = fitCrop(set, picture, to, past), k = to.w / crop.w, W = even(to.w), H = even(to.h);
-  const x0 = Math.max(crop.x, picture.x), y0 = Math.max(crop.y, picture.y), x1 = Math.min(crop.x + crop.w, picture.x + picture.w), y1 = Math.min(crop.y + crop.h, picture.y + picture.h);
-  const from = { x: Math.round(x0), y: Math.round(y0), w: even(x1 - x0), h: even(y1 - y0) };
+  const x0 = Math.max(crop.x, picture.x), y0 = Math.max(crop.y, picture.y), x1 = Math.min(crop.x + crop.w, picture.x + picture.w), end = picture.y + picture.h, y1 = Math.min(crop.y + crop.h, end - ((crop.y + crop.h - end) * k >= 4 ? foot : 0));
+  const fw = even(x1 - x0), fh = even(y1 - y0);
+  // Rounded, but never a pixel past the picture: there may be nothing there.
+  const from = { x: Math.max(Math.ceil(picture.x), Math.min(Math.round(x0), Math.floor(picture.x + picture.w - fw))), y: Math.max(Math.ceil(picture.y), Math.min(Math.round(y0), Math.floor(picture.y + picture.h - fh))), w: fw, h: fh };
   // Less than a few pixels short isn't a gap: the picture goes to the edge.
   const gap = (n: number) => (n * k < 4 ? 0 : even(n * k));
   const left = gap(x0 - crop.x), right = gap(crop.x + crop.w - x1), top = gap(y0 - crop.y), bottom = gap(crop.y + crop.h - y1), w = W - left - right, h = H - top - bottom;
   const sharp = { from, to: { x: left, y: top, w, h } };
   if (!left && !right && !top && !bottom) return { sharp, back: null, feather: { left: 0, top: 0, right: 0, bottom: 0 } };
   const sm = (n: number) => (n ? Math.max(2, Math.round(n / SMALL)) : 0), way = (before: number, mid: number, after: number): Way => ({ before: sm(before), mid: sm(mid), after: sm(after), strip: Math.max(1, Math.round(sm(mid) * STRIP)) });
-  const x = way(left, w, right), y = way(top, h, bottom), soft = (gapped: number, mid: number) => (gapped ? Math.min(48, Math.round(mid * 0.06)) : 0);
+  const x = way(left, w, right), y = way(top, h, bottom), soft = (gapped: number, mid: number) => (gapped ? Math.round(Math.min(Math.max(24, gapped), 260, mid * 0.2)) : 0);
   return { sharp, back: { w: x.before + x.mid + x.after, h: y.before + y.mid + y.after, x, y }, feather: { left: soft(left, w), top: soft(top, h), right: soft(right, w), bottom: soft(bottom, h) } };
 }
 
-/** How much of the real picture shows at a pixel of it, 0 to 1. */
+/** How much of the real picture shows at a pixel of it, 0 to 1. Eased at both ends, so there is no place where it starts or stops. */
 export function featherAt(f: Fill, x: number, y: number): number {
-  const { w, h } = f.sharp.to, one = (d: number, n: number) => (n ? Math.min(1, (d + 0.5) / n) : 1);
+  const { w, h } = f.sharp.to, one = (d: number, n: number) => { const t = n ? Math.min(1, (d + 0.5) / n) : 1; return t * t * (3 - 2 * t); };
   return Math.min(one(x, f.feather.left), one(w - 1 - x, f.feather.right)) * Math.min(one(y, f.feather.top), one(h - 1 - y, f.feather.bottom));
 }
 
@@ -114,3 +119,35 @@ export function fillFilter(input: string, f: Fill, to: { w: number; h: number },
     `${L("k")}${L("q")}overlay=${t.x}:${t.y}${out}`,
   ];
 }
+
+/**
+ * A name label in a bottom corner of somebody's picture (video calls put one there): a flat box with writing in it, standing out from
+ * what's above. rgb: the frame, 3 bytes a pixel, w across; pic: their picture in it. Not sure: null, and nothing is left out.
+ */
+export function labelIn(rgb: Uint8Array | Uint8ClampedArray, w: number, pic: Box, step: 3 | 4 = 3): Box | null {
+  const X = Math.round(pic.x), Y = Math.round(pic.y), W = Math.floor(pic.w), H = Math.floor(pic.h);
+  if (W < 120 || H < 80) return null;
+  const px = (x: number, y: number) => { const i = ((Y + y) * w + X + x) * step; return [rgb[i], rgb[i + 1], rgb[i + 2]]; };
+  const apart = (a: number[], b: number[]) => Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2]));
+  const low = Math.floor(H * 0.8), insets = [0, 2, Math.round(W * 0.012), Math.round(W * 0.025)];
+  for (const right of [false, true]) for (const inset of insets) {
+    const at = (x: number, y: number) => px(right ? W - 1 - inset - x : inset + x, y);
+    for (let y = low; y < H - Math.max(5, H * 0.015); y++) {
+      // Its top is one straight flat line from the side, with something else just above all along it.
+      const flat = at(1, y), like = (x: number, r: number) => apart(at(x, r), flat);
+      if (like(1, y - 2) < 22 && like(3, y - 2) < 22) continue;
+      let across = 0, above = 0; for (const r of [y, y + 1, y + 2]) { let n = 0; while (n < W * 0.7 && like(n, r) < 30) n++; across = Math.max(across, n); }
+      if (across < W * 0.08 || across >= W * 0.7) continue;
+      for (let x = 0; x < across; x++) if (like(x, y - 2) >= 22) above++;
+      if (above < across * 0.85) continue;
+      // Down from there: a flat box with writing in it, to its own bottom or the picture's.
+      let h = 0, ink = 0, box = 0;
+      for (; y + h < H; h++) { let i = 0, b = 0; for (let x = 0; x < across; x++) { const d = like(x, y + h); if (d > 90) i++; else if (d < 40) b++; } if (b < across * 0.3) break; ink += i; box += b; }
+      if (h < Math.max(5, H * 0.015) || y + h < H * 0.93 || ink < across * h * 0.05 || ink > across * h * 0.5 || box < across * h * 0.4) continue;
+      return { x: X + (right ? W - inset - across : inset), y: Y + y, w: across, h };
+    }
+  }
+  return null;
+}
+/** What to save as foot, as a share of the source's height: from the label's top to the picture's bottom. 0: none, or it's not in what shows (with some room: its end is hard to see on a dark shirt). */
+export const footOf = (label: Box | null, crop: Box, picture: Box, srcH: number): number => (label && label.x - picture.w * 0.08 < crop.x + crop.w && label.x + label.w + picture.w * 0.08 > crop.x ? (picture.y + picture.h - label.y + 2) / srcH : 0);

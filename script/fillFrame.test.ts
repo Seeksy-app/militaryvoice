@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
-import { blurSmall, featherAt, fillFilter, fitCrop, layersFor, stripsOf, type Fill } from "../agent/fillFrame.js";
+import { blurSmall, featherAt, fillFilter, fitCrop, footOf, labelIn, layersFor, stripsOf, type Fill } from "../agent/fillFrame.js";
 import { PAST, setCrop, type Box } from "../agent/pairFrame.js";
 import { framesOf } from "../shared/clipFraming.js";
 
@@ -23,7 +23,7 @@ test("anything they could set: the part is full, one way filled at most, nobody 
   let filled = 0;
   for (const to of PARTS) for (const pic of [PHONE, WIDE, { x: 0, y: 91, w: 640, h: 360 }]) for (const w of [60, 200, 404, 700, 1280, 3000]) for (const x of [-500, 300, 600, 1400]) for (const y of [-300, 200, 900]) {
     const f = layersFor({ x, y, w, h: (w * to.h) / to.w }, pic, to), { from, to: t } = f.sharp, what = JSON.stringify([to, pic, w, x, y, f]);
-    assert.ok(from.x >= pic.x - 1 && from.y >= pic.y - 1 && from.x + from.w <= pic.x + pic.w + 1 && from.y + from.h <= pic.y + pic.h + 1, what);
+    assert.ok(from.x >= pic.x && from.y >= pic.y && from.x + from.w <= pic.x + pic.w && from.y + from.h <= pic.y + pic.h, what);
     assert.ok(Math.abs(t.w / from.w / (t.h / from.h) - 1) < 0.045, `stretched ${what}`);
     if (!f.back) { assert.deepEqual([t.x, t.y, t.w, t.h], [0, 0, to.w, to.h], what); continue; }
     filled++;
@@ -74,15 +74,15 @@ for (const busy of [false, true]) test(`a guest on an upright phone, ${busy ? "a
 
 // "You should be able to adjust the image in all four directions, without it zooming" (Andrew, 24 Dec).
 const LEFT: Box = { x: 0, y: 91, w: 640, h: 360 };
-test("moved past an edge: the zoom never changes, a third past at most, and an older saved one comes out as it always did", () => {
+test("moved past an edge: the zoom never changes, a fifth past at most, and an older saved one comes out as it always did", () => {
   for (const to of PARTS) for (const pic of [WIDE, LEFT]) for (const h of [0.1, 0.3, 0.5, 1]) for (const x of [0, 0.2, 0.5, 0.9, 1]) for (const y of [0, 0.3, 0.6, 1]) {
     const old = setCrop({ x, y, h }, pic, to.w / to.h, SRC), now = setCrop({ x, y, h, past: true }, pic, to.w / to.h, SRC), what = JSON.stringify([to, pic, x, y, h, old, now]);
     assert.ok(old.x >= pic.x - 1e-6 && old.y >= pic.y - 1e-6 && old.x + old.w <= pic.x + pic.w + 1e-6 && old.y + old.h <= pic.y + pic.h + 1e-6, what);
     assert.deepEqual([now.w, now.h], [old.w, old.h], what);
     assert.ok(now.x >= pic.x - now.w * PAST - 1e-6 && now.x + now.w <= pic.x + pic.w + now.w * PAST + 1e-6 && now.y >= pic.y - now.h * PAST - 1e-6 && now.y + now.h <= pic.y + pic.h + now.h * PAST + 1e-6, what);
     const mid = [now.x + now.w / 2, now.y + now.h / 2]; assert.ok(mid[0] > pic.x && mid[0] < pic.x + pic.w && mid[1] > pic.y && mid[1] < pic.y + pic.h, `its middle is still on them ${what}`);
-    const f = layersFor(now, pic, to, true), t = f.sharp.to; assert.ok(t.w >= to.w * 0.66 && t.h >= to.h * 0.66 && t.x + t.w <= to.w && t.y + t.h <= to.h, what); assert.ok(Math.abs(t.w / f.sharp.from.w / (t.h / f.sharp.from.h) - 1) < 0.045, `stretched ${what}`);
-    assert.equal(f.sharp.from.x >= pic.x - 1 && f.sharp.from.x + f.sharp.from.w <= pic.x + pic.w + 1, true, `somebody else shows ${what}`);
+    const f = layersFor(now, pic, to, true), t = f.sharp.to; assert.ok(t.w >= to.w * 0.79 && t.h >= to.h * 0.79 && t.x + t.w <= to.w && t.y + t.h <= to.h, what); assert.ok(Math.abs(t.w / f.sharp.from.w / (t.h / f.sharp.from.h) - 1) < 0.045, `stretched ${what}`);
+    assert.equal(f.sharp.from.x >= pic.x && f.sharp.from.x + f.sharp.from.w <= pic.x + pic.w, true, `somebody else shows ${what}`);
     if (now.x === old.x && now.y === old.y) assert.equal(f.back, null, what);
   }
 });
@@ -100,4 +100,18 @@ for (const [name, x, y] of [["up", 0.5, 0.75], ["down", 0.5, 0.25], ["left", 0.9
     if (t.h < to.h) for (let py = 1; py < to.h; py++) assert.ok(Math.abs(g(wallX, py) - g(wallX, py - 1)) < 10, `a line at ${py}`);
     if (t.w < to.w) for (let px = 1; px < to.w; px++) assert.ok(Math.abs(g(px, wallY) - g(px - 1, wallY)) < 10, `a line at ${px}`);
   }));
+});
+
+test("a name label in a corner: found where it is, left out only when the picture is moved up past it, and never guessed", async () => {
+  const pic: Box = { x: 8, y: 8, w: 624, h: 344 }, draw = async (label: string, back = "#cfcfcb") => new Uint8Array(await sharp(Buffer.from(`<svg width="1280" height="720"><rect width="1280" height="720" fill="${back}"/><ellipse cx="320" cy="360" rx="150" ry="110" fill="#27324a"/>${label}</svg>`)).removeAlpha().raw().toBuffer());
+  const words = (x: number, y: number) => Array.from({ length: 12 }, (_, i) => `<rect x="${x + i * 9}" y="${y}" width="4" height="9" fill="#fff"/>`).join("");
+  const left = labelIn(await draw(`<rect x="8" y="332" width="124" height="16" fill="#1c1c1c"/>${words(12, 336)}`), 1280, pic), right = labelIn(await draw(`<rect x="508" y="332" width="124" height="20" fill="#0b57d0"/>${words(514, 337)}`), 1280, pic);
+  assert.ok(left && Math.abs(left.y - 332) < 3 && left.x < 12 && Math.abs(left.w - 124) < 6, JSON.stringify(left)); assert.ok(right && Math.abs(right.y - 332) < 3 && right.x > 500, JSON.stringify(right));
+  // No label, a plain dark box, a dark desk all along, writing with no box, a label higher up.
+  for (const [label, back] of [["", undefined], [`<rect x="8" y="332" width="124" height="16" fill="#1c1c1c"/>`, undefined], [`<rect y="320" width="1280" height="40" fill="#2b1d10"/>`, undefined], [words(12, 336), "#000"], [`<rect x="8" y="200" width="124" height="16" fill="#1c1c1c"/>${words(12, 204)}`, undefined]] as const) assert.equal(labelIn(await draw(label, back), 1280, pic), null, label);
+  const to = { w: 1080, h: 1700 }, at = (y: number) => setCrop({ x: 0.15, y, h: 344 / 720, past: true }, pic, to.w / to.h, SRC), up = at(1), foot = footOf(left, up, pic, 720) * 720; assert.ok(foot > 18 && foot < 26, String(foot));
+  const f = layersFor(up, pic, to, true, foot), kept = f.sharp.from.y + f.sharp.from.h; assert.ok(kept <= 332 && kept > 326, String(kept)); assert.ok(f.sharp.to.h < layersFor(up, pic, to, true).sharp.to.h); assert.ok(Math.abs(f.sharp.to.w / f.sharp.from.w / (f.sharp.to.h / f.sharp.from.h) - 1) < 0.03);
+  assert.equal(layersFor(at(180 / 720), pic, to, true, foot).back, null, "not moved past: all of the picture, label too");
+  assert.equal(footOf(left, setCrop({ x: 0.4, y: 1, h: 344 / 720, past: true }, pic, to.w / to.h, SRC), pic, 720), 0, "the label isn't in what shows");
+  assert.deepEqual(framesOf([[{ x: 0.5, y: 0.8, h: 1, past: true, foot: 0.03 }]], 1), [[{ x: 0.5, y: 0.8, h: 1, past: true, foot: 0.03 }]]); assert.deepEqual(framesOf([[{ x: 0.5, y: 0.8, h: 1, foot: 0.03 }]], 1), [[{ x: 0.5, y: 0.8, h: 1 }]]); assert.deepEqual(framesOf([[{ x: 0.5, y: 0.8, h: 1, past: true, foot: 0.9 }]], 1), [[{ x: 0.5, y: 0.8, h: 1, past: true }]]);
 });

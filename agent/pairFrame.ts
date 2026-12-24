@@ -261,9 +261,9 @@ export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, ba
 }
 
 /** A frame a podcaster set: its middle and how much of the height shows, as fractions of the source (shared/clipFraming.ts). */
-export type SetFrame = { x: number; y: number; h: number; past?: true };
-/** How much of what shows may lie past an edge of the person's picture, each way, when it's saved with past (agreed with UI/UX, 24 Dec). */
-export const PAST = 1 / 3;
+export type SetFrame = { x: number; y: number; h: number; past?: true; foot?: number };
+/** How much of what shows may lie past an edge of the person's picture, each way, when it's saved with past (PM, 24 Dec: about a fifth, or the soft part shows too much). */
+export const PAST = 0.2;
 export type FrameSet = SetFrame[][];
 
 /**
