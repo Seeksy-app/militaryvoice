@@ -68,7 +68,7 @@ if (DB) {
   // Its own numbers, 987000 to 987999, cleared before and after: other tests may be using the same database.
   const clear = async () => {
     for (const t of ["hosted_episodes", "hosted_shows", "recordings", "personal_studios"]) await db.execute(sql`delete from ${sql.identifier(t)} where id between 987000 and 987999`);
-    await db.execute(sql`delete from site_settings where key = 'guest-stills' or key like 'cardguest:987%'`); await db.execute(sql`delete from guest_stills`).catch(() => {});
+    await db.execute(sql`delete from site_settings where key in ('guest-stills', 'guest-stills:make') or key like 'cardguest:987%'`); await db.execute(sql`delete from guest_stills`).catch(() => {});
   };
   await clear();
   const now = "2026-12-24T12:00:00.000Z", me = "gstill-host@example.com";
@@ -132,6 +132,20 @@ if (DB) {
     for (let i = 1; i <= 3; i++) { await db.execute(sql`update guest_stills set not_before = ''`); const j = (await post("/api/agent/guest-stills/claim")).body.job; assert.ok(j, `try ${i}`); assert.equal((await post("/api/agent/guest-stills/987101/failed", { claim: j.claim, error: "network", costUsd: 0.003 })).body.again, i < 3); }
     assert.equal((await rows())[0].status, "failed");
     await post("/api/admin/guest-stills/987101", { do: "again" }); const j = (await post("/api/agent/guest-stills/claim")).body.job; await post("/api/agent/guest-stills/987101/failed", { claim: j.claim, error: "more than one guest", final: true }); assert.equal((await rows())[0].status, "none"); assert.equal(await shown(), undefined);
+    // Made, and shown to nobody, until somebody has looked at it (PM, 24 Dec).
+    const admin = async (q = "") => (await (await fetch(`${origin}/api/admin/guest-stills${q}`)).json()) as { on: unknown; make: number[]; notLookedAt: number; wouldCost: number; byShow: Record<string, unknown>; rows: { recording_id: number; shown: boolean; picture: boolean }[] };
+    const row = async () => { const r = (await admin()).rows.find((x) => x.recording_id === 987101)!; return [r.picture, r.shown]; }, look = (id: number) => fetch(`${origin}/api/admin/guest-stills/${id}/picture`);
+    await db.execute(sql`delete from guest_stills`); await turn(false); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null);
+    const count = await admin("?for=987013"); assert.deepEqual([count.on, count.make, count.notLookedAt, count.wouldCost, count.byShow, count.rows.length], [false, [], 1, 0.03, { 987013: { notLookedAt: 1, wouldCost: 0.03 } }, 0], "counted before anything is on"); assert.equal((await fetch(`${origin}/api/admin/guest-stills?for=x`)).status, 400);
+    for (const bad of [{ make: true }, { make: [987099] }, { make: ["987013"] }, { make: null }, {}, { on: [987014], make: "x" }, { on: "x", make: [987013] }]) assert.equal((await post("/api/admin/guest-stills", bad)).status, 400, JSON.stringify(bad));
+    assert.deepEqual((await post("/api/admin/guest-stills", { on: [987014], make: [987013] })).body, { on: [987014], make: [987013] }); assert.deepEqual((await post("/api/admin/guest-stills", { on: false })).body, { on: false, make: [987013] }, "the one left out stays");
+    assert.equal((await look(987101)).status, 404); const made = (await post("/api/agent/guest-stills/claim")).body.job; assert.equal(made.recordingId, 987101);
+    assert.equal((await post("/api/agent/guest-stills/987101/done", { claim: made.claim, jpg, name: "Robin Guest", at: 300, costUsd: 0.013 })).body.saved, true);
+    assert.equal(await shown(), undefined, "not for listeners"); assert.equal((await shown(true))?.from, "still", "nor on their own screens"); assert.equal((await fetch(origin + new URL(pic!.url).pathname)).status, 404); assert.deepEqual(await row(), [true, false]);
+    const seenPic = await look(987101); assert.equal(seenPic.headers.get("content-type"), "image/jpeg"); assert.match(seenPic.headers.get("cache-control")!, /private/); assert.deepEqual(Buffer.from(await seenPic.arrayBuffer()), Buffer.from(jpg, "base64"));
+    await post("/api/admin/guest-stills", { on: [987013], make: [] }); assert.equal((await shown())?.from, "guest"); assert.deepEqual(await row(), [true, true]);
+    await post("/api/admin/guest-stills", { on: false, make: [987013] }); await post("/api/admin/guest-stills/987101", { do: "hide" }); await turn([987013]); assert.equal(await shown(), undefined, "a bad one, hidden before anybody saw it"); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null, "and not looked at again");
+    await post("/api/admin/guest-stills", { make: false });
     // Everyone: the other account's too. Not mine with their recording in it.
     await set("guest-stills", "everyone"); assert.ok(await fill(true) >= 1); assert.deepEqual((await rows()).map((r) => r.id).filter((id) => id >= 987000 && id < 988000), [987101, 987106]);
     // A show stops at its limit.

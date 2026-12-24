@@ -13,6 +13,8 @@ import { eachName } from "../agent/guestNames.js";
 
 /** "everyone", or the studio numbers it's on for ("13, 27"). Anything else: off, nothing is looked at, and the pictures already taken aren't shown. */
 const SWITCH = "guest-stills";
+/** Studio numbers whose pictures are made but shown to nobody, listeners or podcaster, until the studio is in SWITCH: somebody looks at each one first (PM, 24 Dec). */
+const MAKE = "guest-stills:make";
 const TRIES = 3, STALE_MS = 15 * 60_000, MAX_JPG = 2_500_000, LOOK_EVERY_MS = 5 * 60_000;
 /** A show never costs more than this in all (PM: ask first above $2). EACH: what one waiting is counted as. */
 export const SHOW_CAP = 2, EACH = 0.03;
@@ -34,15 +36,21 @@ const listOf = (ids: (number | string)[]): SQL => sql.join(ids.map((i) => sql`${
 /** The switch as it stands: true for everyone, the studio numbers, or false. */
 async function switchedOn(): Promise<boolean | number[]> {
   const v = ((await storage.getSetting(SWITCH).catch(() => null)) ?? "").trim().toLowerCase();
-  if (v === "everyone") return true;
-  return /^\d{1,9}(\s*,\s*\d{1,9})*$/.test(v) && v.split(",").map(Number);
+  return v === "everyone" || idsIn(v);
 }
-/** Whose episodes: true for everyone, or the accounts. */
+const idsIn = (v: string): number[] | false => /^\d{1,9}(\s*,\s*\d{1,9})*$/.test(v) && v.split(",").map(Number);
+const makeOnly = async (): Promise<number[]> => idsIn(((await storage.getSetting(MAKE).catch(() => null)) ?? "").trim()) || [];
+const accountsOf = async (ids: number[]): Promise<string[]> => !ids.length ? [] :
+  rowsIn<{ email: string }>(await db.execute(sql`select lower(trim(owner_email)) as email from personal_studios where id in (${listOf(ids)})`)).map((r) => r.email).filter(Boolean);
+/** Whose pictures are shown: true for everyone, or the accounts. */
 export async function accountsOn(): Promise<true | string[]> {
   const v = await switchedOn();
-  if (v === true) return true;
-  if (!v) return [];
-  return rowsIn<{ email: string }>(await db.execute(sql`select lower(trim(owner_email)) as email from personal_studios where id in (${listOf(v)})`)).map((r) => r.email).filter(Boolean);
+  return v === true || accountsOf(v || []);
+}
+/** Whose pictures are made: those, and the ones only being made. */
+export async function accountsMade(): Promise<true | string[]> {
+  const v = await switchedOn();
+  return v === true || accountsOf([...(v || []), ...await makeOnly()]);
 }
 
 /** The pictures we have for these recordings, where the switch is on. Never throws: without them it's the cover, as before. */
@@ -128,7 +136,7 @@ export function registerGuestStills(app: Express, requireAgent: RequestHandler, 
 
   app.post("/api/agent/guest-stills/claim", requireAgent, async (_req, res) => {
     try {
-      const on = await accountsOn();
+      const on = await accountsMade();
       if (on !== true && !on.length) return res.json({ job: null });
       await ensure();
       if (Date.now() - looked > LOOK_EVERY_MS) { looked = Date.now(); await fill(on); }
@@ -169,29 +177,51 @@ export function registerGuestStills(app: Express, requireAgent: RequestHandler, 
     } catch (e) { trouble(`failed ${id}`, e); res.status(502).json({ message: "Couldn't note that." }); }
   });
 
-  /** How it's going, by show. No names and no addresses. */
-  app.get("/api/admin/guest-stills", requireAdmin, async (_req, res) => {
+  /** How it's going, by show. No names and no addresses. shown: listeners can see it. ?for=2 counts studio 2 instead, before anything is switched on. */
+  app.get("/api/admin/guest-stills", requireAdmin, async (req, res) => {
     try {
-      const on = await accountsOn();
+      const ask = req.query.for === undefined ? null : idsIn(String(req.query.for));
+      if (ask === false) return res.status(400).json({ message: "Send for= as studio numbers, like 2 or 2,13." });
+      const made = ask ? await accountsOf(ask) : await accountsMade(), on = await accountsOn();
       await ensure();
-      const rows = rowsIn<Record<string, unknown>>(await db.execute(sql`select recording_id, watch_id, show_id, status, tries, cost, result, key <> '' as picture, updated_at from guest_stills order by recording_id desc limit 500`));
-      const waiting = on === true || on.length ? await wanted(on) : [];
-      res.json({ on: await switchedOn(), notLookedAt: waiting.length, wouldCost: Math.round(waiting.length * EACH * 100) / 100, rows });
+      const rows = rowsIn<Record<string, unknown>>(await db.execute(sql`select s.recording_id, s.watch_id, s.show_id, s.status, s.tries, s.cost, s.result, s.key <> '' as picture,
+        (s.status = 'done' and s.key <> '' and ${on === true ? sql`true` : on.length ? sql`coalesce(lower(trim(r.email)) in (${listOf(on)}), false)` : sql`false`}) as shown, s.updated_at
+        from guest_stills s left join recordings r on r.id = s.recording_id order by s.recording_id desc limit 500`));
+      const waiting = made === true || made.length ? await wanted(made) : [], usd = (n: number) => Math.round(n * EACH * 100) / 100;
+      const byShow: Record<number, { notLookedAt: number; wouldCost: number }> = {};
+      for (const w of waiting) { const n = (byShow[w.show]?.notLookedAt ?? 0) + 1; byShow[w.show] = { notLookedAt: n, wouldCost: usd(n) }; }
+      res.json({ on: await switchedOn(), make: await makeOnly(), ...(ask ? { for: ask } : {}), notLookedAt: waiting.length, wouldCost: usd(waiting.length), byShow, rows });
     } catch (e) { trouble("list", e); res.status(502).json({ message: "Couldn't read the list." }); }
   });
-  /** { on: [13] | true | false }: which studios, everyone, or off. Off hides the pictures already made; they come back when it's on again. */
+  /** One picture, for the admin to look at before (or after) listeners can. */
+  app.get("/api/admin/guest-stills/:id/picture", requireAdmin, async (req, res) => {
+    const id = idOf(req.params.id);
+    try {
+      await ensure();
+      const key = rowsIn<{ key: string }>(await db.execute(sql`select key from guest_stills where recording_id = ${id}`))[0]?.key;
+      const r = key ? await fetch(await signedRecordingUrl(key, 300), { signal: AbortSignal.timeout(15_000) }) : null;
+      if (!r?.ok) return res.status(404).json({ message: "No picture." });
+      res.setHeader("Content-Type", "image/jpeg"); res.setHeader("Cache-Control", "private, no-store");
+      res.end(Buffer.from(await r.arrayBuffer()));
+    } catch (e) { trouble(`picture ${id}`, e); res.status(502).json({ message: "Couldn't open that picture." }); }
+  });
+  /** { on: [13] | true | false }: which studios, everyone, or off. Off hides the pictures already made; they come back when it's on again.
+   *  { make: [2] | false }: made, and shown to nobody until that studio is in on. Send either or both; one left out stays as it is. */
   app.post("/api/admin/guest-stills", requireAdmin, async (req, res) => {
-    const on = req.body?.on as unknown, ids = Array.isArray(on) ? Array.from(new Set(on as unknown[])) : [];
-    if (typeof on !== "boolean" && !(Array.isArray(on) && ids.length <= 200 && ids.every((n) => typeof n === "number" && idOf(n) === n))) return res.status(400).json({ message: "Send on: true, false, or a list of studio numbers." });
+    const b = (req.body ?? {}) as Record<string, unknown>, has = (k: string) => Object.hasOwn(b, k), ids = (v: unknown) => (Array.isArray(v) ? Array.from(new Set(v as unknown[])) : []);
+    const list = (v: unknown) => v === false || (Array.isArray(v) && ids(v).length <= 200 && ids(v).every((n) => typeof n === "number" && idOf(n) === n));
+    if (!(has("on") || has("make")) || (has("on") && b.on !== true && !list(b.on)) || (has("make") && !list(b.make))) return res.status(400).json({ message: "Send on: true, false or a list of studio numbers, or make: false or a list." });
     try {
       await schemaIsReady();
-      if (ids.length) {
-        const real = new Set(rowsIn<{ id: number }>(await db.execute(sql`select id from personal_studios where id in (${listOf(ids as number[])})`)).map((r) => Number(r.id))), not = ids.filter((n) => !real.has(n as number));
+      const all = Array.from(new Set([...ids(b.on), ...ids(b.make)])) as number[];
+      if (all.length) {
+        const real = new Set(rowsIn<{ id: number }>(await db.execute(sql`select id from personal_studios where id in (${listOf(all)})`)).map((r) => Number(r.id))), not = all.filter((n) => !real.has(n));
         if (not.length) return res.status(400).json({ message: `No studio ${not.join(", ")}.` });
       }
-      await storage.setSetting(SWITCH, on === true ? "everyone" : ids.join(","));
+      if (has("on")) await storage.setSetting(SWITCH, b.on === true ? "everyone" : ids(b.on).join(","));
+      if (has("make")) await storage.setSetting(MAKE, ids(b.make).join(","));
       looked = 0;
-      res.json({ on: await switchedOn() });
+      res.json({ on: await switchedOn(), make: await makeOnly() });
     } catch (e) { trouble("switch", e); res.status(502).json({ message: "Couldn't change the switch." }); }
   });
   /** { do: "hide" } takes a wrong one off for good; { do: "again" } looks once more. */
