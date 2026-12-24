@@ -10,6 +10,7 @@
 import type { Express, RequestHandler } from "express";
 import { and, eq, inArray, like } from "drizzle-orm";
 import { db, storage } from "./storage.js";
+import { seesHidden } from "./hiddenMenu.js";
 import { hostedEpisodes, hostedShows, siteSettings } from "../shared/schema.js";
 import { planOf } from "../shared/tokens.js";
 import { LIVE_COUNTS_LINE, studioHours } from "./studioHours.js";
@@ -86,6 +87,10 @@ export async function accountFactsFor(email: string, now = Date.now()): Promise<
   const sub = await storage.getSubscription(e).catch(() => undefined);
   const plan = sub && ["active", "trialing", "past_due", "comped"].includes(sub.status) ? planOf(sub.plan) : undefined;
   lines.push(`Plan: ${plan ? plan.name : "Growth (free)"}.`);
+
+  // Menu items hidden for now: only said for the few accounts that still have them.
+  const all = await seesHidden(e);
+  if (all) lines.push(all);
 
   // Studio hours this month (live counts double, 22 Dec).
   const h = await studioHours(e).catch(() => null);

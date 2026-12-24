@@ -3,6 +3,7 @@ import type { EventRow } from "../shared/schema.js";
 import { HELP_ARTICLES, QUICK_ANSWERS } from "./helpArticles.js";
 import { GUIDE_TARGETS, guideTarget } from "../shared/guideTargets.js";
 import { HELP_PAGES } from "../shared/siteMeta.js";
+import { hiddenArticles, hiddenFor, hiddenNote, SEES_ALL, type Hideable } from "./hiddenMenu.js";
 import { GET_BACK_LINE, OTHERS_RULE, OWN_ACCOUNT_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
 
 // The help chat. A visitor asks; Claude answers from what we actually know
@@ -267,6 +268,8 @@ export async function answerHelp(
   const client = new Anthropic();
   // The Radio-is-off note only when they've asked about Radio, now or earlier in this chat.
   const said = turns.filter((t) => t.role === "user").map((t) => t.content).join("\n");
+  // What isn't in the menu right now (hiddenMenu.ts), unless their own account still has it.
+  const hidden: Hideable[] = ctx.account?.includes(SEES_ALL) ? [] : await hiddenFor(null).catch(() => []);
   const response = await client.messages.create({
     model: "claude-opus-5",
     // Help answers are deliberately short; a low cap keeps them that way.
@@ -278,6 +281,7 @@ export async function answerHelp(
       ...(ctx.learned ? [{ type: "text" as const, text: radioNoteFor(ctx.learned, said) }] : []),
       // The signed-in person's own account (accountFacts.ts), read-only; never for anyone signed out.
       ...(ctx.account ? [{ type: "text" as const, text: radioNoteFor(ctx.account, said) }] : []),
+      ...(hidden.length ? [{ type: "text" as const, text: hiddenNote(hidden) }] : []),
     ],
     messages: turns.map((t) => ({ role: t.role, content: t.content })) as Anthropic.MessageParam[],
   });
@@ -301,6 +305,7 @@ export async function answerHelp(
     return { text: words, handoff: true, sensitive: true, ...(billing.length ? { actions: billing } : {}) };
   }
   if (handoff) return { text: text.replace(GO, "").replace(READ, "").trim() || CHECKING, handoff };
-  const shaped = shapeAnswer(text);
+  const shaped = shapeAnswer(text), off = hiddenArticles(hidden).map((slug) => `/help/${slug}`);
+  shaped.actions = shaped.actions.filter((a) => !off.includes(a.href));
   return { text: shaped.text || CHECKING, handoff, ...(shaped.actions.length ? { actions: shaped.actions } : {}) };
 }

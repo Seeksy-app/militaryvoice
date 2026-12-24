@@ -28,6 +28,7 @@ import { GUIDE_TARGETS, guideTarget } from "../shared/guideTargets.js";
 import { guideById, guideFace, guideOfSettings, isAge, type GuideAge } from "../shared/guides.js";
 import { registerPracticeGuest } from "./practiceGuest.js";
 import { registerQueues } from "./queues.js";
+import { hiddenNoteFor, registerHiddenMenu } from "./hiddenMenu.js";
 
 export const ERYN = "DXFkLCBUTmvXpp2QwZjA";
 const OPEN = /\[\[OPEN:([a-z-]+)\]\]/;
@@ -106,7 +107,7 @@ ${KNOWLEDGE}`;
 export const VIEW_AS_ACCOUNT = "The account can't be shown here: someone from the team is viewing as this person.";
 
 type Turn = { role: "user" | "assistant"; content: string };
-export async function guideAnswer(turns: Turn[], g: GuideSettings, account: string, learned: string): Promise<{ text: string; handoff: boolean; sensitive: boolean; open?: string; rename?: string }> {
+export async function guideAnswer(turns: Turn[], g: GuideSettings, account: string, learned: string, hidden = ""): Promise<{ text: string; handoff: boolean; sensitive: boolean; open?: string; rename?: string }> {
   const client = new Anthropic();
   const res = await client.messages.create({
     model: "claude-opus-5",
@@ -116,6 +117,8 @@ export async function guideAnswer(turns: Turn[], g: GuideSettings, account: stri
       { type: "text", text: prompt(g.name), cache_control: { type: "ephemeral" } },
       { type: "text", text: `THIS ACCOUNT (read only, right now):\n${account}` },
       ...(learned ? [{ type: "text" as const, text: learned }] : []),
+      // Last, so it wins over the articles: what isn't in this account's menu right now (hiddenMenu.ts).
+      ...(hidden ? [{ type: "text" as const, text: hidden }] : []),
     ],
     messages: turns as Anthropic.MessageParam[],
   });
@@ -145,6 +148,7 @@ export function registerGuide(app: Express, requireHostSession: RequestHandler, 
   // The talking practice guest rides along with the guide (same voice services; off until its admin switch is on).
   registerPracticeGuest(app, requireHostSession, requireAdmin);
   registerQueues(app, requireAdmin);
+  registerHiddenMenu(app, requireHostSession, requireAdmin);
   /** Is there a guide on this account? The panel shows only when enabled. */
   /** What the panel shows when the guide is on (also what a pick returns). */
   const onShape = (g: GuideSettings) => ({ enabled: true, guideId: guideOfSettings(g)?.id ?? null, age: guideOfSettings(g)?.age ?? null, name: g.name, avatarUrl: g.avatarUrl, voice: !!eleven(), targets: GUIDE_TARGETS });
@@ -206,7 +210,7 @@ export function registerGuide(app: Express, requireHostSession: RequestHandler, 
           : Promise.resolve(VIEW_AS_ACCOUNT),
         learnedForAlex().catch(() => ""),
       ]);
-      const out = await guideAnswer(turns, g, account, learned);
+      const out = await guideAnswer(turns, g, account, learned, await hiddenNoteFor(email));
       if (out.rename) await saveGuide(email, { ...g, name: out.rename });
       // For Andrew's review of how she's doing: the last 40 exchanges on this account.
       try {
@@ -295,7 +299,7 @@ export function registerGuide(app: Express, requireHostSession: RequestHandler, 
     if (!turns.length || turns[turns.length - 1].role !== "user") return res.status(400).json({ message: "Ask something first." });
     const g = await guideFor(email);
     const account = await runTool("account_status", { email }, { who: "guide-try", draft: null, links: [] }).catch(() => "{}");
-    const out = await guideAnswer(turns, { ...g, name: cleanName(req.body?.name) || g.name }, account, await learnedForAlex().catch(() => ""));
+    const out = await guideAnswer(turns, { ...g, name: cleanName(req.body?.name) || g.name }, account, await learnedForAlex().catch(() => ""), await hiddenNoteFor(email));
     res.json({ ...out, ...(out.open ? { offer: guideTarget(out.open) } : {}) });
   });
   app.put("/api/admin/guide/:email", requireAdmin, async (req, res) => {

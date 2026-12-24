@@ -10,6 +10,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { storage } from "./storage.js";
 import { aboutRadio, KNOWLEDGE } from "./help.js";
+import { hiddenNoteFor } from "./hiddenMenu.js";
 import { ABOUT_THE_EPISODE, guestReplyFacts, guestReplyOf, guestShowOf, namesBookedBy, type GuestShow } from "./guestReply.js";
 import { sureFirstName } from "./firstName.js";
 import { accountFactsFor, ACCOUNT_RULES, senderVerified } from "./accountFacts.js";
@@ -134,6 +135,8 @@ export async function inboundContext(m: InboundEmailRow, verified = false, about
     if (verified) lines.push(sessions.length ? `Sender's Radio sessions: ${sessions.join("; ")}.` : "Sender has no Radio session booked.");
   } catch { /* the Marathon facts above still stand */ }
   if (guest) lines.push(guestReplyFacts(guest.show));
+  const hidden = await hiddenNoteFor(verified ? m.fromEmail : "");
+  if (hidden) lines.push(hidden);
   const sent = await storage.listSentBroadcasts();
   if (verified) {
     const hist = await storage.getContactHistory(m.fromEmail);
