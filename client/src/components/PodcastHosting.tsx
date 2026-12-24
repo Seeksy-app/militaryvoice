@@ -1415,9 +1415,10 @@ function BookendListen({ show, ep, state }: { show: HostedShowRow; ep: Ep; state
 /**
  * The episode's video, above its audio (Andrew via PM, 24 Dec 2026). The address says whether there is one: `likely` (hasVideo)
  * is also true for an audio-only recording, so it only holds the space while we find out. The address lasts 6 hours, so an
- * error loads it once more, from where they were, before the video is taken away.
+ * error loads it once more, from where they were, before the video is taken away. The episode's picture (or the cover) shows until it
+ * plays: Safari draws no first frame, so on an iPhone it was a black box (asking for one made Safari stall on jumps).
  */
-function EpisodeVideo({ id, likely }: { id: number; likely: boolean }) {
+function EpisodeVideo({ id, likely, picture }: { id: number; likely: boolean; picture?: string }) {
   const [state, setState] = useState<"asking" | "on" | "none">("asking");
   const v = useRef<HTMLVideoElement>(null), retried = useRef(0), resume = useRef<{ at: number; play: boolean } | null>(null);
   if (state === "none") return null;
@@ -1437,7 +1438,7 @@ function EpisodeVideo({ id, likely }: { id: number; likely: boolean }) {
     if (r?.play) void el.play().catch(() => {});
   };
   return (
-    <video ref={v} controls playsInline preload="metadata" src={`/api/host/hosting/episodes/${id}/video`} onLoadedMetadata={loaded} onError={failed} aria-label="The episode's video"
+    <video ref={v} controls playsInline preload="metadata" poster={picture || undefined} src={`/api/host/hosting/episodes/${id}/video`} onLoadedMetadata={loaded} onError={failed} aria-label="The episode's video"
       className={state === "on" || likely ? "mb-3 aspect-video max-h-[28rem] w-full rounded-xl bg-black object-contain" : "invisible h-0 w-full"} data-testid="hosting-ep-video" data-state={state} />
   );
 }
@@ -1636,7 +1637,7 @@ function EpisodePage({ ep, show, shows, onMoved, youtubeReady, clipAccounts, pro
       <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-4">
           <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" onPlayCapture={pauseOthers} data-testid="episode-player">
-            {(hasAudio || !!ep.recordingId) && <EpisodeVideo key={ep.id} id={ep.id} likely={!!ep.hasVideo} />}
+            {(hasAudio || !!ep.recordingId) && <EpisodeVideo key={ep.id} id={ep.id} likely={!!ep.hasVideo} picture={ep.picture || show.artworkUrl} />}
             {hasAudio ? (
               <audio key={ep.id} controls preload="none" src={`/e/${ep.id}.mp3?preview=1`} className="w-full" data-testid="hosting-ep-player" />
             ) : ep.audioJob && ep.audioJob !== "failed" ? (
