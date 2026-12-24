@@ -66,7 +66,7 @@ import { radioVoiceLane } from "./radioVoice.js";
 import { levelLane } from "./levels.js";
 import { askForThumb, thumbLane } from "./clipThumbs.js";
 import { analyzeFrame, findTiles, type FrameAnalysis } from "./layoutDetect.js";
-import { asFrame, captionSpot, findPair, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
+import { asFrame, captionSpot, findPair, findThree, sameThree, panelsFor, threeFor, setThree, type Three, type FrameSet, setCrop, setHalves, halvesFor, type Half, type Head, headOver, landsAt, lookAgain, lookTimes, pictureIn, samePair, whichOf, wholeIn, movesIn } from "./pairFrame.js";
 import { voicedLengthWrong, writeIntroLine, spoken, speak, mixIntro, cardVideo, durationOf, type VoicedBookends } from "./voicedIntro.js";
 import { dropDoubles, padArgs, placePart, safeName, soundOf, type PartOffset, type TracksJobIn } from "./tracksAlign.js";
 
@@ -182,7 +182,8 @@ interface Job {
     /** The picture as they placed it themselves, by shape (server/clipFraming.ts): two frames for both people, one for one. people: each one's picture, as fractions. */
     framing?: Framing };
 }
-type Framing = { vertical?: FrameSet; square?: FrameSet; people?: Box[] | null };
+/** who: on a clip with three people, which of them show. asked: the podcaster chose that, so without three the clip stays as it is. */
+type Framing = { vertical?: FrameSet; square?: FrameSet; people?: Box[] | null; who?: number[]; asked?: true };
 
 type Shape = "vertical" | "square" | "wide";
 
@@ -597,11 +598,14 @@ const shotsOf = (g: unknown) => (g as { focusShots?: { from: number; to: number;
 /** Two people on screen: each one's own picture, and where their head is in it, hair to chin (null: couldn't tell). */
 type Two = { pics: [Box, Box]; heads: [Head | null, Head | null] };
 const twoOf = (g: unknown): Two | null => ((g as { two?: Two | null } | undefined)?.two ?? null);
+/** Three people on screen (24 Dec 2026): each one's picture, and which of them show in this clip. With two of them, `two` has those. */
+type All = { pics: Box[]; heads: (Head | null)[]; who: number[] };
+const allOf = (g: unknown): All | null => ((g as { all?: All | null } | undefined)?.all ?? null);
 /** The framing the podcaster set, and the size of the picture it's a fraction of. */
 const setFor = (g: unknown) => ((g as { set?: { framing: Framing; src: { w: number; h: number } } } | undefined)?.set ?? null);
 /** "Just the speaker" with two on screen: the picture of whoever is framed, so the other one never shows in the crop. */
 const roomFor = (g: unknown, focus: Box | null, all: Box): Box => {
-  const solo = (g as { solo?: [Box, Box] | null } | undefined)?.solo;
+  const solo = (g as { solo?: Box[] | null } | undefined)?.solo;
   return solo ? solo[focus ? whichOf(solo, focus) : 0] : all;
 };
 
@@ -703,7 +707,10 @@ export async function render(
   const shotInputs: string[] = [];
   /** Both faces as they land in the clip: the captions keep off them, unless the person chose the captions' place. */
   let faces: { usual: Box; looks: Box[] }[] = [];
-  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? captionSpot(faces, H, H - videoH, h, faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want, shape === "vertical") : null);
+  const spot = (h: number, want: number) => (faces.length && style?.pos == null ? captionSpot(faces, H, H - videoH, h, seam ?? (faces.length > 1 && shape === "vertical" ? H - videoH / 2 : want), shape === "vertical" || seam !== null) : null);
+  // Three people: the captions belong where the last one's picture begins, between two heads.
+  const three = shape === "wide" ? null : allOf(geo), everyone = three?.who.length === 3 && setFor(geo)?.framing[shape]?.length !== 1 && setFor(geo)?.framing[shape]?.length !== 2;
+  const seam = everyone ? panelsFor(3, W, H, H - videoH)[2].y - 2 : null;
   if (shape === "wide") {
     // A wide shot in a wide frame keeps its letterbox — cropping a two-shot to
     // 16:9 is how one of the two people disappears. The blur is of real
@@ -713,10 +720,34 @@ export async function render(
       `[0:v]${cut}scale=${W}:${videoH}:force_original_aspect_ratio=decrease,setsar=1[fg]`,
       `[bg][fg]overlay=(W-w)/2:(H-h)/2[stage]`,
     );
+  } else if (everyone && three) {
+    // Everyone, each in their own part: one over the other in a vertical, two over one in a square. As the podcaster placed them,
+    // or as we do. A head that can't be whole there: each picture whole, over a soft blur of itself.
+    const set = setFor(geo), theirs = set?.framing[shape], to = panelsFor(3, W, H, H - videoH);
+    const parts = theirs ? setThree(theirs, three.pics, set!.src, W, H, H - videoH) : threeFor(three.pics, W, H, H - videoH, three.heads);
+    faces = three.heads.flatMap((b, k) => (b ? [landsAt(b, parts ? parts[k] : wholeIn(three.pics[k], to[k]))] : []));
+    chain.push(`[0:v]split=3[i0][i1][i2]`);
+    to.forEach((t, k) => {
+      const tw = even(t.w), th = even(t.h);
+      if (parts) {
+        const c = parts[k].crop;
+        chain.push(`[i${k}]crop=${even(c.w)}:${even(c.h)}:${over(parts[k], "x")}:${over(parts[k], "y")},scale=${tw}:${th}${th / c.h > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : ""},setsar=1[p${k}]`);
+      } else {
+        const b = three.pics[k];
+        chain.push(`[i${k}]crop=${even(b.w)}:${even(b.h)}:${Math.round(b.x)}:${Math.round(b.y)},split=2[a${k}][b${k}]`,
+          `[a${k}]scale=${tw}:${th}:force_original_aspect_ratio=increase,crop=${tw}:${th},scale=${even(tw / 8)}:${even(th / 8)},boxblur=4:2,scale=${tw}:${th},setsar=1[g${k}]`,
+          `[b${k}]scale=${tw}:${th}:force_original_aspect_ratio=decrease,setsar=1[f${k}]`, `[g${k}][f${k}]overlay=(W-w)/2:(H-h)/2[p${k}]`);
+      }
+    });
+    // The thin lines between them are the title band's navy.
+    const y = (k: number) => Math.round(to[k].y - (H - videoH)), x = (k: number) => Math.round(to[k].x);
+    chain.push(`[p0]pad=${W}:${videoH}:0:0:color=#000741[q0]`, `[q0][p1]overlay=${x(1)}:${y(1)}[q1]`, `[q1][p2]overlay=${x(2)}:${y(2)}[stage]`);
   } else if (setFor(geo)?.framing[shape]) {
     // Where the podcaster put it themselves (Andrew, 23 Dec 2026). Kept inside each person's own picture; what's in the frame is theirs to choose.
     const { framing, src } = setFor(geo)!, frames = framing[shape]!, known = framing.people?.map((p) => ({ x: p.x * src.w, y: p.y * src.h, w: p.w * src.w, h: p.h * src.h }));
     const all: Box = { x: 0, y: 0, w: src.w, h: src.h }, two = twoOf(geo), pics = two?.pics ?? (known?.length === 2 ? (known as [Box, Box]) : [all, all]);
+    // Three frames and we don't have the three: never two of them drawn as if that was all.
+    if (frames.length === 3) throw new Error("couldn't find the three people their framing is for");
     const at = (c: Box) => `crop=${even(c.w)}:${even(c.h)}:${Math.round(c.x)}:${Math.round(c.y)}`, fine = (from: number, to: number) => (to / from > 1.5 ? ":flags=lanczos,unsharp=5:5:0.7:3:3:0" : "");
     if (frames.length === 2) {
       const halves = setHalves(frames, pics, src, W, H, H - videoH), down = shape === "vertical", hw = even(halves[0].to.w), hh = even(halves[0].to.h);
@@ -725,7 +756,7 @@ export async function render(
       chain.push(`[0:v]split=2[l][rr]`, `${part(0, "l")},pad=${down ? W : W - hw}:${down ? videoH - hh : videoH}:0:0:color=#000741[top]`, `${part(1, "rr")}[bot]`, `[top][bot]${down ? "vstack" : "hstack"}=inputs=2[stage]`);
     } else {
       // One person: inside whichever picture the frame is on, so the other one never shows.
-      const f = frames[0][0], rooms = (geo as { solo?: [Box, Box] | null }).solo ?? two?.pics ?? (known?.length ? known : null);
+      const f = frames[0][0], rooms = (geo as { solo?: Box[] | null }).solo ?? two?.pics ?? (known?.length ? known : null);
       const room = rooms?.find((p) => f.x * src.w >= p.x && f.x * src.w <= p.x + p.w && f.y * src.h >= p.y && f.y * src.h <= p.y + p.h) ?? r ?? all;
       const c = setCrop(f, room, W / videoH, src);
       chain.push(`[0:v]${at(c)},scale=${W}:${videoH}${fine(c.h, videoH)},setsar=1[stage]`);
@@ -1826,13 +1857,15 @@ export async function studioTiles(source: string, atSec: number, endSec = atSec)
 }
 
 /**
- * Where each of two people's heads usually is in their own picture, and everywhere it goes, for the halves and the captions.
+ * Where each person's head usually is in their own picture, and everywhere it goes, for the halves and the captions.
  * Several small looks across the clip, never one in the middle: people lean, most of all as they start and finish
  * (Podcasting's check of real clips, 23 Dec 2026). A look that fails is left out.
  */
-export async function headsIn(source: string, m: Moment, pics: [Box, Box], dir: string): Promise<[Head | null, Head | null]> {
+export async function headsIn(source: string, m: Moment, pics: [Box, Box], dir: string): Promise<[Head | null, Head | null]>;
+export async function headsIn(source: string, m: Moment, pics: Box[], dir: string): Promise<(Head | null)[]>;
+export async function headsIn(source: string, m: Moment, pics: Box[], dir: string): Promise<(Head | null)[]> {
   const times = lookTimes(m.endSec - m.startSec);
-  // Each look's picture is named by its tenth of a second, so the two people never share one: their own folders.
+  // Each look's picture is named by its tenth of a second, so two people never share one: their own folders.
   const heads = await Promise.all(pics.map(async (p, i) => {
     const own = path.join(dir, `heads-${i}`);
     await fs.mkdir(own, { recursive: true });
@@ -1846,7 +1879,33 @@ export async function headsIn(source: string, m: Moment, pics: [Box, Box], dir: 
     for (let more = lookAgain(head, p); more.length && at.length < times.length + 12; more = lookAgain(head, p)) { await see(more.slice(0, times.length + 12 - at.length)); head = headOver(looks, at); }
     return head;
   }));
-  return [heads[0], heads[1]];
+  return heads;
+}
+
+/**
+ * Three people on a video call, each in their own picture, in the same places for the whole clip, and all three move (a camera
+ * that's off doesn't). Not sure of all of that: null, and the clip is made as it was before we knew about three.
+ */
+export async function threeTiles(source: string, m: Moment): Promise<{ whole: Box; pics: Box[]; tiles: Box[] } | null> {
+  try {
+    const src = await sizeOf(source), len = m.endSec - m.startSec;
+    if (!src || len < 3) return null;
+    const look = async (t: number): Promise<{ rgb: Uint8Array; w: number; h: number; three: Three | null }> => {
+      const f = path.join(os.tmpdir(), `three-${process.pid}-${Date.now()}-${Math.round(t * 10)}-${Math.random().toString(36).slice(2, 8)}.png`);
+      try {
+        await ffmpeg(["-ss", String(t), "-i", source, "-frames:v", "1", "-vf", "scale=480:-2", f]);
+        const { data, info } = await sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true }), rgb = new Uint8Array(data);
+        return { rgb, w: info.width, h: info.height, three: findThree(rgb, info.width, info.height) };
+      } finally { await fs.rm(f, { force: true }).catch(() => {}); }
+    };
+    // One look says no for nearly every clip there is.
+    const one = await look(m.startSec + Math.min(1, len * 0.1));
+    if (!one.three) return null;
+    const later = await Promise.all([0.25, 0.5, 0.75, 1].map((k) => look(k < 1 ? m.startSec + len * k : Math.max(m.startSec + len * 0.85, m.endSec - 1.5))));
+    if (!later.every((l) => sameThree(one.three, l.three, l.w)) || !one.three.people.every((t) => later.some((l) => movesIn(one.rgb, l.rgb, one.w, t)))) return null;
+    const kx = src.w / one.w, ky = src.h / one.h, box = (b: Box): Box => ({ x: even(b.x * kx), y: even(b.y * ky), w: even(b.w * kx), h: even(b.h * ky) });
+    return { whole: { x: 0, y: 0, w: src.w, h: src.h }, pics: one.three.people.map((t) => box(pictureIn(one.rgb, one.w, t))), tiles: one.three.people.map(box) };
+  } catch { return null; }
 }
 
 /** Two people on screen at this moment: the Radio program page with both tiles lit, our studio's two tiles, or exactly two equal panels side by side. */
@@ -1865,12 +1924,32 @@ async function twoPeopleAt(source: string, atSec: number): Promise<boolean> {
   }
 }
 
+/** The podcaster chose who shows of three people, and we aren't sure there are three: the old video stays, and the page says why. */
+export class NotThree extends Error { constructor() { super("We couldn't find all three people in this clip, so it stays as it was."); } }
+
 export async function framingFor(job: Job, source: string, m: Moment, within: Line[], dir: string, mode: FocusMode = "shots") {
   type Shots = { from: number; to: number; focus: Box | null }[] | null;
   /** Both people in the clip: the vertical has them one over the other, the square side by side (squareHalves). */
   const both = async <T extends { left: Box | null; right: Box | null }>(g: T, pics: [Box, Box]) =>
     ({ ...g, two: { pics, heads: mode === "none" ? [null, null] : await headsIn(source, m, pics, dir) } as Two, focus: null as Box | null, focusShots: null as Shots });
   let layout = job.options?.layout ?? "auto";
+  // Three people on a call (Andrew, 24 Dec 2026): everyone, unless the podcaster picked two of them, just the speaker, or the whole
+  // picture. Looked for before two, which would cut a gallery of three into a top half and a bottom half.
+  const pick = job.clipEdit?.framing, call = layout === "side" || layout === "radio" ? null : await threeTiles(source, m);
+  if (pick?.asked && !call) throw new NotThree();
+  if (call) {
+    const own = layout === "auto" && !pick?.who ? job.layoutDefault : undefined;
+    if (layout !== "single" && own !== "single") {
+      const who = pick?.who?.length === 2 && pick.who.every((k) => k >= 0 && k < 3) ? pick.who : [0, 1, 2];
+      console.log(`[${job.recordingId}]   three people on screen: ${who.length === 3 ? "everyone" : `two of them (${who.map((k) => k + 1).join(" and ")})`}`);
+      const found = mode === "none" ? who.map(() => null) : await headsIn(source, m, who.map((k) => call.pics[k]), dir);
+      const all: All = { pics: call.pics, heads: call.pics.map((_, k) => found[who.indexOf(k)] ?? null), who }, none = { focus: null as Box | null, focusShots: null as Shots, cuts: false };
+      if (who.length === 3) return { whole: call.whole, left: null, right: null, stack: false, keepWhole: true, all, two: null as Two | null, ...none };
+      const [a, b] = who;
+      return { whole: call.whole, left: call.tiles[a], right: call.tiles[b], stack: true, wholeTiles: true, all, two: { pics: [call.pics[a], call.pics[b]], heads: [found[0] ?? null, found[1] ?? null] } as Two, ...none };
+    }
+    layout = "single";
+  }
   // "Both people" picked for a clip: both when there really are two. With one, as Automatic: "stacked" would cut them down the middle.
   if (layout === "both") layout = (await twoPeopleAt(source, m.startSec)) ? "stacked" : "auto";
   // The podcaster's account-wide default, for a recording with no layout of its own and nothing chosen on screen: used only when two people
@@ -1910,8 +1989,8 @@ export async function framingFor(job: Job, source: string, m: Moment, within: Li
   }
   // Stacked on our own studio's picture: each person's whole tile, name card and all (Riccoh's 474 lost half of Scott's card).
   // "Just the speaker" on it keeps to that person's own tile, so half of the other one never shows.
-  let solo: [Box, Box] | null = null;
-  if (layout === "stacked" || layout === "single") {
+  let solo: Box[] | null = call?.pics ?? null;
+  if (!call && (layout === "stacked" || layout === "single")) {
     const st = await studioTiles(source, m.startSec, m.endSec);
     if (st && layout === "stacked" && st.steady) { console.log(`[${job.recordingId}]   studio: the two tiles, whole`); return both(st, st.pics); }
     // The scene changes during the clip, so places found at its start are wrong later: the whole picture, everyone in it.
@@ -1985,23 +2064,27 @@ async function sizeOf(file: string): Promise<{ w: number; h: number } | null> {
 
 /** What we saw and how we framed it, in the page's terms (shared/clipFraming.ts): where "Adjust" starts from. Ours, even when theirs was drawn. */
 export function framingSeen(geo: unknown, src: { w: number; h: number }) {
-  const two = twoOf(geo), g = geo as { whole?: Box | null; solo?: [Box, Box] | null; keepWhole?: boolean; cuts?: boolean };
+  const two = twoOf(geo), all = allOf(geo), g = geo as { whole?: Box | null; solo?: Box[] | null; keepWhole?: boolean; cuts?: boolean };
   // Framed in turns: where they are the longest is where Adjust starts.
-  const focus = focusOf(geo) ?? (shotsOf(geo) ?? []).filter((s) => s.focus).sort((a, b) => b.to - b.from - (a.to - a.from))[0]?.focus ?? null, pics = two?.pics ?? g.solo ?? null, auto: { vertical?: FrameSet; square?: FrameSet } = {};
+  const focus = focusOf(geo) ?? (shotsOf(geo) ?? []).filter((s) => s.focus).sort((a, b) => b.to - b.from - (a.to - a.from))[0]?.focus ?? null, pics = all?.pics ?? two?.pics ?? g.solo ?? null, auto: { vertical?: FrameSet; square?: FrameSet } = {}, every: { vertical?: FrameSet; square?: FrameSet } = {};
   for (const [shape, H] of [["vertical", 1920], ["square", 1080]] as const) {
     const halves = two && halvesFor(two.pics, 1080, H, 220, two.heads);
-    if (halves) auto[shape] = halves.map((x) => [asFrame(x.crop, src)]);
+    // Three people: everyone's place goes along whoever shows, so the page can start from it if they switch.
+    const parts = pics?.length === 3 ? threeFor(pics, 1080, H, 220, all?.heads ?? [null, null, null]) : null;
+    if (parts) every[shape] = parts.map((x) => [asFrame(x.crop, src)]);
+    if (parts && all?.who.length === 3) auto[shape] = every[shape];
+    else if (halves) auto[shape] = halves.map((x) => [asFrame(x.crop, src)]);
     else if (!two && focus && g.whole && !g.keepWhole) auto[shape] = [[asFrame(frameAround(focus, roomFor(geo, focus, g.whole), 1080 / (H - 220)), src)]];
   }
   const people = pics?.map((p) => ({ x: Math.max(0, p.x / src.w), y: Math.max(0, p.y / src.h), w: Math.min(1, p.w / src.w), h: Math.min(1, p.h / src.h) })) ?? null;
-  return { seen: { width: src.w, height: src.h, people, cuts: !!g.cuts }, auto };
+  return { seen: { width: src.w, height: src.h, people, cuts: !!g.cuts }, auto, ...(all?.who.length === 2 ? { pair: all.who } : {}), ...(pics?.length === 3 ? { all: every } : {}) };
 }
 
 /** Sent after the clip is safely in: a problem here never costs them the clip. */
 async function tellFraming(which: { clipId: number } | { recordingId: number; startSec: number; endSec: number }, geo: unknown, source: string, m: Moment): Promise<void> {
   const g = geo as { cuts?: boolean };
   // Two people are framed only where neither tile moves. Anyone else, when nobody looked for cuts: look now.
-  const cuts = g.cuts ?? (twoOf(geo) ? false : (await shotsIn(source, m)).length > 1), src = await sizeOf(source);
+  const cuts = g.cuts ?? (twoOf(geo) || allOf(geo) ? false : (await shotsIn(source, m)).length > 1), src = await sizeOf(source);
   if (src) await api("POST", "/api/agent/clip-framing", { ...which, ...framingSeen({ ...(geo as object), cuts }, src) }).catch((err) => console.warn(`framing not reported: ${(err as Error).message.slice(0, 160)}`));
 }
 
@@ -2140,6 +2223,7 @@ async function handleEdit(job: Job): Promise<void> {
     void askForThumb(api, { clipId: e.clipId });
   } catch (err) {
     console.warn(`${tag} edit failed: ${(err as Error).message}`);
+    if (err instanceof NotThree) await api("POST", "/api/agent/clip-framing", { clipId: e.clipId, notThree: true }).catch((x) => console.warn(`${tag} not said: ${(x as Error).message.slice(0, 160)}`));
     await api("POST", `/api/agent/clip-edits/${e.clipId}/failed`, { error: (err as Error).message }).catch(() => {});
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});

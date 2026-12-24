@@ -72,11 +72,11 @@ export function pictureIn(rgb: Uint8Array, w: number, tile: Tile): Box {
   return bars && (line(t.x + l, 1) || line(t.x + t.w - 1 - r, -1)) ? { x: t.x + l + smear, y: t.y, w: t.w - l - r - 2 * smear, h: t.h } : t;
 }
 
-/** Which of the two a spot is in: the one it's inside, else the nearer. */
-export function whichOf(tiles: [Box, Box], spot: Box): 0 | 1 {
+/** Which person's picture a spot is in: the one it's inside, else the nearest. */
+export function whichOf(tiles: Box[], spot: Box): number {
   const cx = spot.x + spot.w / 2, cy = spot.y + spot.h / 2;
   const off = (b: Box) => Math.max(b.x - cx, 0, cx - b.x - b.w) + Math.max(b.y - cy, 0, cy - b.y - b.h);
-  return off(tiles[1]) < off(tiles[0]) ? 1 : 0;
+  return tiles.reduce((best, t, k) => (off(t) < off(tiles[best]) ? k : best), 0);
 }
 
 /** A head, hair to chin. When we looked at more than one moment: everywhere it goes during the clip (reach), and each look (seen, t: seconds into the clip). */
@@ -217,6 +217,7 @@ const FACE: [number, number] = [0.34, 0.86];
  *   1. never over anybody's eyes, nose or mouth where they usually are;
  *   2. in the lower half, or between two people one over the other (between: true). Elsewhere only when nothing else keeps 1, or
  *      when they're over a face in five looks or more. A short dip doesn't move them (PM accepted 734's);
+ *      With three people: between the last two, so the captions are in the same place in every clip;
  *   3. off the whole head where it usually is;
  *      Between two people, the chin of the one on top counts for more than the hair of the one below;
  *   4. a lean may brush them with hair or a chin, as little as there's room for;
@@ -224,7 +225,7 @@ const FACE: [number, number] = [0.34, 0.86];
  */
 export function captionSpot(faces: { usual: Box; looks: Box[] }[], H: number, band: number, h: number, want: number, between = false): { centre: number; scale: number } {
   const air = Math.max(H * 0.0125, 24), mid = (b: Box) => b.y + b.h / 2, mids = faces.map((f) => mid(f.usual)).sort((a, b) => a - b);
-  const zone = between && mids.length > 1 ? [mids[0], mids[mids.length - 1]] : [H * 0.72, H];
+  const zone = between && mids.length > 1 ? [mids[mids.length - 2], mids[mids.length - 1]] : [H * 0.72, H];
   let best = { centre: want, scale: 1 }, least = Infinity;
   if (!faces.length) return best;
   for (const scale of [1, 0.9]) {

@@ -98,3 +98,11 @@ test("three people whatever their hair, skin, clothes or room, touching or with 
     assert.ok(got, name); got.people.forEach((t, i) => { for (const d of ["x", "y", "w", "h"] as const) assert.ok(Math.abs(t[d] * 1280 / f.w - b[i][d]) <= 14, `${name}: ${i} ${d}`); });
   }
 });
+test("captions with three people: always between the last two, off every face", () => {
+  const f = (y: number, h = 330) => ({ x: 400, y, w: 260, h }), at = (b: ReturnType<typeof f>, ...by: number[]) => ({ usual: b, looks: [b, ...by.map((d) => ({ ...b, y: b.y + d }))] });
+  // Room above the second person as well as below them: still below. And the same when the last one leans up for a moment.
+  for (const [two, three, lean] of [[850, 1500, 0], [900, 1440, -60], [830, 1460, -90]] as const) {
+    const s = captionSpot([at(f(300)), at(f(two)), at(f(three), 0, 0, 0, 0, lean)], 1920, 220, 180, 1354, true);
+    assert.ok(s.centre > two + 330 * 0.86 && s.centre < three + 330 * 0.34, JSON.stringify(s)); assert.equal(s.scale, 1);
+  }
+});
