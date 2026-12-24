@@ -65,73 +65,79 @@ if (DB) {
   const { registerGuestStills, fill, SHOW_CAP, EACH } = await import("../server/guestStills.js"), { episodePictures, registerEpisodePictures } = await import("../server/episodePicture.js");
   assert.equal(((await db.execute(sql`select current_database() as d`)) as unknown as { d: string }[])[0].d, "mv_meter_test");
   await schemaIsReady();
-  const now = "2026-12-24T12:00:00.000Z", me = "host@example.com";
+  // Its own numbers, 987000 to 987999, cleared before and after: other tests may be using the same database.
+  const clear = async () => {
+    for (const t of ["hosted_episodes", "hosted_shows", "recordings", "personal_studios"]) await db.execute(sql`delete from ${sql.identifier(t)} where id between 987000 and 987999`);
+    await db.execute(sql`delete from site_settings where key = 'guest-stills' or key like 'cardguest:987%'`); await db.execute(sql`delete from guest_stills`).catch(() => {});
+  };
+  await clear();
+  const now = "2026-12-24T12:00:00.000Z", me = "gstill-host@example.com";
   const insert = async (table: string, row: Record<string, unknown>) => { await db.execute(sql`insert into ${sql.identifier(table)} (${sql.join(Object.keys(row).map((k) => sql.identifier(k)), sql`, `)}) values (${sql.join(Object.values(row).map((v) => sql`${v}`), sql`, `)})`); };
   const set = (key: string, value: string) => db.execute(sql`insert into site_settings (key, value) values (${key}, ${value}) on conflict (key) do update set value = excluded.value`);
   const rec = (id: number, egress: string, email = me, edit = "") => insert("recordings", { id, event_id: 0, studio_id: 0, email, title: "", egress_id: egress, status: "Ready", url: "https://files.example/x.mp4", duration_sec: 1500, started_at: now, episode_edit: edit });
   const need = async (table: string) => new Set((await db.execute(sql`select column_name as c from information_schema.columns where table_name = ${table} and is_nullable = 'NO' and column_default is null`) as unknown as { c: string }[]).map((x) => x.c));
   const fillIn = async (table: string, row: Record<string, unknown>) => { for (const c of Array.from(await need(table))) row[c] ??= /_at$/.test(c) ? now : `x-${row.id}`; await insert(table, row); };
-  for (const [id, email] of [[13, me], [14, "other@example.com"]] as [number, string][]) { await fillIn("personal_studios", { id, owner_email: ` ${email.toUpperCase()}` }); await fillIn("hosted_shows", { id, email, slug: `s${id}`, title: "A show", author: "Alex Sample & Andy Cohost" }); }
+  for (const [id, email] of [[987013, me], [987014, "gstill-other@example.com"]] as [number, string][]) { await fillIn("personal_studios", { id, owner_email: ` ${email.toUpperCase()}` }); await fillIn("hosted_shows", { id, email, slug: `s${id}`, title: "A show", author: "Alex Sample & Andy Cohost" }); }
   const ep = (id: number, show: number, recId: number | null, art = "") => fillIn("hosted_episodes", { id, show_id: show, title: "E", recording_id: recId, artwork_url: art });
   const art = "https://x.example/podcast-art/";
-  await rec(101, "EG_a"); await rec(102, "CLEAN_EDIT_101_1"); await ep(1, 13, 102, `${art}episode-1-still-17.jpg`); // to look at
-  await rec(103, "EG_b"); await ep(2, 13, 103, `${art}episode-2-own-1.jpg`); // their own picture
-  await rec(104, "EG_c"); await set("cardguest:104", JSON.stringify({ name: "Robin Guest", photo: "data:image/png;base64,AAAA" })); await ep(3, 13, 104); // a photo of the guest
-  await rec(105, "EG_d", me, '{"voiced":{"guestName":""}}'); await ep(4, 13, 105); // solo
-  await rec(106, "EG_e", "other@example.com"); await ep(5, 14, 106); await ep(6, 13, 106); // another account's, also in my show
-  await ep(7, 13, null);
+  await rec(987101, "EG_gstill_a"); await rec(987102, "CLEAN_EDIT_987101_1"); await ep(987001, 987013, 987102, `${art}episode-1-still-17.jpg`); // to look at
+  await rec(987103, "EG_gstill_b"); await ep(987002, 987013, 987103, `${art}episode-2-own-1.jpg`); // their own picture
+  await rec(987104, "EG_gstill_c"); await set("cardguest:987104", JSON.stringify({ name: "Robin Guest", photo: "data:image/png;base64,AAAA" })); await ep(987003, 987013, 987104); // a photo of the guest
+  await rec(987105, "EG_gstill_d", me, '{"voiced":{"guestName":""}}'); await ep(987004, 987013, 987105); // solo
+  await rec(987106, "EG_gstill_e", "gstill-other@example.com"); await ep(987005, 987014, 987106); await ep(987006, 987013, 987106); // another account's, also in my show
+  await ep(987007, 987013, null);
   const server = express(); server.use(express.json({ limit: "10mb" }));
   const pass = (_q: unknown, _s: unknown, next: () => void) => next(); registerGuestStills(server, pass as never, pass as never); registerEpisodePictures(server);
   const up = server.listen(0), origin = `http://127.0.0.1:${(up.address() as { port: number }).port}`;
   const post = async (p: string, b: unknown = {}) => { const r = await fetch(origin + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return { status: r.status, body: await r.json() as Record<string, any> }; };
   const rows = async () => (await db.execute(sql`select recording_id as id, status, tries from guest_stills order by 1`)) as unknown as { id: number; status: string; tries: number }[];
-  const shown = async (frames = false) => (await episodePictures([{ id: 1, recordingId: 102, artworkUrl: `${art}episode-1-still-17.jpg` }], frames)).get(1);
+  const shown = async (frames = false) => (await episodePictures([{ id: 1, recordingId: 987102, artworkUrl: `${art}episode-1-still-17.jpg` }], frames)).get(1);
   try {
-    for (const off of [null, "", "off", "13;drop", "99"]) { if (off !== null) await set("guest-stills", off); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null, `off: ${off}`); }
+    for (const off of [null, "", "off", "987013;drop", "987099"]) { if (off !== null) await set("guest-stills", off); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null, `off: ${off}`); }
     // The switch, by its route: a list, everyone or off, and nothing else.
     const turn = async (on: unknown) => { const r = await post("/api/admin/guest-stills", { on }); return r.status === 200 ? r.body.on : r.status; }, reads = async () => ((await (await fetch(`${origin}/api/admin/guest-stills`)).json()) as { on: unknown }).on;
-    for (const [on, is] of [[true, true], [[14, 13, 14], [14, 13]], [[], false], [[13], [13]], [false, false]] as [unknown, unknown][]) { assert.deepEqual(await turn(on), is); assert.deepEqual(await reads(), is); }
-    await turn([13]); for (const bad of ["13", 13, ["13"], [0], [1.5], [-1], [99], [13, 99], null, undefined, { a: 1 }]) assert.equal(await turn(bad), 400, JSON.stringify(bad)); assert.deepEqual(await reads(), [13], "a wrong one changes nothing");
-    const seen = await (await fetch(`${origin}/api/admin/guest-stills`)).json() as Record<string, unknown>; assert.deepEqual([seen.on, seen.notLookedAt, seen.wouldCost], [[13], 1, 0.03]);
-    assert.equal(await fill([me]), 1); assert.equal(await fill([me]), 0, "only once"); assert.deepEqual((await rows()).map((r) => r.id), [101], "on the recording the copies come from, and only the episode with nothing");
+    for (const [on, is] of [[true, true], [[987014, 987013, 987014], [987014, 987013]], [[], false], [[987013], [987013]], [false, false]] as [unknown, unknown][]) { assert.deepEqual(await turn(on), is); assert.deepEqual(await reads(), is); }
+    await turn([987013]); for (const bad of ["987013", 987013, ["987013"], [0], [1.5], [-1], [987099], [987013, 987099], null, undefined, { a: 1 }]) assert.equal(await turn(bad), 400, JSON.stringify(bad)); assert.deepEqual(await reads(), [987013], "a wrong one changes nothing");
+    const seen = await (await fetch(`${origin}/api/admin/guest-stills`)).json() as Record<string, unknown>; assert.deepEqual([seen.on, seen.notLookedAt, seen.wouldCost], [[987013], 1, 0.03]);
+    assert.equal(await fill([me]), 1); assert.equal(await fill([me]), 0, "only once"); assert.deepEqual((await rows()).map((r) => r.id), [987101], "on the recording the copies come from, and only the episode with nothing");
     // A photo the podcaster saved is never looked at and never replaced, whatever it looks like (Andrew, 24 Dec: "Riccoh likes the thumbnail of
     // Scott Mann he already has"): not put on the list, not handed out even if it's on it, and shown before a still that's already there.
-    const saved = async () => (await episodePictures([{ id: 3, recordingId: 104, artworkUrl: "" }])).get(3)?.url, theirs = await saved(); assert.ok(theirs);
+    const saved = async () => (await episodePictures([{ id: 3, recordingId: 987104, artworkUrl: "" }])).get(3)?.url, theirs = await saved(); assert.ok(theirs);
     for (const status of ["queued", "done"]) {
-      await db.execute(sql`insert into guest_stills (recording_id, watch_id, show_id, status, key, guest, updated_at) values (104, 104, 13, ${status}, ${status === "done" ? "show-assets/a.jpg" : ""}, 'Robin Guest', ${now}) on conflict (recording_id) do update set status = excluded.status, key = excluded.key`);
-      if (status === "queued") { await db.execute(sql`update guest_stills set status = 'hidden' where recording_id = 101`); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null); assert.equal((await rows()).find((r) => r.id === 104)?.status, "none"); await db.execute(sql`update guest_stills set status = 'queued' where recording_id = 101`); }
+      await db.execute(sql`insert into guest_stills (recording_id, watch_id, show_id, status, key, guest, updated_at) values (987104, 987104, 987013, ${status}, ${status === "done" ? "show-assets/a.jpg" : ""}, 'Robin Guest', ${now}) on conflict (recording_id) do update set status = excluded.status, key = excluded.key`);
+      if (status === "queued") { await db.execute(sql`update guest_stills set status = 'hidden' where recording_id = 987101`); assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null); assert.equal((await rows()).find((r) => r.id === 987104)?.status, "none"); await db.execute(sql`update guest_stills set status = 'queued' where recording_id = 987101`); }
       assert.equal(await saved(), theirs);
     }
-    await db.execute(sql`delete from guest_stills where recording_id = 104`); assert.equal(await saved(), theirs);
-    const { job } = (await post("/api/agent/guest-stills/claim")).body; assert.deepEqual([job.recordingId, job.guest, job.durationSec, job.hosts.sort()], [101, "", 1500, ["Alex Sample", "Andy Cohost"]]);
+    await db.execute(sql`delete from guest_stills where recording_id = 987104`); assert.equal(await saved(), theirs);
+    const { job } = (await post("/api/agent/guest-stills/claim")).body; assert.deepEqual([job.recordingId, job.guest, job.durationSec, job.hosts.sort()], [987101, "", 1500, ["Alex Sample", "Andy Cohost"]]);
     assert.equal((await post("/api/agent/guest-stills/claim")).body.job, null, "one worker has it");
     const jpg = (await sharp({ create: { width: 1000, height: 1000, channels: 3, background: "#0f0" } }).composite([{ input: await frame(1).then((b) => sharp(b).resize(900).toBuffer()) }]).jpeg().toBuffer()).toString("base64");
-    assert.equal((await post("/api/agent/guest-stills/101/done", { claim: "old", jpg })).body.saved, false); assert.equal(await shown(), undefined);
-    assert.equal((await post("/api/agent/guest-stills/101/done", { claim: job.claim, jpg: "AAAA" })).status, 400);
-    assert.equal((await post("/api/agent/guest-stills/101/done", { claim: job.claim, jpg, name: "Robin Guest", at: 300, costUsd: 0.013 })).body.saved, true);
+    assert.equal((await post("/api/agent/guest-stills/987101/done", { claim: "old", jpg })).body.saved, false); assert.equal(await shown(), undefined);
+    assert.equal((await post("/api/agent/guest-stills/987101/done", { claim: job.claim, jpg: "AAAA" })).status, 400);
+    assert.equal((await post("/api/agent/guest-stills/987101/done", { claim: job.claim, jpg, name: "Robin Guest", at: 300, costUsd: 0.013 })).body.saved, true);
     // Everywhere the old frame was, and on the listeners' pages too.
     const pic = await shown(); assert.equal(pic?.from, "guest"); assert.equal((await shown(true))?.url, pic!.url);
     const got = await fetch(origin + new URL(pic!.url).pathname); assert.equal(got.status, 200); assert.equal((await sharp(Buffer.from(await got.arrayBuffer())).metadata()).width, 1000);
     // What the podcaster sets always wins, and a name that isn't this person's takes it off.
-    await set("cardguest:102", JSON.stringify({ name: "Robin", photo: "" })); assert.equal((await shown())?.url, pic!.url, "the same guest");
-    await set("cardguest:102", JSON.stringify({ name: "Somebody Else", photo: "" })); assert.equal(await shown(), undefined); assert.equal((await shown(true))?.from, "still");
-    await set("cardguest:102", JSON.stringify({ name: "Somebody Else", photo: `data:image/jpeg;base64,${jpg}` })); assert.notEqual((await shown())!.url, pic!.url);
-    await db.execute(sql`delete from site_settings where key = 'cardguest:102'`);
-    assert.equal((await episodePictures([{ id: 1, recordingId: 102, artworkUrl: `${art}episode-1-own-9.jpg` }])).get(1)?.from, "own");
+    await set("cardguest:987102", JSON.stringify({ name: "Robin", photo: "" })); assert.equal((await shown())?.url, pic!.url, "the same guest");
+    await set("cardguest:987102", JSON.stringify({ name: "Somebody Else", photo: "" })); assert.equal(await shown(), undefined); assert.equal((await shown(true))?.from, "still");
+    await set("cardguest:987102", JSON.stringify({ name: "Somebody Else", photo: `data:image/jpeg;base64,${jpg}` })); assert.notEqual((await shown())!.url, pic!.url);
+    await db.execute(sql`delete from site_settings where key = 'cardguest:987102'`);
+    assert.equal((await episodePictures([{ id: 1, recordingId: 987102, artworkUrl: `${art}episode-1-own-9.jpg` }])).get(1)?.from, "own");
     // Off again: gone from every page. Hidden by an admin: gone, and never looked at again.
-    await set("guest-stills", ""); assert.equal(await shown(), undefined); assert.equal((await fetch(origin + new URL(pic!.url).pathname)).status, 404); await set("guest-stills", "14"); assert.equal(await shown(), undefined); await set("guest-stills", "13"); assert.ok(await shown());
-    await post("/api/admin/guest-stills/101", { do: "hide" }); assert.equal(await shown(), undefined); assert.equal(await fill([me]), 0);
+    await set("guest-stills", ""); assert.equal(await shown(), undefined); assert.equal((await fetch(origin + new URL(pic!.url).pathname)).status, 404); await set("guest-stills", "987014"); assert.equal(await shown(), undefined); await set("guest-stills", "987013"); assert.ok(await shown());
+    await post("/api/admin/guest-stills/987101", { do: "hide" }); assert.equal(await shown(), undefined); assert.equal(await fill([me]), 0);
     // Tried three times, and "not sure" only once.
-    await post("/api/admin/guest-stills/101", { do: "again" });
-    for (let i = 1; i <= 3; i++) { await db.execute(sql`update guest_stills set not_before = ''`); const j = (await post("/api/agent/guest-stills/claim")).body.job; assert.ok(j, `try ${i}`); assert.equal((await post("/api/agent/guest-stills/101/failed", { claim: j.claim, error: "network", costUsd: 0.003 })).body.again, i < 3); }
+    await post("/api/admin/guest-stills/987101", { do: "again" });
+    for (let i = 1; i <= 3; i++) { await db.execute(sql`update guest_stills set not_before = ''`); const j = (await post("/api/agent/guest-stills/claim")).body.job; assert.ok(j, `try ${i}`); assert.equal((await post("/api/agent/guest-stills/987101/failed", { claim: j.claim, error: "network", costUsd: 0.003 })).body.again, i < 3); }
     assert.equal((await rows())[0].status, "failed");
-    await post("/api/admin/guest-stills/101", { do: "again" }); const j = (await post("/api/agent/guest-stills/claim")).body.job; await post("/api/agent/guest-stills/101/failed", { claim: j.claim, error: "more than one guest", final: true }); assert.equal((await rows())[0].status, "none"); assert.equal(await shown(), undefined);
+    await post("/api/admin/guest-stills/987101", { do: "again" }); const j = (await post("/api/agent/guest-stills/claim")).body.job; await post("/api/agent/guest-stills/987101/failed", { claim: j.claim, error: "more than one guest", final: true }); assert.equal((await rows())[0].status, "none"); assert.equal(await shown(), undefined);
     // Everyone: the other account's too. Not mine with their recording in it.
-    await set("guest-stills", "everyone"); assert.equal(await fill(true), 1); assert.deepEqual((await rows()).map((r) => r.id), [101, 106]);
+    await set("guest-stills", "everyone"); assert.ok(await fill(true) >= 1); assert.deepEqual((await rows()).map((r) => r.id).filter((id) => id >= 987000 && id < 988000), [987101, 987106]);
     // A show stops at its limit.
-    await db.execute(sql`delete from guest_stills`); const n = Math.floor(SHOW_CAP / EACH) + 5; for (let i = 0; i < n; i++) { await rec(1000 + i, `EG_n${i}`); await ep(1000 + i, 13, 1000 + i); }
+    await db.execute(sql`delete from guest_stills`); const n = Math.floor(SHOW_CAP / EACH) + 5; for (let i = 0; i < n; i++) { await rec(987200 + i, `EG_gstill_n${i}`); await ep(987200 + i, 987013, 987200 + i); }
     const warn = console.warn; console.warn = () => {}; const put = await fill([me]); console.warn = warn; assert.ok(put >= 60 && put * EACH <= SHOW_CAP + 1e-9 && put < n, `${put} of ${n}`);
-  } finally { up.close(); globalThis.fetch = real; }
+  } finally { up.close(); globalThis.fetch = real; await clear(); }
 }
 console.log(`guest-stills: ok${DB ? " (with the database)" : ""}`);
 process.exit(0);
