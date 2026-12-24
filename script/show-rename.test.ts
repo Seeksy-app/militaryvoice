@@ -30,6 +30,8 @@ for (const w of [1080, 720]) {
   assert.ok(out); assert.ok((await diff(out, await withBand(NEW, w), 0, h, w)) < 3, "the new band"); assert.ok((await diff(out, was, h + 8, 300, w)) < 1.5, "the picture under it");
 }
 assert.equal(await swapBand(await sharp(photo).jpeg().toBuffer(), "A title", OLD, NEW), null, "their own picture, without a band");
+assert.equal(await swapBand(await withBand("Another Name Here"), "A title", OLD, NEW), null, "a band with another name on it");
+assert.equal(await swapBand(await withBand(NEW), "A title", OLD, NEW), null, "already done");
 assert.equal(await swapBand(await sharp({ create: { width: 1000, height: 150, channels: 3, background: "#000" } }).jpeg().toBuffer(), "A title", OLD, NEW), null);
 
 if (DB) {

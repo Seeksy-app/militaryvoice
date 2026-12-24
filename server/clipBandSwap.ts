@@ -44,12 +44,17 @@ export async function swapBand(jpg: Buffer, title: string, was: string, now: str
   const { width = 0, height = 0 } = await sharp(jpg).metadata(), h = Math.round((width * BAND_H) / BAND_W);
   if (width < 200 || h >= height) return null;
   const band = async (sub: string) => sharp(await titleBand(title, BAND_W, BAND_H, sub.toUpperCase())).resize(width, h, { fit: "fill" }).removeAlpha().png().toBuffer();
-  const raw = (b: Buffer) => sharp(b).resize(270, 55, { fit: "fill" }).removeAlpha().raw().toBuffer();
-  const [there, old] = await Promise.all([raw(await sharp(jpg).extract({ left: 0, top: 0, width, height: h }).png().toBuffer()), raw(await band(was))]);
-  let off = 0;
-  for (let i = 0; i < old.length; i++) off += Math.abs(old[i] - there[i]);
-  if (off / old.length > 6) return null;
-  return sharp(jpg).composite([{ input: await band(now), left: 0, top: 0 }]).jpeg({ quality: 90 }).toBuffer();
+  const raw = (b: Buffer) => sharp(b).resize(540, 110, { fit: "fill" }).removeAlpha().greyscale().raw().toBuffer(), next = await band(now);
+  const [there, old, fresh] = await Promise.all([raw(await sharp(jpg).extract({ left: 0, top: 0, width, height: h }).png().toBuffer()), raw(await band(was)), raw(next)]);
+  // The whole band, and then only where the name is: it's too small a part of the band to show in the first.
+  let off = 0, spot = 0, n = 0;
+  for (let i = 0; i < old.length; i++) {
+    const d = Math.abs(old[i] - there[i]);
+    off += d;
+    if (Math.abs(old[i] - fresh[i]) > 40) { spot += d; n++; }
+  }
+  if (off / old.length > 6 || !n || spot / n > 25) return null;
+  return sharp(jpg).composite([{ input: next, left: 0, top: 0 }]).jpeg({ quality: 90 }).toBuffer();
 }
 
 export function registerClipBandSwap(app: Express, requireAdmin: RequestHandler, io = { upload: signedAssetUpload, put: putRecordingObject, link: (k: string) => signedRecordingUrl(k, 600) }) {
