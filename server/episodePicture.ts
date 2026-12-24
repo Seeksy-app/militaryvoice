@@ -1,0 +1,199 @@
+// The one picture an episode has on every page (Andrew, 24 Dec 2026: "make sure that that guest photo is the thumbnail for all
+// thumbnails all throughout the website, the mobile, social media bio link, even in the studio"). In this order:
+//   own    what the podcaster set for the episode (an upload, or the image in a feed they moved in)
+//   guest  the guest's own photo: the one on their Guest Card, the one the recording was sent in with, or from their invite answers
+//   none   not in the answer: the page shows the show's cover, as before
+// A frame we took from the video without looking at it is never used: half of them cut the guest off or showed the host.
+//
+// Whose photo it is comes from the recording, never from a name in a title: an edited or cleaned copy says which recording it was
+// made from (its egress id), and the photo has to be saved on one of those. Not sure: the cover.
+//
+// Worked out when a page loads. Nothing is written, and the podcast feed still sends only what is in artwork_url.
+// The photo is served from /api/public/episode-art/<recording>-<code>.jpg: the code changes with the photo and can't be guessed.
+import crypto from "node:crypto";
+import type { Express } from "express";
+import { sql, type SQL } from "drizzle-orm";
+import sharp from "sharp";
+import { db, schemaIsReady } from "./storage.js";
+import { signedRecordingUrl } from "./recordingStorage.js";
+import { SITE_ORIGIN } from "./origins.js";
+
+export type PictureFrom = "own" | "guest" | "still";
+export type Picture = { url: string; from: PictureFrom };
+
+/** What the podcaster set for this episode, or "" (also for a frame of ours: …episode-<id>-still-…, and the older …episode-<id>-<time>.jpg). */
+export function ownEpisodeArt(e: { artworkUrl: string }): string {
+  const u = e.artworkUrl || "";
+  if (/\/podcast-art\/episode-\d+-own-/.test(u)) return u;
+  return /\/podcast-art\/episode-\d+-(still-)?\d+\.jpg$/.test(u) ? "" : u;
+}
+
+/** The recording this one is a copy of: CLEAN_<id>, or CLEAN_EDIT_<id>_<time>. */
+export const copyOf = (egressId: string | null | undefined): number | null => {
+  const m = /^CLEAN_(?:EDIT_)?(\d+)(?:_|$)/.exec(egressId ?? "");
+  return m ? Number(m[1]) : null;
+};
+
+/** An invite's time and the recording's start this close together are the same interview. */
+const SAME_DAY_MS = 12 * 3600_000;
+const NOT_NAME = new RegExp("[^\\p{L}\\p{N}]+", "gu");
+const plain = (s: unknown) => String(s ?? "").normalize("NFKD").replace(NOT_NAME, "").toLowerCase();
+type Invite = { photo: string; name: string; when: string };
+export type Saved = {
+  startedAt: string;
+  /** Its last edit says the host was alone. */
+  solo: boolean;
+  /** The Guest Card saved on this recording. photo: a storage key, a picture's address, or the picture itself (data:). */
+  card?: { name: string; photo: string };
+  /** Who it was sent in with. */
+  sent?: { name: string; photo: string };
+  invites: Invite[];
+};
+
+/** The guest's photo on one recording, or "". An invite is matched to a recording by its time, so it only counts when that agrees or the host named the same guest. */
+export function guestPhotoOn(r: Saved): string {
+  if (r.card?.photo) return r.card.photo;
+  if (r.solo) return "";
+  const named = plain(r.card?.name || r.sent?.name);
+  const start = Date.parse(r.startedAt);
+  const agrees = (i: Invite) => {
+    if (r.card?.name && plain(r.card.name) !== plain(i.name)) return false;
+    const off = Math.abs(Date.parse(i.when) - start);
+    return off <= SAME_DAY_MS || (!!named && !!r.card?.name && named === plain(i.name));
+  };
+  // Sent in by the host with the photo. One that came from an invite is held to the invite's own check.
+  if (r.sent?.photo && (!r.card?.name || plain(r.card.name) === plain(r.sent.name))) {
+    const from = r.invites.find((i) => i.photo === r.sent!.photo);
+    if (!/\/gi-\d+-/.test(r.sent.photo) || (from && agrees(from))) return r.sent.photo;
+  }
+  const fits = r.invites.filter((i) => i.photo && agrees(i));
+  return new Set(fits.map((i) => i.photo)).size === 1 ? fits[0].photo : "";
+}
+
+const rowsIn = <T,>(r: unknown): T[] => ((r as { rows?: T[] }).rows ?? (r as T[]));
+const listOf = (ids: (number | string)[]): SQL => sql.join(ids.map((i) => sql`${i}`), sql`, `);
+const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n < 2 ** 31;
+const read = (raw: string | undefined): { name: string; photo: string } | undefined => {
+  try {
+    const v = JSON.parse(raw || "null") as Record<string, unknown> | null;
+    if (!v || typeof v !== "object") return undefined;
+    const photo = [v.photo, v.photoKey].find((x): x is string => typeof x === "string" && !!x) ?? "";
+    return { name: typeof v.name === "string" ? v.name.trim() : "", photo };
+  } catch { return undefined; }
+};
+
+type Rec = { id: number; email: string; egress_id: string; started_at: string; solo: boolean };
+/** Each recording with the ones it's a copy of, itself first. Never across accounts. */
+async function lines(ids: number[]): Promise<Map<number, Rec[]>> {
+  const known = new Map<number, Rec>();
+  let want = Array.from(new Set(ids.filter(whole)));
+  for (let i = 0; i < 6 && want.length; i++) {
+    // Solo is an edit that says so: a voiced intro with an empty guest name.
+    for (const r of rowsIn<Rec>(await db.execute(sql`select id, lower(trim(email)) as email, coalesce(egress_id, '') as egress_id, coalesce(started_at, '') as started_at,
+      coalesce(episode_edit, '') ~ '"voiced":' and coalesce(episode_edit, '') ~ '"guestName":""' as solo from recordings where id in (${listOf(want)})`))) known.set(Number(r.id), { ...r, id: Number(r.id) });
+    want = Array.from(new Set(Array.from(known.values()).map((r) => copyOf(r.egress_id)).filter((p): p is number => whole(p) && !known.has(p))));
+  }
+  const out = new Map<number, Rec[]>();
+  for (const id of ids) {
+    const line: Rec[] = [];
+    for (let r = known.get(id); r && line.length < 6 && !line.includes(r) && r.email === (line[0] ?? r).email; r = known.get(copyOf(r.egress_id) ?? 0)) line.push(r);
+    if (line.length) out.set(id, line);
+  }
+  return out;
+}
+
+/** The guest's photo for each of these recordings, and the recording it's saved on. */
+async function guestsOf(ids: number[]): Promise<Map<number, { on: number; photo: string }>> {
+  const out = new Map<number, { on: number; photo: string }>();
+  const line = await lines(ids), all = Array.from(new Set(Array.from(line.values()).flat().map((r) => r.id)));
+  if (!all.length) return out;
+  const [settings, invites] = await Promise.all([
+    db.execute(sql`select key, value from site_settings where key in (${listOf(all.flatMap((id) => [`cardguest:${id}`, `recguest:${id}`]))})`),
+    // The table is made the first time somebody invites a guest.
+    db.execute(sql`select used_rec, lower(trim(owner_email)) as owner, guest_name, photo_key, when_iso from guest_invites where used_rec in (${listOf(all)}) and status = 'answered' and photo_key <> ''`).catch(() => []),
+  ]);
+  const saved = new Map(rowsIn<{ key: string; value: string }>(settings).map((s) => [s.key, s.value]));
+  const asked = rowsIn<{ used_rec: number; owner: string; guest_name: string; photo_key: string; when_iso: string }>(invites);
+  for (const [id, recs] of Array.from(line.entries())) {
+    let guest = "";
+    for (const r of recs) {
+      const card = read(saved.get(`cardguest:${r.id}`)), sent = read(saved.get(`recguest:${r.id}`)), name = plain(card?.name || sent?.name);
+      // The copy names one guest and the recording behind it another: not sure, so neither.
+      if (guest && name && guest !== name) break;
+      guest ||= name;
+      const photo = guestPhotoOn({
+        startedAt: r.started_at, solo: r.solo, card, sent,
+        invites: asked.filter((i) => Number(i.used_rec) === r.id && i.owner === r.email).map((i) => ({ photo: i.photo_key, name: i.guest_name, when: i.when_iso })),
+      });
+      if (photo) out.set(id, { on: r.id, photo });
+      if (photo || r.solo) break;
+    }
+  }
+  return out;
+}
+
+const code = (rec: number, photo: string) => crypto.createHmac("sha256", `${process.env.SESSION_SECRET ?? "mv"}:episode-art`).update(`${rec}:${photo}`).digest("hex").slice(0, 24);
+const addressOf = (g: { on: number; photo: string }) => `${SITE_ORIGIN}/api/public/episode-art/${g.on}-${code(g.on, g.photo)}.jpg`;
+
+/** For a list of recordings (the studio's Most recent). One that isn't in the answer has no guest picture. A failed look is no picture, never a failed page. */
+export async function recordingPictures(recs: { id: number }[]): Promise<Map<number, Picture>> {
+  const out = new Map<number, Picture>();
+  if (!recs.length) return out;
+  try {
+    await schemaIsReady();
+    for (const [id, g] of Array.from((await guestsOf(recs.map((r) => r.id))).entries())) out.set(id, { url: addressOf(g), from: "guest" });
+  } catch (e) { console.error("[episode picture] not looked up:", String((e as { cause?: Error }).cause?.message ?? (e as Error).message).slice(0, 200)); }
+  return out;
+}
+
+/** For a list of episodes, by episode id. One that isn't in the answer shows the show's cover. */
+export async function episodePictures(eps: { id: number; recordingId: number | null; artworkUrl: string }[]): Promise<Map<number, Picture>> {
+  const out = new Map<number, Picture>(), rest: { id: number; rec: number }[] = [];
+  for (const e of eps) {
+    const own = ownEpisodeArt(e);
+    if (own) out.set(e.id, { url: own, from: "own" });
+    else if (e.recordingId) rest.push({ id: e.id, rec: e.recordingId });
+  }
+  const got = await recordingPictures(rest.map((r) => ({ id: r.rec })));
+  for (const r of rest) { const p = got.get(r.rec); if (p) out.set(r.id, p); }
+  return out;
+}
+
+/** Square, with the whole head: a tall photo loses its foot, never its top; a wide one is cut at the sides, round the person. */
+export async function squarePhoto(buf: Buffer): Promise<Buffer> {
+  const { data, info } = await sharp(buf).rotate().flatten({ background: "#ffffff" }).toBuffer({ resolveWithObject: true });
+  const side = Math.min(1400, Math.max(400, Math.min(info.width, info.height)));
+  return sharp(data).resize(side, side, { fit: "cover", position: info.height >= info.width ? "top" : sharp.strategy.attention }).jpeg({ quality: 88 }).toBuffer();
+}
+
+const MAX = 25 * 1024 * 1024;
+async function bytesOf(photo: string): Promise<Buffer | null> {
+  const inline = /^data:image\/[\w.+-]+;base64,/.exec(photo);
+  if (inline) return Buffer.from(photo.slice(inline[0].length), "base64");
+  // Only our own storage: an address somebody typed is never fetched from here.
+  if (!/^[\w-]+\/[\w./-]+$/.test(photo) || photo.includes("..")) return null;
+  const r = await fetch(await signedRecordingUrl(photo, 300), { signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) return null;
+  const buf = Buffer.from(await r.arrayBuffer());
+  return buf.length <= MAX ? buf : null;
+}
+
+export function registerEpisodePictures(app: Express): void {
+  app.get("/api/public/episode-art/:file", async (req, res) => {
+    const none = () => void res.status(404).setHeader("Cache-Control", "no-store").end();
+    const m = /^(\d{1,9})-([0-9a-f]{24})\.jpg$/.exec(String(req.params.file ?? ""));
+    if (!m) return none();
+    try {
+      await schemaIsReady();
+      const g = (await guestsOf([Number(m[1])])).get(Number(m[1]));
+      if (!g || g.on !== Number(m[1]) || code(g.on, g.photo) !== m[2]) return none();
+      const buf = await bytesOf(g.photo);
+      if (!buf) return none();
+      const jpg = await squarePhoto(buf);
+      res.setHeader("Content-Type", "image/jpeg");
+      // A day: a photo that's changed has another address, and one that's taken off is gone the next day.
+      res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=86400");
+      res.end(jpg);
+    } catch (e) { console.error("[episode picture] not sent:", (e as Error).message.slice(0, 200)); none(); }
+  });
+}

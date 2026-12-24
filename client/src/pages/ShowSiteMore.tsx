@@ -354,7 +354,7 @@ function NightHome({ d, qs, L }: { d: SitePublic; qs: string; L: Look }) {
               <ul className="mt-3 border-b" style={{ borderColor: L.line }}>
                 {d.episodes.slice(0, shown).map((e) => (
                   <li key={e.key} className="flex items-center gap-4 border-t py-4" style={{ borderColor: L.line }}>
-                    {artOf(d, e) && <FitPicture lazy src={artOf(d, e)} className="hidden h-14 w-14 shrink-0 rounded-[4px] sm:block" />}
+                    {artOf(d, e) && <FitPicture lazy src={artOf(d, e)} className="h-14 w-14 shrink-0 rounded-[4px]" />}
                     <div className="min-w-0 flex-1">
                       <Link href={href(d, qs, e)} className="block text-balance text-[17px] font-semibold leading-snug hover:underline" style={{ color: L.fg }}>{e.title}</Link>
                       <p className="mt-0.5 text-[13px]" style={{ color: L.dim }}>{metaOf(e)}</p>

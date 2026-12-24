@@ -274,7 +274,7 @@ function Home({ d }: { d: SitePublic }) {
                   return (
                     <li key={e.key} className={`rounded-2xl p-4 ring-1 transition-colors ${on ? "bg-white/[0.09] ring-[#F0A71F]/50" : "bg-white/[0.05] ring-white/10 hover:bg-white/[0.07]"}`}>
                       <div className="flex items-start gap-3.5">
-                        {(e.artworkUrl || art) && <FitPicture lazy src={e.artworkUrl || art} className="hidden h-16 w-16 shrink-0 rounded-xl sm:block" />}
+                        {(e.artworkUrl || art) && <FitPicture lazy src={e.artworkUrl || art} className="h-14 w-14 shrink-0 rounded-xl sm:h-16 sm:w-16" />}
                         <div className="min-w-0 flex-1">
                           <Link href={`/${d.handle}/show/${e.slug}`} className="text-balance font-semibold leading-snug text-white hover:underline">{e.title}</Link>
                           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-white/60">

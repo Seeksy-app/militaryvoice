@@ -104,7 +104,7 @@ export default function PodcastPage({ slug }: { slug: string }) {
                 {eps.map((e) => (
                   <li key={e.id} id={`ep-${e.id}`} className={`scroll-mt-24 rounded-2xl p-4 ring-1 transition-colors ${playing === e.id ? "bg-white/[0.09] ring-[#F0A71F]/50" : "bg-white/[0.05] ring-white/10 hover:bg-white/[0.07]"}`} data-testid={`podcast-episode-${e.id}`}>
                     <div className="flex items-start gap-3.5">
-                      {(e.artworkUrl || s.artworkUrl) && <img src={e.artworkUrl || s.artworkUrl} alt="" loading="lazy" className="hidden h-16 w-16 shrink-0 rounded-xl object-cover sm:block" />}
+                      {(e.artworkUrl || s.artworkUrl) && <img src={e.artworkUrl || s.artworkUrl} alt="" loading="lazy" className="h-14 w-14 shrink-0 rounded-xl object-cover sm:h-16 sm:w-16" />}
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold leading-snug">{e.episodeNumber != null ? `${e.episodeNumber}. ` : ""}{e.title}</p>
                         <p className="mt-0.5 text-xs text-white/60">{dateOf(e.publishedAt)}{e.durationSec ? ` · ${hms(e.durationSec)}` : ""}</p>

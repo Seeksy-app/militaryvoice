@@ -7,6 +7,7 @@ import multer from "multer";
 import sharp from "sharp";
 import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
+import { episodePictures, registerEpisodePictures } from "./episodePicture.js";
 import { withCredits } from "./roomKit.js";
 import { recordingShow, showFor } from "./hostShows.js";
 import { keptShow } from "./recordingShows.js";
@@ -974,7 +975,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
   const [s] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
   if (!s) return { status: 404, html: page("Not found", `<h1>This preview link isn't valid</h1>`) };
   if (live(e)) return { status: 410, html: page(e.title, `<h1>${esc(e.title)} is out now</h1><p class="show">The preview has ended. <a href="${ORIGIN}/podcast/${esc(s.slug)}">Listen to it on the show's page</a>.</p>`) };
-  const art = e.artworkUrl || s.artworkUrl;
+  const art = (await episodePictures([e])).get(e.id)?.url || s.artworkUrl;
   const notes = [(e.notesFormat === "html" ? notesText(e.description) : e.description).replace(/<[^>]+>/g, "").trim(), footerText(s, e)].filter(Boolean).join("\n\n");
   const hasAudio = !!(e.audioKey || e.audioUrl);
   const key = await videoKeyOf(e, s.email).catch(() => "");
@@ -1328,20 +1329,6 @@ export async function announceShow(showId: number): Promise<Announced | null> {
 }
 const announceSoon = (showId: number) => { const job = announceShow(showId).catch((err) => { console.warn("Announce failed:", (err as Error).message); return null; }); try { waitUntil(job); } catch { /* not on Vercel */ } };
 
-/**
- * An episode's own artwork, for listener pages (SmartLink, podcast page, show website): what the podcaster set (an upload,
- * or the image in a feed they moved in), never a frame we took from the video (Andrew, 27 Nov 2026: "Use the Podcast Profile
- * image for thumbnails"). "" means use the show's cover. Frames are saved as …episode-<id>-still-…; uploads as
- * …episode-<id>-own-…; older ones of ours (…episode-<id>-<time>.jpg) were nearly all frames, so they count as frames.
- */
-export function ownEpisodeArt(e: { artworkUrl: string }): string {
-  const u = e.artworkUrl || "";
-  if (!u) return "";
-  if (/\/podcast-art\/episode-\d+-own-/.test(u)) return u;
-  if (/\/podcast-art\/episode-\d+-(still-)?\d+\.jpg$/.test(u)) return "";
-  return u;
-}
-
 /** Admin, read only: a show's episodes by slug (newest first), with status and publish time; scheduled = published in the future. */
 export async function showEpisodesBySlug(slug: string) {
   const [show] = await db.select().from(hostedShows).where(eq(hostedShows.slug, slug)).limit(1);
@@ -1518,6 +1505,7 @@ export async function bringInShow(email: string, url: string, feed: ParsedFeed):
 }
 
 export function registerHosting(app: Express, requireAgent: import("express").RequestHandler) {
+  registerEpisodePictures(app);
   app.post("/api/agent/episode-still/:id/done", requireAgent, async (req, res) => {
     const id = Number(req.params.id);
     try {
@@ -1605,6 +1593,7 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
     if (onward) return res.redirect(302, `/api/public/podcast/${onward.slug}`);
     if (!s || s.newFeedUrl) return res.status(404).json({ message: "No such show." });
     const eps = (await episodesOf(s.id)).filter(live);
+    const pics = await episodePictures(eps);
     // A message to the host goes through their page's chat (the same conversation, the same Messages).
     const [page] = await db.select({ handle: bioPages.handle, published: bioPages.published, askEnabled: bioPages.askEnabled, welcome: bioPages.welcome }).from(bioPages).where(eq(bioPages.email, s.email)).limit(1);
     res.setHeader("Cache-Control", "public, max-age=120, s-maxage=120");
@@ -1612,7 +1601,7 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
       chat: page?.published && page.askEnabled ? page.handle : null,
       chatWelcome: page?.welcome.trim() || "Hi! Thanks for listening. What's on your mind?",
       show: { title: s.title, description: plainDesc(s.description), author: s.author || s.ownerName, artworkUrl: s.artworkUrl, category: s.category, website: s.website, appleUrl: s.appleUrl, spotifyUrl: s.spotifyUrl, feedUrl: feedUrl(s.slug) },
-      episodes: eps.map((e) => ({ id: e.id, title: e.title, notes: [e.notesFormat === "html" ? notesText(e.description) : e.description, footerText(s, e)].filter(Boolean).join("\n\n"), publishedAt: e.publishedAt, durationSec: e.durationSec, episodeNumber: e.episodeNumber, season: e.season, artworkUrl: ownEpisodeArt(e), audio: `${FEED_ORIGIN}/e/${e.id}.${extOf(e.mime)}` })),
+      episodes: eps.map((e) => ({ id: e.id, title: e.title, notes: [e.notesFormat === "html" ? notesText(e.description) : e.description, footerText(s, e)].filter(Boolean).join("\n\n"), publishedAt: e.publishedAt, durationSec: e.durationSec, episodeNumber: e.episodeNumber, season: e.season, artworkUrl: pics.get(e.id)?.url ?? "", audio: `${FEED_ORIGIN}/e/${e.id}.${extOf(e.mime)}` })),
     });
   });
 

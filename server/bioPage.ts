@@ -11,7 +11,8 @@ import { parseSocialAccounts } from "./uploadPost.js";
 import { audienceFor } from "./discovery.js";
 import { buildShareCard } from "./shareCard.js";
 import Anthropic from "@anthropic-ai/sdk";
-import { readFeed, hostedAsStats, connectedStats, ownEpisodeArt } from "./hosting.js";
+import { readFeed, hostedAsStats, connectedStats } from "./hosting.js";
+import { episodePictures } from "./episodePicture.js";
 import { signedRecordingUrl } from "./recordingStorage.js";
 import { noteFalRefused } from "./health.js";
 import { aiFor, knowledgeOf, syncKnowledge } from "./askShow.js";
@@ -100,10 +101,11 @@ export async function podcastFor(row: BioPageRow): Promise<BioPublic["podcast"]>
     const eps = (await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.showId, show.id)).orderBy(desc(hostedEpisodes.publishedAt)))
       .filter((e) => e.status === "published" && e.publishedAt && Date.parse(e.publishedAt) <= Date.now() && (e.audioKey || e.audioUrl));
     if (eps.length) {
+      const pics = await episodePictures(eps.slice(0, 12));
       return {
         title: show.title, artworkUrl: show.artworkUrl, feedUrl: `${FEED_ORIGIN}/feed/${show.slug}`, pageUrl: `${ORIGIN}/podcast/${show.slug}`,
         appleUrl: show.appleUrl, spotifyUrl: show.spotifyUrl, episodeCount: eps.length,
-        episodes: eps.slice(0, 12).map((e) => ({ id: String(e.id), title: e.title, publishedAt: e.publishedAt, durationSec: e.durationSec, audio: `${FEED_ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? (e.mime.startsWith("video") ? "mp4" : "m4a") : "mp3"}`, notes: "", artworkUrl: ownEpisodeArt(e) || show.artworkUrl })),
+        episodes: eps.slice(0, 12).map((e) => ({ id: String(e.id), title: e.title, publishedAt: e.publishedAt, durationSec: e.durationSec, audio: `${FEED_ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? (e.mime.startsWith("video") ? "mp4" : "m4a") : "mp3"}`, notes: "", artworkUrl: pics.get(e.id)?.url || show.artworkUrl })),
       };
     }
   }

@@ -1110,6 +1110,7 @@ Cover art: a square JPG or PNG, 1400 to 3000 pixels on a side. Press the cover a
 An owner email, confirmed with the 6-digit code we send it. Apple and Spotify send their own confirmation there.
 A category, in Show details.
 One published episode. New episode → upload the audio (or pick a clean episode from your Library) → Publish. Or, from your Library, press ⋯ on a recording, then Publish now or Schedule publish…. It shows as Live or Scheduled here.
+Its picture for listeners. When you had a guest, the episode shows your guest’s photo: the one on their Guest Card, or the one they sent with their invite answers. You’ll see it on your website, your show page and your Social Bio Link. With no guest photo, it shows your cover. To use a picture of your own, press the small square beside the episode and choose one.
 Post its clips too. When an episode comes from a Library recording that has clips you haven't posted, the publish box has a Post associated clips? checkbox, next to your YouTube channel. It starts unchecked. Check it and it shows where they will go, the accounts you used on your last clip post, with a Change link to pick others. Once the episode is out (when it goes live, if you scheduled it), the clips go on your own posting queue, the first one right away and the rest one at a time. Leave it unchecked and nothing is posted: you can schedule a clip or post it right away from Social, as always.
 3 Listing your show
 Apple Podcasts

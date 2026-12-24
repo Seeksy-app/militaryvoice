@@ -10,7 +10,8 @@ import { and, desc, eq, like, ne } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { requireHostSession } from "./session.js";
 import { sendListenerQuestionEmail } from "./email.js";
-import { readFeed, ownEpisodeArt } from "./hosting.js";
+import { readFeed } from "./hosting.js";
+import { episodePictures } from "./episodePicture.js";
 import { resolveFeed } from "./podcastIntake.js";
 import { withPictures } from "./clipPictures.js";
 import { bioPages, bioEvents, clips, siteSettings, hostedEpisodes, hostedShows, listenerQuestions, showTranscripts, type BioPageRow } from "../shared/schema.js";
@@ -83,6 +84,7 @@ async function buildShow(row: BioPageRow): Promise<Show | null> {
     const eps = (await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.showId, hosted.id)).orderBy(desc(hostedEpisodes.publishedAt)))
       .filter((e) => e.status === "published" && e.publishedAt && Date.parse(e.publishedAt) <= Date.now() && (e.audioKey || e.audioUrl));
     if (eps.length) {
+      const pics = await episodePictures(eps);
       return {
         title: decode(hosted.title), description: plain(hosted.description), author: decode(hosted.author), artworkUrl: hosted.artworkUrl,
         appleUrl: hosted.appleUrl, spotifyUrl: hosted.spotifyUrl, feedUrl: `${FEED_ORIGIN}/feed/${hosted.slug}`, pageUrl: hosted.website,
@@ -92,7 +94,7 @@ async function buildShow(row: BioPageRow): Promise<Show | null> {
           return {
             key, slug: `${slugOf(decode(e.title))}-${key}`, title: decode(e.title), publishedAt: e.publishedAt, durationSec: e.durationSec,
             audio: `${FEED_ORIGIN}/e/${e.id}.${/mp4|m4a|aac/.test(e.mime) ? (e.mime.startsWith("video") ? "mp4" : "m4a") : "mp3"}`,
-            artworkUrl: ownEpisodeArt(e) || hosted.artworkUrl, summary: notes.slice(0, 220), episodeNumber: e.episodeNumber, season: e.season,
+            artworkUrl: pics.get(e.id)?.url || hosted.artworkUrl, summary: notes.slice(0, 220), episodeNumber: e.episodeNumber, season: e.season,
             hasTranscript: false, notes, transcriptKey: `hosted:${e.id}`, links: linksIn(e.description),
           };
         }),
