@@ -1103,16 +1103,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "a",
-    "How Deployments Changed My Battle Rhythm",
-    "/event/how-deployments-changed-my-battle-rhythm"
-   ],
-   [
-    "a",
-    "See the show",
-    "/warriorsvoice"
-   ],
-   [
-    "a",
     "Recording with Surinder Goode",
     "/event/recording-with-surinder-goode"
    ],
@@ -1124,6 +1114,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "h2",
     "Past events"
+   ],
+   [
+    "a",
+    "Wednesday, December 23 How Deployments Changed My Battle Rhythm See the show",
+    "/event/how-deployments-changed-my-battle-rhythm"
    ],
    [
     "a",
@@ -6322,6 +6317,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
+    "The head is cut off, or too small"
+   ],
+   [
+    "dd",
+    "On the Thumbnail tab, press Adjust the picture. Then drag the picture, or use Zoom."
+   ],
+   [
+    "dt",
     "You want a different picture for one post"
    ],
    [
@@ -7606,7 +7609,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Press ⋯ on the clip, then Edit clip. It has four tabs: Trim, Picture, Text and captions and Thumbnail. Change what you like on any of them. A gold dot marks each tab with a change that isn't saved. Then press Update clip once: you get one new video with all your changes in a few minutes. The old one stays until it's ready, and it uses no credits. If only the thumbnail or your post's words changed, the button says Save thumbnail or Save caption. That saves right away, and the video stays the same."
+    "Press ⋯ on the clip, then Edit clip. It has four tabs: Trim, Picture, Text and captions and Thumbnail. Change what you like on any of them. A gold dot marks each tab with a change that isn't saved, and the bottom of the window says Not saved yet. Then press Update clip once: you get one new video with all your changes in a few minutes. The old one stays until it's ready, and it uses no credits. If only the thumbnail or your post's words changed, the button says Save thumbnail or Save caption. That saves right away, and the video stays the same."
    ],
    [
     "p",

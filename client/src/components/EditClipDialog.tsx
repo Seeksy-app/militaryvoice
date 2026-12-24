@@ -598,7 +598,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
       <div className="mt-2 flex gap-5 border-b border-border px-4 max-sm:justify-between max-sm:gap-2 sm:px-6" role="tablist" aria-label="Edit clip">
         {TABS.filter(([k]) => k !== "thumb" || pictures).map(([k, n]) => (
           <button key={k} type="button" role="tab" id={`edit-clip-${k}`} aria-selected={tab === k} aria-controls="edit-clip-panel" onClick={() => setTab(k)} className={`-mb-px flex min-h-[44px] items-center gap-1.5 whitespace-nowrap border-b-2 text-[13px] font-semibold sm:min-h-[40px] sm:text-sm ${tab === k ? "border-[#053877] text-foreground dark:border-white" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid={`edit-clip-tab-${k}`}>
-            {n}{changed[k] && !updating && <span className="h-1.5 w-1.5 rounded-full bg-[#F0A71F]" role="img" aria-label="changed" data-testid={`edit-clip-dot-${k}`} />}
+            {n}{changed[k] && !updating && <span className="h-1.5 w-1.5 rounded-full bg-[#F0A71F]" role="img" aria-label="not saved yet" title="Not saved yet" data-testid={`edit-clip-dot-${k}`} />}
           </button>
         ))}
       </div>
@@ -769,6 +769,7 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
               </Row>
             </>}
             <div className="flex flex-wrap items-center gap-x-5">
+              {!mine && <button type="button" onClick={() => setTab("picture")} className={LINK} data-testid="clip-picture-adjust"><Move className="h-4 w-4" /> Adjust the picture</button>}
               <label className={`${LINK} relative cursor-pointer focus-within:underline`} data-testid="clip-picture-upload">
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) upload(f); }} />
                 <Upload className="h-4 w-4" /> {mine ? "Upload another" : "Upload your own"}
@@ -788,7 +789,8 @@ function Editor({ c, tab, setTab, held, onDone }: { c: ClipRow; tab: EditTab; se
           <p className="min-w-0 text-[13px]"><b>Your last change didn't finish.</b> <span className="text-muted-foreground max-sm:block">Your clip is as it was.</span></p>
           <Button type="button" className={GO} onClick={() => save.mutate(true)} disabled={busy} data-testid="edit-clip-retry">{save.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Try again</Button>
         </> : <>
-          <p className="min-w-0 text-balance text-[13px] text-muted-foreground" aria-live="polite" data-testid="edit-clip-says">{says}{(lost || pairOff) && tab !== "thumb" && <> <button type="button" onClick={() => setTab("thumb")} className="whitespace-nowrap font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="edit-clip-pick">Pick a moment</button></>}</p>
+          <p className="min-w-0 text-balance text-[13px] text-muted-foreground" aria-live="polite" data-testid="edit-clip-says">{/* The dot again, by the words for it: what the ones on the tabs mean (Andrew, 24 Dec). */}
+            {dirty && <><b className="whitespace-nowrap text-foreground max-sm:block" data-testid="edit-clip-unsaved"><span aria-hidden className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-[#F0A71F] align-middle" />Not saved yet.</b> </>}{says}{(lost || pairOff) && tab !== "thumb" && <> <button type="button" onClick={() => setTab("thumb")} className="whitespace-nowrap font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="edit-clip-pick">Pick a moment</button></>}</p>
           <Button type="button" className={GO} onClick={() => save.mutate(false)} disabled={busy || !canSave} data-testid="edit-clip-save">{save.isPending ? <><Loader2 className="h-4 w-4 animate-spin" /> {step || "Saving…"}</> : button}</Button>
         </>}
       </div>

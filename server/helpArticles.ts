@@ -772,6 +772,7 @@ You can still edit the clip later. We draw your thumbnail again with the new wor
 6 Step 6: Press Save thumbnail. It's saved for every shape, and it goes out when you post the clip.
 If something goes wrong
 Your new clip has no thumbnail yet Ours comes a minute or two after the clip. If we can't find a good moment, the clip shows its video. You can still pick your own.
+The head is cut off, or too small On the Thumbnail tab, press Adjust the picture. Then drag the picture, or use Zoom.
 You want a different picture for one post Press Post on the clip, then the picture under Thumbnail. Press Another frame or Upload your own, then Use this picture.
 A post shows another picture A scheduled post keeps its old one. On the Calendar, open it, press Delete from queue, and post it again. Threads always shows the start of the video, and so do some TikTok accounts.
 Related
@@ -1049,7 +1050,7 @@ Story: it makes sense to someone who has never seen the episode, and the first s
 If one is off, edit the clip (below), or delete it and make your own.
 Press ⋯ on any clip (in Pōstify or your Library's Clips tab):
 Edit a clip
-Press ⋯ on the clip, then Edit clip. It has four tabs: Trim, Picture, Text and captions and Thumbnail. Change what you like on any of them. A gold dot marks each tab with a change that isn't saved. Then press Update clip once: you get one new video with all your changes in a few minutes. The old one stays until it's ready, and it uses no credits. If only the thumbnail or your post's words changed, the button says Save thumbnail or Save caption. That saves right away, and the video stays the same.
+Press ⋯ on the clip, then Edit clip. It has four tabs: Trim, Picture, Text and captions and Thumbnail. Change what you like on any of them. A gold dot marks each tab with a change that isn't saved, and the bottom of the window says Not saved yet. Then press Update clip once: you get one new video with all your changes in a few minutes. The old one stays until it's ready, and it uses no credits. If only the thumbnail or your post's words changed, the button says Save thumbnail or Save caption. That saves right away, and the video stays the same.
 Trim
 Drag the gold ends: in to cut, out for more of the recording. Or play the clip and press Start here or End here at the right moment. A clip is 5 seconds to 3 minutes. Play the new cut lets you check it first.
 Picture

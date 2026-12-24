@@ -830,6 +830,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     ],
     problems: [
       ["Your new clip has no thumbnail yet", "Ours comes a minute or two after the clip. If we can't find a good moment, the clip shows its video. You can still pick your own."],
+      ["The head is cut off, or too small", "On the **Thumbnail** tab, press **Adjust the picture**. Then drag the picture, or use **Zoom**."],
       ["You want a different picture for one post", "Press **Post** on the clip, then the picture under **Thumbnail**. Press **Another frame** or **Upload your own**, then **Use this picture**."],
       ["A post shows another picture", "A scheduled post keeps its old one. On the **Calendar**, open it, press **Delete from queue**, and post it again. Threads always shows the start of the video, and so do some TikTok accounts."],
     ],
