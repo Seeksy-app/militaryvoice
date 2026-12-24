@@ -162,7 +162,7 @@ function StudioBand() {
           <h2 className="flex items-start gap-2 text-2xl font-bold tracking-tight text-foreground" style={HEADLINE_FONT}><Radio className="mt-1.5 h-5 w-5 shrink-0 text-[#053877]" /> <span className="text-balance">Live Studio, on every plan</span></h2>
           <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{STUDIO_HOURS.growth} hours a month free on Growth</p>
         </div>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Go live, record and stream your show from the browser. Hover any line for the detail.</p>
+        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Go live, record and stream your show from the browser. <span className="[@media(hover:none)]:hidden">Hover</span><span className="hidden [@media(hover:none)]:inline">Tap</span> any line for the detail.</p>
         <ul className="mt-5 grid gap-x-6 gap-y-2 text-sm text-foreground/85 sm:grid-cols-2 lg:grid-cols-3">{STUDIO.map((f) => <Line key={f.t} f={f} />)}</ul>
         <p className="mt-5 border-t border-border pt-4 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Coming soon:</span> {STUDIO_SOON.join(", ")}.</p>
       </div>
