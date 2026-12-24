@@ -13,6 +13,7 @@ import { keptShow } from "./recordingShows.js";
 import { scheduledFor } from "./scheduledRecordings.js";
 import { fillFooter } from "../shared/footer.js";
 import { hostedSpots, type HostedSpotRow } from "../shared/schema.js";
+import { episodeTitleFrom } from "../shared/episodeTitle.js";
 import { requireHostSession, getSessionEmail } from "./session.js";
 import { putRecordingObject, signedRecordingUrl } from "./recordingStorage.js";
 import { uploadPhoto } from "./photoStorage.js";
@@ -700,6 +701,8 @@ Return JSON only: {"title":"","description":""}`,
 
 /** New drafts from here on get their title and notes written for them; older ones only when queued by hand. */
 const AUTO_WRITE_SINCE = "2026-11-23T00:00:00.000Z";
+/** From here on an episode starts without our "(edited)" or "(clean)". On an older one, a title without it was typed by them. */
+const PLAIN_TITLES_SINCE = "2026-12-24T14:30:00.000Z";
 /** A title nobody chose: a file name, "New episode", or the one we made from the recording. */
 const madeUpTitle = (t: string, recTitle = "") => !t.trim() || t.trim() === recTitle.trim() || /[_]|\.(mp3|m4a|mp4|wav|mov)$|^new episode$|\(clean\)$/i.test(t.trim());
 
@@ -718,7 +721,8 @@ export async function autoWriteSweep(limit = 3): Promise<number> {
     const rec = e.recordingId ? await storage.getRecording(e.recordingId).catch(() => undefined) : undefined;
     const credits = e.recordingId ? (await withCredits("", e.recordingId).catch(() => "")).trim() : "";
     const noNotes = !e.description.trim() || e.description.trim() === credits;
-    const noTitle = madeUpTitle(e.title, rec?.title ?? "");
+    const noTitle = madeUpTitle(e.title, rec?.title ?? "")
+      || (!!rec && e.createdAt >= PLAIN_TITLES_SINCE && madeUpTitle(e.title, await episodeTitleFrom(rec, (id) => storage.getRecording(id))));
     if (!noNotes && !noTitle) { await db.update(hostedEpisodes).set({ autoWrite: "skip" }).where(eq(hostedEpisodes.id, e.id)); continue; }
     const t = await episodeSaid(e, show.email);
     if (t.state === "working") {
@@ -1922,7 +1926,7 @@ Return JSON only: {"titles":["","",""],"description":""}`,
       let c: CleanResult | null = null;
       try { c = rec.clean ? JSON.parse(rec.clean) : null; } catch { c = null; }
       recordingId = rec.id;
-      title ||= rec.title;
+      title ||= await episodeTitleFrom(rec, (id) => storage.getRecording(id));
       if (c?.audioKey && b.original !== true) {
         audioKey = c.audioKey;
         mime = "audio/mpeg";
