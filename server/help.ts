@@ -3,7 +3,7 @@ import type { EventRow } from "../shared/schema.js";
 import { HELP_ARTICLES, QUICK_ANSWERS } from "./helpArticles.js";
 import { GUIDE_TARGETS, guideTarget } from "../shared/guideTargets.js";
 import { HELP_PAGES } from "../shared/siteMeta.js";
-import { hiddenArticles, hiddenFor, hiddenNote, SEES_ALL, type Hideable } from "./hiddenMenu.js";
+import { hiddenArticles, hiddenByFacts, hiddenNote, type Hideable } from "./hiddenMenu.js";
 import { GET_BACK_LINE, OTHERS_RULE, OWN_ACCOUNT_RULE, PLATFORM_RULE, moneyRule } from "./answerRules.js";
 
 // The help chat. A visitor asks; Claude answers from what we actually know
@@ -269,7 +269,7 @@ export async function answerHelp(
   // The Radio-is-off note only when they've asked about Radio, now or earlier in this chat.
   const said = turns.filter((t) => t.role === "user").map((t) => t.content).join("\n");
   // What isn't in the menu right now (hiddenMenu.ts), unless their own account still has it.
-  const hidden: Hideable[] = ctx.account?.includes(SEES_ALL) ? [] : await hiddenFor(null).catch(() => []);
+  const hidden: Hideable[] = await hiddenByFacts(ctx.account);
   const response = await client.messages.create({
     model: "claude-opus-5",
     // Help answers are deliberately short; a low cap keeps them that way.

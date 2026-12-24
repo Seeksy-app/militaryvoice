@@ -51,7 +51,7 @@ const FREE_REVEALS_PER_MONTH = FREE_DISCOVERY.reveals;
 const REVEAL_CREDITS = 1;
 const PROFILE_CREDITS = 1;
 /** Brands, agencies, event planners and admins: Discovery is free for them (the first four checks of discoveryOpenTo). */
-async function isHouse(e: string): Promise<boolean> {
+export async function isHouse(e: string): Promise<boolean> {
   if (await storage.isAdminEmail(e)) return true;
   if ((await orgsOf(e)).length) return true;
   const profile = await storage.getProfileByEmail(e).catch(() => undefined);

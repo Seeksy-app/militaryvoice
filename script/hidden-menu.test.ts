@@ -7,7 +7,7 @@ if (DB && !/mv_meter_test/.test(DB)) throw new Error("Only a throwaway database.
 for (const k of ["POSTGRES_URL", "POSTGRES_PRISMA_URL", "DATABASE_URL", "POSTGRES_URL_NON_POOLING"]) process.env[k] = DB || "postgres://t@127.0.0.1:1/none";
 process.env.ANTHROPIC_API_KEY = "test-key";
 
-const { readHidden, hiddenNote, hiddenArticles, SEES_ALL, HIDEABLE, hiddenFor, registerHiddenMenu } = await import("../server/hiddenMenu.ts");
+const { readHidden, hiddenNote, hiddenArticles, SEES_ALL, SEES_SEARCH, HIDEABLE, hiddenFor, registerHiddenMenu } = await import("../server/hiddenMenu.ts");
 const { HELP_SLUGS, answerHelp } = await import("../server/help.ts");
 
 // Nothing saved, or something unreadable: nothing hidden.
@@ -75,6 +75,12 @@ if (DB) {
     assert.deepEqual([c.discoveryPro.paying - none.discoveryPro.paying, c.discoveryPro.payingWithNoPlan - none.discoveryPro.payingWithNoPlan, c.emailsScheduled - none.emailsScheduled, c.brandAccounts - none.brandAccounts], [2, 1, 2, 1]);
     for (const k of ["fans", "discovery", "travel"]) assert.equal(c.usedInLast30Days[k] - none.usedInLast30Days[k], 2, k); assert.equal(c.usedInLast30Days.fansSent, none.usedInLast30Days.fansSent);
     assert.ok(!JSON.stringify(got.body).includes("@"));
+    // Search profiles stays for a brand and for someone paying for Discovery Pro on its own; Email and Travel follow the list.
+    const rest = ["fans", "travel"]; assert.deepEqual(await seen(ME), rest, "pays for the add-on"); await db.execute(sql`update addon_subscriptions set status = 'canceled' where email in (${ME}, ${BRAND})`);
+    assert.deepEqual(await seen(ME), [...HIDEABLE], "stopped paying"); assert.deepEqual(await seen(BRAND), rest);
+    const bf = await accountFactsFor(BRAND); assert.ok(bf.includes(SEES_SEARCH) && !bf.includes(SEES_ALL)); await answerHelp([{ role: "user", content: "Search?" }], { taken: 0, total: 0, account: bf });
+    const note = sent!.system.at(-1)!.text; assert.ok(note.startsWith("NOT IN THE MENU") && !note.includes("Search profiles") && note.includes("Travel"));
+    assert.ok(!(await accountFactsFor(ME)).includes(SEES_SEARCH)); await call(A, "", { items: ["discovery"], studios: [988013] }); assert.deepEqual(await seen(BRAND), []); await call(A, "", { items: [...HIDEABLE], studios: [988013] });
     // Older than 30 days doesn't count.
     await db.execute(sql`update travel_searches set created_at = ${old} where owner_email = ${ME}`); got = await call(A); assert.equal(got.body.counts.usedInLast30Days.travel - none.usedInLast30Days.travel, 1);
     // Nothing was stopped: the scheduled emails are as they were. And off again brings it all back.

@@ -4,11 +4,13 @@
 //
 // Setting "hidden-menu": { items: ["fans","discovery","travel"], studios: [13] }. Missing or no items = nothing is hidden.
 // Who still sees them: the owners of those studios (Studio Test), the accounts in "newsletter:only" (Marine OCS Blog), and
-// admins on their own account. Under View as, the answer is the viewed account's, so an admin sees what the customer sees.
+// admins on their own account. Search profiles also stays for brands, agencies and event planners (finding creators is why they're
+// here), and for anyone paying for the Discovery Pro add-on. Under View as, the answer is the viewed account's, so an admin sees what the customer sees.
 import type { Express, RequestHandler } from "express";
 import { sql } from "drizzle-orm";
 import { db, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
+import { isHouse } from "./discovery.js";
 
 /** The keys are the dashboard menu's own (HostNav.tsx). */
 export const HIDEABLE = ["fans", "discovery", "travel"] as const;
@@ -43,12 +45,19 @@ async function keepers(s: Setting): Promise<string[]> {
   return Array.from(new Set([...ocs, ...owners]));
 }
 
+/** Search profiles stays for them: a brand, agency or event planner, or somebody paying for Discovery Pro on its own. */
+async function keepsSearch(e: string): Promise<boolean> {
+  if (await isHouse(e)) return true;
+  const a = await storage.getAddon(e, "discovery");
+  return !!a?.subscriptionId && ["active", "trialing", "past_due"].includes(a.status);
+}
+
 /** What's hidden for this account. Somebody signed out gets the whole list. */
 export async function hiddenFor(email: string | null | undefined): Promise<Hideable[]> {
   const s = readHidden(await storage.getSetting(KEY)), e = norm(email);
   if (!s.items.length || !e) return s.items;
   if ((await keepers(s)).includes(e) || (await storage.isAdminEmail(e))) return [];
-  return s.items;
+  return s.items.includes("discovery") && (await keepsSearch(e)) ? s.items.filter((k) => k !== "discovery") : s.items;
 }
 
 // ---- what Alex and the guides are told ----
@@ -67,6 +76,13 @@ const ARTICLES: Partial<Record<Hideable, string>> = { fans: "email-your-fans" };
 export const hiddenArticles = (items: readonly Hideable[]): string[] => items.map((k) => ARTICLES[k]).filter((x): x is string => !!x);
 
 export const SEES_ALL = "This account has every menu item, the hidden ones too.";
+export const SEES_SEARCH = "This account still has Search profiles (Audience → Search profiles) in its menu.";
+/** What Ask Alex should treat as hidden, from the account facts it was given. No facts: the whole list. */
+export async function hiddenByFacts(account?: string): Promise<Hideable[]> {
+  if (account?.includes(SEES_ALL)) return [];
+  const items = await hiddenFor(null).catch(() => [] as Hideable[]);
+  return account?.includes(SEES_SEARCH) ? items.filter((k) => k !== "discovery") : items;
+}
 export function hiddenNote(items: readonly Hideable[]): string {
   if (!items.length) return "";
   return `NOT IN THE MENU RIGHT NOW. This overrides everything else you were told about these pages:
@@ -77,9 +93,12 @@ Never bring these up, never give steps for them, never send anyone to them, and 
 export async function hiddenNoteFor(email?: string | null): Promise<string> {
   try { return hiddenNote(await hiddenFor(email)); } catch (e) { console.warn("hidden menu:", (e as Error).message); return ""; }
 }
-/** For the account facts: a line only when something is hidden and this account still sees it. */
+/** For the account facts: a line only when something is hidden and this account still sees it, or some of it. */
 export async function seesHidden(email: string): Promise<string> {
-  try { return readHidden(await storage.getSetting(KEY)).items.length && !(await hiddenFor(email)).length ? SEES_ALL : ""; } catch { return ""; }
+  try {
+    const all = readHidden(await storage.getSetting(KEY)).items, off = all.length ? await hiddenFor(email) : [];
+    return !all.length ? "" : !off.length ? SEES_ALL : all.includes("discovery") && !off.includes("discovery") ? SEES_SEARCH : "";
+  } catch { return ""; }
 }
 
 // ---- the numbers, never a name ----
