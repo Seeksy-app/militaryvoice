@@ -3,13 +3,14 @@ import { SendRecording } from "@/components/SendRecording";
 import { BrandFit } from "@/components/BrandFit";
 import { Select } from "@/components/room/Select";
 import type { IconType } from "react-icons";
-import { SiApplepodcasts, SiCastbox, SiDeezer, SiIheartradio, SiPlayerfm, SiPocketcasts, SiPodcastindex, SiSpotify, SiYoutube, SiYoutubemusic } from "react-icons/si";
+import { SiApplepodcasts, SiCastbox, SiDeezer, SiIheartradio, SiPlayerfm, SiPocketcasts, SiPodcastindex, SiSpotify, SiYoutubemusic } from "react-icons/si";
 import { PhotoCropDialog } from "@/components/PhotoCropDialog";
 import { FaAmazon } from "react-icons/fa";
 import { BrandMark } from "@/components/BrandMark";
 import { PodcastSetup, type SetupNext } from "@/components/PodcastSetup";
 import { IntroOutroPanel } from "@/components/IntroOutroPanel";
 import { SpellingList } from "@/components/SpellingList";
+import { CommunityPlanned, DistributionTabs, EmbedPlayer, FeedCard, MvNetwork, NumbersGlance, SocialAccounts, StatusWord, type DistributionView } from "@/components/RssDistribution";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { AddToEventsButton, AddToEventsNudge } from "@/components/AddToEvents";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -138,7 +139,7 @@ export function PodcastHosting() {
       const u = new URL(window.location.href); let want = u.searchParams.get("tab");
       const kept = sessionStorage.getItem(OPEN_TAB_KEY);
       if (kept) { sessionStorage.removeItem(OPEN_TAB_KEY); want = kept; }
-      // The tab reads Directory since 18 Dec 2026; ?tab=analytics (or OPEN_TAB_KEY) opens the podcast stats, their own page
+      // The tab reads RSS & Distribution since Dec 2026 (it was Directory, then ?tab=directories still opens it); ?tab=analytics (or OPEN_TAB_KEY) opens the podcast stats, their own page
       // (/host/dashboard/podcast-analytics) until then.
       if (want === "directory") want = "directories";
       if (!want) return "episodes";
@@ -147,6 +148,8 @@ export function PodcastHosting() {
     } catch { return "episodes"; }
   });
   const go = (t: PodTab) => setTab(t);
+  // Which part of RSS & Distribution is showing; the apps first.
+  const [where, setWhere] = useState<DistributionView>("platforms");
   // Their own stream key (Integrations → Live). The Stream in button shows only once they've made one (Andrew, 23 Nov:
   // "restream banner should not be on the podcast unless an RTMP key was created. it will only confuse people").
   const streamIn = useQuery<{ key: unknown | null }>({ queryKey: ["/api/host/stream-in"], queryFn: async () => (await apiRequest("GET", "/api/host/stream-in")).json(), staleTime: 60_000 });
@@ -345,10 +348,11 @@ export function PodcastHosting() {
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Your podcast</p>
           <h1 className="mt-0.5 text-balance text-2xl font-bold tracking-tight">{s.title}</h1>
-          <div id="hosting-owner"><OwnerEmail h={h} onDone={refresh} /></div>
+          {/* On RSS & Distribution the owner email and the feed address are in the feed card, once. */}
+          {tab !== "directories" && <div id="hosting-owner"><OwnerEmail h={h} onDone={refresh} /></div>}
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <FeedLink url={h.feedUrl} />
-            {!editEp && <button type="button" onClick={() => setInSetup(true)} className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-border px-3 text-xs font-semibold text-[#053877] hover:bg-[#053877]/5 dark:text-[#8fb5e8]" data-testid="hosting-add-show"><Plus className="h-3.5 w-3.5" /> Add a show</button>}
+            {tab !== "directories" && <FeedLink url={h.feedUrl} />}
+            {!editEp && <button type="button" onClick={() => setInSetup(true)} className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-dashed border-border px-3 text-xs font-semibold text-[#053877] hover:bg-[#053877]/5 dark:text-[#8fb5e8]" data-testid="hosting-add-show"><Plus className="h-3.5 w-3.5" /> Add a show</button>}
             {h.episodes.some((e) => e.live) && <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-full"><a href={`/podcast/${s.slug}`} target="_blank" rel="noreferrer" data-testid="hosting-public-page">Your show page <ExternalLink className="h-3 w-3" /></a></Button>}
           </div>
         </div>
@@ -359,7 +363,7 @@ export function PodcastHosting() {
         {tabBtn("episodes", "Episodes")}
         {/* Settings sits next to Episodes, where it is found: the show's details, how episodes go out, and its sponsors. */}
         <button type="button" role="tab" aria-selected={inSettings} onClick={() => go(inSettings ? tab : "publishing")} className={`border-b-2 px-1 pb-2.5 text-sm font-semibold transition-colors ${inSettings ? "border-[#053877] text-foreground dark:border-[#8fb5e8]" : "border-transparent text-muted-foreground hover:text-foreground"}`} data-testid="hosting-tab-settings">Settings</button>
-        {tabBtn("directories", ready ? "Directory" : "Directory · to do")}
+        {tabBtn("directories", ready ? "RSS & Distribution" : "RSS & Distribution · to do")}
         {/* Podcast stats live here since 18 Dec 2026 (they were their own nav line, "Analytics", under Podcast). */}
         {tabBtn("analytics", "Analytics")}
       </div>
@@ -478,19 +482,24 @@ export function PodcastHosting() {
       {inSettings && !!q.data?.archived?.length && <ArchivedShows list={q.data.archived} onBack={(id) => { refresh(); setOpenId(id); go("episodes"); }} />}
 
       {tab === "directories" && (
-        <>
+        <div className="space-y-4" data-testid="rss-distribution">
+          <div className="border-l-4 border-[#F0A71F] pl-3">
+            <h2 className="text-xl font-bold tracking-tight">RSS & Distribution</h2>
+            <p className="text-sm text-muted-foreground">Your show. Wherever people listen.</p>
+          </div>
+          <FeedCard key={s.id} url={h.feedUrl} left={h.missing.length} copy={copyText} onManage={go} owner={<div id="hosting-owner"><OwnerEmail h={h} onDone={refresh} /></div>} />
           {!ready ? (
-            <div className="max-w-2xl rounded-xl border border-[#F0A71F]/40 bg-[#F0A71F]/[0.07] p-3.5" data-testid="hosting-missing">
+            <div className="rounded-2xl border border-border border-l-4 border-l-[#F0A71F] bg-card p-3.5 shadow-sm" data-testid="hosting-missing">
               <p className="flex items-center gap-2 text-sm font-semibold"><AlertCircle className="h-4 w-4 text-[#b36b00]" /> First, what the apps need
                 <a href="/help/podcast#ready" target="_blank" rel="noreferrer" className="flex h-5 w-5 items-center justify-center rounded-full border border-current text-[11px] font-bold text-[#b36b00] hover:bg-[#F0A71F]/20" title="How your show gets to Apple and Spotify" aria-label="How your show gets to Apple and Spotify">?</a>
               </p>
               <ul className="mt-2 space-y-1">
                 {h.missing.map((m) => (
                   <li key={m}>
-                    <button type="button" onClick={() => fix(m)} className="group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-foreground/85 transition-colors hover:bg-[#F0A71F]/15" data-testid="hosting-missing-item">
+                    <button type="button" onClick={() => fix(m)} className="group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-foreground/85 transition-colors hover:bg-muted" data-testid="hosting-missing-item">
                       <span className="h-3.5 w-3.5 shrink-0 rounded-full border-2 border-[#b36b00]/60" />
                       <span className="min-w-0 flex-1">{m}</span>
-                      <span className="shrink-0 text-xs font-semibold text-[#b36b00] opacity-70 group-hover:opacity-100">{/confirm the owner/i.test(m) ? "Send me a code →" : "Add it →"}</span>
+                      <span className="shrink-0 text-xs font-semibold text-[#8a5a00] dark:text-[#F0A71F]">{/confirm the owner/i.test(m) ? "Send me a code →" : "Add it →"}</span>
                     </button>
                   </li>
                 ))}
@@ -499,8 +508,13 @@ export function PodcastHosting() {
           ) : null}
           {/* A moved show is in the apps already, by its old feed: forwarding that feed moves them all here. */}
           {s.importedFrom && <MoveSubscribers h={h} onDone={refresh} />}
-          <Directories h={h} ready={ready} youtubeReady={!!q.data?.youtubeReady} onSaved={refresh} />
-        </>
+          <DistributionTabs view={where} onView={setWhere} />
+          {where === "platforms" && <><Directories key={s.id} h={h} ready={ready} youtubeReady={!!q.data?.youtubeReady} onSaved={refresh} /><CommunityPlanned /></>}
+          {where === "social" && <SocialAccounts />}
+          {where === "embed" && <EmbedPlayer page={h.episodes.some((e) => e.live) ? `/podcast/${s.slug}` : ""} />}
+          {where === "network" && <MvNetwork page={h.episodes.some((e) => e.live) ? `/podcast/${s.slug}` : ""} />}
+          {where === "numbers" && <NumbersGlance stats={h.stats} onOpen={() => go("analytics")} />}
+        </div>
       )}
 
       {tab === "analytics" && <div data-testid="podcast-analytics"><PodcastListens bare onConnect={() => window.location.assign("/host/dashboard/integrations")} /></div>}
@@ -614,111 +628,121 @@ function Directories({ h, ready, youtubeReady, onSaved }: { h: Hosted; ready: bo
   const isLive = (key: string) => liveOn(h, dirs, key);
   const confirmed = (key: string) => dirs[key]?.state === "live" && !!dirs[key]?.url;
   const listed = DIRS.filter((d) => isLive(d.key)).length;
-  const renderRow = (d: (typeof DIRS)[number]) => {
-          const st = dirs[d.key];
-          const live = isLive(d.key);
-          // YouTube's row shows only once they pick Audio only: its steps start open (UI/UX, 2 Dec, A).
-          const isOpen = open === d.key || ((st?.state === "submitted" || (d.key === "youtube" && !st?.state)) && !live && open !== `-${d.key}`);
-          const toggle = () => setOpen(isOpen ? `-${d.key}` : d.key);
-          // A moved show whose old feed forwards: the app follows on its own, so the row is its status only (Andrew,
-          // 23 Nov). Listing it by hand is inside the row, for the rare app that never had it.
-          const quiet = moved && !!s.redirectOk && !st?.state && !live && !d.auto;
-          // "Spotify" under Spotify says nothing: the reach line only when it adds something (UI/UX, a1ee1d0d).
-          // Status only once it's live (Andrew, 23 Nov): the reach line is for deciding to list it.
-          const reach = d.reach === d.name || (live && d.key !== "youtube") ? "" : d.reach;
-          const badge = live ? "bg-emerald-700 text-white"
-            : st?.state === "submitted" ? "bg-[#F0A71F]/20 text-[#8a5a00] dark:text-[#F0A71F]" : "!px-0 text-muted-foreground"; // a status, not a button: no pill
-          return (
-            <li key={d.key} className="py-3" data-testid={`hosting-dir-${d.key}`}>
-              <div className="flex flex-wrap items-center gap-3">
-                {DIR_ICON[d.key] ? (() => { const I = DIR_ICON[d.key].icon; return <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-border"><I className="h-5 w-5" style={{ color: DIR_ICON[d.key].color }} /></span>; })()
-                  : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#053877]/10 text-sm font-bold text-[#053877] dark:bg-white/10 dark:text-[#8fb5e8]">{d.name[0]}</span>}
-                <button type="button" onClick={toggle} aria-expanded={isOpen} className="min-w-0 flex-1 text-left">
-                  <span className="block text-sm font-semibold">{d.name}{d.auto && <span className="ml-2 align-middle text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Powered by Listen Notes</span>}</span>
-                  {/* Wraps on a phone (it was cut to "Amazon Mu…" at 390, 21 Nov); one line on a computer. */}
-                  {reach && <span className="block text-xs text-muted-foreground sm:truncate">{reach}</span>}
-                </button>
-                {/* State and action: beside the name on a computer; on a phone their own line under the name, so neither squeezes it. */}
-                <span className="flex basis-full items-center justify-between gap-2 pl-12 empty:hidden sm:basis-auto sm:justify-end sm:pl-0">
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge}`} title={live && !confirmed(d.key) ? `${d.name} gets your episodes from your new feed.` : undefined} data-testid={`hosting-dir-state-${d.key}`}>{live && !confirmed(d.key) ? "Live" : confirmed(d.key) ? (moved && !s.redirectOk ? "Live, by your old feed" : "Live") : st?.state === "live" ? (moved ? (s.redirectOk ? "Follows your forward" : "Waits for your old feed to forward") : "Link needed") : st?.state === "submitted" ? "Submitted" : d.auto && s.aiVoice ? "Not listed" : d.auto ? "Automatic" : moved ? (s.redirectOk ? "Follows your forward" : "Waits for your old feed to forward") : "Not listed"}</span>
-                {live ? (
-                  // Live: Open when we have the show's page, otherwise nothing to press.
-                  st?.url ? <Button asChild size="sm" variant="outline" className="h-8 gap-1 rounded-full"><a href={st.url} target="_blank" rel="noreferrer">Open <ExternalLink className="h-3 w-3" /></a></Button> : null
-                ) : d.auto && s.aiVoice && !(st?.state === "live" && st.url) ? (
-                  <span className="shrink-0 text-xs text-muted-foreground" data-testid={`hosting-dir-ai-${d.key}`}>Doesn't take AI-voiced shows</span>
-                ) : d.auto && !(st?.state === "live" && st.url) ? (
-                  // Listed for them (our Listen Notes submission): nothing to press.
-                  <span className="shrink-0 text-xs text-muted-foreground" data-testid={`hosting-dir-auto-${d.key}`}>
-                    {st?.state === "submitted" ? "In review (up to 12 hours)" : st?.state === "rejected" ? "Not accepted" : "When your first episode is out"}
-                  </span>
-                ) : st?.state === "live" ? (st.url
-                  ? <Button asChild size="sm" variant="outline" className="h-8 gap-1 rounded-full"><a href={st.url} target="_blank" rel="noreferrer">Open <ExternalLink className="h-3 w-3" /></a></Button>
-                  : <Button size="sm" variant="outline" onClick={toggle} className="h-8 rounded-full" data-testid={`hosting-dir-confirm-${d.key}`}>Confirm</Button>
-                ) : quiet ? null : (
-                  <Button size="sm" onClick={toggle} aria-expanded={isOpen} className={`h-8 rounded-full ${isOpen ? "border border-[#053877] bg-transparent text-[#053877] hover:bg-[#053877]/10 dark:border-[#8fb5e8] dark:text-[#8fb5e8]" : "bg-[#053877] text-white hover:bg-[#0a4a99]"}`} data-testid={`hosting-dir-list-${d.key}`}>{isOpen ? "Hide steps" : st?.state === "submitted" ? "Steps" : moved ? "Not there? List it" : "List it"}</Button>
-                )}
-                </span>
-              </div>
-              {isOpen && (
-                <div className="ml-12 mt-2 space-y-2 text-sm">
-                  {live ? (
-                    <p className="text-xs text-foreground">{d.name} gets your episodes from your new feed. <span className="text-muted-foreground">Optional: <a href={FIND[d.key]?.(s.title) ?? d.url} target="_blank" rel="noreferrer" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">find your show on {d.name}</a> and paste its address below to put a {d.name} button on your show page.</span></p>
-                  ) : <>
-                  {quiet && <p className="text-xs text-foreground">{d.name} follows your forward on its own. Not there after a week? List it once:</p>}
-                  {!ready && <p className="rounded-lg bg-[#F0A71F]/15 px-3 py-2 text-xs text-[#8a5a00] dark:text-[#F0A71F]" data-testid={`hosting-dir-notready-${d.key}`}>First finish what the apps need (above). {d.name} turns a show away without it.</p>}
-                  <ol className="list-decimal space-y-2 pl-5 text-foreground">{d.steps.map((x, i) => (
-                    <li key={x}>
-                      {x}
-                      {i === 0 && ready && <> <a href={d.url} target="_blank" rel="noreferrer" onClick={() => openSite(d)} className="inline-flex items-center gap-1 font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid={`hosting-dir-site-${d.key}`}>Open {d.site ?? d.name} <ExternalLink className="h-3 w-3" /></a></>}
-                      {/paste your feed/i.test(x) && <FeedCopy url={h.feedUrl} testId={`hosting-dir-feed-${d.key}`} />}
-                    </li>
-                  ))}</ol>
-                  <p className="text-xs text-foreground">That's all: it goes live on its own once {d.name} approves it, {d.live ?? "usually within a few days"}. <span className="text-muted-foreground">Optional: <a href={FIND[d.key]?.(s.title) ?? d.url} target="_blank" rel="noreferrer" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">find your show on {d.name}</a> and paste its address below to put a {d.name} button on your show page.</span></p>
-                  </>}
-                  <form onSubmit={(e) => {
-                    e.preventDefault();
-                    const u = (links[d.key] ?? st?.url ?? "").trim();
-                    // Their own feed isn't the app's page for the show.
-                    if (/militaryvoices\.ai/i.test(u)) return toast({ title: "That's your feed", description: `Paste your show's page on ${d.name} (like ${d.link}).` });
-                    if (u && !/^https:\/\//.test(u)) return toast({ title: "Paste the whole link", description: `It starts with https:// (like ${d.link}).` });
-                    // Live means a confirmed page, so saving needs the link (PM, 21 Nov).
-                    if (!u) return toast({ title: "Paste your show's link", description: `Find your show on ${d.name} and paste its address (like ${d.link}).` });
-                    put(d.key, { state: "live", url: u, at: new Date().toISOString() });
-                    setOpen(null);
-                    setLinks((x) => { const n = { ...x }; delete n[d.key]; return n; });
-                    toast({ title: `${d.name}: live`, description: "Its button is on your show page now." });
-                  }} className="flex flex-wrap gap-2">
-                    <Input value={links[d.key] ?? st?.url ?? ""} onChange={(e) => setLinks((x) => ({ ...x, [d.key]: e.target.value }))} placeholder={`Your show on ${d.name}: ${d.link}`} className="h-9 min-w-0 flex-1 text-xs" data-testid={`hosting-dir-link-${d.key}`} />
-                    <Button type="submit" size="sm" variant="outline" className="h-9 rounded-lg" data-testid={`hosting-dir-live-${d.key}`}>Save link</Button>
-                    {st && <button type="button" onClick={() => { put(d.key, null); setOpen(null); }} className="text-xs font-semibold text-muted-foreground hover:text-foreground">Reset</button>}
-                  </form>
-                </div>
-              )}
-            </li>
-          );
+  /** One app, worked out once: what it says, in what tone, and whether its steps are open. */
+  const about = (d: (typeof DIRS)[number]) => {
+    const st = dirs[d.key], live = isLive(d.key);
+    // A moved show whose old feed forwards: the app follows on its own, so the card is its status only (Andrew, 23 Nov).
+    // Listing it by hand is inside the card, for the rare app that never had it.
+    const quiet = moved && !!s.redirectOk && !st?.state && !live && !d.auto;
+    const follows = s.redirectOk ? "Follows your forward" : "Waits for your old feed to forward";
+    const word = live ? (confirmed(d.key) && moved && !s.redirectOk ? "Live, by your old feed" : "Live")
+      : st?.state === "live" ? (moved ? follows : "Link needed")
+      : d.auto && s.aiVoice ? "Doesn't take AI-voiced shows"
+      : d.auto ? (st?.state === "submitted" ? "In review (up to 12 hours)" : st?.state === "rejected" ? "Not accepted" : "Listed for you when your first episode is out")
+      : st?.state === "submitted" ? "Submitted" : moved ? follows : "Not listed";
+    return { st, live, quiet, word, tone: live ? "live" as const : st?.state === "submitted" || st?.state === "live" ? "wait" as const : "off" as const };
   };
-  return (
-    <>
-    <div className="rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="hosting-directories">
-      {/* A clear line under the header, so the first app doesn't read as part of it (Andrew, 21 Nov). */}
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-        <div>
-          <h2 className="text-base font-semibold">Podcast apps</h2>
-          <p className="text-sm text-muted-foreground">{moved ? (s.redirectOk ? "Your old feed forwards here, so each app moves over on its own." : "Your show is in these already, by your old feed: forwarding it (above) moves each one here. List it only where it isn't yet.") : "Where people find and follow your show. List it once in each; new episodes reach them on their own."}</p>
-          {/* The count on its own line, so it doesn't wrap mid-phrase (UI/UX, 21 Nov). */}
-          {listed > 0 && <p className="mt-1 text-xs font-medium text-foreground" data-testid="hosting-dir-count">Live on {listed} · {DIRS.length} apps</p>}
-        </div>
-        <FeedLink url={h.feedUrl} />
+  /** The steps, the feed to paste and the box for the show's link: opens under its card. */
+  const steps = (d: (typeof DIRS)[number]) => {
+    const { st, live, quiet } = about(d);
+    return (
+      <div className="space-y-2 text-sm">
+        {live && st?.url ? (
+          <p className="text-xs text-foreground">This is your show's page on {d.name}. Its button is on your show page. To change it, paste another address and save.</p>
+        ) : live ? (
+          <p className="text-xs text-foreground">{d.name} gets your episodes from your new feed. <span className="text-muted-foreground">Optional: <a href={FIND[d.key]?.(s.title) ?? d.url} target="_blank" rel="noreferrer" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">find your show on {d.name}</a> and paste its address below to put a {d.name} button on your show page.</span></p>
+        ) : <>
+        {quiet && <p className="text-xs text-foreground">{d.name} follows your forward on its own. Not there after a week? List it once:</p>}
+        {!ready && <p className="rounded-lg bg-[#F0A71F]/15 px-3 py-2 text-xs text-[#8a5a00] dark:text-[#F0A71F]" data-testid={`hosting-dir-notready-${d.key}`}>First finish what the apps need (above). {d.name} turns a show away without it.</p>}
+        <ol className="list-decimal space-y-2 pl-5 text-foreground">{d.steps.map((x, i) => (
+          <li key={x}>
+            {x}
+            {i === 0 && ready && <> <a href={d.url} target="_blank" rel="noreferrer" onClick={() => openSite(d)} className="inline-flex items-center gap-1 font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid={`hosting-dir-site-${d.key}`}>Open {d.site ?? d.name} <ExternalLink className="h-3 w-3" /></a></>}
+            {/paste your feed/i.test(x) && <FeedCopy url={h.feedUrl} testId={`hosting-dir-feed-${d.key}`} />}
+          </li>
+        ))}</ol>
+        <p className="text-xs text-foreground [text-wrap:pretty]">That's all: it goes live on its own once {d.name} approves it, {d.live ?? "usually within a few days"}. <span className="text-muted-foreground">Optional: <a href={FIND[d.key]?.(s.title) ?? d.url} target="_blank" rel="noreferrer" className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]">find your show on {d.name}</a> and paste its address below to put a {d.name} button on your show page.</span></p>
+        </>}
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          const u = (links[d.key] ?? st?.url ?? "").trim();
+          // Their own feed isn't the app's page for the show.
+          if (/militaryvoices\.ai/i.test(u)) return toast({ title: "That's your feed", description: `Paste your show's page on ${d.name} (like ${d.link}).` });
+          if (u && !/^https:\/\//.test(u)) return toast({ title: "Paste the whole link", description: `It starts with https:// (like ${d.link}).` });
+          // Live means a confirmed page, so saving needs the link (PM, 21 Nov).
+          if (!u) return toast({ title: "Paste your show's link", description: `Find your show on ${d.name} and paste its address (like ${d.link}).` });
+          put(d.key, { state: "live", url: u, at: new Date().toISOString() });
+          setOpen(null);
+          setLinks((x) => { const n = { ...x }; delete n[d.key]; return n; });
+          toast({ title: `${d.name}: live`, description: "Its button is on your show page now." });
+        }} className="flex flex-wrap gap-2">
+          <Input value={links[d.key] ?? st?.url ?? ""} onChange={(e) => setLinks((x) => ({ ...x, [d.key]: e.target.value }))} placeholder={`Your show on ${d.name}: ${d.link}`} className="h-9 min-w-0 flex-1 text-xs" data-testid={`hosting-dir-link-${d.key}`} />
+          <Button type="submit" size="sm" variant="outline" className="h-9 rounded-lg" data-testid={`hosting-dir-live-${d.key}`}>Save link</Button>
+          {st && <button type="button" onClick={() => { put(d.key, null); setOpen(null); }} className="text-xs font-semibold text-muted-foreground hover:text-foreground">Reset</button>}
+        </form>
       </div>
-      <ul className="divide-y divide-border">
-        {DIRS.filter((d) => d.key !== "youtube").map(renderRow)}
+    );
+  };
+  // Two to a line on a computer, one on a phone. The steps are the grid's next full line: "dense" puts the neighbour back
+  // beside the card, so opening one never leaves a hole.
+  const card = (d: { key: string; name: string; note?: string }, status: React.ReactNode, action: React.ReactNode, panel: React.ReactNode) => {
+    const isOpen = open === d.key && !!panel;
+    return (
+      <Fragment key={d.key}>
+        <li className={`flex items-center gap-3 rounded-xl border bg-card p-3 ${isOpen ? "border-[#053877] dark:border-[#8fb5e8]" : "border-border"}`} data-testid={`hosting-dir-${d.key}`}>
+          {(() => { const I = DIR_ICON[d.key].icon; return <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-border"><I className="h-6 w-6" style={{ color: DIR_ICON[d.key].color }} /></span>; })()}
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold leading-tight">{d.name}</span>
+            {status}
+            {d.note && <span className="block text-[11px] text-muted-foreground">{d.note}</span>}
+          </span>
+          {action}
+        </li>
+        {isOpen && <li className="min-w-0 rounded-xl border border-[#053877] bg-card p-4 dark:border-[#8fb5e8] xl:col-span-2" data-testid={`hosting-dir-panel-${d.key}`}>{panel}</li>}
+      </Fragment>
+    );
+  };
+  const toggle = (key: string) => setOpen(open === key ? null : key);
+  const press = (key: string, label: string, strong: boolean, testid = `hosting-dir-list-${key}`) => (
+    <Button size="sm" onClick={() => toggle(key)} aria-expanded={open === key} variant={strong && open !== key ? "default" : "outline"} className={`h-8 shrink-0 rounded-lg ${strong && open !== key ? "bg-[#053877] text-white hover:bg-[#0a4a99]" : ""}`} data-testid={testid}>{open === key ? "Close" : label}</Button>
+  );
+  const renderCard = (d: (typeof DIRS)[number]) => {
+    const { st, live, quiet, word, tone } = about(d);
+    // Live: View listing when we have the show's page; without it, a quiet way to add the link for the show page's button.
+    const action = live ? (st?.url
+        ? <span className="flex shrink-0 items-center gap-1">
+            {!d.auto && <button type="button" onClick={() => toggle(d.key)} aria-expanded={open === d.key} aria-label={`Change the ${d.name} link`} title="Change the link" className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" data-testid={`hosting-dir-edit-${d.key}`}><Pencil className="h-3.5 w-3.5" /></button>}
+            <Button asChild size="sm" variant="outline" className="h-8 gap-1.5 rounded-lg"><a href={st.url} target="_blank" rel="noreferrer" data-testid={`hosting-dir-open-${d.key}`}>View listing <ExternalLink className="h-3 w-3" /></a></Button>
+          </span>
+        : press(d.key, "Add link", false))
+      : d.auto ? null
+      : st?.state === "live" ? press(d.key, "Add link", true, `hosting-dir-confirm-${d.key}`)
+      : st?.state === "submitted" ? press(d.key, "Steps", false)
+      : moved ? press(d.key, quiet ? "Not there?" : "Not there? List it", false)
+      : press(d.key, "List it", true);
+    return card({ ...d, note: d.auto ? "Powered by Listen Notes" : undefined },
+      <StatusWord tone={tone} testId={`hosting-dir-state-${d.key}`} title={live && !confirmed(d.key) ? `${d.name} gets your episodes from your new feed.` : undefined}>{word}</StatusWord>,
+      action, d.auto ? null : steps(d));
+  };
+  // YouTube is one choice (Andrew, 2 Dec: "Build A"): the videos we post and the feed in YouTube Studio land on the same
+  // channel, so doing both puts every episode there twice. Its card says which way it goes; the choice opens under it.
+  const yt = DIRS.find((d) => d.key === "youtube")!;
+  const ytAudio = s.youtubeMode === "audio", ytFeed = isLive("youtube") || !!dirs.youtube?.state;
+  const ytTwice = !ytAudio && youtubeReady && ytFeed;
+  const ytCard = card({ key: "youtube", name: "YouTube & YouTube Music" },
+    ytAudio ? <StatusWord tone={about(yt).tone} testId="hosting-dir-state-youtube">{about(yt).word}</StatusWord>
+      : <StatusWord tone={ytTwice ? "wait" : youtubeReady ? "live" : "off"} testId="hosting-dir-state-youtube">{ytTwice ? "Set up two ways: episodes can show twice" : youtubeReady ? "Channel connected" : "Not connected"}</StatusWord>,
+    press("youtube", ytTwice ? "Fix it" : (ytAudio ? ytFeed : youtubeReady) ? "Manage" : "Set up", ytTwice || !(ytAudio ? ytFeed : youtubeReady)),
+    <YouTubeCard h={h} youtubeReady={youtubeReady} feedThere={ytFeed} onSaved={onSaved} audioRow={steps(yt)} />);
+  return (
+    <div data-testid="hosting-directories">
+      <h2 className="text-lg font-bold tracking-tight">Podcast platforms</h2>
+      <p className="text-sm text-muted-foreground [text-wrap:pretty]">{moved ? (s.redirectOk ? "Your old feed forwards here, so each app moves over on its own." : "Your show is in these already, by your old feed. Forwarding it (above) moves each one here. List it only where it isn't yet.") : "List your show once in each. New episodes reach them on their own."}</p>
+      {listed > 0 && <p className="mt-1 text-xs font-medium text-foreground" data-testid="hosting-dir-count">Live on {listed} of {DIRS.length} apps</p>}
+      <ul className="mt-3 grid gap-3 [grid-auto-flow:dense] xl:grid-cols-2">
+        {[...DIRS.slice(0, 2), yt, ...DIRS.slice(2).filter((d) => d.key !== "youtube")].map((d) => (d.key === "youtube" ? ytCard : renderCard(d)))}
       </ul>
     </div>
-    {/* YouTube is one choice (Andrew, 2 Dec: "Build A"). The videos we post and the feed in YouTube Studio both land on the
-        same channel, so doing both puts every episode there twice (Podcasting, 2 Dec). Picked once, here. */}
-    <YouTubeCard h={h} youtubeReady={youtubeReady} feedThere={isLive("youtube") || !!dirs.youtube?.state} onSaved={onSaved}
-      audioRow={<ul className="divide-y divide-border">{renderRow({ ...DIRS.find((d) => d.key === "youtube")!, reach: "Your show as audio, on YouTube and in YouTube Music. Set up once; new episodes go up on their own." })}</ul>} />
-    </>
   );
 }
 
@@ -743,14 +767,8 @@ function YouTubeCard({ h, youtubeReady, feedThere, onSaved, audioRow }: { h: Hos
     </button>
   );
   return (
-    <div className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-sm" data-testid="hosting-youtube-section">
-      <div className="flex items-start gap-3 pb-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white shadow-sm ring-1 ring-border"><SiYoutube className="h-5 w-5" style={{ color: "#FF0000" }} /></span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-base font-semibold">YouTube</h2>
-          <p className="text-sm text-muted-foreground [text-wrap:pretty]">Pick one way. Doing both puts every episode on your channel&nbsp;twice.</p>
-        </div>
-      </div>
+    <div data-testid="hosting-youtube-section">
+      <p className="pb-3 text-sm [text-wrap:pretty]">Pick one way. Doing both puts every episode on your channel&nbsp;twice.</p>
       <div className="flex flex-col gap-2 sm:flex-row" role="radiogroup" aria-label="How your show goes on YouTube">
         {opt("video", "Post my videos", "We post each episode with video to your channel.")}
         {opt("audio", "Audio only", "YouTube makes your show from your feed. Set up once.")}
@@ -766,7 +784,7 @@ function YouTubeCard({ h, youtubeReady, feedThere, onSaved, audioRow }: { h: Hos
             : <p className="py-1 text-sm text-muted-foreground [text-wrap:pretty]">Episodes made from a video (an MP4 you upload, or a Library recording) show here. This show's are audio only so&nbsp;far.</p>}
         </div>
       ) : (
-        <div className="mt-3 border-t border-border" data-testid="hosting-yt-audio">{audioRow}</div>
+        <div className="mt-3 border-t border-border pt-3" data-testid="hosting-yt-audio">{audioRow}</div>
       )}
     </div>
   );
@@ -930,7 +948,7 @@ function MoveSubscribers({ h, onDone }: { h: Hosted; onDone: () => void }) {
   });
   const { toast: t2 } = useToast();
   return (
-    <div className={`rounded-2xl border p-5 shadow-sm ${s.redirectOk ? "border-emerald-500/40 bg-emerald-500/[0.05]" : "border-[#053877]/25 bg-card"}`} data-testid="hosting-move">
+    <div className="rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="hosting-move">
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-[16rem] flex-1">
           <p className="flex items-center gap-2 font-semibold">{s.redirectOk ? <><Check className="h-4 w-4 text-emerald-600" /> Your subscribers are following</> : "Bring your subscribers with you"}</p>
@@ -981,7 +999,7 @@ function OwnerEmail({ h, onDone }: { h: Hosted; onDone: () => void }) {
       <span className="text-muted-foreground">Owner email</span>
       <span className="font-medium">{s.ownerEmail}</span>
       {h.ownerConfirmed ? (
-        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400"><Check className="h-3 w-3" /> Confirmed</span>
+        <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400"><Check className="h-3.5 w-3.5" /> Confirmed</span>
       ) : sent ? (
         <form onSubmit={(e) => { e.preventDefault(); confirm.mutate(); }} className="flex items-center gap-1.5">
           <Input value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" placeholder="6-digit code" className="h-7 w-28 text-xs" autoFocus />
@@ -990,7 +1008,7 @@ function OwnerEmail({ h, onDone }: { h: Hosted; onDone: () => void }) {
         </form>
       ) : (
         <>
-          <span className="rounded-full bg-[#F0A71F]/20 px-2 py-0.5 font-semibold text-[#8a5a00] dark:text-[#F0A71F]">Not confirmed</span>
+          <span className="font-semibold text-[#8a5a00] dark:text-[#F0A71F]">Not confirmed</span>
           <button type="button" onClick={() => send.mutate()} disabled={send.isPending} className="font-semibold text-[#053877] underline dark:text-[#8fb5e8]" data-testid="hosting-owner-send">{send.isPending ? "Sending…" : "Send me a code"}</button>
         </>
       )}
