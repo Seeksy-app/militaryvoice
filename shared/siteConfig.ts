@@ -59,7 +59,7 @@ export interface SiteConfig {
   logoUrl: string;
   /** The hero picture; "" uses the SmartLink's cover photo, then the show's cover art. */
   heroUrl: string;
-  /** How the host placed the hero picture; null = our automatic rule (shared/pictureFit.ts). Only ever kept with a heroUrl of their own. */
+  /** How the host placed the hero picture; null = our automatic rule (shared/pictureFit.ts). Without a heroUrl it says which picture it's for (src). */
   heroFit: HeroFit | null;
   listen: ListenLink[];
   sections: SiteSections;
@@ -123,9 +123,11 @@ export function cleanSite(patch: unknown, base: SiteConfig): SiteConfig {
   const secIn = (p.sections && typeof p.sections === "object" ? p.sections : {}) as Record<string, unknown>;
   const colIn = (p.colors && typeof p.colors === "object" ? p.colors : {}) as Record<string, unknown>;
   const image = (v: unknown) => (typeof v === "string" && /^(https:\/\/|\/)/.test(v.trim()) ? v.trim().slice(0, 500) : "");
-  // A placement belongs to one picture: a new picture without one starts on the automatic rule, and no picture has none.
+  // A placement belongs to one picture: a new picture without one starts on the automatic rule.
   const heroUrl = "heroUrl" in p ? image(p.heroUrl) : base.heroUrl;
-  const heroFit = !heroUrl ? null : "heroFit" in p ? cleanHeroFit(p.heroFit) : heroUrl === base.heroUrl ? base.heroFit ?? null : null;
+  const sent = "heroFit" in p ? p.heroFit : heroUrl === base.heroUrl ? base.heroFit ?? null : null, fit = cleanHeroFit(sent);
+  const src = !heroUrl && fit ? image((sent as { src?: unknown }).src) : "";
+  const heroFit = !fit || (!heroUrl && !src) ? null : src ? { ...fit, src } : fit;
   let listen = base.listen;
   if (Array.isArray(p.listen)) {
     const seen = new Set<string>();

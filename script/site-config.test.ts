@@ -118,7 +118,7 @@ test("a listen link pasted from an email is unwrapped, or dropped when it can't 
 });
 
 test("the main picture's placement is kept with its picture, and goes when the picture changes or is removed", () => {
-  const fit = { mode: "fill" as const, zoom: 1.5, x: 0.2, y: 0.8 }, a = "https://example.com/a.jpg", b = "https://example.com/b.jpg";
+  const fit = { mode: "fill" as const, zoom: 1.5, x: 0.2, y: 0.8, dx: 0, dy: 0 }, a = "https://example.com/a.jpg", b = "https://example.com/b.jpg";
   const placed = cleanSite({ heroUrl: a, heroFit: fit }, DEFAULT_SITE);
   assert.deepEqual(placed.heroFit, fit);
   assert.deepEqual(cleanSite({ about: "New words." }, placed).heroFit, fit, "another change leaves it");
@@ -126,7 +126,13 @@ test("the main picture's placement is kept with its picture, and goes when the p
   assert.equal(cleanSite({ heroUrl: b }, placed).heroFit, null, "a new picture starts on the automatic rule");
   assert.equal(cleanSite({ heroUrl: "" }, placed).heroFit, null, "no picture, no placement");
   assert.equal(cleanSite({ heroFit: null }, placed).heroFit, null, "Reset");
-  assert.equal(cleanSite({ heroFit: fit }, DEFAULT_SITE).heroFit, null, "never without a picture of their own");
+  assert.equal(cleanSite({ heroFit: fit }, DEFAULT_SITE).heroFit, null, "with no picture of their own it has to say which one it's for");
+  const onCover = cleanSite({ heroFit: { ...fit, src: a } }, DEFAULT_SITE);
+  assert.deepEqual([onCover.heroUrl, onCover.heroFit], ["", { ...fit, src: a }], "their cover, placed, without saving it as their picture");
+  assert.deepEqual(cleanSite({ about: "New words." }, onCover).heroFit, onCover.heroFit);
+  assert.equal(cleanSite({ heroFit: { ...fit, src: "javascript:x" } }, DEFAULT_SITE).heroFit, null);
+  assert.equal(cleanSite({ heroUrl: b }, onCover).heroFit, null, "their own picture after that starts fresh");
+  assert.deepEqual(cleanSite({ heroUrl: a, heroFit: { ...fit, src: b } }, DEFAULT_SITE).heroFit, fit, "src is only for a picture that isn't theirs");
   const old = { ...DEFAULT_SITE, heroUrl: a } as Record<string, unknown>; delete old.heroFit;
   assert.equal(cleanSite(old, DEFAULT_SITE).heroFit, null, "a website saved before this keeps the automatic rule");
 });

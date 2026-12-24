@@ -19,17 +19,29 @@ export function pictureFit(picW: number, picH: number, boxW: number, boxH: numbe
 /**
  * How the host placed their main picture. mode is what zoom 1 means: "fit" shows it whole, "fill" covers the box. zoom multiplies
  * that. x and y are 0 to 1 with the meaning of CSS object-position (0.5 is the middle), so one saved value works in boxes of
- * different shapes, and a picture that covers its box never leaves a gap.
+ * different shapes. dx and dy push it on past that, as a share of the box, up to a fifth of it (the clip window's limit): a side
+ * that exactly meets its box can still be moved, and the soft copy fills what opens. src is the picture this belongs to, when it's
+ * one the page picked (their cover) and not a heroUrl of their own.
  */
-export interface HeroFit { mode: "fit" | "fill"; zoom: number; x: number; y: number }
+export interface HeroFit { mode: "fit" | "fill"; zoom: number; x: number; y: number; dx: number; dy: number; src?: string }
 export const HERO_ZOOM = { min: 1, max: 3 } as const;
+export const HERO_PUSH = 0.2;
 
 /** What a host sent, made safe: anything that isn't a placement is null (the automatic rule), and numbers are kept in range. Pure. */
 export function cleanHeroFit(v: unknown): HeroFit | null {
   const f = (v && typeof v === "object" ? v : null) as Record<string, unknown> | null;
   if (!f || (f.mode !== "fit" && f.mode !== "fill")) return null;
   const num = (n: unknown, lo: number, hi: number, or: number) => (typeof n === "number" && Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n)) * 1000) / 1000 : or);
-  return { mode: f.mode, zoom: num(f.zoom, HERO_ZOOM.min, HERO_ZOOM.max, 1), x: num(f.x, 0, 1, 0.5), y: num(f.y, 0, 1, 0.5) };
+  return { mode: f.mode, zoom: num(f.zoom, HERO_ZOOM.min, HERO_ZOOM.max, 1), x: num(f.x, 0, 1, 0.5), y: num(f.y, 0, 1, 0.5), dx: num(f.dx, -HERO_PUSH, HERO_PUSH, 0), dy: num(f.dy, -HERO_PUSH, HERO_PUSH, 0) };
+}
+
+/**
+ * The placement for the main picture a page is about to draw, or null for the automatic rule. With a heroUrl of their own it's for
+ * that picture. Without one it's for the picture it was made on, so a new cover starts fresh and an episode's picture is never moved.
+ */
+export function heroPlace(site: { heroUrl: string; heroFit?: HeroFit | null }, drawn: string | null | undefined): HeroFit | null {
+  const f = site.heroFit;
+  return f && drawn && drawn === (site.heroUrl || f.src) ? f : null;
 }
 
 /** Where the picture sits in its box, in the box's own pixels. The website and the editor's window both use this. Null while a size is unknown. */
@@ -37,7 +49,7 @@ export function placePicture(fit: HeroFit, picW: number, picH: number, boxW: num
   if (!(picW > 0 && picH > 0 && boxW > 0 && boxH > 0)) return null;
   const a = boxW / picW, b = boxH / picH, scale = (fit.mode === "fill" ? Math.max(a, b) : Math.min(a, b)) * fit.zoom;
   const width = picW * scale, height = picH * scale;
-  return { left: (boxW - width) * fit.x, top: (boxH - height) * fit.y, width, height };
+  return { left: (boxW - width) * fit.x + fit.dx * boxW, top: (boxH - height) * fit.y + fit.dy * boxH, width, height };
 }
 
 /**

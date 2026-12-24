@@ -6,6 +6,7 @@ import { hms, usePlayer } from "@/lib/sitePlayer";
 import { GuestForm, PreviewBar } from "@/pages/ShowSite";
 import { dateOf, firstSentences, markFor, mins } from "@/pages/ShowSiteWarm";
 import { FitPicture } from "@/components/FitPicture";
+import { heroPlace } from "@shared/pictureFit";
 
 /**
  * Template 3, "Bold" (21 Dec 2026): a near-black page, heavy uppercase headlines, the host's cover art large and square,
@@ -139,7 +140,7 @@ export function BoldHome({ d, qs }: { d: SitePublic; qs: string }) {
           </div>
           {cover && (
             <div className="relative aspect-square w-full overflow-hidden" style={{ background: L.panel }}>
-              <FitPicture src={cover} alt={name} place={s.heroUrl ? s.heroFit : null} className="h-full w-full" />
+              <FitPicture src={cover} alt={name} place={heroPlace(s, cover)} className="h-full w-full" />
               {latest && <span className={`absolute bottom-0 left-0 px-4 py-2.5 text-[12px] font-black ${caps}`} style={accentBtn}>Latest{latest.episodeNumber ? ` · Ep ${latest.episodeNumber}` : ""}</span>}
             </div>
           )}
