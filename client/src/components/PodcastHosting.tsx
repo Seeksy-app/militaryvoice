@@ -33,6 +33,7 @@ import { MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMoveEpisode } from "@/components/MoveEpisode";
 import { FixNameDialog } from "@/components/FixNameDialog";
+import { ShowLimitDialog, openShowLimit, saidShowLimit, type ShowLimitSaid } from "@/components/ShowLimitDialog";
 import { SpellCheck } from "lucide-react";
 
 /**
@@ -46,7 +47,7 @@ type Delivery = { apps: { app: string; got: boolean; checked: string }[] };
 type Ep = HostedEpisodeRow & { /** The picture this list shows for it (server/episodePicture.ts); "" is the show's cover. */ picture?: string; downloads: number; live: boolean; hasVideo?: boolean; /** What the "Post associated clips?" box shows (a draft that came from a recording). */ clipPlan?: { clips: number; platforms: string[]; disabled?: "connect" | "none" | "over" } | null; ytLibrary?: string; /** The episode's video on YouTube, when there is one. */ ytUrl?: string; delivery?: Delivery | null; announcedAt?: string };
 type Hosted = { show: HostedShowRow; feedUrl: string; missing: string[]; ownerConfirmed: boolean; production?: boolean; scheduled?: ScheduledRow[]; episodes: Ep[]; stats: { total: number; last30: number; series: { date: string; count: number }[]; apps: Record<string, number> }; reading?: string[] };
 type Archived = { id: number; title: string; artworkUrl: string; archivedAt: string };
-type Resp = { shows: Hosted[]; archived?: Archived[]; categories: Record<string, string[]>; youtubeReady?: boolean; /** The accounts they can post clips to (connected on Social). */ clipAccounts?: string[] };
+type Resp = { shows: Hosted[]; archived?: Archived[]; /** They have as many shows as their plan includes: what to say. */ showLimit?: ShowLimitSaid; categories: Record<string, string[]>; youtubeReady?: boolean; /** The accounts they can post clips to (connected on Social). */ clipAccounts?: string[] };
 
 // Phone sweep (27 Nov): every button and link in the Podcast tab gets a 44px tap area without changing its look (as .tap-44).
 const TAP44 = "[&_:is(button,a[href]):not(.absolute,.fixed,.sticky)]:relative [&_:is(button,a[href])]:before:absolute [&_:is(button,a[href])]:before:content-[''] [&_:is(button,a[href])]:before:[inset:min(0px,calc((100%_-_44px)/2))]";
@@ -113,6 +114,9 @@ export const OPEN_SHOW_KEY = "mv:podcast-open-show";
 export const OPEN_TAB_KEY = "mv:podcast-open-tab";
 
 export function PodcastHosting() {
+  return <><Hosting /><ShowLimitDialog /></>;
+}
+function Hosting() {
   const { toast } = useToast();
   const qc = useQueryClient();
   // The show they picked at sign-up (its feed is on their profile): shown first, with one press to move it here.
@@ -126,7 +130,7 @@ export function PodcastHosting() {
   const create = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/host/hosting/shows", {})).json(),
     onSuccess: (r: { id?: number }) => { refresh(); if (r?.id) { setOpenId(r.id); go("details"); } },
-    onError: (e: Error) => toast({ title: "Couldn't set that up", description: e.message, variant: "destructive" }),
+    onError: (e: Error) => saidShowLimit(e) || toast({ title: "Couldn't set that up", description: e.message, variant: "destructive" }),
   });
   // Which show is open (none: the grid of shows), and which of its tabs.
   const [cardDelete, setCardDelete] = useState<HostedShowRow | null>(null);
@@ -179,6 +183,15 @@ export function PodcastHosting() {
     try { const u = new URL(window.location.href); u.searchParams.delete("ep"); window.history.replaceState(null, "", u.pathname + u.search); } catch { /* fine */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [wantEp, q.data]);
+  // At their plan's number already: "Add a show" says so, instead of asking the setup questions first. The same for a link
+  // straight to setup, checked once: a show they've just made mustn't close the last setup screen.
+  const addShow = () => (q.data?.showLimit ? openShowLimit(q.data.showLimit) : setInSetup(true));
+  const checkedSetup = useRef(false);
+  useEffect(() => {
+    if (!q.data || checkedSetup.current) return;
+    checkedSetup.current = true;
+    if (inSetup && q.data.shows.length && q.data.showLimit) { setInSetup(false); openShowLimit(q.data.showLimit); }
+  }, [q.data, inSetup]);
 
   if (q.isLoading) return <div className="flex justify-center py-20"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
   const shows = q.data?.shows ?? [];
@@ -267,7 +280,7 @@ export function PodcastHosting() {
               </div>
             );
           })}
-          <button type="button" onClick={() => setInSetup(true)} className="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-[#053877]/40 hover:text-[#053877] dark:hover:text-[#8fb5e8]" data-testid="hosting-add-show">
+          <button type="button" onClick={addShow} className="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-muted-foreground transition-colors hover:border-[#053877]/40 hover:text-[#053877] dark:hover:text-[#8fb5e8]" data-testid="hosting-add-show">
             <Plus className="h-6 w-6" /><span className="text-sm font-semibold">Add a show</span>
           </button>
         </div>
@@ -348,7 +361,7 @@ export function PodcastHosting() {
           <div id="hosting-owner"><OwnerEmail h={h} onDone={refresh} /></div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <FeedLink url={h.feedUrl} />
-            {!editEp && <button type="button" onClick={() => setInSetup(true)} className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-border px-3 text-xs font-semibold text-[#053877] hover:bg-[#053877]/5 dark:text-[#8fb5e8]" data-testid="hosting-add-show"><Plus className="h-3.5 w-3.5" /> Add a show</button>}
+            {!editEp && <button type="button" onClick={addShow} className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-border px-3 text-xs font-semibold text-[#053877] hover:bg-[#053877]/5 dark:text-[#8fb5e8]" data-testid="hosting-add-show"><Plus className="h-3.5 w-3.5" /> Add a show</button>}
             {h.episodes.some((e) => e.live) && <Button asChild variant="outline" size="sm" className="h-8 gap-1.5 rounded-full"><a href={`/podcast/${s.slug}`} target="_blank" rel="noreferrer" data-testid="hosting-public-page">Your show page <ExternalLink className="h-3 w-3" /></a></Button>}
           </div>
         </div>
@@ -858,7 +871,7 @@ export function YourShowElsewhere({ name, rss, onMoved }: { name: string; rss: s
   const move = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/host/hosting/import", { feedUrl: rss })).json() as Promise<{ episodes: number }>,
     onSuccess: (r) => { toast({ title: "Your show is here", description: `${r.episodes} episode${r.episodes === 1 ? "" : "s"} moved over. Next: forward your old feed so your subscribers follow.` }); onMoved(); },
-    onError: (e: Error) => toast({ title: "Couldn't move it", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
+    onError: (e: Error) => saidShowLimit(e) || toast({ title: "Couldn't move it", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
   });
   let host = "";
   try { host = new URL(rss).hostname.replace(/^(www|feeds?|rss)\./, ""); } catch { /* fine */ }
@@ -901,7 +914,7 @@ function ImportShow({ onDone, initialUrl = "" }: { onDone: () => void; initialUr
   const go = useMutation({
     mutationFn: async () => (await apiRequest("POST", "/api/host/hosting/import", { feedUrl: url.trim() })).json() as Promise<{ episodes: number }>,
     onSuccess: (r) => { toast({ title: "Your show is here", description: `${r.episodes} episode${r.episodes === 1 ? "" : "s"} moved over. Next: forward your old feed so your subscribers follow.` }); onDone(); },
-    onError: (e: Error) => toast({ title: "Couldn't move that show", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
+    onError: (e: Error) => saidShowLimit(e) || toast({ title: "Couldn't move that show", description: e.message.replace(/^\d+:\s*/, ""), variant: "destructive" }),
   });
   return (
     <div className="mt-4 rounded-2xl border border-border bg-card p-5 shadow-sm" data-testid="hosting-import">
@@ -1187,7 +1200,7 @@ function ArchivedShows({ list, onBack }: { list: Archived[]; onBack: (id: number
       toast({ title: `${a.title || "Your show"} is back`, description: "It's on your dashboard and in your show lists again." });
       onBack(a.id);
     } catch (e) {
-      toast({ title: "Couldn't bring it back", description: (e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" });
+      if (!saidShowLimit(e)) toast({ title: "Couldn't bring it back", description: (e as Error).message.replace(/^\d+:\s*/, "").replace(/^\{"message":"|"\}$/g, ""), variant: "destructive" });
     }
     setBusy(0);
   };

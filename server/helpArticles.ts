@@ -619,6 +619,7 @@ Put all your shows in one account
 Run every podcast you make from one place. Each show gets its own feed, episodes and numbers.
 Before you start
 You have one show here already. For your first one, see Host your podcast below.
+Your plan has room for one more. Growth includes 1 show, Scale includes 2, and Pro includes 3.
 1 Step 1: In the menu, press Podcast.
 2 Step 2: Press Add a show, next to your feed link.
 3 Step 3: Press Create my podcast.
@@ -628,6 +629,7 @@ You have one show here already. For your first one, see Host your podcast below.
 7 Step 7: To see your other shows, press All shows at the top.
 8 Step 8: Your shows are side by side. Press one to work on it, like The Second Demo Show.
 If something goes wrong
+It says your plan includes 1 show. You have as many shows as your plan includes. Press See plans to pick a bigger one. On Pro, press Contact us if you need more than 3. Every show you already have keeps working, even if you have more than your plan includes now.
 Your shows are in two accounts. Our team joins them for you. Ask in the Help chat (press Ask Alex), and someone will get back to you as soon as possible.
 Your other show is on another podcast host. Press Add a show, then Bring in my podcast, then Use my RSS feed. Paste the feed and press Continue. It comes in as its own show, and your other shows don't change. Then forward your old feed: open the new show's Settings and press Redirect for the steps.
 An episode is in the wrong show. Open the episode and press Move to another show.

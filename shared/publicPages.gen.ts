@@ -5443,6 +5443,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "Your plan has room for one more. Growth includes 1 show, Scale includes 2, and Pro includes 3."
+   ],
+   [
+    "li",
     "1 Step 1: In the menu, press Podcast."
    ],
    [
@@ -5476,6 +5480,14 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "h2",
     "If something goes wrong"
+   ],
+   [
+    "dt",
+    "It says your plan includes 1 show."
+   ],
+   [
+    "dd",
+    "You have as many shows as your plan includes. Press See plans to pick a bigger one. On Pro, press Contact us if you need more than 3. Every show you already have keeps working, even if you have more than your plan includes now."
    ],
    [
     "dt",
