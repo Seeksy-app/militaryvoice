@@ -11,7 +11,7 @@ import { bookings, recordings } from "../shared/schema.js";
 import { db, inTransaction, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { studioControl, studioEmailOf } from "./studioCohost.js";
-import { assetsOf, clean, freshLook, getLook, saveLook, type Look } from "./roomKit.js";
+import { assetsOf, clean, freshLook, getLook, saveLook, type Asset, type Look } from "./roomKit.js";
 import { studioShow } from "./hostShows.js";
 import { studioGuestPictures } from "./studioGuestPicture.js";
 import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
@@ -258,6 +258,25 @@ export async function fileInUse(studioId: number, assetId: string): Promise<bool
   const has = JSON.stringify(assetId);
   if ((await syncActive(studioId)).some((x) => JSON.stringify(x.look).includes(has))) return true;
   return ((await storage.getSetting(`studio-deck:${studioId}`)) ?? "").includes(has);
+}
+
+/**
+ * A studio's look with this file on its list ("Add to all studios"), "has" when it's there already, "full" when that list
+ * has no room (the same limits clean() keeps). from: the open studio's look, for how it's set there (a clip's Loop, intro or
+ * outro, a sound's name). Nothing that's on the stage changes: no logo or background is picked, and an intro stays theirs.
+ */
+function withFile<T extends Omit<Look, "rev">>(look: T, a: Asset, from: Omit<Look, "rev">): T | "has" | "full" {
+  const put = <X,>(list: X[] | undefined, id: (x: X) => string, max: number, item: X, key: string): T | "has" | "full" =>
+    (list ?? []).some((x) => id(x) === a.id) ? "has" : (list ?? []).length >= max ? "full" : { ...look, [key]: [...(list ?? []), item] };
+  if (a.kind === "logo") return put(look.logos, (x) => x.id, 6, a, "logos");
+  if (a.kind === "background") return put(look.backgrounds, (x) => x.id, 6, a, "backgrounds");
+  if (a.kind === "sound" || a.kind === "music") {
+    const k = a.kind === "sound" ? "sounds" : "music", was = (from[k] ?? []).find((x) => x.asset.id === a.id);
+    return put(look[k], (x) => x.asset.id, 12, was ?? { id: a.id, name: a.name.slice(0, 40) || (k === "sounds" ? "Sound" : "Music"), asset: a }, k);
+  }
+  const was = (from.videos ?? []).find((v) => v.asset.id === a.id);
+  const want = was?.role || (a.kind === "intro" || a.kind === "outro" ? a.kind : ""), role = want && !(look.videos ?? []).some((v) => v.role === want) ? want : "";
+  return put(look.videos, (v) => v.asset.id, 12, { asset: a, role, loop: was?.loop === true }, "videos");
 }
 
 /** The guests' studios of this host, for the Guest calendar. Read only. */
@@ -677,6 +696,45 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     if (!list.some((x) => x.id === req.params.id)) return res.status(404).json({ message: "That setup isn't there any more." });
     await writeAll(s.id, list.map((x) => (x.id === req.params.id ? { ...x, name, auto: false } : x)));
     res.json({ ok: true });
+  });
+
+  /**
+   * "Add to all studios" (Andrew via PM, 25 Dec): one of their files onto every saved studio's list, never twice. Host only:
+   * it reaches all of their studios. The kept "Before <date>" copies are left as they were.
+   */
+  app.post("/api/host/room/assets/:assetId/all-studios", requireHostSession, async (req, res) => {
+    const s = await studio(req, res);
+    if (!s) return;
+    const a = (await assetsOf(s.id)).get(String(req.params.assetId));
+    if (!a) return res.status(404).json({ message: "No such file." });
+    if (a.kind === "photo") return res.status(400).json({ message: "A picture in a scene belongs to that scene. Add it in the other studio when you need it." });
+    // The room first: it's the newest copy of the studio that's open, and its row takes it from there.
+    let done = false, gained = false;
+    for (let i = 0; i < 3 && !done; i++) {
+      const room = await getLook(s.id);
+      const next = room.rev === 0 ? "has" : withFile(room, a, room);
+      if (typeof next === "string") done = true;
+      else done = gained = !!(await saveLook(s.id, room.rev, next));
+    }
+    if (!done) return res.status(409).json({ message: "Your studio changed in another window. Try again." });
+    await syncActive(s.id);
+    const open = await getActive(s.id), from = strip(await getLook(s.id));
+    const out = await oneWrite(s.id, async (q) => {
+      let added = 0, full = 0, studios = 0;
+      const list = parseAll(await getIn(q, key(s.id))).map((x) => {
+        if (x.auto) return x;
+        studios++;
+        if (gained && x.id === open) { added++; return x; } // It got it above, through the room.
+        const look = withFile(x.look, a, from);
+        if (look === "full") full++;
+        if (typeof look === "string") return x;
+        added++;
+        return { ...x, look };
+      });
+      await setIn(q, key(s.id), JSON.stringify(list));
+      return { studios, added, full };
+    });
+    res.json(out);
   });
 
   app.post("/api/host/my-studio/setups/:id/duplicate", requireHostSession, async (req, res) => {
