@@ -256,7 +256,7 @@ export function Shortcuts({ catalog, defaults, next, pinned, offer = [] }: { cat
       </div>
       {/* Five across on a computer, never more (Andrew, 24 Nov: "Five across is default"): each column is at least a fifth
           of the row, so a wide screen can't fit a sixth; under five 10rem columns (1024) it falls to four. Up to three rows. */}
-      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-[repeat(auto-fill,minmax(max(10rem,calc((100%_-_2rem)/5)),1fr))] lg:gap-2" data-testid="todo-strip">
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-4 lg:grid-cols-[repeat(auto-fill,minmax(max(10rem,calc((100%_-_2rem)/5)),1fr))] lg:gap-x-2" data-testid="todo-strip">
         {pinned && card(pinned, { pinned: true })}
         {next && card(next, { next: true })}
         {items.map((s) => card(s))}
