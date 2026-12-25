@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { NavBar } from "@/components/NavBar";
 import { Button } from "@/components/ui/button";
@@ -29,8 +30,62 @@ type Item = { key: string; title: string; tagline: string; image: string; start:
   short?: string;
   /** A member's own event (24 Nov): its tag, where, and how to get in, in its own zone. */
   tag?: string; where?: string; entry?: string; zone?: string;
-  /** An episode or show on the calendar (Add to Events, 22 Dec): its square cover sits whole on navy, and the button goes straight out. */
-  square?: boolean; ctaHref?: string };
+  /** An episode or show on the calendar (Add to Events, 22 Dec): its picture sits whole in a wide frame, and the button goes straight out. */
+  square?: boolean; ctaHref?: string;
+  /** Still asking for that picture: the frame stays plain rather than flash an old one. */
+  waiting?: boolean };
+
+/** A logo on one flat colour: that colour, so the card's sides carry straight on from it. "" for a photo. */
+function flatEdge(img: HTMLImageElement): string {
+  try {
+    const n = 32, canvas = document.createElement("canvas");
+    canvas.width = canvas.height = n;
+    const g = canvas.getContext("2d", { willReadFrequently: true })!;
+    g.drawImage(img, 0, 0, n, n);
+    const d = g.getImageData(0, 0, n, n).data;
+    // Its left and right edges, which are what meet the sides.
+    const edge = Array.from({ length: n }, (_, y) => [y * n * 4, (y * n + n - 1) * 4]).flat().map((i) => [d[i], d[i + 1], d[i + 2], d[i + 3]]);
+    const mean = [0, 1, 2].map((k) => edge.reduce((sum, p) => sum + p[k], 0) / edge.length);
+    return edge.every((p) => p[3] > 250 && mean.every((v, k) => Math.abs(p[k] - v) < 24)) ? `rgb(${mean.map(Math.round).join(",")})` : "";
+  } catch { return ""; }
+}
+
+/**
+ * An episode's or show's picture in a wide card (Andrew, 25 Dec 2026): all of it, nothing cut off. A logo's own flat
+ * colour carries on to the sides; a photo gets a soft blurred copy of itself there. The pictures podcasters have today
+ * are square; a wide one simply fills the frame.
+ */
+function WideArt({ src, lazy }: { src: string; lazy?: boolean }) {
+  const [flat, setFlat] = useState("");
+  // Read its edges from a copy, so a picture server that won't allow that still shows the picture.
+  const look = () => {
+    const probe = new Image();
+    probe.crossOrigin = "anonymous";
+    probe.onload = () => setFlat(flatEdge(probe));
+    probe.src = src;
+  };
+  return (
+    <span className="relative block h-full w-full overflow-hidden" style={flat ? { background: flat } : undefined} data-testid="wide-art">
+      {!flat && <img src={src} alt="" aria-hidden="true" loading={lazy ? "lazy" : undefined} className="absolute inset-0 h-full w-full scale-125 object-cover blur-2xl brightness-75" />}
+      <img src={src} alt="" loading={lazy ? "lazy" : undefined} onLoad={look} className="relative h-full w-full object-contain" />
+    </span>
+  );
+}
+
+/** Where Listen or See the show goes, when it's a page of ours: their handle, and the episode's key if it names one. */
+function ourShowPage(url: string | null | undefined): { handle: string; key: string } | null {
+  try {
+    const u = new URL(url ?? "");
+    if (!/(^|\.)militaryvoices\.(io|ai)$/.test(u.hostname)) return null;
+    const m = /^\/([\w-]+)(?:\/show\/[^/]*-(h\d+))?\/?$/.exec(u.pathname);
+    return m ? { handle: m[1], key: m[2] ?? "" } : null;
+  } catch { return null; }
+}
+/** A picture that came from their podcast (not one they chose for the event itself). */
+const fromPodcast = (image: string) => !image || /\/podcast-art\/|\/api\/public\/episode-art\//.test(image);
+/** A picture made for one episode, not the show's cover. */
+const episodesOwn = (image: string) => /\/episode-[\w-]+\.\w+$|\/api\/public\/episode-art\//.test(image);
+type ShowPictures = { show: { title: string; artworkUrl: string } | null; episodes: { key: string; artworkUrl: string }[] };
 
 /** The next week MilitaryVoices Radio is on air (Andrew, 21 Nov 2026): Mon 7 – Fri 11 Dec, 7 am – 10 pm ET. Shown until its days are in the schedule. */
 /** Radio launch week, Mon 16 – Fri 20 Nov 2026 (never "the Marathon"). */
@@ -43,7 +98,23 @@ export default function Events() {
   const radioOn = useRadioSwitch() === "on";
   const zone = detectLocalTimeZone();
   // Only member, lineup and show events; the legacy MV-run featured events stay off the public list (PM, 22 Dec).
-  const items: Item[] = (events ?? []).filter(onPublicCalendar).map((e) => {
+  const listed = (events ?? []).filter(onPublicCalendar);
+  // A show event keeps a copy of the picture from the day it was added. Ask their show page for the one that episode (or
+  // show) has now, so the calendar and their website show the same one. Read only; nothing about the event changes.
+  const handles = Array.from(new Set(listed.filter((e) => showEventCta(e.occasion)).map((e) => ourShowPage(e.joinUrl)?.handle).filter((h): h is string => !!h)));
+  const shows = useQueries({ queries: handles.map((h) => ({ queryKey: [`/api/public/site/${h}`], retry: false, staleTime: 60_000 })) });
+  const pictureOf = (e: PublicEvent): { image: string; waiting?: boolean } => {
+    const page = ourShowPage(e.joinUrl);
+    if (!page || !fromPodcast(e.imageUrl)) return { image: e.imageUrl };
+    const q = shows[handles.indexOf(page.handle)];
+    if (q?.isLoading) return { image: e.imageUrl, waiting: true };
+    const site = q?.data as ShowPictures | null | undefined;
+    const now = page.key ? site?.episodes?.find((x) => x.key === page.key)?.artworkUrl : site?.show?.title === e.tagline ? site?.show?.artworkUrl : "";
+    // Their site has only the show's cover for it now: the guest's picture this event already has is the better one.
+    if (page.key && now === site?.show?.artworkUrl && episodesOwn(e.imageUrl)) return { image: e.imageUrl };
+    return { image: now || e.imageUrl };
+  };
+  const items: Item[] = listed.map((e) => {
     const start = new Date(e.startAtUtc);
     const slug = e.isFeatured ? "" : e.slug;
     if (e.kind) {
@@ -54,7 +125,7 @@ export default function Events() {
       const cta = showEventCta(e.occasion);
       if (cta) {
         return {
-          key: e.slug, title: e.name, tagline: e.description.split("\n")[0].slice(0, 180), image: e.imageUrl, start, end: new Date(endIso),
+          key: e.slug, title: e.name, tagline: e.description.split("\n")[0].slice(0, 180), ...pictureOf(e), start, end: new Date(endIso),
           // The time stays on one line on a phone ("4:00–5:00 PM ET", never a lone "ET").
           when: `${eventDay(e.startAtUtc, tz)} · ${eventTimes(e.startAtUtc, endIso, tz).replace(/ /g, "\u00a0").replace(/–/g, "\u2060–\u2060")}`, short: eventDay(e.startAtUtc, tz), zone: tz,
           href: `/event/${e.slug}`, ctaHref: e.joinUrl || undefined, cta, where: e.tagline ? `${e.tagline} · Online` : "Online", square: true,
@@ -139,9 +210,9 @@ export default function Events() {
           ) : (
             upcoming.map((item) => (
               <article key={item.key} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`event-${item.key}`}>
-                <Link href={item.href} className="block h-40 overflow-hidden bg-[#000741] sm:h-auto sm:aspect-video">
-                  {item.image ? (
-                    <img src={item.image} alt="" className={`h-full w-full transition-transform duration-500 group-hover:scale-[1.03] ${item.square ? "object-contain py-2" : "object-cover"}`} />
+                <Link href={item.href} className={`block overflow-hidden bg-[#000741] ${item.square ? "aspect-video" : "h-40 sm:h-auto sm:aspect-video"}`}>
+                  {item.waiting ? null : item.image ? (
+                    item.square ? <WideArt key={item.image} src={item.image} /> : <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
                   ) : item.zone ? (
                     // No artwork: the date, in the event's own zone.
                     <span className="flex h-full w-full flex-col items-center justify-center text-white" style={{ background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" }}>
@@ -192,8 +263,8 @@ export default function Events() {
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
               {past.map((item) => (
                 <Link key={item.key} href={item.href} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`past-${item.key}`}>
-                  <span className="block h-40 overflow-hidden bg-[#000741] sm:h-auto sm:aspect-video">
-                    {item.image && <img src={item.image} alt="" loading="lazy" className={`h-full w-full transition-transform duration-500 group-hover:scale-[1.03] ${item.square ? "object-contain py-2" : "object-cover"}`} />}
+                  <span className={`block overflow-hidden bg-[#000741] ${item.square ? "aspect-video" : "h-40 sm:h-auto sm:aspect-video"}`}>
+                    {item.waiting || !item.image ? null : item.square ? <WideArt key={item.image} src={item.image} lazy /> : <img src={item.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />}
                   </span>
                   <span className="flex flex-1 flex-col p-3 sm:p-4">
                     <span className="text-xs text-muted-foreground">{item.short ?? item.when}</span>
