@@ -179,7 +179,7 @@ export function Shortcuts({ catalog, defaults, next, pinned, offer = [] }: { cat
   const card = (s: Shortcut, opts: { next?: boolean; slot?: boolean; pinned?: boolean } = {}) => {
     const dragging = ghost?.key === s.key;
     if (dragging) {
-      return <div key={s.key} ref={(el) => { if (el) els.current.set(s.key, el); else els.current.delete(s.key); }} className="h-16 rounded-2xl border-2 border-dashed border-[#053877]/35 bg-[#053877]/[0.04]" aria-hidden />;
+      return <div key={s.key} ref={(el) => { if (el) els.current.set(s.key, el); else els.current.delete(s.key); }} className="h-full min-h-16 rounded-2xl border-2 border-dashed border-[#053877]/35 bg-[#053877]/[0.04]" aria-hidden />;
     }
     const fixed = opts.next || opts.pinned;
     const canDrag = !readOnly && !fixed;
@@ -195,26 +195,26 @@ export function Shortcuts({ catalog, defaults, next, pinned, offer = [] }: { cat
           }}
           onContextMenu={canDrag ? (e) => e.preventDefault() : undefined}
           aria-expanded={s.expands ? !!s.active : undefined}
-          className={`group flex h-16 w-full select-none items-center gap-2 sm:gap-2.5 lg:gap-2 rounded-2xl bg-card px-2 py-2.5 text-left shadow-sm sm:px-3 lg:px-2.5 transition-colors hover:bg-muted/40 [-webkit-touch-callout:none] ${opts.pinned ? "border-2 border-teal-700 bg-gradient-to-br from-teal-50 to-card to-60% dark:border-teal-400 dark:from-teal-950/40" : opts.next || s.active ? "border-2 border-[#053877] dark:border-[#8ab4f8]" : "border border-border"} ${s.active ? "shadow-[0_6px_18px_rgba(5,56,119,0.14)]" : ""} ${canDrag ? "lg:cursor-grab" : ""} ${canDrag ? "pr-6 sm:pr-7" : ""} ${editing && canDrag ? "touch-none" : ""}`}
+          className={`group flex h-full min-h-16 w-full select-none items-center gap-2 sm:gap-2.5 lg:gap-2 rounded-2xl bg-card px-2 py-1.5 text-left max-[359px]:gap-1.5 max-[359px]:px-1.5 sm:py-2.5 shadow-sm sm:px-3 lg:px-2.5 transition-colors hover:bg-muted/40 [-webkit-touch-callout:none] ${opts.pinned ? "border-2 border-teal-700 bg-gradient-to-br from-teal-50 to-card to-60% dark:border-teal-400 dark:from-teal-950/40" : opts.next || s.active ? "border-2 border-[#053877] dark:border-[#8ab4f8]" : "border border-border"} ${s.active ? "shadow-[0_6px_18px_rgba(5,56,119,0.14)]" : ""} ${canDrag ? "lg:cursor-grab" : ""} ${canDrag ? "pr-6 max-[359px]:pr-5 sm:pr-7" : ""} ${editing && canDrag ? "touch-none" : ""}`}
           data-testid={fixed ? s.key : `door-${s.key}`}
         >
           <span className="relative shrink-0">
-            <Art3D name={s.art} size={36} className="h-8 w-8 sm:h-9 sm:w-9 lg:h-7 lg:w-7" />
+            <Art3D name={s.art} size={36} className="h-8 w-8 max-[359px]:h-6 max-[359px]:w-6 sm:h-9 sm:w-9 lg:h-7 lg:w-7" />
             {!!s.badge && <span className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#F0A71F] px-1 text-[10.5px] font-bold leading-none text-[#053877] ring-2 ring-card tabular-nums" data-testid={`shortcut-badge-${s.key}`}>{s.badge}</span>}
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1.5 text-sm font-semibold leading-tight text-foreground lg:text-[13px]">
-              {/* Two lines on a phone, so a longer name ("Your Social Bio Link") isn't cut off. */}
-              <span className="line-clamp-2 min-w-0 sm:line-clamp-1">{s.title}</span>
+              {/* Both lines of words wrap, evenly, rather than being cut off (PM, 25 Dec). */}
+              <span className="line-clamp-2 min-w-0 [text-wrap:balance] max-[359px]:line-clamp-3">{s.title}</span>
               {s.tag && <span className="shrink-0 rounded-full bg-[#F0A71F]/20 px-1.5 py-px text-[10px] font-semibold leading-4 text-[#8a5a00] dark:text-[#F0A71F]">{s.tag}</span>}
             </span>
-            <span className="mt-0.5 block truncate text-xs leading-snug text-muted-foreground lg:text-[11.5px]">
+            <span className="mt-0.5 line-clamp-3 text-xs leading-snug text-muted-foreground [text-wrap:balance] lg:text-[11.5px]">
               {s.score != null && <span className="mr-1.5 inline-block rounded-full bg-green-100 px-1.5 text-[10.5px] font-bold leading-4 text-green-800 dark:bg-green-900/50 dark:text-green-200" title="Audience credibility, out of 100">{s.score}</span>}
               {s.phoneHint ? <><span className="sm:hidden">{s.phoneHint}</span><span className="hidden sm:inline">{s.hint}</span></> : s.hint}
             </span>
           </span>
           {/* The grip always shows, on a phone too (Andrew, 18 Dec: "always show the drag and drop icon"). Quiet until hover. */}
-          {canDrag && <GripVertical className="absolute right-1.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60 transition-colors group-hover:text-muted-foreground" aria-hidden data-testid={`shortcut-grip-${s.key}`} />}
+          {canDrag && <GripVertical className="absolute right-1.5 max-[359px]:right-0.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/60 transition-colors group-hover:text-muted-foreground" aria-hidden data-testid={`shortcut-grip-${s.key}`} />}
         </button>
         {editing && !fixed && (
           <button type="button" onClick={() => remove(s.key)} aria-label={`Remove ${s.title}`} className="absolute -right-2 -top-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-slate-700 text-white shadow ring-2 ring-background hover:bg-slate-900" data-testid={`shortcut-remove-${s.key}`}>
@@ -231,7 +231,7 @@ export function Shortcuts({ catalog, defaults, next, pinned, offer = [] }: { cat
   // Three rows of five at most, Your Discovery included; once they're full, "Add a shortcut" goes.
   const canAdd = !readOnly && order.length < max && filled < TILES_MAX;
   const addTile = (
-    <button type="button" onClick={() => setPicking(true)} className="flex h-16 w-full items-center gap-2.5 whitespace-nowrap rounded-2xl border-[1.5px] border-dashed border-border px-3 py-2.5 text-left text-sm font-semibold lg:gap-2 lg:px-2.5 lg:text-[13px] text-[#053877] hover:border-[#053877]/50 hover:bg-[#053877]/[0.03] dark:text-[#8ab4f8]" data-testid="shortcut-add">
+    <button type="button" onClick={() => setPicking(true)} className="flex h-full min-h-16 w-full items-center gap-2.5 whitespace-nowrap rounded-2xl border-[1.5px] border-dashed border-border px-3 py-2.5 text-left text-sm font-semibold lg:gap-2 lg:px-2.5 lg:text-[13px] text-[#053877] hover:border-[#053877]/50 hover:bg-[#053877]/[0.03] dark:text-[#8ab4f8]" data-testid="shortcut-add">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#053877]/[0.08] dark:bg-white/10 lg:h-7 lg:w-7 lg:rounded-lg"><Plus className="h-5 w-5 lg:h-4 lg:w-4" /></span>
       Add a shortcut
     </button>

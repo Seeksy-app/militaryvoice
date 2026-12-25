@@ -31,12 +31,12 @@ export function useYourDiscoveryCard({ enabled, onOpen, onConnect }: { enabled: 
   if (!enabled) return null;
   const d = q.data;
   const base = { key: "your-discovery", art: "compass" as const, title: "Your Discovery" };
-  if (d?.none) return { ...base, art: "link", hint: "Connect to see yours", go: onConnect };
+  if (d?.none) return { ...base, art: "link", hint: "Connect to see yours", phoneHint: "Connect yours", go: onConnect };
   if (d?.cached && d.credibility != null) {
     const f = d.followers != null ? compact(d.followers) : "";
-    return { ...base, score: d.credibility, hint: f ? `${f} followers` : "How brands see you", go: onOpen };
+    return { ...base, score: d.credibility, hint: f ? `${f} followers` : "How brands see you", phoneHint: f ? undefined : "Brand view", go: onOpen };
   }
-  return { ...base, hint: "See how you measure up", go: onOpen };
+  return { ...base, hint: "See how you measure up", phoneHint: "See your score", go: onOpen };
 }
 
 /** Their own nine-section profile, in a sheet over the dashboard. */

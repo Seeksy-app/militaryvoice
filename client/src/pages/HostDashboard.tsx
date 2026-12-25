@@ -1830,16 +1830,16 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                         if (withDrafts.length === 1 && withDrafts[0].show?.id) { try { sessionStorage.setItem(OPEN_SHOW_KEY, String(withDrafts[0].show.id)); } catch { /* fine */ } }
                         goTo("podcast");
                       } }] : []),
-                      { key: "clips", art: "wand", title: "Pōstify", hint: "Pōstify an episode", go: () => goTo("postify") },
+                      { key: "clips", art: "wand", title: "Pōstify", hint: "Pōstify an episode", phoneHint: "Make clips", go: () => goTo("postify") },
                       { key: "live", art: "video", title: "Go live", hint: "Studio or OBS", go: () => setLiveOpen((v) => !v), active: liveOpen, expands: true },
                       { key: "page", art: "globe", title: "Your Social Bio Link", hint: "Edit your page", go: () => goTo("page") },
-                      { key: "downloads", art: "chart", title: "Podcast stats", hint: "Downloads, listens", go: () => goTo("podcaststats") },
+                      { key: "downloads", art: "chart", title: "Podcast stats", hint: "Downloads, listens", phoneHint: "Downloads", go: () => goTo("podcaststats") },
                       { key: "library", art: "books", title: "Library", hint: "Your recordings", go: () => goTo("recordings") },
-                      { key: "social", art: "megaphone", title: "Social", hint: "Post everywhere", go: () => goTo("social") },
-                      { key: "calendar", art: "calendar", title: "Calendar", hint: "Your week of posts", go: () => goTo("calendar") },
-                      { key: "social-stats", art: "trend", title: "Rate card", hint: "What sponsors see", go: () => goTo("analytics") },
-                      ...(hidden.has("fans") ? [] : [{ key: "email", art: "mail" as const, title: "Audience", hint: "Email your subscribers", go: () => goTo("fans") }]),
-                      ...(hidden.has("discovery") ? [] : [{ key: "discovery", art: "compass" as const, title: "Search profiles", hint: "Creators, sponsors", go: () => goTo("discovery") }]),
+                      { key: "social", art: "megaphone", title: "Social", hint: "Post everywhere", phoneHint: "Write a post", go: () => goTo("social") },
+                      { key: "calendar", art: "calendar", title: "Calendar", hint: "Your week of posts", phoneHint: "Your week", go: () => goTo("calendar") },
+                      { key: "social-stats", art: "trend", title: "Rate card", hint: "What sponsors see", phoneHint: "For sponsors", go: () => goTo("analytics") },
+                      ...(hidden.has("fans") ? [] : [{ key: "email", art: "mail" as const, title: "Audience", hint: "Email your subscribers", phoneHint: "Send email", go: () => goTo("fans") }]),
+                      ...(hidden.has("discovery") ? [] : [{ key: "discovery", art: "compass" as const, title: "Search profiles", hint: "Creators, sponsors", phoneHint: "Find people", go: () => goTo("discovery") }]),
                       // Brands (Andrew, 4 Dec: "Add Brands to shortcuts"): Podcast Settings → Sponsors, at "Brands that fit your show".
                       ...(podcasting && brandsFit?.on ? [{ key: "brands", art: "handshake" as const, title: "Brands", hint: "Sponsors that fit your show", phoneHint: "Sponsors that fit", go: () => {
                         const first = main?.id;
@@ -1849,8 +1849,8 @@ export default function HostDashboard({ tab }: { tab?: string } = {}) {
                         } catch { /* fine */ }
                         goTo("podcast");
                       } }] : []),
-                      ...(!planner ? [{ key: "events", art: "party" as const, title: "Events", hint: "Yours and others", go: () => goTo("myevents") }] : []),
-                      { key: "studio", art: "tv", title: "Studios", hint: "Record or go live", go: () => goTo("studio") },
+                      ...(!planner ? [{ key: "events", art: "party" as const, title: "Events", hint: "Yours and others", phoneHint: "See events", go: () => goTo("myevents") }] : []),
+                      { key: "studio", art: "tv", title: "Studios", hint: "Record or go live", phoneHint: "Record, go live", go: () => goTo("studio") },
                     ];
                     const next: Shortcut | null = step ? { key: `todo-${step.key}`, art: "sparkles", title: step.label, tag: step.tag, hint: "Your next step", go: () => goToStep(step) } : null;
                     return (
