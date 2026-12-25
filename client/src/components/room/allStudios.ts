@@ -11,7 +11,9 @@ export function useAllStudios(kit: RoomKit) {
   const host = useIsHost();
   const { toast } = useToast();
   const q = useSetups(null, host);
-  const can = host && !!q.data?.setups.some((s) => !s.auto && !s.active);
+  // Their studios under any show, less the one that's open if it's among them.
+  const others = (q.data?.studioCount ?? 0) - (q.data?.setups.some((s) => s.active && !s.auto) ? 1 : 0);
+  const can = host && others > 0;
   const add = async (id: string) => {
     try {
       const r = await kit.toAllStudios(id);
