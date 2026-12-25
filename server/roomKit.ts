@@ -24,6 +24,7 @@ import { libraryAsset, libraryReady, registerStudioLibrary, type LibraryItem, ty
 import { personalStudios, recordings, roomAssets, roomLooks, roomMarks, type PersonalStudioRow, type RoomAssetRow } from "../shared/schema.js";
 import { AWAY_MESSAGE, BOX_LIMIT, BOX_MIN, type RoomBox, type RoomAway, type RoomBoxKind } from "../shared/roomLook.js";
 import { SITE_ORIGIN } from "./origins.js";
+import { fileInUse } from "./studioSetups.js";
 
 const ORIGIN = SITE_ORIGIN;
 const SECRET = process.env.SESSION_SECRET || "dev-only-insecure-secret-change-me";
@@ -517,15 +518,21 @@ export function registerRoomKit(app: Express, requireHostSession: RequestHandler
   app.delete("/api/host/room/assets/:assetId", control, async (req, res) => {
     const s = await studioOf(me(req));
     if (!s) return res.status(404).json({ message: "Open your studio first." });
-    const [gone] = await db.delete(roomAssets).where(and(eq(roomAssets.studioId, s.id), eq(roomAssets.id, String(req.params.assetId)))).returning();
-    if (!gone) return res.status(404).json({ message: "No such file." });
-    // Out of the look wherever it was used.
-    for (let i = 0; i < 3; i++) {
+    const id = String(req.params.assetId), theirs = and(eq(roomAssets.studioId, s.id), eq(roomAssets.id, id));
+    if (!(await db.select({ id: roomAssets.id }).from(roomAssets).where(theirs).limit(1)).length) return res.status(404).json({ message: "No such file." });
+    // Media is per studio (Andrew via PM, 25 Dec): out of the open studio wherever it was used, and only that one. The file's
+    // record goes once no saved studio uses it; while one does, it stays theirs there. The stored file is never removed here.
+    let out = false;
+    for (let i = 0; i < 3 && !out; i++) {
       const cur = await getLook(s.id);
-      if (cur.rev === 0) break;
-      const fixed = clean(cur, await assetsOf(s.id));
-      if (typeof fixed === "string" || (await saveLook(s.id, cur.rev, fixed))) break;
+      if (cur.rev === 0) { out = true; break; }
+      const rest = await assetsOf(s.id); rest.delete(id);
+      const fixed = clean(cur, rest);
+      out = typeof fixed !== "string" && !!(await saveLook(s.id, cur.rev, fixed));
     }
+    // Not out of the look (another window kept saving): the record stays, so nothing points at a missing file.
+    if (!out) return res.status(409).json({ message: "Your studio changed in another window. Try again." });
+    if (!(await fileInUse(s.id, id))) await db.delete(roomAssets).where(theirs);
     res.json({ ok: true });
   });
 

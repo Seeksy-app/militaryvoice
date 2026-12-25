@@ -881,7 +881,7 @@ On a Radio or live event day, your slot goes out from your Radio show or the gre
 There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:
 a Teleprompter: your script saves as you type, and Saved to your studio shows when it's in. Each studio keeps its own, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, what's in its teleprompter goes too, and your saved scripts stay. If your studio is open in two windows and each has different words, nothing is lost: the other words go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your script and videos ready before a show.
 b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change.
-c Your files: pictures, videos and sounds you upload stay in your studio. So does your slide deck.
+c Your files: pictures, videos and sounds you upload stay in the studio where you added them. Deleting one takes it out of that studio only. Your slide deck is kept too.
 If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again.
 9 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.

@@ -250,6 +250,16 @@ export async function scheduledSetupsOf(email: string): Promise<{ studioId: numb
   };
 }
 
+/**
+ * Is this file still in one of their saved studios, or in the slide deck? (Media is per studio: Andrew via PM, 25 Dec.) Ask
+ * once it's out of the open studio's look, which is copied into that studio's row first.
+ */
+export async function fileInUse(studioId: number, assetId: string): Promise<boolean> {
+  const has = JSON.stringify(assetId);
+  if ((await syncActive(studioId)).some((x) => JSON.stringify(x.look).includes(has))) return true;
+  return ((await storage.getSetting(`studio-deck:${studioId}`)) ?? "").includes(has);
+}
+
 /** The guests' studios of this host, for the Guest calendar. Read only. */
 export async function guestStudiosOf(email: string): Promise<{ id: string; who: string[] }[]> {
   const s = await studioOf(email.trim().toLowerCase());
