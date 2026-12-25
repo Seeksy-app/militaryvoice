@@ -55,26 +55,26 @@ export default function HelpPodcast() {
 
         <Section n={3} id="list" title="Listing your show">
           <p className="font-semibold text-foreground">Apple Podcasts</p>
-          <Step k="a" text={<>On your Podcast screen, open your show's <em>Directory</em> tab. When the list at the top is done, press <strong>List it</strong> beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.</>} />
+          <Step k="a" text={<>On your Podcast screen, open your show's <em>RSS &amp; Distribution</em> tab. When the list at the top is done, press <strong>List it</strong> beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.</>} />
           <Step k="b" text={<>Choose to add a new show with an <strong>RSS feed</strong>, and paste your feed address. It's right there in the step, with a <strong>Copy</strong> button.</>} />
           <Step k="c" text={<>Check the details and submit. Apple reviews it, usually in a day or two, and emails the owner email.</>} />
-          <Step k="d" text={<>Once it's live, paste your show's Apple link under Apple Podcasts in <em>Directory</em> and press <strong>Save link</strong>, so listeners can open it from your page and your Social Bio Link.</>} />
+          <Step k="d" text={<>Once it's live, press <strong>Steps</strong> beside Apple Podcasts, paste your show's Apple link and press <strong>Save link</strong>, so listeners can open it from your page and your Social Bio Link.</>} />
 
           <p className="mt-6 font-semibold text-foreground">Spotify</p>
-          <Step k="a" text={<>Press <strong>List it</strong> beside Spotify in <em>Directory</em>, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.</>} />
+          <Step k="a" text={<>Press <strong>List it</strong> beside Spotify in <em>RSS &amp; Distribution</em>, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.</>} />
           <Step k="b" text={<>Choose to add a podcast you already host somewhere else, and paste your feed address (press <strong>Copy</strong> beside it in the step).</>} />
           <Step k="c" text={<>Spotify emails a code to your owner email. Enter it, check the details, and submit. It's usually live within hours.</>} />
-          <Step k="d" text={<>Paste the Spotify link under Spotify in <em>Directory</em> and press <strong>Save link</strong>. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.</>} />
+          <Step k="d" text={<>Press <strong>Steps</strong> beside Spotify, paste the Spotify link and press <strong>Save link</strong>. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.</>} />
         </Section>
 
         <Section n={4} id="youtube" title="Your episodes on YouTube">
-          <p>There are two ways to put your show on YouTube. Pick one on the Podcast screen, in <em>Directory</em>, under <strong>YouTube</strong>. Doing both puts every episode on your channel&nbsp;twice.</p>
+          <p>There are two ways to put your show on YouTube. Pick one on the Podcast screen: in <em>RSS &amp; Distribution</em>, press <strong>Manage</strong> (or <strong>Set up</strong>) beside <strong>YouTube &amp; YouTube Music</strong>. Doing both puts every episode on your channel&nbsp;twice.</p>
 
           <p className="mt-6 font-semibold text-foreground">Post my videos</p>
           <p className="mt-2">Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the <strong>Social media post</strong> screen. When you publish, the YouTube box is checked for you: uncheck it to keep that one off, and pick <strong>Public</strong> or <strong>Unlisted</strong> (only people with the link can see it). An episode set for later goes up at its&nbsp;time.</p>
 
           <p className="mt-6 font-semibold text-foreground">Audio only</p>
-          <p className="mt-2">YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under <strong>YouTube</strong> in <em>Directory</em>, with a Copy button). New episodes go up on their own, and we post no&nbsp;videos.</p>
+          <p className="mt-2">YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under <strong>YouTube &amp; YouTube Music</strong> in <em>RSS &amp; Distribution</em>, with a Copy button). New episodes go up on their own, and we post no&nbsp;videos.</p>
 
           <p className="mt-6 font-semibold text-foreground">The YouTube list</p>
           <p className="mt-2">With Post my videos, each video episode says where it stands, with at most one button:</p>

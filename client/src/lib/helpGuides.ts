@@ -254,16 +254,16 @@ export const HELP_GUIDES: HelpGuide[] = [
     before: ["Your show is hosted here, with at least one episode out."],
     steps: [
       { text: "In the menu, press **Podcast**.", shot: "list-on-apple-and-spotify-1.webp", alt: "The menu with Podcast highlighted" },
-      { text: "Press the **Directory** tab.", shot: "list-on-apple-and-spotify-2.webp", alt: "Your show's tabs, with Directory highlighted" },
-      { text: "Press **List it** beside Apple Podcasts.", shot: "list-on-apple-and-spotify-3.webp", alt: "The Apple Podcasts row, with List it highlighted" },
+      { text: "Press the **RSS & Distribution** tab.", shot: "list-on-apple-and-spotify-2.webp", alt: "Your show's tabs, with RSS & Distribution highlighted" },
+      { text: "Press **List it** beside Apple Podcasts.", shot: "list-on-apple-and-spotify-3.webp", alt: "The Apple Podcasts card, with List it highlighted" },
       { text: "Press **Open Apple Podcasts**. We copy your feed address for you.", shot: "list-on-apple-and-spotify-4.webp", alt: "Apple's three steps, with Open Apple Podcasts highlighted" },
       { text: "On Apple's page, sign in with your Apple ID. Choose to add a show with an **RSS feed**, paste your feed, and submit. Apple checks it, usually in a day or two.", external: true },
-      { text: "Once Apple says it's live, paste your show's Apple link in the box and press **Save link**. It shows on your Social Bio Link too.", shot: "list-on-apple-and-spotify-6.webp", alt: "The box for your Apple link, with Save link highlighted" },
-      { text: "Now press **List it** beside Spotify and do the same. Spotify emails a code to your owner email: type it in. It's usually live within a few hours.", shot: "list-on-apple-and-spotify-7.webp", alt: "The Spotify row, with List it highlighted" },
+      { text: "Once Apple says it's live, press **Steps** beside Apple Podcasts. Paste your show's Apple link in the box and press **Save link**. It shows on your Social Bio Link too.", shot: "list-on-apple-and-spotify-6.webp", alt: "The box for your Apple link, with Save link highlighted" },
+      { text: "Now press **List it** beside Spotify and do the same. Spotify emails a code to your owner email: type it in. It's usually live within a few hours.", shot: "list-on-apple-and-spotify-7.webp", alt: "The Spotify card, with List it highlighted" },
     ],
     problems: [
-      ["The tab says **Directory · to do**", "Your show needs a few things before the apps take it. The list at the top of **Directory** says what's left."],
-      ["Spotify's code didn't come", "It goes to your show's owner email. Check it under **Settings**, and look in spam."],
+      ["The tab says **RSS & Distribution · to do**", "Your show needs a few things before the apps take it. The list at the top of **RSS & Distribution** says what's left."],
+      ["Spotify's code didn't come", "It goes to your show's owner email, shown under your feed on **RSS & Distribution**. Look in spam too."],
       ["Apple turned it down", "Apple's email says why. Fix it in **Settings**, then submit again on Apple's page."],
     ],
     related: [
@@ -271,7 +271,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { title: "Move your podcast to or from another host", href: "/help/podcast#move" },
       { title: "Add your Spotify numbers", href: "/help/spotify-stats" },
     ],
-    screens: ["Podcast: Directory"],
+    screens: ["Podcast: RSS & Distribution"],
   },
   {
     slug: "upload-a-video",
@@ -640,15 +640,16 @@ export const HELP_GUIDES: HelpGuide[] = [
     before: ["To post your videos, connect your YouTube channel once. See [Connect your YouTube channel](/help/connect-youtube)."],
     steps: [
       { text: "In the menu, press **Podcast**.", shot: "show-on-youtube-1.webp", alt: "The menu, with Podcast highlighted" },
-      { text: "Press **Directory**.", shot: "show-on-youtube-2.webp", alt: "Your podcast, with the Directory tab highlighted" },
-      { text: "Under **YouTube**, pick **Post my videos** or **Audio only**. Pick one: doing both puts every episode on your channel twice.", shot: "show-on-youtube-3.webp", alt: "The YouTube box, with Post my videos and Audio only highlighted" },
+      { text: "Press **RSS & Distribution**.", shot: "show-on-youtube-2.webp", alt: "Your podcast, with the RSS & Distribution tab highlighted" },
+      { text: "Beside **YouTube & YouTube Music**, press **Manage**. With no channel connected yet, the button says **Set up**.", shot: "show-on-youtube-6.webp", alt: "The YouTube & YouTube Music card, with its button highlighted" },
+      { text: "Pick **Post my videos** or **Audio only**. Pick one: doing both puts every episode on your channel twice.", shot: "show-on-youtube-3.webp", alt: "Post my videos and Audio only, highlighted" },
       { text: "With **Post my videos**, each episode made from a video goes to your channel when you publish it, with its title, notes and picture.", shot: "show-on-youtube-4.webp", alt: "Post my videos picked, with what happens to your episodes highlighted" },
       { text: "With **Audio only**, press **Copy** beside your feed, then **Open YouTube Studio**.", shot: "show-on-youtube-5.webp", alt: "Audio only picked, with Open YouTube Studio and Copy highlighted" },
       { text: "In YouTube Studio, press **Create**, then **New podcast**, and submit an RSS feed. Paste your feed and confirm with the code YouTube emails you.", external: true },
     ],
     problems: [
       ["It says **Connect your YouTube channel first**", "Press **Connect YouTube** and add your channel, then come back."],
-      ["Episodes show up on your channel twice", "You set up both ways. Keep one: pick it under **YouTube**, and remove the other in YouTube Studio."],
+      ["Episodes show up on your channel twice", "You set up both ways. Keep one: pick it under **YouTube & YouTube Music**, and remove the other in YouTube Studio."],
       ["You deleted an episode, but it's still on YouTube", "Deleting it here doesn't touch YouTube. Remove it in YouTube Studio."],
     ],
     related: [
@@ -656,7 +657,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { title: "Get your podcast on Apple Podcasts and Spotify", href: "/help/list-on-apple-and-spotify" },
       { title: "Host your podcast", href: "/help/host-your-podcast" },
     ],
-    screens: ["Podcast → Directory → YouTube"],
+    screens: ["Podcast → RSS & Distribution → YouTube"],
   },
   {
     slug: "email-your-fans",

@@ -1930,7 +1930,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Put your podcast on YouTube Pick one of two ways: we post each video episode to your channel, or YouTube makes an audio show from your feed. 6 steps",
+    "Put your podcast on YouTube Pick one of two ways: we post each video episode to your channel, or YouTube makes an audio show from your feed. 7 steps",
     "/help/show-on-youtube"
    ],
    [
@@ -3674,7 +3674,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "2 Step 2: Press the Directory tab."
+    "2 Step 2: Press the RSS & Distribution tab."
    ],
    [
     "li",
@@ -3690,7 +3690,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "6 Step 6: Once Apple says it's live, paste your show's Apple link in the box and press Save link. It shows on your Social Bio Link too."
+    "6 Step 6: Once Apple says it's live, press Steps beside Apple Podcasts. Paste your show's Apple link in the box and press Save link. It shows on your Social Bio Link too."
    ],
    [
     "li",
@@ -3702,11 +3702,11 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dt",
-    "The tab says Directory · to do"
+    "The tab says RSS & Distribution · to do"
    ],
    [
     "dd",
-    "Your show needs a few things before the apps take it. The list at the top of Directory says what's left."
+    "Your show needs a few things before the apps take it. The list at the top of RSS & Distribution says what's left."
    ],
    [
     "dt",
@@ -3714,7 +3714,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "It goes to your show's owner email. Check it under Settings, and look in spam."
+    "It goes to your show's owner email, shown under your feed on RSS & Distribution. Look in spam too."
    ],
    [
     "dt",
@@ -5578,23 +5578,27 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "2 Step 2: Press Directory."
+    "2 Step 2: Press RSS & Distribution."
    ],
    [
     "li",
-    "3 Step 3: Under YouTube, pick Post my videos or Audio only. Pick one: doing both puts every episode on your channel twice."
+    "3 Step 3: Beside YouTube & YouTube Music, press Manage. With no channel connected yet, the button says Set up."
    ],
    [
     "li",
-    "4 Step 4: With Post my videos, each episode made from a video goes to your channel when you publish it, with its title, notes and picture."
+    "4 Step 4: Pick Post my videos or Audio only. Pick one: doing both puts every episode on your channel twice."
    ],
    [
     "li",
-    "5 Step 5: With Audio only, press Copy beside your feed, then Open YouTube Studio."
+    "5 Step 5: With Post my videos, each episode made from a video goes to your channel when you publish it, with its title, notes and picture."
    ],
    [
     "li",
-    "6 Step 6: In YouTube Studio, press Create, then New podcast, and submit an RSS feed. Paste your feed and confirm with the code YouTube emails you."
+    "6 Step 6: With Audio only, press Copy beside your feed, then Open YouTube Studio."
+   ],
+   [
+    "li",
+    "7 Step 7: In YouTube Studio, press Create, then New podcast, and submit an RSS feed. Paste your feed and confirm with the code YouTube emails you."
    ],
    [
     "h2",
@@ -5614,7 +5618,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "dd",
-    "You set up both ways. Keep one: pick it under YouTube, and remove the other in YouTube Studio."
+    "You set up both ways. Keep one: pick it under YouTube & YouTube Music, and remove the other in YouTube Studio."
    ],
    [
     "dt",
@@ -6804,7 +6808,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a On your Podcast screen, open your show's Directory tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID."
+    "a On your Podcast screen, open your show's RSS & Distribution tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID."
    ],
    [
     "p",
@@ -6816,7 +6820,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Once it's live, paste your show's Apple link under Apple Podcasts in Directory and press Save link, so listeners can open it from your page and your Social Bio Link."
+    "d Once it's live, press Steps beside Apple Podcasts, paste your show's Apple link and press Save link, so listeners can open it from your page and your Social Bio Link."
    ],
    [
     "p",
@@ -6824,7 +6828,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "a Press List it beside Spotify in Directory, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in."
+    "a Press List it beside Spotify in RSS & Distribution, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in."
    ],
    [
     "p",
@@ -6836,7 +6840,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "d Paste the Spotify link under Spotify in Directory and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way."
+    "d Press Steps beside Spotify, paste the Spotify link and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way."
    ],
    [
     "h2",
@@ -6844,7 +6848,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directory, under YouTube. Doing both puts every episode on your channel twice."
+    "There are two ways to put your show on YouTube. Pick one on the Podcast screen: in RSS & Distribution, press Manage (or Set up) beside YouTube & YouTube Music. Doing both puts every episode on your channel twice."
    ],
    [
     "p",
@@ -6860,7 +6864,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directory, with a Copy button). New episodes go up on their own, and we post no videos."
+    "YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube & YouTube Music in RSS & Distribution, with a Copy button). New episodes go up on their own, and we post no videos."
    ],
    [
     "p",
@@ -7360,7 +7364,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Your files: pictures, videos and sounds you upload stay in the studio where you added them. Deleting one takes it out of that studio only. To have one in every studio, tick Add to all studios before you choose the file. For a video you already have, pick Add to all studios from the menu under its name. After you add a logo or background, a short note offers the same. Your slide deck is kept too."
+    "c Your files: pictures, videos and sounds you upload stay in the studio where you added them. Deleting one takes it out of that studio only. To have one in every studio, check Add to all studios before you choose the file. For a video you already have, pick Add to all studios from the menu under its name. After you add a logo or background, a short note offers the same. Your slide deck is kept too."
    ],
    [
     "p",

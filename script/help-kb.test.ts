@@ -29,7 +29,7 @@ test("only Ask Alex rows close the loop", () => {
 
 test("the guest-name fix and 'where's my episode on YouTube' are in what Alex knows, with a page to send them to", () => {
   assert.match(KNOWLEDGE, /Fix a misspelled name \(help at \/help\/podcast#fix-name; Alex can point to it, guide target "fix-name"\)/);
-  assert.match(KNOWLEDGE, /YouTube is one choice per show, in Podcast > Directory > YouTube/);
+  assert.match(KNOWLEDGE, /YouTube is one choice per show, in Podcast > RSS & Distribution/);
   const p = systemPromptForTest();
   assert.match(p, /- fix-name: Put a guest's name right everywhere in one episode/);
   assert.match(p, /- youtube: /);

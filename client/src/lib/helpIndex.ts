@@ -51,7 +51,7 @@ export const HELP_INDEX: HelpEntry[] = [
   },
   {
     title: "Get your podcast on Apple Podcasts and Spotify",
-    summary: "Podcast, Directory, List it: copy your feed into Apple and Spotify once, then Save link. New episodes go out on their own.",
+    summary: "Podcast, RSS & Distribution, List it: copy your feed into Apple and Spotify once, then Save link. New episodes go out on their own.",
     href: "/help/list-on-apple-and-spotify",
     keywords: "podcast hosting rss feed apple podcasts spotify list submit connect creators directory cover art description owner email category publish",
     audience: "podcasters",

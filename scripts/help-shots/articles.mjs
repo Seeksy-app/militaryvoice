@@ -441,7 +441,7 @@ const findAGuest = {
 };
 
 // ---- Batch 2 ------------------------------------------------------------------------------------------------------
-// Get your show on Apple Podcasts and Spotify: the Directory tab. "Open Apple Podcasts" is marked, never pressed (it
+// Get your show on Apple Podcasts and Spotify: the RSS & Distribution tab. "Open Apple Podcasts" is marked, never pressed (it
 // opens Apple's site and marks the show submitted); the submitted state comes from the show's own directories field.
 let dirs = "{}";
 const listOnApple = {
@@ -451,7 +451,7 @@ const listOnApple = {
     dirs = "{}";
     await go("/host/dashboard/podcast");
     await shoot("list-on-apple-and-spotify-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
-    const tab = page.getByRole("tab", { name: /^Directory/ });
+    const tab = page.getByRole("tab", { name: /^RSS & Distribution/ });
     await shoot("list-on-apple-and-spotify-2.webp", { area: { x: 270, y: 0, width: 760, height: 230 }, marks: await mark(tab) });
     await tab.click();
     const apple = page.getByTestId("hosting-dir-apple");
@@ -459,27 +459,35 @@ const listOnApple = {
     await apple.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     const row = async (l, below = 0) => { const b = await l.boundingBox(); return { x: b.x, y: b.y - 60, width: b.width, height: b.height + 60 + below }; };
-    await shoot("list-on-apple-and-spotify-3.webp", { area: await row(apple, 70), marks: await mark(page.getByTestId("hosting-dir-list-apple")) });
+    // An app's steps open in the row under its card, across both columns: crop to the two together.
+    const open = async (l, panel) => { const a = await l.boundingBox(), b = await panel.boundingBox(); const x = Math.min(a.x, b.x); return { x, y: a.y - 16, width: Math.max(a.x + a.width, b.x + b.width) - x, height: b.y + b.height - a.y + 32 }; };
+    const panel = page.getByTestId("hosting-dir-panel-apple"), spotify = page.getByTestId("hosting-dir-spotify");
+    // Two cards to a line on a computer: crop to the pair, so nothing beside them shows half.
+    const pair = async (l, r) => { const a = await l.boundingBox(), b = await r.boundingBox(); return { x: a.x - 12, y: a.y - 60, width: b.x + b.width - a.x + 24, height: a.height + 72 }; };
+    const top = async (l) => { await l.evaluate((el) => el.scrollIntoView({ block: "start" })); await page.waitForTimeout(300); };
+    await shoot("list-on-apple-and-spotify-3.webp", { area: await pair(apple, spotify), marks: await mark(page.getByTestId("hosting-dir-list-apple")) });
     // On a phone the close crop would show List it without "Apple Podcasts": take it from the phone layout instead.
     await shootPhone("list-on-apple-and-spotify-3.webp", { around: apple, marks: [page.getByTestId("hosting-dir-list-apple")] });
     await page.getByTestId("hosting-dir-list-apple").click();
     await page.getByTestId("hosting-dir-site-apple").waitFor();
-    await page.waitForTimeout(300);
-    await shoot("list-on-apple-and-spotify-4.webp", { area: await row(apple), marks: await mark(page.getByTestId("hosting-dir-site-apple")) });
+    await top(apple);
+    await shoot("list-on-apple-and-spotify-4.webp", { area: await open(apple, panel), marks: await mark(page.getByTestId("hosting-dir-site-apple")) });
 
-    // Back once Apple has it: the row opens on its own with the box for the show's Apple link.
+    // Back once Apple has it: Steps opens the box for the show's Apple link.
     dirs = JSON.stringify({ apple: { state: "submitted", url: "", at: iso(-2) } });
     await go("/host/dashboard/podcast?tab=directories");
+    await page.getByTestId("hosting-dir-list-apple").click();
     await page.getByTestId("hosting-dir-link-apple").waitFor();
     await page.getByTestId("hosting-dir-link-apple").fill("https://podcasts.apple.com/us/podcast/the-demo-show/id1000000000");
-    await apple.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
-    await shoot("list-on-apple-and-spotify-6.webp", { area: await row(apple), marks: await mark(page.getByTestId("hosting-dir-link-apple"), page.getByTestId("hosting-dir-live-apple")), phoneFocus: [1] });
-    const spotify = page.getByTestId("hosting-dir-spotify");
+    await top(apple);
+    await shoot("list-on-apple-and-spotify-6.webp", { area: await open(apple, panel), marks: await mark(page.getByTestId("hosting-dir-link-apple"), page.getByTestId("hosting-dir-live-apple")), phoneFocus: [1] });
+    // Fresh, so no other app's steps are open beside Spotify.
+    dirs = "{}";
+    await go("/host/dashboard/podcast?tab=directories");
+    await spotify.waitFor();
     await spotify.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
-    const sb = await spotify.boundingBox();
-    await shoot("list-on-apple-and-spotify-7.webp", { area: { x: sb.x, y: sb.y - 16, width: sb.width, height: sb.height + 86 }, marks: await mark(page.getByTestId("hosting-dir-list-spotify")) });
+    await shoot("list-on-apple-and-spotify-7.webp", { area: await pair(apple, spotify), marks: await mark(page.getByTestId("hosting-dir-list-spotify")) });
     await shootPhone("list-on-apple-and-spotify-7.webp", { around: spotify, marks: [page.getByTestId("hosting-dir-list-spotify")] });
   },
 };
@@ -1363,9 +1371,18 @@ const showOnYoutube = {
     ytMode = "";
     await go("/host/dashboard/podcast");
     await shoot("show-on-youtube-1.webp", { area: NAV, marks: await mark(page.getByTestId("nav-host-podcast")) });
-    const tab = page.getByRole("tab", { name: /^Directory/ });
+    const tab = page.getByRole("tab", { name: /^RSS & Distribution/ });
     await shoot("show-on-youtube-2.webp", { area: { x: 270, y: 0, width: 760, height: 230 }, marks: await mark(tab) });
     await tab.click();
+    // The choice opens under the YouTube card's Set up button.
+    const card = page.getByTestId("hosting-dir-youtube"), setUp = page.getByTestId("hosting-dir-list-youtube");
+    await card.waitFor();
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const cb = await card.boundingBox(), nb = await page.getByTestId("hosting-dir-amazon").boundingBox();
+    await shoot("show-on-youtube-6.webp", { area: { x: cb.x - 12, y: cb.y - 24, width: nb.x + nb.width - cb.x + 24, height: cb.height + 48 }, marks: await mark(setUp) });
+    await shootPhone("show-on-youtube-6.webp", { around: card, marks: [setUp] });
+    await setUp.click();
     const sec = page.getByTestId("hosting-youtube-section");
     await sec.waitFor();
     await sec.scrollIntoViewIfNeeded();

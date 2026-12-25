@@ -195,15 +195,15 @@ List your show once on each, and every new episode shows up there by itself.
 Before you start
 Your show is hosted here, with at least one episode out.
 1 Step 1: In the menu, press Podcast.
-2 Step 2: Press the Directory tab.
+2 Step 2: Press the RSS & Distribution tab.
 3 Step 3: Press List it beside Apple Podcasts.
 4 Step 4: Press Open Apple Podcasts. We copy your feed address for you.
 5 Step 5: On Apple's page, sign in with your Apple ID. Choose to add a show with an RSS feed, paste your feed, and submit. Apple checks it, usually in a day or two.
-6 Step 6: Once Apple says it's live, paste your show's Apple link in the box and press Save link. It shows on your Social Bio Link too.
+6 Step 6: Once Apple says it's live, press Steps beside Apple Podcasts. Paste your show's Apple link in the box and press Save link. It shows on your Social Bio Link too.
 7 Step 7: Now press List it beside Spotify and do the same. Spotify emails a code to your owner email: type it in. It's usually live within a few hours.
 If something goes wrong
-The tab says Directory · to do Your show needs a few things before the apps take it. The list at the top of Directory says what's left.
-Spotify's code didn't come It goes to your show's owner email. Check it under Settings, and look in spam.
+The tab says RSS & Distribution · to do Your show needs a few things before the apps take it. The list at the top of RSS & Distribution says what's left.
+Spotify's code didn't come It goes to your show's owner email, shown under your feed on RSS & Distribution. Look in spam too.
 Apple turned it down Apple's email says why. Fix it in Settings, then submit again on Apple's page.
 Related
 Host your podcast
@@ -570,14 +570,15 @@ Pick one of two ways: we post each video episode to your channel, or YouTube mak
 Before you start
 To post your videos, connect your YouTube channel once. See Connect your YouTube channel.
 1 Step 1: In the menu, press Podcast.
-2 Step 2: Press Directory.
-3 Step 3: Under YouTube, pick Post my videos or Audio only. Pick one: doing both puts every episode on your channel twice.
-4 Step 4: With Post my videos, each episode made from a video goes to your channel when you publish it, with its title, notes and picture.
-5 Step 5: With Audio only, press Copy beside your feed, then Open YouTube Studio.
-6 Step 6: In YouTube Studio, press Create, then New podcast, and submit an RSS feed. Paste your feed and confirm with the code YouTube emails you.
+2 Step 2: Press RSS & Distribution.
+3 Step 3: Beside YouTube & YouTube Music, press Manage. With no channel connected yet, the button says Set up.
+4 Step 4: Pick Post my videos or Audio only. Pick one: doing both puts every episode on your channel twice.
+5 Step 5: With Post my videos, each episode made from a video goes to your channel when you publish it, with its title, notes and picture.
+6 Step 6: With Audio only, press Copy beside your feed, then Open YouTube Studio.
+7 Step 7: In YouTube Studio, press Create, then New podcast, and submit an RSS feed. Paste your feed and confirm with the code YouTube emails you.
 If something goes wrong
 It says Connect your YouTube channel first Press Connect YouTube and add your channel, then come back.
-Episodes show up on your channel twice You set up both ways. Keep one: pick it under YouTube, and remove the other in YouTube Studio.
+Episodes show up on your channel twice You set up both ways. Keep one: pick it under YouTube & YouTube Music, and remove the other in YouTube Studio.
 You deleted an episode, but it's still on YouTube Deleting it here doesn't touch YouTube. Remove it in YouTube Studio.
 Related
 Connect your YouTube channel
@@ -882,7 +883,7 @@ On a Radio or live event day, your slot goes out from your Radio show or the gre
 There's no Save button to remember in your studio. All of this is kept for you, and it's there when you open your studio again, on any computer:
 a Teleprompter: your script saves as you type, and Saved to your studio shows when it's in. Each studio keeps its own, so you can write one show without changing another. Your saved scripts are in all your studios. If you delete a studio, what's in its teleprompter goes too, and your saved scripts stay. If your studio is open in two windows and each has different words, nothing is lost: the other words go into Scripts as Replaced notes, with the date and time, and Put it back swaps them in. See Get your script and videos ready before a show.
 b Your look: scenes, logo, backgrounds, videos, sounds and music save a moment after each change.
-c Your files: pictures, videos and sounds you upload stay in the studio where you added them. Deleting one takes it out of that studio only. To have one in every studio, tick Add to all studios before you choose the file. For a video you already have, pick Add to all studios from the menu under its name. After you add a logo or background, a short note offers the same. Your slide deck is kept too.
+c Your files: pictures, videos and sounds you upload stay in the studio where you added them. Deleting one takes it out of that studio only. To have one in every studio, check Add to all studios before you choose the file. For a video you already have, pick Add to all studios from the menu under its name. After you add a logo or background, a short note offers the same. Your slide deck is kept too.
 If a change doesn't save, you'll see Couldn't save that. Check your internet, then make the change again.
 9 Help and contact
 Email us: hello@militaryvoices.ai. We read every message and write back as soon as we can.
@@ -1123,21 +1124,21 @@ Its picture for listeners. When you had a guest, the episode shows your guest’
 Post its clips too. When an episode comes from a Library recording that has clips you haven't posted, the publish box has a Post associated clips? checkbox, next to your YouTube channel. It starts unchecked. Check it and it shows where they will go, the accounts you used on your last clip post, with a Change link to pick others. Once the episode is out (when it goes live, if you scheduled it), the clips go on your own posting queue, the first one right away and the rest one at a time. Leave it unchecked and nothing is posted: you can schedule a clip or post it right away from Social, as always.
 3 Listing your show
 Apple Podcasts
-a On your Podcast screen, open your show's Directory tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.
+a On your Podcast screen, open your show's RSS & Distribution tab. When the list at the top is done, press List it beside Apple Podcasts to see the steps. Open Apple's page from step 1 and sign in with your Apple ID.
 b Choose to add a new show with an RSS feed, and paste your feed address. It's right there in the step, with a Copy button.
 c Check the details and submit. Apple reviews it, usually in a day or two, and emails the owner email.
-d Once it's live, paste your show's Apple link under Apple Podcasts in Directory and press Save link, so listeners can open it from your page and your Social Bio Link.
+d Once it's live, press Steps beside Apple Podcasts, paste your show's Apple link and press Save link, so listeners can open it from your page and your Social Bio Link.
 Spotify
-a Press List it beside Spotify in Directory, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.
+a Press List it beside Spotify in RSS & Distribution, open Spotify for Creators from step 1 (or go to creators.spotify.com) and sign in.
 b Choose to add a podcast you already host somewhere else, and paste your feed address (press Copy beside it in the step).
 c Spotify emails a code to your owner email. Enter it, check the details, and submit. It's usually live within hours.
-d Paste the Spotify link under Spotify in Directory and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.
+d Press Steps beside Spotify, paste the Spotify link and press Save link. YouTube Music, Amazon Music, iHeartRadio, Pocket Casts and Podcast Index are listed there the same way.
 4 Your episodes on YouTube
-There are two ways to put your show on YouTube. Pick one on the Podcast screen, in Directory, under YouTube. Doing both puts every episode on your channel twice.
+There are two ways to put your show on YouTube. Pick one on the Podcast screen: in RSS & Distribution, press Manage (or Set up) beside YouTube & YouTube Music. Doing both puts every episode on your channel twice.
 Post my videos
 Each episode made from a video (an MP4 you upload, or a Library recording) goes to your YouTube channel as a video, with its title, notes and picture. Connect your channel once on the Social media post screen. When you publish, the YouTube box is checked for you: uncheck it to keep that one off, and pick Public or Unlisted (only people with the link can see it). An episode set for later goes up at its time.
 Audio only
-YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube in Directory, with a Copy button). New episodes go up on their own, and we post no videos.
+YouTube makes your show from your feed, and it shows in YouTube Music too. Open YouTube Studio, choose Create, then New podcast, then submit an RSS feed, and paste your feed (the steps are under YouTube & YouTube Music in RSS & Distribution, with a Copy button). New episodes go up on their own, and we post no videos.
 The YouTube list
 With Post my videos, each video episode says where it stands, with at most one button:
 Posts Dec 16 at 8:30 am: it goes up then. Don't post keeps it off.
