@@ -7108,7 +7108,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "c Your files: pictures, videos and sounds you upload stay in the studio where you added them. Deleting one takes it out of that studio only. Your slide deck is kept too."
+    "c Your files: pictures, videos and sounds you upload stay in the studio where you added them. Deleting one takes it out of that studio only. To have one in every studio, tick Add to all studios before you choose the file. For a video you already have, pick Add to all studios from the menu under its name. After you add a logo or background, a short note offers the same. Your slide deck is kept too."
    ],
    [
     "p",

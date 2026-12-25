@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { warmClipSound } from "./clipSound";
 import { BACKGROUNDS, LIMITS, backgroundShelf, clipSceneOf, isPresenting, sceneLive, type AssetKind, type Background, type LibraryItem, type LibrarySource, type MusicItem, type PlaySlot, type RoomKit, type SoundItem, type VideoClip } from "./look";
 import { AddFile, LogoSection, Removable, Swatch } from "./LookPanel";
+import { useAllStudios } from "./allStudios";
 import { Select } from "./Select";
 import { MediaTile } from "./ScenesPanel";
 
@@ -69,6 +70,7 @@ function Clips({ kit, airing }: { kit: RoomKit; airing: boolean }) {
   // During a show a clip takes two presses (Andrew, 25 Dec), so a stray click can't put a video in front of viewers:
   // the first asks "Play now?" for a few seconds, the second puts it on stage. Stopping one is still one press.
   const [armed, setArmed] = useState<string | null>(null);
+  const all = useAllStudios(kit);
   useEffect(() => {
     if (!armed) return;
     const t = window.setTimeout(() => setArmed(null), 4000);
@@ -106,8 +108,9 @@ function Clips({ kit, airing }: { kit: RoomKit; airing: boolean }) {
                 {on && <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-[#053877]">Playing</span>}
               </div>
               <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1 text-xs text-[#667085]">
-                <Select value={v.role} onChange={(e) => setClip(v.asset.id, { role: e.target.value as VideoClip["role"] })} aria-label="Use as" small wrap="shrink-0" className="h-6 rounded-md border border-[#e4e7ec] bg-white pl-2 text-[11px]">
+                <Select value={v.role} onChange={(e) => { if (e.target.value === "all") { void all.add(v.asset.id); return; } setClip(v.asset.id, { role: e.target.value as VideoClip["role"] }); }} aria-label="Use as" small wrap="w-[68px] shrink-0" className="h-6 rounded-md border border-[#e4e7ec] bg-white pl-2 text-[11px]">
                   <option value="">Clip</option><option value="intro">Intro</option><option value="outro">Outro</option>
+                  {all.can && <optgroup label="Your studios"><option value="all">Add to all studios</option></optgroup>}
                 </Select>
                 <span className="ml-auto flex shrink-0 items-center gap-1">
                 {/* Kept in place while the button asks, so nothing moves from under the pointer. */}
@@ -322,11 +325,17 @@ function RightsUpload({ kind, accept, kit, label: l, primary }: { kind: AssetKin
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [rights, setRights] = useState(false);
+  const all = useAllStudios(kit);
+  const [everywhere, setEverywhere] = useState(false); // Off every time: a file stays in this studio unless they say.
   const [pct, setPct] = useState<number | null>(null);
   const pick = async (f?: File) => {
     if (!f) return;
     setPct(0);
-    try { await kit.addAsset(kind, f, setPct, true); setOpen(false); }
+    try {
+      const a = await kit.addAsset(kind, f, setPct, true);
+      setOpen(false); setEverywhere(false);
+      if (everywhere && all.can) void all.add(a.id);
+    }
     catch (e) { toast({ title: "Couldn't add that file", description: (e as Error).message, variant: "destructive" }); }
     finally { setPct(null); if (input.current) input.current.value = ""; }
   };
@@ -340,6 +349,12 @@ function RightsUpload({ kind, accept, kit, label: l, primary }: { kind: AssetKin
         <input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#053877]" data-testid="rights-tick" />
         I have the rights to use this
       </label>
+      {all.can && (
+        <label className="mt-2 flex items-start gap-2 text-[13px] font-semibold text-[#344054]">
+          <input type="checkbox" checked={everywhere} onChange={(e) => setEverywhere(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#053877]" data-testid="all-studios-tick" />
+          Add to all studios
+        </label>
+      )}
       <div className="mt-2.5 flex items-center gap-2">
         <button type="button" disabled={!rights} onClick={() => input.current?.click()} className="h-9 rounded-lg bg-[#053877] px-3.5 text-[13px] font-bold text-white disabled:opacity-40">Choose a file</button>
         <button type="button" onClick={() => setOpen(false)} className="h-9 px-2 text-[13px] font-semibold text-[#475467]">Cancel</button>

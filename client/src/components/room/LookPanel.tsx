@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { ToastAction } from "@/components/ui/toast";
+import { useAllStudios } from "./allStudios";
 import { BACKGROUNDS, LIMITS, backgroundShelf, newId, type Asset, type AssetKind, type RoomKit } from "./look";
 import { Select } from "./Select";
 
@@ -101,10 +103,16 @@ export function AddFile({ kind, accept, kit, label: l, className, onAdded }: { k
   const { toast } = useToast();
   const input = useRef<HTMLInputElement>(null);
   const [pct, setPct] = useState<number | null>(null);
+  const all = useAllStudios(kit);
   const pick = async (f?: File) => {
     if (!f) return;
     setPct(0);
-    try { const a = await kit.addAsset(kind, f, setPct); onAdded?.(a); }
+    try {
+      const a = await kit.addAsset(kind, f, setPct);
+      onAdded?.(a);
+      // A tile opens the file window straight away, so the question comes after.
+      if (all.can) toast({ title: "Added here", duration: 8000, action: <ToastAction altText="Add to all studios" onClick={() => void all.add(a.id)} data-testid="toast-all-studios">Add to all studios</ToastAction> });
+    }
     catch (e) { toast({ title: "Couldn't add that file", description: (e as Error).message, variant: "destructive" }); }
     finally { setPct(null); if (input.current) input.current.value = ""; }
   };

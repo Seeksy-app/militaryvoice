@@ -194,6 +194,12 @@ export function useRoomKit(owner: boolean, meta: string | undefined) {
     else if (flying.current) await flying.current;
   };
 
+  /** One file onto every saved studio's list (host only). The open studio is saved first. */
+  const toAllStudios = async (id: string) => {
+    await settle();
+    return post<{ studios: number; added: number; full: number }>(`/api/host/room/assets/${encodeURIComponent(id)}/all-studios`, {});
+  };
+
   /** Upload a file, then use it. Their own clips, sounds and music need `rights` (the "I have the rights" tick). */
   const addAsset = useCallback(async (kind: AssetKind, file: File, onProgress: (pct: number) => void, rights?: boolean) => {
     const timed = kind === "intro" || kind === "outro" || kind === "video" || kind === "sound" || kind === "music";
@@ -393,7 +399,7 @@ export function useRoomKit(owner: boolean, meta: string | undefined) {
   /** On stage? By their stage attribute, the host too (23 Dec), or by the click that's on its way. */
   const isOnStage = (identity: string, attr?: string) => (identity in stageOver ? stageOver[identity] : attr !== "off");
 
-  return { look, loading: owner && q.isLoading, live, change, addAsset, removeAsset, toScene, showBanner, setTicker, play, playSound, playMusic, present, addClipScene, spot, stopPresenting, backOf, clipAct, backstage, leaving, noteClosed, setNoteClosed, isOnStage };
+  return { look, loading: owner && q.isLoading, live, change, addAsset, removeAsset, toAllStudios, toScene, showBanner, setTicker, play, playSound, playMusic, present, addClipScene, spot, stopPresenting, backOf, clipAct, backstage, leaving, noteClosed, setNoteClosed, isOnStage };
 }
 
 export type RoomKit = ReturnType<typeof useRoomKit>;
