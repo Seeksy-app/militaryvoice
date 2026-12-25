@@ -63,6 +63,14 @@ test("Guest calendar: Build studio", { skip: !DB && "set MV_METER_DB to a throwa
     assert.equal(await tied(), dg); assert.equal((await call("DELETE", `${SET}/${dg}`)).status, 200); assert.equal(await tied(), ""); await db.execute(sql`delete from guest_invites where id=${gone}`);
     // A copy is a studio of the host's own, not a second one for the guest.
     await call("POST", `${SET}/${made.setupId}/duplicate`); assert.equal((await read()).filter((x: any) => x.guest?.who.includes(`i:${v}`)).length, 1);
+    // Opened, it's known by its id: it has the same scenes as the one it came from, and belongs to the host's other show.
+    await db.execute(sql`insert into hosted_shows (email, slug, title, created_at) values (${ME}, ${`two-${T}`}, 'B Show', ${iso(-8)})`);
+    const shows = rows(await db.execute(sql`select id from hosted_shows where email=${ME} order by id`)).map((r) => Number(r.id));
+    const sh = await invite("Quinn Other", 160); await db.execute(sql`update guest_invites set show_id=${shows[1]} where id=${sh}`);
+    await db.execute(sql`insert into site_settings (key, value) values (${`studio-show:${studio}`}, ${String(shows[0])}) on conflict (key) do update set value = excluded.value`);
+    const q = (await build({ inviteId: sh })).body.setupId; assert.equal((await call("POST", `${SET}/${q}/use`)).status, 200);
+    let now = await list(); assert.deepEqual([now.current.id, now.current.name], [q, "Quinn Other"]); assert.equal(now.setups.filter((x: any) => x.active).map((x: any) => x.id).join(), q);
+    assert.equal((await call("PATCH", `${SET}/${now.current.id}`, { name: "Renamed" })).status, 200); now = await list(); assert.deepEqual([now.current.id, now.current.name], [q, "Renamed"]);
     // What it won't do, in plain words.
     const no = async (b: any, status: number, re: RegExp) => { const r = await build(b); assert.equal(r.status, status, JSON.stringify(r.body)); assert.match(r.body.message, re); };
     await no({}, 400, /Pick a guest/); await no({ bookingId: await book("Not Mine", 20, 0, OTHER) }, 404, /isn't on your calendar/); await no({ inviteId: await invite("No Time", null) }, 400, /doesn't have a time yet/);

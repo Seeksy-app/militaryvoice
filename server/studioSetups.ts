@@ -372,7 +372,11 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const was = strip(cur);
     const all = await syncActive(s.id, cur);
     const active = await getActive(s.id);
-    const list = (await withEventTimes(s.ownerEmail.trim().toLowerCase(), mine(all, show))).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
+    // A guest's studio is under the show their invitation was for, which needn't be the one the studio is set to. Open, it's
+    // listed and named by its id all the same, never by another studio with the same scenes (PM, 25 Dec).
+    const here = mine(all, show), opened = all.find((x) => x.id === active && x.guest);
+    if (opened && !here.includes(opened)) here.push(opened);
+    const list = (await withEventTimes(s.ownerEmail.trim().toLowerCase(), here)).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
     const named = list.find((x) => x.id === active) ?? list.find((x) => !x.auto && !x.guest && sameScenes(x.look, was));
     const rows = list.filter((x) => !x.auto);
     const t = Date.now();
