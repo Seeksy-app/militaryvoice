@@ -737,7 +737,7 @@ export function WebsiteEditor({ onBilling }: { onBilling: () => void }) {
                 {listen.length < SITE_LIMITS.listen && <button type="button" onClick={() => setListen([...listen, { id: newId(), label: "", url: "" }])} className="flex items-center gap-1 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="website-listen-add"><Plus className="h-4 w-4" />Add a link</button>}
                 {missing.length > 0 && listen.length < SITE_LIMITS.listen && (
                   <button type="button" onClick={() => setListen([...listen, ...missing.slice(0, SITE_LIMITS.listen - listen.length).map((d) => ({ ...d, id: newId() }))])} className="flex items-center gap-1 text-sm font-semibold text-[#053877] hover:underline dark:text-[#8fb5e8]" data-testid="website-listen-directory">
-                    <Plus className="h-4 w-4" />Add from my Directory ({missing.length})
+                    <Plus className="h-4 w-4" />Add from RSS &amp; Distribution ({missing.length})
                   </button>
                 )}
               </div>
