@@ -1,10 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { SocialPlatform } from "@shared/schema";
-import { AlertCircle, BarChart3, Check, ChevronDown, Code2, Copy, ExternalLink, Podcast, Rss, Settings2, Share2, Star, Users } from "lucide-react";
+import { AlertCircle, BarChart3, Check, ChevronDown, Code2, Copy, ExternalLink, Podcast, Rss, Settings2, Star, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { PlatformIcon, platformColor, platformLabel } from "@/components/SocialIcons";
 import { useRadioSwitch } from "@/lib/radioSwitch";
 import { apiRequest } from "@/lib/queryClient";
 
@@ -60,10 +58,9 @@ export function FeedCard({ url, left, owner, copy, onManage }: { url: string; /*
   );
 }
 
-export type DistributionView = "platforms" | "social" | "embed" | "network" | "numbers";
+export type DistributionView = "platforms" | "embed" | "network" | "numbers";
 const VIEWS: { key: DistributionView; label: string; icon: typeof Podcast }[] = [
   { key: "platforms", label: "Podcast platforms", icon: Podcast },
-  { key: "social", label: "Social accounts", icon: Share2 },
   { key: "embed", label: "Embed player", icon: Code2 },
   { key: "network", label: "MilitaryVoices network", icon: Star },
   { key: "numbers", label: "Analytics", icon: BarChart3 },
@@ -103,22 +100,6 @@ function Row({ mark, name, status, action, testId }: { mark: ReactNode; name: st
 }
 
 const openLink = (href: string, testId?: string) => <Button asChild size="sm" variant="outline" className="h-8 shrink-0 gap-1.5 rounded-lg"><a href={href} target="_blank" rel="noreferrer" data-testid={testId}>Open <ExternalLink className="h-3 w-3" /></a></Button>;
-
-/** The accounts connected on Social, as Social has them. Connecting and removing stay there. */
-export function SocialAccounts() {
-  const q = useQuery<{ accounts?: { platform: SocialPlatform; username?: string }[] }>({ queryKey: ["/api/host/social"], queryFn: async () => (await apiRequest("GET", "/api/host/social")).json(), staleTime: 5 * 60_000 });
-  const list = q.data?.accounts ?? [];
-  return (
-    <Panel testId="rss-social" title="Social accounts" sub="Where your clips and videos post. You connect and manage them on Social." action={<Button asChild size="sm" variant={list.length || q.isLoading ? "outline" : "default"} className={`h-9 rounded-lg ${list.length || q.isLoading ? "" : NAVY}`}><a href="/host/dashboard/social" data-testid="rss-social-manage">{list.length || q.isLoading ? "Manage on Social" : "Connect accounts"}</a></Button>}>
-      {q.isLoading ? null : q.isError ? <p className="text-sm text-muted-foreground">Your accounts didn't load. Open Social to see&nbsp;them.</p>
-        : !list.length ? <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground" data-testid="rss-social-none">No accounts connected&nbsp;yet.</p>
-        : <ul className="grid gap-3 lg:grid-cols-2">{list.map((a, i) => (
-            <Row key={`${a.platform}-${i}`} testId={`rss-social-${a.platform}`} mark={<span style={{ color: platformColor(a.platform) }}><PlatformIcon platform={a.platform} className="h-5 w-5" /></span>} name={platformLabel(a.platform) ?? a.platform}
-              status={<span className="flex flex-wrap items-center gap-x-2"><StatusWord tone="live">Connected</StatusWord>{a.username && <span className="break-all text-xs text-muted-foreground">{a.username}</span>}</span>} />
-          ))}</ul>}
-    </Panel>
-  );
-}
 
 /** There is no podcast player to embed yet (only Radio had one), so this says so and offers what works today. */
 export function EmbedPlayer({ page }: { page: string }) {

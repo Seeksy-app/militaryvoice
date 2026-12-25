@@ -10,7 +10,7 @@ import { BrandMark } from "@/components/BrandMark";
 import { PodcastSetup, type SetupNext } from "@/components/PodcastSetup";
 import { IntroOutroPanel } from "@/components/IntroOutroPanel";
 import { SpellingList } from "@/components/SpellingList";
-import { CommunityPlanned, DistributionTabs, EmbedPlayer, FeedCard, MvNetwork, NumbersGlance, SocialAccounts, StatusWord, type DistributionView } from "@/components/RssDistribution";
+import { CommunityPlanned, DistributionTabs, EmbedPlayer, FeedCard, MvNetwork, NumbersGlance, StatusWord, type DistributionView } from "@/components/RssDistribution";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { AddToEventsButton, AddToEventsNudge } from "@/components/AddToEvents";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -523,7 +523,6 @@ function Hosting() {
           {s.importedFrom && <MoveSubscribers h={h} onDone={refresh} />}
           <DistributionTabs view={where} onView={setWhere} />
           {where === "platforms" && <><Directories key={s.id} h={h} ready={ready} youtubeReady={!!q.data?.youtubeReady} onSaved={refresh} /><CommunityPlanned /></>}
-          {where === "social" && <SocialAccounts />}
           {where === "embed" && <EmbedPlayer page={h.episodes.some((e) => e.live) ? `/podcast/${s.slug}` : ""} />}
           {where === "network" && <MvNetwork page={h.episodes.some((e) => e.live) ? `/podcast/${s.slug}` : ""} />}
           {where === "numbers" && <NumbersGlance stats={h.stats} onOpen={() => go("analytics")} />}
