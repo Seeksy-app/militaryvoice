@@ -22,7 +22,7 @@ const bad: string[] = [];
 for (const [path, heading] of STATIC_CHECKS) if (!src.some((s) => s.includes(heading))) bad.push(`${path}: heading "${heading}" is no longer in client/src`);
 const money = (c: number) => `$${c % 100 ? (c / 100).toFixed(2) : c / 100}`;
 const pricing = STATIC_PAGES["/pricing"]?.blocks.map((b) => b[1]).join(" ") ?? "";
-for (const want of [money(PLANS.creator.cents), money(PLANS.pro.cents), money(PLANS.pro.quarterCents), `${STUDIO_HOURS.growth} hours`, `${STUDIO_HOURS.creator} hours`, `${STUDIO_HOURS.pro} hours`, `${PLANS.creator.credits} Pōstify credits`, `${PLANS.pro.credits} Pōstify credits`]) {
+for (const want of [money(PLANS.creator.cents), money(PLANS.pro.cents), money(PLANS.pro.quarterCents), `${STUDIO_HOURS.growth} Studio hours a month`, `${STUDIO_HOURS.creator} Studio hours a month`, `${STUDIO_HOURS.pro} Studio hours a month`, `${PLANS.creator.credits} credits a month`, `${PLANS.pro.credits} credits a month`]) {
   if (!pricing.includes(want)) bad.push(`/pricing: "${want}" (from shared/tokens.ts) is not in its words`);
 }
 for (const [path, page] of Object.entries(STATIC_PAGES)) {

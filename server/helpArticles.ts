@@ -1486,6 +1486,7 @@ Pro, $49 a month: 90 credits a month, 6 clips an episode.
 Both take the MilitaryVoices.io bar off your Social Bio Link.
 a Open the account menu and press Plan & billing.
 b Press Upgrade to Scale or Upgrade to Pro. Checkout is secure, by Stripe.
+No plan yet? You can also start on the Pricing page, where each plan lists what you get. To pay for an add-on at the same time, find Add-ons under the plans. Press Add to Scale for Discovery Pro (monthly only) or Add to Pro for Production. Then press that plan's button.
 Scale paid yearly gets two months free: choose Yearly in Pōstify's Pick a plan window. Pro is paid every three months ($147). Cancel any time.
 Use code ALEX by January 31 for 30 days free on any paid plan. On the Pricing page, press Have a code?, type ALEX, then choose your plan. If you're not signed in, we ask you to, then bring you back to your plan. You add your card, and you pay nothing for 30 days. It's for a new plan, once per account.
 3 Credits

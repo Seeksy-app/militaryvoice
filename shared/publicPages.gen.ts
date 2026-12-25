@@ -148,24 +148,65 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "Military and veteran plans"
    ],
    [
-    "p",
+    "h2",
     "Growth"
    ],
    [
     "p",
-    "Free forever"
+    "Start your show, free."
    ],
    [
     "p",
-    "Your first episode of clips on us"
+    "$0 a month"
+   ],
+   [
+    "p",
+    "Free for good."
+   ],
+   [
+    "a",
+    "Start free",
+    "/host/dashboard?start"
+   ],
+   [
+    "h3",
+    "Recording"
    ],
    [
     "li",
-    "2 hours of Studio production a month Live time counts double."
+    "2 Studio hours a month Live time counts double."
    ],
    [
     "li",
-    "Your Social Bio Link"
+    "Go live on YouTube, Facebook and more"
+   ],
+   [
+    "li",
+    "Guests join from a link"
+   ],
+   [
+    "li",
+    "Teleprompter, with your guest's introduction"
+   ],
+   [
+    "li",
+    "Zoom recordings, straight in"
+   ],
+   [
+    "h3",
+    "AI & Editing"
+   ],
+   [
+    "li",
+    "Your first episode of clips, free"
+   ],
+   [
+    "li",
+    "Clip editor Trim, move, zoom, thumbnail and who's in it."
+   ],
+   [
+    "h3",
+    "Publishing"
    ],
    [
     "li",
@@ -173,7 +214,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Free podcast hosting"
+    "Podcast hosting, no limit on downloads"
    ],
    [
     "li",
@@ -181,52 +222,87 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "Podcast website"
+   ],
+   [
+    "li",
+    "Social Bio Link"
+   ],
+   [
+    "h3",
+    "Audience Growth"
+   ],
+   [
+    "li",
+    "Episode stats"
+   ],
+   [
+    "li",
     "Invite podcast guests"
    ],
    [
     "li",
-    "Zoom recordings, straight in"
+    "Booking page and Guest calendar"
+   ],
+   [
+    "li",
+    "Rate card for sponsors"
    ],
    [
     "li",
     "Invitations to MilitaryVoices events"
    ],
    [
-    "a",
-    "Start with Growth",
-    "/host/dashboard?start"
-   ],
-   [
-    "p",
+    "h2",
     "Scale"
    ],
    [
     "p",
-    "$19.95 /month"
+    "Publish and post regularly."
    ],
    [
     "p",
-    "Everything in Growth, plus"
+    "$19.95 a month"
+   ],
+   [
+    "p",
+    "Billed monthly."
+   ],
+   [
+    "h3",
+    "Recording"
    ],
    [
     "li",
-    "4 hours of Studio production a month Live time counts double."
+    "4 Studio hours a month Live time counts double."
    ],
    [
     "li",
-    "2 podcast shows"
+    "Go live on YouTube, Facebook and more"
    ],
    [
     "li",
-    "Post to all your socials"
+    "Guests join from a link"
    ],
    [
     "li",
-    "30 Pōstify credits a month"
+    "Teleprompter, with your guest's introduction"
    ],
    [
     "li",
-    "4 captioned clips an episode"
+    "Zoom recordings, straight in"
+   ],
+   [
+    "h3",
+    "AI & Editing"
+   ],
+   [
+    "li",
+    "30 credits a month About 3 episodes with animated captions."
+   ],
+   [
+    "li",
+    "4 captioned clips an episode Each one tall, square and wide."
    ],
    [
     "li",
@@ -234,35 +310,139 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Music and title edits included"
+    "Music and animated captions"
    ],
    [
     "li",
-    "Animated captions"
+    "Clip editor Trim, move, zoom, thumbnail and who's in it."
+   ],
+   [
+    "h3",
+    "Publishing"
    ],
    [
     "li",
-    "Extra credits 60¢ each, up to a limit you set"
+    "2 podcast shows"
    ],
    [
-    "p",
+    "li",
+    "Podcast hosting, no limit on downloads"
+   ],
+   [
+    "li",
+    "Distribute your podcast to popular directories like Apple Podcasts, Spotify, YouTube, and more."
+   ],
+   [
+    "li",
+    "Post to all your socials"
+   ],
+   [
+    "li",
+    "Podcast website"
+   ],
+   [
+    "li",
+    "Social Bio Link"
+   ],
+   [
+    "li",
+    "Our name off your website and Social Bio Link"
+   ],
+   [
+    "h3",
+    "Audience Growth"
+   ],
+   [
+    "li",
+    "Episode stats"
+   ],
+   [
+    "li",
+    "Invite podcast guests"
+   ],
+   [
+    "li",
+    "Booking page and Guest calendar"
+   ],
+   [
+    "li",
+    "Rate card for sponsors"
+   ],
+   [
+    "li",
+    "Invitations to MilitaryVoices events"
+   ],
+   [
+    "h2",
     "Pro"
    ],
    [
     "p",
-    "$49 /month"
+    "For a weekly show."
    ],
    [
     "p",
-    "Paid every 3 months: $147, with all 270 credits at once"
+    "$49 a month"
    ],
    [
     "p",
-    "Everything in Scale, plus"
+    "$147 billed every 3 months, with all 270 credits at once."
+   ],
+   [
+    "h3",
+    "Recording"
    ],
    [
     "li",
-    "10 hours of Studio production a month Live time counts double."
+    "10 Studio hours a month Live time counts double."
+   ],
+   [
+    "li",
+    "Separate tracks for each person Coming soon"
+   ],
+   [
+    "li",
+    "Go live on YouTube, Facebook and more"
+   ],
+   [
+    "li",
+    "Guests join from a link"
+   ],
+   [
+    "li",
+    "Teleprompter, with your guest's introduction"
+   ],
+   [
+    "li",
+    "Zoom recordings, straight in"
+   ],
+   [
+    "h3",
+    "AI & Editing"
+   ],
+   [
+    "li",
+    "90 credits a month About 7 episodes with animated captions."
+   ],
+   [
+    "li",
+    "6 captioned clips an episode Each one tall, square and wide."
+   ],
+   [
+    "li",
+    "A clean episode, every time"
+   ],
+   [
+    "li",
+    "Music and animated captions"
+   ],
+   [
+    "li",
+    "Clip editor Trim, move, zoom, thumbnail and who's in it."
+   ],
+   [
+    "h3",
+    "Publishing"
    ],
    [
     "li",
@@ -270,19 +450,31 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "90 Pōstify credits a month"
+    "Podcast hosting, no limit on downloads"
    ],
    [
     "li",
-    "6 clips an episode instead of 4"
+    "Distribute your podcast to popular directories like Apple Podcasts, Spotify, YouTube, and more."
    ],
    [
     "li",
-    "Room for a weekly show"
+    "Post to all your socials"
    ],
    [
     "li",
-    "Extra credits 50¢ each, up to a limit you set"
+    "Podcast website"
+   ],
+   [
+    "li",
+    "Social Bio Link"
+   ],
+   [
+    "li",
+    "Our name off your website and Social Bio Link"
+   ],
+   [
+    "h3",
+    "Audience Growth"
    ],
    [
     "li",
@@ -294,39 +486,87 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Discovery Pro included"
+    "Discovery Pro"
    ],
    [
     "li",
-    "Verified creators included"
+    "Verified creators"
+   ],
+   [
+    "li",
+    "Episode stats"
+   ],
+   [
+    "li",
+    "Invite podcast guests"
+   ],
+   [
+    "li",
+    "Booking page and Guest calendar"
+   ],
+   [
+    "li",
+    "Rate card for sponsors"
+   ],
+   [
+    "li",
+    "Invitations to MilitaryVoices events"
+   ],
+   [
+    "h2",
+    "Organizations"
    ],
    [
     "p",
-    "Organizations"
+    "For events and conventions."
    ],
    [
     "p",
     "Let's talk"
    ],
    [
-    "p",
-    "For events, conventions and organizations."
+    "h3",
+    "Recording"
    ],
    [
     "li",
-    "Your event or convention, produced and streamed"
+    "Your event, produced and streamed"
    ],
    [
     "li",
     "An on-site camera crew"
    ],
    [
+    "h3",
+    "Publishing"
+   ],
+   [
     "li",
     "The platform, licensed to you"
    ],
    [
+    "h3",
+    "Audience Growth"
+   ],
+   [
     "li",
     "Creators and influencers for your event"
+   ],
+   [
+    "h2",
+    "Add-ons"
+   ],
+   [
+    "li",
+    "Extra credits · 60¢ each on Scale, 50¢ on Pro Only when you run out, up to a limit you set: none, or $10 to $100 a month. Set your limit"
+   ],
+   [
+    "li",
+    "Discovery Pro · $50 a month, on Scale 100 searches, 25 full profiles and 50 contact emails a month. Pro includes it. Add to Scale"
+   ],
+   [
+    "li",
+    "Production · $195 a month, on Pro Up to 2 episodes a week, 60 minutes each: we add the intro, outro, music, a Guest Card and four clips. Nothing posts until you've seen it. $585 every 3 months, on its own, so you can stop it and keep Pro. Add to Pro"
    ],
    [
     "h2",
@@ -354,11 +594,27 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
+    "A background for each scene"
+   ],
+   [
+    "li",
     "Banners on screen"
    ],
    [
     "li",
+    "A scrolling ticker"
+   ],
+   [
+    "li",
     "Intro and outro videos"
+   ],
+   [
+    "li",
+    "Countdown and Be right back cards"
+   ],
+   [
+    "li",
+    "Sounds and background music"
    ],
    [
     "li",
@@ -399,10 +655,6 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    [
     "li",
     "Stream in from StreamYard or OBS"
-   ],
-   [
-    "p",
-    "Coming soon: a scrolling ticker, sounds and a music bed, a background for each scene, Starting soon, Be right back and countdown cards."
    ],
    [
     "h2",
@@ -9041,6 +9293,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
+    "No plan yet? You can also start on the Pricing page, where each plan lists what you get. To pay for an add-on at the same time, find Add-ons under the plans. Press Add to Scale for Discovery Pro (monthly only) or Add to Pro for Production. Then press that plan's button."
+   ],
+   [
+    "p",
     "Scale paid yearly gets two months free: choose Yearly in Pōstify's Pick a plan window. Pro is paid every three months ($147). Cancel any time."
    ],
    [
@@ -9224,4 +9480,4 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
  }
 };
 /** Headings written out in client/src as they read: the boot check fails if one no longer is (re-run this script). */
-export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","Before you start"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your Social Bio Link"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/edit-your-episode","Edit your episode in Pōstify"],["/help/edit-your-episode","Before you start"],["/help/edit-your-episode","If something goes wrong"],["/help/edit-your-episode","Related"],["/help/edit-your-episode","Still have a question?"],["/help/put-back-deleted","Put back something you deleted"],["/help/put-back-deleted","If something goes wrong"],["/help/put-back-deleted","Related"],["/help/put-back-deleted","Still have a question?"],["/help/cohost-in-your-studio","Bring your co-host into your studio"],["/help/cohost-in-your-studio","If something goes wrong"],["/help/cohost-in-your-studio","Related"],["/help/cohost-in-your-studio","Still have a question?"],["/help/youtube-stream-key","Go live on YouTube with a stream key"],["/help/youtube-stream-key","Before you start"],["/help/youtube-stream-key","If something goes wrong"],["/help/youtube-stream-key","Related"],["/help/youtube-stream-key","Still have a question?"],["/help/music-intro-outro","Add music, an intro or an outro"],["/help/music-intro-outro","Before you start"],["/help/music-intro-outro","If something goes wrong"],["/help/music-intro-outro","Related"],["/help/music-intro-outro","Still have a question?"],["/help/go-live-from-your-studio","Go live from your studio"],["/help/go-live-from-your-studio","Before you start"],["/help/go-live-from-your-studio","If something goes wrong"],["/help/go-live-from-your-studio","Related"],["/help/go-live-from-your-studio","Still have a question?"],["/help/go-live-on-facebook","Go live on Facebook too"],["/help/go-live-on-facebook","If something goes wrong"],["/help/go-live-on-facebook","Related"],["/help/go-live-on-facebook","Still have a question?"],["/help/switch-scenes","Switch scenes in your studio"],["/help/switch-scenes","If something goes wrong"],["/help/switch-scenes","Related"],["/help/switch-scenes","Still have a question?"],["/help/booking-page","Set up your booking page"],["/help/booking-page","If something goes wrong"],["/help/booking-page","Related"],["/help/booking-page","Still have a question?"],["/help/trim-a-clip","Trim a clip or change its title"],["/help/trim-a-clip","Before you start"],["/help/trim-a-clip","If something goes wrong"],["/help/trim-a-clip","Related"],["/help/trim-a-clip","Still have a question?"],["/help/take-your-podcast-down","Take your podcast down"],["/help/take-your-podcast-down","If something goes wrong"],["/help/take-your-podcast-down","Related"],["/help/take-your-podcast-down","Still have a question?"],["/help/show-on-youtube","Put your podcast on YouTube"],["/help/show-on-youtube","Before you start"],["/help/show-on-youtube","If something goes wrong"],["/help/show-on-youtube","Related"],["/help/show-on-youtube","Still have a question?"],["/help/add-a-show","Put all your shows in one account"],["/help/add-a-show","Before you start"],["/help/add-a-show","If something goes wrong"],["/help/add-a-show","Related"],["/help/add-a-show","Still have a question?"],["/help/change-cover-or-hosts","Change your show's cover or host names"],["/help/change-cover-or-hosts","Before you start"],["/help/change-cover-or-hosts","If something goes wrong"],["/help/change-cover-or-hosts","Related"],["/help/change-cover-or-hosts","Still have a question?"],["/help/fix-a-name","Fix a misspelled name"],["/help/fix-a-name","Before you start"],["/help/fix-a-name","If something goes wrong"],["/help/fix-a-name","Related"],["/help/fix-a-name","Still have a question?"],["/help/get-your-studio-ready","Get your script and videos ready before a show"],["/help/get-your-studio-ready","Before you start"],["/help/get-your-studio-ready","If something goes wrong"],["/help/get-your-studio-ready","Related"],["/help/get-your-studio-ready","Still have a question?"],["/help/save-guest-questions","Save your guest questions as a template"],["/help/save-guest-questions","If something goes wrong"],["/help/save-guest-questions","Related"],["/help/save-guest-questions","Still have a question?"],["/help/find-your-time-slot","Find your event and your time slot"],["/help/find-your-time-slot","Before you start"],["/help/find-your-time-slot","If something goes wrong"],["/help/find-your-time-slot","Related"],["/help/find-your-time-slot","Still have a question?"],["/help/pick-a-clip-thumbnail","Pick a clip's thumbnail"],["/help/pick-a-clip-thumbnail","Before you start"],["/help/pick-a-clip-thumbnail","If something goes wrong"],["/help/pick-a-clip-thumbnail","Related"],["/help/pick-a-clip-thumbnail","Still have a question?"],["/help/adjust-a-clip-thumbnail","Move or zoom the picture in a clip"],["/help/adjust-a-clip-thumbnail","If something goes wrong"],["/help/adjust-a-clip-thumbnail","Related"],["/help/adjust-a-clip-thumbnail","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/send-a-recording","If something goes wrong"],["/help/send-a-recording","Related"],["/help/send-a-recording","Still have a question?"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/youtube","Your show on your own YouTube, too"],["/help/smartlink","Your Social Bio Link: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","See your credits and get more"],["/help/credits","If something goes wrong"],["/help/credits","Related"],["/help/credits","Still have a question?"],["/help/account","Your plan, credits, and what you deleted"]];
+export const STATIC_CHECKS: [string, string][] = [["/","What you get"],["/pricing","Military and veteran plans"],["/pricing","Growth"],["/pricing","Scale"],["/pricing","Pro"],["/pricing","Organizations"],["/pricing","Add-ons"],["/pricing","Live Studio, on every plan"],["/pricing","MilitaryVoices and StreamYard"],["/pricing","How we compare"],["/features","Make the show. We'll do the rest."],["/features","More in your studio and show"],["/features","Free to start"],["/features","Questions"],["/discover","\"Military spouse lifestyle creators\""],["/discover","Verified on MilitaryVoices"],["/discover","Free account. Real audience data."],["/directory","Military and veteran voices, ready to invite."],["/events","Military and veteran voices"],["/events","Past events"],["/for-brands","Reach the military community through the voices it trusts"],["/for-brands","Four ways to work with military creators"],["/for-brands","From search to results in four steps"],["/for-brands","Authentic voices, with the numbers to back them"],["/for-brands","Sponsor one of our live events"],["/for-brands","Start with a search. It's free."],["/about-us","Riccoh Player"],["/about-us","Founding & Operating Partner of MilitaryVoices.io"],["/about-us","Riccoh Player"],["/about-us","The company"],["/help","How can we help?"],["/help","Getting started"],["/help","Making your show"],["/help","Growing it"],["/help","Still have a question?"],["/privacy","Privacy policy"],["/privacy","What we collect"],["/privacy","Text messages"],["/privacy","If you connect your YouTube channel"],["/privacy","If you connect your Zoom account"],["/privacy","If you connect LinkedIn"],["/privacy","How we protect your data"],["/privacy","If you link your social accounts"],["/privacy","What is public, and what is not"],["/privacy","Who else touches it"],["/privacy","How long we keep it"],["/privacy","Your rights over your data"],["/privacy","Children"],["/privacy","Changes"],["/terms","Terms of service"],["/terms","What the service is"],["/terms","Your content stays yours"],["/terms","Text messages"],["/terms","What you're responsible for"],["/terms","Live means live"],["/terms","Your own channels"],["/terms","Your audience figures"],["/terms","Ending it"],["/terms","The dull but necessary part"],["/military-travel-benefits","Military & veteran travel benefits"],["/military-travel-benefits","What free bags save you"],["/military-travel-benefits","Planning a trip?"],["/military-travel-benefits","Beyond the airlines"],["/military-travel-benefits","IDs the airlines name"],["/help/host-your-podcast","Host your podcast"],["/help/host-your-podcast","If something goes wrong"],["/help/host-your-podcast","Related"],["/help/host-your-podcast","Still have a question?"],["/help/invite-a-guest","Invite a guest"],["/help/invite-a-guest","Before you start"],["/help/invite-a-guest","If something goes wrong"],["/help/invite-a-guest","Related"],["/help/invite-a-guest","Still have a question?"],["/help/clips-with-captions","Make clips with captions"],["/help/clips-with-captions","Before you start"],["/help/clips-with-captions","If something goes wrong"],["/help/clips-with-captions","Related"],["/help/clips-with-captions","Still have a question?"],["/help/connect-youtube","Connect your YouTube channel"],["/help/connect-youtube","Before you start"],["/help/connect-youtube","If something goes wrong"],["/help/connect-youtube","Related"],["/help/connect-youtube","Still have a question?"],["/help/post-a-clip","Post a clip to social media"],["/help/post-a-clip","Before you start"],["/help/post-a-clip","If something goes wrong"],["/help/post-a-clip","Related"],["/help/post-a-clip","Still have a question?"],["/help/record-in-your-studio","Record in your studio"],["/help/record-in-your-studio","Before you start"],["/help/record-in-your-studio","If something goes wrong"],["/help/record-in-your-studio","Related"],["/help/record-in-your-studio","Still have a question?"],["/help/change-your-plan","Change or cancel your plan"],["/help/change-your-plan","If something goes wrong"],["/help/change-your-plan","Related"],["/help/change-your-plan","Still have a question?"],["/help/find-a-guest","Find a guest"],["/help/find-a-guest","If something goes wrong"],["/help/find-a-guest","Related"],["/help/find-a-guest","Still have a question?"],["/help/list-on-apple-and-spotify","Get your podcast on Apple Podcasts and Spotify"],["/help/list-on-apple-and-spotify","Before you start"],["/help/list-on-apple-and-spotify","If something goes wrong"],["/help/list-on-apple-and-spotify","Related"],["/help/list-on-apple-and-spotify","Still have a question?"],["/help/upload-a-video","Upload a video"],["/help/upload-a-video","Before you start"],["/help/upload-a-video","If something goes wrong"],["/help/upload-a-video","Related"],["/help/upload-a-video","Still have a question?"],["/help/smartlink-hero","Change the top of your Social Bio Link"],["/help/smartlink-hero","Before you start"],["/help/smartlink-hero","If something goes wrong"],["/help/smartlink-hero","Related"],["/help/smartlink-hero","Still have a question?"],["/help/connect-zoom","Connect Zoom"],["/help/connect-zoom","Before you start"],["/help/connect-zoom","If something goes wrong"],["/help/connect-zoom","Related"],["/help/connect-zoom","Still have a question?"],["/help/spotify-stats","Add your Spotify numbers"],["/help/spotify-stats","Before you start"],["/help/spotify-stats","If something goes wrong"],["/help/spotify-stats","Related"],["/help/spotify-stats","Still have a question?"],["/help/edit-your-episode","Edit your episode in Pōstify"],["/help/edit-your-episode","Before you start"],["/help/edit-your-episode","If something goes wrong"],["/help/edit-your-episode","Related"],["/help/edit-your-episode","Still have a question?"],["/help/put-back-deleted","Put back something you deleted"],["/help/put-back-deleted","If something goes wrong"],["/help/put-back-deleted","Related"],["/help/put-back-deleted","Still have a question?"],["/help/cohost-in-your-studio","Bring your co-host into your studio"],["/help/cohost-in-your-studio","If something goes wrong"],["/help/cohost-in-your-studio","Related"],["/help/cohost-in-your-studio","Still have a question?"],["/help/youtube-stream-key","Go live on YouTube with a stream key"],["/help/youtube-stream-key","Before you start"],["/help/youtube-stream-key","If something goes wrong"],["/help/youtube-stream-key","Related"],["/help/youtube-stream-key","Still have a question?"],["/help/music-intro-outro","Add music, an intro or an outro"],["/help/music-intro-outro","Before you start"],["/help/music-intro-outro","If something goes wrong"],["/help/music-intro-outro","Related"],["/help/music-intro-outro","Still have a question?"],["/help/go-live-from-your-studio","Go live from your studio"],["/help/go-live-from-your-studio","Before you start"],["/help/go-live-from-your-studio","If something goes wrong"],["/help/go-live-from-your-studio","Related"],["/help/go-live-from-your-studio","Still have a question?"],["/help/go-live-on-facebook","Go live on Facebook too"],["/help/go-live-on-facebook","If something goes wrong"],["/help/go-live-on-facebook","Related"],["/help/go-live-on-facebook","Still have a question?"],["/help/switch-scenes","Switch scenes in your studio"],["/help/switch-scenes","If something goes wrong"],["/help/switch-scenes","Related"],["/help/switch-scenes","Still have a question?"],["/help/booking-page","Set up your booking page"],["/help/booking-page","If something goes wrong"],["/help/booking-page","Related"],["/help/booking-page","Still have a question?"],["/help/trim-a-clip","Trim a clip or change its title"],["/help/trim-a-clip","Before you start"],["/help/trim-a-clip","If something goes wrong"],["/help/trim-a-clip","Related"],["/help/trim-a-clip","Still have a question?"],["/help/take-your-podcast-down","Take your podcast down"],["/help/take-your-podcast-down","If something goes wrong"],["/help/take-your-podcast-down","Related"],["/help/take-your-podcast-down","Still have a question?"],["/help/show-on-youtube","Put your podcast on YouTube"],["/help/show-on-youtube","Before you start"],["/help/show-on-youtube","If something goes wrong"],["/help/show-on-youtube","Related"],["/help/show-on-youtube","Still have a question?"],["/help/add-a-show","Put all your shows in one account"],["/help/add-a-show","Before you start"],["/help/add-a-show","If something goes wrong"],["/help/add-a-show","Related"],["/help/add-a-show","Still have a question?"],["/help/change-cover-or-hosts","Change your show's cover or host names"],["/help/change-cover-or-hosts","Before you start"],["/help/change-cover-or-hosts","If something goes wrong"],["/help/change-cover-or-hosts","Related"],["/help/change-cover-or-hosts","Still have a question?"],["/help/fix-a-name","Fix a misspelled name"],["/help/fix-a-name","Before you start"],["/help/fix-a-name","If something goes wrong"],["/help/fix-a-name","Related"],["/help/fix-a-name","Still have a question?"],["/help/get-your-studio-ready","Get your script and videos ready before a show"],["/help/get-your-studio-ready","Before you start"],["/help/get-your-studio-ready","If something goes wrong"],["/help/get-your-studio-ready","Related"],["/help/get-your-studio-ready","Still have a question?"],["/help/save-guest-questions","Save your guest questions as a template"],["/help/save-guest-questions","If something goes wrong"],["/help/save-guest-questions","Related"],["/help/save-guest-questions","Still have a question?"],["/help/find-your-time-slot","Find your event and your time slot"],["/help/find-your-time-slot","Before you start"],["/help/find-your-time-slot","If something goes wrong"],["/help/find-your-time-slot","Related"],["/help/find-your-time-slot","Still have a question?"],["/help/pick-a-clip-thumbnail","Pick a clip's thumbnail"],["/help/pick-a-clip-thumbnail","Before you start"],["/help/pick-a-clip-thumbnail","If something goes wrong"],["/help/pick-a-clip-thumbnail","Related"],["/help/pick-a-clip-thumbnail","Still have a question?"],["/help/adjust-a-clip-thumbnail","Move or zoom the picture in a clip"],["/help/adjust-a-clip-thumbnail","If something goes wrong"],["/help/adjust-a-clip-thumbnail","Related"],["/help/adjust-a-clip-thumbnail","Still have a question?"],["/help/podcast","Your podcast in Apple Podcasts, Spotify and every app"],["/help/studio","Your studio: record and go live with guests"],["/help/guests","Guests: invite one, find one, or be one"],["/help/postify","Edit your episode and clips in Pōstify"],["/help/library","Your Library: every recording and every clip"],["/help/send-a-recording","Send us a Zoom recording"],["/help/send-a-recording","If something goes wrong"],["/help/send-a-recording","Related"],["/help/send-a-recording","Still have a question?"],["/help/zoom","Your Zoom recordings, straight into your Library"],["/help/youtube","Your show on your own YouTube, too"],["/help/smartlink","Your Social Bio Link: the top of your page and your talking intro"],["/help/stats","Bring your podcast stats in"],["/help/credits","See your credits and get more"],["/help/credits","If something goes wrong"],["/help/credits","Related"],["/help/credits","Still have a question?"],["/help/account","Your plan, credits, and what you deleted"]];

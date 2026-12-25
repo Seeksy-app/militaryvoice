@@ -45,6 +45,7 @@ export default function HelpAccount() {
           </ul>
           <HelpStep k="a">Open the account menu and press <strong>Plan &amp; billing</strong>.</HelpStep>
           <HelpStep k="b">Press <strong>Upgrade to {PLANS.creator.name}</strong> or <strong>Upgrade to {PLANS.pro.name}</strong>. Checkout is secure, by Stripe.</HelpStep>
+          <p className="mt-3">No plan yet? You can also start on the <Link href="/pricing" className="font-medium text-primary hover:underline">Pricing</Link> page, where each plan lists what you get. To pay for an add-on at the same time, find <strong>Add-ons</strong> under the plans. Press <strong>Add to {PLANS.creator.name}</strong> for {pro.name} (monthly only) or <strong>Add to {PLANS.pro.name}</strong> for Production. Then press that plan's button.</p>
           <p className="mt-3">{PLANS.creator.name} paid yearly gets two months free: choose <strong>Yearly</strong> in Pōstify's <strong>Pick a plan</strong> window. {PLANS.pro.name} is paid every three months ({cents(PLANS.pro.quarterCents)}). Cancel any time.</p>
           {/* Code ALEX (shared/promoCodes.ts): the line goes on its own after January 31. */}
           {promoOpen(alex) && (
