@@ -75,7 +75,7 @@ test("guest briefs and introductions: only the host's own, never made up, ten a 
     const told = await invite("Pat Rivers", "p2@example.com", soon(6), 0, ME, { name: "Pat Rivers", title: "Baker", bio: "I run a small bakery by the water and start before the sun is up.", topics: "Bread", avoid: "my sister", links: "", custom: [{ q: "Why bread?", a: "It's honest work." }] });
     says = [GOOD]; got = await call("POST", "/api/host/guest-intro", { inviteId: told }); assert.equal(got.status, 200); assert.match(asked[0].messages[0].content, /NOT to talk about: my sister/); assert.match(asked[0].messages[0].content, /It's honest work/);
 
-    const only = (await call("GET", "/api/host/guest-briefs")).body.guests.find((g: any) => g.inviteId === told); assert.equal(only.brief, null, "answers and no brief: listed for an introduction"); assert.equal(only.intro, GOOD);
+    const only = (await call("GET", "/api/host/guest-briefs")).body.guests.find((g: any) => g.inviteId === told); assert.equal(only.brief, null, "answers and no brief: listed for an introduction"); assert.equal(only.answered, true); assert.equal((await call("GET", "/api/host/guest-briefs")).body.guests.find((g: any) => g.inviteId === a).answered, false); assert.equal(only.intro, GOOD);
 
     // The host's own words, and taking them away.
     got = await call("PUT", "/api/host/guest-intro", { bookingId: k, text: "<b>Here's Ash.</b>  Welcome." }); assert.equal(got.body.text, "Here's Ash. Welcome."); assert.equal((await call("PUT", "/api/host/guest-intro", { bookingId: k, text: "" })).body.text, ""); assert.equal((await call("PUT", "/api/host/guest-intro", { bookingId: k })).status, 400);

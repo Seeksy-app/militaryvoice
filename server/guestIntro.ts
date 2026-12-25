@@ -176,7 +176,7 @@ export function registerGuestIntro(app: Express, requireHostSession: RequestHand
   /**
    * The teleprompter's scripts menu: every guest who's coming, invited or booked, as on the Guest calendar (soonest first, then
    * those with no time yet), then past guests with a brief or answers, newest first (Andrew via PM, 24 Dec). note is what they
-   * wrote when they booked. brief is null when none was looked up, and nothing here looks one up or costs anything. In
+   * wrote when they booked; answered, that they sent the invitation's answers. brief is null when none was looked up, and nothing here looks one up or costs anything. In
    * somebody else's studio (a co-host) there are none: a brief is its host's alone, and the co-host's own don't belong there.
    */
   app.get("/api/host/guest-briefs", studioControl(requireHostSession), async (req, res) => {
@@ -197,9 +197,9 @@ export function registerGuestIntro(app: Express, requireHostSession: RequestHand
     const guests = calendar.rows.map((r) => {
       const inviteId = r.invite?.id ?? null, bookingId = inviteId ? null : Number(r.who.find((w) => w.startsWith("b:"))?.slice(2)) || null;
       const b = r.invite ? byId.get(Number(r.invite.briefId)) : byEmail.get(r.email.trim().toLowerCase());
-      return { past: r.past, answered: r.invite?.status === "answered", guest: { inviteId, bookingId, name: str(r.name, 120), whenIso: r.at, note: r.note, brief: b ? deps.view(b) : null, intro: said.get(inviteId ? `i:${inviteId}` : `b:${bookingId}`) ?? "" } };
+      return { past: r.past, guest: { inviteId, bookingId, name: str(r.name, 120), whenIso: r.at, note: r.note, answered: r.invite?.status === "answered", brief: b ? deps.view(b) : null, intro: said.get(inviteId ? `i:${inviteId}` : `b:${bookingId}`) ?? "" } };
     });
-    res.json({ intro, guests: guests.filter((g) => !g.past || g.guest.brief || g.answered).slice(0, 100).map((g) => g.guest) });
+    res.json({ intro, guests: guests.filter((g) => !g.past || g.guest.brief || g.guest.answered).slice(0, 100).map((g) => g.guest) });
   });
 
   const usage = async () => {
