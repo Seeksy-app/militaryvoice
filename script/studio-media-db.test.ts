@@ -44,6 +44,7 @@ test("Studio media: deleting is per studio", { skip: !DB && "set MV_METER_DB to 
     const key = `studio-setups:${studio}`, read = async () => JSON.parse(String(rows(await db.execute(sql`select value from site_settings where key=${key}`))[0].value)) as any[];
     const full = await read(), one = full.find((x) => x.id === B);
     await db.execute(sql`update site_settings set value=${JSON.stringify([...full, { ...one, id: "full", name: "Full", look: { ...one.look, videos: Array.from({ length: 12 }, () => one.look.videos[0]) } }, { ...one, id: "kept", name: "Before", auto: true, look: { ...one.look, videos: [] } }])} where key=${key}`);
+    assert.equal((await call("GET", SET)).body.studioCount, 3, "the kept copy isn't one");
     assert.deepEqual((await add(jingle)).body, { studios: 3, added: 1, full: 1 });
     const after = await read(), of = (sid: string) => after.find((x) => x.id === sid).look.videos.filter((v: any) => v.asset.id === jingle);
     for (const sid of [A, B]) assert.deepEqual(of(sid).map((v: any) => [v.role, v.loop]), [["outro", true]], sid);

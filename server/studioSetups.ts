@@ -422,6 +422,8 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
       // Every row, the "Before <date>" copies too (auto: true), so a page that filters them itself keeps working;
       // `backups` is the same copies on their own, newest first.
       setups: list.map((x) => ({ ...full(x), active: x.id === active })),
+      // Every saved studio they have, whatever show it's under, without the kept copies: what "Add to all studios" reaches.
+      studioCount: all.filter((x) => !x.auto).length,
       backups: list.filter((x) => x.auto).sort((a, b) => b.savedAt.localeCompare(a.savedAt)).map((x) => ({ ...full(x), showId: x.showId })),
       // "Up next" is upcoming[0], "Coming up" the rest. A time that has passed drops out here but stays on its card.
       upcoming: rows.filter((x) => x.scheduledAt && Date.parse(x.scheduledAt) > t).sort((a, b) => a.scheduledAt!.localeCompare(b.scheduledAt!)).map((x) => ({ ...full(x), active: x.id === active })),
