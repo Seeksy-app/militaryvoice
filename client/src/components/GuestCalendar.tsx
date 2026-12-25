@@ -4,7 +4,7 @@
 // brief, then an introduction. Host only. Server: server/guestCalendar.ts; the rules: shared/guestCalendar.ts.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarClock, CalendarDays, Camera, ChevronLeft, ChevronRight, Copy, Loader2, PencilLine, Trash2, UserPlus, Video } from "lucide-react";
+import { CalendarClock, CalendarDays, Camera, ChevronLeft, ChevronRight, Copy, Loader2, PencilLine, Trash2, UserPlus } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -17,7 +17,7 @@ import { shrinkImage } from "@/lib/shrinkImage";
 import { CAL_NAME, CalIcon } from "@/components/booking/bookingUi";
 import { BriefAsk, BriefCard, useBriefAllowance, useStartBrief } from "@/components/GuestBrief";
 import { AskDialog, SQ, WHERE, say, type Asking } from "@/components/InviteTemplates";
-import { RowIcon, useOpenStudio } from "@/components/ScheduledActions";
+import { RowIcon, StudioMark, useOpenStudio } from "@/components/ScheduledActions";
 import { AddToEventsButton } from "@/components/AddToEvents";
 import { INVITE_KEY } from "@/components/DiscoverPodcasts";
 import { BOOKING_SETUP_HREF, GUEST_CALENDAR, GUESTS_KEY, PHOTOS_KEY, initials, typoFix, useGuestCalendar, useGuestPhoto, type Draft } from "@/lib/guests";
@@ -104,11 +104,11 @@ const whenOf = (r: GuestRow, tz: string) => (r.at ? scheduleTime(r.at, tz) : r.w
 
 function StudioIcon({ row }: { row: ScheduledRow }) {
   const s = useOpenStudio(row);
-  return s.shown ? <RowIcon label={s.label} onClick={() => void s.open()} busy={s.busy} testId="guest-studio"><Video className="h-[17px] w-[17px]" /></RowIcon> : null;
+  return s.shown ? <RowIcon label={s.label} onClick={() => void s.open()} busy={s.busy} testId="guest-studio"><StudioMark build={s.build} className="h-[17px] w-[17px]" /></RowIcon> : null;
 }
 function StudioButton({ row }: { row: ScheduledRow }) {
   const s = useOpenStudio(row);
-  return s.shown ? <Button type="button" size="sm" variant="outline" className={navy} disabled={s.busy} onClick={() => void s.open()} data-testid="guest-open-studio">{s.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Video className="h-4 w-4" />}{row.where === "zoom" ? "Open Zoom" : "Open studio"}</Button> : null;
+  return s.shown ? <Button type="button" size="sm" variant="outline" className={navy} disabled={s.busy} onClick={() => void s.open()} data-testid="guest-open-studio">{s.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <StudioMark build={s.build} className="h-4 w-4" />}{row.where === "zoom" ? "Open Zoom" : s.build ? (s.busy ? "Building…" : "Build studio") : "Open studio"}</Button> : null;
 }
 
 /** Take a guest off the list: a coming booking is cancelled (the guest is told), and their invitation goes. */

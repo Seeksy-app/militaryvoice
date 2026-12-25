@@ -6724,7 +6724,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Open the studio (a camera) opens that recording's studio. On a Zoom recording it opens the Zoom link instead, and it is left out when there is no link."
+    "Open studio (a camera) opens that recording's studio. If a guest has no studio yet, it says Build studio and has a plus on it: press it and we make one. On a Zoom recording it opens the Zoom link instead, and it is left out when there is no link."
    ],
    [
     "li",
@@ -7212,7 +7212,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "f On the same screen you can also open your studio, or delete the guest. If they booked on your booking page, Reschedule lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them."
+    "f Need a studio for a guest who has a time? Press Build studio. We make one named for your guest, with the look of the last studio you recorded in (nothing made for that guest comes along), and the button changes to Open studio. It’s on your Studios page too. Your guest’s link stays the same, so open their studio before they join. On the same screen you can also delete the guest. If they booked on your booking page, Reschedule lets you pick a new time, and we tell them. Deleting a booking that's coming up cancels it, and we email them."
    ],
    [
     "p",
