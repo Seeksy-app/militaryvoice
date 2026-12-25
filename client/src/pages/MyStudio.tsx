@@ -1059,7 +1059,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
               <LayoutPicker value={scene.layout} onPick={(layout) => kit.change((l) => ({ ...l, scenes: l.scenes.map((s) => (s.id === scene.id ? { ...s, layout } : s)) }))} />
             </div>
           )}
-          {v3 && <PhoneStudio kit={kit} onEditLayout={setLayoutFor} menu={setupMenu} show={host ? <ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /> : undefined} />}
+          {v3 && <PhoneStudio kit={kit} airing={!!(rec || live)} onEditLayout={setLayoutFor} menu={setupMenu} show={host ? <ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} /> : undefined} />}
           <Backstage kit={kit} owner={owner} />
           {owner && <PrompterNews onOpen={() => setTab("notes")} />}
           <PeopleStrip kit={kit} owner={owner} sharing={isScreenShareEnabled} onShare={() => void share()} onInvite={copyInvite} />
@@ -1089,7 +1089,7 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
             {tab === "look" && editing && <LookPanel kit={kit} />}
             {tab === "show" && v3 && host && <><p className="border-b border-[#eef0f4] px-4 py-3 text-[15px] font-bold">Show</p><ShowPanel showTitle={studio?.showTitle || studio?.name || ""} onShow={onShow} onPrompter={owner && !!studio?.id && notesReady ? async (name, text) => { await openAsScript(name, text); setTab("notes"); } : undefined} /></>}
             {tab === "banners" && v3 && <BannersPanel kit={kit} />}
-            {tab === "media" && v3 && <MediaPanel kit={kit} fallback={logo} />}
+            {tab === "media" && v3 && <MediaPanel kit={kit} airing={!!(rec || live)} fallback={logo} />}
             {tab === "style" && v3 && <StylePanel kit={kit} />}
             {tab === "sounds" && v3 && <SoundsPanel kit={kit} />}
             {tab === "tips" && v3 && owner && <TipsPanel />}

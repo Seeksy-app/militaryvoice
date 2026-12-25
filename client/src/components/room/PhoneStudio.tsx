@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Image as ImageIcon, LayoutDashboard, Layers, Music, Palette, Type, X } from "lucide-react";
 import { sceneLive, type RoomKit } from "./look";
-import { ScenesPanel } from "./ScenesPanel";
+import { ScenesPanel, useSpot } from "./ScenesPanel";
 import { MediaPanel, SoundsPanel } from "./MediaPanel";
 import { BannersPanel } from "./BannersPanel";
 import { StylePanel } from "./StylePanel";
@@ -13,11 +13,16 @@ import { StylePanel } from "./StylePanel";
 type Sheet = "show" | "scenes" | "banners" | "media" | "style" | "sounds";
 
 /** show: the host's Show panel, first in the sheet (26 Nov); guests don't get it. */
-export function PhoneStudio({ kit, onEditLayout, menu, show }: { kit: RoomKit; onEditLayout?: (sceneId: string) => void; menu?: ReactNode; show?: ReactNode }) {
+export function PhoneStudio({ kit, airing, onEditLayout, menu, show }: { kit: RoomKit; airing: boolean; onEditLayout?: (sceneId: string) => void; menu?: ReactNode; show?: ReactNode }) {
   const look = kit.look!;
   const [open, setOpen] = useState<Sheet | null>(null);
   const scenes = [...look.scenes].sort((a, b) => a.n - b.n);
   const onAir = sceneLive(look, kit.live)?.id;
+  // A clip just added from Media: ring its chip. Picked there again, the sheet closes so the chip is in view.
+  const chips = useRef<HTMLDivElement>(null);
+  const spotted = useSpot(kit);
+  useEffect(() => { if (kit.spot?.again) setOpen(null); }, [kit.spot?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const c = chips.current?.querySelector<HTMLElement>("[data-spot]"); if (c && chips.current) chips.current.scrollTo({ left: c.offsetLeft - 16, behavior: "smooth" }); }, [spotted, kit.spot?.at]);
   const next = kit.live.playing?.slot === "countdown" ? kit.live.playing.next : undefined;
   const tabs: { id: Sheet; label: string; icon: JSX.Element }[] = [
     ...(show ? [{ id: "show" as const, label: "Show", icon: <LayoutDashboard className="h-4 w-4" /> }] : []),
@@ -29,11 +34,11 @@ export function PhoneStudio({ kit, onEditLayout, menu, show }: { kit: RoomKit; o
   ];
   return (
     <div className="mt-3 w-full max-w-[768px] shrink-0 lg:hidden" data-testid="phone-studio">
-      <div className="flex gap-2 overflow-x-auto pb-1" role="list" aria-label="Scenes">
+      <div ref={chips} className="relative -mx-1 flex gap-2 overflow-x-auto px-1 pb-1 pt-1" role="list" aria-label="Scenes">
         {scenes.map((s) => {
           const on = s.id === onAir;
           return (
-            <button key={s.id} type="button" role="listitem" onClick={() => kit.toScene(s.id)} aria-pressed={on} className={`flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold ${on ? "bg-[#053877] text-white" : s.id === next ? "border-2 border-[#F0A71F] bg-white text-[#101828]" : "border border-[#d0d5dd] bg-white text-[#344054]"}`} data-testid={`scene-chip-${s.n}`}>
+            <button key={s.id} type="button" role="listitem" onClick={() => kit.toScene(s.id)} aria-pressed={on} data-spot={spotted === s.id || undefined} className={`flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold ${on ? "bg-[#053877] text-white" : s.id === next ? "border-2 border-[#F0A71F] bg-white text-[#101828]" : "border border-[#d0d5dd] bg-white text-[#344054]"}`} data-testid={`scene-chip-${s.n}`}>
               <span className={`text-[11px] ${on ? "text-white/70" : "text-[#98a2b3]"}`}>{s.n}</span>{s.name}
             </button>
           );
@@ -56,7 +61,7 @@ export function PhoneStudio({ kit, onEditLayout, menu, show }: { kit: RoomKit; o
               {open === "show" && show}
               {open === "scenes" && <ScenesPanel kit={kit} v3 sheet menu={menu} onEditLayout={onEditLayout ? (id) => { setOpen(null); onEditLayout(id); } : undefined} />}
               {open === "banners" && <BannersPanel kit={kit} />}
-              {open === "media" && <MediaPanel kit={kit} />}
+              {open === "media" && <MediaPanel kit={kit} airing={airing} />}
               {open === "style" && <StylePanel kit={kit} />}
               {open === "sounds" && <SoundsPanel kit={kit} />}
             </div>

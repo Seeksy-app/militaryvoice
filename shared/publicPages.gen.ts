@@ -1545,7 +1545,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Get your script and videos ready before a show Write your teleprompter script and add your videos ahead of time, so everything is there when you record. 8 steps",
+    "Get your script and videos ready before a show Write your teleprompter script and add your videos ahead of time, so everything is there when you record. 9 steps",
     "/help/get-your-studio-ready"
    ],
    [
@@ -5869,6 +5869,10 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
     "8 Step 8: Check I have the rights to use this, then press Choose a file."
    ],
    [
+    "li",
+    "9 Step 9: Under your video, press Add scene. It joins your scenes, and nothing changes on stage. Show that scene when you're ready. While you record or go live, press Play, then Play now?, to put a video on stage."
+   ],
+   [
     "h2",
     "If something goes wrong"
    ],
@@ -6940,7 +6944,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "b Intro and outro video: add them at the top and bottom of the scenes, then press play to show one. The stage goes back to your people when it ends."
+    "b Your clips, intro and outro: upload them under Media. Before your show, press Add scene on a clip and it becomes a scene, last in your list. Your stage doesn't change. Drag the scene where you want it, and show it when you're ready. While you're recording or live, that button is Play. Press it, then press Play now? to put the clip on stage. Wait a few seconds and it goes back, with your stage unchanged. To stop a clip, press once."
    ],
    [
     "p",

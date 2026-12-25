@@ -785,6 +785,7 @@ export const HELP_GUIDES: HelpGuide[] = [
       { text: "Turn on **Teleprompter** to see your words over the stage.", shot: "get-your-studio-ready-6.webp", alt: "The Teleprompter switch, turned on, with the words over the stage" },
       { text: "To add a video, press **Media**, then **Upload media**. Music and sound effects work the same way, under **Sounds**.", shot: "get-your-studio-ready-7.webp", alt: "The Media panel, with Upload media highlighted" },
       { text: "Check **I have the rights to use this**, then press **Choose a file**.", shot: "get-your-studio-ready-8.webp", alt: "I have the rights to use this, checked, with Choose a file highlighted" },
+      { text: "Under your video, press **Add scene**. It joins your scenes, and nothing changes on stage. Show that scene when you're ready. While you record or go live, press **Play**, then **Play now?**, to put a video on stage." },
     ],
     problems: [
       ["The wrong show's script is up.", "Check you opened the right studio. An older studio can start with a script from another show. Change it there, and your other studios stay as they are."],

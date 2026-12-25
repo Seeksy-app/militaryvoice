@@ -43,6 +43,8 @@ export type Scene = {
 /** The scene StreamYard calls the media slot: one "Presenting" scene, reused for each file shown. */
 export const PRESENT_NAME = "Presenting";
 export const isPresenting = (s?: Scene | null) => !!s && s.type === "media" && s.name === PRESENT_NAME;
+/** The scene a clip from Media already has (never the Presenting one, which takes whatever is shown next). */
+export const clipSceneOf = (l: Look, assetId: string) => l.scenes.find((s) => s.media?.id === assetId && !isPresenting(s));
 export const FONTS = ["Inter", "Montserrat", "Oswald", "Bebas Neue", "Source Sans 3", "Merriweather", "Playfair Display", "Zilla Slab"] as const;
 export type Style = { preset: string; brandColor: string; nameTag: "bar" | "pill" | "block" | "plain"; showNames: boolean; textSize: "s" | "m" | "l"; font: (typeof FONTS)[number] };
 export const STYLE_DEFAULT: Style = { preset: "classic", brandColor: "#F0A71F", nameTag: "bar", showNames: true, textSize: "m", font: "Inter" };
@@ -165,7 +167,7 @@ export function useRoomKit(owner: boolean, meta: string | undefined) {
         if (!r.ok) throw new Error(j.message || "Couldn't save your look.");
         // Keep anything changed while this was saving; take the server's new rev.
         const cur = get();
-        if (j.look) put(dirty.current && cur ? { ...cur, rev: j.look.rev } : normalize(j.look)!);
+        if (j.look) put((dirty.current || timer.current) && cur ? { ...cur, rev: j.look.rev } : normalize(j.look)!);
       } catch (e) {
         toast({ title: "Couldn't save that", description: say(e), variant: "destructive" });
       }
@@ -315,6 +317,24 @@ export function useRoomKit(owner: boolean, meta: string | undefined) {
     toScene(id);
     return true;
   };
+  /**
+   * Before a show (Andrew, 24 Dec): a clip picked in Media becomes a scene of its own, last in the list, and the stage
+   * stays as it is. Picked again, it points to the scene that's there. `spot` is that scene, for the list to show it.
+   */
+  const [spot, setSpot] = useState<{ id: string; at: number; again: boolean } | null>(null);
+  const addClipScene = (clip: VideoClip) => {
+    const l = get();
+    if (!l) return;
+    const there = clipSceneOf(l, clip.asset.id);
+    if (there) { setSpot({ id: there.id, at: Date.now(), again: true }); toast({ title: `This clip is scene ${there.n}`, description: "Show it on stage when you're ready." }); return; }
+    if (l.scenes.length >= LIMITS.scenes) { toast({ title: `You have ${LIMITS.scenes} scenes, the most a studio can hold`, description: "Delete a scene, then add this clip.", variant: "destructive" }); return; }
+    const id = newId(), n = l.scenes.length + 1;
+    const name = (clip.asset.name || "Video").replace(/\.[a-z0-9]{2,4}$/i, "").slice(0, LIMITS.sceneName);
+    // In order and numbered 1, 2, 3… like the Scenes list sends it: the server numbers scenes by their place.
+    change((x) => ({ ...x, scenes: [...[...x.scenes].sort((a, b) => a.n - b.n), { id, n, name, layout: "screen" as const, stage: [], type: "media" as const, people: 0, media: clip.asset, loop: clip.loop, look: { background: x.background } }].map((s, i) => ({ ...s, n: i + 1 })) }));
+    setSpot({ id, at: Date.now(), again: false });
+    toast({ title: `Added as scene ${n}`, description: "Your stage hasn't changed. Show it when you're ready." });
+  };
   // The scenes on air before this one, newest last: a clip goes back to the last of them that isn't a clip.
   const trail = useRef<string[]>([]);
   const lastOn = useRef<string | null>(null);
@@ -373,7 +393,7 @@ export function useRoomKit(owner: boolean, meta: string | undefined) {
   /** On stage? By their stage attribute, the host too (23 Dec), or by the click that's on its way. */
   const isOnStage = (identity: string, attr?: string) => (identity in stageOver ? stageOver[identity] : attr !== "off");
 
-  return { look, loading: owner && q.isLoading, live, change, addAsset, removeAsset, toScene, showBanner, setTicker, play, playSound, playMusic, present, stopPresenting, backOf, clipAct, backstage, leaving, noteClosed, setNoteClosed, isOnStage };
+  return { look, loading: owner && q.isLoading, live, change, addAsset, removeAsset, toScene, showBanner, setTicker, play, playSound, playMusic, present, addClipScene, spot, stopPresenting, backOf, clipAct, backstage, leaving, noteClosed, setNoteClosed, isOnStage };
 }
 
 export type RoomKit = ReturnType<typeof useRoomKit>;

@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
-import { Loader2, Music2, Play, Plus, Repeat, Square, Trash2, Upload, Volume2 } from "lucide-react";
+import { Check, Loader2, Music2, Play, Plus, Repeat, Square, Trash2, Upload, Volume2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { warmClipSound } from "./clipSound";
-import { BACKGROUNDS, LIMITS, backgroundShelf, isPresenting, sceneLive, type AssetKind, type Background, type LibraryItem, type LibrarySource, type MusicItem, type PlaySlot, type RoomKit, type SoundItem, type VideoClip } from "./look";
+import { BACKGROUNDS, LIMITS, backgroundShelf, clipSceneOf, isPresenting, sceneLive, type AssetKind, type Background, type LibraryItem, type LibrarySource, type MusicItem, type PlaySlot, type RoomKit, type SoundItem, type VideoClip } from "./look";
 import { AddFile, LogoSection, Removable, Swatch } from "./LookPanel";
 import { Select } from "./Select";
 import { MediaTile } from "./ScenesPanel";
@@ -26,17 +26,17 @@ const CARDS: { slot: PlaySlot; title: string; short: string }[] = [
   { slot: "thanks", title: "Thank you for watching", short: "Thank you" },
 ];
 
-export function MediaPanel({ kit, fallback }: { kit: RoomKit; /** The show's own icon for the logo row (their cover, else our tile). */ fallback?: string }) {
+export function MediaPanel({ kit, airing, fallback }: { kit: RoomKit; /** Recording or live: a clip plays on stage. Before that it becomes a scene. */ airing: boolean; /** The show's own icon for the logo row (their cover, else our tile). */ fallback?: string }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-5 pb-6 pt-5" data-testid="media-panel">
       <p className="text-lg font-bold tracking-tight">Media</p>
-      <p className="mt-0.5 text-[13px] text-[#667085]">Everything here shows on the stage right away.</p>
+      <p className="mt-0.5 text-balance text-[13px] text-[#667085]">{airing ? "A clip asks first. Everything else shows on the stage right away." : "A clip becomes a scene. Everything else shows on the stage right away."}</p>
 
       <p className={label}>Logo</p>
       <LogoSection kit={kit} fallback={fallback} />
 
       <p className={label}>Video clips</p>
-      <Clips kit={kit} />
+      <Clips kit={kit} airing={airing} />
 
       <p className={label}>Background</p>
       <SceneBackground kit={kit} />
@@ -62,10 +62,19 @@ export function SoundsPanel({ kit }: { kit: RoomKit }) {
 
 /* ── Video clips: uploads (intro and outro are tagged ones), our cards, the countdown ── */
 
-function Clips({ kit }: { kit: RoomKit }) {
+function Clips({ kit, airing }: { kit: RoomKit; airing: boolean }) {
   const look = kit.look!;
   const videos = look.videos ?? [];
   const playing = kit.live.playing;
+  // During a show a clip takes two presses (Andrew, 25 Dec), so a stray click can't put a video in front of viewers:
+  // the first asks "Play now?" for a few seconds, the second puts it on stage. Stopping one is still one press.
+  const [armed, setArmed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!armed) return;
+    const t = window.setTimeout(() => setArmed(null), 4000);
+    return () => window.clearTimeout(t);
+  }, [armed]);
+  useEffect(() => { if (!airing) setArmed(null); }, [airing]);
   // A plain clip plays on the Presenting scene, once unless its Loop is on, like Present's Video file (Andrew, 24 Nov).
   const onAir = sceneLive(look, kit.live);
   const presented = !playing && isPresenting(onAir) ? onAir?.media?.id : undefined;
@@ -74,13 +83,17 @@ function Clips({ kit }: { kit: RoomKit }) {
     // One intro and one outro: tagging a clip untags the old one.
     if (p.role) vs = vs.map((v) => (v.asset.id !== id && v.role === p.role ? { ...v, role: "" as const } : v));
     const pick = (r: "intro" | "outro") => vs.find((v) => v.role === r)?.asset ?? null;
-    return { ...l, videos: vs, intro: pick("intro"), outro: pick("outro") };
+    // Loop here is also the Loop of the scene this clip became.
+    const scenes = p.loop === undefined ? l.scenes : l.scenes.map((s) => (s.media?.id === id && !isPresenting(s) ? { ...s, loop: p.loop } : s));
+    return { ...l, scenes, videos: vs, intro: pick("intro"), outro: pick("outro") };
   });
   return (
     <div className="mt-2.5 flex flex-col gap-2" data-testid="media-clips">
       {videos.map((v) => {
         const slot = v.role || null;
         const on = slot ? playing?.slot === slot : presented === v.asset.id;
+        const scene = clipSceneOf(look, v.asset.id);
+        const asking = airing && !on && armed === v.asset.id;
         return (
           <div key={v.asset.id} className={`flex items-center gap-2 rounded-xl border px-2 py-2 ${on ? "border-[#053877] bg-[#f5f8fd]" : "border-[#e4e7ec]"}`} data-testid="clip-row">
             {/* The clip's own frame with its length on it, like a clip tile (Andrew, 24 Nov). */}
@@ -97,14 +110,20 @@ function Clips({ kit }: { kit: RoomKit }) {
                   <option value="">Clip</option><option value="intro">Intro</option><option value="outro">Outro</option>
                 </Select>
                 <span className="ml-auto flex shrink-0 items-center gap-1">
+                {/* Kept in place while the button asks, so nothing moves from under the pointer. */}
+                <span className={`flex items-center gap-1 ${asking ? "invisible" : ""}`}>
                 <button type="button" onClick={() => { if (window.confirm("Delete this clip?")) void kit.removeAsset("video", v.asset.id); }} aria-label="Delete clip" title="Delete" className="flex h-8 w-8 shrink-0 items-center justify-center text-[#101828] hover:text-[#b42318]"><Trash2 className="h-4 w-4" /></button>
                 <LoopButton on={v.loop} onClick={() => setClip(v.asset.id, { loop: !v.loop })} />
-                <PlayButton on={on} label={slot ?? (v.asset.name || "this clip")} onClick={() => {
+                </span>
+                {/* Setting up, a clip never goes on stage by itself: it becomes a scene (Andrew, 24 Dec). One that's on stage can still be stopped. */}
+                {!airing && !on ? <SceneButton n={scene?.n} label={v.asset.name || "this clip"} onClick={() => kit.addClipScene(v)} /> : <PlayButton on={on} asking={asking} label={slot ?? (v.asset.name || "this clip")} onClick={() => {
+                  if (airing && !on && !asking) { setArmed(v.asset.id); return; }
+                  setArmed(null);
                   if (slot) { kit.play(on ? null : slot); return; }
                   if (on) { kit.stopPresenting(); return; }
                   void warmClipSound().catch(() => {});
                   kit.present(v.asset, v.loop);
-                }} />
+                }} />}
                 </span>
               </div>
             </div>
@@ -329,10 +348,24 @@ function RightsUpload({ kind, accept, kit, label: l, primary }: { kind: AssetKin
   );
 }
 
-function PlayButton({ on, label: l, onClick }: { on: boolean; label: string; onClick: () => void }) {
+/** `asking` widens it leftward into "Play now?", over its own place, so a second press lands where the first did. */
+function PlayButton({ on, asking = false, label: l, onClick }: { on: boolean; asking?: boolean; label: string; onClick: () => void }) {
   return (
-    <button type="button" onClick={onClick} aria-label={on ? `Stop ${l}` : `Play ${l}`} title={on ? "Stop" : "Play"} className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${on ? "bg-[#053877] text-white" : "border border-[#053877] text-[#053877] hover:bg-[#eef3fb]"}`}>
-      {on ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3.5 w-3.5 translate-x-px fill-current" />}
+    <span className="relative h-8 w-8 shrink-0">
+      <button type="button" onClick={onClick} aria-label={asking ? `Play ${l} now?` : on ? `Stop ${l}` : `Play ${l}`} title={asking ? "Press again to put it on stage" : on ? "Stop" : "Play"} data-asking={asking || undefined}
+        className={`absolute right-0 top-0 flex h-8 items-center justify-center whitespace-nowrap rounded-full ${asking ? "gap-1.5 bg-[#053877] px-3 text-[12px] font-bold text-white" : `w-8 ${on ? "bg-[#053877] text-white" : "border border-[#053877] text-[#053877] hover:bg-[#eef3fb]"}`}`}>
+        {on ? <Square className="h-3 w-3 fill-current" /> : <Play className="h-3.5 w-3.5 translate-x-px fill-current" />}
+        {asking && "Play now?"}
+      </button>
+    </span>
+  );
+}
+
+/** Before a show: add the clip as a scene, or, once it has one, show which. */
+function SceneButton({ n, label: l, onClick }: { n?: number; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={n ? `${l} is scene ${n}. Show me` : `Add ${l} as a scene`} title={n ? "Show me this scene" : "Add as a scene"} className={`flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[12px] font-bold text-[#053877] hover:bg-[#eef3fb] ${n ? "" : "border border-[#053877]"}`} data-testid="clip-scene">
+      {n ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}{n ? `Scene ${n}` : "Add scene"}
     </button>
   );
 }

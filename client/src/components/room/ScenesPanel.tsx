@@ -404,6 +404,14 @@ function ScenesResize({ rail, width }: { rail: RefObject<HTMLElement | null>; wi
   );
 }
 
+/** The scene to point at right now (kit.spot), for five seconds. */
+export function useSpot(kit: RoomKit) {
+  const [, tick] = useState(0);
+  const at = kit.spot?.at ?? 0;
+  useEffect(() => { if (!at) return; const t = window.setTimeout(() => tick((x) => x + 1), Math.max(0, at + 5000 - Date.now()) + 50); return () => window.clearTimeout(t); }, [at]);
+  return kit.spot && Date.now() - at < 5000 ? kit.spot.id : null;
+}
+
 export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu }: { kit: RoomKit; v3?: boolean; sheet?: boolean; onEditLayout?: (sceneId: string) => void; menu?: ReactNode }) {
   const look = kit.look!;
   const [editing, setEditing] = useState<string | null>(null);
@@ -500,6 +508,9 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
   useEffect(() => {
     if (openNext && onEditLayout && look.scenes.some((x) => x.id === openNext)) { setOpenNext(null); onEditLayout(openNext); }
   }, [openNext, look.scenes, onEditLayout]);
+  // A clip just added from Media (or picked there again): bring its card into view and ring it for a moment.
+  const spotted = useSpot(kit);
+  useEffect(() => { if (spotted) root.current?.querySelector(`[data-scene-row="${spotted}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [spotted, kit.spot?.at]);
   const pickScene = (id: string) => { if (Date.now() - dragged.current > 400) kit.toScene(id); };
   const add = (type?: SceneType, people?: number, media?: Asset | null, edit = true, tall = false) => {
     const n = below !== null ? below + 1 : last + 1;
@@ -547,7 +558,7 @@ export function ScenesPanel({ kit, v3 = false, sheet = false, onEditLayout, menu
       <p className="rounded-lg bg-[#f5f8fd] px-2.5 py-2 text-[11.5px] leading-snug text-[#344054]" data-testid="scenes-vs-people">Scenes = what viewers see. People = who's in the room.</p>
       {!v3 && <VideoSlot slot="intro" kit={kit} />}
       {scenes.map((s, i) => (
-        <div key={s.id} data-scene-row className={`relative ${drag?.id === s.id ? "opacity-50" : ""}`}>
+        <div key={s.id} data-scene-row={s.id} className={`relative rounded-xl transition-shadow ${drag?.id === s.id ? "opacity-50" : ""} ${spotted === s.id ? "shadow-[0_0_0_3px_#fff,0_0_0_6px_#F0A71F]" : ""}`} data-spot={spotted === s.id || undefined}>
           {drag && drag.to === i && <DropLine top />}
           {drag && drag.to === scenes.length && i === scenes.length - 1 && <DropLine />}
           <SceneCard s={s} kit={kit} v3={v3} sheet={sheet} cast={castOf(s)} onDragStart={(e, grip) => beginDrag(s.id, e, grip)} onChooseMedia={() => setEditing(s.id)} on={onAir === s.id} next={kit.live.playing?.slot === "countdown" && kit.live.playing.next === s.id} onPick={() => pickScene(s.id)}
