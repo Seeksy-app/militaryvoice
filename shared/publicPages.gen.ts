@@ -1089,7 +1089,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "44 people"
+    "45 people"
    ]
   ]
  },
@@ -3088,7 +3088,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "Your recording takes your studio's name. To set it, press Show on the right in your studio, then Edit, and type a Studio name before you press Record. If your studio has no name yet, it takes your show's name."
+    "Your recording takes your studio's name. To set it, press the name at the top of your studio, type, and press Enter, before you press Record. On a small phone, press Show, then Edit. If your studio has no name yet, it takes your show's name."
    ],
    [
     "li",

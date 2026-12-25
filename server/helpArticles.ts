@@ -129,7 +129,7 @@ All help Help · Making your show
 Record in your studio
 Record your show with your guests. A few minutes later it's in your Library, ready for clips.
 Before you start
-Your recording takes your studio's name. To set it, press Show on the right in your studio, then Edit, and type a Studio name before you press Record. If your studio has no name yet, it takes your show's name.
+Your recording takes your studio's name. To set it, press the name at the top of your studio, type, and press Enter, before you press Record. On a small phone, press Show, then Edit. If your studio has no name yet, it takes your show's name.
 1 Step 1: In the menu, press Studios, then Open.
 2 Step 2: Check your picture, your sound and your name on screen. Then press Enter studio.
 3 Step 3: Press Invite guests at the top. It copies your link. Send it to your guest by text or email.

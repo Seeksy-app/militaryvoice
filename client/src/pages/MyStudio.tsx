@@ -29,7 +29,7 @@ import { useToast } from "@/hooks/use-toast";
 import { BACKGROUNDS, LIMITS, PRESENT_NAME, bgCss, isClipScene, isPresenting, sceneLive, useRoomKit, type Asset, type Playing, type RoomKit, type Scene } from "@/components/room/look";
 import { closeClipSound, stageCopies, useClipSound, useStageClipElement, warmClipSound, type StageClip } from "@/components/room/clipSound";
 import { LayoutPicker, ScenesPanel } from "@/components/room/ScenesPanel";
-import { SaveSetupDialog, SetupMenuButton, TemplatesDialog, useStudioNames } from "@/components/room/Setups";
+import { SaveSetupDialog, SetupMenuButton, StudioTitle, TemplatesDialog, useStudioNames } from "@/components/room/Setups";
 import { ScheduleControl } from "@/components/room/SchedulePopover";
 import { LookPanel } from "@/components/room/LookPanel";
 import { MediaPanel, SoundsPanel } from "@/components/room/MediaPanel";
@@ -964,7 +964,8 @@ function StudioFrame({ owner, roomName, studio, title, meKey, onShow, reopenGoLi
         {/* On air, a phone's bar is all Record and Live: their Stop and End have to fit. Off air it's the calendar at full tap
             size, with the name beside it once there's room to read it (PM, 23 Dec). */}
         <div className={`min-w-0 max-sm:flex max-sm:items-center max-sm:gap-1 ${owner && (rec || live) ? "max-sm:hidden" : ""}`}>
-          <p className={`truncate text-[15px] font-bold tracking-tight ${owner ? "max-[499px]:hidden" : ""}`} title={barName} data-testid="my-studio-name">{barName}</p>
+          {/* The host renames the studio right here (Andrew via PM, 25 Dec). On a narrow phone it's Edit on the Show card. */}
+          <StudioTitle name={barName} editable={host && !!studio} className={owner ? "max-[499px]:hidden" : ""} />
           {/* Which show a recording goes to, before Record is pressed (Andrew, 27 Nov: "yes"). From the studio, never typed in. */}
           {/* Then when it's on (28 Nov, studio-schedule-mockup): "Schedule", or the time once it's set. Phones keep only its icon, beside Captions. */}
           <div className="flex min-w-0 items-center max-sm:shrink-0 gap-1.5 text-xs text-[#667085]">

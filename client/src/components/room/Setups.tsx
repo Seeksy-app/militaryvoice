@@ -2,8 +2,8 @@
 // under a name. The dashboard's Studios page lists them (components/StudiosBoard.tsx, 28 Nov) and Open loads one;
 // there's no picker before the camera check. In the studio, Scenes ⋯ saves today's or adds a template's scenes.
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, MoreHorizontal, X } from "lucide-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2, MoreHorizontal, Pencil, X } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { TEMPLATES, freeName, type TemplateId } from "@shared/studioTemplates";
@@ -28,8 +28,9 @@ export function useSetups(showId: number | null | undefined, enabled = true) {
 }
 
 /**
- * The saved studio the room is in now, by name: the one whose scenes match today's (Andrew, 27 Nov: he renamed his saved
- * studio and the Show panel still read the old name). "" when today's look isn't a saved studio (or was changed since).
+ * The saved studio the room is in now, by name (Andrew, 27 Nov: he renamed his saved studio and the Show panel still read
+ * the old name). The server names the open one by its id; only when it isn't on the list, one with today's scenes.
+ * "" when there's neither.
  */
 export function useCurrentStudioName(enabled = true): string {
   const q = useSetups(null, enabled);
@@ -43,6 +44,62 @@ export function useCurrentStudioName(enabled = true): string {
 export function useStudioNames(showTitle: string, enabled = true): { studio: string; show: string } {
   const studio = useCurrentStudioName(enabled).trim(), show = showTitle.trim();
   return !show ? { studio: "", show: studio } : { studio: studio.toLowerCase() === show.toLowerCase() ? "" : studio, show };
+}
+
+/**
+ * Rename the studio the room is in, only ever by its id (PM, 25 Dec: a fresh copy has the same scenes as its original, so
+ * a name matched on scenes could land on the original). The open one is the row the server marks active. With none (never
+ * saved, or its row is gone) the room is saved under the name as a studio of its own; another studio is never renamed
+ * or written over.
+ */
+export async function renameOpenStudio(name: string): Promise<void> {
+  const list = (await (await apiRequest("GET", SETUPS_KEY)).json()) as Setups;
+  const open = list.setups.find((x) => x.active);
+  if (open) { await apiRequest("PATCH", `${SETUPS_KEY}/${open.id}`, { name }); return; }
+  if (list.setups.some((x) => !x.auto && x.name.toLowerCase() === name.toLowerCase())) throw new Error("You have a studio with that name. Pick another.");
+  await apiRequest("POST", SETUPS_KEY, { name });
+  notesStudioChanged();
+}
+
+/** The title in the top bar. The host clicks it, types and presses Enter or clicks away; Escape, or no name, keeps the old one. */
+export function StudioTitle({ name, editable, className = "" }: { name: string; editable: boolean; className?: string }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [text, setText] = useState<string | null>(null);
+  const dropped = useRef(false);
+  const save = useMutation({
+    mutationFn: renameOpenStudio,
+    onError: (e) => toast({ title: "Couldn't rename the studio", description: say(e), variant: "destructive" }),
+    // Held until the new name has been read back, so the old one doesn't flash.
+    onSettled: () => qc.invalidateQueries({ queryKey: [SETUPS_KEY] }),
+  });
+  const shown = save.isPending ? save.variables ?? name : name;
+  const title = `truncate text-[15px] font-bold tracking-tight`;
+  if (!editable) return <p className={`${title} ${className}`} title={shown} data-testid="my-studio-name">{shown}</p>;
+  if (text === null) {
+    return (
+      <button type="button" onClick={() => { dropped.current = false; setText(shown); }} disabled={save.isPending} title="Rename this studio" aria-label={`Rename the studio ${shown}`}
+        className={`-mx-1.5 flex max-w-full items-center gap-1.5 rounded-md px-1.5 text-left hover:bg-[#f2f4f7] ${className}`} data-testid="my-studio-rename">
+        <span className={title} data-testid="my-studio-name">{shown}</span>
+        <Pencil className="h-3 w-3 shrink-0 text-[#667085]" aria-hidden />
+      </button>
+    );
+  }
+  const done = () => {
+    const next = text.replace(/\s+/g, " ").trim();
+    setText(null);
+    if (!dropped.current && next && next !== name) save.mutate(next);
+  };
+  return (
+    <input autoFocus size={1} value={text} maxLength={60} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} onBlur={done} aria-label="Studio name"
+      onKeyDown={(e) => {
+        if (e.key !== "Enter" && e.key !== "Escape") return;
+        e.preventDefault(); e.stopPropagation();
+        dropped.current = e.key === "Escape";
+        e.currentTarget.blur();
+      }}
+      className={`-mx-1.5 block h-[22px] w-[calc(100%+12px)] min-w-[150px] max-w-[320px] rounded-md border border-[#053877] bg-white px-[5px] text-[15px] font-bold tracking-tight text-[#101828] outline-none ${className}`} data-testid="my-studio-name-input" />
+  );
 }
 
 /* ───────────────────────── In the studio: Scenes ⋯ ───────────────────────── */

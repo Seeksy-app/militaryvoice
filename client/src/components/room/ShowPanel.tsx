@@ -3,8 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarClock, Loader2, Search } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { BriefCard, useBriefAllowance } from "@/components/GuestBrief";
-import { useCurrentStudioName, useSetups, useStudioNames } from "@/components/room/Setups";
-import { notesStudioChanged } from "@/components/room/Teleprompter";
+import { renameOpenStudio, useCurrentStudioName, useStudioNames } from "@/components/room/Setups";
 
 /**
  * Show (Andrew, 26 Nov: "a dashboard at the top, above the banners… the studio name, the show name, and the upcoming
@@ -25,13 +24,12 @@ type StudioView = { name?: string; showTitle?: string; showTyped?: boolean; stud
 
 /**
  * Edit on the Show card (Andrew via PM, 29 Nov: "please add an Edit to Studio Name and Show"): the same card, inline.
- * The studio name renames the saved studio the card names (Engineering: current.id, else a new saved studio); the show
+ * The studio name renames the saved studio that is open (renameOpenStudio, else a new saved studio); the show
  * is one of theirs or a name they type, which titles the recording and the broadcast from the next take. While live or
  * recording the show stays put (the server says no, and the logo in the corner follows the show).
  */
 function EditCard({ studioName, showTitle, view, onDone, onShow }: { studioName: string; showTitle: string; view: StudioView | undefined; onDone: () => void; onShow?: () => void }) {
   const qc = useQueryClient();
-  const setups = useSetups(null);
   const shows = view?.shows ?? [];
   const hosted = shows.find((x) => x.id === view?.showId);
   // No show of theirs matches (no list, an empty one, or a showId outside it): the name they see is a typed one.
@@ -53,12 +51,8 @@ function EditCard({ studioName, showTitle, view, onDone, onShow }: { studioName:
         // The Studio's 8 s poll asks with the show it opened on; a different one counts as a pick and would undo this.
         onShow?.();
       }
-      if (nameChanged && name.trim()) {
-        // Saved studios belong to a show: after a switch, the card may name another one, so ask again first.
-        const cur = showChanged ? (await (await apiRequest("GET", SETUPS)).json()).current : setups.data?.current;
-        if (cur?.id) await apiRequest("PATCH", `${SETUPS}/${cur.id}`, { name: name.trim() });
-        else { await apiRequest("POST", SETUPS, { name: name.trim() }); notesStudioChanged(); }
-      }
+      // By the open studio's id, the same as the title in the top bar.
+      if (nameChanged && name.trim()) await renameOpenStudio(name.trim());
     },
     onSuccess: onDone,
     onSettled: () => { void qc.invalidateQueries({ queryKey: [SETUPS] }); },

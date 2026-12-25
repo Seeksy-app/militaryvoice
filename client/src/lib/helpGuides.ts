@@ -179,7 +179,7 @@ export const HELP_GUIDES: HelpGuide[] = [
     section: "making",
     title: "Record in your studio",
     lead: "Record your show with your guests. A few minutes later it's in your Library, ready for clips.",
-    before: ["Your recording takes your studio's name. To set it, press **Show** on the right in your studio, then **Edit**, and type a **Studio name** before you press **Record**. If your studio has no name yet, it takes your show's name."],
+    before: ["Your recording takes your studio's name. To set it, press the name at the top of your studio, type, and press **Enter**, before you press **Record**. On a small phone, press **Show**, then **Edit**. If your studio has no name yet, it takes your show's name."],
     steps: [
       { text: "In the menu, press **Studios**, then **Open**.", shot: "record-in-your-studio-1.webp", alt: "Studios, with the Open button marked" },
       { text: "Check your picture, your sound and your name on screen. Then press **Enter studio**.", shot: "record-in-your-studio-2.webp", alt: "Set up your studio, with Enter studio marked" },
