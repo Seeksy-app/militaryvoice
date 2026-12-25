@@ -194,11 +194,19 @@ function Act({ label, onClick, danger, disabled, small, testId, children }: { la
   );
 }
 
-const When = ({ c, big }: { c: Card; big?: boolean }) => (
-  <span className={`inline-flex items-center gap-1.5 whitespace-nowrap font-semibold ${c.kind === "recording" ? "text-[#053877] dark:text-[#c7d7f0]" : "text-[#b42318] dark:text-[#fda29b]"} ${big ? "text-sm" : "text-[13px]"}`} title={scheduleLabel(c.scheduledAt, c.tz, c.kind)}>
-    <CalendarDays className={big ? "h-4 w-4" : "h-3.5 w-3.5"} aria-hidden />{scheduledLine(c.scheduledAt, c.tz)}
-  </span>
-);
+// A long date breaks before the time, so it never pushes the row's icons off a phone (25 Dec).
+const When = ({ c, big }: { c: Card; big?: boolean }) => {
+  const [day, ...time] = scheduledLine(c.scheduledAt, c.tz).split(" · ");
+  return (
+    <span className={`inline-flex max-w-full items-start gap-1.5 font-semibold ${c.kind === "recording" ? "text-[#053877] dark:text-[#c7d7f0]" : "text-[#b42318] dark:text-[#fda29b]"} ${big ? "text-sm" : "text-[13px]"}`} title={scheduleLabel(c.scheduledAt, c.tz, c.kind)}>
+      <CalendarDays className={`shrink-0 ${big ? "mt-0.5 h-4 w-4" : "mt-[3px] h-3.5 w-3.5"}`} aria-hidden />
+      <span className="flex min-w-0 flex-wrap gap-x-1">
+        <span className="whitespace-nowrap">{day}{time.length > 0 && " ·"}</span>
+        {time.length > 0 && <span className="whitespace-nowrap">{time.join(" · ")}</span>}
+      </span>
+    </span>
+  );
+};
 
 function Dialog({ title, line, onClose, children, testId }: { title: string; line?: string; onClose: () => void; children: ReactNode; testId?: string }) {
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
@@ -410,7 +418,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
   const scheduled = upcoming(top);
   const status = locked && top.active ? <Pill k={pill(top)} /> : null;
   return (
-    <div className="grid gap-[22px] sm:gap-7" data-testid="saved-studios">
+    <div className="grid grid-cols-1 gap-[22px] sm:gap-7" data-testid="saved-studios">
       {error && <p className="rounded-xl bg-[#fef3f2] px-4 py-2.5 text-sm font-medium text-[#b42318]" role="alert">{error}</p>}
 
       {/* 1. Up next, or Continue */}
@@ -420,7 +428,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
           <span className="w-full min-w-0">
             <span className="flex items-center gap-2 whitespace-nowrap text-xs font-bold uppercase tracking-[0.06em] text-muted-foreground">{onAir ? "In your studio" : scheduled ? "Up next" : "Continue"}{status}</span>
             <span className="mt-0.5 block"><Name c={top} cls="text-[17px] sm:text-[21px]" two /></span>
-            <span className="mt-1.5 block truncate text-[13px] text-muted-foreground">{scheduled && !onAir ? <When c={top} big /> : meta(top, false)}</span>
+            <span className={`mt-1.5 block text-[13px] text-muted-foreground ${scheduled && !onAir ? "" : "truncate"}`}>{scheduled && !onAir ? <When c={top} big /> : meta(top, false)}</span>
             {top.id && <span className="mt-2.5 block w-full max-w-[420px] border-t border-border pt-2"><SessionList list={top.sessions} status={top.status} onAir={locked && !!top.active} /></span>}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
@@ -440,7 +448,7 @@ export function StudiosBoard({ live, recording, v3, adding, onAdding, photo, inv
             {coming.map((c) => (
               <div key={c.id} {...rowProps(c)} className={`flex cursor-pointer items-center gap-3 border-t border-border px-4 py-2.5 first:border-t-0 hover:bg-muted/50 ${off(c) ? "opacity-60" : ""}`} data-testid="studio-coming-up">
                 <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-4">
-                  <span className="block sm:w-[260px] sm:shrink-0"><When c={c} /></span>
+                  <span className="block sm:w-[300px] sm:shrink-0"><When c={c} /></span>
                   <span className="mt-0.5 block min-w-0 sm:mt-0 sm:flex-1"><Title t={c.name} cls="text-[14px]" /></span>
                 </span>
                 {busy === c.id && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
