@@ -2,7 +2,7 @@
 // for teleprompter… you should be able to pick from this guest brief"). A short spoken introduction from what the guest told us,
 // the guest brief and the show's name, and nothing else (introWords.ts checks it). The studio's teleprompter and Guests both use
 // these calls.
-//   GET  /api/host/guest-briefs                      every guest with a brief or answers, soonest first, for the teleprompter's scripts menu
+//   GET  /api/host/guest-briefs                      every guest who's coming (and past ones with a brief or answers), for the teleprompter's scripts menu
 //   GET  /api/host/guest-intro?invite=&booking=      { on, text, updatedAt }   text "" = none written yet
 //   POST /api/host/guest-intro { inviteId, bookingId }         writes one, over the last one
 //   PUT  /api/host/guest-intro { inviteId, bookingId, text }   the host's own words; "" takes it away
@@ -17,6 +17,7 @@ import { getSessionEmail } from "./session.js";
 import { studioControl, studioCohostOf } from "./studioCohost.js";
 import { enough, introAsk, INTRO_SYSTEM, LEAST, madeUp, MOST, tidy, wordCount, type GuestFacts } from "./introWords.js";
 import type { BriefView } from "../shared/guestBrief.js";
+import { guestCalendarOf } from "./guestCalendar.js";
 
 type Row = Record<string, unknown>;
 const rows = (r: unknown) => ((r as { rows?: Row[] }).rows ?? (r as Row[]));
@@ -173,23 +174,32 @@ export function registerGuestIntro(app: Express, requireHostSession: RequestHand
   });
 
   /**
-   * The teleprompter's "Guest briefs": coming guests first, soonest at the top, then the ones before, newest first. brief is null for a
-   * guest who only sent answers: there's enough for an introduction. In somebody
-   * else's studio (a co-host) there are none: a brief is its host's alone, and the co-host's own don't belong there.
+   * The teleprompter's scripts menu: every guest who's coming, invited or booked, as on the Guest calendar (soonest first, then
+   * those with no time yet), then past guests with a brief or answers, newest first (Andrew via PM, 24 Dec). note is what they
+   * wrote when they booked. brief is null when none was looked up, and nothing here looks one up or costs anything. In
+   * somebody else's studio (a co-host) there are none: a brief is its host's alone, and the co-host's own don't belong there.
    */
   app.get("/api/host/guest-briefs", studioControl(requireHostSession), async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (studioCohostOf(req)) return res.json({ intro: false, guests: [] });
     await deps.ensureBriefs(); await ensure();
     const owner = mine(req), intro = await introOn(owner);
-    const invites = rows(await db.execute(sql`select b.*, i.id as invite_id, i.guest_name as invited, i.when_iso, x.text as intro from guest_invites i left join guest_briefs b on b.id=i.brief_id and b.owner_email=i.owner_email and b.status='done' left join guest_intros x on x.owner_email=i.owner_email and x.who='i:' || i.id where i.owner_email=${owner} and (b.id is not null or i.status='answered') order by i.id desc limit 200`));
-    // Booked a time without an invitation: the brief is the last one looked up for that address.
-    const booked = rows(await db.execute(sql`select distinct on (k.id) b.*, k.id as booking_id, k.guest_name as invited, k.start as when_iso, x.text as intro from bookings k join guest_briefs b on b.owner_email=${owner} and b.guest_email=lower(k.guest_email) and b.guest_email<>'' left join guest_intros x on x.owner_email=${owner} and x.who='b:' || k.id where lower(k.host_email)=${owner} and k.status='booked' and k.invite_id=0 and b.status='done' order by k.id desc, b.id desc limit 200`));
-    // An hour's grace: the guest who's on now is still the next one.
-    const from = Date.now() - 3600_000, at = (r: Row) => Date.parse(String(r.when_iso ?? "")) || 0;
-    const all = [...invites, ...booked].map((r) => ({ t: at(r), inviteId: Number(r.invite_id ?? 0) || null, bookingId: Number(r.booking_id ?? 0) || null, name: str(r.invited, 120) || str(r.guest_name, 120), whenIso: at(r) ? String(r.when_iso) : "", brief: r.id ? deps.view(r) : null, intro: intro ? String(r.intro ?? "") : "" }));
-    const coming = all.filter((g) => g.t >= from).sort((a, b) => a.t - b.t), before = all.filter((g) => g.t < from).sort((a, b) => b.t - a.t);
-    res.json({ intro, guests: [...coming, ...before].slice(0, 100).map(({ t: _t, ...g }) => g) });
+    const [calendar, briefs, intros] = await Promise.all([
+      guestCalendarOf(owner),
+      db.execute(sql`select * from guest_briefs where owner_email=${owner} and status='done' order by id desc limit 500`).then(rows),
+      intro ? db.execute(sql`select who, text from guest_intros where owner_email=${owner}`).then(rows) : Promise.resolve([] as Row[]),
+    ]);
+    const byId = new Map(briefs.map((b) => [Number(b.id), b]));
+    // Booked a time without an invitation: the brief is the last one looked up for that address (the newest is first).
+    const byEmail = new Map([...briefs].reverse().map((b) => [String(b.guest_email ?? "").toLowerCase(), b]));
+    byEmail.delete("");
+    const said = new Map(intros.map((r) => [String(r.who), String(r.text ?? "")]));
+    const guests = calendar.rows.map((r) => {
+      const inviteId = r.invite?.id ?? null, bookingId = inviteId ? null : Number(r.who.find((w) => w.startsWith("b:"))?.slice(2)) || null;
+      const b = r.invite ? byId.get(Number(r.invite.briefId)) : byEmail.get(r.email.trim().toLowerCase());
+      return { past: r.past, answered: r.invite?.status === "answered", guest: { inviteId, bookingId, name: str(r.name, 120), whenIso: r.at, note: r.note, brief: b ? deps.view(b) : null, intro: said.get(inviteId ? `i:${inviteId}` : `b:${bookingId}`) ?? "" } };
+    });
+    res.json({ intro, guests: guests.filter((g) => !g.past || g.guest.brief || g.answered).slice(0, 100).map((g) => g.guest) });
   });
 
   const usage = async () => {

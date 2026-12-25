@@ -38,8 +38,15 @@ test("guest briefs and introductions: only the host's own, never made up, ten a 
 
     // Off: the briefs are there, the introductions aren't.
     let got = await call("GET", "/api/host/guest-briefs"); assert.equal(got.status, 200); assert.equal(got.body.intro, false);
-    assert.deepEqual(got.body.guests.map((g: any) => g.name), ["Lee Moss", "Ash Bell", "Pat Rivers", "Kim Vale"], "soonest first, the past last, a booking too, nobody without a brief");
-    assert.equal(got.body.guests[0].brief.notes, "Ask about the boat."); assert.equal(got.body.guests[1].bookingId, k); assert.equal(got.body.guests[2].inviteId, a);
+    assert.deepEqual(got.body.guests.map((g: any) => g.name), ["Nobody Looked Up", "Lee Moss", "Ash Bell", "Pat Rivers", "Kim Vale"], "everyone coming, soonest first, then the past");
+    assert.equal(got.body.guests[1].brief.notes, "Ask about the boat."); assert.equal(got.body.guests[2].bookingId, k); assert.equal(got.body.guests[3].inviteId, a); assert.equal(got.body.guests[0].brief, null); assert.equal(got.body.guests[0].note, "");
+    // A guest with only what they wrote when they booked; one with no time yet; a called-off booking and a past guest we know nothing about.
+    const jo = await booking("Jo Note", "jo@example.com", soon(30)), off = await booking("Called Off", "off@example.com", soon(31)), noTime = await invite("Some Day", "day@example.com", ""), gone = await invite("Long Ago", "ago@example.com", soon(-90));
+    await db.execute(sql`update bookings set note='We can talk about the farm.' where id=${jo}`); await db.execute(sql`update bookings set status='cancelled' where id=${off}`);
+    let all = (await call("GET", "/api/host/guest-briefs")).body.guests;
+    assert.deepEqual(all.map((g: any) => g.name), ["Nobody Looked Up", "Lee Moss", "Ash Bell", "Jo Note", "Pat Rivers", "Some Day", "Kim Vale"]);
+    assert.deepEqual([all[3].note, all[3].brief, all[3].bookingId, all[3].inviteId], ["We can talk about the farm.", null, jo, null]); assert.equal(all[5].whenIso, "");
+    await db.execute(sql`delete from bookings where id in (${jo}, ${off})`); await db.execute(sql`delete from guest_invites where id in (${noTime}, ${gone})`);
     assert.deepEqual((await call("GET", `/api/host/guest-intro?invite=${a}`)).body, { on: false, text: "", updatedAt: "" }); assert.equal((await call("POST", "/api/host/guest-intro", { inviteId: a })).status, 503); assert.equal(asked.length, 0);
     for (const on of ["on", 3, [], [0], ["13"], null]) assert.equal((await call("POST", "/api/admin/guest-intros", { on })).status, 400, JSON.stringify(on));
     const studio = Number(rows(await db.execute(sql`insert into personal_studios (owner_email, invite_token, created_at) values (${ME}, ${`intro-${Math.random()}`}, '2099-01-01') returning id`))[0].id);
@@ -53,7 +60,7 @@ test("guest briefs and introductions: only the host's own, never made up, ten a 
     says = [GOOD]; got = await call("POST", "/api/host/guest-intro", { inviteId: a, bookingId: null }); assert.equal(got.status, 200, JSON.stringify(got.body)); assert.equal(got.body.text, GOOD); assert.ok(got.body.on && got.body.updatedAt);
     assert.equal(asked[0].model, "claude-sonnet-5-6"); assert.match(asked[0].messages[0].content, /small bakery by the water/);
     for (const q of [`invite=${a}`, `booking=${linked}`, `invite=${a}&booking=${linked}`]) assert.equal((await call("GET", `/api/host/guest-intro?${q}`)).body.text, GOOD, q);
-    assert.equal((await call("GET", "/api/host/guest-briefs")).body.guests[2].intro, GOOD);
+    assert.equal((await call("GET", "/api/host/guest-briefs")).body.guests[3].intro, GOOD);
     // Not theirs, not one guest, or nobody.
     assert.equal((await call("GET", `/api/host/guest-intro?invite=${theirs}`)).status, 404); assert.equal((await call("POST", "/api/host/guest-intro", { inviteId: theirs })).status, 404); assert.equal((await call("PUT", "/api/host/guest-intro", { inviteId: theirs, text: "x" })).status, 404);
     assert.equal((await call("GET", `/api/host/guest-intro?invite=${b}&booking=${k}`)).status, 400); assert.equal((await call("GET", "/api/host/guest-intro")).status, 400);
