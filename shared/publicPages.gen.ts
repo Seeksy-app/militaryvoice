@@ -5854,7 +5854,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "li",
-    "5 Step 5: To use a script you saved, press Scripts above the box and pick it, like Episode 13. Your guest briefs are in the same list, with your next guest first. For a new script, press Start a blank script. We save what's there first."
+    "5 Step 5: To use a script you saved, press Scripts above the box and pick it, like Episode 13. Your upcoming guests are in the same list, next one first. Pick one to open their brief as your script. With no brief yet, you get what was written on their booking. For a new script, press Start a blank script. We save what's there first."
    ],
    [
     "li",

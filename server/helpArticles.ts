@@ -702,7 +702,7 @@ Each studio keeps its own script. Your saved scripts are in all your studios.
 2 Step 2: Press Enter studio. Nothing records until you press Record.
 3 Step 3: On the right, press Teleprompter and type your script. Only you see it.
 4 Step 4: Press Save as script, name it for this show, then press Save.
-5 Step 5: To use a script you saved, press Scripts above the box and pick it, like Episode 13. Your guest briefs are in the same list, with your next guest first. For a new script, press Start a blank script. We save what's there first.
+5 Step 5: To use a script you saved, press Scripts above the box and pick it, like Episode 13. Your upcoming guests are in the same list, next one first. Pick one to open their brief as your script. With no brief yet, you get what was written on their booking. For a new script, press Start a blank script. We save what's there first.
 6 Step 6: Turn on Teleprompter to see your words over the stage.
 7 Step 7: To add a video, press Media, then Upload media. Music and sound effects work the same way, under Sounds.
 8 Step 8: Check I have the rights to use this, then press Choose a file.
