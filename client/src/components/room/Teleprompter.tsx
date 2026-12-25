@@ -410,7 +410,7 @@ export function ScriptsBar({ roomKey, text, setText }: { roomKey: string; text: 
   });
   const upcoming = rows.filter((x) => x.soon), others = rows.filter((x) => !x.soon && x.body);
   // An introduction needs something to be written from. A guest we know nothing about isn't offered (the server says so too).
-  const introFor = guests.filter((g) => g.answered !== false || !!(g.brief || g.intro || g.note));
+  const introFor = guests.filter((g) => g.answered !== false || !!(g.brief || g.intro || (!g.inviteId && g.note)));
   const canIntro = gq.data?.intro === true && introFor.length > 0;
   const [introducing, setIntroducing] = useState(false);
   const openAs = useOpenAsScript(roomKey, text, setText);
