@@ -9,6 +9,7 @@ import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { db, storage, schemaIsReady, inTransaction } from "./storage.js";
 import { ShowLimitError, refusal, roomForShow, showCapOf, showLimitOf } from "./showLimit.js";
 import { episodePictures, registerEpisodePictures } from "./episodePicture.js";
+import { registerEventCards } from "./eventCard.js";
 import { withCredits } from "./roomKit.js";
 import { recordingShow, showFor } from "./hostShows.js";
 import { keptShow } from "./recordingShows.js";
@@ -1537,6 +1538,7 @@ export async function bringInShow(email: string, url: string, feed: ParsedFeed):
 
 export function registerHosting(app: Express, requireAgent: import("express").RequestHandler) {
   registerEpisodePictures(app);
+  registerEventCards(app);
   app.post("/api/agent/episode-still/:id/done", requireAgent, async (req, res) => {
     const id = Number(req.params.id);
     try {

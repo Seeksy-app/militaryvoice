@@ -262,7 +262,7 @@ export async function squarePhoto(buf: Buffer): Promise<Buffer> {
 }
 
 const MAX = 25 * 1024 * 1024;
-async function bytesOf(photo: string): Promise<Buffer | null> {
+export async function bytesOf(photo: string): Promise<Buffer | null> {
   if (photo.startsWith(OFF_CARD)) { const card = await bytesOf(photo.slice(OFF_CARD.length)); return card ? guestOffCard(card) : null; }
   const inline = /^data:image\/[\w.+-]+;base64,/.exec(photo);
   if (inline) return Buffer.from(photo.slice(inline[0].length), "base64");

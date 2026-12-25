@@ -31,7 +31,7 @@ type Item = { key: string; title: string; tagline: string; image: string; start:
   /** A member's own event (24 Nov): its tag, where, and how to get in, in its own zone. */
   tag?: string; where?: string; entry?: string; zone?: string;
   /** An episode or show on the calendar (Add to Events, 22 Dec): its picture sits whole in a wide frame, and the button goes straight out. */
-  square?: boolean; ctaHref?: string;
+  square?: boolean; ctaHref?: string; card?: string;
   /** Still asking for that picture: the frame stays plain rather than flash an old one. */
   waiting?: boolean };
 
@@ -70,6 +70,16 @@ function WideArt({ src, lazy }: { src: string; lazy?: boolean }) {
       <img src={src} alt="" loading={lazy ? "lazy" : undefined} onLoad={look} className="relative h-full w-full object-contain" />
     </span>
   );
+}
+
+/**
+ * A show's event wears its Guest Card (Andrew, 25 Dec 2026: "we need to use the cards for Events"): 16:9, edge to edge.
+ * Where there's no card to show, the picture the event has, whole in the same frame.
+ */
+function ShowArt({ card, src, waiting, lazy }: { card?: string; src: string; waiting?: boolean; lazy?: boolean }) {
+  const [none, setNone] = useState(false);
+  if (card && !none) return <img src={card} alt="" loading={lazy ? "lazy" : undefined} onError={() => setNone(true)} className="h-full w-full object-cover" data-testid="event-card" />;
+  return waiting || !src ? null : <WideArt key={src} src={src} lazy={lazy} />;
 }
 
 /** Where Listen or See the show goes, when it's a page of ours: their handle, and the episode's key if it names one. */
@@ -128,7 +138,7 @@ export default function Events() {
           key: e.slug, title: e.name, tagline: e.description.split("\n")[0].slice(0, 180), ...pictureOf(e), start, end: new Date(endIso),
           // The time stays on one line on a phone ("4:00–5:00 PM ET", never a lone "ET").
           when: `${eventDay(e.startAtUtc, tz)} · ${eventTimes(e.startAtUtc, endIso, tz).replace(/ /g, "\u00a0").replace(/–/g, "\u2060–\u2060")}`, short: eventDay(e.startAtUtc, tz), zone: tz,
-          href: `/event/${e.slug}`, ctaHref: e.joinUrl || undefined, cta, where: e.tagline ? `${e.tagline} · Online` : "Online", square: true,
+          href: `/event/${e.slug}`, ctaHref: e.joinUrl || undefined, cta, where: e.tagline ? `${e.tagline} · Online` : "Online", square: true, card: `/api/public/event-card/${e.id}.jpg`,
         };
       }
       return {
@@ -211,8 +221,8 @@ export default function Events() {
             upcoming.map((item) => (
               <article key={item.key} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`event-${item.key}`}>
                 <Link href={item.href} className={`block overflow-hidden bg-[#000741] ${item.square ? "aspect-video" : "h-40 sm:h-auto sm:aspect-video"}`}>
-                  {item.waiting ? null : item.image ? (
-                    item.square ? <WideArt key={item.image} src={item.image} /> : <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                  {item.square ? <ShowArt card={item.card} src={item.image} waiting={item.waiting} /> : item.image ? (
+                    <img src={item.image} alt="" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
                   ) : item.zone ? (
                     // No artwork: the date, in the event's own zone.
                     <span className="flex h-full w-full flex-col items-center justify-center text-white" style={{ background: "radial-gradient(ellipse 70% 120% at 82% 50%, #0d3a8a 0%, #05175a 40%, #000741 75%)" }}>
@@ -264,7 +274,7 @@ export default function Events() {
               {past.map((item) => (
                 <Link key={item.key} href={item.href} className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-shadow hover:shadow-md" data-testid={`past-${item.key}`}>
                   <span className={`block overflow-hidden bg-[#000741] ${item.square ? "aspect-video" : "h-40 sm:h-auto sm:aspect-video"}`}>
-                    {item.waiting || !item.image ? null : item.square ? <WideArt key={item.image} src={item.image} lazy /> : <img src={item.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />}
+                    {item.square ? <ShowArt card={item.card} src={item.image} waiting={item.waiting} lazy /> : !item.image ? null : <img src={item.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />}
                   </span>
                   <span className="flex flex-1 flex-col p-3 sm:p-4">
                     <span className="text-xs text-muted-foreground">{item.short ?? item.when}</span>

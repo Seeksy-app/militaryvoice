@@ -6996,7 +6996,7 @@ export const STATIC_PAGES: Record<string, { title: string; description: string; 
    ],
    [
     "p",
-    "Put it on the Events calendar. Each published or scheduled episode, and each scheduled recording, has a calendar icon with a plus: Add to Events. Press it to put it on the MilitaryVoices Events page, so people find your show there. You see what goes up first: the title, the day and time, the episode's picture (or your show's cover) and a line or two about it. Change the title or the words if you like, then press Add. On the Events page the whole picture shows in a wide frame. Give the episode a new picture later and the calendar shows the new one."
+    "Put it on the Events calendar. Each published or scheduled episode, and each scheduled recording, has a calendar icon with a plus: Add to Events. Press it to put it on the MilitaryVoices Events page, so people find your show there. You see what goes up first: the title, the day and time, the episode's picture (or your show's cover) and a line or two about it. Change the title or the words if you like, then press Add. If your show has a Guest Card style, the Events page shows a wide card: you, and your guest when we have their photo, also before a scheduled recording happens. If not, it shows the whole picture in a wide frame."
    ],
    [
     "p",
