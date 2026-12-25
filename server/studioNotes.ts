@@ -86,6 +86,9 @@ export async function saveNotes(studioId: number, asked: string | undefined, act
 /** A new studio starts with empty notes of its own. */
 export const startNotes = (studioId: number, setup: string) => write(studioId, setup, { text: "", at: new Date().toISOString() });
 
+/** The same inside a change of the caller's own (a guest's studio is made with its empty notes, or not at all). */
+export const startNotesIn = (q: Parameters<typeof setIn>[0], studioId: number, setup: string) => setIn(q, ownKey(studioId, setup), JSON.stringify({ text: "", at: new Date().toISOString() }));
+
 /** A copy carries its notes. Notes the other studio already has are left alone. */
 export async function copyNotes(studioId: number, from: string, to: string): Promise<void> {
   if (from === to || (await read(ownKey(studioId, to)))?.text.trim()) return;

@@ -72,6 +72,8 @@ export function buildGuests(i: {
   /** The newest brief looked up for each guest's email: for a booking with no invitation to hold one. */
   briefs: { id: number; guestEmail: string }[];
   picks?: GuestPick[];
+  /** The studios made for a guest (server/guestStudio.ts), by who each is for. */
+  studios?: { id: string; who: string[] }[];
   /** The guest's own page to move a booking, from its token; "" when the host has no handle yet. */
   moveUrl: (token: string) => string;
   tz: string;
@@ -116,11 +118,11 @@ export function buildGuests(i: {
       // A photo the guest sent after the host took one off is a new one: it shows.
       pick: pick?.hidden && invite?.hasPhoto && invite.answeredAt > pick.at ? null : pick,
       briefId: invite?.briefId || (email && i.briefs.find((x) => mail(x.guestEmail) === mail(email))?.id) || null,
-      sched: at && !ended ? schedOf(invite, on, at, key) : null,
+      sched: at && !ended ? schedOf(invite, on, at, key, who) : null,
     };
   };
   /** Their row on Podcast → Episodes when it has one (it knows the studio it's in), else the same thing made from what's here. */
-  const schedOf = (v: GuestInviteView | null, on: GuestBookingIn[], at: string, key: string): ScheduledRow => {
+  const schedOf = (v: GuestInviteView | null, on: GuestBookingIn[], at: string, key: string, who: string[]): ScheduledRow => {
     const same = i.scheduled.find((s) => (v && s.inviteIds.includes(v.id)) || on.some((b) => s.bookingIds.includes(b.id)));
     // "I'll send the Zoom link myself" is on Zoom with no link of ours to open. No link at all, on a booking, is their studio.
     const zoom = !!v && (v.zoomLink ? !v.zoomLink.includes(ROOM_LINK) : v.linkLater);
@@ -129,7 +131,7 @@ export function buildGuests(i: {
       where: zoom ? "zoom" : v ? "studio" : "booking", inviteIds: [], bookingIds: [], moveUrl: "", zoomLink: zoom && /^https:\/\//i.test(v!.zoomLink) ? v!.zoomLink : "",
     };
     // Its actions are for this guest alone, whoever else is in that studio session.
-    return { ...base, where: base.where === "zoom" && !zoom ? "booking" : base.where, inviteIds: v ? [v.id] : [], bookingIds: on.map((b) => b.id), moveUrl: on[0] ? i.moveUrl(on[0].token) : "" };
+    return { ...base, setupId: i.studios?.find((s) => s.who.some((w) => who.includes(w)))?.id ?? base.setupId, where: base.where === "zoom" && !zoom ? "booking" : base.where, inviteIds: v ? [v.id] : [], bookingIds: on.map((b) => b.id), moveUrl: on[0] ? i.moveUrl(on[0].token) : "" };
   };
 
   return sortGuests([...i.invites.map((v) => row(v, mine.get(v.id)!)), ...alone.map((b) => row(null, [b]))]);

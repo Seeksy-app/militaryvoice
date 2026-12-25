@@ -50,7 +50,7 @@ export type ScheduledRow = {
   bookingToken?: string;
 };
 
-export type SetupIn = { id: string; name: string; showId: number | null; scheduledAt: string; tz: string | null };
+export type SetupIn = { id: string; name: string; showId: number | null; scheduledAt: string; tz: string | null; /** Made for this guest (guestStudio.ts): theirs alone, never another guest's an hour away. */ guest?: { who: string[]; name: string } | null };
 export type InviteIn = { id: number; guestName: string; whenIso: string; showId: number; studioSetup: string; zoomLink: string; usedRec?: number };
 export type BookingIn = { id: number; guestName: string; start: string; inviteId: number; token?: string };
 export type RecordingIn = { startedAt: string };
@@ -112,11 +112,11 @@ export function buildScheduled(i: BuildIn): ScheduledRow[] {
     const state = live(at);
     if (!state || recorded(at)) { for (const v of i.invites) if (v.studioSetup === s.id) claimed.add(v.id); continue; }
     const mine = i.invites
-      .filter((v) => v.whenIso && sane(v.whenIso) && (v.studioSetup ? v.studioSetup === s.id : Math.abs(ms(v.whenIso) - at) <= SAME_SESSION))
+      .filter((v) => v.whenIso && sane(v.whenIso) && (s.guest ? v.studioSetup === s.id || s.guest.who.includes(`i:${v.id}`) : v.studioSetup ? v.studioSetup === s.id : Math.abs(ms(v.whenIso) - at) <= SAME_SESSION))
       .sort((a, b) => Math.abs(ms(a.whenIso) - at) - Math.abs(ms(b.whenIso) - at));
     for (const v of mine) claimed.add(v.id);
     out.push({
-      key: `setup:${s.id}`, showId: pick(s.showId, mine[0]?.showId, i.studioShowId), title: s.name, guest: mine[0]?.guestName ?? "",
+      key: `setup:${s.id}`, showId: pick(s.showId, mine[0]?.showId, i.studioShowId), title: s.name, guest: mine[0]?.guestName || s.guest?.name || "",
       at: new Date(at).toISOString(), tz: s.tz || i.bookingTz || DEFAULT_TZ, state, setupId: s.id, inviteId: mine[0]?.id ?? null, where: "studio",
       inviteIds: mine.map((v) => v.id), bookingIds: [], moveUrl: "", zoomLink: "",
     });
@@ -151,7 +151,8 @@ export function buildScheduled(i: BuildIn): ScheduledRow[] {
     const state = live(at);
     if (!state || recorded(at)) continue;
     // A booking within an hour of a row above is that recording (the Next guest rule): it names the guest if the row has none.
-    const same = out.find((x) => Math.abs(ms(x.at) - at) <= SAME_SESSION && (!x.guest || x.guest === b.guestName));
+    const own = i.setups.find((x) => x.guest?.who.includes(`b:${b.id}`));
+    const same = (own && out.find((x) => x.setupId === own.id)) || out.find((x) => Math.abs(ms(x.at) - at) <= SAME_SESSION && (!x.guest || x.guest === b.guestName));
     if (same) { if (!same.guest) same.guest = b.guestName; same.bookingIds.push(b.id); if (!same.bookingToken && b.token) same.bookingToken = b.token; continue; }
     out.push({
       key: `booking:${b.id}`, showId: pick(i.studioShowId, i.nameShow?.id), title: b.guestName ? `Recording with ${b.guestName}` : "Recording", guest: b.guestName,
@@ -177,7 +178,7 @@ export async function scheduledFor(emailIn: string): Promise<ScheduledRow[]> {
   const since = new Date(now - KEEP_MISSED - AFTER).toISOString();
 
   const sched = await scheduledSetupsOf(email).catch(() => null);
-  const setups: SetupIn[] = (sched?.setups ?? []).map((x) => ({ id: x.id, name: x.name, showId: x.showId, scheduledAt: x.scheduledAt, tz: x.tz }));
+  const setups: SetupIn[] = (sched?.setups ?? []).map((x) => ({ id: x.id, name: x.name, showId: x.showId, scheduledAt: x.scheduledAt, tz: x.tz, guest: x.guest }));
   const profile = await storage.getProfileByEmail(email).catch(() => undefined);
   // The studio's show: the one picked, else matched by name (the studio's, then their SmartLink's show name, leniently).
   const studioShowId = sched ? (await studioShow(email, sched.studioId, sched.studioName).catch(() => null))?.id ?? showByName(shows, sched.studioName, profile?.podcastName)?.id ?? null : null;

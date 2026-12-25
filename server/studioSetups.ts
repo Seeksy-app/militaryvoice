@@ -5,10 +5,10 @@
 // it's already saved, so nothing is lost. Never while the studio is live or recording. Guests never see any of it.
 import type { Express, Request, RequestHandler } from "express";
 import crypto from "node:crypto";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { addSession, closeSession, matchPast, sessionLines, type PastRecording, type Session } from "./studioSessions.js";
-import { recordings } from "../shared/schema.js";
-import { db, storage, schemaIsReady } from "./storage.js";
+import { bookings, recordings } from "../shared/schema.js";
+import { db, inTransaction, storage, schemaIsReady } from "./storage.js";
 import { getSessionEmail } from "./session.js";
 import { studioControl, studioEmailOf } from "./studioCohost.js";
 import { assetsOf, clean, freshLook, getLook, saveLook, type Look } from "./roomKit.js";
@@ -16,9 +16,9 @@ import { studioShow } from "./hostShows.js";
 import { studioGuestPictures } from "./studioGuestPicture.js";
 import { events, personalStudios, roomLooks, type PersonalStudioRow } from "../shared/schema.js";
 import { freeName, templateById } from "../shared/studioTemplates.js";
-import { adoptNotes, copyNotes, dropNotes, saveNotes, startNotes } from "./studioNotes.js";
+import { adoptNotes, copyNotes, dropNotes, saveNotes, startNotes, startNotesIn } from "./studioNotes.js";
 import { keptShows, nameRecording } from "./recordingShows.js";
-import { deletedScripts, deleteScript, goodId, MAX_TEXT, restoreScript, saveOldList, saveScript, versionsOf, type Saved } from "./studioScripts.js";
+import { deletedScripts, deleteScript, getIn, goodId, setIn, MAX_TEXT, restoreScript, saveOldList, saveScript, versionsOf, type Saved } from "./studioScripts.js";
 
 // Since 28 Nov (Andrew: "Yes, build it" to exports/studios-mockup) each saved setup is a studio on the Studios page, with
 // a status: a draft until it's recorded or goes live. Opening a template or a blank one makes its row straight away
@@ -37,7 +37,12 @@ type Setup = {
   recordingId?: number;
   /** Each time it was really used (21 Dec): a Record or a Go live, newest first. See studioSessions.ts. */
   sessions?: Session[];
+  /** Made for a guest from the Guest calendar (guestStudio.ts, 25 Dec). `follow`: its time is the guest's own, until the host sets one here. */
+  guest?: GuestLink;
 };
+/** who: "i:12" the invitation, "b:5" a booking, as on the Guest calendar (GuestRow.who). */
+export type GuestLink = { who: string[]; name: string; follow: boolean };
+export type { Setup as SavedStudio };
 const MAX = 60;
 const UNTITLED = "Untitled studio";
 const RANK: Record<Status, number> = { draft: 0, recorded: 1, live: 2 };
@@ -52,10 +57,20 @@ async function studioOf(email: string): Promise<PersonalStudioRow | undefined> {
   const [s] = await db.select().from(personalStudios).where(eq(personalStudios.ownerEmail, email)).limit(1);
   return s;
 }
-async function readAll(studioId: number): Promise<Setup[]> {
-  try { const v = JSON.parse((await storage.getSetting(key(studioId))) ?? "[]"); return Array.isArray(v) ? (v as Setup[]) : []; } catch { return []; }
-}
-const writeAll = (studioId: number, list: Setup[]) => storage.setSetting(key(studioId), JSON.stringify(list.slice(0, MAX)));
+const parseAll = (raw: string | null | undefined): Setup[] => { try { const v = JSON.parse(raw ?? "[]"); return Array.isArray(v) ? (v as Setup[]) : []; } catch { return []; } };
+const readAll = async (studioId: number): Promise<Setup[]> => parseAll(await storage.getSetting(key(studioId)));
+type Q = Parameters<typeof setIn>[0];
+/** One write at a time to a host's saved studios. Inside, only `q` may be used, never `storage` or `db`. */
+const oneWrite = async <T,>(studioId: number, fn: (q: Q) => Promise<T>): Promise<T> => inTransaction(async (tx) => {
+  const q = tx as unknown as Q;
+  await q.execute(sql`SELECT pg_advisory_xact_lock(48234, ${studioId})`);
+  return fn(q);
+});
+/** Every save here sends the whole list as it read it. A guest's studio made in the meantime isn't on it, and stays: only the host's own Delete (`gone`) takes one off. */
+const writeAll = (studioId: number, list: Setup[], gone = "") => oneWrite(studioId, async (q) => {
+  const made = parseAll(await getIn(q, key(studioId))).filter((x) => x.guest && x.id !== gone && !list.some((y) => y.id === x.id));
+  await setIn(q, key(studioId), JSON.stringify([...made, ...list].slice(0, MAX)));
+});
 /** The studio the room is in now: a setup id, "" when never set, "-" while switching or after its row was deleted. */
 const activeKey = (studioId: number) => `studio-setup-active:${studioId}`;
 const getActive = async (studioId: number) => ((await storage.getSetting(activeKey(studioId)).catch(() => null)) ?? "").trim();
@@ -133,7 +148,8 @@ async function replaceLook(s: PersonalStudioRow, next: (cur: Look) => Record<str
     const show = await showOf(s);
     const list = await readAll(s.id);
     const was = strip(cur);
-    if (cur.rev > 0 && was.scenes.length && !mine(list, show).some((x) => sameScenes(x.look, was))) {
+    // A guest's studio has the same scenes and less in it: it only counts as saved when it's the same all through.
+    if (cur.rev > 0 && was.scenes.length && !mine(list, show).some((x) => (x.guest ? JSON.stringify(x.look) === JSON.stringify(was) : sameScenes(x.look, was)))) {
       const kept: Setup = { id: crypto.randomBytes(5).toString("hex"), name: `Before ${day(now())}`, showId: show, look: was, savedAt: now(), usedAt: now(), editedAt: now(), auto: true };
       // One kept copy per show: the newest replaces the last.
       await writeAll(s.id, [kept, ...list.filter((x) => !(x.auto && x.showId === show))]);
@@ -163,8 +179,41 @@ async function ownEvents(email: string): Promise<{ id: number; name: string; sta
   const t = Date.now();
   return list.filter((e) => Date.parse(e.startAtUtc) > t).sort((a, b) => a.startAtUtc.localeCompare(b.startAtUtc));
 }
-/** A linked event's time wins (it may have moved); an event that's gone leaves the time that was stored. */
-async function withEventTimes(email: string, list: Setup[]): Promise<Setup[]> {
+/**
+ * A guest's studio is on when the guest is: moved, its date moves; called off, it has none (the studio stays). Read each
+ * time, so whichever way the guest changes it (their link, the host, a deleted invitation) is right here at once. Not once
+ * the host has set the time by hand, and a day that has passed keeps its date.
+ */
+async function withGuestTimes(email: string, list: Setup[]): Promise<Setup[]> {
+  const mine = list.filter((x) => x.guest?.follow && !x.eventId);
+  if (!mine.length) return list;
+  const ids = (k: string) => Array.from(new Set(mine.flatMap((x) => x.guest!.who.filter((w) => w.startsWith(k)).map((w) => Number(w.slice(2))).filter((n) => Number.isInteger(n) && n > 0))));
+  const iso = (v: unknown) => { const t = Date.parse(String(v ?? "")); return Number.isFinite(t) ? new Date(t).toISOString() : ""; };
+  try {
+    const bs = ids("b:"), vs = ids("i:"), at = new Map<string, string>();
+    if (bs.length) for (const b of await db.select({ id: bookings.id, start: bookings.start }).from(bookings).where(and(eq(bookings.hostEmail, email), eq(bookings.status, "booked"), inArray(bookings.id, bs)))) at.set(`b:${b.id}`, iso(b.start));
+    if (vs.length) {
+      const r = await db.execute(sql`select id, when_iso from guest_invites where owner_email=${email} and id in (${sql.join(vs.map((v) => sql`${v}`), sql`, `)})`);
+      for (const v of ((r as { rows?: Record<string, unknown>[] }).rows ?? (r as unknown as Record<string, unknown>[]))) at.set(`i:${v.id}`, iso(v.when_iso));
+    }
+    return list.map((x) => {
+      if (!mine.includes(x)) return x;
+      const times = (k: string) => x.guest!.who.filter((w) => w.startsWith(k)).map((w) => at.get(w) ?? "").filter(Boolean).sort();
+      // As on the Guest calendar: the booking's time (booked twice, the last one), else the invitation's. Booked again from the
+      // same link, the invitation carries the new time before the studio knows that booking.
+      const b = times("b:").pop() ?? "", v = times("i:").pop() ?? "";
+      const t = v && (!b || Date.parse(v) > Date.parse(b) + 3600_000) ? v : b;
+      if (!t && x.scheduledAt && Date.parse(x.scheduledAt) < Date.now()) return x;
+      return { ...x, scheduledAt: t || undefined };
+    });
+  } catch (e) {
+    console.error("[guest studio] times not read:", String((e as { cause?: Error }).cause?.message ?? (e as Error).message).slice(0, 200));
+    return list;
+  }
+}
+/** A linked event's time wins (it may have moved); an event that's gone leaves the time that was stored. A guest's studio goes by its guest. */
+async function withEventTimes(email: string, stored: Setup[]): Promise<Setup[]> {
+  const list = await withGuestTimes(email, stored);
   if (!list.some((x) => x.eventId)) return list;
   const ids = new Set(list.filter((x) => x.eventId).map((x) => x.eventId));
   const rows = await db.select({ id: events.id, startAtUtc: events.startAtUtc }).from(events).where(eq(events.ownerEmail, email));
@@ -177,28 +226,72 @@ async function withEventTimes(email: string, list: Setup[]): Promise<Setup[]> {
  * is in now (its saved row's id and when it's next on, a linked event's time winning), and every saved row's id.
  * active is null when no row is open. Never writes (no syncActive).
  */
-export async function openStudioOf(email: string): Promise<{ active: { id: string; scheduledAt: string } | null; ids: string[] }> {
+export async function openStudioOf(email: string): Promise<{ active: { id: string; scheduledAt: string; guest?: string[] } | null; ids: string[] }> {
   const s = await studioOf(email.trim().toLowerCase());
   if (!s) return { active: null, ids: [] };
   const list = await withEventTimes(s.ownerEmail.trim().toLowerCase(), await readAll(s.id));
   const id = await getActive(s.id);
   const x = list.find((y) => y.id === id);
-  return { active: x ? { id: x.id, scheduledAt: x.scheduledAt ?? "" } : null, ids: list.map((y) => y.id) };
+  return { active: x ? { id: x.id, scheduledAt: x.scheduledAt ?? "", ...(x.guest ? { guest: x.guest.who } : {}) } : null, ids: list.map((y) => y.id) };
 }
 
 /**
  * Read only, for "Scheduled" on Podcast → Episodes (21 Dec): the studio's saved rows that carry a time (a linked event's
  * time winning), with the studio's id and name. Null for a host with no studio. Never writes (no syncActive).
  */
-export async function scheduledSetupsOf(email: string): Promise<{ studioId: number; studioName: string; setups: { id: string; name: string; showId: number | null; scheduledAt: string; tz: string | null; kind: Kind | null }[] } | null> {
+export async function scheduledSetupsOf(email: string): Promise<{ studioId: number; studioName: string; setups: { id: string; name: string; showId: number | null; scheduledAt: string; tz: string | null; kind: Kind | null; guest: GuestLink | null }[] } | null> {
   const s = await studioOf(email.trim().toLowerCase());
   if (!s) return null;
   const list = await withEventTimes(s.ownerEmail.trim().toLowerCase(), await readAll(s.id));
   return {
     studioId: s.id, studioName: s.name,
     setups: list.filter((x) => !x.auto && x.scheduledAt && Number.isFinite(Date.parse(x.scheduledAt)))
-      .map((x) => ({ id: x.id, name: x.name, showId: x.showId ?? null, scheduledAt: x.scheduledAt!, tz: x.tz ?? null, kind: x.kind ?? null })),
+      .map((x) => ({ id: x.id, name: x.name, showId: x.showId ?? null, scheduledAt: x.scheduledAt!, tz: x.tz ?? null, kind: x.kind ?? null, guest: x.guest ?? null })),
   };
+}
+
+/** The guests' studios of this host, for the Guest calendar. Read only. */
+export async function guestStudiosOf(email: string): Promise<{ id: string; who: string[] }[]> {
+  const s = await studioOf(email.trim().toLowerCase());
+  return s ? (await readAll(s.id)).flatMap((x) => (x.guest ? [{ id: x.id, who: x.guest.who }] : [])) : [];
+}
+
+/**
+ * A saved studio for one guest (guestStudio.ts). Two presses at once wait their turn here, so the second finds the first
+ * one's. The room, the studio that's open and everything in it are left alone. `look` picks the look from the host's saved ones.
+ */
+export async function makeGuestStudio(email: string, g: { who: string[]; name: string; at: string; tz: string; showId: number | null; inviteId: number | null }, look: (list: Setup[], open: string, now: Omit<Look, "rev">, assets: Awaited<ReturnType<typeof assetsOf>>) => Omit<Look, "rev">, has: string | null = null): Promise<{ setupId: string; name: string; made: boolean } | { status: number; message: string }> {
+  const s = await studioOf(email);
+  if (!s) return { status: 409, message: "We couldn't open your studio just now. Try again in a moment." };
+  const [open, room, assets, show] = await Promise.all([getActive(s.id), getLook(s.id), assetsOf(s.id), g.showId ? Promise.resolve(g.showId) : showOf(s)]);
+  return oneWrite(s.id, async (q) => {
+    const list = parseAll(await getIn(q, key(s.id)));
+    const tie = async (id: string) => { if (g.inviteId) await q.execute(sql`update guest_invites set studio_setup=${id} where id=${g.inviteId} and owner_email=${email}`); };
+    const had = list.find((x) => x.guest?.who.some((w) => g.who.includes(w)));
+    // The calendar already shows this guest in a studio of the host's own: that's theirs, as it is.
+    const theirs = !had && has ? list.find((x) => x.id === has) : undefined;
+    if (theirs) return { setupId: theirs.id, name: theirs.name, made: false };
+    if (had) {
+      // Its time was cleared, or has passed, and the guest has a new one: it's theirs again.
+      const stale = !had.scheduledAt || Date.parse(had.scheduledAt) <= Date.now();
+      const guest: GuestLink = { ...had.guest!, who: Array.from(new Set([...had.guest!.who, ...g.who])), follow: had.guest!.follow || stale };
+      await setIn(q, key(s.id), JSON.stringify(list.map((x) => (x.id === had.id ? { ...x, guest, ...(guest.follow ? { scheduledAt: g.at, tz: g.tz, kind: x.kind ?? "recording" as const } : {}) } : x))));
+      await tie(had.id);
+      return { setupId: had.id, name: had.name, made: false };
+    }
+    if (list.filter((x) => !x.auto).length >= MAX - 1) return { status: 400, message: `You have ${MAX - 1} saved studios. Delete one first.` };
+    const t = now(), id = crypto.randomBytes(5).toString("hex");
+    const made: Setup = {
+      id, name: freeName(g.name.slice(0, 60), new Set(list.filter((x) => x.showId === show).map((x) => x.name))), showId: show,
+      look: look(list, open, strip(room), assets), savedAt: t, usedAt: t, editedAt: t, status: "draft",
+      scheduledAt: g.at, tz: g.tz, kind: "recording", guest: { who: g.who, name: g.name, follow: true },
+    };
+    await startNotesIn(q, s.id, id);
+    // The kept "Before <date>" copies make room, never a studio of theirs.
+    await setIn(q, key(s.id), JSON.stringify([made, ...list].slice(0, MAX)));
+    await tie(id);
+    return { setupId: id, name: made.name, made: true };
+  });
 }
 
 export function registerStudioSetups(app: Express, requireHostSession: RequestHandler, requireAdmin: RequestHandler): void {
@@ -280,14 +373,14 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const all = await syncActive(s.id, cur);
     const active = await getActive(s.id);
     const list = (await withEventTimes(s.ownerEmail.trim().toLowerCase(), mine(all, show))).sort((a, b) => b.usedAt.localeCompare(a.usedAt));
-    const named = list.find((x) => x.id === active) ?? list.find((x) => !x.auto && sameScenes(x.look, was));
+    const named = list.find((x) => x.id === active) ?? list.find((x) => !x.auto && !x.guest && sameScenes(x.look, was));
     const rows = list.filter((x) => !x.auto);
     const t = Date.now();
     const ids = Array.from(new Set(list.flatMap((x) => [x.recordingId ?? 0, ...(x.sessions ?? []).map((y) => y.recordingId ?? 0)]).filter(Boolean)));
     // Only their own recordings.
     const recs = ids.length ? (await db.select().from(recordings).where(and(inArray(recordings.id, ids), eq(recordings.email, s.ownerEmail.trim().toLowerCase())))).map(pastOf) : [];
     // The guest it's for or was recorded with (Andrew via PM, 24 Dec); "" and the card stays as it was.
-    const guests = await studioGuestPictures(s.ownerEmail.trim().toLowerCase(), rows.map((x) => ({ id: x.id, scheduledAt: x.scheduledAt, recordingId: recs.some((y) => y.id === x.recordingId) ? x.recordingId : null })));
+    const guests = await studioGuestPictures(s.ownerEmail.trim().toLowerCase(), rows.map((x) => ({ id: x.id, scheduledAt: x.scheduledAt, guest: x.guest?.who, recordingId: recs.some((y) => y.id === x.recordingId) ? x.recordingId : null })));
     const full = (x: Setup) => ({ ...card(x), guestPicture: guests.get(x.id) ?? "", sessions: sessionLines(x.sessions, x.recordingId, recs) });
     res.json({
       // current.id: the saved studio the card names (rename it with PATCH /setups/:id); null for "Last time" (save it
@@ -317,7 +410,8 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     let all = await syncActive(s.id, cur);
     let active = await getActive(s.id);
     if (cur.rev > 0 && was.scenes.length && active !== "-" && !all.some((x) => x.id === active)) {
-      const match = mine(all, show).find((x) => !x.auto && sameScenes(x.look, was)) ?? mine(all, show).find((x) => sameScenes(x.look, was));
+      // A guest's studio starts with the same scenes as the one before it: only opening it puts the room in it.
+      const match = mine(all, show).find((x) => !x.auto && !x.guest && sameScenes(x.look, was)) ?? mine(all, show).find((x) => !x.guest && sameScenes(x.look, was));
       if (match) active = match.id;
       else if (all.filter((x) => !x.auto).length < MAX - 1) {
         const taken = new Set(all.filter((x) => x.showId === show).map((x) => x.name));
@@ -511,6 +605,8 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     said(res, await saveOldList(s.id, req.body?.scripts));
   });
 
+  /** The host's own word on the time: it no longer follows the guest. */
+  const byHand = (x: Setup) => (x.guest ? { guest: { ...x.guest, follow: false } } : {});
   /**
    * When this studio is next on: { at: ISO, tz, kind } with the creator's own time zone, or { eventId, kind } to follow
    * one of their member events. Allowed while live (it changes no look). Only stores the time.
@@ -538,7 +634,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
       if (!zoneOk(tz)) return res.status(400).json({ message: "Pick your time zone." });
       at = new Date(ms).toISOString();
     }
-    const next = list.map((x) => (x.id === req.params.id ? { ...x, scheduledAt: at, tz, kind, eventId } : x));
+    const next = list.map((x) => (x.id === req.params.id ? { ...x, scheduledAt: at, tz, kind, eventId, ...byHand(x) } : x));
     await writeAll(s.id, next);
     res.json({ setup: card(next.find((x) => x.id === req.params.id)!) });
   });
@@ -547,7 +643,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     if (!s) return;
     const list = await readAll(s.id);
     if (!list.some((x) => x.id === req.params.id)) return res.status(404).json({ message: "That studio isn't there any more." });
-    await writeAll(s.id, list.map((x) => (x.id === req.params.id ? { ...x, scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined } : x)));
+    await writeAll(s.id, list.map((x) => (x.id === req.params.id ? { ...x, scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined, ...byHand(x) } : x)));
     res.json({ ok: true });
   });
   /** Their own upcoming member events, to link a studio's time to one. */
@@ -581,7 +677,7 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const taken = new Set(list.filter((y) => y.showId === x.showId).map((y) => y.name));
     // A copy is new: it reads "Edited today, <now>" on the Studios page, not the original's last edit (UI/UX, 29 Nov).
     const t = now();
-    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: t, usedAt: t, editedAt: t, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined, recordingId: undefined, sessions: undefined };
+    const copy: Setup = { ...x, id: crypto.randomBytes(5).toString("hex"), name: freeName(`${x.name} copy`, taken), auto: false, savedAt: t, usedAt: t, editedAt: t, status: "draft", scheduledAt: undefined, tz: undefined, kind: undefined, eventId: undefined, guest: undefined, recordingId: undefined, sessions: undefined };
     await writeAll(s.id, [...list, copy]);
     await copyNotes(s.id, x.id, copy.id);
     res.json({ setup: card(copy) });
@@ -593,7 +689,9 @@ export function registerStudioSetups(app: Express, requireHostSession: RequestHa
     const list = await readAll(s.id);
     const id = String(req.params.id);
     const open = (await getActive(s.id)) === id;
-    await writeAll(s.id, list.filter((x) => x.id !== id));
+    await writeAll(s.id, list.filter((x) => x.id !== id), id);
+    // A guest's invitation isn't left tied to a studio that's gone.
+    if (list.some((x) => x.id === id && x.guest)) await db.execute(sql`update guest_invites set studio_setup='' where owner_email=${s.ownerEmail.trim().toLowerCase()} and studio_setup=${id}`);
     if (list.some((x) => x.id === id)) await dropNotes(s.id, id, open);
     // Deleting the studio the room is in: its row stays gone (not remade on the next visit) until another is opened.
     if (open) await setActive(s.id, "-");

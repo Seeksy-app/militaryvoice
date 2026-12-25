@@ -7,7 +7,7 @@ import { db } from "./storage.js";
 import { recordingPictures } from "./episodePicture.js";
 
 export type Tied = { id: number; setup: string; when: string; photo: boolean };
-type Studio = { id: string; scheduledAt?: string | null; recordingId?: number | null };
+type Studio = { id: string; scheduledAt?: string | null; recordingId?: number | null; /** Made for a guest (guestStudio.ts): who. */ guest?: string[] };
 const HOUR = 3600_000;
 
 /** Which invitation's photo each studio shows: `next` is the guest who's coming, `last` one whose time has passed. */
@@ -16,7 +16,7 @@ export function invitesFor(studios: Studio[], invites: Tied[], now: number): Map
   const at = (i: Tied) => Date.parse(i.when) || 0;
   const tied = new Map<string, Tied[]>();
   for (const i of invites) {
-    const near = i.setup ? studios.filter((s) => s.id === i.setup) : at(i) ? studios.filter((s) => s.scheduledAt && Math.abs(Date.parse(s.scheduledAt) - at(i)) <= HOUR) : [];
+    const near = i.setup ? studios.filter((s) => s.id === i.setup) : at(i) ? studios.filter((s) => (s.guest ? s.guest.includes(`i:${i.id}`) : !!s.scheduledAt && Math.abs(Date.parse(s.scheduledAt) - at(i)) <= HOUR)) : [];
     // Two studios at the same time: not sure which, so neither.
     if (near.length === 1) tied.set(near[0].id, [...(tied.get(near[0].id) ?? []), i]);
   }

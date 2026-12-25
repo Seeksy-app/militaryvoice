@@ -157,7 +157,8 @@ export function registerGuestInvites(app: Express, requireHostSession: RequestHa
     if (!active) return res.json(null);
     const from = Date.now() - 3600_000;
     const sched = Date.parse(active.scheduledAt) || 0;
-    const here = (r: Record<string, unknown>, t: number) => (String(r.studio_setup ?? "") ? String(r.studio_setup) === active.id : !!sched && Math.abs(t - sched) <= 3600_000);
+    // A studio made for a guest is theirs alone: the next guest an hour later isn't "next" in it.
+    const here = (r: Record<string, unknown>, t: number) => (String(r.studio_setup ?? "") ? String(r.studio_setup) === active.id : active.guest ? active.guest.includes(`i:${r.id}`) : !!sched && Math.abs(t - sched) <= 3600_000);
     const next = rows(await db.execute(sql`select id, guest_name, when_text, when_iso, brief_id, studio_setup from guest_invites where owner_email=${owner} and when_iso<>''`))
       .map((r) => ({ r, t: Date.parse(String(r.when_iso)) || 0 })).filter((x) => x.t >= from && here(x.r, x.t)).sort((a, b) => a.t - b.t)[0]?.r;
     res.json(next ? { id: Number(next.id), guestName: String(next.guest_name), whenText: String(next.when_text), whenIso: String(next.when_iso), briefId: Number(next.brief_id ?? 0) || null } : null);
