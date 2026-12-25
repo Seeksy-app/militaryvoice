@@ -85,10 +85,12 @@ export function PlanBilling() {
             {/* The plan names everywhere else (6 Oct): Growth is the free one. */}
             <p className="mt-1 text-xl font-bold">{onPlan ? plan!.name : "Growth"}{onPlan && plan!.comp && <span className="ml-2 rounded-full bg-emerald-600/10 px-2 py-0.5 align-middle text-xs font-semibold text-emerald-700 dark:text-emerald-400">Gift</span>}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {onPlan && plan!.comp
+              {onPlan && plan!.status === "past_due"
+                ? <span className="font-medium text-foreground" data-testid="billing-past-due">Your last payment didn't go through. Update your card to keep your plan.</span>
+                : onPlan && plan!.comp
                 ? `${plan!.credits} credits a month, on us${plan!.periodEnd ? ` until ${day(plan!.periodEnd)}` : ""}.${plan!.nextCreditsAt ? ` Next ${plan!.credits} on ${short(plan!.nextCreditsAt)}.` : ""}`
                 : onPlan
-                ? `${plan!.credits} credits a month${plan!.interval === "year" ? ", paid yearly" : ""}${plan!.periodEnd ? `${plan!.status === "trialing" ? " · free until" : " · renews"} ${day(plan!.periodEnd)}` : ""}${plan!.status === "past_due" ? " · payment didn't go through" : ""}`
+                ? `${plan!.credits} credits a month${plan!.interval === "year" ? ", paid yearly" : ""}${plan!.periodEnd ? `${plan!.status === "trialing" ? " · free until" : " · renews"} ${day(plan!.periodEnd)}` : ""}`
                 : features.data?.beta.unlimited ? "Free, always, and a tester's unlimited credits on top." : "Free, always: your Social Bio Link, podcast hosting and Ask my show."}
             </p>
           </div>

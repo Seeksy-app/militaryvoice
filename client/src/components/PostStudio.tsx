@@ -2187,9 +2187,11 @@ export function PostStudio() {
   const plan = features.data?.plan ?? null;
   const freeLeft = Boolean(beta && (beta.unlimited || (beta.left ?? 1) > 0));
   // A flat price: every clip in all three shapes; Pro makes 6 clips.
-  const clipsN = plan ? PLANS[plan.key]?.clipsPerEpisode ?? 4 : 4;
+  // A plan whose last payment failed is still theirs to see and fix, but the server gives it no plan clips or extras.
+  const paying = plan && plan.status !== "past_due" ? plan : null;
+  const clipsN = paying ? PLANS[paying.key]?.clipsPerEpisode ?? 4 : 4;
   const cost = episodeCredits(opts, clipsN);
-  const affordable = (r: Rec) => Boolean(beta?.unlimited || r.postifyBeta || freeLeft || (beta?.tokens ?? 0) >= cost || plan);
+  const affordable = (r: Rec) => Boolean(beta?.unlimited || r.postifyBeta || freeLeft || (beta?.tokens ?? 0) >= cost || paying);
   const [showOptions, setShowOptions] = useState(false);
   // Two people seen on this recording (the detector's look, "" until it has looked), or a layout of its own: the one
   // layout choice shows under Options. Nobody seen twice: no choice, and the clips frame themselves (Automatic).

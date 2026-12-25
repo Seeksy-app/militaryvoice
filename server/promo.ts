@@ -18,6 +18,7 @@ import { db, storage } from "./storage.js";
 import { requireHostSession, getSessionEmail } from "./session.js";
 import { createPlanCheckout, hadPlanSubscription, stripeReady } from "./stripe.js";
 import { noteMarathonClick } from "./marathonFounding.js";
+import { notePaymentFailed } from "./pastDue.js";
 import { PROMO_REMINDER_GO, promoReminderEmail, trialsToRemind } from "./foundingReminder.js";
 import { siteSettings, sponsorClicks } from "../shared/schema.js";
 import { FOUNDING, foundingOpen, planOf, type PlanKey } from "../shared/tokens.js";
@@ -47,6 +48,7 @@ async function markFounding(email: string, via: string, sub = ""): Promise<boole
  * really started. A code's mark ("promo:<cohort>:<email>") is what makes it one use per account.
  */
 export async function noteFoundingTrial(sub: any): Promise<void> {
+  await notePaymentFailed(sub);
   const m = sub?.metadata;
   if (sub?.object !== "subscription" || m?.kind !== "postify_plan") return;
   if (!["trialing", "active"].includes(String(sub.status))) return;

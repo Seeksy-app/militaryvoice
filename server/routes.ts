@@ -193,6 +193,7 @@ import { viewsOf } from "./clipViews.js";
 import { isClipView, layoutForView } from "../shared/clipView.js";
 import { registerPromo, noteFoundingTrial, codeForCheckout, notePromoCheckout } from "./promo.js";
 import { promoCheckoutExpiry } from "../shared/promoCodes.js";
+import { pastDuePlan } from "./pastDue.js";
 import { deliverClaimed } from "./broadcastDeliver.js";
 import { socialTrial, socialBlocked } from "./socialTrial.js";
 import { registerMarathonFounding } from "./marathonFounding.js";
@@ -10224,7 +10225,7 @@ export function registerRoutes(app: Express): void {
         // extras: whether going past the balance can be billed (a monthly paid plan, not a trial); off = hide the limit and "$x of $y".
         const extras = !comp && a.sub.interval !== "year" && a.sub.status !== "trialing";
         return { key: plan.key, name: plan.name, comp, extras, interval: a.sub.interval, credits: plan.credits, overageCents: plan.overageCents, capCents: extras ? a.sub.overageCapCents : 0, extraCents: a.extraCents, periodEnd: a.sub.periodEnd, status: a.sub.status, nextCreditsAt: nextCredits };
-      })() : null,
+      })() : await pastDuePlan((getSessionEmail(req) ?? "").trim().toLowerCase()), // the last payment failed: still their plan
     });
   });
 
