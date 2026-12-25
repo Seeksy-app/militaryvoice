@@ -34,21 +34,24 @@ export function finishedCard(edit: string | null | undefined): { key: string; gu
   } catch { return { key: "", guest: "" }; }
 }
 
-/** A scheduled recording whose invitation doesn't say which recording it became: theirs, begun within a day and a half
- *  of the time, with a card that names that guest. */
+/** A scheduled recording that doesn't say which recording it became: theirs, begun within a day and a half of the
+ *  time, with a card that names that guest. Set up without an invitation, it has no guest's name: the event's title
+ *  naming the card's guest in full does as well. */
 const NEAR_MS = 36 * 3600_000;
 /** One name written two ways, as far as a day and a half allows: "Ronnie" on the card, "Ronald" on the invitation. */
 const sameGuest = (a: string, b: string): boolean => {
   const family = (n: string) => n.trim().toLowerCase().split(/\s+/).pop();
   return sameName(a, b) || (family(a) === family(b) && a.trim()[0]?.toLowerCase() === b.trim()[0]?.toLowerCase());
 };
-async function cardFromThen(email: string, startAtUtc: string, guest: string): Promise<string> {
+const plain = (s: string) => ` ${s.toLowerCase().replace(/[^a-z0-9À-ɏ]+/g, " ").trim()} `;
+const titled = (name: string, title: string) => plain(name).trim().includes(" ") && plain(title).includes(plain(name));
+async function cardFromThen(email: string, startAtUtc: string, guest: string, title: string): Promise<string> {
   const at = Date.parse(startAtUtc);
-  if (!guest || !Number.isFinite(at)) return "";
+  if (!Number.isFinite(at)) return "";
   const got = rowsIn<{ episode_edit: string }>(await db.execute(sql`select episode_edit from recordings where lower(trim(email)) = ${email}
     and started_at >= ${new Date(at - NEAR_MS).toISOString()} and started_at <= ${new Date(at + NEAR_MS).toISOString()}
     and coalesce(episode_edit, '') ~ '"voiced":' order by id desc limit 20`));
-  for (const r of got) { const c = finishedCard(r.episode_edit); if (c.key && c.guest && sameGuest(c.guest, guest)) return c.key; }
+  for (const r of got) { const c = finishedCard(r.episode_edit); if (c.key && c.guest && ((guest && sameGuest(c.guest, guest)) || titled(c.guest, title))) return c.key; }
   return "";
 }
 
@@ -103,7 +106,7 @@ export async function eventCard(eventId: number): Promise<Buffer | null> {
   const src = await sourceOf(ev.id);
   if (!src) return null;
   const recs = src.recId ? await line(src.recId, src.email) : [];
-  const saved = recs.map((r) => finishedCard(r.episodeEdit).key).find(Boolean) || (src.scheduled ? await cardFromThen(src.email, ev.startAtUtc, src.guest) : "");
+  const saved = recs.map((r) => finishedCard(r.episodeEdit).key).find(Boolean) || (src.scheduled ? await cardFromThen(src.email, ev.startAtUtc, src.guest, ev.name) : "");
   const card = saved ? await fileOf(saved) : null;
   if (card) return card;
   // None saved: draw one in the show's own style.

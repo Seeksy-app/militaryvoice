@@ -99,6 +99,13 @@ test("Events: the card for a show's event", { skip: !DB && "set MV_METER_DB to a
     await rec(ME, `e-${Math.random()}`, JSON.stringify({ voiced: { cardKey: "show-assets/vc-saved.png", guestName: "Ronnie Sample" } }));
     assert.equal((await get(await ev(`sched:invite:${await invite("", "Ronald Sample")}`, rec2))).at(100, 100), "saved", "one person, two spellings");
 
+    // Set up with no invitation: no guest's name, but the event's title says who.
+    await rec(ME, `e-${Math.random()}`, JSON.stringify({ voiced: { cardKey: "show-assets/vc-saved.png", guestName: "Eve Writer" } }));
+    const noName = (name: string) => ev(`sched:setup:none-${Math.random()}`, { ...rec2, name });
+    assert.equal((await get(await noName("From Clerk to Author with Eve Writer"))).at(100, 100), "saved");
+    assert.equal((await get(await noName("How Deployments Changed My Rhythm"))).at(640, 285), "host", "a title that names nobody");
+    assert.equal((await get(await noName("Every Writer has an Eve"))).at(640, 285), "host", "the name in full, in order");
+
     // A burst for one event is drawn once.
     const busy = await ev(`sched:invite:${await invite("")}`, rec2), before = fetched;
     await Promise.all([get(busy), get(busy), get(busy), get(busy)]); await get(busy);
