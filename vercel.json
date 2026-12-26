@@ -27,6 +27,10 @@
       "destination": "/api"
     },
     {
+      "source": "/podcast/:slug/episodes/:id", "destination": "/api"
+    },
+    { "source": "/sitemap-podcast.xml", "destination": "/api" },
+    {
       "source": "/sitemap.xml",
       "destination": "/api"
     },

@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
+import { AiVisibility } from "./AiVisibility";
 import { apiRequest } from "@/lib/queryClient";
 import { durationOf, uploadToStorage } from "@/lib/upload";
 import { ScheduledRecordings, type ScheduledRow } from "@/components/ScheduledRecordings";
@@ -500,6 +501,7 @@ function Hosting() {
             <h2 className="text-xl font-bold tracking-tight">RSS & Distribution</h2>
             <p className="text-sm text-muted-foreground">Your show. Wherever people listen.</p>
           </div>
+          <AiVisibility key={s.id} showId={s.id} />
           <FeedCard key={s.id} url={h.feedUrl} left={h.missing.length} copy={copyText} onManage={go} owner={<div id="hosting-owner"><OwnerEmail h={h} onDone={refresh} /></div>} />
           {!ready ? (
             <div className="rounded-2xl border border-border border-l-4 border-l-[#F0A71F] bg-card p-3.5 shadow-sm" data-testid="hosting-missing">
