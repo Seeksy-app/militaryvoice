@@ -70,7 +70,7 @@ app.use((req, res, next) => {
         const secret = /token|key|secret|password|passcode|code|link|invite|rtmp/i;
         // Every admin route (mail threads, sign-in codes, people) is hidden whatever it holds.
         // Practice guest turns (what the host said, what the guest answered) are never logged (19 Dec plan).
-        const hidden = path.startsWith("/api/admin/") || path.startsWith("/api/practice/") || secret.test(path) || /"[^"]*(token|key|secret|password|passcode|code|link|invite|rtmp)[^"]*"\s*:/i.test(body);
+        const hidden = path.endsWith("/visibility") || path === "/api/public/podcast-mcp" || path.startsWith("/api/admin/") || path.startsWith("/api/practice/") || secret.test(path) || /"[^"]*(token|key|secret|password|passcode|code|link|invite|rtmp)[^"]*"\s*:/i.test(body);
         logLine += hidden ? ` :: [response hidden, ${body.length} bytes]` : ` :: ${body}`;
       }
 

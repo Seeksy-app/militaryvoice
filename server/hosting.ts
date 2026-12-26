@@ -31,6 +31,7 @@ import { setClipTick, clipTickIds, postClipsIfDue, sweepClipPosts } from "./clip
 import { episodeClipPlan } from "./episodeClips.js";
 import { isListenNotesConfigured, submitToListenNotes, spendListenNotes } from "./listenNotes.js";
 import { showTranscripts, recordings, hostedFeedHits, bioPages, hostPosts, hostedShows, hostedEpisodes, hostedDownloads, type HostedShowRow, type HostedEpisodeRow, type CleanResult, type PodcastStatsData } from "../shared/schema.js";
+import { publicPodcastMcp } from "./publicPodcastMcp.js";
 import { publicPages } from "./podcastDiscovery.js";
 import { catalog, controls } from "./discoveryStore.js";
 import { FEED_ORIGIN, SITE_ORIGIN } from "./origins.js";
@@ -1540,6 +1541,7 @@ export async function bringInShow(email: string, url: string, feed: ParsedFeed):
 
 export function registerHosting(app: Express, requireAgent: import("express").RequestHandler) {
   publicPages(app, catalog);
+  publicPodcastMcp(app, catalog);
   controls(app, requireHostSession, emailOf);
   registerEpisodePictures(app);
   registerEventCards(app);
