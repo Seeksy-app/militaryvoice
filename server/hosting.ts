@@ -974,11 +974,16 @@ async function videoKeyOf(e: HostedEpisodeRow, owner: string): Promise<string> {
 // A signed, unguessable page for one episode: cover, title, plain notes, the audio (?preview=1, never a download) and the
 // video YouTube will get. Never in the feed or on the site, noindex, and it stops working once the episode is live.
 const previewSig = (id: number) => crypto.createHmac("sha256", `${process.env.SESSION_SECRET ?? "mv"}:episode-preview`).update(String(id)).digest("base64url").slice(0, 24);
-const previewSigOk = (id: number, sig: string) => { const want = Buffer.from(previewSig(id)); const got = Buffer.from(sig); return got.length === want.length && crypto.timingSafeEqual(got, want); };
+const previewSigOk = (id: number, sig: string) => {
+  if (!process.env.SESSION_SECRET) return false;
+  const want = Buffer.from(previewSig(id));
+  const got = Buffer.from(sig);
+  return got.length === want.length && crypto.timingSafeEqual(got, want);
+};
 /** The preview link for an episode, or null when there's no such episode. */
 export async function episodePreviewLink(id: number): Promise<{ url: string; live: boolean; publishedAt: string } | null> {
   const [e] = await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1);
-  return e ? { url: `${ORIGIN}/preview/${e.id}?sig=${previewSig(e.id)}`, live: live(e), publishedAt: e.publishedAt } : null;
+  return e && process.env.SESSION_SECRET ? { url: `${ORIGIN}/preview/${e.id}?sig=${previewSig(e.id)}`, live: live(e), publishedAt: e.publishedAt } : null;
 }
 const goesLive = (iso: string) => {
   if (!iso || Number.isNaN(Date.parse(iso))) return "";
@@ -999,7 +1004,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
 @media (max-width:480px){.top img{width:88px;height:88px}h1{font-size:21px}}
 </style></head><body><main>${body}<footer>A private preview from MilitaryVoices.io. Please don't share this link.</footer></main></body></html>`;
   const [e] = Number.isSafeInteger(id) && id > 0 ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
-  if (!e || !sig || !previewSigOk(e.id, sig)) return { status: 404, html: page("Not found", `<h1>This preview link isn't valid</h1><p class="show">Reply to our email and we'll send a new one.</p>`) };
+  if (!e || !["draft", "published"].includes(e.status) || !sig || !previewSigOk(e.id, sig)) return { status: 404, html: page("Not found", `<h1>This preview link isn't valid</h1><p class="show">Reply to our email and we'll send a new one.</p>`) };
   const [s] = await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1);
   if (!s) return { status: 404, html: page("Not found", `<h1>This preview link isn't valid</h1>`) };
   if (live(e)) return { status: 410, html: page(e.title, `<h1>${esc(e.title)} is out now</h1><p class="show">The preview has ended. <a href="${ORIGIN}/podcast/${esc(s.slug)}">Listen to it on the show's page</a>.</p>`) };
@@ -1012,7 +1017,7 @@ footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-si
   const body = `<div class="top">${art ? `<img src="${esc(art)}" alt="">` : ""}<div><p class="show">${esc(s.title)}${e.episodeNumber ? ` · Episode ${e.episodeNumber}` : ""}</p><h1>${esc(e.title)}</h1>${when ? `<p class="when">Goes live ${esc(when)}</p>` : ""}</div></div>
 <p class="note">This is how your episode will look and sound. Nothing is public yet.</p>
 ${video ? `<h2>Video (YouTube)</h2><video controls preload="metadata" playsinline src="${esc(video)}"${art ? ` poster="${esc(art)}"` : ""}></video>` : ""}
-${hasAudio ? `<h2>Audio (Apple Podcasts, Spotify and the rest)</h2><audio controls preload="none" src="${FEED_ORIGIN}/e/${e.id}.mp3?preview=1"></audio>` : `<p class="show">The audio is still being made. Check back soon.</p>`}
+${hasAudio ? `<h2>Audio (Apple Podcasts, Spotify and the rest)</h2><audio controls preload="none" src="${FEED_ORIGIN}/e/${e.id}.mp3?preview=1&amp;sig=${encodeURIComponent(sig)}"></audio>` : `<p class="show">The audio is still being made. Check back soon.</p>`}
 ${notes ? `<h2>Show notes</h2><div class="notes">${esc(notes)}</div>` : ""}`;
   return { status: 200, html: page(`Preview: ${e.title}`, body) };
 }
@@ -1681,7 +1686,18 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
   app.get("/e/:file", async (req, res) => {
     const id = Number(String(req.params.file).match(/^\d+/)?.[0]);
     const [e] = Number.isInteger(id) ? await db.select().from(hostedEpisodes).where(eq(hostedEpisodes.id, id)).limit(1) : [];
-    if (!e || !(e.audioKey || e.audioUrl)) return res.status(404).type("text/plain").send("Not found.");
+    res.setHeader("Cache-Control", "private, no-store");
+    const missing = () => res.status(404).type("text/plain").send("Not found.");
+    if (!e || !(e.audioKey || e.audioUrl)) return missing();
+    // Use the same publication rule as RSS. A preview flag alone is never authorization.
+    if (!live(e)) {
+      if (req.query.preview !== "1") return missing();
+      const email = emailOf(req);
+      const owner = process.env.SESSION_SECRET && email && await ownShow(email, e.showId);
+      const signedPreview = !req.query.original && typeof req.query.sig === "string" &&
+        (e.status === "draft" || e.status === "published") && previewSigOk(e.id, req.query.sig);
+      if (!owner && !signedPreview) return missing();
+    }
     // With the show's intro, outro and sponsor spots on, when that version is ready; otherwise the original.
     const [sh] = e.audioKey ? await db.select().from(hostedShows).where(eq(hostedShows.id, e.showId)).limit(1) : [];
     const sv = sh && !req.query.original ? served(sh, e, await db.select().from(hostedSpots).where(eq(hostedSpots.showId, sh.id))) : null;
@@ -1695,7 +1711,6 @@ export function registerHosting(app: Express, requireAgent: import("express").Re
       // Once per listener per episode per day: the unique index does the de-duplicating. The sponsor spots in the file they got are noted with it.
       await db.insert(hostedDownloads).values({ showId: e.showId, episodeId: e.id, day, listenerHash, app: downloadApp(ua), spots: sv ? e.servedSpots : "", createdAt: now() }).onConflictDoNothing().catch((err) => console.warn("Download not counted:", (err as Error).message));
     }
-    res.setHeader("Cache-Control", "no-store");
     res.redirect(302, sv ? await signedRecordingUrl(sv.key, 6 * 3600) : e.audioKey ? await signedRecordingUrl(e.audioKey, 6 * 3600) : e.audioUrl);
   });
 
