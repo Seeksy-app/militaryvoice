@@ -1,3 +1,4 @@
+import { SessionCapture } from "./SessionCapture";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
@@ -245,6 +246,9 @@ export default function StageDesk({ compact = false }: { compact?: boolean }) {
             <Schedule sessions={ros.sessions} timezone={ros.timezone} />
           ) : (
             <Card>{q.isError ? "Schedule unavailable. Try Refresh." : "Loading schedule…"}</Card>
+          )}
+          {!compact && !field && isAdmin && !!stage.studioId && stage.consoleEventId && (
+            <SessionCapture key={stage.id} production={current.id} stage={stage.id} studioId={stage.studioId} eventId={stage.consoleEventId} ros={ros} />
           )}
           {!compact && <Checklist key={stage.id + ":" + field} field={field} />}
         </div>

@@ -1,3 +1,4 @@
+import { registerStageCapture } from "./stageCapture.js";
 // Military Voices LIVE, phase 1 routes (Packet A, 26 Nov 2026). The contract is shared/live.ts (frozen: add fields only).
 // Every write adds an audit_log row. Invites are stored only: no email goes out in phase 1.
 import type { Express, Request, RequestHandler, Response } from "express";
@@ -331,6 +332,7 @@ export function registerLive(app: Express): void {
   const MANAGE: LiveRole[] = ["mv_producer", "mv_coordinator"];
   const noStore: RequestHandler = (_req, res, next) => { res.setHeader("Cache-Control", "no-store"); next(); };
   app.use("/api/production", noStore);
+  registerStageCapture(app);
 
   /** Who I am in LIVE (no gate, so the screen can say "not open yet"). */
   app.get("/api/production/me", (req, res) => send(res, (async () => {

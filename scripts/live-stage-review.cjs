@@ -13,6 +13,7 @@ assert(js && css, "Pass the JS bundle and CSS paths");
       ["client", 820],
       ["admin", 390],
       ["linked", 1024],
+      ["capture", 1024],
       ["closed", 820],
     ]) {
       const page = await browser.newPage({ viewport: { width, height: 1000 }, serviceWorkers: "block" });
@@ -36,6 +37,8 @@ assert(js && css, "Pass the JS bundle and CSS paths");
         title: "Opening",
       };
       let connected = true;
+      let status = "idle";
+      const actions = [];
       await page.route("**/*", (r) => {
         const url = new URL(r.request().url()),
           path = url.pathname;
@@ -46,7 +49,22 @@ assert(js && css, "Pass the JS bundle and CSS paths");
             body: '<!doctype html><html><meta charset="utf-8"><link rel="stylesheet" href="/css"><body><div id="root"></div><script src="/bundle"></script></body></html>',
           });
         if (path === "/css" || path === "/bundle") return r.fulfill({ path: path === "/css" ? css : js });
-        if (role === "linked" && path.startsWith("/api/production/")) {
+        if (["linked", "capture"].includes(role) && path.startsWith("/api/production/")) {
+          if (path.endsWith("/capture")) {
+            if (r.request().method() === "POST") {
+              const cmd = r.request().postDataJSON();
+              actions.push(cmd.action);
+              status =
+                cmd.action === "start"
+                  ? "starting"
+                  : cmd.action === "end"
+                    ? "finalizing"
+                    : status === "starting"
+                      ? "recording"
+                      : "ready";
+            }
+            return r.fulfill({ json: { state: status, sessionId: 5, title: "Opening", attempt: "fixture" } });
+          }
           const json = path.endsWith("/me")
             ? { open: true, admin: true, email: "test@example.invalid" }
             : path.endsWith("/productions")
@@ -56,8 +74,8 @@ assert(js && css, "Pass the JS bundle and CSS paths");
                 : path.endsWith("/run-of-show")
                   ? {
                       version: 4,
-                      approvedVersion: 3,
-                      state: "changes_pending",
+                      approvedVersion: role === "capture" ? 4 : 3,
+                      state: role === "capture" ? "approved" : "changes_pending",
                       timezone: prod.timezone,
                       sessions: [session, { ...session, id: 6, status: "cancelled", title: "Cancelled item" }],
                     }
@@ -66,7 +84,7 @@ assert(js && css, "Pass the JS bundle and CSS paths");
         }
         return r.fulfill({ status: 403, json: {} });
       });
-      const mock = ["linked", "closed"].includes(role) ? "" : "?mock=" + role;
+      const mock = ["linked", "closed", "capture"].includes(role) ? "" : "?mock=" + role;
       await page.goto("http://localhost/live" + mock);
       const text = (s) => page.getByText(s, { exact: true }).first();
       const steps = page.getByRole("navigation", { name: "Production steps" });
@@ -78,7 +96,21 @@ assert(js && css, "Pass the JS bundle and CSS paths");
         assert.equal(await page.getByTestId("live-shell").count(), 0);
       } else {
         await text("Stage readiness").waitFor();
-        if (role === "linked") {
+        if (role === "capture") {
+          await steps.getByText("Run", { exact: true }).click();
+          await page.getByLabel("Session to record").selectOption("5");
+          page.once("dialog", (d) => d.dismiss());
+          await text("Confirm session start").click();
+          assert.deepEqual(actions, []);
+          page.on("dialog", (d) => d.accept());
+          await text("Confirm session start").click();
+          await text("Check recording").click();
+          await text("Confirm session end").click();
+          await text("finalizing").waitFor();
+          await text("Check recording").click();
+          await text("ready").waitFor();
+          assert.deepEqual(actions, ["start", "check", "end", "check"]);
+        } else if (role === "linked") {
           await text("Opening").waitFor();
           await text("v4 · changes pending").waitFor();
           assert.equal(await text("Cancelled item").count(), 0);
