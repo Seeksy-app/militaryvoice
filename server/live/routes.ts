@@ -3,7 +3,8 @@
 import type { Express, Request, RequestHandler, Response } from "express";
 import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import { db, schemaIsReady } from "../storage.js";
-import { approvals, auditLog, liveOrgBrands, liveSponsors, organizations, productionMembers, productions, stages, venues, type ApprovalRow, type OrganizationRow, type ProductionMemberRow, type ProductionRow, type StageRow, type VenueRow } from "../../shared/schema.js";
+import { getAdminEmail, getSessionEmail } from "../session.js";
+import { studios, events, approvals, auditLog, liveOrgBrands, liveSponsors, organizations, productionMembers, productions, stages, venues, type ApprovalRow, type OrganizationRow, type ProductionMemberRow, type ProductionRow, type StageRow, type VenueRow } from "../../shared/schema.js";
 import {
   ALEX_EMAIL, ALEX_JOBS, ALEX_NAME, CLIENT_CONTENT_SUBJECTS, CLIENT_ROLES, INVITABLE_ROLES, MEMBER_ROLES, type AlexJob, PRODUCTION_STATUSES, LIVE_TEST_CLIENT, LIVE_TEST_CREW,
   type Approval, type AuditEntry, type LiveOrg, type LiveRole, type Member, type Production, type Stage, type Venue,
@@ -376,7 +377,19 @@ export function registerLive(app: Express): void {
   app.get("/api/production/productions/:id/stages", ...requireProductionRole(), (req, res) => send(res, (async () => {
     const rows = await db.select().from(stages).where(eq(stages.productionId, L(req).productionId!)).orderBy(stages.id);
     const vs = rows.length ? new Map((await db.select().from(venues).where(inArray(venues.id, Array.from(new Set(rows.map((s) => s.venueId).filter(Boolean))).concat(0)))).map((v) => [v.id, v])) : new Map<number, VenueRow>();
-    return rows.map((s) => stageView(s, vs.get(s.venueId)));
+    // Never guess the featured event or provision a studio when loading LIVE.
+    // Mirror Studio Control's account-switch guard. Console APIs still authorize each request.
+    const signed = (getSessionEmail(req) || "").trim().toLowerCase();
+    const admin = (getAdminEmail(req) || "").trim().toLowerCase();
+    const ids = rows.map(s => s.studioId).filter((id): id is number => !!id);
+    const links = ids.length && L(req).live.admin && admin && (!signed || signed === admin)
+      ? await db.select({ id: studios.id, eventId: events.id }).from(studios)
+          .innerJoin(events, eq(events.id, studios.eventId)).where(inArray(studios.id, ids))
+      : [];
+    return rows.map(s => ({
+      ...stageView(s, vs.get(s.venueId)),
+      consoleEventId: links.find(link => link.id === s.studioId)?.eventId,
+    }));
   })()));
   app.post("/api/production/productions/:id/stages", ...requireProductionRole(...MANAGE), (req, res) => send(res, (async () => {
     const b = body(req), id = L(req).productionId!;
