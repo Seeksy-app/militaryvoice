@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BarChart3, ChevronDown, LayoutDashboard, MonitorPlay, ListOrdered, Users, Handshake, Megaphone, Mail, Contact, DollarSign, Settings2, CalendarDays, DoorOpen, PanelLeftClose, PanelLeftOpen, Film, Compass, BookOpen, BadgeCheck, BookUser, Activity, MessagesSquare, ClipboardList, NotebookPen, Smartphone, KanbanSquare, Building2, Rocket, Plane, Inbox, Send, Workflow, LayoutTemplate, Sparkles, Layers } from "lucide-react";
+import { BarChart3, ChevronDown, LayoutDashboard, MonitorPlay, ListOrdered, Users, Handshake, Megaphone, Mail, Contact, DollarSign, Settings2, CalendarDays, DoorOpen, PanelLeftClose, PanelLeftOpen, Film, Compass, BookOpen, BadgeCheck, BookUser, Activity, MessagesSquare, ClipboardList, NotebookPen, Smartphone, KanbanSquare, Building2, Rocket, Plane, Inbox, Send, Workflow, LayoutTemplate, Sparkles, Layers, Clapperboard } from "lucide-react";
 
 // The admin's nav, down the left.
 //
@@ -18,6 +18,8 @@ export interface AdminSection {
   key: string;
   label: string;
   icon: typeof LayoutDashboard;
+  /** A page of its own, outside the admin tabs: pressing it goes there. */
+  href?: string;
 }
 
 /** Grouped by what you came to do, not by what the data happens to be. */
@@ -94,6 +96,7 @@ export const TOP_GROUPS: { title: string; items: AdminSection[] }[] = [
     items: [
       { key: "events", label: "Events", icon: CalendarDays },
       { key: "rooms", label: "Rooms", icon: DoorOpen },
+      { key: "live", label: "Live production", icon: Clapperboard, href: "/live" },
     ],
   },
   {
@@ -124,7 +127,7 @@ export const TOP_GROUPS: { title: string; items: AdminSection[] }[] = [
 /** The keys each level owns, so a URL slug is checked against the level it
  *  actually lands in — /admin/rooms with an event open must not blank the page. */
 const keysOf = (groups: { items: AdminSection[] }[]) =>
-  new Set(groups.flatMap((g) => g.items.map((i) => i.key)));
+  new Set(groups.flatMap((g) => g.items.filter((i) => !i.href).map((i) => i.key)));
 export const EVENT_SECTION_KEYS = keysOf(EVENT_GROUPS);
 export const TOP_SECTION_KEYS = keysOf(TOP_GROUPS);
 
@@ -156,11 +159,11 @@ export function AdminNav({
         className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         aria-label="Admin sections"
       >
-        {groups.flatMap((g) => g.items).map(({ key, label, icon: Icon }) => (
+        {groups.flatMap((g) => g.items).map(({ key, label, icon: Icon, href }) => (
           <button
             key={key}
             type="button"
-            onClick={() => onChange(key)}
+            onClick={() => (href ? window.location.assign(href) : onChange(key))}
             className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors ${
               value === key
                 ? "border-primary bg-primary text-primary-foreground"
@@ -196,13 +199,13 @@ export function AdminNav({
               )}
               {!folded && (
                 <div className="flex flex-col gap-0.5">
-                  {g.items.map(({ key, label, icon: Icon }) => {
+                  {g.items.map(({ key, label, icon: Icon, href }) => {
                     const on = value === key;
                     return (
                       <button
                         key={key}
                         type="button"
-                        onClick={() => onChange(key)}
+                        onClick={() => (href ? window.location.assign(href) : onChange(key))}
                         title={collapsed ? label : undefined}
                         className={`flex items-center gap-3 rounded-full py-2 text-left text-[14px] font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#053877]/30 ${collapsed ? "justify-center px-0" : "px-4"} ${
                           on ? "bg-[#053877]/[0.12] font-semibold text-[#053877] dark:bg-white/[0.14] dark:text-white" : "text-foreground/75 hover:bg-muted hover:text-foreground"
