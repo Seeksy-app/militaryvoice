@@ -14,7 +14,7 @@ import Approvals from "./Approvals";
 import ClientPortal from "./ClientPortal";
 import RunOfShow from "./RunOfShow";
 import Alex from "./Alex";
-import LiveControlDemo from "./LiveControlDemo";
+import StageDesk, { StageStudio } from "./StageDesk";
 
 /**
  * Military Voices LIVE at /live (phase 1, 26 Nov 2026). MV staff and crew get Production Command (navy); a client
@@ -22,7 +22,7 @@ import LiveControlDemo from "./LiveControlDemo";
  * only mirror it and never show a control the role can't use.
  */
 
-type Ctx = { productions: Production[]; current: Production | null; setCurrent: (id: number) => void; role: Role | null; side: Side; isAdmin: boolean; email: string; theme: Theme; setTheme: (t: Theme) => void };
+type Ctx = { stagePick: number | null; setStage: (id: number) => void; productions: Production[]; current: Production | null; setCurrent: (id: number) => void; role: Role | null; side: Side; isAdmin: boolean; email: string; theme: Theme; setTheme: (t: Theme) => void };
 const LiveCtx = createContext<Ctx | null>(null);
 export const useLive = () => {
   const c = useContext(LiveCtx);
@@ -64,7 +64,8 @@ export default function LiveApp() {
   const current = list.find((p) => p.id === pick) ?? list[0] ?? null;
   const setCurrent = (id: number) => { setPick(id); try { localStorage.setItem("live:prod", String(id)); } catch { /* private window */ } };
   const role = current?.myRole ?? (isAdmin ? "mv_admin" : null);
-  const ctx = useMemo<Ctx>(() => ({ productions: list, current, setCurrent, role, side: sideOf(role), isAdmin, email, theme, setTheme }), [list, current, role, isAdmin, email, theme]);
+  const [stagePick, setStage] = useState<number | null>(null);
+  const ctx = useMemo<Ctx>(() => ({ stagePick, setStage, productions: list, current, setCurrent, role, side: sideOf(role), isAdmin, email, theme, setTheme }), [stagePick, list, current, role, isAdmin, email, theme]);
 
   if (me.isLoading) return <Splash />;
   if (signedOut || prods.error?.status === 401) return <SignIn />;
@@ -90,8 +91,8 @@ export default function LiveApp() {
           <Route key="approvals" path="/approvals"><Shell><Approvals /></Shell></Route>,
           <Route key="ros" path="/run-of-show/:view?">{(p) => <Shell><RunOfShow view={p.view ?? ""} /></Shell>}</Route>,
           <Route key="ai" path="/ai"><Shell><Alex /></Shell></Route>,
-          // Live Control is a static sample-data demo until phase 3 is built (Andrew, 1 Dec: "please make this live").
-          <Route key="control" path="/control"><Shell><LiveControlDemo theme={theme} /></Shell></Route>,
+          <Route key="control" path="/control"><Shell><StageDesk key={current?.id} /></Shell></Route>,
+          <Route key="studio" path="/control/studio/:id">{p => ctx.isAdmin && current ? <StageStudio key={current.id} id={Number(p.id)} /> : <Redirect to="/control" replace />}</Route>,
           ...NAV.filter((n) => n.phase > 2).map((n) => (
             <Route key={n.href} path={n.href}><Shell><ComingPage title={n.label} phase={n.phase} what={n.what ?? ""} /></Shell></Route>
           )),
@@ -112,18 +113,18 @@ const NAV: NavItem[] = [
   { href: "/run-of-show", label: "Run of Show", icon: ListOrdered, phase: 2, sides: ["mv", "crew"] },
   { href: "/crew", label: "Crew & Technical", icon: Users, phase: 1, sides: ["mv", "crew"] },
   { href: "/ai", label: "Alex", icon: Sparkles, phase: 2, sides: ["mv"] },
-  { href: "/control", label: "Live Control", icon: Radio, phase: 3, sides: ["mv", "crew"], what: "Cameras, program, health, run of show and cues for the stage. Crew get On-Site Crew Control here." },
+  { href: "/control", label: "Live Control", icon: Radio, phase: 2, sides: ["mv", "crew"], what: "Cameras, program, health, run of show and cues for the stage. Crew get On-Site Crew Control here." },
   { href: "/media", label: "Media Library", icon: Film, phase: 4, sides: ["mv"], what: "Recordings and clips by day, session and speaker, with rights and approval on each." },
   { href: "/approvals", label: "Approvals", icon: CheckSquare, phase: 1, sides: ["mv"] },
   { href: "/reports", label: "Reports", icon: BarChart3, phase: 4, sides: ["mv"], what: "Viewership, sponsor delivery with proof clips, incidents and the after-action report." },
 ];
 
 function Shell({ children }: { children: ReactNode }) {
-  const { productions, current, setCurrent, side, email, theme, setTheme } = useLive();
+  const { productions, current, setCurrent, stagePick, side, email, theme, setTheme } = useLive();
   const [loc] = useLocation();
   const clock = useEtClock();
   const stages = useStages(current?.id ?? null);
-  const first = stages.data?.[0]?.name;
+  const first = (stages.data?.find(s => s.id === stagePick) ?? stages.data?.[0])?.name;
   // A production often carries its stage in its name already ("Convention · Exhibit Hall Stage").
   const stage = first && !current?.name.includes(first) ? first : "";
   const nav = NAV.filter((n) => n.sides.includes(side));
@@ -173,7 +174,7 @@ function Shell({ children }: { children: ReactNode }) {
               <Link
                 key={n.href}
                 href={n.href}
-                className="mb-0.5 flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[14px] font-medium hover:bg-[var(--lv-hover)]"
+                className="mb-0.5 flex h-11 items-center gap-2.5 rounded-md px-2.5 text-[14px] font-medium hover:bg-[var(--lv-hover)]"
                 style={on ? { background: C.active, color: C.onActive } : { color: n.phase > 2 ? C.dim : C.ink }}
                 data-testid={`live-nav-${n.href.slice(1) || "home"}`}
               >

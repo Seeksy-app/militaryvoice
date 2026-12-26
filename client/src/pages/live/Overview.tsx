@@ -1,13 +1,10 @@
+import StageDesk from "./StageDesk";
 import { Link } from "wouter";
 import { AlertTriangle, Info } from "lucide-react";
 import { useLive } from "./LiveApp";
 import { assignable, auditWho, whatSays, sideOf, STATUS_LABEL, useApprovals, useAudit, useMembers, useStages, type Member } from "./api";
-import { LinkBtn, C, Card, Coming, FONT_COND, fmtRange, fmtWhen, Row } from "./ui";
+import { LinkBtn, C, Card, FONT_COND, fmtRange, fmtWhen, Row } from "./ui";
 
-/**
- * Production Command home: "are we OK right now?" for the picked production. Phase 1 fills status, people,
- * approvals and recent changes from real rows; on now, coming up and tech readiness say which phase brings them.
- */
 export default function Overview() {
   const { current, side, isAdmin } = useLive();
   const stageQ = useStages(current?.id ?? null);
@@ -44,6 +41,7 @@ export default function Overview() {
         </div>
       ))}
 
+      <StageDesk key={current.id} compact />
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         <Card title="Event status" action={current.can.edit ? <LinkBtn small href={`/events/${current.id}`}>Edit</LinkBtn> : undefined} testId="live-card-status">
           <p className="mb-1 line-clamp-2 text-balance text-[20px] font-semibold leading-tight" style={{ fontFamily: FONT_COND }}>{current.name}</p>
@@ -70,17 +68,13 @@ export default function Overview() {
 
         {side === "mv" ? (
           <Card title="Waiting on approval" action={<LinkBtn small href="/approvals">Open</LinkBtn>} testId="live-card-approvals">
-            {pending.length ? pending.slice(0, 4).map((a) => <Row key={a.id} label={a.summary}>v{a.version}</Row>) : <p className="text-[13.5px]" style={{ color: C.muted }}>Nothing is waiting. Run of show, scripts and clips arrive here from phase 2.</p>}
+            {approvals.isError ? "Approval status unavailable" : approvals.isLoading ? "Checking approvals…" : pending.length ? pending.slice(0, 4).map((a) => <Row key={a.id} label={a.summary}>v{a.version}</Row>) : <p className="text-[13.5px]" style={{ color: C.muted }}>Nothing is waiting. Run of show, scripts and clips arrive here from phase 2.</p>}
           </Card>
         ) : (
           <Card title="On-site crew control">
-            <Coming what="Cameras, cues and connections for the stage" phase={3} />
+            <LinkBtn className="min-h-12" href="/control">Open field checklist</LinkBtn>
           </Card>
         )}
-
-        <Card title="On now"><Coming what="The session on air, time left, who's on stage" phase={3} /></Card>
-        <Card title="Coming up"><Coming what="Next sessions from the run of show" phase={2} /></Card>
-        <Card title="Tech readiness"><Coming what="Feeds, destinations and recording" phase={3} /></Card>
       </div>
 
       {current.can.audit && (

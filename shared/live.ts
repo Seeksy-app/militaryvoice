@@ -145,7 +145,7 @@ export type Venue = { id: number; name: string; address: string; timezone: strin
 export type VenueInput = { name: string; address?: string; timezone?: string; power?: string; network?: string };
 
 /** GET/POST /api/production/productions/:id/stages → Stage[] / Stage. Each stage runs in one existing studio. */
-export type Stage = { id: number; productionId: number; name: string; venue: Pick<Venue, "id" | "name"> | null; studioId: number | null; ingestProfile: string; createdAt: string };
+export type Stage = { consoleEventId?: number; id: number; productionId: number; name: string; venue: Pick<Venue, "id" | "name"> | null; studioId: number | null; ingestProfile: string; createdAt: string };
 export type StageInput = { name: string; venueId?: number | null; studioId?: number | null; ingestProfile?: string };
 
 /** GET /api/production/productions/:id/approvals → Approval[] (MV and client roles; crew see none). */

@@ -42,7 +42,7 @@ const STATE_CHIP: Record<Ros["state"], string> = { draft: "not sent", in_review:
 function Sessions({ pid, tz, startsOn, endsOn, canEdit, canDecide = false, portal = "" }: { pid: number; tz: string; startsOn: string; endsOn: string; canEdit: boolean; canDecide?: boolean; portal?: string }) {
   const stagesQ = useStages(pid);
   const stages = stagesQ.data ?? [];
-  const [stagePick, setStage] = useState<number | null>(null);
+  const { stagePick, setStage } = useLive();
   const stageId = stagePick && stages.some((s) => s.id === stagePick) ? stagePick : stages[0]?.id ?? null;
   const q = useRunOfShow(pid, stageId);
   const spk = useSpeakers(pid);

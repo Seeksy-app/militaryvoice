@@ -110,8 +110,8 @@ export const useProductions = (on: boolean) =>
   useQuery<Production[], LiveError>({ queryKey: [K, "productions"], queryFn: () => live("GET", "/productions"), enabled: on, retry: false, staleTime: 30_000 });
 export const useProduction = (id: number | null) =>
   useQuery<Production, LiveError>({ queryKey: [K, "productions", id], queryFn: () => live("GET", `/productions/${id}`), enabled: !!id, retry: false });
-export const useStages = (id: number | null) =>
-  useQuery<Stage[], LiveError>({ queryKey: [K, "productions", id, "stages"], queryFn: () => live("GET", `/productions/${id}/stages`), enabled: !!id });
+export const useStages = (id: number | null, verify = false) =>
+  useQuery<Stage[], LiveError>({ refetchOnMount: verify ? "always" : true, queryKey: [K, "productions", id, "stages"], queryFn: () => live("GET", `/productions/${id}/stages`), enabled: !!id });
 export const useMembers = (id: number | null) =>
   useQuery<Member[], LiveError>({ queryKey: [K, "productions", id, "members"], queryFn: () => live("GET", `/productions/${id}/members`), enabled: !!id });
 /** MV and client roles only (crew see none), so callers pass null for crew. */
